@@ -1,0 +1,304 @@
+// Sample rule set: naming and file layout. Grammar: grammar/rules.ebnf
+//
+// Rules with a fix use `example fix` in place of a separate `example`:
+// the fix's first block must already produce the diagnostic.
+
+ruleset Contoso.Style version 1
+
+examples target "net8.0"
+
+prelude ```
+    namespace Xunit
+    {
+        [System.AttributeUsage(System.AttributeTargets.Method)]
+        public sealed class FactAttribute : System.Attribute { }
+    }
+    ```
+
+filter TestMethod
+    method
+    attribute Xunit.Fact
+
+filter Awaitable
+    method
+    returns either
+        System.Threading.Tasks.Task
+        System.Threading.Tasks.ValueTask
+        System.Threading.Tasks.ValueTask<>
+
+rule STYLE001 "Interfaces start with I"
+    severity warning
+    message "Interface {symbol} should be named {expected}"
+
+    require prefix "I" case pascal
+        at interface
+
+    fix "Rename to {expected}"
+
+    counterexample ```
+        public interface IOrderRepository { }
+        ```
+
+    example fix ```
+        public interface [|OrderRepository|] { }
+        ```
+    becomes ```
+        public interface IOrderRepository { }
+        ```
+
+rule STYLE002 "Type parameters start with T"
+    severity warning
+    message "Type parameter {symbol} should be named {expected}"
+
+    require prefix "T" case pascal
+        at typeparam
+
+    fix "Rename to {expected}"
+
+    counterexample ```
+        public class Cache<T> { }
+        public class Lookup<TKey, TValue> { }
+        ```
+
+    example fix ```
+        public class Cache<[|Key|]> { }
+        ```
+    becomes ```
+        public class Cache<TKey> { }
+        ```
+
+rule STYLE003 "Awaitable methods end with Async"
+    severity warning
+    message "{symbol} returns an awaitable; name it {expected}"
+
+    require suffix "Async"
+        at Awaitable
+        neither
+            TestMethod
+            **.Main
+
+    fix "Rename to {expected}"
+
+    counterexample "test methods are exempt" ```
+        using System.Threading.Tasks;
+
+        public class OrderTests
+        {
+            [Xunit.Fact]
+            public Task LoadsOrders() => Task.CompletedTask;
+        }
+        ```
+
+    example fix ```
+        using System.Threading.Tasks;
+
+        public class OrderLoader
+        {
+            public Task<int> [|LoadOrders|]() => Task.FromResult(0);
+        }
+        ```
+    becomes ```
+        using System.Threading.Tasks;
+
+        public class OrderLoader
+        {
+            public Task<int> LoadOrdersAsync() => Task.FromResult(0);
+        }
+        ```
+
+rule STYLE004 "Exception types end with Exception"
+    severity warning
+    message "{symbol} is an exception; name it {expected}"
+
+    require suffix "Exception"
+        at derives System.Exception
+
+    fix "Rename to {expected}"
+
+    example fix ```
+        public class [|OrderNotFound|] : System.Exception { }
+        ```
+    becomes ```
+        public class OrderNotFoundException : System.Exception { }
+        ```
+
+rule STYLE005 "Private instance fields are _camelCase"
+    severity warning
+    message "Field {symbol} should be named {expected}"
+
+    require prefix "_" case camel
+        at private field
+        neither
+            static
+            const
+
+    fix "Rename to {expected}"
+
+    counterexample "static and const fields are covered by other rules" ```
+        public class Counter
+        {
+            private static int Instances;
+            private const int Limit = 10;
+            private int _count;
+        }
+        ```
+
+    example fix ```
+        public class Counter
+        {
+            private int [|count|];
+
+            public int Next() => ++count;
+        }
+        ```
+    becomes ```
+        public class Counter
+        {
+            private int _count;
+
+            public int Next() => ++_count;
+        }
+        ```
+
+rule STYLE006 "Constants are PascalCase"
+    severity warning
+    message "Constant {symbol} should be named {expected}"
+
+    require case pascal
+        at const
+        either
+            field
+            local
+
+    fix "Rename to {expected}"
+
+    example fix ```
+        public static class Retry
+        {
+            public const int [|MAX_RETRIES|] = 3;
+        }
+        ```
+    becomes ```
+        public static class Retry
+        {
+            public const int MaxRetries = 3;
+        }
+        ```
+
+rule STYLE007 "Parameters and locals are camelCase"
+    severity warning
+    message "{symbol} should be named {expected}"
+
+    require case camel
+        at either
+            parameter
+            local not const
+
+    fix "Rename to {expected}"
+
+    example fix ```
+        public class OrderService
+        {
+            public int Total(int [|OrderId|])
+            {
+                var [|Line_Count|] = OrderId * 2;
+                return Line_Count;
+            }
+        }
+        ```
+    becomes ```
+        public class OrderService
+        {
+            public int Total(int orderId)
+            {
+                var lineCount = orderId * 2;
+                return lineCount;
+            }
+        }
+        ```
+
+rule STYLE008 "Boolean properties read as questions"
+    severity info
+    message "{symbol} is a bool; consider {expected}"
+
+    require prefix ("Is" or "Has" or "Can") case pascal
+        at property
+        returns bool
+
+    // Derived, with one code action per prefix: IsActive, HasActive, CanActive.
+    fix "Rename to {expected}"
+
+    counterexample ```
+        public class Order
+        {
+            public bool IsPaid { get; set; }
+            public bool HasLines { get; set; }
+            public bool CanShip { get; set; }
+        }
+        ```
+
+    example fix ```
+        public class Order
+        {
+            public bool [|Paid|] { get; set; }
+        }
+        ```
+    becomes ```
+        public class Order
+        {
+            public bool IsPaid { get; set; }
+        }
+        ```
+
+rule STYLE009 "Type names avoid vague words"
+    severity info
+    message "{symbol} contains a vague word; name it after what it does"
+
+    forbid word ("Manager" or "Helper" or "Util" or "Utils")
+        at type
+
+    // No fix: a better name needs a person.
+
+    example ```
+        public class [|OrderManager|] { }
+        public static class [|StringUtils|] { }
+        ```
+
+    counterexample "word matching ignores substrings" ```
+        public class OrderScheduler { }
+        public class Managerial { }
+        ```
+
+rule STYLE010 "Top-level types live in a file named after them"
+    severity info
+    message "{symbol} should be declared in {expected}"
+
+    require file "{name}.cs"
+        at type
+        not nested
+
+    fix "Rename file to {expected}"
+
+    counterexample "nested types are exempt" in "Orders/OrderService.cs" ```
+        namespace Contoso.Orders;
+
+        public class OrderService
+        {
+            private sealed class Cache { }
+        }
+        ```
+
+    counterexample "generic arity is not part of the file name" in "Cache.cs" ```
+        public class Cache<T> { }
+        ```
+
+    example fix in "Orders/Service.cs" ```
+        namespace Contoso.Orders;
+
+        public class [|OrderService|] { }
+        ```
+    becomes in "Orders/OrderService.cs" ```
+        namespace Contoso.Orders;
+
+        public class OrderService { }
+        ```
