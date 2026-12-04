@@ -31,22 +31,20 @@ namespace Rules.Compiler.Tests
 
             namespace Demo
             {
-                [GeneratedParser("calc.ebnf", Terminals = new[] { "Name", "Number", "NEWLINE" }OPTIONS)]
+                [GeneratedParser("calc.ebnf", Terminals = new[] { "Name", "Number", "NEWLINE" })]
                 internal static partial class Calc
                 {
                 }
             }
             """;
 
-        /// <summary>A small grammar, with a choice of productions and recovery by lines.</summary>
+        /// <summary>
+        /// A small grammar, with a choice of productions, recovery by lines, a union for Line,
+        /// and the types the compiler needs for unions.
+        /// </summary>
         [Fact]
         public Task Calc_parser() =>
-            VerifyGenerated(CalcClass.Replace("OPTIONS", ""), "calc.ebnf", Calc);
-
-        /// <summary>The same grammar with Unions on: a union for Line, and the types the compiler needs for it.</summary>
-        [Fact]
-        public Task Calc_parser_with_unions() =>
-            VerifyGenerated(CalcClass.Replace("OPTIONS", ", Unions = true"), "calc.ebnf", Calc);
+            VerifyGenerated(CalcClass, "calc.ebnf", Calc);
 
         /// <summary>
         /// The parser Rules.Compiler builds from grammar/rules.ebnf. Rules.Compiler has the union

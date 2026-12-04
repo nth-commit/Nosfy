@@ -371,7 +371,31 @@ namespace Demo
             public LetSyntax? Let => LetSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Let)));
 
             public PrintSyntax? Print => PrintSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Print)));
+
+            /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
+            public LineChoice? Choice
+            {
+                get
+                {
+                    foreach (var child in Node.Children)
+                    {
+                        if (child is Node node)
+                        {
+                            switch (node.Kind)
+                            {
+                                case Kind.Let: return new LineChoice(new LetSyntax(node));
+                                case Kind.Print: return new LineChoice(new PrintSyntax(node));
+                            }
+                        }
+                    }
+
+                    return null;
+                }
+            }
         }
+
+        /// <summary>The option a Line node holds: <c>Let | Print</c></summary>
+        public union LineChoice(LetSyntax, PrintSyntax);
 
         /// <summary>A Print node: <c>'print' Name</c></summary>
         public readonly struct PrintSyntax
@@ -383,6 +407,50 @@ namespace Demo
             public static PrintSyntax? From(Element? element) => element is Node { Kind: Kind.Print } node ? new PrintSyntax(node) : null;
 
             public Leaf? Name => Node.Find("Name");
+        }
+
+        /// <summary>An Error node: a line that failed to parse, with its tokens.</summary>
+        public readonly struct ErrorSyntax
+        {
+            public ErrorSyntax(Node node) => Node = node;
+
+            public Node Node { get; }
+
+            public static ErrorSyntax? From(Element? element) => element is Node { Kind: Kind.Error } node ? new ErrorSyntax(node) : null;
+
+            public global::System.Collections.Generic.IEnumerable<Leaf> Tokens => global::System.Linq.Enumerable.OfType<Leaf>(Node.Children);
+        }
+
+        /// <summary>A Misplaced node: a line that reads as another line of the grammar, which doesn't belong where it stands.</summary>
+        public readonly struct MisplacedSyntax
+        {
+            public MisplacedSyntax(Node node) => Node = node;
+
+            public Node Node { get; }
+
+            public static MisplacedSyntax? From(Element? element) => element is Node { Kind: Kind.Misplaced } node ? new MisplacedSyntax(node) : null;
+
+            /// <summary>The line, read as the line of the grammar it is.</summary>
+            public Syntax Line => Syntax.From(global::System.Linq.Enumerable.First(global::System.Linq.Enumerable.OfType<Node>(Node.Children)));
+        }
+
+        /// <summary>The view of any node: one per production, and Error and Misplaced.</summary>
+        public union Syntax(ErrorSyntax, MisplacedSyntax, FileSyntax, LetSyntax, LineSyntax, PrintSyntax)
+        {
+            /// <summary>The view of <paramref name="node"/>, by its kind.</summary>
+            public static Syntax From(Node node)
+            {
+                switch (node.Kind)
+                {
+                    case Kind.Error: return new Syntax(new ErrorSyntax(node));
+                    case Kind.Misplaced: return new Syntax(new MisplacedSyntax(node));
+                    case Kind.File: return new Syntax(new FileSyntax(node));
+                    case Kind.Let: return new Syntax(new LetSyntax(node));
+                    case Kind.Line: return new Syntax(new LineSyntax(node));
+                    case Kind.Print: return new Syntax(new PrintSyntax(node));
+                    default: throw new global::System.ArgumentOutOfRangeException(nameof(node), node.Kind, null);
+                }
+            }
         }
 
         /// <summary>A syntax error that abandons the line: what was expected at a token.</summary>

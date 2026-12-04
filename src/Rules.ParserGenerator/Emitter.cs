@@ -495,12 +495,12 @@ namespace Rules.ParserGenerator
 
         // ------------------------------------------------------------ typed views
 
-        /// <summary>The name of the property that holds a production's option, with <c>Unions</c> on.</summary>
+        /// <summary>The name of the property that holds a production's option.</summary>
         public const string ChoiceProperty = "Choice";
 
         /// <summary>
         /// The productions whose options are all productions, each named once: <c>Item ::= Rule | Selector</c>.
-        /// With <c>Unions</c> on, each gets a union type of its options' views.
+        /// Each gets a union type of its options' views.
         /// </summary>
         public static Dictionary<string, List<string>> Choices(GrammarFile file, ImmutableArray<string> productions, ImmutableHashSet<string> terminals)
         {
@@ -536,9 +536,7 @@ namespace Rules.ParserGenerator
         /// <summary>A struct per production with a property for each production and named terminal it reads.</summary>
         private void Views()
         {
-            var choices = _target.Unions
-                ? Choices(_file, _productions, _terminals).Where(c => !c.Value.Contains(ChoiceProperty)).ToDictionary(c => c.Key, c => c.Value)
-                : new Dictionary<string, List<string>>();
+            var choices = Choices(_file, _productions, _terminals).Where(c => !c.Value.Contains(ChoiceProperty)).ToDictionary(c => c.Key, c => c.Value);
             foreach (var production in _productions)
             {
                 var counts = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -592,14 +590,11 @@ namespace Rules.ParserGenerator
                 }
             }
 
-            if (_target.Unions)
-            {
-                SyntaxUnion();
-            }
+            SyntaxUnion();
         }
 
         /// <summary>
-        /// With Unions on: views of the Error and Misplaced nodes the parser makes, and a union
+        /// Views of the Error and Misplaced nodes the parser makes, and a union
         /// of every view, so that a switch over any node can cover every kind.
         /// </summary>
         private void SyntaxUnion()

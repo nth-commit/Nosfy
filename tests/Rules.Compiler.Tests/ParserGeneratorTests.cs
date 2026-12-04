@@ -95,17 +95,14 @@ namespace Rules.Compiler.Tests
             Assert.Equal(new[] { "PG001: No AdditionalFiles item is named 'demo.ebnf'" }, diagnostics.Select(d => $"{d.Id}: {d.GetMessage()}"));
         }
 
-        /// <remarks>
-        /// The Roslyn these tests reference can't parse union types, so these read the generated
-        /// text. Rules.Compiler turns unions on, and the SDK's compiler builds them.
-        /// </remarks>
         [Fact]
         public void Gives_a_choice_of_productions_a_union()
         {
-            var (compilation, diagnostics) = Run("List ::= Item ( NEWLINE Item )*\nItem ::= Pair | Single\nPair ::= 'a' Name\nSingle ::= 'b'\n", unions: true);
+            var (compilation, diagnostics) = Run("List ::= Item ( NEWLINE Item )*\nItem ::= Pair | Single\nPair ::= 'a' Name\nSingle ::= 'b'\n");
             var generated = Generated(compilation);
 
             Assert.Empty(diagnostics);
+            Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString()));
             Assert.Contains("public union ItemChoice(PairSyntax, SingleSyntax);", generated);
             Assert.Contains("public ItemChoice? Choice", generated);
             Assert.Contains("case Kind.Pair: return new ItemChoice(new PairSyntax(node));", generated);
@@ -116,19 +113,9 @@ namespace Rules.Compiler.Tests
         }
 
         [Fact]
-        public void Writes_no_unions_unless_told()
-        {
-            var (compilation, _) = Run("List ::= Item ( NEWLINE Item )*\nItem ::= Pair | Single\nPair ::= 'a' Name\nSingle ::= 'b'\n");
-            var generated = Generated(compilation);
-
-            Assert.DoesNotContain("union ", generated);
-            Assert.DoesNotContain("IUnion", generated);
-        }
-
-        [Fact]
         public void Gives_no_union_to_a_choice_with_an_option_named_Choice()
         {
-            var (compilation, diagnostics) = Run("List ::= Item ( NEWLINE Item )*\nItem ::= Choice | Single\nChoice ::= 'a' Name\nSingle ::= 'b'\n", unions: true);
+            var (compilation, diagnostics) = Run("List ::= Item ( NEWLINE Item )*\nItem ::= Choice | Single\nChoice ::= 'a' Name\nSingle ::= 'b'\n");
 
             Assert.Equal(new[] { "PG006: demo.ebnf: Item gets no union type, because one of its options is named Choice" }, diagnostics.Select(d => $"{d.Id}: {d.GetMessage()}"));
             Assert.DoesNotContain("ItemChoice", Generated(compilation));
@@ -217,12 +204,12 @@ namespace Rules.Compiler.Tests
         }
 
         private static (Compilation Compilation, ImmutableArray<Diagnostic> Diagnostics) Run(
-            string? grammar, int? lookahead = null, bool unions = false, string terminals = "\"Name\", \"NEWLINE\"", string? extra = null)
+            string? grammar, int? lookahead = null, string terminals = "\"Name\", \"NEWLINE\"", string? extra = null)
         {
             var parse = new CSharpParseOptions(LanguageVersion.Preview);
             var source = Source
                 .Replace("TERMINALS", terminals)
-                .Replace("OPTIONS", (lookahead is { } k ? $", Lookahead = {k}" : "") + (unions ? ", Unions = true" : ""));
+                .Replace("OPTIONS", (lookahead is { } k ? $", Lookahead = {k}" : ""));
             var compilation = CSharpCompilation.Create(
                 "Demo",
                 new[] { source, extra }.Where(t => t != null).Select(t => CSharpSyntaxTree.ParseText(t!, parse)),

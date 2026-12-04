@@ -10,8 +10,7 @@ namespace Rules.Compiler.Language
     [GeneratedParser(
         "rules.ebnf",
         Terminals = ["Identifier", "String", "Integer", "CodeBlock", "NEWLINE", "INDENT", "DEDENT"],
-        Lookahead = 2,
-        Unions = true)]
+        Lookahead = 2)]
     public static partial class RulesGrammar
     {
         /// <summary>

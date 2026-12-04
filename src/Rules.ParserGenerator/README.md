@@ -41,8 +41,10 @@ list with an `EndOfFile` token: `new Calc.Token(Calc.TokenKind.Name, "x", new Ca
 `Calc.Parse(tokens)` returns a `Result`: the tree's `Root` and the syntax errors in
 `Diagnostics`. See [Tokens](#tokens) for what else the generator gives the lexer.
 
-The generated code uses C# 9 features (target-typed conditional expressions). A project
-on netstandard2.0 or .NET Framework needs `<LangVersion>9</LangVersion>` or later.
+The generated code uses union types, a C# preview feature of the .NET 11 SDK: the project
+needs `<LangVersion>preview</LangVersion>`. A target before .NET 11 lacks the types the
+compiler needs for unions (`IUnion` and `UnionAttribute`), and the generator adds them to
+the project when it can't find them.
 
 ## The attribute
 
@@ -51,7 +53,6 @@ on netstandard2.0 or .NET Framework needs `<LangVersion>9</LangVersion>` or late
 | `Grammar`   |         | The `AdditionalFiles` item's file name. |
 | `Terminals` | none    | Productions the tokens implement. Each gets a `TokenKind` member. |
 | `Lookahead` | 2       | How many tokens the parser looks ahead to choose an option. |
-| `Unions`    | false   | Gives a choice of productions a union type. See [Unions](#unions). |
 
 ## Tokens
 
@@ -134,8 +135,7 @@ in order. Each production `X` also gets a `XSyntax` struct, a typed view of an `
 
 ## Unions
 
-With `Unions = true`, a production whose options are all productions gets a union type
-of their views. For `Line ::= Let | Print`, the generator writes
+A production whose options are all productions gets a union type of their views. For `Line ::= Let | Print`, the generator writes
 `union LineChoice(LetSyntax, PrintSyntax)` and gives `LineSyntax` a `Choice` property.
 A switch over it must handle each option:
 
@@ -171,11 +171,6 @@ string Name(Calc.Node node) => Calc.Syntax.From(node) switch
 
 `ErrorSyntax.Tokens` holds the broken line's tokens. `MisplacedSyntax.Line` is the line's
 view, read as the line of the grammar it is.
-
-Union types are a C# preview feature of the .NET 11 SDK: the project needs
-`<LangVersion>preview</LangVersion>`. A target before .NET 11 lacks the types the
-compiler needs for them (`IUnion` and `UnionAttribute`). The generator adds them to
-the project when it can't find them.
 
 ## Errors and recovery
 

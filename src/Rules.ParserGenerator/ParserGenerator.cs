@@ -52,14 +52,6 @@ namespace Rules.ParserGenerator
                     /// that this many tokens don't decide fails the build (PG003).
                     /// </summary>
                     public int Lookahead { get; set; } = 2;
-
-                    /// <summary>
-                    /// Gives each production whose options are all productions, such as
-                    /// <c>Item ::= Rule | Selector</c>, a union type of their typed views
-                    /// (<c>ItemChoice</c>), and a <c>Choice</c> property of that type. Union types
-                    /// need a compiler that supports them.
-                    /// </summary>
-                    public bool Unions { get; set; }
                 }
             }
             """;
@@ -124,7 +116,7 @@ namespace Rules.ParserGenerator
                 c.GetTypeByMetadataName("System.Runtime.CompilerServices.IUnion") is { } type && c.IsSymbolAccessibleWithin(type, c.Assembly));
             context.RegisterSourceOutput(targets.Collect().Combine(hasUnionTypes), (spc, pair) =>
             {
-                if (!pair.Right && pair.Left.Any(t => t.Unions))
+                if (!pair.Right && pair.Left.Length > 0)
                 {
                     spc.AddSource("UnionTypes.g.cs", UnionSource);
                 }
@@ -206,12 +198,9 @@ namespace Rules.ParserGenerator
                 return;
             }
 
-            if (target.Unions)
+            foreach (var choice in Emitter.Choices(file, syntactic, terminals).Where(c => c.Value.Contains(Emitter.ChoiceProperty)))
             {
-                foreach (var choice in Emitter.Choices(file, syntactic, terminals).Where(c => c.Value.Contains(Emitter.ChoiceProperty)))
-                {
-                    context.ReportDiagnostic(Diagnostic.Create(ChoiceClash, location, target.Grammar, choice.Key));
-                }
+                context.ReportDiagnostic(Diagnostic.Create(ChoiceClash, location, target.Grammar, choice.Key));
             }
 
             var source = new Emitter(target, file, syntactic, kinds, analysis).Emit();
@@ -260,7 +249,6 @@ namespace Rules.ParserGenerator
             string Grammar,
             string Terminals,
             int Lookahead,
-            bool Unions,
             LocationInfo Location)
         {
             public static Target From(GeneratorAttributeSyntaxContext context)
@@ -270,16 +258,11 @@ namespace Rules.ParserGenerator
                 var grammar = attribute.ConstructorArguments.Length > 0 ? attribute.ConstructorArguments[0].Value as string ?? "" : "";
                 var terminals = "";
                 var lookahead = 2;
-                var unions = false;
                 foreach (var argument in attribute.NamedArguments)
                 {
                     if (argument.Key == "Lookahead" && argument.Value.Value is int k)
                     {
                         lookahead = k;
-                    }
-                    else if (argument.Key == "Unions" && argument.Value.Value is bool u)
-                    {
-                        unions = u;
                     }
                     else if (argument.Key == "Terminals" && !argument.Value.IsNull)
                     {
@@ -299,7 +282,6 @@ namespace Rules.ParserGenerator
                     grammar,
                     terminals,
                     lookahead,
-                    unions,
                     new LocationInfo(lines.Path, location.SourceSpan, lines.Span));
             }
         }
