@@ -24,10 +24,10 @@ namespace Rules.Compiler.Tests
             var result = Parser.Parse(text);
 
             Assert.Equal(new[] { "RULES001 2:27 ',' Expected the end of the line, found ','" }, Describe(text, result));
-            var first = Body(result.RuleSet.Rules[0]);
-            Assert.Equal("error", ParserTests.Show(first.Effect!.Lines));
+            var first = result.RuleSet.Rules[0].RuleBody!;
+            Assert.Equal("error", ParserTests.Show(first.Effect!.Body!.ConditionLines));
             Assert.Single(first.Examples);
-            Assert.Equal("BAD2", result.RuleSet.Rules[1].Id.Text);
+            Assert.Equal("BAD2", result.RuleSet.Rules[1].Identifier!.Text);
         }
 
         [Fact]
@@ -42,7 +42,7 @@ namespace Rules.Compiler.Tests
             var result = Parser.Parse(text);
 
             Assert.Equal(new[] { "RULES001 3:12 ',' Expected a condition, found ','" }, Describe(text, result));
-            Assert.Equal("lines(System.Console; error; not(abstract))", ParserTests.Show(Body(result.RuleSet.Rules[0]).Effect!.Lines));
+            Assert.Equal("lines(System.Console; error; not(abstract))", ParserTests.Show(result.RuleSet.Rules[0].RuleBody!.Effect!.Body!.ConditionLines));
         }
 
         [Fact]
@@ -93,7 +93,7 @@ namespace Rules.Compiler.Tests
             var result = Parser.Parse(text);
 
             Assert.Equal(new[] { expected }, Describe(text, result));
-            Assert.Equal(new[] { "BAD1", "OK2" }, result.RuleSet.Rules.Select(r => r.Id.Text));
+            Assert.Equal(new[] { "BAD1", "OK2" }, result.RuleSet.Rules.Select(r => r.Identifier!.Text));
         }
 
         [Theory]
@@ -121,7 +121,7 @@ namespace Rules.Compiler.Tests
 
             Assert.Empty(Describe(text, result));
             Assert.Null(result.RuleSet.Name);
-            Assert.Equal("OK1", Assert.Single(result.RuleSet.Rules).Id.Text);
+            Assert.Equal("OK1", Assert.Single(result.RuleSet.Rules).Identifier!.Text);
         }
 
         [Fact]
@@ -132,7 +132,7 @@ namespace Rules.Compiler.Tests
             var result = Parser.Parse(text);
 
             Assert.Equal(new[] { "RULES001 1:1 'ruleset' Expected 'namespace', 'using', 'rule', 'selector', 'prelude' or 'target', found identifier 'ruleset'" }, Describe(text, result));
-            Assert.Equal("BAD1", Assert.Single(result.RuleSet.Rules).Id.Text);
+            Assert.Equal("BAD1", Assert.Single(result.RuleSet.Rules).Identifier!.Text);
         }
 
         [Fact]
@@ -151,7 +151,7 @@ namespace Rules.Compiler.Tests
             var misplaced = "rule BAD1 \"Title\"\n    forbid System.Console\n    severity error\n";
             var broken = "rule BAD1 \"Title\"\n    forbid System.Console\n    severity ,\n";
 
-            Assert.Equal(new[] { "RULES001 3:5 'severity' Settings come before the effect" }, Describe(misplaced, Parser.Parse(misplaced)));
+            Assert.Equal(new[] { "RULES001 3:5 'severity' Settings come before the effect" }, Describe(misplaced, ParserTests.SyntaxErrors(misplaced)));
             Assert.Equal(new[] { "RULES001 3:14 ',' Expected error, warning, info or hidden, found ','" }, Describe(broken, Parser.Parse(broken)));
         }
 
@@ -199,11 +199,11 @@ namespace Rules.Compiler.Tests
             Assert.Equal("Rule ID 'bad1' must be upper-case letters and digits, ending in a digit (e.g. ARCH001)", diagnostic.Message);
         }
 
-        private static RuleBodySyntax Body(RuleSyntax rule) => Assert.IsType<RuleBodySyntax>(rule.Content.Value);
-
         /// <summary>Each diagnostic as "ID line:column 'spanned text' message", lines and columns from 1.</summary>
-        private static string[] Describe(string text, ParseResult result) =>
-            result.Diagnostics.Select(d =>
+        private static string[] Describe(string text, ParseResult result) => Describe(text, result.Diagnostics);
+
+        private static string[] Describe(string text, System.Collections.Generic.IEnumerable<RulesDiagnostic> diagnostics) =>
+            diagnostics.Select(d =>
             {
                 var lineStart = d.Span.Start == 0 ? 0 : text.LastIndexOf('\n', d.Span.Start - 1) + 1;
                 var line = text.Take(d.Span.Start).Count(c => c == '\n') + 1;

@@ -14,9 +14,9 @@ namespace Rules.Compiler.Language
     /// <summary>
     /// Parses a .rules file: <see cref="Lexer"/>, then <see cref="RulesGrammar"/>, the parser
     /// generated from grammar/rules.ebnf, then <see cref="SyntaxBuilder"/>, which turns its
-    /// tree into the syntax records and makes the checks the grammar can't express. It
-    /// follows the error rules at the end of the grammar: it always returns a tree, and a
-    /// line that doesn't parse costs that line only, so one mistake reports one error.
+    /// tree into the syntax records. It follows the error rules at the end of the grammar: it
+    /// always returns a tree, and a line that doesn't parse costs that line only, so one
+    /// mistake reports one error. The Binder reports a rule's lines out of order.
     /// </summary>
     public static class Parser
     {

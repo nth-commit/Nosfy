@@ -152,7 +152,7 @@ namespace Rules.ExampleRunner
                         case SelectorSyntax selector when resolvedSelectors.Contains(selector.Name.Text) && selectors != null:
                             RunSelectorExamples(setup, selector, selectors);
                             break;
-                        case RuleSyntax rule when resolvedRules.Contains(rule.Id.Text):
+                        case RulesGrammar.RuleSyntax rule when resolvedRules.Contains(rule.Identifier!.Text):
                             await RunExamplesAsync(setup, rule);
                             break;
                     }
@@ -262,10 +262,15 @@ namespace Rules.ExampleRunner
                     .ToList();
             }
 
-            private async Task RunExamplesAsync(ExampleSetup setup, RuleSyntax rule)
+            /// <summary>
+            /// Runs a rule's examples. The file has no syntax errors, so the rule's lines stand in
+            /// the grammar's order and its view holds them all.
+            /// </summary>
+            private async Task RunExamplesAsync(ExampleSetup setup, RulesGrammar.RuleSyntax rule)
             {
+                var id = rule.Identifier!.Text;
                 var analyzers = _runner._analyzers
-                    .Where(a => a.SupportedDiagnostics.Any(d => d.Id == rule.Id.Text))
+                    .Where(a => a.SupportedDiagnostics.Any(d => d.Id == id))
                     .ToImmutableArray();
                 if (analyzers.IsEmpty)
                 {
@@ -275,56 +280,52 @@ namespace Rules.ExampleRunner
 
                 // A rule's examples, or each case's, with the case named in failures. A case's
                 // examples check what that case reports: an earlier case may report the same code.
-                var bodies = rule.Content switch
-                {
-                    RuleBodySyntax body => new[] { (Case: (int?)null, Body: body) },
-                    RuleCasesSyntax cases => cases.Cases
-                        .Select((c, i) => (Case: (int?)(i + 1), Body: c.Body))
-                        .ToArray(),
-                };
+                var bodies = rule.RuleBody is { } ruleBody
+                    ? new[] { (Case: (int?)null, Body: ruleBody) }
+                    : rule.RuleCases
+                        .Select((c, i) => (Case: (int?)(i + 1), Body: c.RuleBody!))
+                        .ToArray();
 
                 foreach (var (caseNumber, body) in bodies)
                 {
-                    var checkedId = caseNumber is { } n ? $"{rule.Id.Text} case {n}" : rule.Id.Text;
+                    var checkedId = caseNumber is { } n ? $"{id} case {n}" : id;
                     // The body's examples, with whether each passed, for a fix's `example N`.
-                    var violations = new List<(ViolationExampleSyntax Example, bool? Passed)>();
+                    var violations = new List<(RulesGrammar.ExampleSyntax Example, bool? Passed)>();
                     foreach (var example in body.Examples)
                     {
                         var name = $"{checkedId} {Describe(example)}";
-                        var passed = example switch
+                        var violation = example.Kind == RulesGrammar.ExampleKind.Example;
+                        var passed = await CheckAsync(setup, id, caseNumber, name, analyzers, example.CodeBlock!.Token, Path(example), expectViolation: violation, example.Node.Span);
+                        if (violation)
                         {
-                            ViolationExampleSyntax violation => await CheckAsync(setup, rule.Id.Text, caseNumber, name, analyzers, violation.Code, violation.Path?.Text, expectViolation: true, example.Span),
-                            NonexampleSyntax nonexample => await CheckAsync(setup, rule.Id.Text, caseNumber, name, analyzers, nonexample.Code, nonexample.Path?.Text, expectViolation: false, example.Span),
-                        };
-                        if (example.Value is ViolationExampleSyntax v)
-                        {
-                            violations.Add((v, passed));
+                            violations.Add((example, passed));
                         }
 
                         Count(passed);
                     }
 
-                    for (var i = 0; i < body.Fixes.Length; i++)
+                    var fixes = body.Fixes;
+                    for (var i = 0; i < fixes.Count; i++)
                     {
                         // A fix is named by its place when there is more than one.
-                        var fixName = body.Fixes.Length > 1 ? $"fix {i + 1}" : "fix";
-                        foreach (var example in body.Fixes[i].Examples)
+                        var fixName = fixes.Count > 1 ? $"fix {i + 1}" : "fix";
+                        foreach (var example in fixes[i].FixBody?.FixExamples ?? Array.Empty<RulesGrammar.FixExampleSyntax>())
                         {
-                            if (example.Reference is { } reference)
+                            if (example.Integer is { } reference)
                             {
                                 // The binder checked the number. The example was checked as an
                                 // example already; when it failed, its failure stands for both.
                                 var (referenced, passed) = violations[int.Parse(reference.Text) - 1];
-                                var label = referenced.Label is { } l ? $" (\"{l.Text}\")" : "";
+                                var label = referenced.String is { } l ? $" (\"{l.Text}\")" : "";
                                 var name = $"{checkedId} {fixName} example {reference.Text}{label}";
                                 Count(passed == true
-                                    ? await CheckFixAsync(setup, rule.Id.Text, caseNumber, i + 1, name, analyzers, example, referenced.Code, referenced.Path?.Text, checkBefore: false)
+                                    ? await CheckFixAsync(setup, id, caseNumber, i + 1, name, analyzers, example, referenced.CodeBlock!.Token, Path(referenced), checkBefore: false)
                                     : null);
                             }
                             else
                             {
-                                var name = $"{checkedId} {fixName} {Describe(example.Label)}";
-                                Count(await CheckFixAsync(setup, rule.Id.Text, caseNumber, i + 1, name, analyzers, example, example.Before!.Value, example.Path?.Text, checkBefore: true));
+                                var name = $"{checkedId} {fixName} {Describe(example.String?.Token)}";
+                                Count(await CheckFixAsync(setup, id, caseNumber, i + 1, name, analyzers, example, example.Before!.Value, example.Path?.Text, checkBefore: true));
                             }
                         }
                     }
@@ -348,11 +349,7 @@ namespace Rules.ExampleRunner
                 foreach (var example in selector.Examples)
                 {
                     var name = $"{selector.Name.Text} {Describe(example)}";
-                    Count(example switch
-                    {
-                        ViolationExampleSyntax violation => CheckSelector(setup, selector.Name.Text, name, selectors, violation.Code, violation.Path?.Text, expectMatch: true, example.Span),
-                        NonexampleSyntax nonexample => CheckSelector(setup, selector.Name.Text, name, selectors, nonexample.Code, nonexample.Path?.Text, expectMatch: false, example.Span),
-                    });
+                    Count(CheckSelector(setup, selector.Name.Text, name, selectors, example.CodeBlock!.Token, Path(example), expectMatch: example.Kind == RulesGrammar.ExampleKind.Example, example.Node.Span));
                 }
             }
 
@@ -629,19 +626,19 @@ namespace Rules.ExampleRunner
                 int fixNumber,
                 string name,
                 ImmutableArray<DiagnosticAnalyzer> analyzers,
-                FixExampleSyntax example,
+                RulesGrammar.FixExampleSyntax example,
                 Token before,
                 string? path,
                 bool checkBefore)
             {
-                if (checkBefore && !await CheckAsync(setup, id, caseNumber, name, analyzers, before, path, expectViolation: true, example.Span))
+                if (checkBefore && !await CheckAsync(setup, id, caseNumber, name, analyzers, before, path, expectViolation: true, example.Node.Span))
                 {
                     return false;
                 }
 
                 if (FixProvider(analyzers) is not { } provider)
                 {
-                    Fail(example.Span, FailureId, $"{name}: the analyzer has no code fix provider");
+                    Fail(example.Node.Span, FailureId, $"{name}: the analyzer has no code fix provider");
                     return false;
                 }
 
@@ -655,26 +652,26 @@ namespace Rules.ExampleRunner
 
                 if (error != null)
                 {
-                    Fail(example.Span, FailureId, $"{name}: {error}");
+                    Fail(example.Node.Span, FailureId, $"{name}: {error}");
                     return false;
                 }
 
-                if (Difference(example.After.Text, result!) is { } difference)
+                if (Difference(example.After!.Value.Text, result!) is { } difference)
                 {
-                    Fail(example.Span, FailureId, $"{name}: the fixed code differs from the 'becomes' block at line {difference.Line}: expected {difference.Expected}, but the fix wrote {difference.Actual}");
+                    Fail(example.Node.Span, FailureId, $"{name}: the fixed code differs from the 'becomes' block at line {difference.Line}: expected {difference.Expected}, but the fix wrote {difference.Actual}");
                     return false;
                 }
 
                 var expectedPath = example.AfterPath?.Text ?? path ?? "Example.cs";
                 if (resultPath != expectedPath)
                 {
-                    Fail(example.Span, FailureId, example.AfterPath == null
+                    Fail(example.Node.Span, FailureId, example.AfterPath == null
                         ? $"{name}: the fix renamed the document to \"{resultPath}\"; say so with 'becomes in \"{resultPath}\"'"
                         : $"{name}: the 'becomes' block is in \"{expectedPath}\", but the fix left the document in \"{resultPath}\"");
                     return false;
                 }
 
-                return await CheckAsync(setup, id, caseNumber, $"{name}, its 'becomes' block", analyzers, example.After, example.AfterPath?.Text ?? path, expectViolation: false, example.Span, allowTodoErrors: true);
+                return await CheckAsync(setup, id, caseNumber, $"{name}, its 'becomes' block", analyzers, example.After!.Value, example.AfterPath?.Text ?? path, expectViolation: false, example.Node.Span, allowTodoErrors: true);
             }
 
             /// <summary>The code fix provider generated in the rule's analyzer class.</summary>
@@ -950,13 +947,15 @@ namespace Rules.ExampleRunner
 
         private static bool IsNamespace(Compilation compilation, string name) => SymbolResolver.Namespace(compilation, name) != null;
 
-        private static string Describe(ExampleSyntax example) => example switch
+        /// <summary>An example as failures name it: <c>example "label"</c>, or <c>nonexample</c>.</summary>
+        private static string Describe(RulesGrammar.ExampleSyntax example)
         {
-            ViolationExampleSyntax { Label: { } label } => $"example \"{label.Text}\"",
-            ViolationExampleSyntax => "example",
-            NonexampleSyntax { Label: { } label } => $"nonexample \"{label.Text}\"",
-            NonexampleSyntax => "nonexample",
-        };
+            var keyword = example.Kind == RulesGrammar.ExampleKind.Nonexample ? "nonexample" : "example";
+            return example.String is { } label ? $"{keyword} \"{label.Text}\"" : keyword;
+        }
+
+        /// <summary>The example's document path, from <c>in "path"</c>.</summary>
+        private static string? Path(RulesGrammar.ExampleSyntax example) => example.FileName?.String?.Text;
 
         private static string Describe(Token? label) => label is { } l ? $"example \"{l.Text}\"" : "example";
 

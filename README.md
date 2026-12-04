@@ -69,18 +69,20 @@ and the example runner.
   generates from [grammar/rules.ebnf](grammar/rules.ebnf) at build time. It
   recovers line by line, so a file reports every syntax error at once, one
   per broken line (RULES001). `SyntaxBuilder` turns its tree into the syntax
-  records and makes the checks the grammar doesn't express: the order of a
-  rule's lines, a rule or case without an effect, a rule with one case,
-  `using` after an item, and a lone wildcard. The parser keeps a rule's line
-  out of order as a Misplaced node without reporting it (`ReportMisplaced` in
-  `RulesGrammar.cs`), and `SyntaxBuilder` says where the line belongs.
-  Settings, a fix's title and actions, and the lines of conditions stay the
-  typed views the generator writes.
+  records for the file, its selectors, preludes and usings, and rewords the
+  parser's errors. It checks `using` after an item and a lone wildcard. Rules,
+  examples, settings, fixes and the lines of conditions stay the typed views
+  the generator writes.
 - `Binder` checks the semantics and lowers the syntax tree to `BoundModel`,
-  which holds only what the emitter can generate. Anything the grammar
-  allows but the compiler can't generate yet is reported as RULES002 at that
-  construct. Semantic errors are RULES003. RULES005 warns of a `custom` in a
-  `forbid` of references with nothing beside it that names a type or member.
+  which holds only what the emitter can generate. It reads the lines of a
+  rule, a case and a fix in the order they stand and reports a line out of
+  the grammar's order, a rule or case without an effect, and a rule with one
+  case, as syntax errors (RULES001). The parser keeps such a line out of
+  order as a Misplaced node without reporting it (`ReportMisplaced` in
+  `RulesGrammar.cs`). Anything the grammar allows but the compiler can't
+  generate yet is reported as RULES002 at that construct. Semantic errors
+  are RULES003. RULES005 warns of a `custom` in a `forbid` of references with
+  nothing beside it that names a type or member.
 - `Emitter` writes one sealed analyzer class with a `DiagnosticDescriptor` per
   rule and a field per selector, and passes the rules' effects to the engine as
   data. Rules and selectors share each selector's field. When a rule has a

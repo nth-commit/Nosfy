@@ -6,6 +6,9 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis.Text;
 using Rules.Compiler.Language;
+using static Rules.Compiler.Language.TreeReading;
+using Kind = Rules.Compiler.Language.RulesGrammar.Kind;
+using Node = Rules.Compiler.Language.RulesGrammar.Node;
 
 namespace Rules.Compiler.Binding
 {
@@ -45,6 +48,9 @@ namespace Rules.Compiler.Binding
         };
 
         private readonly List<RulesDiagnostic> _diagnostics = new List<RulesDiagnostic>();
+
+        /// <summary>The syntax errors reported; a rule or case that adds one has failed.</summary>
+        private int _syntaxErrors;
 
         private readonly HashSet<string> _selectors = new HashSet<string>();
 
@@ -145,6 +151,16 @@ namespace Rules.Compiler.Binding
         private void Warning(Microsoft.CodeAnalysis.DiagnosticDescriptor descriptor, TextSpan span, string message) =>
             _diagnostics.Add(new RulesDiagnostic(descriptor, span, message));
 
+        /// <summary>
+        /// A rule's line out of the grammar's order, or a rule or case without what the grammar
+        /// requires of it. The grammar gives these, so they are syntax errors (RULES001).
+        /// </summary>
+        private void SyntaxError(TextSpan span, string message)
+        {
+            _syntaxErrors++;
+            _diagnostics.Add(new RulesDiagnostic(RulesDiagnostics.SyntaxError, span, message));
+        }
+
         private BoundRuleSet BindRuleSet(RuleSetSyntax syntax, string className, string? rootNamespace)
         {
             // Errors about the file as a whole point at its header, or, without one, at its first line.
@@ -221,22 +237,17 @@ namespace Rules.Compiler.Binding
                         }
 
                         break;
-                    case RuleSyntax rule:
-                        // A rule whose ID is missing was reported by the parser.
-                        if (rule.Id.Text.Length > 0 && !RuleIdPattern.IsMatch(rule.Id.Text))
-                        {
-                            Error(rule.Id.Span, $"Rule ID '{rule.Id.Text}' must be upper-case letters and digits, ending in a digit (e.g. ARCH001)");
-                        }
-                        else if (rule.Id.Text.Length > 0 && !ids.Add(rule.Id.Text))
-                        {
-                            Error(rule.Id.Span, $"Rule ID '{rule.Id.Text}' is already used in this rule set");
-                        }
-
-                        if (BindRule(rule, _analyzerType) is { } bound)
+                    case RulesGrammar.RuleSyntax rule:
+                        var id = RuleId(rule);
+                        CheckRuleId(id, ids);
+                        if (BindRule(rule, id, _analyzerType) is { } bound)
                         {
                             rules.Add(bound);
                         }
 
+                        break;
+                    case BrokenRuleSyntax broken:
+                        CheckRuleId(broken.Id, ids);
                         break;
                 }
             }
@@ -258,6 +269,19 @@ namespace Rules.Compiler.Binding
                 OrderSelectors(syntax.Selectors),
                 rules.ToImmutable(),
                 new BoundExamples(target?.Framework.Text ?? TargetFrameworks.Default, preludes.ToImmutable(), usings));
+        }
+
+        /// <summary>A rule ID's form, and that no other rule has it. A missing ID was reported by the parser.</summary>
+        private void CheckRuleId(Token id, HashSet<string> ids)
+        {
+            if (id.Text.Length > 0 && !RuleIdPattern.IsMatch(id.Text))
+            {
+                Error(id.Span, $"Rule ID '{id.Text}' must be upper-case letters and digits, ending in a digit (e.g. ARCH001)");
+            }
+            else if (id.Text.Length > 0 && !ids.Add(id.Text))
+            {
+                Error(id.Span, $"Rule ID '{id.Text}' is already used in this rule set");
+            }
         }
 
         private void BindSelector(SelectorSyntax selector)
@@ -406,14 +430,122 @@ namespace Rules.Compiler.Binding
                 (char.IsLetter(part[0]) || part[0] == '_') &&
                 part.All(c => char.IsLetterOrDigit(c) || c == '_'));
 
-        private BoundRule? BindRule(RuleSyntax rule, string defaultCategory)
+        // ------------------------------------------------------------ rules
+
+        /// <summary>A rule's ID, or a missing one after 'rule' when the parser found none; the parser reported that.</summary>
+        private static Token RuleId(RulesGrammar.RuleSyntax rule) =>
+            rule.Identifier?.Token ?? new Token(TokenKind.Identifier, "", new TextSpan(FirstToken(rule.Node).Span.End, 0));
+
+        /// <summary>A rule's or case's body, as its lines are read: an effect, its examples, its fixes.</summary>
+        private sealed class Body
         {
-            _ruleId = rule.Id.Text;
+            /// <param name="owner">"rule" or "case", for messages.</param>
+            public Body(string owner) => Owner = owner;
+
+            /// <summary>"rule" or "case", for messages.</summary>
+            public string Owner { get; }
+
+            /// <summary>Whether a line of the body has been read.</summary>
+            public bool Started { get; set; }
+
+            /// <summary>The Effect line, or the Error line of an effect that didn't parse.</summary>
+            public Node? Effect { get; set; }
+
+            public List<RulesGrammar.ExampleSyntax> Examples { get; } = new List<RulesGrammar.ExampleSyntax>();
+
+            /// <summary>The fixes whose first line parsed.</summary>
+            public List<RulesGrammar.FixSyntax> Fixes { get; } = new List<RulesGrammar.FixSyntax>();
+        }
+
+        /// <param name="Message">The string of the case's `message`, which replaces the rule's.</param>
+        private sealed record Case(Token Keyword, Token? Message, Body Body);
+
+        /// <summary>
+        /// Reads a rule's lines in the order they stand, reports a line out of the grammar's
+        /// order, and binds the rule. The parser keeps a line out of order as a Misplaced node
+        /// and leaves it to this (<c>RulesGrammar.ReportMisplaced</c>). A line that didn't parse
+        /// has the parser's error, and no other.
+        /// </summary>
+        // Rule ::= 'rule' Identifier String INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT
+        private BoundRule? BindRule(RulesGrammar.RuleSyntax rule, Token id, string defaultCategory)
+        {
+            _ruleId = id.Text;
+            var reports = _syntaxErrors;
+            var settings = new List<RulesGrammar.SettingSyntax>();
+            var body = new Body("rule");
+            var ruleCases = new List<Case>();
+
+            // A 'case' line makes the rule one with cases, whether or not it parsed.
+            var withCases = false;
+            foreach (var line in BlockLines(rule.Node))
+            {
+                var (inner, misplaced) = Unwrap(line);
+                if (FirstLeaf(line)?.Token is not { } first)
+                {
+                    continue;
+                }
+
+                var broken = ReportedByParser(inner, misplaced, Kind.Rule);
+                var lineFailed = inner.Kind == Kind.Error || Failed(line);
+                inner = Partial(inner);
+                if (IsSetting(first))
+                {
+                    if (inner.Kind == Kind.Setting)
+                    {
+                        settings.Add(new RulesGrammar.SettingSyntax(inner));
+                        if ((body.Started || withCases) && !lineFailed)
+                        {
+                            SyntaxError(first.Span, withCases ? "Settings come before the cases" : "Settings come before the effect");
+                        }
+                    }
+                }
+                else if (first.IsKeyword("case"))
+                {
+                    if (body.Started)
+                    {
+                        if (!broken)
+                        {
+                            SyntaxError(first.Span, "A rule has one effect or two or more cases, not both");
+                        }
+                    }
+                    else
+                    {
+                        withCases = true;
+                        if (inner.Kind == Kind.RuleCase)
+                        {
+                            ruleCases.Add(ReadCase(inner));
+                        }
+                    }
+                }
+                else if (withCases && StartsBodyLine(first))
+                {
+                    if (!broken)
+                    {
+                        SyntaxError(first.Span, "In a rule with cases, effects, fixes and examples go inside a case");
+                    }
+                }
+                else if (StartsBodyLine(first))
+                {
+                    BodyLine(body, inner, lineFailed);
+                }
+            }
+
+            var failed = HeaderError(rule.Node) != null || _syntaxErrors != reports || Failed(rule.Node);
+            if (ruleCases.Count == 1 && !failed)
+            {
+                SyntaxError(ruleCases[0].Keyword.Span, "A rule with cases needs two or more; move this case's lines into the rule");
+            }
+
+            if (ruleCases.Count == 0 && body.Effect == null && !failed)
+            {
+                SyntaxError(id.Span, $"Rule {id.Text} has no effect; add a 'forbid', 'require' or 'restrict' line");
+            }
+
             RulesGrammar.Severity? severity = null;
             Token? messageText = null;
             string? category = null, because = null, help = null;
             var set = new HashSet<string>();
-            foreach (var setting in rule.Settings)
+            foreach (var setting in settings)
             {
                 var keyword = setting.Node.Children[0] is RulesGrammar.Leaf leaf ? leaf.Token.Text : "";
                 if (!set.Add(keyword))
@@ -442,16 +574,15 @@ namespace Rules.Compiler.Binding
                 }
             }
 
+            var title = rule.String?.Text ?? "";
             var message = messageText is { } text
                 ? BindMessage(text)
-                : EscapeFormat(rule.Title.Text);
-            var cases = rule.Content switch
-            {
-                RuleBodySyntax body => BindBody(body, "rule") is ({ } effect, { } fixes) && message != null && CheckExpected(messageText, effect, "message", "rule")
+                : EscapeFormat(title);
+            var cases = ruleCases.Count == 0
+                ? BindBody(body) is ({ } effect, { } fixes) && message != null && CheckExpected(messageText, effect, "message", "rule")
                     ? ImmutableArray.Create(new BoundCase(message, effect, fixes))
-                    : (ImmutableArray<BoundCase>?)null,
-                RuleCasesSyntax ruleCases => BindCases(ruleCases, message, messageText),
-            };
+                    : (ImmutableArray<BoundCase>?)null
+                : BindCases(ruleCases, message, messageText);
 
             if (cases is not { } boundCases || message == null)
             {
@@ -459,8 +590,8 @@ namespace Rules.Compiler.Binding
             }
 
             return new BoundRule(
-                rule.Id.Text,
-                rule.Title.Text,
+                id.Text,
+                title,
                 severity switch
                 {
                     RulesGrammar.Severity.Error => "Error",
@@ -474,6 +605,158 @@ namespace Rules.Compiler.Binding
                 boundCases);
         }
 
+        // RuleCase ::= 'case' INDENT ( 'message' String NEWLINE )? RuleBody DEDENT
+        /// <summary>Reads a case's lines in the order they stand, and reports a line out of that order.</summary>
+        private Case ReadCase(Node node)
+        {
+            var reports = _syntaxErrors;
+            var keyword = FirstToken(node);
+            var body = new Body("case");
+
+            // The message the grammar allows is part of the case's node.
+            var message = new RulesGrammar.RuleCaseSyntax(node).String?.Token;
+            var brokenMessage = BrokenMessage(node);
+            foreach (var line in BlockLines(node))
+            {
+                var (inner, misplaced) = Unwrap(line);
+                if (line == brokenMessage || FirstLeaf(line)?.Token is not { } first)
+                {
+                    continue;
+                }
+
+                var broken = ReportedByParser(inner, misplaced, Kind.RuleCase);
+                var lineFailed = inner.Kind == Kind.Error || Failed(line);
+                inner = Partial(inner);
+                if (IsSetting(first) && first.Text != "message")
+                {
+                    if (!broken)
+                    {
+                        SyntaxError(first.Span, $"A case may set only 'message'; '{first.Text}' belongs to the rule");
+                    }
+                }
+                else if (IsSetting(first))
+                {
+                    if (inner.Kind == Kind.Setting)
+                    {
+                        var again = message != null || body.Started;
+                        message ??= inner.Find("String")?.Token;
+                        if (again && !lineFailed)
+                        {
+                            SyntaxError(first.Span, "A case's 'message' comes once, before its effect");
+                        }
+                    }
+                }
+                else if (StartsBodyLine(first))
+                {
+                    BodyLine(body, inner, lineFailed);
+                }
+            }
+
+            if (body.Effect == null && _syntaxErrors == reports && !Failed(node))
+            {
+                SyntaxError(keyword.Span, "This case has no effect; add a 'forbid', 'require' or 'restrict' line");
+            }
+
+            return new Case(keyword, message, body);
+        }
+
+        // RuleBody ::= Effect ( NEWLINE Example )* ( NEWLINE Fix )*
+        /// <summary>One line of a body, in the order the lines stand. A line out of order is reported and kept.</summary>
+        private void BodyLine(Body body, Node line, bool lineFailed)
+        {
+            switch (line.Kind)
+            {
+                case Kind.Effect:
+                case Kind.Error when FirstToken(line) is { Kind: TokenKind.Keyword, Text: "forbid" or "require" or "restrict" }:
+                    body.Started = true;
+                    if (body.Effect == null)
+                    {
+                        body.Effect = line;
+                    }
+                    else if (!lineFailed)
+                    {
+                        SyntaxError(FirstToken(line).Span, body.Owner == "rule"
+                            ? "A rule has one effect; for several checks under one ID, use 'case' blocks"
+                            : "A case has one effect");
+                    }
+
+                    break;
+                case Kind.Fix:
+                    var misplacedFix = body.Effect == null;
+                    body.Started = true;
+                    if (HeaderError(line) != null)
+                    {
+                        // The fix's first line didn't parse; it is only its error.
+                        break;
+                    }
+
+                    body.Fixes.Add(new RulesGrammar.FixSyntax(line));
+                    if (misplacedFix && !lineFailed)
+                    {
+                        SyntaxError(FirstToken(line).Span, "Fixes come after the effect and its examples");
+                    }
+
+                    FixLineOrder(line);
+                    break;
+                case Kind.Example:
+                    body.Started = true;
+                    var afterFix = body.Fixes.Count > 0;
+                    body.Examples.Add(new RulesGrammar.ExampleSyntax(line));
+                    if (body.Effect == null && !lineFailed)
+                    {
+                        SyntaxError(FirstToken(line).Span, "Examples come after the effect");
+                    }
+                    else if (afterFix && !lineFailed)
+                    {
+                        SyntaxError(FirstToken(line).Span, $"A {body.Owner}'s examples come before its fixes; an example of a fix goes inside the fix, with a 'becomes' block");
+                    }
+
+                    break;
+                case Kind.Error:
+                    body.Started = true;
+                    break;
+            }
+        }
+
+        // FixBody ::= INDENT FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )* DEDENT
+        //           | INDENT FixExample ( NEWLINE FixExample )* DEDENT
+        /// <summary>Reports a fix's action after its examples, which the parser read out of order.</summary>
+        private void FixLineOrder(Node fix)
+        {
+            var examples = 0;
+            foreach (var line in FixLines(fix))
+            {
+                var (inner, _) = Unwrap(line);
+                if (inner.Kind == Kind.FixExample)
+                {
+                    examples++;
+                }
+                else if (inner.Kind == Kind.FixAction && examples > 0)
+                {
+                    SyntaxError(FirstToken(inner).Span, "A fix's actions come before its examples");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Whether the parser reported a line: one it couldn't read, or one it read as a line of
+        /// the grammar that doesn't belong in a rule or case. Such a line has that error, and no
+        /// message about its order.
+        /// </summary>
+        private static bool ReportedByParser(Node line, Node? misplaced, Kind within) =>
+            line.Kind == Kind.Error || (misplaced != null && !RulesGrammar.IsRuleLine(within, line.Kind));
+
+        /// <summary>
+        /// Whether a line or block failed: it holds a line the parser couldn't read, or one it
+        /// read out of place and reported. An empty Error where a rule's or case's block ended
+        /// early isn't a failure: it is the missing effect or case, which this reports.
+        /// </summary>
+        private static bool Failed(Node node) =>
+            node.Children.Any(c => c is Node inner
+                && ((inner.Kind == Kind.Error && !(inner.Children.Count == 0 && node.Kind is Kind.Rule or Kind.RuleBody or Kind.RuleCase))
+                    || (inner.Kind == Kind.Misplaced && !(inner.Children.FirstOrDefault() is Node line && RulesGrammar.IsRuleLine(node.Kind, line.Kind)))
+                    || Failed(inner)));
+
         /// <summary>
         /// Each case is a check of its own, with its own message or the rule's. An occurrence is
         /// a reference, an attribute, a modifier or a declaration that lacks one, and a rule's
@@ -482,15 +765,15 @@ namespace Rules.Compiler.Binding
         /// </summary>
         /// <param name="ruleMessage">The rule's message format; null when it has errors.</param>
         /// <param name="ruleMessageText">The rule's `message`; null when it has none.</param>
-        private ImmutableArray<BoundCase>? BindCases(RuleCasesSyntax cases, string? ruleMessage, Token? ruleMessageText)
+        private ImmutableArray<BoundCase>? BindCases(List<Case> cases, string? ruleMessage, Token? ruleMessageText)
         {
-            var bound = ImmutableArray.CreateBuilder<BoundCase>(cases.Cases.Length);
+            var bound = ImmutableArray.CreateBuilder<BoundCase>(cases.Count);
             var ok = true;
             string? flags = null;
-            foreach (var @case in cases.Cases)
+            foreach (var @case in cases)
             {
                 var message = @case.Message is { } caseMessage ? BindMessage(caseMessage) : ruleMessage;
-                var (effect, fixes) = BindBody(@case.Body, "case");
+                var (effect, fixes) = BindBody(@case.Body);
                 if (effect is { } boundEffect)
                 {
                     var kind = Flags(boundEffect);
@@ -527,24 +810,26 @@ namespace Rules.Compiler.Binding
             BoundForbidFile or BoundRequireFile => "files",
         };
 
-        /// <param name="owner">"rule" or "case", for errors.</param>
-        private (BoundEffect? Effect, ImmutableArray<BoundFix>? Fixes) BindBody(RuleBodySyntax body, string owner)
+        private (BoundEffect? Effect, ImmutableArray<BoundFix>? Fixes) BindBody(Body body)
         {
-            // A missing effect was reported by the parser.
-            var effect = body.Effect is { } syntax ? BindEffect(syntax) : null;
-            var fixes = BindFixes(body, effect, owner);
-            return CheckExampleReferences(body, owner) ? (effect, fixes) : (effect, null);
+            // An effect that is missing, or didn't parse, has its error already.
+            var effect = body.Effect is { Kind: Kind.Effect } node && new RulesGrammar.EffectSyntax(node) is var syntax
+                ? BindEffect(FirstToken(node), syntax.Body?.ConditionLines ?? ImmutableArray.Create<ConditionLineSyntax>(new ErrorConditionSyntax(new TextSpan(node.Span.End, 0))))
+                : null;
+            var fixes = BindFixes(body, effect);
+            return CheckExampleReferences(body) ? (effect, fixes) : (effect, null);
         }
 
         /// <summary>
         /// Each `example N` in a fix names one of the body's `example`s, counted from 1. Nonexamples
         /// aren't counted, since a fix needs code that raises the rule.
         /// </summary>
-        private bool CheckExampleReferences(RuleBodySyntax body, string owner)
+        private bool CheckExampleReferences(Body body)
         {
             var ok = true;
-            var count = body.Examples.Count(e => e.Value is ViolationExampleSyntax);
-            foreach (var reference in body.Fixes.SelectMany(f => f.Examples).Select(e => e.Reference).OfType<Token>())
+            var owner = body.Owner;
+            var count = body.Examples.Count(e => e.Kind == RulesGrammar.ExampleKind.Example);
+            foreach (var reference in body.Fixes.SelectMany(f => f.FixBody?.FixExamples ?? Array.Empty<RulesGrammar.FixExampleSyntax>()).Select(e => e.Integer?.Token).OfType<Token>())
             {
                 var valid = int.TryParse(reference.Text, out var n) && n >= 1 && n <= count;
                 if (valid)
@@ -566,16 +851,17 @@ namespace Rules.Compiler.Binding
 
         /// <summary>A body's fixes, in order. A fix's examples are checked by the example runner.</summary>
         /// <param name="effect">The body's effect; null when it has errors.</param>
-        /// <param name="owner">"rule" or "case", for errors.</param>
-        private ImmutableArray<BoundFix>? BindFixes(RuleBodySyntax body, BoundEffect? effect, string owner)
+        private ImmutableArray<BoundFix>? BindFixes(Body body, BoundEffect? effect)
         {
             var ok = true;
-            var bound = ImmutableArray.CreateBuilder<BoundFix>(body.Fixes.Length);
+            var bound = ImmutableArray.CreateBuilder<BoundFix>(body.Fixes.Count);
             foreach (var fix in body.Fixes)
             {
-                var title = BindMessage(fix.Title, "fix title");
-                var action = BindFixAction(fix, effect);
-                if (title != null && action is { } boundAction && CheckExpected(fix.Title, effect, "fix title", owner, boundAction.Value is BoundDerivedFix))
+                // A fix whose first line didn't parse isn't in the body, so the title is there.
+                var fixTitle = fix.String!.Token;
+                var title = BindMessage(fixTitle, "fix title");
+                var action = BindFixAction(fix, fixTitle, effect);
+                if (title != null && action is { } boundAction && CheckExpected(fixTitle, effect, "fix title", body.Owner, boundAction.Value is BoundDerivedFix))
                 {
                     bound.Add(new BoundFix(title, boundAction));
                 }
@@ -593,7 +879,7 @@ namespace Rules.Compiler.Binding
         /// what the code should be. Of the actions, only `custom` is built: other changes are
         /// written in C# until the language earns them.
         /// </summary>
-        private BoundFixAction? BindFixAction(FixSyntax fix, BoundEffect? effect)
+        private BoundFixAction? BindFixAction(RulesGrammar.FixSyntax fix, Token title, BoundEffect? effect)
         {
             if (fix.Derived)
             {
@@ -605,18 +891,18 @@ namespace Rules.Compiler.Binding
                     case BoundForbidName { Name: var shape } when !shape.Prefixes.IsEmpty || !shape.Suffixes.IsEmpty:
                         return new BoundDerivedFix(effect.Value);
                     case BoundForbidFile:
-                        Error(fix.Title.Span, "This fix has no actions, so it is derived from the effect, and a 'forbid file' has no fix to derive, since the file's right name is up to a person; give the fix a 'custom' action that calls a C# method in the rules project");
+                        Error(title.Span, "This fix has no actions, so it is derived from the effect, and a 'forbid file' has no fix to derive, since the file's right name is up to a person; give the fix a 'custom' action that calls a C# method in the rules project");
                         return null;
                     case BoundForbidName:
-                        Error(fix.Title.Span, "This fix has no actions, so it is derived from the effect, and a 'forbid' of a name without a prefix or suffix has no fix to derive, since a better name needs a person; give the fix a 'custom' action that calls a C# method in the rules project");
+                        Error(title.Span, "This fix has no actions, so it is derived from the effect, and a 'forbid' of a name without a prefix or suffix has no fix to derive, since a better name needs a person; give the fix a 'custom' action that calls a C# method in the rules project");
                         return null;
                     default:
-                        Error(fix.Title.Span, "This fix has no actions, so it is derived from the effect, and a 'forbid' of a reference has no fix to derive; give the fix a 'custom' action that calls a C# method in the rules project");
+                        Error(title.Span, "This fix has no actions, so it is derived from the effect, and a 'forbid' of a reference has no fix to derive; give the fix a 'custom' action that calls a C# method in the rules project");
                         return null;
                 }
             }
 
-            var actions = fix.View.FixBody?.FixActions ?? Array.Empty<RulesGrammar.FixActionSyntax>();
+            var actions = fix.FixBody?.FixActions ?? Array.Empty<RulesGrammar.FixActionSyntax>();
             if (actions.Count == 0)
             {
                 // The parser reported the body's errors.
@@ -1272,13 +1558,15 @@ namespace Rules.Compiler.Binding
         /// make it the declaration's name; the other conditions then test the declaration it is
         /// on. A `require` takes one of these, and reports the declarations that lack it.
         /// </summary>
-        private BoundEffect? BindEffect(EffectSyntax effect)
+        /// <param name="verbToken">forbid, require or restrict.</param>
+        /// <param name="lines">The lines of the effect's conditions, joined by AND.</param>
+        private BoundEffect? BindEffect(Token verbToken, ImmutableArray<ConditionLineSyntax> lines)
         {
-            var verb = effect.Verb.Text;
+            var verb = verbToken.Text;
             var restrict = verb == "restrict";
             var require = verb == "require";
             var context = restrict ? Context.Restrict : Context.Effect;
-            var segments = Segments(effect.Lines);
+            var segments = Segments(lines);
 
             // The conditions before the first `in` or `to` describe the occurrence; that keyword takes the rest.
             var locateAt = segments.FindIndex(s => s is RulesGrammar.LocateSyntax);
@@ -1324,7 +1612,7 @@ namespace Rules.Compiler.Binding
 
             if (require && attached == null)
             {
-                Error(effect.Verb.Span, "A 'require' needs what each declaration must have, such as 'modifier sealed', 'attribute Serializable', 'suffix \"Async\"' or 'file \"{name}.cs\"'");
+                Error(verbToken.Span, "A 'require' needs what each declaration must have, such as 'modifier sealed', 'attribute Serializable', 'suffix \"Async\"' or 'file \"{name}.cs\"'");
                 ok = false;
             }
 
@@ -1342,7 +1630,7 @@ namespace Rules.Compiler.Binding
 
             if (require && attached != null && conditions.Count == 0 && locate == null)
             {
-                Error(effect.Verb.Span, $"A 'require' needs a condition that says which declarations must have '{attached}', such as a kind, a selector or 'in', as in 'class' on the line after 'require modifier sealed'");
+                Error(verbToken.Span, $"A 'require' needs a condition that says which declarations must have '{attached}', such as a kind, a selector or 'in', as in 'class' on the line after 'require modifier sealed'");
                 ok = false;
             }
 
@@ -1358,7 +1646,7 @@ namespace Rules.Compiler.Binding
             {
                 if (locate == null)
                 {
-                    Error(effect.Verb.Span, "A 'restrict' needs 'to' and where the occurrence is allowed, as in 'restrict Infrastructure to Contoso.**.Composition'");
+                    Error(verbToken.Span, "A 'restrict' needs 'to' and where the occurrence is allowed, as in 'restrict Infrastructure to Contoso.**.Composition'");
                     ok = false;
                 }
                 else if (Keyword(locate.Node) is { Text: not "to" } locateKeyword)
@@ -1375,7 +1663,7 @@ namespace Rules.Compiler.Binding
 
                 if (conditions.Count == 0 && attached == null)
                 {
-                    Error(effect.Verb.Span, "A 'restrict' needs an occurrence before 'to', such as a name or a selector");
+                    Error(verbToken.Span, "A 'restrict' needs an occurrence before 'to', such as a name or a selector");
                     ok = false;
                 }
             }

@@ -85,7 +85,10 @@ namespace Rules.Compiler
             var (ruleSet, diagnostics) = Binder.Bind(parse.RuleSet, System.IO.Path.GetFileNameWithoutExtension(path), customs, rootNamespace, Microsoft.CodeAnalysis.Text.SourceText.From(text));
 
             // One error per mistake: a line with a syntax error gets no semantic errors as well.
-            var badLines = new HashSet<int>(parse.Diagnostics.Where(d => d.IsError).Select(d => Parser.LineStart(text, d.Span.Start)));
+            // The Binder reports a rule's lines out of order as syntax errors.
+            var badLines = new HashSet<int>(parse.Diagnostics.Where(d => d.IsError)
+                .Concat(diagnostics.Where(d => d.Descriptor == RulesDiagnostics.SyntaxError))
+                .Select(d => Parser.LineStart(text, d.Span.Start)));
             var semantic = diagnostics.Where(d => d.Descriptor != RulesDiagnostics.SemanticError || !badLines.Contains(Parser.LineStart(text, d.Span.Start)));
             return new CompileResult(
                 parse.RuleSet,

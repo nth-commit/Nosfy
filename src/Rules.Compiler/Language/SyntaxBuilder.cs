@@ -8,21 +8,22 @@ using Element = Rules.Compiler.Language.RulesGrammar.Element;
 using Kind = Rules.Compiler.Language.RulesGrammar.Kind;
 using Leaf = Rules.Compiler.Language.RulesGrammar.Leaf;
 using Node = Rules.Compiler.Language.RulesGrammar.Node;
+using static Rules.Compiler.Language.TreeReading;
 
 namespace Rules.Compiler.Language
 {
     /// <summary>
-    /// Turns the tree <see cref="RulesGrammar"/> reads into the syntax records, and makes the
-    /// checks the grammar can't express: the order of a rule's lines, a rule or case without
-    /// an effect, a rule with one case, <c>using</c> after an item, and a dotted name where a
-    /// pattern needs one.
+    /// Turns the tree <see cref="RulesGrammar"/> reads into the syntax records for the file,
+    /// its selectors, preludes and usings, and rewords the parser's errors. It checks
+    /// <c>using</c> after an item, a dotted name where a pattern needs one, and the dropped
+    /// word <c>at</c>. Rules stay the views the generator writes.
     /// </summary>
     /// <remarks>
     /// The generated parser reads a line that stands in the wrong place as the line it is
     /// (a Misplaced node), and a line it can't read as an Error node. It doesn't report a
-    /// rule's or case's line out of order (<see cref="RulesGrammar"/>'s <c>ReportMisplaced</c>).
-    /// The lines of a rule or case are read here in the order they stand, and such a line
-    /// gets a message that says where it belongs.
+    /// rule's, case's or fix's line out of order (<see cref="RulesGrammar"/>'s
+    /// <c>ReportMisplaced</c>): the Binder reads those lines in the order they stand and says
+    /// where such a line belongs.
     /// </remarks>
     internal sealed class SyntaxBuilder
     {
@@ -191,7 +192,7 @@ namespace Rules.Compiler.Language
 
         /// <summary>
         /// Whether a line or block failed: it holds a line the parser couldn't read, or one it
-        /// read out of place and reported. A rule's lines out of order are the builder's to report.
+        /// read out of place and reported. A rule's lines out of order are the Binder's to report.
         /// </summary>
         private bool Failed(Node node)
         {
@@ -257,45 +258,6 @@ namespace Rules.Compiler.Language
         }
 
         // ------------------------------------------------------------ tree helpers
-
-        /// <summary>A misplaced line's own node, and the Misplaced node around it.</summary>
-        private static (Node Node, Node? Misplaced) Unwrap(Node node)
-        {
-            node = Lift(node);
-            return node.Kind == Kind.Misplaced && node.Children.OfType<Node>().FirstOrDefault() is { } inner ? (inner, node) : (node, null);
-        }
-
-        /// <summary>
-        /// For a line that failed after it read a part of the grammar, as a setting with more
-        /// after it: that part, which the line is read as. Otherwise the line itself.
-        /// </summary>
-        private static Node Partial(Node line) =>
-            line.Kind == Kind.Error && line.Children.Count > 0 && line.Children[0] is Node { Kind: not (Kind.Error or Kind.Misplaced) } read
-                ? read
-                : line;
-
-        /// <summary>
-        /// The Error or Misplaced node a line's node holds when the line was recovered inside
-        /// it, as an Example holding the ExampleCase that failed.
-        /// </summary>
-        private static Node Lift(Node node) =>
-            node.Children.Count == 1 && node.Children[0] is Node { Kind: Kind.Error or Kind.Misplaced } inner ? inner : node;
-
-        private static Leaf? FirstLeaf(Node node)
-        {
-            foreach (var child in node.Children)
-            {
-                var leaf = child as Leaf ?? (child is Node inner ? FirstLeaf(inner) : null);
-                if (leaf != null)
-                {
-                    return leaf;
-                }
-            }
-
-            return null;
-        }
-
-        private static Token FirstToken(Node node) => FirstLeaf(node)!.Token;
 
         private static IEnumerable<Leaf> Leaves(Node node) =>
             node.Children.SelectMany(c => c is Node inner ? Leaves(inner) : new[] { (Leaf)c });
@@ -414,7 +376,7 @@ namespace Rules.Compiler.Language
                 Kind.Selector => Selector(inner),
                 Kind.Prelude => new PreludeSyntax(TokenOf(inner, "String"), RequiredToken(inner, "CodeBlock"), inner.Span),
                 Kind.Target => new TargetSyntax(RequiredToken(inner, "String"), inner.Span),
-                Kind.Rule => Rule(inner),
+                Kind.Rule => RuleItem(inner),
                 Kind.Error => BrokenItem(inner),
                 _ => null,
             };
@@ -439,7 +401,7 @@ namespace Rules.Compiler.Language
             if (keyword.IsKeyword("selector"))
             {
                 var start = NextStart(name.Span.End);
-                return new SelectorSyntax(name, ErrorLine(TextSpan.FromBounds(start, Math.Max(start, node.Span.End))), ImmutableArray<ExampleSyntax>.Empty, node.Span);
+                return new SelectorSyntax(name, ErrorLine(TextSpan.FromBounds(start, Math.Max(start, node.Span.End))), ImmutableArray<RulesGrammar.ExampleSyntax>.Empty, node.Span);
             }
 
             if (!keyword.IsKeyword("rule"))
@@ -448,8 +410,7 @@ namespace Rules.Compiler.Language
             }
 
             var title = leaves.Count > 2 && leaves[2].Kind == TokenKind.String ? leaves[2] : Missing(TokenKind.String, name.Span.End);
-            var body = new RuleBodySyntax(null, ImmutableArray<FixSyntax>.Empty, ImmutableArray<ExampleSyntax>.Empty, new TextSpan(node.Span.End, 0));
-            return new RuleSyntax(name, title, ImmutableArray<RulesGrammar.SettingSyntax>.Empty, body, node.Span);
+            return new BrokenRuleSyntax(name, title, node.Span);
         }
 
         // Selector ::= 'selector' Identifier ( Line SelectorBlock? | SelectorBlock )
@@ -457,7 +418,7 @@ namespace Rules.Compiler.Language
         {
             var keyword = FirstToken(node);
             var name = TokenOf(node, "Identifier") ?? Missing(TokenKind.Identifier, keyword.Span.End);
-            var examples = ImmutableArray.CreateBuilder<ExampleSyntax>();
+            var examples = ImmutableArray.CreateBuilder<RulesGrammar.ExampleSyntax>();
             var header = TokenOf(node, "Identifier") == null ? HeaderError(node) : null;
             var condition = Conditions(node, header?.Span.End ?? name.Span.End, examples, header);
             return new SelectorSyntax(name, condition, examples.ToImmutable(), node.Span);
@@ -465,22 +426,20 @@ namespace Rules.Compiler.Language
 
         // ------------------------------------------------------------ rules
 
-        // Rule ::= 'rule' Identifier String INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT
-        private RuleSyntax Rule(Node node)
+        private ItemSyntax RuleItem(Node node)
         {
-            var reports = _reports;
-            var keyword = FirstToken(node);
-            var header = HeaderError(node);
-            var id = TokenOf(node, "Identifier") ?? Missing(TokenKind.Identifier, keyword.Span.End);
-            var title = TokenOf(node, "String") ?? Missing(TokenKind.String, id.Span.End);
-            var failed = header != null;
+            RuleErrors(node);
+            return new RulesGrammar.RuleSyntax(node);
+        }
 
-            var settings = ImmutableArray.CreateBuilder<RulesGrammar.SettingSyntax>();
-            var body = new BodyState("A rule");
-            var cases = ImmutableArray.CreateBuilder<CaseSyntax>();
-
-            // A 'case' line makes the rule one with cases, whether or not it parsed.
-            var withCases = false;
+        // Rule ::= 'rule' Identifier String INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT
+        /// <summary>
+        /// The parser's errors in a rule's lines. A line that didn't parse reports what is wrong
+        /// with it as the line its first token starts. The order of the lines is the Binder's
+        /// to check.
+        /// </summary>
+        private void RuleErrors(Node node)
+        {
             foreach (var line in BlockLines(node))
             {
                 var (inner, misplaced) = Unwrap(line);
@@ -491,98 +450,71 @@ namespace Rules.Compiler.Language
 
                 // The node that holds the parser's error for the line, if it has one.
                 var at = misplaced ?? inner;
-                var lineFailed = inner.Kind == Kind.Error || Failed(line);
-                inner = Partial(inner);
-                if (IsSetting(first))
+                if (IsSetting(first) || first.IsKeyword("case") || StartsBodyLine(first))
                 {
                     ReadByFirstToken(at);
-                    if (inner.Kind == Kind.Setting)
-                    {
-                        settings.Add(new RulesGrammar.SettingSyntax(inner));
-                        if ((body.Started || withCases) && !lineFailed)
-                        {
-                            Report(FirstToken(inner).Span, withCases ? "Settings come before the cases" : "Settings come before the effect");
-                        }
-                    }
-                }
-                else if (first.IsKeyword("case"))
-                {
-                    if (body.Started)
-                    {
-                        Replace(at, first.Span, "A rule has one effect or two or more cases, not both");
-                    }
-                    else
-                    {
-                        withCases = true;
-                        if (inner.Kind == Kind.RuleCase)
-                        {
-                            cases.Add(Case(inner));
-                        }
-                        else
-                        {
-                            ReadByFirstToken(at);
-                        }
-                    }
+                    LineErrors(Partial(inner));
                 }
                 else if (first.IsKeyword("becomes"))
                 {
                     Replace(at, first.Span, BecomesOutsideFix);
-                }
-                else if (withCases)
-                {
-                    Replace(at, first.Span, "In a rule with cases, effects, fixes and examples go inside a case");
-                }
-                else if (StartsBodyLine(first))
-                {
-                    ReadByFirstToken(at);
-                    BodyLine(body, inner, lineFailed);
                 }
                 else
                 {
                     Reword(at, "a setting, an effect ('forbid', 'require' or 'restrict'), 'case', 'fix' or an example");
                 }
             }
-
-            failed = failed || _reports != reports || Failed(node);
-            if (cases.Count == 1 && !failed)
-            {
-                Report(cases[0].Keyword.Span, "A rule with cases needs two or more; move this case's lines into the rule");
-            }
-
-            if (cases.Count == 0 && body.Effect == null && !failed)
-            {
-                Report(id.Span, $"Rule {id.Text} has no effect; add a 'forbid', 'require' or 'restrict' line");
-            }
-
-            var end = node.Span.End;
-            RuleContentSyntax content = cases.Count == 0
-                ? body.Build(end)
-                : new RuleCasesSyntax(cases.ToImmutable(), TextSpan.FromBounds(cases[0].Span.Start, end));
-            return new RuleSyntax(id, title, settings.ToImmutable(), content, node.Span);
         }
 
-        /// <summary>The Error node of a line's first part, before the block indented under it.</summary>
-        private static Node? HeaderError(Node node)
+        // RuleCase ::= 'case' INDENT ( 'message' String NEWLINE )? RuleBody DEDENT
+        private void CaseErrors(Node node)
         {
-            foreach (var child in node.Children)
+            var brokenMessage = BrokenMessage(node);
+            foreach (var line in BlockLines(node))
             {
-                if (child is Leaf { Terminal: "INDENT" })
+                var (inner, misplaced) = Unwrap(line);
+                if (line == brokenMessage || Structural(inner) || FirstLeaf(line)?.Token is not { } first)
                 {
-                    return null;
+                    continue;
                 }
 
-                if (child is Node { Kind: Kind.Error } error)
+                var at = misplaced ?? inner;
+                if (IsSetting(first) || StartsBodyLine(first))
                 {
-                    return error;
+                    ReadByFirstToken(at);
+                    LineErrors(Partial(inner));
+                }
+                else if (first.IsKeyword("becomes"))
+                {
+                    Replace(at, first.Span, BecomesOutsideFix);
+                }
+                else
+                {
+                    Reword(at, "an effect ('forbid', 'require' or 'restrict'), 'fix' or an example");
                 }
             }
+        }
 
-            return null;
+        /// <summary>The errors inside a line of a rule or case: a case's lines, an effect's conditions, a fix's lines.</summary>
+        private void LineErrors(Node line)
+        {
+            switch (line.Kind)
+            {
+                case Kind.RuleCase:
+                    CaseErrors(line);
+                    break;
+                case Kind.Effect:
+                    EffectErrors(line);
+                    break;
+                case Kind.Fix:
+                    FixErrors(line);
+                    break;
+            }
         }
 
         /// <summary>
         /// An error where a block ended before what it needs: the rule's effect, or a second
-        /// case. The builder reports those in its own words.
+        /// case. The Binder reports those in its own words.
         /// </summary>
         private bool Structural(Node node)
         {
@@ -599,220 +531,27 @@ namespace Rules.Compiler.Language
 
         private const string BecomesOutsideFix = "Only an example inside a 'fix' has a 'becomes' block; indent the example under the fix it shows";
 
-        private static bool IsSetting(Token token) =>
-            token.Kind == TokenKind.Keyword && token.Text is "severity" or "category" or "message" or "because" or "help";
-
-        private static bool StartsBodyLine(Token token) =>
-            token.Kind == TokenKind.Keyword && token.Text is "forbid" or "require" or "restrict" or "fix" or "example" or "nonexample";
-
-        /// <summary>
-        /// The lines of a rule's or case's block, in order: settings, cases, the lines of its
-        /// body, and the lines the parser couldn't read or read out of place.
-        /// </summary>
-        private static IEnumerable<Node> BlockLines(Node node)
-        {
-            var inBlock = false;
-            foreach (var child in node.Children)
-            {
-                if (child is Leaf leaf)
-                {
-                    inBlock |= leaf.Terminal == "INDENT";
-                    continue;
-                }
-
-                var inner = (Node)child;
-                if (!inBlock)
-                {
-                    continue;
-                }
-
-                if (inner.Kind == Kind.RuleBody)
-                {
-                    foreach (var line in inner.Children.OfType<Node>())
-                    {
-                        yield return line;
-                    }
-                }
-                else
-                {
-                    yield return inner;
-                }
-            }
-        }
-
-        /// <summary>The lines of a RuleBody as they are read.</summary>
-        private sealed class BodyState
-        {
-            public BodyState(string owner) => Owner = owner;
-
-            /// <summary>"A rule" or "A case", for messages.</summary>
-            public string Owner { get; }
-
-            public int Start { get; set; } = -1;
-
-            public bool Started => Start >= 0;
-
-            public EffectSyntax? Effect { get; set; }
-
-            public ImmutableArray<FixSyntax>.Builder Fixes { get; } = ImmutableArray.CreateBuilder<FixSyntax>();
-
-            public ImmutableArray<ExampleSyntax>.Builder Examples { get; } = ImmutableArray.CreateBuilder<ExampleSyntax>();
-
-            public RuleBodySyntax Build(int end) =>
-                new RuleBodySyntax(Effect, Fixes.ToImmutable(), Examples.ToImmutable(), TextSpan.FromBounds(Started ? Start : end, end));
-        }
-
-        // RuleBody ::= Effect ( NEWLINE Example )* ( NEWLINE Fix )*
-        /// <summary>One line of a RuleBody, in the order the lines stand. A part out of order is reported and kept.</summary>
-        private void BodyLine(BodyState body, Node line, bool lineFailed)
-        {
-            var start = line.Span.Start;
-            switch (line.Kind)
-            {
-                case Kind.Effect:
-                case Kind.Error when FirstToken(line) is { Kind: TokenKind.Keyword, Text: "forbid" or "require" or "restrict" }:
-                    body.Start = body.Started ? body.Start : start;
-                    var effect = line.Kind == Kind.Effect ? Effect(line) : BrokenEffect(line);
-                    if (body.Effect != null)
-                    {
-                        if (!lineFailed)
-                        {
-                            Report(effect.Verb.Span, body.Owner == "A rule"
-                                ? "A rule has one effect; for several checks under one ID, use 'case' blocks"
-                                : "A case has one effect");
-                        }
-                    }
-                    else
-                    {
-                        body.Effect = effect;
-                    }
-
-                    break;
-                case Kind.Fix:
-                    var misplacedFix = body.Effect == null;
-                    if (Fix(line) is not { } fix)
-                    {
-                        // The fix's first line didn't parse; it is only its error.
-                        body.Start = body.Started ? body.Start : start;
-                        break;
-                    }
-
-                    body.Start = body.Started ? body.Start : start;
-                    body.Fixes.Add(fix);
-                    if (misplacedFix && !lineFailed)
-                    {
-                        Report(FirstToken(line).Span, "Fixes come after the effect and its examples");
-                    }
-
-                    break;
-                case Kind.Example:
-                    body.Start = body.Started ? body.Start : start;
-                    var afterFix = body.Fixes.Count > 0;
-                    body.Examples.Add(Example(line));
-                    if (body.Effect == null && !lineFailed)
-                    {
-                        Report(FirstToken(line).Span, "Examples come after the effect");
-                    }
-                    else if (afterFix && !lineFailed)
-                    {
-                        Report(FirstToken(line).Span, $"{body.Owner}'s examples come before its fixes; an example of a fix goes inside the fix, with a 'becomes' block");
-                    }
-
-                    break;
-                case Kind.Error:
-                    body.Start = body.Started ? body.Start : start;
-                    break;
-            }
-        }
-
-        // RuleCase ::= 'case' INDENT ( 'message' String NEWLINE )? RuleBody DEDENT
-        private CaseSyntax Case(Node node)
-        {
-            var reports = _reports;
-            var keyword = FirstToken(node);
-            Token? message = null;
-            var body = new BodyState("A case");
-
-            // The message the grammar allows is part of the case's node; it is read as a setting line.
-            var messageKeyword = node.Find("'message'");
-            if (messageKeyword != null)
-            {
-                message = TokenOf(node, "String");
-            }
-
-            // Without its string, what follows 'message' is the error for the message line.
-            var brokenMessage = messageKeyword != null && message == null
-                ? node.Children.SkipWhile(c => c != messageKeyword).Skip(1).FirstOrDefault() as Node
-                : null;
-            foreach (var line in BlockLines(node))
-            {
-                if (line == brokenMessage)
-                {
-                    continue;
-                }
-
-                var (inner, misplaced) = Unwrap(line);
-                if (Structural(inner) || FirstLeaf(line)?.Token is not { } first)
-                {
-                    continue;
-                }
-
-                var at = misplaced ?? inner;
-                var lineFailed = inner.Kind == Kind.Error || Failed(line);
-                inner = Partial(inner);
-                if (IsSetting(first) && first.Text != "message")
-                {
-                    Replace(at, first.Span, $"A case may set only 'message'; '{first.Text}' belongs to the rule");
-                }
-                else if (IsSetting(first))
-                {
-                    ReadByFirstToken(at);
-                    if (inner.Kind == Kind.Setting)
-                    {
-                        var again = message != null || body.Started;
-                        message ??= RequiredToken(inner, "String");
-                        if (again && !lineFailed)
-                        {
-                            Report(FirstToken(inner).Span, "A case's 'message' comes once, before its effect");
-                        }
-                    }
-                }
-                else if (StartsBodyLine(first))
-                {
-                    ReadByFirstToken(at);
-                    BodyLine(body, inner, lineFailed);
-                }
-                else if (first.IsKeyword("becomes"))
-                {
-                    Replace(at, first.Span, BecomesOutsideFix);
-                }
-                else
-                {
-                    Reword(at, "an effect ('forbid', 'require' or 'restrict'), 'fix' or an example");
-                }
-            }
-
-            if (body.Effect == null && _reports == reports && !Failed(node))
-            {
-                Report(keyword.Span, "This case has no effect; add a 'forbid', 'require' or 'restrict' line");
-            }
-
-            return new CaseSyntax(keyword, message, body.Build(node.Span.End), node.Span);
-        }
-
         // Effect ::= ( 'forbid' | 'require' | 'restrict' ) Body
-        private EffectSyntax Effect(Node node)
+        /// <summary>Reports each dropped <c>at</c> in the lines of an effect's conditions that parsed.</summary>
+        private void EffectErrors(Node effect)
         {
-            var verb = FirstToken(node);
-            return new EffectSyntax(verb, Conditions(Child(node, Kind.Body)!, verb.Span.End, examples: null), node.Span);
-        }
+            if (Child(effect, Kind.Body) is not { } body)
+            {
+                return;
+            }
 
-        /// <summary>An effect whose first line didn't parse: its verb, and an error for its conditions.</summary>
-        private EffectSyntax BrokenEffect(Node error)
-        {
-            var verb = FirstToken(error);
-            var start = NextStart(verb.Span.End);
-            return new EffectSyntax(verb, ErrorLine(TextSpan.FromBounds(start, Math.Max(start, error.Span.End))), error.Span);
+            var line = Child(body, Kind.Line);
+            var block = Child(body, Kind.Block);
+            var broken = body.Children.OfType<Node>().Any(c => c.Kind == Kind.Error && (block == null || c.Span.Start < block.Span.Start));
+            if (line != null && !broken)
+            {
+                ReportDroppedAt(line);
+            }
+
+            foreach (var child in block?.Children.OfType<Node>() ?? Enumerable.Empty<Node>())
+            {
+                ReportDroppedAt(child);
+            }
         }
 
         // ------------------------------------------------------------ conditions
@@ -825,7 +564,7 @@ namespace Rules.Compiler.Language
         /// <param name="after">The end of the token before the body.</param>
         /// <param name="examples">Where a selector's examples go; null where examples aren't allowed.</param>
         /// <param name="header">The error in a selector's first part, which isn't one of its conditions.</param>
-        private ImmutableArray<ConditionLineSyntax> Conditions(Node node, int after, ImmutableArray<ExampleSyntax>.Builder? examples, Node? header = null)
+        private ImmutableArray<ConditionLineSyntax> Conditions(Node node, int after, ImmutableArray<RulesGrammar.ExampleSyntax>.Builder? examples, Node? header = null)
         {
             var start = NextStart(after);
             var reports = _reports;
@@ -883,7 +622,7 @@ namespace Rules.Compiler.Language
 
                             break;
                         case Kind.Example when examples != null && misplaced == null:
-                            examples.Add(Example(inner));
+                            examples.Add(new RulesGrammar.ExampleSyntax(inner));
                             break;
                         default:
                             if (examples != null && FirstLeaf(child)?.Token is { } becomes && becomes.IsKeyword("becomes"))
@@ -960,16 +699,17 @@ namespace Rules.Compiler.Language
         // Fix ::= 'fix' String FixBody?
         // FixBody ::= INDENT FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )* DEDENT
         //           | INDENT FixExample ( NEWLINE FixExample )* DEDENT
-        /// <returns>Null when the fix's first line didn't parse.</returns>
-        private FixSyntax? Fix(Node node)
+        /// <summary>
+        /// The parser's errors in a fix's lines. The order of its actions and examples is the
+        /// Binder's to check.
+        /// </summary>
+        private void FixErrors(Node node)
         {
             if (HeaderError(node) != null)
             {
-                return null;
+                return;
             }
 
-            var hasActions = false;
-            var examples = ImmutableArray.CreateBuilder<FixExampleSyntax>();
             var exampleFailed = false;
             foreach (var line in FixLines(node))
             {
@@ -997,113 +737,15 @@ namespace Rules.Compiler.Language
                 exampleFailed = false;
                 if (first.IsKeyword("example"))
                 {
-                    if (inner.Kind == Kind.FixExample)
-                    {
-                        examples.Add(FixExample(inner));
-                    }
-                    else
-                    {
-                        exampleFailed = true;
-                    }
-
+                    exampleFailed = inner.Kind != Kind.FixExample;
                     continue;
                 }
 
-                // A line that isn't an example is an action, even when it fails, so the fix isn't derived.
-                hasActions = true;
                 if (inner.Kind != Kind.FixAction && ErrorOf(at) is { } error && error.Span.Start == first.Span.Start)
                 {
                     Reword(at, "a fix action ('add', 'remove', 'substitute', 'todo' or 'custom')");
                 }
-                else if (inner.Kind == Kind.FixAction)
-                {
-                    if (examples.Count > 0)
-                    {
-                        Replace(at, first.Span, "A fix's actions come before its examples");
-                    }
-                }
             }
-
-            return new FixSyntax(new RulesGrammar.FixSyntax(node), Derived: !hasActions, examples.ToImmutable());
-        }
-
-        /// <summary>The lines of a fix's block: actions, examples, and the lines the parser couldn't read or read out of place.</summary>
-        private static IEnumerable<Node> FixLines(Node fix)
-        {
-            foreach (var child in fix.Children.OfType<Node>())
-            {
-                if (child.Kind == Kind.FixBody)
-                {
-                    foreach (var line in child.Children.OfType<Node>())
-                    {
-                        yield return line;
-                    }
-                }
-                else if (child.Kind is Kind.Error or Kind.Misplaced)
-                {
-                    yield return child;
-                }
-            }
-        }
-
-        // ------------------------------------------------------------ examples
-
-        // Example ::= 'example' String? FileName? CodeBlock | 'nonexample' String? FileName? CodeBlock
-        private static ExampleSyntax Example(Node node)
-        {
-            var span = node.Span;
-            var label = TokenOf(node, "String");
-            var path = Child(node, Kind.FileName) is { } file ? TokenOf(file, "String") : null;
-            var code = RequiredToken(node, "CodeBlock");
-            return FirstToken(node).Text == "nonexample"
-                ? new NonexampleSyntax(label, path, code, span)
-                : new ViolationExampleSyntax(label, path, code, span);
-        }
-
-        // FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock
-        private static FixExampleSyntax FixExample(Node node)
-        {
-            Token? reference = null, label = null, before = null, after = null, beforePath = null, afterPath = null;
-            var becomes = false;
-            foreach (var child in node.Children)
-            {
-                switch (child)
-                {
-                    case Leaf { Terminal: "Integer" } leaf:
-                        reference = leaf.Token;
-                        break;
-                    case Leaf { Terminal: "String" } leaf:
-                        label = leaf.Token;
-                        break;
-                    case Leaf { Terminal: "'becomes'" }:
-                        becomes = true;
-                        break;
-                    case Leaf { Terminal: "CodeBlock" } leaf:
-                        if (becomes)
-                        {
-                            after = leaf.Token;
-                        }
-                        else
-                        {
-                            before = leaf.Token;
-                        }
-
-                        break;
-                    case Node { Kind: Kind.FileName } file:
-                        if (becomes)
-                        {
-                            afterPath = TokenOf(file, "String");
-                        }
-                        else
-                        {
-                            beforePath = TokenOf(file, "String");
-                        }
-
-                        break;
-                }
-            }
-
-            return new FixExampleSyntax(reference, label, beforePath, before, afterPath, (Token)after!, node.Span);
         }
     }
 }

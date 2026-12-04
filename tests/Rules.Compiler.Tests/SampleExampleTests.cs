@@ -59,26 +59,18 @@ namespace Rules.Compiler.Tests
         private static IEnumerable<(string Where, string Code)> CodeBlocks(RuleSetSyntax ruleSet, string text)
         {
             var examples = ruleSet.Selectors.SelectMany(f => f.Examples.Select(e => (Owner: $"selector {f.Name.Text}", Example: e)))
-                .Concat(ruleSet.Rules.SelectMany(r => r.Bodies.SelectMany(b => b.Examples).Select(e => (Owner: $"rule {r.Id.Text}", Example: e))));
+                .Concat(ruleSet.Rules.SelectMany(r => r.Bodies.SelectMany(b => b.Examples).Select(e => (Owner: $"rule {r.Identifier!.Text}", Example: e))));
             foreach (var (owner, example) in examples)
             {
-                var line = text.Take(example.Span.Start).Count(c => c == '\n') + 1;
+                var line = text.Take(example.Node.Span.Start).Count(c => c == '\n') + 1;
                 var where = $"{owner}, line {line}";
-                switch (example)
-                {
-                    case ViolationExampleSyntax violation:
-                        yield return (where, Unmark(violation.Code.Text));
-                        break;
-                    case NonexampleSyntax counter:
-                        yield return (where, Unmark(counter.Code.Text));
-                        break;
-                }
+                yield return (where, Unmark(example.CodeBlock!.Text));
             }
 
-            var fixExamples = ruleSet.Rules.SelectMany(r => r.Bodies.SelectMany(b => b.Fixes).SelectMany(f => f.Examples).Select(e => (Owner: $"rule {r.Id.Text}", Example: e)));
+            var fixExamples = ruleSet.Rules.SelectMany(r => r.Bodies.SelectMany(b => b.Fixes).SelectMany(f => f.FixBody?.FixExamples ?? System.Array.Empty<RulesGrammar.FixExampleSyntax>()).Select(e => (Owner: $"rule {r.Identifier!.Text}", Example: e)));
             foreach (var (owner, fix) in fixExamples)
             {
-                var line = text.Take(fix.Span.Start).Count(c => c == '\n') + 1;
+                var line = text.Take(fix.Node.Span.Start).Count(c => c == '\n') + 1;
                 var where = $"{owner}, line {line}";
                 // An `example N` refers to code already listed with the rule's examples.
                 if (fix.Before is { } before)
@@ -88,9 +80,9 @@ namespace Rules.Compiler.Tests
 
 
                 // A fix that leaves a $todo produces code that compiles only once a person finishes it.
-                if (!fix.After.Text.Contains("/* TODO("))
+                if (!fix.After!.Value.Text.Contains("/* TODO("))
                 {
-                    yield return (where + " (becomes)", fix.After.Text);
+                    yield return (where + " (becomes)", fix.After.Value.Text);
                 }
             }
         }

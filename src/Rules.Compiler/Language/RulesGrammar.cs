@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis.Text;
 using Rules.ParserGenerator;
@@ -55,8 +57,8 @@ namespace Rules.Compiler.Language
 
         /// <summary>
         /// A rule's, a case's or a fix's lines out of order. The grammar gives their order, and the
-        /// parser keeps such a line as a Misplaced node without reporting it: SyntaxBuilder reads
-        /// it where it stands and says where it belongs.
+        /// parser keeps such a line as a Misplaced node without reporting it: the Binder reads it
+        /// where it stands and says where it belongs.
         /// </summary>
         static partial void ReportMisplaced(Kind within, Kind line, ref bool report) =>
             report = !IsRuleLine(within, line);
@@ -69,6 +71,156 @@ namespace Rules.Compiler.Language
             Kind.FixBody => line is Kind.FixAction or Kind.FixExample,
             _ => false,
         };
+
+        public sealed partial class RuleSyntax
+        {
+            /// <summary>
+            /// The rule's body, or each case's body in order. A line the parser read out of
+            /// order is in neither; the Binder reports it.
+            /// </summary>
+            public IReadOnlyList<RuleBodySyntax> Bodies => RuleBody is { } body
+                ? new[] { body }
+                : RuleCases.Select(c => c.RuleBody).OfType<RuleBodySyntax>().ToList();
+        }
+
+        /// <summary>Body ::= Line Block? | Block</summary>
+        public sealed partial class BodySyntax
+        {
+            /// <summary>
+            /// The lines of the conditions, joined by AND: the first line, then the block's. A
+            /// line that didn't parse is an <see cref="ErrorConditionSyntax"/>; its error is
+            /// already reported.
+            /// </summary>
+            public ImmutableArray<ConditionLineSyntax> ConditionLines
+            {
+                get
+                {
+                    var lines = ImmutableArray.CreateBuilder<ConditionLineSyntax>();
+                    Node? line = null, broken = null, block = null;
+                    foreach (var child in Node.Children.OfType<Node>())
+                    {
+                        switch (child.Kind)
+                        {
+                            case Kind.Line:
+                                line = child;
+                                break;
+                            case Kind.Error when block == null:
+                                broken = child;
+                                break;
+                            case Kind.Block:
+                                block = child;
+                                break;
+                        }
+                    }
+
+                    if (broken != null)
+                    {
+                        var from = line?.Span.Start ?? broken.Span.Start;
+                        lines.Add(new ErrorConditionSyntax(TextSpan.FromBounds(from, broken.Span.End)));
+                    }
+                    else if (line != null)
+                    {
+                        lines.Add(new LineSyntax(line));
+                    }
+
+                    foreach (var child in block?.Children.OfType<Node>() ?? Enumerable.Empty<Node>())
+                    {
+                        var inner = TreeReading.Lift(child);
+                        lines.Add(inner.Kind == Kind.Line && !inner.Nodes(Kind.Error).Any()
+                            ? new LineSyntax(inner)
+                            : new ErrorConditionSyntax(child.Span));
+                    }
+
+                    if (lines.Count == 0)
+                    {
+                        lines.Add(new ErrorConditionSyntax(new TextSpan(Node.Span.Start, 0)));
+                    }
+
+                    return lines.ToImmutable();
+                }
+            }
+        }
+
+        /// <summary>Fix ::= 'fix' String FixBody?</summary>
+        public sealed partial class FixSyntax
+        {
+            /// <summary>
+            /// True when the fix has no action lines, so it is derived from the effect. A line
+            /// that isn't an example is an action, even when it fails.
+            /// </summary>
+            public bool Derived
+            {
+                get
+                {
+                    var exampleFailed = false;
+                    foreach (var line in TreeReading.FixLines(Node))
+                    {
+                        var (inner, _) = TreeReading.Unwrap(line);
+                        if (TreeReading.FirstLeaf(line)?.Token is not { } first || first.IsKeyword("nonexample"))
+                        {
+                            continue;
+                        }
+
+                        if (first.IsKeyword("becomes") && exampleFailed)
+                        {
+                            // The 'becomes' block of an example whose first part failed.
+                            exampleFailed = false;
+                            continue;
+                        }
+
+                        exampleFailed = false;
+                        if (first.IsKeyword("example"))
+                        {
+                            exampleFailed = inner.Kind != Kind.FixExample;
+                            continue;
+                        }
+
+                        return false;
+                    }
+
+                    return true;
+                }
+            }
+        }
+
+        /// <summary>FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock</summary>
+        public sealed partial class FixExampleSyntax
+        {
+            /// <summary>The first block's path, from <c>in "path"</c> before <c>becomes</c>.</summary>
+            public Token? Path => Side(after: false).Path;
+
+            /// <summary>The first block; null for <c>example N</c>, which takes the Nth of the body's examples.</summary>
+            public Token? Before => Side(after: false).Code;
+
+            /// <summary>The path after <c>becomes</c>: the document's once the fix has run.</summary>
+            public Token? AfterPath => Side(after: true).Path;
+
+            /// <summary>The block after <c>becomes</c>: the code once the fix has run.</summary>
+            public Token? After => Side(after: true).Code;
+
+            private (Token? Path, Token? Code) Side(bool after)
+            {
+                var becomes = false;
+                Token? path = null, code = null;
+                foreach (var child in Node.Children)
+                {
+                    switch (child)
+                    {
+                        case Leaf { Terminal: "'becomes'" }:
+                            becomes = true;
+                            break;
+                        case Leaf { Terminal: "CodeBlock" } leaf when becomes == after:
+                            code = leaf.Token;
+                            break;
+                        case Node { Kind: Kind.FileName } file when becomes == after:
+                            path = file.Find("String")?.Token;
+                            break;
+                    }
+                }
+
+                return (path, code);
+            }
+        }
 
         /// <summary>GenericSuffix ::= '&lt;' ','* '&gt;' | '&lt;' TypeRef ( ',' TypeRef )* '&gt;'</summary>
         public sealed partial class GenericSuffixSyntax

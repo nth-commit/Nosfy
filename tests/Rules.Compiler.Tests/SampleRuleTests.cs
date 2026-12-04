@@ -39,7 +39,7 @@ namespace Rules.Compiler.Tests
             var examples = Parser.Parse(slice).RuleSet.Items.Sum(i => i.Value switch
             {
                 SelectorSyntax selector => selector.Examples.Length,
-                RuleSyntax rule => rule.Bodies.Sum(b => b.Examples.Length + b.Fixes.Sum(f => f.Examples.Length)),
+                RulesGrammar.RuleSyntax rule => rule.Bodies.Sum(b => b.Examples.Count + b.Fixes.Sum(f => f.FixBody?.FixExamples.Count ?? 0)),
                 _ => 0,
             });
             Assert.Equal(examples, result.Passed);
@@ -52,7 +52,7 @@ namespace Rules.Compiler.Tests
         private static string Slice(string text, ImmutableHashSet<string> names)
         {
             var syntax = Parser.Parse(text).RuleSet;
-            var declared = syntax.Selectors.Select(f => f.Name.Text).Concat(syntax.Rules.Select(r => r.Id.Text));
+            var declared = syntax.Selectors.Select(f => f.Name.Text).Concat(syntax.Rules.Select(r => r.Identifier!.Text));
             Assert.Empty(names.Except(declared));
 
             var header = text.Substring(0, syntax.Items[0].Span.Start);
@@ -60,7 +60,7 @@ namespace Rules.Compiler.Tests
                 .Where(i => i.Value switch
                 {
                     SelectorSyntax selector => names.Contains(selector.Name.Text),
-                    RuleSyntax rule => names.Contains(rule.Id.Text),
+                    RulesGrammar.RuleSyntax rule => names.Contains(rule.Identifier!.Text),
                     _ => true,
                 })
                 .Select(i => text.Substring(i.Span.Start, i.Span.Length));
@@ -76,16 +76,12 @@ namespace Rules.Compiler.Tests
             {
                 var (_, diagnostics) = GeneratorTests.GenerateText("Slice.rules", text);
                 var unsupported = diagnostics.Where(d => d.Id == "RULES002").Select(d => d.Location.SourceSpan).ToList();
-                var bodies = Parser.Parse(text).RuleSet.Rules.SelectMany(rule => rule.Content switch
-                {
-                    RuleBodySyntax body => new[] { body },
-                    RuleCasesSyntax cases => cases.Cases.Select(c => c.Body).ToArray(),
-                });
+                var bodies = Parser.Parse(text).RuleSet.Rules.SelectMany(rule => rule.Bodies);
 
                 var cuts = new List<TextSpan>();
                 foreach (var body in bodies)
                 {
-                    cuts.AddRange(body.Fixes.Where(f => unsupported.Any(u => f.Span.Contains(u))).Select(f => f.Span));
+                    cuts.AddRange(body.Fixes.Select(f => (TextSpan)f.Node.Span).Where(span => unsupported.Any(u => span.Contains(u))));
                 }
 
                 if (cuts.Count == 0)

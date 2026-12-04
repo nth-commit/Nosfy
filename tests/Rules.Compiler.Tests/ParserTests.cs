@@ -27,13 +27,13 @@ namespace Rules.Compiler.Tests
 
             var rule = ruleSet.Rules.First();
             Assert.Equal("Contoso", ruleSet.Name?.ToString());
-            Assert.Equal("MIN001", rule.Id.Text);
-            Assert.Equal("Read the time through TimeProvider", rule.Title.Text);
+            Assert.Equal("MIN001", rule.Identifier!.Text);
+            Assert.Equal("Read the time through TimeProvider", rule.String!.Text);
             Assert.Equal(new[] { "severity", "message" }, rule.Settings.Select(s => s.Node.Words().Split(' ')[0]));
-            var body = Assert.IsType<RuleBodySyntax>(rule.Content.Value);
-            Assert.Equal("forbid", body.Effect!.Verb.Text);
-            Assert.StartsWith("either(", Show(body.Effect.Lines));
-            Assert.Equal(2, body.Examples.Length);
+            var body = rule.RuleBody!;
+            Assert.Equal(RulesGrammar.EffectKind.Forbid, body.Effect!.Kind);
+            Assert.StartsWith("either(", Show(body.Effect.Body!.ConditionLines));
+            Assert.Equal(2, body.Examples.Count);
         }
 
         [Fact]
@@ -41,8 +41,9 @@ namespace Rules.Compiler.Tests
         {
             var ruleSet = Parser.Parse(Repository.Read("samples/Minimal/Rules/Minimal.rules")).RuleSet!;
 
-            var example = Assert.IsType<ViolationExampleSyntax>(ruleSet.Rules.First().Bodies[0].Examples[0].Value);
-            Assert.StartsWith("public class Clock\n{\n    public", example.Code.Text.Replace("\r\n", "\n"));
+            var example = ruleSet.Rules.First().Bodies[0].Examples[0];
+            Assert.Equal(RulesGrammar.ExampleKind.Example, example.Kind);
+            Assert.StartsWith("public class Clock\n{\n    public", example.CodeBlock!.Text.Replace("\r\n", "\n"));
         }
 
         [Theory]
@@ -63,7 +64,7 @@ namespace Rules.Compiler.Tests
         [InlineData("forbid assembly Contoso.*", "assembly Contoso.*")]
         public void Reads_conditions(string effect, string expected)
         {
-            Assert.Equal(expected, Show(ParseEffect(effect).Lines));
+            Assert.Equal(expected, Show(ParseEffect(effect)));
         }
 
         [Fact]
@@ -81,7 +82,7 @@ namespace Rules.Compiler.Tests
 
             Assert.Equal(
                 "lines(suffix; method; either(public, protected); neither(Contoso.Tests, **.Main))",
-                Show(ParseEffect(effect).Lines));
+                Show(ParseEffect(effect)));
         }
 
         [Fact]
@@ -152,20 +153,20 @@ namespace Rules.Compiler.Tests
         {
             var effect = ParseEffect("forbid (System.Console\n            or System.IO.File)");
 
-            Assert.Equal("either(System.Console, System.IO.File)", Show(effect.Lines));
+            Assert.Equal("either(System.Console, System.IO.File)", Show(effect));
         }
 
         [Fact]
         public void Reads_cases()
         {
-            var rule = Parser.Parse(Repository.Read("samples/Architecture.rules")).RuleSet!.Rules.Single(r => r.Id.Text == "ARCH005");
+            var rule = Parser.Parse(Repository.Read("samples/Architecture.rules")).RuleSet!.Rules.Single(r => r.Identifier!.Text == "ARCH005");
 
-            var cases = Assert.IsType<RuleCasesSyntax>(rule.Content.Value).Cases;
-            Assert.Equal(2, cases.Length);
-            Assert.Null(cases[0].Message);
-            Assert.StartsWith("{target} is being replaced", cases[1].Message!.Value.Text);
-            Assert.All(cases, c => Assert.Single(c.Body.Fixes));
-            Assert.Equal(2, rule.Bodies.Length);
+            var cases = rule.RuleCases;
+            Assert.Equal(2, cases.Count);
+            Assert.Null(cases[0].String);
+            Assert.StartsWith("{target} is being replaced", cases[1].String!.Text);
+            Assert.All(cases, c => Assert.Single(c.RuleBody!.Fixes));
+            Assert.Equal(2, rule.Bodies.Count);
         }
 
         [Theory]
@@ -194,7 +195,7 @@ namespace Rules.Compiler.Tests
         {
             var text = "rule CASE1 \"Title\"\n" + body;
 
-            var diagnostic = Assert.Single(Parser.Parse(text).Diagnostics);
+            var diagnostic = Assert.Single(SyntaxErrors(text));
 
             Assert.StartsWith(message, diagnostic.Message);
             Assert.Equal(at, text.Substring(diagnostic.Span.Start, diagnostic.Span.Length));
@@ -228,8 +229,8 @@ namespace Rules.Compiler.Tests
             var result = Parser.Parse($"rule FIX1 \"Title\"\n    forbid System.Console\n    fix \"Title\"\n        {action}\n");
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
-            var fix = Assert.Single(Assert.IsType<RuleBodySyntax>(result.RuleSet.Rules.Single().Content.Value).Fixes);
-            Assert.Equal(expected, ShowAction(Assert.Single(fix.View.FixBody!.FixActions)));
+            var fix = Assert.Single(result.RuleSet.Rules.Single().RuleBody!.Fixes);
+            Assert.Equal(expected, ShowAction(Assert.Single(fix.FixBody!.FixActions)));
         }
 
         [Fact]
@@ -244,17 +245,17 @@ namespace Rules.Compiler.Tests
                 "        example 1\n        becomes ```\n            sealed class C { }\n            ```\n");
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
-            var fixes = Assert.IsType<RuleBodySyntax>(result.RuleSet.Rules.Single().Content.Value).Fixes;
-            Assert.Equal(new[] { "Seal it", "Other" }, fixes.Select(f => f.Title.Text));
+            var fixes = result.RuleSet.Rules.Single().RuleBody!.Fixes;
+            Assert.Equal(new[] { "Seal it", "Other" }, fixes.Select(f => f.String!.Text));
             Assert.True(fixes[0].Derived);
-            var example = Assert.Single(fixes[0].Examples);
-            Assert.Equal("open", example.Label!.Value.Text);
-            Assert.Equal("sealed class C { }\n", example.After.Text);
-            Assert.Null(example.Reference);
+            var example = Assert.Single(fixes[0].FixBody!.FixExamples);
+            Assert.Equal("open", example.String!.Text);
+            Assert.Equal("sealed class C { }\n", example.After!.Value.Text);
+            Assert.Null(example.Integer);
             Assert.False(fixes[1].Derived);
-            Assert.Single(fixes[1].View.FixBody!.FixActions);
-            var reference = Assert.Single(fixes[1].Examples);
-            Assert.Equal("1", reference.Reference!.Value.Text);
+            Assert.Single(fixes[1].FixBody!.FixActions);
+            var reference = Assert.Single(fixes[1].FixBody!.FixExamples);
+            Assert.Equal("1", reference.Integer!.Text);
             Assert.Null(reference.Before);
         }
 
@@ -281,7 +282,7 @@ namespace Rules.Compiler.Tests
         {
             var text = "rule FIX1 \"Title\"\n    forbid attribute System.Obsolete\n" + body;
 
-            var diagnostic = Assert.Single(Parser.Parse(text).Diagnostics);
+            var diagnostic = Assert.Single(SyntaxErrors(text));
 
             Assert.StartsWith(message, diagnostic.Message);
             Assert.Equal(at, text.Substring(diagnostic.Span.Start, diagnostic.Span.Length));
@@ -316,13 +317,21 @@ namespace Rules.Compiler.Tests
             Assert.NotEmpty(Parser.Parse(text).Diagnostics);
         }
 
-        private static EffectSyntax ParseEffect(string effect)
+        /// <summary>The lines of an effect's conditions.</summary>
+        private static ImmutableArray<ConditionLineSyntax> ParseEffect(string effect)
         {
             var result = Parser.Parse($"rule TEST1 \"Title\"\n    {effect}\n");
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
-            return Assert.IsType<RuleBodySyntax>(result.RuleSet.Rules.Single().Content.Value).Effect!;
+            return result.RuleSet.Rules.Single().RuleBody!.Effect!.Body!.ConditionLines;
         }
+
+        /// <summary>
+        /// The syntax errors in a file: the parser's, and the Binder's for a rule's lines out of
+        /// the grammar's order.
+        /// </summary>
+        internal static RulesDiagnostic[] SyntaxErrors(string text) =>
+            RulesGenerator.Compile("Test.rules", text).Diagnostics.Where(d => d.Descriptor == RulesDiagnostics.SyntaxError).ToArray();
 
         private static string ShowAction(RulesGrammar.FixActionSyntax action) => action.Choice switch
         {
