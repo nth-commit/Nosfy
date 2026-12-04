@@ -9,6 +9,10 @@
  * A comment that starts with a colon holds a label, a quoted string: what a
  * syntax error calls the production, at the start of its body, or the literal,
  * name or group right before the comment.
+ * A comment that starts with an equals sign holds a C# name: the name, in the
+ * generated syntax tree, of the option of a choice right before it. Primary
+ * names its '(' Line ')' option Parenthesized this way. An option without one
+ * is named after its leading keywords.
  *
  * The compiler's parser is generated from this file at build time, by
  * src/Rules.ParserGenerator. The tests also interpret it and hold the parser to
@@ -257,7 +261,7 @@ Template        ::= /*: "a string or code block template" */ String
 /* Conditions                                                          */
 /* ------------------------------------------------------------------ */
 
-Primary         ::= /*: "a condition" */ '(' Line ')'
+Primary         ::= /*: "a condition" */ '(' Line ')' /*= Parenthesized */
                   | Identifier               /* a Selector, or a C# type keyword; see
                                                 Static semantics */
                   | Pattern                  /* a dotted name, maybe with wildcards */
@@ -408,8 +412,8 @@ Pattern         ::= PatternPart ( '.' PatternPart )+
                        so a type imported with `using` needs `is`: `is DbContext`. */
 
 PatternPart     ::= /*: "a name" */ NamePart
-                  | '*'                      /* exactly one segment */
-                  | '**'                     /* zero or more segments */
+                  | '*' /*= OneSegment */    /* exactly one segment */
+                  | '**' /*= AnySegments */  /* zero or more segments */
 
 AssemblyName    ::= PatternPart ( '.' PatternPart )*
                     /* Glob over the assembly name: `Contoso.Orders.*`. */

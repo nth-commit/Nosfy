@@ -29,35 +29,175 @@ namespace Rules.Compiler.Tests
         public void Typed_views_read_the_tree()
         {
             var result = RulesGrammar.Parse(Lexer.Lex(Repository.Read("samples/Minimal/Rules/Minimal.rules"), new List<RulesDiagnostic>()));
-            var file = RulesGrammar.FileSyntax.From(result.Root)!.Value;
+            var file = RulesGrammar.FileSyntax.From(result.Root)!;
 
             Assert.Empty(result.Diagnostics);
-            Assert.Equal("Contoso", string.Join(".", file.Header!.Value.QualifiedName!.Value.Identifiers.Select(i => i.Token.Text)));
+            Assert.Equal("Contoso", string.Join(".", Assert.IsType<RulesGrammar.NamespaceHeaderSyntax>(file.Header!.Choice?.Value).QualifiedName!.Identifiers.Select(i => i.Text)));
 
-            var rules = file.FileBody!.Value.Items.Select(i => i.Rule).Where(r => r != null).Select(r => r!.Value).ToList();
-            Assert.Equal(new[] { "MIN001", "MIN002", "MIN003", "MIN004" }, rules.Select(r => r.Identifier!.Token.Text));
-            Assert.Equal(new[] { "warning", "error", "warning", "warning" }, rules.Select(r => r.Settings.First().Severity!.Value.Node.Children.OfType<RulesGrammar.Leaf>().First().Token.Text));
-            Assert.Equal("EntryPoint", file.FileBody!.Value.Items.Select(i => i.Selector).Single(s => s != null)!.Value.Identifier!.Token.Text);
+            var rules = file.FileBody!.Items.Select(i => i.Choice?.Value).OfType<RulesGrammar.RuleSyntax>().ToList();
+            Assert.Equal(new[] { "MIN001", "MIN002", "MIN003", "MIN004" }, rules.Select(r => r.Identifier!.Text));
+            Assert.Equal(
+                new RulesGrammar.Severity?[] { RulesGrammar.Severity.Warning, RulesGrammar.Severity.Error, RulesGrammar.Severity.Warning, RulesGrammar.Severity.Warning },
+                rules.Select(r => r.Settings.Select(s => s.Choice?.Value).OfType<RulesGrammar.SeveritySettingSyntax>().Single().Severity));
+            Assert.Equal(RulesGrammar.EffectKind.Forbid, rules[0].RuleBody!.Effect!.Kind);
+            Assert.Equal(
+                new[] { RulesGrammar.ExampleKind.Example, RulesGrammar.ExampleKind.Nonexample },
+                rules[0].RuleBody!.Examples.Select(e => e.Kind!.Value));
         }
 
-        /// <summary>With Unions on, a switch over an item's option needs an arm for each option, and one for null.</summary>
+        /// <summary>A switch over a setting's option needs an arm for each option, and one for null.</summary>
         [Fact]
         public void Unions_hold_each_option()
         {
             var result = RulesGrammar.Parse(Lexer.Lex(Repository.Read("samples/Minimal/Rules/Minimal.rules"), new List<RulesDiagnostic>()));
-            var file = RulesGrammar.FileSyntax.From(result.Root)!.Value;
+            var file = RulesGrammar.FileSyntax.From(result.Root)!;
 
-            var items = file.FileBody!.Value.Items.Select(i => i.Choice switch
+            var items = file.FileBody!.Items.Select(i => i.Choice switch
             {
-                RulesGrammar.SelectorSyntax s => "selector " + s.Identifier!.Token.Text,
+                RulesGrammar.SelectorSyntax s => "selector " + s.Identifier!.Text,
                 RulesGrammar.PreludeSyntax => "prelude",
                 RulesGrammar.TargetSyntax => "target",
-                RulesGrammar.RuleSyntax r => "rule " + r.Identifier!.Token.Text,
+                RulesGrammar.RuleSyntax r => "rule " + r.Identifier!.Text + ": " + string.Join(", ", r.Settings.Select(Show)),
                 null => "none",
             });
 
-            Assert.Equal(new[] { "target", "rule MIN001", "rule MIN002", "selector EntryPoint", "rule MIN003", "rule MIN004" }, items);
+            Assert.Equal(
+                new[]
+                {
+                    "target",
+                    "rule MIN001: severity Warning, message",
+                    "rule MIN002: severity Error, message",
+                    "selector EntryPoint",
+                    "rule MIN003: severity Warning, message",
+                    "rule MIN004: severity Warning, message",
+                },
+                items);
+
+            static string Show(RulesGrammar.SettingSyntax setting) => setting.Choice switch
+            {
+                RulesGrammar.SeveritySettingSyntax s => "severity " + s.Severity,
+                RulesGrammar.CategorySettingSyntax => "category",
+                RulesGrammar.MessageSettingSyntax => "message",
+                RulesGrammar.BecauseSettingSyntax => "because",
+                RulesGrammar.HelpSettingSyntax => "help",
+                null => "none",
+            };
         }
+
+        /// <summary>
+        /// Every typed property reads every node of every .rules file without throwing, and a node
+        /// with a choice of options names its option unless the parser put an Error or Misplaced
+        /// node in it.
+        /// </summary>
+        [Fact]
+        public void Typed_properties_read_every_node()
+        {
+            var cases = new HashSet<string>();
+            foreach (object[] row in (System.Collections.IEnumerable)Files())
+            {
+                var result = RulesGrammar.Parse(Lexer.Lex(Repository.Read((string)row[0]), new List<RulesDiagnostic>()));
+                foreach (var node in Nodes(result.Root))
+                {
+                    var view = RulesGrammar.Syntax.From(node).Value!;
+                    Read(view);
+                    if (view.GetType().GetProperty("Choice") is { } choice)
+                    {
+                        var option = choice.GetValue(view);
+                        var broken = node.Children.Any(c => c is RulesGrammar.Node { Kind: RulesGrammar.Kind.Error or RulesGrammar.Kind.Misplaced });
+                        Assert.True(option != null || broken, $"{(string)row[0]}: {node} names no option");
+                        if (option != null)
+                        {
+                            var value = option.GetType().GetProperty("Value")!.GetValue(option)!;
+                            cases.Add(value.GetType().Name);
+                            Read(value);
+                        }
+                    }
+                }
+            }
+
+            Assert.Contains("ParenthesizedPrimarySyntax", cases);
+            Assert.Contains("SubstituteFixActionSyntax", cases);
+            Assert.Contains("SymbolKind", cases);
+
+            static void Read(object view)
+            {
+                foreach (var property in view.GetType().GetProperties())
+                {
+                    property.GetValue(view);
+                }
+            }
+        }
+
+        /// <summary>Each shape of the typed tree, read from a file that uses it.</summary>
+        [Fact]
+        public void Typed_tree_reads_each_shape()
+        {
+            const string text =
+                "namespace Contoso\n" +
+                "\n" +
+                "selector Constants\n" +
+                "    field const case upper_snake\n" +
+                "\n" +
+                "rule TST001 \"Title\"\n" +
+                "    severity info\n" +
+                "    forbid System.*.Console.** in (class or local function)\n" +
+                "        parameters contains (int)\n" +
+                "    fix \"Make it public\"\n" +
+                "        add public on site type\n" +
+                "        remove statement\n" +
+                "        substitute \"x\"\n";
+            var result = RulesGrammar.Parse(Lexer.Lex(text, new List<RulesDiagnostic>()));
+            Assert.Empty(result.Diagnostics);
+            var items = RulesGrammar.FileSyntax.From(result.Root)!.FileBody!.Items.Select(i => i.Choice?.Value).ToList();
+            var selector = Assert.IsType<RulesGrammar.SelectorSyntax>(items[0]);
+            var rule = Assert.IsType<RulesGrammar.RuleSyntax>(items[1]);
+
+            // Keyword enums, a Modifier flattened with Accessibility, and a case of NameTest.
+            var constants = Primaries(Assert.IsType<RulesGrammar.LineSyntax>(selector.SelectorBlock!.SelectorItems.Single().Choice?.Value));
+            Assert.Equal(RulesGrammar.SymbolKind.Field, constants[0]);
+            Assert.Equal(RulesGrammar.Modifier.Const, constants[1]);
+            var nameTest = Assert.IsType<RulesGrammar.NameTestSyntax>(constants[2]);
+            Assert.Equal(RulesGrammar.Case.UpperSnake, Assert.IsType<RulesGrammar.CaseNameTestSyntax>(nameTest.Choice?.Value).Case);
+
+            // A union case named by its keyword, and a Kind for keywords inside a production.
+            Assert.Equal(RulesGrammar.Severity.Info, Assert.IsType<RulesGrammar.SeveritySettingSyntax>(rule.Settings.Single().Choice?.Value).Severity);
+            var effect = rule.RuleBody!.Effect!;
+            Assert.Equal(RulesGrammar.EffectKind.Forbid, effect.Kind);
+
+            // Options named by a comment: OneSegment, AnySegments, Parenthesized.
+            var line = effect.Body!.Line!;
+            var pattern = Assert.IsType<RulesGrammar.PatternSyntax>(Primaries(line).Single());
+            Assert.Equal(
+                new[] { "NamePartSyntax", "OneSegmentPatternPartSyntax", "NamePartSyntax", "AnySegmentsPatternPartSyntax" },
+                pattern.PatternParts.Select(p => p.Choice?.Value!.GetType().Name));
+            Assert.Equal(RulesGrammar.LocateKind.In, line.Locate!.Kind);
+            var parenthesized = Assert.IsType<RulesGrammar.ParenthesizedPrimarySyntax>(Assert.IsType<RulesGrammar.PrimarySyntax>(Assert.Single(Factors(line.Locate.OrExpr!)).Choice?.Value).Choice?.Value);
+            Assert.Equal(new object?[] { RulesGrammar.SymbolKind.Class, RulesGrammar.SymbolKind.LocalFunction }, Primaries(parenthesized.Line!));
+
+            // An optional keyword is a bool.
+            var parameters = Assert.IsType<RulesGrammar.ParametersPrimarySyntax>(Primaries(effect.Body.Block!.Lines.Single()).Single());
+            Assert.True(parameters.Contains);
+            Assert.Equal("int", parameters.ParameterList!.TypeRefs.Single().NameParts.Single().Identifier!.Text);
+
+            // Options that share a keyword, named by the keyword and what follows it; a typed token as a case.
+            var actions = rule.RuleBody.Fixes.Single().FixBody!.FixActions.Select(a => a.Choice?.Value).ToList();
+            var add = Assert.IsType<RulesGrammar.AddModifierFixActionSyntax>(actions[0]);
+            Assert.Equal(RulesGrammar.Modifier.Public, add.Modifier);
+            Assert.Equal(RulesGrammar.FixTargetKind.SiteType, add.FixTarget!.Kind);
+            Assert.IsType<RulesGrammar.RemoveStatementFixActionSyntax>(actions[1]);
+            var substitute = Assert.IsType<RulesGrammar.SubstituteFixActionSyntax>(actions[2]);
+            Assert.Equal("x", Assert.IsType<RulesGrammar.StringToken>(substitute.Template!.Choice?.Value).Text);
+        }
+
+        /// <summary>The factors of a condition line's first alternative.</summary>
+        private static IReadOnlyList<RulesGrammar.FactorSyntax> Factors(RulesGrammar.OrExprSyntax or) => or.Terms[0].Factors;
+
+        /// <summary>The options of the primaries of a line, one per factor, with each 'or' alternative after the one before.</summary>
+        private static List<object?> Primaries(RulesGrammar.LineSyntax line) =>
+            line.OrExpr!.Terms
+                .SelectMany(t => t.Factors)
+                .Select(f => Assert.IsType<RulesGrammar.PrimarySyntax>(f.Choice?.Value).Choice?.Value)
+                .ToList();
 
         /// <summary>
         /// Syntax.From gives every node of every .rules file in the repository the view of its
@@ -94,7 +234,7 @@ namespace Rules.Compiler.Tests
             var ids = Nodes(result.Root)
                 .Select(n => RulesGrammar.Syntax.From(n) switch
                 {
-                    RulesGrammar.RuleSyntax rule => rule.Identifier!.Token.Text,
+                    RulesGrammar.RuleSyntax rule => rule.Identifier!.Text,
                     _ => null,
                 })
                 .Where(id => id != null);

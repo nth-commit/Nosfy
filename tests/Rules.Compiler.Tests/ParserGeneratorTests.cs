@@ -15,7 +15,7 @@ namespace Rules.Compiler.Tests
 
             namespace Demo
             {
-                [GeneratedParser("demo.ebnf", Terminals = new[] { TERMINALS }OPTIONS)]
+                [ATTRIBUTE("demo.ebnf", Terminals = new[] { TERMINALS }OPTIONS)]
                 public static partial class DemoGrammar
                 {
                 }
@@ -104,8 +104,7 @@ namespace Rules.Compiler.Tests
             Assert.Empty(diagnostics);
             Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString()));
             Assert.Contains("public union ItemChoice(PairSyntax, SingleSyntax);", generated);
-            Assert.Contains("public ItemChoice? Choice", generated);
-            Assert.Contains("case Kind.Pair: return new ItemChoice(new PairSyntax(node));", generated);
+            Assert.Equal("ItemChoice?", Property(compilation, "ItemSyntax", "Choice"));
             Assert.DoesNotContain("ListChoice", generated);
             Assert.Contains("public union Syntax(ErrorSyntax, MisplacedSyntax, ItemSyntax, ListSyntax, PairSyntax, SingleSyntax)", generated);
             Assert.Contains("case Kind.Misplaced: return new Syntax(new MisplacedSyntax(node));", generated);
@@ -113,17 +112,120 @@ namespace Rules.Compiler.Tests
         }
 
         [Fact]
-        public void Gives_no_union_to_a_choice_with_an_option_named_Choice()
+        public void Gives_a_choice_of_keywords_an_enum()
         {
-            var (compilation, diagnostics) = Run("List ::= Item ( NEWLINE Item )*\nItem ::= Choice | Single\nChoice ::= 'a' Name\nSingle ::= 'b'\n");
+            var (compilation, diagnostics) = Run("List ::= Level ( NEWLINE Level )*\nLevel ::= 'low' | 'very' 'high' | Extra\nExtra ::= 'upper_snake' | 'none'\n");
 
-            Assert.Equal(new[] { "PG006: demo.ebnf: Item gets no union type, because one of its options is named Choice" }, diagnostics.Select(d => $"{d.Id}: {d.GetMessage()}"));
-            Assert.DoesNotContain("ItemChoice", Generated(compilation));
+            Assert.Empty(diagnostics);
+            Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString()));
+            Assert.Equal(new[] { "Low", "VeryHigh", "UpperSnake", "None" }, Members(compilation, "Level"));
+            Assert.Equal("Level", Property(compilation, "LevelSyntax", "Value"));
+            Assert.Equal("IReadOnlyList<Level>", Property(compilation, "ListSyntax", "Levels"));
         }
+
+        [Fact]
+        public void Names_options_by_their_leading_keywords()
+        {
+            var (compilation, diagnostics) = Run(
+                "List ::= Action ( NEWLINE Action )*\n"
+                + "Action ::= 'add' 'attribute' Name | 'add' Mod | 'remove' Mod 'now'? | 'rename' 'to' Name | '(' Name ')' /*= Grouped */ | Name\n"
+                + "Mod ::= 'public' | 'private'\n");
+
+            Assert.Empty(diagnostics);
+            Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString()));
+            Assert.Contains(
+                "public union ActionChoice(AddAttributeActionSyntax, AddModActionSyntax, RemoveActionSyntax, RenameActionSyntax, GroupedActionSyntax, NameToken);",
+                Generated(compilation));
+            Assert.Equal("NameToken?", Property(compilation, "AddAttributeActionSyntax", "Name"));
+            Assert.Equal("Mod?", Property(compilation, "AddModActionSyntax", "Mod"));
+            Assert.Equal("bool", Property(compilation, "RemoveActionSyntax", "Now"));
+            Assert.Empty(compilation.GetTypeByMetadataName("Demo.DemoGrammar+ActionSyntax")!.GetMembers("Name"));
+        }
+
+        [Fact]
+        public void Gives_keywords_inside_a_production_a_kind()
+        {
+            var (compilation, diagnostics) = Run(
+                "List ::= Effect ( NEWLINE Locate )*\n"
+                + "Effect ::= ( 'forbid' | 'require' | 'require' 'all' ) Name\n"
+                + "Locate ::= 'in' Name | 'at' Name\n");
+
+            Assert.Empty(diagnostics);
+            Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString()));
+            Assert.Equal(new[] { "Forbid", "Require", "RequireAll" }, Members(compilation, "EffectKind"));
+            Assert.Equal("EffectKind?", Property(compilation, "EffectSyntax", "Kind"));
+            Assert.Contains("Node.HasRun(\"'require'\", \"'all'\") ? global::Demo.DemoGrammar.EffectKind.RequireAll :", Generated(compilation));
+            Assert.Equal(new[] { "In", "At" }, Members(compilation, "LocateKind"));
+            Assert.Equal("NameToken?", Property(compilation, "LocateSyntax", "Name"));
+            Assert.DoesNotContain("LocateChoice", Generated(compilation));
+        }
+
+        [Fact]
+        public void Reports_generated_types_that_clash()
+        {
+            var (_, diagnostics) = Run("List ::= Setting ( NEWLINE Setting )*\nSetting ::= 'severity' Name | 'help' SeveritySetting\nSeveritySetting ::= Name\n");
+
+            Assert.Equal(
+                new[] { "PG006: demo.ebnf: more than one generated type would be named SeveritySettingSyntax; rename a production, or name an option with /*= Name */" },
+                diagnostics.Select(d => $"{d.Id}: {d.GetMessage()}"));
+        }
+
+        [Fact]
+        public void Reports_an_option_name_outside_a_choice()
+        {
+            var (_, diagnostics) = Run("List ::= 'a' Name /*= Pair */\n");
+
+            Assert.Equal(new[] { "PG002: demo.ebnf: grammar: the option name Pair in List follows no option of a choice" }, diagnostics.Select(d => $"{d.Id}: {d.GetMessage()}"));
+        }
+
+        [Fact]
+        public void Writes_only_the_token_types_for_a_lexer()
+        {
+            // Two tokens don't decide List's choice, which matters only to a parser.
+            var (compilation, diagnostics) = Run("List ::= 'a' 'b' Name | 'a' 'b' '(' Name ')'\n", attribute: "GeneratedLexer");
+
+            Assert.Empty(diagnostics);
+            Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString()));
+            Assert.Equal(
+                new[] { "DemoGrammar.Tokens.g.cs", "GeneratedAttributes.g.cs" },
+                compilation.SyntaxTrees.Select(t => System.IO.Path.GetFileName(t.FilePath)).Where(f => f.EndsWith(".g.cs", System.StringComparison.Ordinal)).OrderBy(f => f, System.StringComparer.Ordinal));
+            var grammar = compilation.GetTypeByMetadataName("Demo.DemoGrammar")!;
+            Assert.Equal(
+                new[] { "IsKeyword", "Keywords", "Punctuation", "Span", "Token", "TokenKind" },
+                grammar.GetMembers().Where(m => m.DeclaredAccessibility == Accessibility.Public && !m.IsImplicitlyDeclared && m is not IMethodSymbol { MethodKind: MethodKind.PropertyGet }).Select(m => m.Name).Distinct().OrderBy(n => n, System.StringComparer.Ordinal));
+            Assert.Contains("Keywords { get; } = new string[] { \"a\", \"b\" };", Generated(compilation));
+        }
+
+        [Fact]
+        public void Reports_a_class_with_both_attributes()
+        {
+            var (_, diagnostics) = Run("List ::= Name\n", extra: """
+                namespace Demo
+                {
+                    [Rules.ParserGenerator.GeneratedLexer("demo.ebnf")]
+                    public static partial class DemoGrammar
+                    {
+                    }
+                }
+                """);
+
+            Assert.Equal(
+                new[] { "PG008: A class has both [GeneratedLexer] and [GeneratedParser]; [GeneratedParser] writes the token types too, so keep only it" },
+                diagnostics.Select(d => $"{d.Id}: {d.GetMessage()}"));
+        }
+
+        /// <summary>The type of a property of a generated type, as C# writes it, without the class's name.</summary>
+        private static string Property(Compilation compilation, string type, string property) =>
+            compilation.GetTypeByMetadataName("Demo.DemoGrammar+" + type)!.GetMembers(property).OfType<IPropertySymbol>().Single().Type
+                .ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+
+        /// <summary>The members of a generated enum.</summary>
+        private static string[] Members(Compilation compilation, string type) =>
+            compilation.GetTypeByMetadataName("Demo.DemoGrammar+" + type)!.GetMembers().OfType<IFieldSymbol>().Where(f => f.HasConstantValue).Select(f => f.Name).ToArray();
 
         /// <summary>The generated parser and union types, without the attribute's source.</summary>
         private static string Generated(Compilation compilation) => string.Concat(compilation.SyntaxTrees
-            .Where(t => t.FilePath.EndsWith(".g.cs", System.StringComparison.Ordinal) && !t.FilePath.EndsWith("GeneratedParserAttribute.g.cs", System.StringComparison.Ordinal))
+            .Where(t => t.FilePath.EndsWith(".g.cs", System.StringComparison.Ordinal) && !t.FilePath.EndsWith("GeneratedAttributes.g.cs", System.StringComparison.Ordinal))
             .Select(t => t.ToString()));
 
         [Fact]
@@ -204,10 +306,11 @@ namespace Rules.Compiler.Tests
         }
 
         private static (Compilation Compilation, ImmutableArray<Diagnostic> Diagnostics) Run(
-            string? grammar, int? lookahead = null, string terminals = "\"Name\", \"NEWLINE\"", string? extra = null)
+            string? grammar, int? lookahead = null, string terminals = "\"Name\", \"NEWLINE\"", string? extra = null, string attribute = "GeneratedParser")
         {
             var parse = new CSharpParseOptions(LanguageVersion.Preview);
             var source = Source
+                .Replace("ATTRIBUTE", attribute)
                 .Replace("TERMINALS", terminals)
                 .Replace("OPTIONS", (lookahead is { } k ? $", Lookahead = {k}" : ""));
             var compilation = CSharpCompilation.Create(

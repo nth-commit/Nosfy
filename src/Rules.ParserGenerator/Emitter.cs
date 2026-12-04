@@ -7,7 +7,8 @@ using System.Text;
 namespace Rules.ParserGenerator
 {
     /// <summary>
-    /// Writes the parser for one [GeneratedParser] class: a predictive recursive-descent
+    /// Writes the token types for one [GeneratedLexer] class, and for a [GeneratedParser] class
+    /// the parser as well: a predictive recursive-descent
     /// parser that looks up to k tokens ahead, one method per production. It never backtracks:
     /// the generator writes no parser for a grammar with a choice that k tokens don't decide.
     /// </summary>
@@ -44,6 +45,7 @@ namespace Rules.ParserGenerator
         private readonly ImmutableHashSet<string> _terminals;
         private readonly ImmutableDictionary<string, string> _kinds;
         private readonly GrammarAnalysis _analysis;
+        private readonly Views _views;
         private readonly StringBuilder _out = new StringBuilder();
         private int _indent;
         private int _fresh;
@@ -56,7 +58,8 @@ namespace Rules.ParserGenerator
             GrammarFile file,
             ImmutableArray<string> productions,
             ImmutableDictionary<string, string> kinds,
-            GrammarAnalysis analysis)
+            GrammarAnalysis? analysis,
+            Views? views)
         {
             _target = target;
             _file = file;
@@ -64,7 +67,9 @@ namespace Rules.ParserGenerator
             _productions = productions;
             _terminals = kinds.Keys.ToImmutableHashSet();
             _kinds = kinds;
-            _analysis = analysis;
+            // A lexer's target gets the token types alone, which need neither.
+            _analysis = analysis!;
+            _views = views!;
         }
 
         private string Token => _target.TokenType;
@@ -83,9 +88,19 @@ namespace Rules.ParserGenerator
             Line($"{_target.Modifiers} {_target.ClassName}");
             Open();
             Tokens();
-            Tree();
-            Views();
-            Runtime();
+            if (_target.IsParser)
+            {
+                TokenTests();
+                Tree();
+                Views();
+                Runtime();
+            }
+            else if (_out.Length > 1 && _out[_out.Length - 1] == '\n' && _out[_out.Length - 2] == '\n')
+            {
+                // The token types end with a blank line, which the class's closing brace doesn't need.
+                _out.Length--;
+            }
+
             Close();
 
             if (_target.Namespace != null)
@@ -289,6 +304,13 @@ namespace Rules.ParserGenerator
                 /// <summary>Whether <paramref name="word"/> is one of <see cref="Keywords"/>.</summary>
                 public static bool IsKeyword(string word) => KeywordSet.Contains(word);
 
+                """);
+        }
+
+        /// <summary>How the parser reads a token: its kind, its text, and whether it is a terminal.</summary>
+        private void TokenTests()
+        {
+            Lines($$"""
                 private static TokenKind KindOf(Token token) => token.Kind;
 
                 private static string TextOf(Token token) => token.Text;
@@ -419,6 +441,71 @@ namespace Rules.ParserGenerator
                         }
                     }
 
+                    /// <summary>The first child node of <paramref name="kind"/>.</summary>
+                    public Node? First(Kind kind)
+                    {
+                        foreach (var child in Children)
+                        {
+                            if (child is Node node && node.Kind == kind)
+                            {
+                                return node;
+                            }
+                        }
+
+                        return null;
+                    }
+
+                    /// <summary>Whether child <paramref name="index"/> is a token read as <paramref name="terminal"/>.</summary>
+                    public bool HasLeaf(int index, string terminal) =>
+                        index < Children.Count && Children[index] is Leaf leaf && leaf.Terminal == terminal;
+
+                    /// <summary>Whether child <paramref name="index"/> is a node of <paramref name="kind"/>.</summary>
+                    public bool HasNode(int index, Kind kind) =>
+                        index < Children.Count && Children[index] is Node node && node.Kind == kind;
+
+                    /// <summary>Whether the child tokens include tokens read as <paramref name="terminals"/>, one after another.</summary>
+                    public bool HasRun(params string[] terminals)
+                    {
+                        for (var i = 0; i + terminals.Length <= Children.Count; i++)
+                        {
+                            var j = 0;
+                            while (j < terminals.Length && Children[i + j] is Leaf leaf && leaf.Terminal == terminals[j])
+                            {
+                                j++;
+                            }
+
+                            if (j == terminals.Length)
+                            {
+                                return true;
+                            }
+                        }
+
+                        return false;
+                    }
+
+                    /// <summary>The text of the tokens in the node, at any depth, a space between each two.</summary>
+                    public string Words()
+                    {
+                        var words = new global::System.Collections.Generic.List<string>();
+                        AddWords(this, words);
+                        return string.Join(" ", words);
+                    }
+
+                    private static void AddWords(Element element, global::System.Collections.Generic.List<string> words)
+                    {
+                        if (element is Leaf leaf)
+                        {
+                            words.Add(leaf.Token.Text);
+                        }
+                        else if (element is Node node)
+                        {
+                            foreach (var child in node.Children)
+                            {
+                                AddWords(child, words);
+                            }
+                        }
+                    }
+
                     /// <summary>The child nodes of <paramref name="kind"/>.</summary>
                     public global::System.Collections.Generic.IEnumerable<Node> Nodes(Kind kind)
                     {
@@ -495,103 +582,237 @@ namespace Rules.ParserGenerator
 
         // ------------------------------------------------------------ typed views
 
-        /// <summary>The name of the property that holds a production's option.</summary>
-        public const string ChoiceProperty = "Choice";
-
         /// <summary>
-        /// The productions whose options are all productions, each named once: <c>Item ::= Rule | Selector</c>.
-        /// Each gets a union type of its options' views.
+        /// The class's own name, written in full before the types a view names: a view's members,
+        /// such as a Kind property, then can't hide them.
         /// </summary>
-        public static Dictionary<string, List<string>> Choices(GrammarFile file, ImmutableArray<string> productions, ImmutableHashSet<string> terminals)
-        {
-            var result = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-            foreach (var production in productions)
-            {
-                if (file.Productions[production] is not Alternatives alternatives)
-                {
-                    continue;
-                }
+        private string Q => "global::" + (_target.Namespace != null ? _target.Namespace + "." : "") + _target.ClassName + ".";
 
-                var options = new List<string>();
-                foreach (var option in alternatives.Options)
-                {
-                    if (option is not Reference reference || terminals.Contains(reference.Name) || options.Contains(reference.Name))
-                    {
-                        options = null;
-                        break;
-                    }
-
-                    options.Add(reference.Name);
-                }
-
-                if (options != null)
-                {
-                    result[production] = options;
-                }
-            }
-
-            return result;
-        }
-
-        /// <summary>A struct per production with a property for each production and named terminal it reads.</summary>
+        /// <summary>A typed token per terminal, and a view per production, with the enums and unions its shape gives it.</summary>
         private void Views()
         {
-            var choices = Choices(_file, _productions, _terminals).Where(c => !c.Value.Contains(ChoiceProperty)).ToDictionary(c => c.Key, c => c.Value);
+            foreach (var terminal in _views.Tokens)
+            {
+                TypedToken(terminal);
+            }
+
             foreach (var production in _productions)
             {
-                var counts = new Dictionary<string, int>(StringComparer.Ordinal);
-                var order = new List<string>();
-                Count(_file.Productions[production], counts, order);
-
-                Line($"/// <summary>A {production} node: <c>{Escape(GrammarAnalysis.Render(_file.Productions[production]))}</c></summary>");
-                Line($"public readonly struct {production}Syntax");
-                Open();
-                Line($"public {production}Syntax(Node node) => Node = node;");
-                Line();
-                Line("public Node Node { get; }");
-                Line();
-                Line($"public static {production}Syntax? From(Element? element) => element is Node {{ Kind: Kind.{production} }} node ? new {production}Syntax(node) : null;");
-                foreach (var name in order)
+                var text = Escape(GrammarAnalysis.Render(_file.Productions[production]));
+                switch (_views.Shapes[production])
                 {
-                    if (name is Newline or Indent or Dedent)
-                    {
-                        continue;
-                    }
-
-                    Line();
-                    var single = counts[name] <= 1;
-                    var property = single ? name : Plural(name);
-                    if (_terminals.Contains(name))
-                    {
-                        Line(single
-                            ? $"public Leaf? {property} => Node.Find(\"{name}\");"
-                            : $"public global::System.Collections.Generic.IEnumerable<Leaf> {property} => Node.FindAll(\"{name}\");");
-                    }
-                    else
-                    {
-                        Line(single
-                            ? $"public {name}Syntax? {property} => {name}Syntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.{name})));"
-                            : $"public global::System.Collections.Generic.IEnumerable<{name}Syntax> {property} => global::System.Linq.Enumerable.Select(Node.Nodes(Kind.{name}), n => new {name}Syntax(n));");
-                    }
-                }
-
-                if (choices.TryGetValue(production, out var options))
-                {
-                    Choice(production, options);
-                }
-
-                Close();
-                Line();
-                if (options != null)
-                {
-                    Line($"/// <summary>The option a {production} node holds: <c>{Escape(GrammarAnalysis.Render(_file.Productions[production]))}</c></summary>");
-                    Line($"public union {production}Choice({string.Join(", ", options.Select(o => o + "Syntax"))});");
-                    Line();
+                    case KeywordShape keywords:
+                        KeywordView(production, keywords, text);
+                        break;
+                    case CaseShape cases:
+                        CaseView(production, cases, text);
+                        break;
+                    case FieldShape fields:
+                        FieldView(production, fields, $"A {production} node: <c>{text}</c>", from: true);
+                        break;
                 }
             }
 
             SyntaxUnion();
         }
+
+        private void TypedToken(string terminal)
+        {
+            var type = Rules.ParserGenerator.Views.TokenType(terminal);
+            Lines($$"""
+                /// <summary>
+                /// A token read as {{terminal}}. The class is partial, so that a language can add to it,
+                /// such as the value its text stands for.
+                /// </summary>
+                public sealed partial class {{type}}
+                {
+                    public {{type}}(Leaf leaf) => Leaf = leaf;
+
+                    public Leaf Leaf { get; }
+
+                    public {{Token}} Token => Leaf.Token;
+
+                    public string Text => Leaf.Token.Text;
+
+                    public Span Span => Leaf.Token.Span;
+
+                    public override string ToString() => Text;
+                }
+
+                """);
+        }
+
+        /// <summary>The start of a view class: its node, and a From for a production's own view.</summary>
+        private void ViewHeader(string type, string summary, string? kind)
+        {
+            Line($"/// <summary>{summary}</summary>");
+            Line($"public sealed partial class {type}");
+            Open();
+            Line($"public {type}({Q}Node node) => Node = node;");
+            Line();
+            Line($"public {Q}Node Node {{ get; }}");
+            if (kind != null)
+            {
+                Line();
+                Line($"public static {type}? From({Q}Element? element) => element is {Q}Node {{ Kind: {Q}Kind.{kind} }} node ? new {type}(node) : null;");
+            }
+        }
+
+        /// <summary>A choice of keywords: the view's Value, and the enum.</summary>
+        private void KeywordView(string production, KeywordShape shape, string text)
+        {
+            var type = Q + shape.Enum;
+            ViewHeader(production + "Syntax", $"A {production} node: <c>{text}</c>", production);
+            Line();
+            Line("/// <summary>The keyword the node holds.</summary>");
+            Line($"public {type} Value => Read(Node);");
+            Line();
+            Line($"/// <summary>The keyword a {production} node holds.</summary>");
+            Line($"public static {type} Read({Q}Node node)");
+            Open();
+            Line("switch (node.Words())");
+            Open();
+            foreach (var keyword in shape.Keywords)
+            {
+                Line($"case {Quote(string.Join(" ", keyword.Words))}: return {type}.{keyword.Name};");
+            }
+
+            Line($"default: throw new global::System.InvalidOperationException({Quote($"A {production} node holds no keyword of {production}: ")} + node.Words());");
+            Close();
+            Close();
+            Close();
+            Line();
+            Line($"/// <summary>The keywords of {production}: <c>{text}</c></summary>");
+            Line($"public enum {shape.Enum}");
+            Open();
+            foreach (var keyword in shape.Keywords)
+            {
+                Line($"/// <summary><c>{Escape(Words(keyword))}</c></summary>");
+                Line($"{keyword.Name},");
+            }
+
+            Close();
+            Line();
+        }
+
+        /// <summary>A choice of named options: the view's Choice, the union, and a view per option that has its own.</summary>
+        private void CaseView(string production, CaseShape shape, string text)
+        {
+            ViewHeader(production + "Syntax", $"A {production} node: <c>{text}</c>", production);
+            Line();
+            Line("/// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>");
+            Line($"public {Q}{shape.Union}? Choice");
+            Open();
+            Line("get");
+            Open();
+
+            // A node of an option starts with the option's tokens and nodes; the longest test goes first.
+            foreach (var option in shape.Cases.OrderByDescending(c => c.Test.Length))
+            {
+                var test = string.Join(" && ", option.Test.Select((t, i) =>
+                    t.StartsWith("'", StringComparison.Ordinal) || IsTerminal(t) ? $"Node.HasLeaf({i}, {Quote(t)})" : $"Node.HasNode({i}, {Q}Kind.{t})"));
+                var value = option.View is { } view ? $"new {Q}{view.Type}(Node)"
+                    : IsTerminal(option.Target!) ? $"new {Q}{Rules.ParserGenerator.Views.TokenType(option.Target!)}(({Q}Leaf)Node.Children[0])"
+                    : _views.Shapes[option.Target!] is KeywordShape ? $"{Q}{option.Target}Syntax.Read(({Q}Node)Node.Children[0])"
+                    : $"new {Q}{option.Target}Syntax(({Q}Node)Node.Children[0])";
+                Line($"if ({(test.Length == 0 ? "true" : test)})");
+                Open();
+                Line($"return new {Q}{shape.Union}({value});");
+                Close();
+                Line();
+            }
+
+            Line("return null;");
+            Close();
+            Close();
+            Close();
+            Line();
+            Line($"/// <summary>The option a {production} node holds: <c>{text}</c></summary>");
+            Line($"public union {shape.Union}({string.Join(", ", shape.Cases.Select(c => c.View?.Type ?? _views.FieldType(c.Target!)))});");
+            Line();
+            foreach (var option in shape.Cases.Where(c => c.View != null))
+            {
+                FieldView(production, option.View!, $"A {production} node of the option <c>{Escape(option.Text)}</c>.", from: false);
+            }
+        }
+
+        /// <summary>A view with a property per field, a Kind, and a bool per optional keyword.</summary>
+        private void FieldView(string production, FieldShape shape, string summary, bool from)
+        {
+            ViewHeader(shape.Type, summary, from ? production : null);
+            foreach (var field in shape.Fields)
+            {
+                Line();
+                FieldProperty(field);
+            }
+
+            if (shape.Kind is { } kind)
+            {
+                Line();
+                Line("/// <summary>The keyword of the choice in the node.</summary>");
+                Line($"public {Q}{kind.Enum}? Kind =>");
+                _indent++;
+
+                // The longest first, so that 'site' 'type' isn't read as 'site'.
+                foreach (var keyword in kind.Keywords.OrderByDescending(k => k.Words.Length))
+                {
+                    Line($"Node.HasRun({string.Join(", ", keyword.Words.Select(w => Quote($"'{w}'")))}) ? {Q}{kind.Enum}.{keyword.Name} :");
+                }
+
+                Line("null;");
+                _indent--;
+            }
+
+            foreach (var flag in shape.Flags)
+            {
+                Line();
+                Line($"/// <summary>Whether the node holds {Escape(flag.Terminal)}.</summary>");
+                Line($"public bool {flag.Name} => Node.HasRun({Quote(flag.Terminal)});");
+            }
+
+            Close();
+            Line();
+            if (shape.Kind is { } group)
+            {
+                Line($"/// <summary>The keywords of the choice in a {production} node: <c>{Escape(string.Join(" | ", group.Keywords.Select(Words)))}</c></summary>");
+                Line($"public enum {group.Enum}");
+                Open();
+                foreach (var keyword in group.Keywords)
+                {
+                    Line($"/// <summary><c>{Escape(Words(keyword))}</c></summary>");
+                    Line($"{keyword.Name},");
+                }
+
+                Close();
+                Line();
+            }
+        }
+
+        /// <summary>
+        /// The property for a production or terminal the view reads: a token, an enum or a view,
+        /// or a list of them. A single one is null when the node lacks it, which the parser
+        /// leaves so only in a node it recovered.
+        /// </summary>
+        private void FieldProperty(Field field)
+        {
+            var type = Q + _views.FieldType(field.Target);
+            const string List = "global::System.Collections.Generic.IReadOnlyList";
+            const string Linq = "global::System.Linq.Enumerable";
+            if (IsTerminal(field.Target))
+            {
+                Line(field.Many
+                    ? $"public {List}<{type}> {field.Name} => {Linq}.ToList({Linq}.Select(Node.FindAll({Quote(field.Target)}), leaf => new {type}(leaf)));"
+                    : $"public {type}? {field.Name} => Node.Find({Quote(field.Target)}) is {{ }} leaf ? new {type}(leaf) : null;");
+                return;
+            }
+
+            var make = _views.Shapes[field.Target] is KeywordShape ? $"{Q}{field.Target}Syntax.Read(n)" : $"new {type}(n)";
+            Line(field.Many
+                ? $"public {List}<{type}> {field.Name} => {Linq}.ToList({Linq}.Select(Node.Nodes({Q}Kind.{field.Target}), n => {make}));"
+                : $"public {type}? {field.Name} => Node.First({Q}Kind.{field.Target}) is {{ }} n ? {make} : null;");
+        }
+
+        private static string Words(Keyword keyword) => string.Join(" ", keyword.Words.Select(w => $"'{w}'"));
 
         /// <summary>
         /// Views of the Error and Misplaced nodes the parser makes, and a union
@@ -602,7 +823,7 @@ namespace Rules.ParserGenerator
             var views = new[] { "Error", "Misplaced" }.Concat(_productions).Select(p => p + "Syntax").ToList();
             Lines($$"""
                 /// <summary>An Error node: a line that failed to parse, with its tokens.</summary>
-                public readonly struct ErrorSyntax
+                public sealed class ErrorSyntax
                 {
                     public ErrorSyntax(Node node) => Node = node;
 
@@ -614,7 +835,7 @@ namespace Rules.ParserGenerator
                 }
 
                 /// <summary>A Misplaced node: a line that reads as another line of the grammar, which doesn't belong where it stands.</summary>
-                public readonly struct MisplacedSyntax
+                public sealed class MisplacedSyntax
                 {
                     public MisplacedSyntax(Node node) => Node = node;
 
@@ -651,108 +872,6 @@ namespace Rules.ParserGenerator
             Line("}");
             Line();
         }
-
-        /// <summary>The view's property for the option its node holds.</summary>
-        private void Choice(string production, List<string> options)
-        {
-            Line();
-            Line($"/// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>");
-            Line($"public {production}Choice? {ChoiceProperty}");
-            Open();
-            Line("get");
-            Open();
-            Line("foreach (var child in Node.Children)");
-            Open();
-            Line("if (child is Node node)");
-            Open();
-            Line("switch (node.Kind)");
-            Open();
-            foreach (var option in options)
-            {
-                Line($"case Kind.{option}: return new {production}Choice(new {option}Syntax(node));");
-            }
-
-            Close();
-            Close();
-            Close();
-            Line();
-            Line("return null;");
-            Close();
-            Close();
-        }
-
-        /// <summary>How many times each name can occur in one match of the node: 2 stands for more than one.</summary>
-        private static Dictionary<string, int> Count(GrammarNode node, Dictionary<string, int> into, List<string> order)
-        {
-            var counts = Counts(node);
-            foreach (var pair in counts)
-            {
-                into[pair.Key] = Math.Min(2, pair.Value);
-            }
-
-            foreach (var name in Names(node))
-            {
-                if (!order.Contains(name))
-                {
-                    order.Add(name);
-                }
-            }
-
-            return into;
-        }
-
-        private static Dictionary<string, int> Counts(GrammarNode node)
-        {
-            var result = new Dictionary<string, int>(StringComparer.Ordinal);
-            switch (node)
-            {
-                case Reference r:
-                    result[r.Name] = 1;
-                    break;
-                case Sequence s:
-                    foreach (var item in s.Items)
-                    {
-                        foreach (var pair in Counts(item))
-                        {
-                            result[pair.Key] = (result.TryGetValue(pair.Key, out var n) ? n : 0) + pair.Value;
-                        }
-                    }
-
-                    break;
-                case Alternatives a:
-                    foreach (var option in a.Options)
-                    {
-                        foreach (var pair in Counts(option))
-                        {
-                            result[pair.Key] = Math.Max(result.TryGetValue(pair.Key, out var n) ? n : 0, pair.Value);
-                        }
-                    }
-
-                    break;
-                case Optional o:
-                    return Counts(o.Item);
-                case Repeat r:
-                    foreach (var pair in Counts(r.Item))
-                    {
-                        result[pair.Key] = 2;
-                    }
-
-                    break;
-            }
-
-            return result;
-        }
-
-        private static IEnumerable<string> Names(GrammarNode node) => node switch
-        {
-            Reference r => new[] { r.Name },
-            _ => node.Children.SelectMany(Names),
-        };
-
-        private static string Plural(string name) =>
-            name.EndsWith("s", StringComparison.Ordinal) || name.EndsWith("x", StringComparison.Ordinal) ? name + "es"
-            : name.EndsWith("y", StringComparison.Ordinal) && name.Length > 1 && "aeiou".IndexOf(name[name.Length - 2]) < 0 ? name.Substring(0, name.Length - 1) + "ies"
-            : name + "s";
 
         // ------------------------------------------------------------ parser
 

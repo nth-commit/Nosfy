@@ -262,6 +262,71 @@ namespace Demo
                 }
             }
 
+            /// <summary>The first child node of <paramref name="kind"/>.</summary>
+            public Node? First(Kind kind)
+            {
+                foreach (var child in Children)
+                {
+                    if (child is Node node && node.Kind == kind)
+                    {
+                        return node;
+                    }
+                }
+
+                return null;
+            }
+
+            /// <summary>Whether child <paramref name="index"/> is a token read as <paramref name="terminal"/>.</summary>
+            public bool HasLeaf(int index, string terminal) =>
+                index < Children.Count && Children[index] is Leaf leaf && leaf.Terminal == terminal;
+
+            /// <summary>Whether child <paramref name="index"/> is a node of <paramref name="kind"/>.</summary>
+            public bool HasNode(int index, Kind kind) =>
+                index < Children.Count && Children[index] is Node node && node.Kind == kind;
+
+            /// <summary>Whether the child tokens include tokens read as <paramref name="terminals"/>, one after another.</summary>
+            public bool HasRun(params string[] terminals)
+            {
+                for (var i = 0; i + terminals.Length <= Children.Count; i++)
+                {
+                    var j = 0;
+                    while (j < terminals.Length && Children[i + j] is Leaf leaf && leaf.Terminal == terminals[j])
+                    {
+                        j++;
+                    }
+
+                    if (j == terminals.Length)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+
+            /// <summary>The text of the tokens in the node, at any depth, a space between each two.</summary>
+            public string Words()
+            {
+                var words = new global::System.Collections.Generic.List<string>();
+                AddWords(this, words);
+                return string.Join(" ", words);
+            }
+
+            private static void AddWords(Element element, global::System.Collections.Generic.List<string> words)
+            {
+                if (element is Leaf leaf)
+                {
+                    words.Add(leaf.Token.Text);
+                }
+                else if (element is Node node)
+                {
+                    foreach (var child in node.Children)
+                    {
+                        AddWords(child, words);
+                    }
+                }
+            }
+
             /// <summary>The child nodes of <paramref name="kind"/>.</summary>
             public global::System.Collections.Generic.IEnumerable<Node> Nodes(Kind kind)
             {
@@ -333,60 +398,92 @@ namespace Demo
         /// </summary>
         public static Result Parse(global::System.Collections.Generic.IReadOnlyList<Token> tokens) => new Parser(tokens).Run();
 
-        /// <summary>A File node: <c>Line ( NEWLINE Line )*</c></summary>
-        public readonly struct FileSyntax
+        /// <summary>
+        /// A token read as Name. The class is partial, so that a language can add to it,
+        /// such as the value its text stands for.
+        /// </summary>
+        public sealed partial class NameToken
         {
-            public FileSyntax(Node node) => Node = node;
+            public NameToken(Leaf leaf) => Leaf = leaf;
 
-            public Node Node { get; }
+            public Leaf Leaf { get; }
 
-            public static FileSyntax? From(Element? element) => element is Node { Kind: Kind.File } node ? new FileSyntax(node) : null;
+            public Token Token => Leaf.Token;
 
-            public global::System.Collections.Generic.IEnumerable<LineSyntax> Lines => global::System.Linq.Enumerable.Select(Node.Nodes(Kind.Line), n => new LineSyntax(n));
+            public string Text => Leaf.Token.Text;
+
+            public Span Span => Leaf.Token.Span;
+
+            public override string ToString() => Text;
+        }
+
+        /// <summary>
+        /// A token read as Number. The class is partial, so that a language can add to it,
+        /// such as the value its text stands for.
+        /// </summary>
+        public sealed partial class NumberToken
+        {
+            public NumberToken(Leaf leaf) => Leaf = leaf;
+
+            public Leaf Leaf { get; }
+
+            public Token Token => Leaf.Token;
+
+            public string Text => Leaf.Token.Text;
+
+            public Span Span => Leaf.Token.Span;
+
+            public override string ToString() => Text;
+        }
+
+        /// <summary>A File node: <c>Line ( NEWLINE Line )*</c></summary>
+        public sealed partial class FileSyntax
+        {
+            public FileSyntax(global::Demo.Calc.Node node) => Node = node;
+
+            public global::Demo.Calc.Node Node { get; }
+
+            public static FileSyntax? From(global::Demo.Calc.Element? element) => element is global::Demo.Calc.Node { Kind: global::Demo.Calc.Kind.File } node ? new FileSyntax(node) : null;
+
+            public global::System.Collections.Generic.IReadOnlyList<global::Demo.Calc.LineSyntax> Lines => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Demo.Calc.Kind.Line), n => new global::Demo.Calc.LineSyntax(n)));
         }
 
         /// <summary>A Let node: <c>'let' Name '=' Number</c></summary>
-        public readonly struct LetSyntax
+        public sealed partial class LetSyntax
         {
-            public LetSyntax(Node node) => Node = node;
+            public LetSyntax(global::Demo.Calc.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Demo.Calc.Node Node { get; }
 
-            public static LetSyntax? From(Element? element) => element is Node { Kind: Kind.Let } node ? new LetSyntax(node) : null;
+            public static LetSyntax? From(global::Demo.Calc.Element? element) => element is global::Demo.Calc.Node { Kind: global::Demo.Calc.Kind.Let } node ? new LetSyntax(node) : null;
 
-            public Leaf? Name => Node.Find("Name");
+            public global::Demo.Calc.NameToken? Name => Node.Find("Name") is { } leaf ? new global::Demo.Calc.NameToken(leaf) : null;
 
-            public Leaf? Number => Node.Find("Number");
+            public global::Demo.Calc.NumberToken? Number => Node.Find("Number") is { } leaf ? new global::Demo.Calc.NumberToken(leaf) : null;
         }
 
         /// <summary>A Line node: <c>Let | Print</c></summary>
-        public readonly struct LineSyntax
+        public sealed partial class LineSyntax
         {
-            public LineSyntax(Node node) => Node = node;
+            public LineSyntax(global::Demo.Calc.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Demo.Calc.Node Node { get; }
 
-            public static LineSyntax? From(Element? element) => element is Node { Kind: Kind.Line } node ? new LineSyntax(node) : null;
-
-            public LetSyntax? Let => LetSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Let)));
-
-            public PrintSyntax? Print => PrintSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Print)));
+            public static LineSyntax? From(global::Demo.Calc.Element? element) => element is global::Demo.Calc.Node { Kind: global::Demo.Calc.Kind.Line } node ? new LineSyntax(node) : null;
 
             /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
-            public LineChoice? Choice
+            public global::Demo.Calc.LineChoice? Choice
             {
                 get
                 {
-                    foreach (var child in Node.Children)
+                    if (Node.HasNode(0, global::Demo.Calc.Kind.Let))
                     {
-                        if (child is Node node)
-                        {
-                            switch (node.Kind)
-                            {
-                                case Kind.Let: return new LineChoice(new LetSyntax(node));
-                                case Kind.Print: return new LineChoice(new PrintSyntax(node));
-                            }
-                        }
+                        return new global::Demo.Calc.LineChoice(new global::Demo.Calc.LetSyntax((global::Demo.Calc.Node)Node.Children[0]));
+                    }
+
+                    if (Node.HasNode(0, global::Demo.Calc.Kind.Print))
+                    {
+                        return new global::Demo.Calc.LineChoice(new global::Demo.Calc.PrintSyntax((global::Demo.Calc.Node)Node.Children[0]));
                     }
 
                     return null;
@@ -398,19 +495,19 @@ namespace Demo
         public union LineChoice(LetSyntax, PrintSyntax);
 
         /// <summary>A Print node: <c>'print' Name</c></summary>
-        public readonly struct PrintSyntax
+        public sealed partial class PrintSyntax
         {
-            public PrintSyntax(Node node) => Node = node;
+            public PrintSyntax(global::Demo.Calc.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Demo.Calc.Node Node { get; }
 
-            public static PrintSyntax? From(Element? element) => element is Node { Kind: Kind.Print } node ? new PrintSyntax(node) : null;
+            public static PrintSyntax? From(global::Demo.Calc.Element? element) => element is global::Demo.Calc.Node { Kind: global::Demo.Calc.Kind.Print } node ? new PrintSyntax(node) : null;
 
-            public Leaf? Name => Node.Find("Name");
+            public global::Demo.Calc.NameToken? Name => Node.Find("Name") is { } leaf ? new global::Demo.Calc.NameToken(leaf) : null;
         }
 
         /// <summary>An Error node: a line that failed to parse, with its tokens.</summary>
-        public readonly struct ErrorSyntax
+        public sealed class ErrorSyntax
         {
             public ErrorSyntax(Node node) => Node = node;
 
@@ -422,7 +519,7 @@ namespace Demo
         }
 
         /// <summary>A Misplaced node: a line that reads as another line of the grammar, which doesn't belong where it stands.</summary>
-        public readonly struct MisplacedSyntax
+        public sealed class MisplacedSyntax
         {
             public MisplacedSyntax(Node node) => Node = node;
 

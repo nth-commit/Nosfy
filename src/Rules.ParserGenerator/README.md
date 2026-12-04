@@ -46,13 +46,21 @@ needs `<LangVersion>preview</LangVersion>`. A target before .NET 11 lacks the ty
 compiler needs for unions (`IUnion` and `UnionAttribute`), and the generator adds them to
 the project when it can't find them.
 
-## The attribute
+## The attributes
 
-| Property    | Default | Meaning |
-|-------------|---------|---------|
-| `Grammar`   |         | The `AdditionalFiles` item's file name. |
-| `Terminals` | none    | Productions the tokens implement. Each gets a `TokenKind` member. |
-| `Lookahead` | 2       | How many tokens the parser looks ahead to choose an option. |
+`[GeneratedParser]` writes the token types, a parser and a typed syntax tree.
+`[GeneratedLexer]` writes the token types alone, for a class whose parser is hand-written:
+`TokenKind`, `Token`, `Span`, `Keywords` and `Punctuation` (see [Tokens](#tokens)).
+`GeneratedParserAttribute` derives from `GeneratedLexerAttribute`, so it takes every
+option the lexer attribute takes. A class has one of them.
+
+| Property    | Attribute | Default | Meaning |
+|-------------|-----------|---------|---------|
+| `Grammar`   | both      |         | The `AdditionalFiles` item's file name. |
+| `Terminals` | both      | none    | Productions the tokens implement. Each gets a `TokenKind` member. |
+| `Lookahead` | parser    | 2       | How many tokens the parser looks ahead to choose an option. |
+
+Neither attribute writes a lexer yet: the lexer that turns text into tokens is yours.
 
 ## Tokens
 
@@ -126,31 +134,72 @@ A comment of the form `/*: "a statement" */` names what a syntax error expects:
 
 Without one, the error lists the tokens: `Expected 'let' or 'print', found ...`.
 
+A comment of the form `/*= Name */` after an option of a choice names the option in the
+typed tree (see [Options](#options)): `'(' Line ')' /*= Parenthesized */`.
+
 ## The tree
 
 `Node` has a `Kind`, a `Span` and `Children`, which are `Node`s and `Leaf`s. A `Leaf`
 holds a token and the terminal it was read as. Every token of the input is in the tree,
-in order. Each production `X` also gets a `XSyntax` struct, a typed view of an `X` node:
-`FileSyntax.From(result.Root)`.
+in order, layout tokens included.
 
-## Unions
+### Typed views
 
-A production whose options are all productions gets a union type of their views. For `Line ::= Let | Print`, the generator writes
-`union LineChoice(LetSyntax, PrintSyntax)` and gives `LineSyntax` a `Choice` property.
-A switch over it must handle each option:
+Each production `X` also gets a view, `XSyntax`, a partial class over an `X` node:
+`FileSyntax.From(result.Root)`. What the view holds depends on the production's shape.
+
+| Shape | The generator writes |
+|-------|----------------------|
+| A choice of keywords: `Severity ::= 'error' \| 'warning'` | `enum Severity { Error, Warning }`, and a `Value` on `SeveritySyntax`. Keywords one after another are joined: `'local' 'function'` is `LocalFunction`. An option that is another choice of keywords adds its keywords. |
+| A choice of named options: `Line ::= 'let' Name '=' Number \| 'print' Name` | `union LineChoice(LetLineSyntax, PrintLineSyntax)`, and a `Choice` on `LineSyntax`. See [Options](#options). |
+| A choice whose options differ only in their leading keywords: `Locate ::= 'in' Name \| 'at' Name` | `enum LocateKind { In, At }`, a `Kind`, and the fields of the rest. |
+| Anything else | A property per production and terminal the production reads. |
+
+A view's properties:
+
+- A named terminal is a typed token, such as `NameToken`, with `Text`, `Span` and its
+  `Leaf`. The class is partial, so a language can add the value the text stands for.
+- A production is its view, or its enum if it is a choice of keywords.
+- What can occur more than once is an `IReadOnlyList`, named in the plural: `Lines`.
+  Separators such as `','` get no property.
+- A choice of keywords inside a production, `( 'forbid' | 'require' ) Body`, is a `Kind`
+  of `enum EffectKind`.
+- An optional keyword, `'contains'?`, is a `bool` named after it: `Contains`.
+- `NEWLINE`, `INDENT` and `DEDENT` get no property.
+
+A single production or token is null when the node lacks it. The parser leaves a node
+without a part it needs only when it recovered from an error in it.
+
+### Options
+
+A choice gets a union when every option can be named:
+
+- An option that is one production or terminal is that production's view (or enum) or
+  that terminal's token: `Item ::= Rule | Selector` gives `union ItemChoice(RuleSyntax, SelectorSyntax)`.
+- An option that starts with a keyword is named after the keyword. Options that would
+  share a name take more of their start: `'add' 'attribute' Name | 'add' Modifier`
+  gives `AddAttribute` and `AddModifier`.
+- A `/*= Name */` comment after an option names it.
+
+An option with a name gets a view of its own, named after the option and the
+production: `AddAttributeFixActionSyntax`. It wraps the same node. A choice with an
+option that can't be named, or with the same production twice, gets fields instead.
+
+A switch over `Choice` must handle each option:
 
 ```csharp
 string Show(Calc.LineSyntax line) => line.Choice switch
 {
-    Calc.LetSyntax let => "let " + let.Name!.Token.Text,
-    Calc.PrintSyntax print => "print " + print.Name!.Token.Text,
+    Calc.LetLineSyntax let => "let " + let.Name!.Text,
+    Calc.PrintLineSyntax print => "print " + print.Name!.Text,
     null => "broken",
 };
 ```
 
 `Choice` is null when the parser put an `Error` or `Misplaced` node in place of the
-option. A production with a literal among its options, or the same option twice, gets
-no union.
+option.
+
+### Every node
 
 The generator also writes `union Syntax`, with a case for every production's view, and
 `ErrorSyntax` and `MisplacedSyntax` for the nodes the parser puts in place of a line it
@@ -164,8 +213,6 @@ string Name(Calc.Node node) => Calc.Syntax.From(node) switch
     Calc.MisplacedSyntax misplaced => "a misplaced line",
     Calc.FileSyntax => "a file",
     Calc.LineSyntax => "a line",
-    Calc.LetSyntax => "a let",
-    Calc.PrintSyntax => "a print",
 };
 ```
 
@@ -196,12 +243,13 @@ reported, so the parser reports no error after it on the same line.
 | ID    | Meaning |
 |-------|---------|
 | PG001 | No `AdditionalFiles` item has the grammar's name. |
-| PG002 | The grammar can't be read, defines no productions, or names a production it doesn't define. |
+| PG002 | The grammar can't be read, defines no productions, names a production it doesn't define, or names an option outside a choice. |
 | PG003 | `Lookahead` tokens don't decide a choice. The message names the production and the options that start alike. |
 | PG004 | The class isn't a top-level partial class. |
 | PG005 | `Lookahead` is below 1. |
-| PG006 | A warning: a choice has an option named `Choice`, which the view already has a property for. That production gets no union. |
+| PG006 | Two generated types would share a name, such as an option's view and a production's. Rename the production, or name the option with `/*= Name */`. |
 | PG007 | A `Terminals` entry is listed twice, or is named `EndOfFile`, `Error`, `Keyword` or `Punctuation`. |
+| PG008 | A class has both `[GeneratedLexer]` and `[GeneratedParser]`. |
 
 ## Future
 
@@ -212,6 +260,10 @@ reported, so the parser reports no error after it on the same line.
   Terminal Symbols), and a grammar here could mark such a section for the generator to read.
   The productions there that a syntactic production refers to would be the terminals. The
   rest would be helpers with no `TokenKind` member.
+- **Generate the lexer.** `[GeneratedLexer]` could write a lexer from the grammar's lexical
+  productions, which already give tokens such as `Identifier` and `String` with character
+  classes. Layout (`INDENT` and `DEDENT`), decoding a token's text, and the wording of lexical
+  errors differ by language, so they would be options or partial methods.
 - **Choose `Lookahead`.** A tool could find the smallest lookahead that decides every
   choice of a grammar, by checking each count from 1 up until PG003 reports nothing. It could
   also list the choices that need more than one token, as `LookaheadTests` does for the rules

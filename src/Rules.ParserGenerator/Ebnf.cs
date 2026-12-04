@@ -23,7 +23,11 @@ namespace Rules.ParserGenerator
 
     /// <summary><c>a | b</c></summary>
     /// <param name="Label">What a parser calls the choice in a syntax error, from a <c>/*: "label" */</c> comment after its closing parenthesis.</param>
-    public sealed record Alternatives(ImmutableArray<GrammarNode> Options, string? Label = null);
+    /// <param name="Names">
+    /// The options' names, from a <c>/*= Name */</c> comment after an option; null for an option
+    /// without one. Default when no option has one.
+    /// </param>
+    public sealed record Alternatives(ImmutableArray<GrammarNode> Options, string? Label = null, ImmutableArray<string?> Names = default);
 
     /// <summary><c>a b</c></summary>
     public sealed record Sequence(ImmutableArray<GrammarNode> Items);
@@ -68,6 +72,7 @@ namespace Rules.ParserGenerator
         private static readonly Regex Name = new Regex(@"\G[A-Za-z][A-Za-z0-9_]*");
         private static readonly Regex HexChar = new Regex(@"\G#x[0-9A-Fa-f]+");
         private static readonly Regex LabelText = new Regex(@"^\s*""([^""]*)""\s*$");
+        private static readonly Regex OptionNameText = new Regex(@"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*$");
 
         /// <returns>Each production's expression, by name.</returns>
         public static ImmutableDictionary<string, GrammarNode> Read(string text) => ReadFile(text).Productions;
@@ -76,7 +81,9 @@ namespace Rules.ParserGenerator
         /// Reads the productions and their labels. A comment that starts with a colon holds a
         /// label, a quoted string: at the start of a production's body it labels the
         /// production, after a literal or a name it labels that occurrence, and after a
-        /// parenthesized choice it labels the choice. Other comments are ignored.
+        /// parenthesized choice it labels the choice. A comment that starts with an equals sign
+        /// names the option of a choice it follows: <c>'(' Line ')' /*= Parenthesized */</c>.
+        /// Other comments are ignored.
         /// </summary>
         public static GrammarFile ReadFile(string text)
         {
@@ -188,6 +195,16 @@ namespace Rules.ParserGenerator
 
                         tokens.Add(("label", label.Groups[1].Value));
                     }
+                    else if (i + 2 < end && text[i + 2] == '=')
+                    {
+                        var option = OptionNameText.Match(text.Substring(i + 3, end - i - 3));
+                        if (!option.Success)
+                        {
+                            throw new GrammarException($"an option name comment holds one C# name: {text.Substring(i, end + 2 - i)}");
+                        }
+
+                        tokens.Add(("option", option.Groups[1].Value));
+                    }
 
                     i = end + 2;
                 }
@@ -282,19 +299,31 @@ namespace Rules.ParserGenerator
             private GrammarNode Alternatives()
             {
                 var options = new List<GrammarNode> { Sequence() };
+                var names = new List<string?> { OptionName() };
                 while (Kind == "|")
                 {
                     _pos++;
                     options.Add(Sequence());
+                    names.Add(OptionName());
                 }
 
-                return options.Count == 1 ? options[0] : new Alternatives(options.ToImmutableArray());
+                if (options.Count == 1)
+                {
+                    return names[0] is { } name
+                        ? throw new GrammarException($"the option name {name} in {_production} follows no option of a choice")
+                        : options[0];
+                }
+
+                return new Alternatives(options.ToImmutableArray(), Names: names.Any(n => n != null) ? names.ToImmutableArray() : default);
             }
+
+            /// <summary>The option name comment right after an option, if there is one.</summary>
+            private string? OptionName() => Kind == "option" ? _tokens[_pos++].Value : null;
 
             private GrammarNode Sequence()
             {
                 var items = new List<GrammarNode>();
-                while (Kind != null && Kind != "|" && Kind != ")")
+                while (Kind != null && Kind != "|" && Kind != ")" && Kind != "option")
                 {
                     items.Add(Postfix());
                 }

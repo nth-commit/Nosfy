@@ -38,6 +38,11 @@ namespace Rules.Compiler.Tests
             }
             """;
 
+        /// <summary>The token types alone, for a class that has its own lexer and parser.</summary>
+        [Fact]
+        public Task Calc_lexer() =>
+            VerifyGenerated(CalcClass.Replace("GeneratedParser(", "GeneratedLexer("), "calc.ebnf", Calc);
+
         /// <summary>
         /// A small grammar, with a choice of productions, recovery by lines, a union for Line,
         /// and the types the compiler needs for unions.
@@ -74,9 +79,9 @@ namespace Rules.Compiler.Tests
 
             Assert.Empty(result.Diagnostics.Select(d => d.ToString()));
 
-            // The attribute's source is the same for every grammar.
+            // The attributes' source is the same for every grammar.
             var targets = result.GeneratedSources
-                .Where(s => s.HintName != "GeneratedParserAttribute.g.cs")
+                .Where(s => s.HintName != "GeneratedAttributes.g.cs")
                 .OrderBy(s => s.HintName, System.StringComparer.Ordinal)
                 .Select(s => new Target("cs", s.SourceText.ToString(), Path.GetFileNameWithoutExtension(s.HintName)));
             return Verify(targets).UseDirectory("GeneratedCode");

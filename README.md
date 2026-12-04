@@ -253,11 +253,12 @@ compiles must produce C# that parses.
 
 `Rules.ParserGenerator` is a source generator of its own, packaged apart from
 the compiler: `dotnet pack src/Rules.ParserGenerator`. It writes a predictive
-parser, a syntax tree with a typed view per production, and line-by-line error
-recovery from any W3C EBNF grammar. A comment such as `/*: "a condition" */` in
-the grammar names what a syntax error expects. Its
-[README](src/Rules.ParserGenerator/README.md) describes the attribute, the
-grammar notation, recovery and its build errors. `ParserGeneratorTests` runs it
+parser, a typed syntax tree, and line-by-line error recovery from any W3C EBNF
+grammar. `[GeneratedLexer]` writes only the token types, for a hand-written
+parser. A comment such as `/*: "a condition" */` in the grammar names what a
+syntax error expects. Its [README](src/Rules.ParserGenerator/README.md)
+describes the attributes, the grammar notation, the typed tree, recovery and
+its build errors. `ParserGeneratorTests` runs it
 on small grammars of their own.
 
 ```bash

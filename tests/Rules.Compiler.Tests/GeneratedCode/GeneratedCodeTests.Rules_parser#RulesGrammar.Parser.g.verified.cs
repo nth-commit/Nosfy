@@ -323,6 +323,71 @@ namespace Rules.Compiler.Language
                 }
             }
 
+            /// <summary>The first child node of <paramref name="kind"/>.</summary>
+            public Node? First(Kind kind)
+            {
+                foreach (var child in Children)
+                {
+                    if (child is Node node && node.Kind == kind)
+                    {
+                        return node;
+                    }
+                }
+
+                return null;
+            }
+
+            /// <summary>Whether child <paramref name="index"/> is a token read as <paramref name="terminal"/>.</summary>
+            public bool HasLeaf(int index, string terminal) =>
+                index < Children.Count && Children[index] is Leaf leaf && leaf.Terminal == terminal;
+
+            /// <summary>Whether child <paramref name="index"/> is a node of <paramref name="kind"/>.</summary>
+            public bool HasNode(int index, Kind kind) =>
+                index < Children.Count && Children[index] is Node node && node.Kind == kind;
+
+            /// <summary>Whether the child tokens include tokens read as <paramref name="terminals"/>, one after another.</summary>
+            public bool HasRun(params string[] terminals)
+            {
+                for (var i = 0; i + terminals.Length <= Children.Count; i++)
+                {
+                    var j = 0;
+                    while (j < terminals.Length && Children[i + j] is Leaf leaf && leaf.Terminal == terminals[j])
+                    {
+                        j++;
+                    }
+
+                    if (j == terminals.Length)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+
+            /// <summary>The text of the tokens in the node, at any depth, a space between each two.</summary>
+            public string Words()
+            {
+                var words = new global::System.Collections.Generic.List<string>();
+                AddWords(this, words);
+                return string.Join(" ", words);
+            }
+
+            private static void AddWords(Element element, global::System.Collections.Generic.List<string> words)
+            {
+                if (element is Leaf leaf)
+                {
+                    words.Add(leaf.Token.Text);
+                }
+                else if (element is Node node)
+                {
+                    foreach (var child in node.Children)
+                    {
+                        AddWords(child, words);
+                    }
+                }
+            }
+
             /// <summary>The child nodes of <paramref name="kind"/>.</summary>
             public global::System.Collections.Generic.IEnumerable<Node> Nodes(Kind kind)
             {
@@ -394,284 +459,663 @@ namespace Rules.Compiler.Language
         /// </summary>
         public static Result Parse(global::System.Collections.Generic.IReadOnlyList<Token> tokens) => new Parser(tokens).Run();
 
-        /// <summary>A Accessibility node: <c>'public' | 'internal' | 'protected' | 'private'</c></summary>
-        public readonly struct AccessibilitySyntax
+        /// <summary>
+        /// A token read as CodeBlock. The class is partial, so that a language can add to it,
+        /// such as the value its text stands for.
+        /// </summary>
+        public sealed partial class CodeBlockToken
         {
-            public AccessibilitySyntax(Node node) => Node = node;
+            public CodeBlockToken(Leaf leaf) => Leaf = leaf;
 
-            public Node Node { get; }
+            public Leaf Leaf { get; }
 
-            public static AccessibilitySyntax? From(Element? element) => element is Node { Kind: Kind.Accessibility } node ? new AccessibilitySyntax(node) : null;
+            public Token Token => Leaf.Token;
+
+            public string Text => Leaf.Token.Text;
+
+            public Span Span => Leaf.Token.Span;
+
+            public override string ToString() => Text;
+        }
+
+        /// <summary>
+        /// A token read as Identifier. The class is partial, so that a language can add to it,
+        /// such as the value its text stands for.
+        /// </summary>
+        public sealed partial class IdentifierToken
+        {
+            public IdentifierToken(Leaf leaf) => Leaf = leaf;
+
+            public Leaf Leaf { get; }
+
+            public Token Token => Leaf.Token;
+
+            public string Text => Leaf.Token.Text;
+
+            public Span Span => Leaf.Token.Span;
+
+            public override string ToString() => Text;
+        }
+
+        /// <summary>
+        /// A token read as Integer. The class is partial, so that a language can add to it,
+        /// such as the value its text stands for.
+        /// </summary>
+        public sealed partial class IntegerToken
+        {
+            public IntegerToken(Leaf leaf) => Leaf = leaf;
+
+            public Leaf Leaf { get; }
+
+            public Token Token => Leaf.Token;
+
+            public string Text => Leaf.Token.Text;
+
+            public Span Span => Leaf.Token.Span;
+
+            public override string ToString() => Text;
+        }
+
+        /// <summary>
+        /// A token read as String. The class is partial, so that a language can add to it,
+        /// such as the value its text stands for.
+        /// </summary>
+        public sealed partial class StringToken
+        {
+            public StringToken(Leaf leaf) => Leaf = leaf;
+
+            public Leaf Leaf { get; }
+
+            public Token Token => Leaf.Token;
+
+            public string Text => Leaf.Token.Text;
+
+            public Span Span => Leaf.Token.Span;
+
+            public override string ToString() => Text;
+        }
+
+        /// <summary>A Accessibility node: <c>'public' | 'internal' | 'protected' | 'private'</c></summary>
+        public sealed partial class AccessibilitySyntax
+        {
+            public AccessibilitySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static AccessibilitySyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Accessibility } node ? new AccessibilitySyntax(node) : null;
+
+            /// <summary>The keyword the node holds.</summary>
+            public global::Rules.Compiler.Language.RulesGrammar.Accessibility Value => Read(Node);
+
+            /// <summary>The keyword a Accessibility node holds.</summary>
+            public static global::Rules.Compiler.Language.RulesGrammar.Accessibility Read(global::Rules.Compiler.Language.RulesGrammar.Node node)
+            {
+                switch (node.Words())
+                {
+                    case "public": return global::Rules.Compiler.Language.RulesGrammar.Accessibility.Public;
+                    case "internal": return global::Rules.Compiler.Language.RulesGrammar.Accessibility.Internal;
+                    case "protected": return global::Rules.Compiler.Language.RulesGrammar.Accessibility.Protected;
+                    case "private": return global::Rules.Compiler.Language.RulesGrammar.Accessibility.Private;
+                    default: throw new global::System.InvalidOperationException("A Accessibility node holds no keyword of Accessibility: " + node.Words());
+                }
+            }
+        }
+
+        /// <summary>The keywords of Accessibility: <c>'public' | 'internal' | 'protected' | 'private'</c></summary>
+        public enum Accessibility
+        {
+            /// <summary><c>'public'</c></summary>
+            Public,
+            /// <summary><c>'internal'</c></summary>
+            Internal,
+            /// <summary><c>'protected'</c></summary>
+            Protected,
+            /// <summary><c>'private'</c></summary>
+            Private,
         }
 
         /// <summary>A AssemblyName node: <c>PatternPart ( '.' PatternPart )*</c></summary>
-        public readonly struct AssemblyNameSyntax
+        public sealed partial class AssemblyNameSyntax
         {
-            public AssemblyNameSyntax(Node node) => Node = node;
+            public AssemblyNameSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
-            public static AssemblyNameSyntax? From(Element? element) => element is Node { Kind: Kind.AssemblyName } node ? new AssemblyNameSyntax(node) : null;
+            public static AssemblyNameSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.AssemblyName } node ? new AssemblyNameSyntax(node) : null;
 
-            public global::System.Collections.Generic.IEnumerable<PatternPartSyntax> PatternParts => global::System.Linq.Enumerable.Select(Node.Nodes(Kind.PatternPart), n => new PatternPartSyntax(n));
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.PatternPartSyntax> PatternParts => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.PatternPart), n => new global::Rules.Compiler.Language.RulesGrammar.PatternPartSyntax(n)));
         }
 
         /// <summary>A Block node: <c>INDENT Line ( NEWLINE Line )* DEDENT</c></summary>
-        public readonly struct BlockSyntax
+        public sealed partial class BlockSyntax
         {
-            public BlockSyntax(Node node) => Node = node;
+            public BlockSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
-            public static BlockSyntax? From(Element? element) => element is Node { Kind: Kind.Block } node ? new BlockSyntax(node) : null;
+            public static BlockSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Block } node ? new BlockSyntax(node) : null;
 
-            public global::System.Collections.Generic.IEnumerable<LineSyntax> Lines => global::System.Linq.Enumerable.Select(Node.Nodes(Kind.Line), n => new LineSyntax(n));
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.LineSyntax> Lines => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.Line), n => new global::Rules.Compiler.Language.RulesGrammar.LineSyntax(n)));
         }
 
         /// <summary>A Body node: <c>Line Block? | Block</c></summary>
-        public readonly struct BodySyntax
+        public sealed partial class BodySyntax
         {
-            public BodySyntax(Node node) => Node = node;
+            public BodySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
-            public static BodySyntax? From(Element? element) => element is Node { Kind: Kind.Body } node ? new BodySyntax(node) : null;
+            public static BodySyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Body } node ? new BodySyntax(node) : null;
 
-            public LineSyntax? Line => LineSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Line)));
+            public global::Rules.Compiler.Language.RulesGrammar.LineSyntax? Line => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Line) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.LineSyntax(n) : null;
 
-            public BlockSyntax? Block => BlockSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Block)));
+            public global::Rules.Compiler.Language.RulesGrammar.BlockSyntax? Block => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Block) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.BlockSyntax(n) : null;
         }
 
         /// <summary>A Case node: <c>'pascal' | 'camel' | 'upper_snake' | 'lower_snake'</c></summary>
-        public readonly struct CaseSyntax
+        public sealed partial class CaseSyntax
         {
-            public CaseSyntax(Node node) => Node = node;
+            public CaseSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
-            public static CaseSyntax? From(Element? element) => element is Node { Kind: Kind.Case } node ? new CaseSyntax(node) : null;
+            public static CaseSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Case } node ? new CaseSyntax(node) : null;
+
+            /// <summary>The keyword the node holds.</summary>
+            public global::Rules.Compiler.Language.RulesGrammar.Case Value => Read(Node);
+
+            /// <summary>The keyword a Case node holds.</summary>
+            public static global::Rules.Compiler.Language.RulesGrammar.Case Read(global::Rules.Compiler.Language.RulesGrammar.Node node)
+            {
+                switch (node.Words())
+                {
+                    case "pascal": return global::Rules.Compiler.Language.RulesGrammar.Case.Pascal;
+                    case "camel": return global::Rules.Compiler.Language.RulesGrammar.Case.Camel;
+                    case "upper_snake": return global::Rules.Compiler.Language.RulesGrammar.Case.UpperSnake;
+                    case "lower_snake": return global::Rules.Compiler.Language.RulesGrammar.Case.LowerSnake;
+                    default: throw new global::System.InvalidOperationException("A Case node holds no keyword of Case: " + node.Words());
+                }
+            }
+        }
+
+        /// <summary>The keywords of Case: <c>'pascal' | 'camel' | 'upper_snake' | 'lower_snake'</c></summary>
+        public enum Case
+        {
+            /// <summary><c>'pascal'</c></summary>
+            Pascal,
+            /// <summary><c>'camel'</c></summary>
+            Camel,
+            /// <summary><c>'upper_snake'</c></summary>
+            UpperSnake,
+            /// <summary><c>'lower_snake'</c></summary>
+            LowerSnake,
         }
 
         /// <summary>A Effect node: <c>( 'forbid' | 'require' | 'restrict' ) Body</c></summary>
-        public readonly struct EffectSyntax
+        public sealed partial class EffectSyntax
         {
-            public EffectSyntax(Node node) => Node = node;
+            public EffectSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
-            public static EffectSyntax? From(Element? element) => element is Node { Kind: Kind.Effect } node ? new EffectSyntax(node) : null;
+            public static EffectSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Effect } node ? new EffectSyntax(node) : null;
 
-            public BodySyntax? Body => BodySyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Body)));
+            public global::Rules.Compiler.Language.RulesGrammar.BodySyntax? Body => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Body) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.BodySyntax(n) : null;
+
+            /// <summary>The keyword of the choice in the node.</summary>
+            public global::Rules.Compiler.Language.RulesGrammar.EffectKind? Kind =>
+                Node.HasRun("'forbid'") ? global::Rules.Compiler.Language.RulesGrammar.EffectKind.Forbid :
+                Node.HasRun("'require'") ? global::Rules.Compiler.Language.RulesGrammar.EffectKind.Require :
+                Node.HasRun("'restrict'") ? global::Rules.Compiler.Language.RulesGrammar.EffectKind.Restrict :
+                null;
+        }
+
+        /// <summary>The keywords of the choice in a Effect node: <c>'forbid' | 'require' | 'restrict'</c></summary>
+        public enum EffectKind
+        {
+            /// <summary><c>'forbid'</c></summary>
+            Forbid,
+            /// <summary><c>'require'</c></summary>
+            Require,
+            /// <summary><c>'restrict'</c></summary>
+            Restrict,
         }
 
         /// <summary>A Example node: <c>'example' String? FileName? CodeBlock | 'nonexample' String? FileName? CodeBlock</c></summary>
-        public readonly struct ExampleSyntax
+        public sealed partial class ExampleSyntax
         {
-            public ExampleSyntax(Node node) => Node = node;
+            public ExampleSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
-            public static ExampleSyntax? From(Element? element) => element is Node { Kind: Kind.Example } node ? new ExampleSyntax(node) : null;
+            public static ExampleSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Example } node ? new ExampleSyntax(node) : null;
 
-            public Leaf? String => Node.Find("String");
+            public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
 
-            public FileNameSyntax? FileName => FileNameSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.FileName)));
+            public global::Rules.Compiler.Language.RulesGrammar.FileNameSyntax? FileName => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.FileName) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FileNameSyntax(n) : null;
 
-            public Leaf? CodeBlock => Node.Find("CodeBlock");
+            public global::Rules.Compiler.Language.RulesGrammar.CodeBlockToken? CodeBlock => Node.Find("CodeBlock") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.CodeBlockToken(leaf) : null;
+
+            /// <summary>The keyword of the choice in the node.</summary>
+            public global::Rules.Compiler.Language.RulesGrammar.ExampleKind? Kind =>
+                Node.HasRun("'example'") ? global::Rules.Compiler.Language.RulesGrammar.ExampleKind.Example :
+                Node.HasRun("'nonexample'") ? global::Rules.Compiler.Language.RulesGrammar.ExampleKind.Nonexample :
+                null;
+        }
+
+        /// <summary>The keywords of the choice in a Example node: <c>'example' | 'nonexample'</c></summary>
+        public enum ExampleKind
+        {
+            /// <summary><c>'example'</c></summary>
+            Example,
+            /// <summary><c>'nonexample'</c></summary>
+            Nonexample,
         }
 
         /// <summary>A Factor node: <c>'not' Factor | Primary</c></summary>
-        public readonly struct FactorSyntax
+        public sealed partial class FactorSyntax
         {
-            public FactorSyntax(Node node) => Node = node;
+            public FactorSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
-            public static FactorSyntax? From(Element? element) => element is Node { Kind: Kind.Factor } node ? new FactorSyntax(node) : null;
-
-            public FactorSyntax? Factor => FactorSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Factor)));
-
-            public PrimarySyntax? Primary => PrimarySyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Primary)));
-        }
-
-        /// <summary>A File node: <c>( Header ( NEWLINE FileBody )? | FileBody )?</c></summary>
-        public readonly struct FileSyntax
-        {
-            public FileSyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static FileSyntax? From(Element? element) => element is Node { Kind: Kind.File } node ? new FileSyntax(node) : null;
-
-            public HeaderSyntax? Header => HeaderSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Header)));
-
-            public FileBodySyntax? FileBody => FileBodySyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.FileBody)));
-        }
-
-        /// <summary>A FileBody node: <c>Using ( NEWLINE Using )* ( NEWLINE Item )* | Item ( NEWLINE Item )*</c></summary>
-        public readonly struct FileBodySyntax
-        {
-            public FileBodySyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static FileBodySyntax? From(Element? element) => element is Node { Kind: Kind.FileBody } node ? new FileBodySyntax(node) : null;
-
-            public global::System.Collections.Generic.IEnumerable<UsingSyntax> Usings => global::System.Linq.Enumerable.Select(Node.Nodes(Kind.Using), n => new UsingSyntax(n));
-
-            public global::System.Collections.Generic.IEnumerable<ItemSyntax> Items => global::System.Linq.Enumerable.Select(Node.Nodes(Kind.Item), n => new ItemSyntax(n));
-        }
-
-        /// <summary>A FileName node: <c>'in' String</c></summary>
-        public readonly struct FileNameSyntax
-        {
-            public FileNameSyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static FileNameSyntax? From(Element? element) => element is Node { Kind: Kind.FileName } node ? new FileNameSyntax(node) : null;
-
-            public Leaf? String => Node.Find("String");
-        }
-
-        /// <summary>A Fix node: <c>'fix' String FixBody?</c></summary>
-        public readonly struct FixSyntax
-        {
-            public FixSyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static FixSyntax? From(Element? element) => element is Node { Kind: Kind.Fix } node ? new FixSyntax(node) : null;
-
-            public Leaf? String => Node.Find("String");
-
-            public FixBodySyntax? FixBody => FixBodySyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.FixBody)));
-        }
-
-        /// <summary>A FixAction node: <c>'add' 'attribute' Template FixTarget? | 'remove' 'attribute' TypeRef FixTarget? | 'add' Modifier FixTarget? | 'remove' 'statement' | 'remove' Modifier FixTarget? | 'substitute' Template | 'todo' String FixTarget? | 'custom' Identifier</c></summary>
-        public readonly struct FixActionSyntax
-        {
-            public FixActionSyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static FixActionSyntax? From(Element? element) => element is Node { Kind: Kind.FixAction } node ? new FixActionSyntax(node) : null;
-
-            public TemplateSyntax? Template => TemplateSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Template)));
-
-            public FixTargetSyntax? FixTarget => FixTargetSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.FixTarget)));
-
-            public TypeRefSyntax? TypeRef => TypeRefSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.TypeRef)));
-
-            public ModifierSyntax? Modifier => ModifierSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Modifier)));
-
-            public Leaf? String => Node.Find("String");
-
-            public Leaf? Identifier => Node.Find("Identifier");
-        }
-
-        /// <summary>A FixBody node: <c>INDENT ( FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )* | FixExample ( NEWLINE FixExample )* ) DEDENT</c></summary>
-        public readonly struct FixBodySyntax
-        {
-            public FixBodySyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static FixBodySyntax? From(Element? element) => element is Node { Kind: Kind.FixBody } node ? new FixBodySyntax(node) : null;
-
-            public global::System.Collections.Generic.IEnumerable<FixActionSyntax> FixActions => global::System.Linq.Enumerable.Select(Node.Nodes(Kind.FixAction), n => new FixActionSyntax(n));
-
-            public global::System.Collections.Generic.IEnumerable<FixExampleSyntax> FixExamples => global::System.Linq.Enumerable.Select(Node.Nodes(Kind.FixExample), n => new FixExampleSyntax(n));
-        }
-
-        /// <summary>A FixExample node: <c>'example' ( String? FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock</c></summary>
-        public readonly struct FixExampleSyntax
-        {
-            public FixExampleSyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static FixExampleSyntax? From(Element? element) => element is Node { Kind: Kind.FixExample } node ? new FixExampleSyntax(node) : null;
-
-            public Leaf? String => Node.Find("String");
-
-            public global::System.Collections.Generic.IEnumerable<FileNameSyntax> FileNames => global::System.Linq.Enumerable.Select(Node.Nodes(Kind.FileName), n => new FileNameSyntax(n));
-
-            public global::System.Collections.Generic.IEnumerable<Leaf> CodeBlocks => Node.FindAll("CodeBlock");
-
-            public Leaf? Integer => Node.Find("Integer");
-        }
-
-        /// <summary>A FixTarget node: <c>'on' ( 'symbol' | 'site' | 'site' 'type' )</c></summary>
-        public readonly struct FixTargetSyntax
-        {
-            public FixTargetSyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static FixTargetSyntax? From(Element? element) => element is Node { Kind: Kind.FixTarget } node ? new FixTargetSyntax(node) : null;
-        }
-
-        /// <summary>A GenericSuffix node: <c>'&lt;' ','* '&gt;' | '&lt;' TypeRef ( ',' TypeRef )* '&gt;'</c></summary>
-        public readonly struct GenericSuffixSyntax
-        {
-            public GenericSuffixSyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static GenericSuffixSyntax? From(Element? element) => element is Node { Kind: Kind.GenericSuffix } node ? new GenericSuffixSyntax(node) : null;
-
-            public global::System.Collections.Generic.IEnumerable<TypeRefSyntax> TypeRefs => global::System.Linq.Enumerable.Select(Node.Nodes(Kind.TypeRef), n => new TypeRefSyntax(n));
-        }
-
-        /// <summary>A Header node: <c>'namespace' QualifiedName ( 'version' Integer )? | 'version' Integer</c></summary>
-        public readonly struct HeaderSyntax
-        {
-            public HeaderSyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static HeaderSyntax? From(Element? element) => element is Node { Kind: Kind.Header } node ? new HeaderSyntax(node) : null;
-
-            public QualifiedNameSyntax? QualifiedName => QualifiedNameSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.QualifiedName)));
-
-            public Leaf? Integer => Node.Find("Integer");
-        }
-
-        /// <summary>A Item node: <c>Selector | Prelude | Target | Rule</c></summary>
-        public readonly struct ItemSyntax
-        {
-            public ItemSyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static ItemSyntax? From(Element? element) => element is Node { Kind: Kind.Item } node ? new ItemSyntax(node) : null;
-
-            public SelectorSyntax? Selector => SelectorSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Selector)));
-
-            public PreludeSyntax? Prelude => PreludeSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Prelude)));
-
-            public TargetSyntax? Target => TargetSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Target)));
-
-            public RuleSyntax? Rule => RuleSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Rule)));
+            public static FactorSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Factor } node ? new FactorSyntax(node) : null;
 
             /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
-            public ItemChoice? Choice
+            public global::Rules.Compiler.Language.RulesGrammar.FactorChoice? Choice
             {
                 get
                 {
-                    foreach (var child in Node.Children)
+                    if (Node.HasLeaf(0, "'not'"))
                     {
-                        if (child is Node node)
-                        {
-                            switch (node.Kind)
-                            {
-                                case Kind.Selector: return new ItemChoice(new SelectorSyntax(node));
-                                case Kind.Prelude: return new ItemChoice(new PreludeSyntax(node));
-                                case Kind.Target: return new ItemChoice(new TargetSyntax(node));
-                                case Kind.Rule: return new ItemChoice(new RuleSyntax(node));
-                            }
-                        }
+                        return new global::Rules.Compiler.Language.RulesGrammar.FactorChoice(new global::Rules.Compiler.Language.RulesGrammar.NotFactorSyntax(Node));
+                    }
+
+                    if (Node.HasNode(0, global::Rules.Compiler.Language.RulesGrammar.Kind.Primary))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.FactorChoice(new global::Rules.Compiler.Language.RulesGrammar.PrimarySyntax((global::Rules.Compiler.Language.RulesGrammar.Node)Node.Children[0]));
+                    }
+
+                    return null;
+                }
+            }
+        }
+
+        /// <summary>The option a Factor node holds: <c>'not' Factor | Primary</c></summary>
+        public union FactorChoice(NotFactorSyntax, PrimarySyntax);
+
+        /// <summary>A Factor node of the option <c>'not' Factor</c>.</summary>
+        public sealed partial class NotFactorSyntax
+        {
+            public NotFactorSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.FactorSyntax? Factor => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Factor) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FactorSyntax(n) : null;
+        }
+
+        /// <summary>A File node: <c>( Header ( NEWLINE FileBody )? | FileBody )?</c></summary>
+        public sealed partial class FileSyntax
+        {
+            public FileSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static FileSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.File } node ? new FileSyntax(node) : null;
+
+            public global::Rules.Compiler.Language.RulesGrammar.HeaderSyntax? Header => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Header) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.HeaderSyntax(n) : null;
+
+            public global::Rules.Compiler.Language.RulesGrammar.FileBodySyntax? FileBody => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.FileBody) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FileBodySyntax(n) : null;
+        }
+
+        /// <summary>A FileBody node: <c>Using ( NEWLINE Using )* ( NEWLINE Item )* | Item ( NEWLINE Item )*</c></summary>
+        public sealed partial class FileBodySyntax
+        {
+            public FileBodySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static FileBodySyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.FileBody } node ? new FileBodySyntax(node) : null;
+
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.UsingSyntax> Usings => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.Using), n => new global::Rules.Compiler.Language.RulesGrammar.UsingSyntax(n)));
+
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.ItemSyntax> Items => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.Item), n => new global::Rules.Compiler.Language.RulesGrammar.ItemSyntax(n)));
+        }
+
+        /// <summary>A FileName node: <c>'in' String</c></summary>
+        public sealed partial class FileNameSyntax
+        {
+            public FileNameSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static FileNameSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.FileName } node ? new FileNameSyntax(node) : null;
+
+            public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
+        }
+
+        /// <summary>A Fix node: <c>'fix' String FixBody?</c></summary>
+        public sealed partial class FixSyntax
+        {
+            public FixSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static FixSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Fix } node ? new FixSyntax(node) : null;
+
+            public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
+
+            public global::Rules.Compiler.Language.RulesGrammar.FixBodySyntax? FixBody => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.FixBody) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FixBodySyntax(n) : null;
+        }
+
+        /// <summary>A FixAction node: <c>'add' 'attribute' Template FixTarget? | 'remove' 'attribute' TypeRef FixTarget? | 'add' Modifier FixTarget? | 'remove' 'statement' | 'remove' Modifier FixTarget? | 'substitute' Template | 'todo' String FixTarget? | 'custom' Identifier</c></summary>
+        public sealed partial class FixActionSyntax
+        {
+            public FixActionSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static FixActionSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.FixAction } node ? new FixActionSyntax(node) : null;
+
+            /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
+            public global::Rules.Compiler.Language.RulesGrammar.FixActionChoice? Choice
+            {
+                get
+                {
+                    if (Node.HasLeaf(0, "'add'") && Node.HasLeaf(1, "'attribute'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.FixActionChoice(new global::Rules.Compiler.Language.RulesGrammar.AddAttributeFixActionSyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'remove'") && Node.HasLeaf(1, "'attribute'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.FixActionChoice(new global::Rules.Compiler.Language.RulesGrammar.RemoveAttributeFixActionSyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'add'") && Node.HasNode(1, global::Rules.Compiler.Language.RulesGrammar.Kind.Modifier))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.FixActionChoice(new global::Rules.Compiler.Language.RulesGrammar.AddModifierFixActionSyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'remove'") && Node.HasLeaf(1, "'statement'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.FixActionChoice(new global::Rules.Compiler.Language.RulesGrammar.RemoveStatementFixActionSyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'remove'") && Node.HasNode(1, global::Rules.Compiler.Language.RulesGrammar.Kind.Modifier))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.FixActionChoice(new global::Rules.Compiler.Language.RulesGrammar.RemoveModifierFixActionSyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'substitute'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.FixActionChoice(new global::Rules.Compiler.Language.RulesGrammar.SubstituteFixActionSyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'todo'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.FixActionChoice(new global::Rules.Compiler.Language.RulesGrammar.TodoFixActionSyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'custom'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.FixActionChoice(new global::Rules.Compiler.Language.RulesGrammar.CustomFixActionSyntax(Node));
+                    }
+
+                    return null;
+                }
+            }
+        }
+
+        /// <summary>The option a FixAction node holds: <c>'add' 'attribute' Template FixTarget? | 'remove' 'attribute' TypeRef FixTarget? | 'add' Modifier FixTarget? | 'remove' 'statement' | 'remove' Modifier FixTarget? | 'substitute' Template | 'todo' String FixTarget? | 'custom' Identifier</c></summary>
+        public union FixActionChoice(AddAttributeFixActionSyntax, RemoveAttributeFixActionSyntax, AddModifierFixActionSyntax, RemoveStatementFixActionSyntax, RemoveModifierFixActionSyntax, SubstituteFixActionSyntax, TodoFixActionSyntax, CustomFixActionSyntax);
+
+        /// <summary>A FixAction node of the option <c>'add' 'attribute' Template FixTarget?</c>.</summary>
+        public sealed partial class AddAttributeFixActionSyntax
+        {
+            public AddAttributeFixActionSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.TemplateSyntax? Template => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Template) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.TemplateSyntax(n) : null;
+
+            public global::Rules.Compiler.Language.RulesGrammar.FixTargetSyntax? FixTarget => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.FixTarget) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FixTargetSyntax(n) : null;
+        }
+
+        /// <summary>A FixAction node of the option <c>'remove' 'attribute' TypeRef FixTarget?</c>.</summary>
+        public sealed partial class RemoveAttributeFixActionSyntax
+        {
+            public RemoveAttributeFixActionSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.TypeRefSyntax? TypeRef => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.TypeRef) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.TypeRefSyntax(n) : null;
+
+            public global::Rules.Compiler.Language.RulesGrammar.FixTargetSyntax? FixTarget => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.FixTarget) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FixTargetSyntax(n) : null;
+        }
+
+        /// <summary>A FixAction node of the option <c>'add' Modifier FixTarget?</c>.</summary>
+        public sealed partial class AddModifierFixActionSyntax
+        {
+            public AddModifierFixActionSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.Modifier? Modifier => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Modifier) is { } n ? global::Rules.Compiler.Language.RulesGrammar.ModifierSyntax.Read(n) : null;
+
+            public global::Rules.Compiler.Language.RulesGrammar.FixTargetSyntax? FixTarget => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.FixTarget) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FixTargetSyntax(n) : null;
+        }
+
+        /// <summary>A FixAction node of the option <c>'remove' 'statement'</c>.</summary>
+        public sealed partial class RemoveStatementFixActionSyntax
+        {
+            public RemoveStatementFixActionSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+        }
+
+        /// <summary>A FixAction node of the option <c>'remove' Modifier FixTarget?</c>.</summary>
+        public sealed partial class RemoveModifierFixActionSyntax
+        {
+            public RemoveModifierFixActionSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.Modifier? Modifier => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Modifier) is { } n ? global::Rules.Compiler.Language.RulesGrammar.ModifierSyntax.Read(n) : null;
+
+            public global::Rules.Compiler.Language.RulesGrammar.FixTargetSyntax? FixTarget => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.FixTarget) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FixTargetSyntax(n) : null;
+        }
+
+        /// <summary>A FixAction node of the option <c>'substitute' Template</c>.</summary>
+        public sealed partial class SubstituteFixActionSyntax
+        {
+            public SubstituteFixActionSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.TemplateSyntax? Template => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Template) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.TemplateSyntax(n) : null;
+        }
+
+        /// <summary>A FixAction node of the option <c>'todo' String FixTarget?</c>.</summary>
+        public sealed partial class TodoFixActionSyntax
+        {
+            public TodoFixActionSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
+
+            public global::Rules.Compiler.Language.RulesGrammar.FixTargetSyntax? FixTarget => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.FixTarget) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FixTargetSyntax(n) : null;
+        }
+
+        /// <summary>A FixAction node of the option <c>'custom' Identifier</c>.</summary>
+        public sealed partial class CustomFixActionSyntax
+        {
+            public CustomFixActionSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.IdentifierToken? Identifier => Node.Find("Identifier") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.IdentifierToken(leaf) : null;
+        }
+
+        /// <summary>A FixBody node: <c>INDENT ( FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )* | FixExample ( NEWLINE FixExample )* ) DEDENT</c></summary>
+        public sealed partial class FixBodySyntax
+        {
+            public FixBodySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static FixBodySyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.FixBody } node ? new FixBodySyntax(node) : null;
+
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.FixActionSyntax> FixActions => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.FixAction), n => new global::Rules.Compiler.Language.RulesGrammar.FixActionSyntax(n)));
+
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.FixExampleSyntax> FixExamples => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.FixExample), n => new global::Rules.Compiler.Language.RulesGrammar.FixExampleSyntax(n)));
+        }
+
+        /// <summary>A FixExample node: <c>'example' ( String? FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock</c></summary>
+        public sealed partial class FixExampleSyntax
+        {
+            public FixExampleSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static FixExampleSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.FixExample } node ? new FixExampleSyntax(node) : null;
+
+            public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
+
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.FileNameSyntax> FileNames => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.FileName), n => new global::Rules.Compiler.Language.RulesGrammar.FileNameSyntax(n)));
+
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.CodeBlockToken> CodeBlocks => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.FindAll("CodeBlock"), leaf => new global::Rules.Compiler.Language.RulesGrammar.CodeBlockToken(leaf)));
+
+            public global::Rules.Compiler.Language.RulesGrammar.IntegerToken? Integer => Node.Find("Integer") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.IntegerToken(leaf) : null;
+        }
+
+        /// <summary>A FixTarget node: <c>'on' ( 'symbol' | 'site' | 'site' 'type' )</c></summary>
+        public sealed partial class FixTargetSyntax
+        {
+            public FixTargetSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static FixTargetSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.FixTarget } node ? new FixTargetSyntax(node) : null;
+
+            /// <summary>The keyword of the choice in the node.</summary>
+            public global::Rules.Compiler.Language.RulesGrammar.FixTargetKind? Kind =>
+                Node.HasRun("'site'", "'type'") ? global::Rules.Compiler.Language.RulesGrammar.FixTargetKind.SiteType :
+                Node.HasRun("'symbol'") ? global::Rules.Compiler.Language.RulesGrammar.FixTargetKind.Symbol :
+                Node.HasRun("'site'") ? global::Rules.Compiler.Language.RulesGrammar.FixTargetKind.Site :
+                null;
+        }
+
+        /// <summary>The keywords of the choice in a FixTarget node: <c>'symbol' | 'site' | 'site' 'type'</c></summary>
+        public enum FixTargetKind
+        {
+            /// <summary><c>'symbol'</c></summary>
+            Symbol,
+            /// <summary><c>'site'</c></summary>
+            Site,
+            /// <summary><c>'site' 'type'</c></summary>
+            SiteType,
+        }
+
+        /// <summary>A GenericSuffix node: <c>'&lt;' ','* '&gt;' | '&lt;' TypeRef ( ',' TypeRef )* '&gt;'</c></summary>
+        public sealed partial class GenericSuffixSyntax
+        {
+            public GenericSuffixSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static GenericSuffixSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.GenericSuffix } node ? new GenericSuffixSyntax(node) : null;
+
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.TypeRefSyntax> TypeRefs => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.TypeRef), n => new global::Rules.Compiler.Language.RulesGrammar.TypeRefSyntax(n)));
+        }
+
+        /// <summary>A Header node: <c>'namespace' QualifiedName ( 'version' Integer )? | 'version' Integer</c></summary>
+        public sealed partial class HeaderSyntax
+        {
+            public HeaderSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static HeaderSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Header } node ? new HeaderSyntax(node) : null;
+
+            /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
+            public global::Rules.Compiler.Language.RulesGrammar.HeaderChoice? Choice
+            {
+                get
+                {
+                    if (Node.HasLeaf(0, "'namespace'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.HeaderChoice(new global::Rules.Compiler.Language.RulesGrammar.NamespaceHeaderSyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'version'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.HeaderChoice(new global::Rules.Compiler.Language.RulesGrammar.VersionHeaderSyntax(Node));
+                    }
+
+                    return null;
+                }
+            }
+        }
+
+        /// <summary>The option a Header node holds: <c>'namespace' QualifiedName ( 'version' Integer )? | 'version' Integer</c></summary>
+        public union HeaderChoice(NamespaceHeaderSyntax, VersionHeaderSyntax);
+
+        /// <summary>A Header node of the option <c>'namespace' QualifiedName ( 'version' Integer )?</c>.</summary>
+        public sealed partial class NamespaceHeaderSyntax
+        {
+            public NamespaceHeaderSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.QualifiedNameSyntax? QualifiedName => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.QualifiedName) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.QualifiedNameSyntax(n) : null;
+
+            public global::Rules.Compiler.Language.RulesGrammar.IntegerToken? Integer => Node.Find("Integer") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.IntegerToken(leaf) : null;
+        }
+
+        /// <summary>A Header node of the option <c>'version' Integer</c>.</summary>
+        public sealed partial class VersionHeaderSyntax
+        {
+            public VersionHeaderSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.IntegerToken? Integer => Node.Find("Integer") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.IntegerToken(leaf) : null;
+        }
+
+        /// <summary>A Item node: <c>Selector | Prelude | Target | Rule</c></summary>
+        public sealed partial class ItemSyntax
+        {
+            public ItemSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static ItemSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Item } node ? new ItemSyntax(node) : null;
+
+            /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
+            public global::Rules.Compiler.Language.RulesGrammar.ItemChoice? Choice
+            {
+                get
+                {
+                    if (Node.HasNode(0, global::Rules.Compiler.Language.RulesGrammar.Kind.Selector))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.ItemChoice(new global::Rules.Compiler.Language.RulesGrammar.SelectorSyntax((global::Rules.Compiler.Language.RulesGrammar.Node)Node.Children[0]));
+                    }
+
+                    if (Node.HasNode(0, global::Rules.Compiler.Language.RulesGrammar.Kind.Prelude))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.ItemChoice(new global::Rules.Compiler.Language.RulesGrammar.PreludeSyntax((global::Rules.Compiler.Language.RulesGrammar.Node)Node.Children[0]));
+                    }
+
+                    if (Node.HasNode(0, global::Rules.Compiler.Language.RulesGrammar.Kind.Target))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.ItemChoice(new global::Rules.Compiler.Language.RulesGrammar.TargetSyntax((global::Rules.Compiler.Language.RulesGrammar.Node)Node.Children[0]));
+                    }
+
+                    if (Node.HasNode(0, global::Rules.Compiler.Language.RulesGrammar.Kind.Rule))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.ItemChoice(new global::Rules.Compiler.Language.RulesGrammar.RuleSyntax((global::Rules.Compiler.Language.RulesGrammar.Node)Node.Children[0]));
                     }
 
                     return null;
@@ -683,289 +1127,696 @@ namespace Rules.Compiler.Language
         public union ItemChoice(SelectorSyntax, PreludeSyntax, TargetSyntax, RuleSyntax);
 
         /// <summary>A Line node: <c>OrExpr Locate? | Locate</c></summary>
-        public readonly struct LineSyntax
+        public sealed partial class LineSyntax
         {
-            public LineSyntax(Node node) => Node = node;
+            public LineSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
-            public static LineSyntax? From(Element? element) => element is Node { Kind: Kind.Line } node ? new LineSyntax(node) : null;
+            public static LineSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Line } node ? new LineSyntax(node) : null;
 
-            public OrExprSyntax? OrExpr => OrExprSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.OrExpr)));
+            public global::Rules.Compiler.Language.RulesGrammar.OrExprSyntax? OrExpr => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.OrExpr) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.OrExprSyntax(n) : null;
 
-            public LocateSyntax? Locate => LocateSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Locate)));
+            public global::Rules.Compiler.Language.RulesGrammar.LocateSyntax? Locate => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Locate) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.LocateSyntax(n) : null;
         }
 
         /// <summary>A Locate node: <c>'in' OrExpr Locate? | 'to' OrExpr Locate?</c></summary>
-        public readonly struct LocateSyntax
+        public sealed partial class LocateSyntax
         {
-            public LocateSyntax(Node node) => Node = node;
+            public LocateSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
-            public static LocateSyntax? From(Element? element) => element is Node { Kind: Kind.Locate } node ? new LocateSyntax(node) : null;
+            public static LocateSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Locate } node ? new LocateSyntax(node) : null;
 
-            public OrExprSyntax? OrExpr => OrExprSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.OrExpr)));
+            public global::Rules.Compiler.Language.RulesGrammar.OrExprSyntax? OrExpr => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.OrExpr) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.OrExprSyntax(n) : null;
 
-            public LocateSyntax? Locate => LocateSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Locate)));
+            public global::Rules.Compiler.Language.RulesGrammar.LocateSyntax? Locate => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Locate) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.LocateSyntax(n) : null;
+
+            /// <summary>The keyword of the choice in the node.</summary>
+            public global::Rules.Compiler.Language.RulesGrammar.LocateKind? Kind =>
+                Node.HasRun("'in'") ? global::Rules.Compiler.Language.RulesGrammar.LocateKind.In :
+                Node.HasRun("'to'") ? global::Rules.Compiler.Language.RulesGrammar.LocateKind.To :
+                null;
+        }
+
+        /// <summary>The keywords of the choice in a Locate node: <c>'in' | 'to'</c></summary>
+        public enum LocateKind
+        {
+            /// <summary><c>'in'</c></summary>
+            In,
+            /// <summary><c>'to'</c></summary>
+            To,
         }
 
         /// <summary>A Modifier node: <c>Accessibility | 'static' | 'abstract' | 'sealed' | 'virtual' | 'override' | 'async' | 'readonly' | 'partial' | 'const'</c></summary>
-        public readonly struct ModifierSyntax
+        public sealed partial class ModifierSyntax
         {
-            public ModifierSyntax(Node node) => Node = node;
+            public ModifierSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
-            public static ModifierSyntax? From(Element? element) => element is Node { Kind: Kind.Modifier } node ? new ModifierSyntax(node) : null;
+            public static ModifierSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Modifier } node ? new ModifierSyntax(node) : null;
 
-            public AccessibilitySyntax? Accessibility => AccessibilitySyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Accessibility)));
+            /// <summary>The keyword the node holds.</summary>
+            public global::Rules.Compiler.Language.RulesGrammar.Modifier Value => Read(Node);
+
+            /// <summary>The keyword a Modifier node holds.</summary>
+            public static global::Rules.Compiler.Language.RulesGrammar.Modifier Read(global::Rules.Compiler.Language.RulesGrammar.Node node)
+            {
+                switch (node.Words())
+                {
+                    case "public": return global::Rules.Compiler.Language.RulesGrammar.Modifier.Public;
+                    case "internal": return global::Rules.Compiler.Language.RulesGrammar.Modifier.Internal;
+                    case "protected": return global::Rules.Compiler.Language.RulesGrammar.Modifier.Protected;
+                    case "private": return global::Rules.Compiler.Language.RulesGrammar.Modifier.Private;
+                    case "static": return global::Rules.Compiler.Language.RulesGrammar.Modifier.Static;
+                    case "abstract": return global::Rules.Compiler.Language.RulesGrammar.Modifier.Abstract;
+                    case "sealed": return global::Rules.Compiler.Language.RulesGrammar.Modifier.Sealed;
+                    case "virtual": return global::Rules.Compiler.Language.RulesGrammar.Modifier.Virtual;
+                    case "override": return global::Rules.Compiler.Language.RulesGrammar.Modifier.Override;
+                    case "async": return global::Rules.Compiler.Language.RulesGrammar.Modifier.Async;
+                    case "readonly": return global::Rules.Compiler.Language.RulesGrammar.Modifier.Readonly;
+                    case "partial": return global::Rules.Compiler.Language.RulesGrammar.Modifier.Partial;
+                    case "const": return global::Rules.Compiler.Language.RulesGrammar.Modifier.Const;
+                    default: throw new global::System.InvalidOperationException("A Modifier node holds no keyword of Modifier: " + node.Words());
+                }
+            }
+        }
+
+        /// <summary>The keywords of Modifier: <c>Accessibility | 'static' | 'abstract' | 'sealed' | 'virtual' | 'override' | 'async' | 'readonly' | 'partial' | 'const'</c></summary>
+        public enum Modifier
+        {
+            /// <summary><c>'public'</c></summary>
+            Public,
+            /// <summary><c>'internal'</c></summary>
+            Internal,
+            /// <summary><c>'protected'</c></summary>
+            Protected,
+            /// <summary><c>'private'</c></summary>
+            Private,
+            /// <summary><c>'static'</c></summary>
+            Static,
+            /// <summary><c>'abstract'</c></summary>
+            Abstract,
+            /// <summary><c>'sealed'</c></summary>
+            Sealed,
+            /// <summary><c>'virtual'</c></summary>
+            Virtual,
+            /// <summary><c>'override'</c></summary>
+            Override,
+            /// <summary><c>'async'</c></summary>
+            Async,
+            /// <summary><c>'readonly'</c></summary>
+            Readonly,
+            /// <summary><c>'partial'</c></summary>
+            Partial,
+            /// <summary><c>'const'</c></summary>
+            Const,
         }
 
         /// <summary>A NamePart node: <c>Identifier GenericSuffix?</c></summary>
-        public readonly struct NamePartSyntax
+        public sealed partial class NamePartSyntax
         {
-            public NamePartSyntax(Node node) => Node = node;
+            public NamePartSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
-            public static NamePartSyntax? From(Element? element) => element is Node { Kind: Kind.NamePart } node ? new NamePartSyntax(node) : null;
+            public static NamePartSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.NamePart } node ? new NamePartSyntax(node) : null;
 
-            public Leaf? Identifier => Node.Find("Identifier");
+            public global::Rules.Compiler.Language.RulesGrammar.IdentifierToken? Identifier => Node.Find("Identifier") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.IdentifierToken(leaf) : null;
 
-            public GenericSuffixSyntax? GenericSuffix => GenericSuffixSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.GenericSuffix)));
+            public global::Rules.Compiler.Language.RulesGrammar.GenericSuffixSyntax? GenericSuffix => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.GenericSuffix) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.GenericSuffixSyntax(n) : null;
         }
 
         /// <summary>A NameTest node: <c>'prefix' StringSet | 'suffix' StringSet | 'case' Case | 'word' StringSet</c></summary>
-        public readonly struct NameTestSyntax
+        public sealed partial class NameTestSyntax
         {
-            public NameTestSyntax(Node node) => Node = node;
+            public NameTestSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
-            public static NameTestSyntax? From(Element? element) => element is Node { Kind: Kind.NameTest } node ? new NameTestSyntax(node) : null;
-
-            public StringSetSyntax? StringSet => StringSetSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.StringSet)));
-
-            public CaseSyntax? Case => CaseSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Case)));
-        }
-
-        /// <summary>A OrExpr node: <c>Term ( 'or' Term )*</c></summary>
-        public readonly struct OrExprSyntax
-        {
-            public OrExprSyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static OrExprSyntax? From(Element? element) => element is Node { Kind: Kind.OrExpr } node ? new OrExprSyntax(node) : null;
-
-            public global::System.Collections.Generic.IEnumerable<TermSyntax> Terms => global::System.Linq.Enumerable.Select(Node.Nodes(Kind.Term), n => new TermSyntax(n));
-        }
-
-        /// <summary>A ParameterList node: <c>'(' ( TypeRef ( ',' TypeRef )* )? ')'</c></summary>
-        public readonly struct ParameterListSyntax
-        {
-            public ParameterListSyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static ParameterListSyntax? From(Element? element) => element is Node { Kind: Kind.ParameterList } node ? new ParameterListSyntax(node) : null;
-
-            public global::System.Collections.Generic.IEnumerable<TypeRefSyntax> TypeRefs => global::System.Linq.Enumerable.Select(Node.Nodes(Kind.TypeRef), n => new TypeRefSyntax(n));
-        }
-
-        /// <summary>A Pattern node: <c>PatternPart ( '.' PatternPart )+</c></summary>
-        public readonly struct PatternSyntax
-        {
-            public PatternSyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static PatternSyntax? From(Element? element) => element is Node { Kind: Kind.Pattern } node ? new PatternSyntax(node) : null;
-
-            public global::System.Collections.Generic.IEnumerable<PatternPartSyntax> PatternParts => global::System.Linq.Enumerable.Select(Node.Nodes(Kind.PatternPart), n => new PatternPartSyntax(n));
-        }
-
-        /// <summary>A PatternPart node: <c>NamePart | '*' | '**'</c></summary>
-        public readonly struct PatternPartSyntax
-        {
-            public PatternPartSyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static PatternPartSyntax? From(Element? element) => element is Node { Kind: Kind.PatternPart } node ? new PatternPartSyntax(node) : null;
-
-            public NamePartSyntax? NamePart => NamePartSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.NamePart)));
-        }
-
-        /// <summary>A Prelude node: <c>'prelude' String? CodeBlock</c></summary>
-        public readonly struct PreludeSyntax
-        {
-            public PreludeSyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static PreludeSyntax? From(Element? element) => element is Node { Kind: Kind.Prelude } node ? new PreludeSyntax(node) : null;
-
-            public Leaf? String => Node.Find("String");
-
-            public Leaf? CodeBlock => Node.Find("CodeBlock");
-        }
-
-        /// <summary>A Primary node: <c>'(' Line ')' | Identifier | Pattern | SymbolKind | Modifier | 'is' SymbolRef | 'derives' Factor | 'implements' Factor | 'returns' Factor | 'parameters' 'contains'? ParameterList | 'nested' | 'assembly' AssemblyName | 'attribute' TypeRef | 'modifier' Modifier | NameTest | 'file' String | 'either' Block | 'neither' Block | 'custom' Identifier | 'any'</c></summary>
-        public readonly struct PrimarySyntax
-        {
-            public PrimarySyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static PrimarySyntax? From(Element? element) => element is Node { Kind: Kind.Primary } node ? new PrimarySyntax(node) : null;
-
-            public LineSyntax? Line => LineSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Line)));
-
-            public Leaf? Identifier => Node.Find("Identifier");
-
-            public PatternSyntax? Pattern => PatternSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Pattern)));
-
-            public SymbolKindSyntax? SymbolKind => SymbolKindSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.SymbolKind)));
-
-            public ModifierSyntax? Modifier => ModifierSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Modifier)));
-
-            public SymbolRefSyntax? SymbolRef => SymbolRefSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.SymbolRef)));
-
-            public FactorSyntax? Factor => FactorSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Factor)));
-
-            public ParameterListSyntax? ParameterList => ParameterListSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.ParameterList)));
-
-            public AssemblyNameSyntax? AssemblyName => AssemblyNameSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.AssemblyName)));
-
-            public TypeRefSyntax? TypeRef => TypeRefSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.TypeRef)));
-
-            public NameTestSyntax? NameTest => NameTestSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.NameTest)));
-
-            public Leaf? String => Node.Find("String");
-
-            public BlockSyntax? Block => BlockSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Block)));
-        }
-
-        /// <summary>A QualifiedName node: <c>Identifier ( '.' Identifier )*</c></summary>
-        public readonly struct QualifiedNameSyntax
-        {
-            public QualifiedNameSyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static QualifiedNameSyntax? From(Element? element) => element is Node { Kind: Kind.QualifiedName } node ? new QualifiedNameSyntax(node) : null;
-
-            public global::System.Collections.Generic.IEnumerable<Leaf> Identifiers => Node.FindAll("Identifier");
-        }
-
-        /// <summary>A Rule node: <c>'rule' Identifier String INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT</c></summary>
-        public readonly struct RuleSyntax
-        {
-            public RuleSyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static RuleSyntax? From(Element? element) => element is Node { Kind: Kind.Rule } node ? new RuleSyntax(node) : null;
-
-            public Leaf? Identifier => Node.Find("Identifier");
-
-            public Leaf? String => Node.Find("String");
-
-            public global::System.Collections.Generic.IEnumerable<SettingSyntax> Settings => global::System.Linq.Enumerable.Select(Node.Nodes(Kind.Setting), n => new SettingSyntax(n));
-
-            public RuleBodySyntax? RuleBody => RuleBodySyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.RuleBody)));
-
-            public global::System.Collections.Generic.IEnumerable<RuleCaseSyntax> RuleCases => global::System.Linq.Enumerable.Select(Node.Nodes(Kind.RuleCase), n => new RuleCaseSyntax(n));
-        }
-
-        /// <summary>A RuleBody node: <c>Effect ( NEWLINE Example )* ( NEWLINE Fix )*</c></summary>
-        public readonly struct RuleBodySyntax
-        {
-            public RuleBodySyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static RuleBodySyntax? From(Element? element) => element is Node { Kind: Kind.RuleBody } node ? new RuleBodySyntax(node) : null;
-
-            public EffectSyntax? Effect => EffectSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Effect)));
-
-            public global::System.Collections.Generic.IEnumerable<ExampleSyntax> Examples => global::System.Linq.Enumerable.Select(Node.Nodes(Kind.Example), n => new ExampleSyntax(n));
-
-            public global::System.Collections.Generic.IEnumerable<FixSyntax> Fixes => global::System.Linq.Enumerable.Select(Node.Nodes(Kind.Fix), n => new FixSyntax(n));
-        }
-
-        /// <summary>A RuleCase node: <c>'case' INDENT ( 'message' String NEWLINE )? RuleBody DEDENT</c></summary>
-        public readonly struct RuleCaseSyntax
-        {
-            public RuleCaseSyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static RuleCaseSyntax? From(Element? element) => element is Node { Kind: Kind.RuleCase } node ? new RuleCaseSyntax(node) : null;
-
-            public Leaf? String => Node.Find("String");
-
-            public RuleBodySyntax? RuleBody => RuleBodySyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.RuleBody)));
-        }
-
-        /// <summary>A Selector node: <c>'selector' Identifier ( Line SelectorBlock? | SelectorBlock )</c></summary>
-        public readonly struct SelectorSyntax
-        {
-            public SelectorSyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static SelectorSyntax? From(Element? element) => element is Node { Kind: Kind.Selector } node ? new SelectorSyntax(node) : null;
-
-            public Leaf? Identifier => Node.Find("Identifier");
-
-            public LineSyntax? Line => LineSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Line)));
-
-            public SelectorBlockSyntax? SelectorBlock => SelectorBlockSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.SelectorBlock)));
-        }
-
-        /// <summary>A SelectorBlock node: <c>INDENT SelectorItem ( NEWLINE SelectorItem )* DEDENT</c></summary>
-        public readonly struct SelectorBlockSyntax
-        {
-            public SelectorBlockSyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static SelectorBlockSyntax? From(Element? element) => element is Node { Kind: Kind.SelectorBlock } node ? new SelectorBlockSyntax(node) : null;
-
-            public global::System.Collections.Generic.IEnumerable<SelectorItemSyntax> SelectorItems => global::System.Linq.Enumerable.Select(Node.Nodes(Kind.SelectorItem), n => new SelectorItemSyntax(n));
-        }
-
-        /// <summary>A SelectorItem node: <c>Line | Example</c></summary>
-        public readonly struct SelectorItemSyntax
-        {
-            public SelectorItemSyntax(Node node) => Node = node;
-
-            public Node Node { get; }
-
-            public static SelectorItemSyntax? From(Element? element) => element is Node { Kind: Kind.SelectorItem } node ? new SelectorItemSyntax(node) : null;
-
-            public LineSyntax? Line => LineSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Line)));
-
-            public ExampleSyntax? Example => ExampleSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Example)));
+            public static NameTestSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.NameTest } node ? new NameTestSyntax(node) : null;
 
             /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
-            public SelectorItemChoice? Choice
+            public global::Rules.Compiler.Language.RulesGrammar.NameTestChoice? Choice
             {
                 get
                 {
-                    foreach (var child in Node.Children)
+                    if (Node.HasLeaf(0, "'prefix'"))
                     {
-                        if (child is Node node)
-                        {
-                            switch (node.Kind)
-                            {
-                                case Kind.Line: return new SelectorItemChoice(new LineSyntax(node));
-                                case Kind.Example: return new SelectorItemChoice(new ExampleSyntax(node));
-                            }
-                        }
+                        return new global::Rules.Compiler.Language.RulesGrammar.NameTestChoice(new global::Rules.Compiler.Language.RulesGrammar.PrefixNameTestSyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'suffix'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.NameTestChoice(new global::Rules.Compiler.Language.RulesGrammar.SuffixNameTestSyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'case'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.NameTestChoice(new global::Rules.Compiler.Language.RulesGrammar.CaseNameTestSyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'word'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.NameTestChoice(new global::Rules.Compiler.Language.RulesGrammar.WordNameTestSyntax(Node));
+                    }
+
+                    return null;
+                }
+            }
+        }
+
+        /// <summary>The option a NameTest node holds: <c>'prefix' StringSet | 'suffix' StringSet | 'case' Case | 'word' StringSet</c></summary>
+        public union NameTestChoice(PrefixNameTestSyntax, SuffixNameTestSyntax, CaseNameTestSyntax, WordNameTestSyntax);
+
+        /// <summary>A NameTest node of the option <c>'prefix' StringSet</c>.</summary>
+        public sealed partial class PrefixNameTestSyntax
+        {
+            public PrefixNameTestSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.StringSetSyntax? StringSet => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.StringSet) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.StringSetSyntax(n) : null;
+        }
+
+        /// <summary>A NameTest node of the option <c>'suffix' StringSet</c>.</summary>
+        public sealed partial class SuffixNameTestSyntax
+        {
+            public SuffixNameTestSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.StringSetSyntax? StringSet => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.StringSet) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.StringSetSyntax(n) : null;
+        }
+
+        /// <summary>A NameTest node of the option <c>'case' Case</c>.</summary>
+        public sealed partial class CaseNameTestSyntax
+        {
+            public CaseNameTestSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.Case? Case => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Case) is { } n ? global::Rules.Compiler.Language.RulesGrammar.CaseSyntax.Read(n) : null;
+        }
+
+        /// <summary>A NameTest node of the option <c>'word' StringSet</c>.</summary>
+        public sealed partial class WordNameTestSyntax
+        {
+            public WordNameTestSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.StringSetSyntax? StringSet => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.StringSet) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.StringSetSyntax(n) : null;
+        }
+
+        /// <summary>A OrExpr node: <c>Term ( 'or' Term )*</c></summary>
+        public sealed partial class OrExprSyntax
+        {
+            public OrExprSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static OrExprSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.OrExpr } node ? new OrExprSyntax(node) : null;
+
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.TermSyntax> Terms => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.Term), n => new global::Rules.Compiler.Language.RulesGrammar.TermSyntax(n)));
+        }
+
+        /// <summary>A ParameterList node: <c>'(' ( TypeRef ( ',' TypeRef )* )? ')'</c></summary>
+        public sealed partial class ParameterListSyntax
+        {
+            public ParameterListSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static ParameterListSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.ParameterList } node ? new ParameterListSyntax(node) : null;
+
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.TypeRefSyntax> TypeRefs => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.TypeRef), n => new global::Rules.Compiler.Language.RulesGrammar.TypeRefSyntax(n)));
+        }
+
+        /// <summary>A Pattern node: <c>PatternPart ( '.' PatternPart )+</c></summary>
+        public sealed partial class PatternSyntax
+        {
+            public PatternSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static PatternSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Pattern } node ? new PatternSyntax(node) : null;
+
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.PatternPartSyntax> PatternParts => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.PatternPart), n => new global::Rules.Compiler.Language.RulesGrammar.PatternPartSyntax(n)));
+        }
+
+        /// <summary>A PatternPart node: <c>NamePart | '*' | '**'</c></summary>
+        public sealed partial class PatternPartSyntax
+        {
+            public PatternPartSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static PatternPartSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.PatternPart } node ? new PatternPartSyntax(node) : null;
+
+            /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
+            public global::Rules.Compiler.Language.RulesGrammar.PatternPartChoice? Choice
+            {
+                get
+                {
+                    if (Node.HasNode(0, global::Rules.Compiler.Language.RulesGrammar.Kind.NamePart))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PatternPartChoice(new global::Rules.Compiler.Language.RulesGrammar.NamePartSyntax((global::Rules.Compiler.Language.RulesGrammar.Node)Node.Children[0]));
+                    }
+
+                    if (Node.HasLeaf(0, "'*'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PatternPartChoice(new global::Rules.Compiler.Language.RulesGrammar.OneSegmentPatternPartSyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'**'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PatternPartChoice(new global::Rules.Compiler.Language.RulesGrammar.AnySegmentsPatternPartSyntax(Node));
+                    }
+
+                    return null;
+                }
+            }
+        }
+
+        /// <summary>The option a PatternPart node holds: <c>NamePart | '*' | '**'</c></summary>
+        public union PatternPartChoice(NamePartSyntax, OneSegmentPatternPartSyntax, AnySegmentsPatternPartSyntax);
+
+        /// <summary>A PatternPart node of the option <c>'*'</c>.</summary>
+        public sealed partial class OneSegmentPatternPartSyntax
+        {
+            public OneSegmentPatternPartSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+        }
+
+        /// <summary>A PatternPart node of the option <c>'**'</c>.</summary>
+        public sealed partial class AnySegmentsPatternPartSyntax
+        {
+            public AnySegmentsPatternPartSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+        }
+
+        /// <summary>A Prelude node: <c>'prelude' String? CodeBlock</c></summary>
+        public sealed partial class PreludeSyntax
+        {
+            public PreludeSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static PreludeSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Prelude } node ? new PreludeSyntax(node) : null;
+
+            public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
+
+            public global::Rules.Compiler.Language.RulesGrammar.CodeBlockToken? CodeBlock => Node.Find("CodeBlock") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.CodeBlockToken(leaf) : null;
+        }
+
+        /// <summary>A Primary node: <c>'(' Line ')' | Identifier | Pattern | SymbolKind | Modifier | 'is' SymbolRef | 'derives' Factor | 'implements' Factor | 'returns' Factor | 'parameters' 'contains'? ParameterList | 'nested' | 'assembly' AssemblyName | 'attribute' TypeRef | 'modifier' Modifier | NameTest | 'file' String | 'either' Block | 'neither' Block | 'custom' Identifier | 'any'</c></summary>
+        public sealed partial class PrimarySyntax
+        {
+            public PrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static PrimarySyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Primary } node ? new PrimarySyntax(node) : null;
+
+            /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
+            public global::Rules.Compiler.Language.RulesGrammar.PrimaryChoice? Choice
+            {
+                get
+                {
+                    if (Node.HasLeaf(0, "'('"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PrimaryChoice(new global::Rules.Compiler.Language.RulesGrammar.ParenthesizedPrimarySyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "Identifier"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PrimaryChoice(new global::Rules.Compiler.Language.RulesGrammar.IdentifierToken((global::Rules.Compiler.Language.RulesGrammar.Leaf)Node.Children[0]));
+                    }
+
+                    if (Node.HasNode(0, global::Rules.Compiler.Language.RulesGrammar.Kind.Pattern))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PrimaryChoice(new global::Rules.Compiler.Language.RulesGrammar.PatternSyntax((global::Rules.Compiler.Language.RulesGrammar.Node)Node.Children[0]));
+                    }
+
+                    if (Node.HasNode(0, global::Rules.Compiler.Language.RulesGrammar.Kind.SymbolKind))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PrimaryChoice(global::Rules.Compiler.Language.RulesGrammar.SymbolKindSyntax.Read((global::Rules.Compiler.Language.RulesGrammar.Node)Node.Children[0]));
+                    }
+
+                    if (Node.HasNode(0, global::Rules.Compiler.Language.RulesGrammar.Kind.Modifier))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PrimaryChoice(global::Rules.Compiler.Language.RulesGrammar.ModifierSyntax.Read((global::Rules.Compiler.Language.RulesGrammar.Node)Node.Children[0]));
+                    }
+
+                    if (Node.HasLeaf(0, "'is'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PrimaryChoice(new global::Rules.Compiler.Language.RulesGrammar.IsPrimarySyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'derives'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PrimaryChoice(new global::Rules.Compiler.Language.RulesGrammar.DerivesPrimarySyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'implements'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PrimaryChoice(new global::Rules.Compiler.Language.RulesGrammar.ImplementsPrimarySyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'returns'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PrimaryChoice(new global::Rules.Compiler.Language.RulesGrammar.ReturnsPrimarySyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'parameters'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PrimaryChoice(new global::Rules.Compiler.Language.RulesGrammar.ParametersPrimarySyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'nested'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PrimaryChoice(new global::Rules.Compiler.Language.RulesGrammar.NestedPrimarySyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'assembly'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PrimaryChoice(new global::Rules.Compiler.Language.RulesGrammar.AssemblyPrimarySyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'attribute'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PrimaryChoice(new global::Rules.Compiler.Language.RulesGrammar.AttributePrimarySyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'modifier'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PrimaryChoice(new global::Rules.Compiler.Language.RulesGrammar.ModifierPrimarySyntax(Node));
+                    }
+
+                    if (Node.HasNode(0, global::Rules.Compiler.Language.RulesGrammar.Kind.NameTest))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PrimaryChoice(new global::Rules.Compiler.Language.RulesGrammar.NameTestSyntax((global::Rules.Compiler.Language.RulesGrammar.Node)Node.Children[0]));
+                    }
+
+                    if (Node.HasLeaf(0, "'file'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PrimaryChoice(new global::Rules.Compiler.Language.RulesGrammar.FilePrimarySyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'either'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PrimaryChoice(new global::Rules.Compiler.Language.RulesGrammar.EitherPrimarySyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'neither'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PrimaryChoice(new global::Rules.Compiler.Language.RulesGrammar.NeitherPrimarySyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'custom'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PrimaryChoice(new global::Rules.Compiler.Language.RulesGrammar.CustomPrimarySyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'any'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.PrimaryChoice(new global::Rules.Compiler.Language.RulesGrammar.AnyPrimarySyntax(Node));
+                    }
+
+                    return null;
+                }
+            }
+        }
+
+        /// <summary>The option a Primary node holds: <c>'(' Line ')' | Identifier | Pattern | SymbolKind | Modifier | 'is' SymbolRef | 'derives' Factor | 'implements' Factor | 'returns' Factor | 'parameters' 'contains'? ParameterList | 'nested' | 'assembly' AssemblyName | 'attribute' TypeRef | 'modifier' Modifier | NameTest | 'file' String | 'either' Block | 'neither' Block | 'custom' Identifier | 'any'</c></summary>
+        public union PrimaryChoice(ParenthesizedPrimarySyntax, IdentifierToken, PatternSyntax, SymbolKind, Modifier, IsPrimarySyntax, DerivesPrimarySyntax, ImplementsPrimarySyntax, ReturnsPrimarySyntax, ParametersPrimarySyntax, NestedPrimarySyntax, AssemblyPrimarySyntax, AttributePrimarySyntax, ModifierPrimarySyntax, NameTestSyntax, FilePrimarySyntax, EitherPrimarySyntax, NeitherPrimarySyntax, CustomPrimarySyntax, AnyPrimarySyntax);
+
+        /// <summary>A Primary node of the option <c>'(' Line ')'</c>.</summary>
+        public sealed partial class ParenthesizedPrimarySyntax
+        {
+            public ParenthesizedPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.LineSyntax? Line => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Line) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.LineSyntax(n) : null;
+        }
+
+        /// <summary>A Primary node of the option <c>'is' SymbolRef</c>.</summary>
+        public sealed partial class IsPrimarySyntax
+        {
+            public IsPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.SymbolRefSyntax? SymbolRef => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.SymbolRef) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.SymbolRefSyntax(n) : null;
+        }
+
+        /// <summary>A Primary node of the option <c>'derives' Factor</c>.</summary>
+        public sealed partial class DerivesPrimarySyntax
+        {
+            public DerivesPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.FactorSyntax? Factor => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Factor) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FactorSyntax(n) : null;
+        }
+
+        /// <summary>A Primary node of the option <c>'implements' Factor</c>.</summary>
+        public sealed partial class ImplementsPrimarySyntax
+        {
+            public ImplementsPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.FactorSyntax? Factor => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Factor) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FactorSyntax(n) : null;
+        }
+
+        /// <summary>A Primary node of the option <c>'returns' Factor</c>.</summary>
+        public sealed partial class ReturnsPrimarySyntax
+        {
+            public ReturnsPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.FactorSyntax? Factor => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Factor) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FactorSyntax(n) : null;
+        }
+
+        /// <summary>A Primary node of the option <c>'parameters' 'contains'? ParameterList</c>.</summary>
+        public sealed partial class ParametersPrimarySyntax
+        {
+            public ParametersPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.ParameterListSyntax? ParameterList => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.ParameterList) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.ParameterListSyntax(n) : null;
+
+            /// <summary>Whether the node holds 'contains'.</summary>
+            public bool Contains => Node.HasRun("'contains'");
+        }
+
+        /// <summary>A Primary node of the option <c>'nested'</c>.</summary>
+        public sealed partial class NestedPrimarySyntax
+        {
+            public NestedPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+        }
+
+        /// <summary>A Primary node of the option <c>'assembly' AssemblyName</c>.</summary>
+        public sealed partial class AssemblyPrimarySyntax
+        {
+            public AssemblyPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.AssemblyNameSyntax? AssemblyName => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.AssemblyName) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.AssemblyNameSyntax(n) : null;
+        }
+
+        /// <summary>A Primary node of the option <c>'attribute' TypeRef</c>.</summary>
+        public sealed partial class AttributePrimarySyntax
+        {
+            public AttributePrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.TypeRefSyntax? TypeRef => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.TypeRef) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.TypeRefSyntax(n) : null;
+        }
+
+        /// <summary>A Primary node of the option <c>'modifier' Modifier</c>.</summary>
+        public sealed partial class ModifierPrimarySyntax
+        {
+            public ModifierPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.Modifier? Modifier => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Modifier) is { } n ? global::Rules.Compiler.Language.RulesGrammar.ModifierSyntax.Read(n) : null;
+        }
+
+        /// <summary>A Primary node of the option <c>'file' String</c>.</summary>
+        public sealed partial class FilePrimarySyntax
+        {
+            public FilePrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
+        }
+
+        /// <summary>A Primary node of the option <c>'either' Block</c>.</summary>
+        public sealed partial class EitherPrimarySyntax
+        {
+            public EitherPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.BlockSyntax? Block => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Block) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.BlockSyntax(n) : null;
+        }
+
+        /// <summary>A Primary node of the option <c>'neither' Block</c>.</summary>
+        public sealed partial class NeitherPrimarySyntax
+        {
+            public NeitherPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.BlockSyntax? Block => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Block) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.BlockSyntax(n) : null;
+        }
+
+        /// <summary>A Primary node of the option <c>'custom' Identifier</c>.</summary>
+        public sealed partial class CustomPrimarySyntax
+        {
+            public CustomPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.IdentifierToken? Identifier => Node.Find("Identifier") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.IdentifierToken(leaf) : null;
+        }
+
+        /// <summary>A Primary node of the option <c>'any'</c>.</summary>
+        public sealed partial class AnyPrimarySyntax
+        {
+            public AnyPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+        }
+
+        /// <summary>A QualifiedName node: <c>Identifier ( '.' Identifier )*</c></summary>
+        public sealed partial class QualifiedNameSyntax
+        {
+            public QualifiedNameSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static QualifiedNameSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.QualifiedName } node ? new QualifiedNameSyntax(node) : null;
+
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.IdentifierToken> Identifiers => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.FindAll("Identifier"), leaf => new global::Rules.Compiler.Language.RulesGrammar.IdentifierToken(leaf)));
+        }
+
+        /// <summary>A Rule node: <c>'rule' Identifier String INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT</c></summary>
+        public sealed partial class RuleSyntax
+        {
+            public RuleSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static RuleSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Rule } node ? new RuleSyntax(node) : null;
+
+            public global::Rules.Compiler.Language.RulesGrammar.IdentifierToken? Identifier => Node.Find("Identifier") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.IdentifierToken(leaf) : null;
+
+            public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
+
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.SettingSyntax> Settings => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.Setting), n => new global::Rules.Compiler.Language.RulesGrammar.SettingSyntax(n)));
+
+            public global::Rules.Compiler.Language.RulesGrammar.RuleBodySyntax? RuleBody => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.RuleBody) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.RuleBodySyntax(n) : null;
+
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.RuleCaseSyntax> RuleCases => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.RuleCase), n => new global::Rules.Compiler.Language.RulesGrammar.RuleCaseSyntax(n)));
+        }
+
+        /// <summary>A RuleBody node: <c>Effect ( NEWLINE Example )* ( NEWLINE Fix )*</c></summary>
+        public sealed partial class RuleBodySyntax
+        {
+            public RuleBodySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static RuleBodySyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.RuleBody } node ? new RuleBodySyntax(node) : null;
+
+            public global::Rules.Compiler.Language.RulesGrammar.EffectSyntax? Effect => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Effect) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.EffectSyntax(n) : null;
+
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.ExampleSyntax> Examples => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.Example), n => new global::Rules.Compiler.Language.RulesGrammar.ExampleSyntax(n)));
+
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.FixSyntax> Fixes => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.Fix), n => new global::Rules.Compiler.Language.RulesGrammar.FixSyntax(n)));
+        }
+
+        /// <summary>A RuleCase node: <c>'case' INDENT ( 'message' String NEWLINE )? RuleBody DEDENT</c></summary>
+        public sealed partial class RuleCaseSyntax
+        {
+            public RuleCaseSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static RuleCaseSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.RuleCase } node ? new RuleCaseSyntax(node) : null;
+
+            public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
+
+            public global::Rules.Compiler.Language.RulesGrammar.RuleBodySyntax? RuleBody => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.RuleBody) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.RuleBodySyntax(n) : null;
+        }
+
+        /// <summary>A Selector node: <c>'selector' Identifier ( Line SelectorBlock? | SelectorBlock )</c></summary>
+        public sealed partial class SelectorSyntax
+        {
+            public SelectorSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static SelectorSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Selector } node ? new SelectorSyntax(node) : null;
+
+            public global::Rules.Compiler.Language.RulesGrammar.IdentifierToken? Identifier => Node.Find("Identifier") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.IdentifierToken(leaf) : null;
+
+            public global::Rules.Compiler.Language.RulesGrammar.LineSyntax? Line => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Line) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.LineSyntax(n) : null;
+
+            public global::Rules.Compiler.Language.RulesGrammar.SelectorBlockSyntax? SelectorBlock => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.SelectorBlock) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.SelectorBlockSyntax(n) : null;
+        }
+
+        /// <summary>A SelectorBlock node: <c>INDENT SelectorItem ( NEWLINE SelectorItem )* DEDENT</c></summary>
+        public sealed partial class SelectorBlockSyntax
+        {
+            public SelectorBlockSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static SelectorBlockSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.SelectorBlock } node ? new SelectorBlockSyntax(node) : null;
+
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.SelectorItemSyntax> SelectorItems => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.SelectorItem), n => new global::Rules.Compiler.Language.RulesGrammar.SelectorItemSyntax(n)));
+        }
+
+        /// <summary>A SelectorItem node: <c>Line | Example</c></summary>
+        public sealed partial class SelectorItemSyntax
+        {
+            public SelectorItemSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public static SelectorItemSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.SelectorItem } node ? new SelectorItemSyntax(node) : null;
+
+            /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
+            public global::Rules.Compiler.Language.RulesGrammar.SelectorItemChoice? Choice
+            {
+                get
+                {
+                    if (Node.HasNode(0, global::Rules.Compiler.Language.RulesGrammar.Kind.Line))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.SelectorItemChoice(new global::Rules.Compiler.Language.RulesGrammar.LineSyntax((global::Rules.Compiler.Language.RulesGrammar.Node)Node.Children[0]));
+                    }
+
+                    if (Node.HasNode(0, global::Rules.Compiler.Language.RulesGrammar.Kind.Example))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.SelectorItemChoice(new global::Rules.Compiler.Language.RulesGrammar.ExampleSyntax((global::Rules.Compiler.Language.RulesGrammar.Node)Node.Children[0]));
                     }
 
                     return null;
@@ -977,129 +1828,330 @@ namespace Rules.Compiler.Language
         public union SelectorItemChoice(LineSyntax, ExampleSyntax);
 
         /// <summary>A Setting node: <c>'severity' Severity | 'category' String | 'message' String | 'because' String | 'help' String</c></summary>
-        public readonly struct SettingSyntax
+        public sealed partial class SettingSyntax
         {
-            public SettingSyntax(Node node) => Node = node;
+            public SettingSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
-            public static SettingSyntax? From(Element? element) => element is Node { Kind: Kind.Setting } node ? new SettingSyntax(node) : null;
+            public static SettingSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Setting } node ? new SettingSyntax(node) : null;
 
-            public SeveritySyntax? Severity => SeveritySyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.Severity)));
+            /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
+            public global::Rules.Compiler.Language.RulesGrammar.SettingChoice? Choice
+            {
+                get
+                {
+                    if (Node.HasLeaf(0, "'severity'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.SettingChoice(new global::Rules.Compiler.Language.RulesGrammar.SeveritySettingSyntax(Node));
+                    }
 
-            public Leaf? String => Node.Find("String");
+                    if (Node.HasLeaf(0, "'category'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.SettingChoice(new global::Rules.Compiler.Language.RulesGrammar.CategorySettingSyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'message'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.SettingChoice(new global::Rules.Compiler.Language.RulesGrammar.MessageSettingSyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'because'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.SettingChoice(new global::Rules.Compiler.Language.RulesGrammar.BecauseSettingSyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'help'"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.SettingChoice(new global::Rules.Compiler.Language.RulesGrammar.HelpSettingSyntax(Node));
+                    }
+
+                    return null;
+                }
+            }
+        }
+
+        /// <summary>The option a Setting node holds: <c>'severity' Severity | 'category' String | 'message' String | 'because' String | 'help' String</c></summary>
+        public union SettingChoice(SeveritySettingSyntax, CategorySettingSyntax, MessageSettingSyntax, BecauseSettingSyntax, HelpSettingSyntax);
+
+        /// <summary>A Setting node of the option <c>'severity' Severity</c>.</summary>
+        public sealed partial class SeveritySettingSyntax
+        {
+            public SeveritySettingSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.Severity? Severity => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Severity) is { } n ? global::Rules.Compiler.Language.RulesGrammar.SeveritySyntax.Read(n) : null;
+        }
+
+        /// <summary>A Setting node of the option <c>'category' String</c>.</summary>
+        public sealed partial class CategorySettingSyntax
+        {
+            public CategorySettingSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
+        }
+
+        /// <summary>A Setting node of the option <c>'message' String</c>.</summary>
+        public sealed partial class MessageSettingSyntax
+        {
+            public MessageSettingSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
+        }
+
+        /// <summary>A Setting node of the option <c>'because' String</c>.</summary>
+        public sealed partial class BecauseSettingSyntax
+        {
+            public BecauseSettingSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
+        }
+
+        /// <summary>A Setting node of the option <c>'help' String</c>.</summary>
+        public sealed partial class HelpSettingSyntax
+        {
+            public HelpSettingSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
+
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
+
+            public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
         }
 
         /// <summary>A Severity node: <c>'error' | 'warning' | 'info' | 'hidden'</c></summary>
-        public readonly struct SeveritySyntax
+        public sealed partial class SeveritySyntax
         {
-            public SeveritySyntax(Node node) => Node = node;
+            public SeveritySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
-            public static SeveritySyntax? From(Element? element) => element is Node { Kind: Kind.Severity } node ? new SeveritySyntax(node) : null;
+            public static SeveritySyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Severity } node ? new SeveritySyntax(node) : null;
+
+            /// <summary>The keyword the node holds.</summary>
+            public global::Rules.Compiler.Language.RulesGrammar.Severity Value => Read(Node);
+
+            /// <summary>The keyword a Severity node holds.</summary>
+            public static global::Rules.Compiler.Language.RulesGrammar.Severity Read(global::Rules.Compiler.Language.RulesGrammar.Node node)
+            {
+                switch (node.Words())
+                {
+                    case "error": return global::Rules.Compiler.Language.RulesGrammar.Severity.Error;
+                    case "warning": return global::Rules.Compiler.Language.RulesGrammar.Severity.Warning;
+                    case "info": return global::Rules.Compiler.Language.RulesGrammar.Severity.Info;
+                    case "hidden": return global::Rules.Compiler.Language.RulesGrammar.Severity.Hidden;
+                    default: throw new global::System.InvalidOperationException("A Severity node holds no keyword of Severity: " + node.Words());
+                }
+            }
+        }
+
+        /// <summary>The keywords of Severity: <c>'error' | 'warning' | 'info' | 'hidden'</c></summary>
+        public enum Severity
+        {
+            /// <summary><c>'error'</c></summary>
+            Error,
+            /// <summary><c>'warning'</c></summary>
+            Warning,
+            /// <summary><c>'info'</c></summary>
+            Info,
+            /// <summary><c>'hidden'</c></summary>
+            Hidden,
         }
 
         /// <summary>A StringSet node: <c>String | '(' String ( 'or' String )* ')'</c></summary>
-        public readonly struct StringSetSyntax
+        public sealed partial class StringSetSyntax
         {
-            public StringSetSyntax(Node node) => Node = node;
+            public StringSetSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
-            public static StringSetSyntax? From(Element? element) => element is Node { Kind: Kind.StringSet } node ? new StringSetSyntax(node) : null;
+            public static StringSetSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.StringSet } node ? new StringSetSyntax(node) : null;
 
-            public global::System.Collections.Generic.IEnumerable<Leaf> Strings => Node.FindAll("String");
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.StringToken> Strings => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.FindAll("String"), leaf => new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf)));
         }
 
         /// <summary>A SymbolKind node: <c>'namespace' | 'type' | 'class' | 'struct' | 'interface' | 'record' | 'enum' | 'delegate' | 'member' | 'method' | 'constructor' | 'property' | 'field' | 'event' | 'parameter' | 'typeparam' | 'local' 'function' | 'local'</c></summary>
-        public readonly struct SymbolKindSyntax
+        public sealed partial class SymbolKindSyntax
         {
-            public SymbolKindSyntax(Node node) => Node = node;
+            public SymbolKindSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
-            public static SymbolKindSyntax? From(Element? element) => element is Node { Kind: Kind.SymbolKind } node ? new SymbolKindSyntax(node) : null;
+            public static SymbolKindSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.SymbolKind } node ? new SymbolKindSyntax(node) : null;
+
+            /// <summary>The keyword the node holds.</summary>
+            public global::Rules.Compiler.Language.RulesGrammar.SymbolKind Value => Read(Node);
+
+            /// <summary>The keyword a SymbolKind node holds.</summary>
+            public static global::Rules.Compiler.Language.RulesGrammar.SymbolKind Read(global::Rules.Compiler.Language.RulesGrammar.Node node)
+            {
+                switch (node.Words())
+                {
+                    case "namespace": return global::Rules.Compiler.Language.RulesGrammar.SymbolKind.Namespace;
+                    case "type": return global::Rules.Compiler.Language.RulesGrammar.SymbolKind.Type;
+                    case "class": return global::Rules.Compiler.Language.RulesGrammar.SymbolKind.Class;
+                    case "struct": return global::Rules.Compiler.Language.RulesGrammar.SymbolKind.Struct;
+                    case "interface": return global::Rules.Compiler.Language.RulesGrammar.SymbolKind.Interface;
+                    case "record": return global::Rules.Compiler.Language.RulesGrammar.SymbolKind.Record;
+                    case "enum": return global::Rules.Compiler.Language.RulesGrammar.SymbolKind.Enum;
+                    case "delegate": return global::Rules.Compiler.Language.RulesGrammar.SymbolKind.Delegate;
+                    case "member": return global::Rules.Compiler.Language.RulesGrammar.SymbolKind.Member;
+                    case "method": return global::Rules.Compiler.Language.RulesGrammar.SymbolKind.Method;
+                    case "constructor": return global::Rules.Compiler.Language.RulesGrammar.SymbolKind.Constructor;
+                    case "property": return global::Rules.Compiler.Language.RulesGrammar.SymbolKind.Property;
+                    case "field": return global::Rules.Compiler.Language.RulesGrammar.SymbolKind.Field;
+                    case "event": return global::Rules.Compiler.Language.RulesGrammar.SymbolKind.Event;
+                    case "parameter": return global::Rules.Compiler.Language.RulesGrammar.SymbolKind.Parameter;
+                    case "typeparam": return global::Rules.Compiler.Language.RulesGrammar.SymbolKind.Typeparam;
+                    case "local function": return global::Rules.Compiler.Language.RulesGrammar.SymbolKind.LocalFunction;
+                    case "local": return global::Rules.Compiler.Language.RulesGrammar.SymbolKind.Local;
+                    default: throw new global::System.InvalidOperationException("A SymbolKind node holds no keyword of SymbolKind: " + node.Words());
+                }
+            }
+        }
+
+        /// <summary>The keywords of SymbolKind: <c>'namespace' | 'type' | 'class' | 'struct' | 'interface' | 'record' | 'enum' | 'delegate' | 'member' | 'method' | 'constructor' | 'property' | 'field' | 'event' | 'parameter' | 'typeparam' | 'local' 'function' | 'local'</c></summary>
+        public enum SymbolKind
+        {
+            /// <summary><c>'namespace'</c></summary>
+            Namespace,
+            /// <summary><c>'type'</c></summary>
+            Type,
+            /// <summary><c>'class'</c></summary>
+            Class,
+            /// <summary><c>'struct'</c></summary>
+            Struct,
+            /// <summary><c>'interface'</c></summary>
+            Interface,
+            /// <summary><c>'record'</c></summary>
+            Record,
+            /// <summary><c>'enum'</c></summary>
+            Enum,
+            /// <summary><c>'delegate'</c></summary>
+            Delegate,
+            /// <summary><c>'member'</c></summary>
+            Member,
+            /// <summary><c>'method'</c></summary>
+            Method,
+            /// <summary><c>'constructor'</c></summary>
+            Constructor,
+            /// <summary><c>'property'</c></summary>
+            Property,
+            /// <summary><c>'field'</c></summary>
+            Field,
+            /// <summary><c>'event'</c></summary>
+            Event,
+            /// <summary><c>'parameter'</c></summary>
+            Parameter,
+            /// <summary><c>'typeparam'</c></summary>
+            Typeparam,
+            /// <summary><c>'local' 'function'</c></summary>
+            LocalFunction,
+            /// <summary><c>'local'</c></summary>
+            Local,
         }
 
         /// <summary>A SymbolRef node: <c>TypeRef</c></summary>
-        public readonly struct SymbolRefSyntax
+        public sealed partial class SymbolRefSyntax
         {
-            public SymbolRefSyntax(Node node) => Node = node;
+            public SymbolRefSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
-            public static SymbolRefSyntax? From(Element? element) => element is Node { Kind: Kind.SymbolRef } node ? new SymbolRefSyntax(node) : null;
+            public static SymbolRefSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.SymbolRef } node ? new SymbolRefSyntax(node) : null;
 
-            public TypeRefSyntax? TypeRef => TypeRefSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.TypeRef)));
+            public global::Rules.Compiler.Language.RulesGrammar.TypeRefSyntax? TypeRef => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.TypeRef) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.TypeRefSyntax(n) : null;
         }
 
         /// <summary>A Target node: <c>'target' String</c></summary>
-        public readonly struct TargetSyntax
+        public sealed partial class TargetSyntax
         {
-            public TargetSyntax(Node node) => Node = node;
+            public TargetSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
-            public static TargetSyntax? From(Element? element) => element is Node { Kind: Kind.Target } node ? new TargetSyntax(node) : null;
+            public static TargetSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Target } node ? new TargetSyntax(node) : null;
 
-            public Leaf? String => Node.Find("String");
+            public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
         }
 
         /// <summary>A Template node: <c>String | CodeBlock</c></summary>
-        public readonly struct TemplateSyntax
+        public sealed partial class TemplateSyntax
         {
-            public TemplateSyntax(Node node) => Node = node;
+            public TemplateSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
-            public static TemplateSyntax? From(Element? element) => element is Node { Kind: Kind.Template } node ? new TemplateSyntax(node) : null;
+            public static TemplateSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Template } node ? new TemplateSyntax(node) : null;
 
-            public Leaf? String => Node.Find("String");
+            /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
+            public global::Rules.Compiler.Language.RulesGrammar.TemplateChoice? Choice
+            {
+                get
+                {
+                    if (Node.HasLeaf(0, "String"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.TemplateChoice(new global::Rules.Compiler.Language.RulesGrammar.StringToken((global::Rules.Compiler.Language.RulesGrammar.Leaf)Node.Children[0]));
+                    }
 
-            public Leaf? CodeBlock => Node.Find("CodeBlock");
+                    if (Node.HasLeaf(0, "CodeBlock"))
+                    {
+                        return new global::Rules.Compiler.Language.RulesGrammar.TemplateChoice(new global::Rules.Compiler.Language.RulesGrammar.CodeBlockToken((global::Rules.Compiler.Language.RulesGrammar.Leaf)Node.Children[0]));
+                    }
+
+                    return null;
+                }
+            }
         }
 
+        /// <summary>The option a Template node holds: <c>String | CodeBlock</c></summary>
+        public union TemplateChoice(StringToken, CodeBlockToken);
+
         /// <summary>A Term node: <c>Factor+</c></summary>
-        public readonly struct TermSyntax
+        public sealed partial class TermSyntax
         {
-            public TermSyntax(Node node) => Node = node;
+            public TermSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
-            public static TermSyntax? From(Element? element) => element is Node { Kind: Kind.Term } node ? new TermSyntax(node) : null;
+            public static TermSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Term } node ? new TermSyntax(node) : null;
 
-            public global::System.Collections.Generic.IEnumerable<FactorSyntax> Factors => global::System.Linq.Enumerable.Select(Node.Nodes(Kind.Factor), n => new FactorSyntax(n));
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.FactorSyntax> Factors => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.Factor), n => new global::Rules.Compiler.Language.RulesGrammar.FactorSyntax(n)));
         }
 
         /// <summary>A TypeRef node: <c>NamePart ( '.' NamePart )*</c></summary>
-        public readonly struct TypeRefSyntax
+        public sealed partial class TypeRefSyntax
         {
-            public TypeRefSyntax(Node node) => Node = node;
+            public TypeRefSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
-            public static TypeRefSyntax? From(Element? element) => element is Node { Kind: Kind.TypeRef } node ? new TypeRefSyntax(node) : null;
+            public static TypeRefSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.TypeRef } node ? new TypeRefSyntax(node) : null;
 
-            public global::System.Collections.Generic.IEnumerable<NamePartSyntax> NameParts => global::System.Linq.Enumerable.Select(Node.Nodes(Kind.NamePart), n => new NamePartSyntax(n));
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.NamePartSyntax> NameParts => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.NamePart), n => new global::Rules.Compiler.Language.RulesGrammar.NamePartSyntax(n)));
         }
 
         /// <summary>A Using node: <c>'using' ( Identifier '=' )? QualifiedName</c></summary>
-        public readonly struct UsingSyntax
+        public sealed partial class UsingSyntax
         {
-            public UsingSyntax(Node node) => Node = node;
+            public UsingSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
-            public Node Node { get; }
+            public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
-            public static UsingSyntax? From(Element? element) => element is Node { Kind: Kind.Using } node ? new UsingSyntax(node) : null;
+            public static UsingSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Using } node ? new UsingSyntax(node) : null;
 
-            public Leaf? Identifier => Node.Find("Identifier");
+            public global::Rules.Compiler.Language.RulesGrammar.IdentifierToken? Identifier => Node.Find("Identifier") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.IdentifierToken(leaf) : null;
 
-            public QualifiedNameSyntax? QualifiedName => QualifiedNameSyntax.From(global::System.Linq.Enumerable.FirstOrDefault(Node.Nodes(Kind.QualifiedName)));
+            public global::Rules.Compiler.Language.RulesGrammar.QualifiedNameSyntax? QualifiedName => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.QualifiedName) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.QualifiedNameSyntax(n) : null;
         }
 
         /// <summary>An Error node: a line that failed to parse, with its tokens.</summary>
-        public readonly struct ErrorSyntax
+        public sealed class ErrorSyntax
         {
             public ErrorSyntax(Node node) => Node = node;
 
@@ -1111,7 +2163,7 @@ namespace Rules.Compiler.Language
         }
 
         /// <summary>A Misplaced node: a line that reads as another line of the grammar, which doesn't belong where it stands.</summary>
-        public readonly struct MisplacedSyntax
+        public sealed class MisplacedSyntax
         {
             public MisplacedSyntax(Node node) => Node = node;
 
