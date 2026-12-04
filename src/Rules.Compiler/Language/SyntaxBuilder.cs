@@ -446,7 +446,7 @@ namespace Rules.Compiler.Language
             if (keyword.IsKeyword("selector"))
             {
                 var start = NextStart(name.Span.End);
-                return new SelectorSyntax(name, new ErrorConditionSyntax(TextSpan.FromBounds(start, Math.Max(start, node.Span.End))), ImmutableArray<ExampleSyntax>.Empty, node.Span);
+                return new SelectorSyntax(name, ErrorLine(TextSpan.FromBounds(start, Math.Max(start, node.Span.End))), ImmutableArray<ExampleSyntax>.Empty, node.Span);
             }
 
             if (!keyword.IsKeyword("rule"))
@@ -842,25 +842,24 @@ namespace Rules.Compiler.Language
         {
             var verb = FirstToken(error);
             var start = NextStart(verb.Span.End);
-            return new EffectSyntax(verb, new ErrorConditionSyntax(TextSpan.FromBounds(start, Math.Max(start, error.Span.End))), error.Span);
+            return new EffectSyntax(verb, ErrorLine(TextSpan.FromBounds(start, Math.Max(start, error.Span.End))), error.Span);
         }
 
         // ------------------------------------------------------------ conditions
 
         /// <summary>
         /// Body ::= Line Block? | Block, and for a selector, Line SelectorBlock? | SelectorBlock.
-        /// The lines are joined by AND; an `in` or `to` takes the rest of the body. A
-        /// line that fails becomes an ErrorConditionSyntax.
+        /// A line that fails becomes an ErrorConditionSyntax.
         /// </summary>
         /// <param name="node">The node holding the body's first line and block.</param>
         /// <param name="after">The end of the token before the body.</param>
         /// <param name="examples">Where a selector's examples go; null where examples aren't allowed.</param>
         /// <param name="header">The error in a selector's first part, which isn't one of its conditions.</param>
-        private ConditionSyntax Conditions(Node node, int after, ImmutableArray<ExampleSyntax>.Builder? examples, Node? header = null)
+        private ImmutableArray<ConditionLineSyntax> Conditions(Node node, int after, ImmutableArray<ExampleSyntax>.Builder? examples, Node? header = null)
         {
             var start = NextStart(after);
             var reports = _reports;
-            var segments = new List<object>();
+            var lines = ImmutableArray.CreateBuilder<ConditionLineSyntax>();
             Node? line = null;
             Node? broken = null;
             Node? block = null;
@@ -884,11 +883,12 @@ namespace Rules.Compiler.Language
             if (broken != null)
             {
                 var from = line?.Span.Start ?? start;
-                segments.Add((ConditionSyntax)new ErrorConditionSyntax(TextSpan.FromBounds(from, Math.Max(from, broken.Span.End))));
+                lines.Add(new ErrorConditionSyntax(TextSpan.FromBounds(from, Math.Max(from, broken.Span.End))));
             }
             else if (line != null)
             {
-                Segments(line, segments);
+                lines.Add(new RulesGrammar.LineSyntax(line));
+                ReportDroppedAt(line);
             }
 
             if (block != null)
@@ -904,7 +904,8 @@ namespace Rules.Compiler.Language
                     switch (inner.Kind)
                     {
                         case Kind.Line when misplaced == null && Child(inner, Kind.Error) == null:
-                            Segments(inner, segments);
+                            lines.Add(new RulesGrammar.LineSyntax(inner));
+                            ReportDroppedAt(inner);
                             if (examples != null && examples.Count > 0 && !Failed(inner))
                             {
                                 Report(FirstToken(inner).Span, "A selector's conditions come before its examples");
@@ -921,7 +922,7 @@ namespace Rules.Compiler.Language
                             }
                             else if (examples == null || !(FirstToken(child).IsKeyword("example") || FirstToken(child).IsKeyword("nonexample")))
                             {
-                                segments.Add((ConditionSyntax)new ErrorConditionSyntax(child.Span));
+                                lines.Add(new ErrorConditionSyntax(child.Span));
                             }
 
                             break;
@@ -929,236 +930,60 @@ namespace Rules.Compiler.Language
                 }
             }
 
-            if (segments.Count == 0)
+            if (lines.Count == 0)
             {
                 if (_reports == reports && !Failed(node))
                 {
                     Report(new TextSpan(start, 0), "Expected at least one condition before the examples");
                 }
 
-                segments.Add((ConditionSyntax)new ErrorConditionSyntax(new TextSpan(start, 0)));
+                lines.Add(new ErrorConditionSyntax(new TextSpan(start, 0)));
             }
 
-            return Build(segments, 0);
+            return lines.ToImmutable();
         }
 
         /// <summary>
-        /// Line ::= OrExpr Locate? | Locate, and Locate ::= ( 'in' | 'to' ) OrExpr Locate?.
-        /// Adds the line to <paramref name="segments"/>: conditions, and the `in` and `to`
-        /// keywords between them.
+        /// Reports each `at` in a line of conditions, in its terms and in the lines nested in it.
+        /// `at` was dropped from the language; the grammar reads it as a name, and the Binder
+        /// leaves it out of a term with other factors. A term's `at` is reported once the term
+        /// parses; a nested line that didn't parse is its own error.
         /// </summary>
-        private void Segments(Node line, List<object> segments)
+        private void ReportDroppedAt(Node node)
         {
-            foreach (var child in line.Children.OfType<Node>())
+            if (node.Kind is Kind.Error or Kind.Misplaced || (node.Kind == Kind.Line && Child(node, Kind.Error) != null))
             {
-                if (child.Kind == Kind.OrExpr)
-                {
-                    segments.Add(Or(child));
-                }
-                else if (child.Kind == Kind.Locate)
-                {
-                    segments.Add(FirstToken(child));
-                    Segments(child, segments);
-                }
-            }
-        }
-
-        /// <summary>Joins segments by AND; a locate keyword takes every segment after it as its operand.</summary>
-        private static ConditionSyntax Build(List<object> segments, int from)
-        {
-            var operands = ImmutableArray.CreateBuilder<ConditionSyntax>();
-            for (var i = from; i < segments.Count; i++)
-            {
-                if (segments[i] is Token keyword)
-                {
-                    var operand = Build(segments, i + 1);
-                    operands.Add(new LocateConditionSyntax(keyword, operand, TextSpan.FromBounds(keyword.Span.Start, operand.Span.End)));
-                    break;
-                }
-
-                // Juxtaposed conditions on one line join the lines' AND, so `type X` then `to Y` is all(type, X, to Y).
-                var condition = (ConditionSyntax)segments[i];
-                if (condition.Value is AllConditionSyntax all)
-                {
-                    operands.AddRange(all.Operands);
-                }
-                else
-                {
-                    operands.Add(condition);
-                }
+                return;
             }
 
-            return operands.Count == 1
-                ? operands[0]
-                : new AllConditionSyntax(operands.ToImmutable(), TextSpan.FromBounds(operands[0].Span.Start, operands[operands.Count - 1].Span.End));
-        }
-
-        // OrExpr ::= Term ( 'or' Term )*
-        private ConditionSyntax Or(Node node)
-        {
-            var terms = node.Nodes(Kind.Term).Select(Term).ToImmutableArray();
-            return terms.Length == 1 ? terms[0] : new EitherConditionSyntax(terms, node.Span);
-        }
-
-        // Term ::= Factor+
-        private ConditionSyntax Term(Node node)
-        {
-            var all = node.Nodes(Kind.Factor).ToList();
-            var factors = ImmutableArray.CreateBuilder<ConditionSyntax>();
-            foreach (var factor in all)
+            if (node.Kind == Kind.Term)
             {
-                if (all.Count > 1 && DroppedAt(factor) is { } at)
+                var factors = node.Nodes(Kind.Factor).ToList();
+                foreach (var factor in factors)
                 {
-                    // `at` was dropped from the language; the grammar reads it as a name. Report it
-                    // once its line parses, and read on as if it weren't there.
-                    if (!Failed(node))
+                    if (factors.Count > 1 && DroppedAt(factor) is { } at && !Failed(node))
                     {
                         Report(at.Span, "Leave out 'at': an effect's conditions on an attribute, modifier, name or file already test the declaration it's on");
                     }
-
-                    continue;
                 }
-
-                factors.Add(Factor(factor));
             }
 
-            return factors.Count == 1 ? factors[0] : new AllConditionSyntax(factors.ToImmutable(), node.Span);
+            foreach (var child in node.Children.OfType<Node>())
+            {
+                ReportDroppedAt(child);
+            }
         }
 
         /// <summary>The token of a factor that is the dropped word `at`, read as a name.</summary>
-        private static Token? DroppedAt(Node factor) =>
+        internal static Token? DroppedAt(Node factor) =>
             factor.Children.Count == 1 && factor.Children[0] is Node { Kind: Kind.Primary } primary
                 && primary.Children.Count == 1 && primary.Children[0] is Leaf { Terminal: "Identifier", Token.Text: "at" } leaf
                 ? leaf.Token
                 : null;
 
-        // Factor ::= 'not' Factor | Primary
-        private ConditionSyntax Factor(Node node) =>
-            Child(node, Kind.Factor) is { } operand
-                ? new NotConditionSyntax(Factor(operand), node.Span)
-                : Primary(Child(node, Kind.Primary)!);
-
-        private ConditionSyntax Primary(Node node)
-        {
-            var span = node.Span;
-            if (node.Children[0] is Node first)
-            {
-                switch (first.Kind)
-                {
-                    case Kind.Pattern:
-                        return new PatternConditionSyntax(Pattern(first), span);
-                    case Kind.SymbolKind:
-                        return new KeywordConditionSyntax(string.Join(" ", first.Children.OfType<Leaf>().Select(l => l.Token.Text)), span);
-                    case Kind.Modifier:
-                        return new KeywordConditionSyntax(FirstToken(first).Text, span);
-                    default:
-                        return NameTest(first);
-                }
-            }
-
-            var leaf = (Leaf)node.Children[0];
-            var token = leaf.Token;
-            switch (leaf.Terminal == "Identifier" ? "" : token.Text)
-            {
-                case "(":
-                    var segments = new List<object>();
-                    Segments(Child(node, Kind.Line)!, segments);
-                    return Build(segments, 0);
-                case "is":
-                    return new IsConditionSyntax(TypeRef(Child(Child(node, Kind.SymbolRef)!, Kind.TypeRef)!), span);
-                case "derives":
-                case "implements":
-                case "returns":
-                    return new RelationConditionSyntax(token, Factor(Child(node, Kind.Factor)!), span);
-                case "parameters":
-                    return new ParametersConditionSyntax(
-                        node.Find("'contains'") != null,
-                        Child(node, Kind.ParameterList)!.Nodes(Kind.TypeRef).Select(TypeRef).ToImmutableArray(),
-                        span);
-                case "nested":
-                case "any":
-                    return new KeywordConditionSyntax(token.Text, span);
-                case "assembly":
-                    return new AssemblyConditionSyntax(Pattern(Child(node, Kind.AssemblyName)!), span);
-                case "attribute":
-                    return new AttributeConditionSyntax(TypeRef(Child(node, Kind.TypeRef)!), span);
-                case "modifier":
-                    return new ModifierConditionSyntax(FirstToken(Child(node, Kind.Modifier)!), span);
-                case "file":
-                    return new FileConditionSyntax(RequiredToken(node, "String"), span);
-                case "either":
-                case "neither":
-                    var operands = Operands(Child(node, Kind.Block)!);
-                    return token.Text == "either"
-                        ? new EitherConditionSyntax(operands, span)
-                        : new NeitherConditionSyntax(operands, span);
-                case "custom":
-                    return new CustomConditionSyntax(RequiredToken(node, "Identifier"), span);
-                default:
-                    // Identifier: a selector, or a C# type keyword; the Binder tells them apart.
-                    return new SelectorReferenceSyntax(token, span);
-            }
-        }
-
-        /// <summary>The lines of an `either` or `neither` block: one operand each.</summary>
-        private ImmutableArray<ConditionSyntax> Operands(Node block)
-        {
-            var operands = ImmutableArray.CreateBuilder<ConditionSyntax>();
-            foreach (var line in block.Children.OfType<Node>())
-            {
-                if (line.Kind == Kind.Line && Child(line, Kind.Error) == null)
-                {
-                    var segments = new List<object>();
-                    Segments(line, segments);
-                    operands.Add(Build(segments, 0));
-                }
-                else
-                {
-                    operands.Add(new ErrorConditionSyntax(line.Span));
-                }
-            }
-
-            return operands.ToImmutable();
-        }
-
-        // NameTest ::= 'prefix' StringSet | 'suffix' StringSet | 'case' Case | 'word' StringSet
-        private static NameTestSyntax NameTest(Node node)
-        {
-            var keyword = FirstToken(node);
-            var values = keyword.Text == "case"
-                ? ImmutableArray.Create(FirstToken(Child(node, Kind.Case)!))
-                : Child(node, Kind.StringSet)!.FindAll("String").Select(l => l.Token).ToImmutableArray();
-            return new NameTestSyntax(keyword, values, node.Span);
-        }
-
-        // Pattern ::= PatternPart ( '.' PatternPart )+, and AssemblyName ::= PatternPart ( '.' PatternPart )*
-        private static PatternSyntax Pattern(Node node) =>
-            new PatternSyntax(
-                node.Nodes(Kind.PatternPart)
-                    .Select(part => part.Children[0] is Leaf wildcard
-                        ? new PatternPartSyntax(null, wildcard.Token, part.Span)
-                        : new PatternPartSyntax(NamePart((Node)part.Children[0]), null, part.Span))
-                    .ToImmutableArray(),
-                node.Span);
-
-        // TypeRef ::= NamePart ( '.' NamePart )*
-        internal static TypeRefSyntax TypeRef(Node node) =>
-            new TypeRefSyntax(node.Nodes(Kind.NamePart).Select(NamePart).ToImmutableArray(), node.Span);
-
-        // NamePart ::= Identifier GenericSuffix?
-        // GenericSuffix ::= '<' ','* '>' | '<' TypeRef ( ',' TypeRef )* '>'
-        private static NamePartSyntax NamePart(Node node)
-        {
-            var name = RequiredToken(node, "Identifier");
-            if (Child(node, Kind.GenericSuffix) is not { } suffix)
-            {
-                return new NamePartSyntax(name, 0, ImmutableArray<TypeRefSyntax>.Empty, node.Span);
-            }
-
-            var arguments = suffix.Nodes(Kind.TypeRef).Select(TypeRef).ToImmutableArray();
-            var arity = arguments.Length > 0 ? 0 : 1 + suffix.FindAll("','").Count();
-            return new NamePartSyntax(name, arity, arguments, node.Span);
-        }
+        /// <summary>Conditions that are one line that didn't parse.</summary>
+        private static ImmutableArray<ConditionLineSyntax> ErrorLine(TextSpan span) =>
+            ImmutableArray.Create<ConditionLineSyntax>(new ErrorConditionSyntax(span));
 
         // ------------------------------------------------------------ fixes
 

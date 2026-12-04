@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using Rules.Compiler.Language;
 
@@ -30,7 +32,7 @@ namespace Rules.Compiler.Tests
             Assert.Equal(new[] { "severity", "message" }, rule.Settings.Select(s => s.Node.Words().Split(' ')[0]));
             var body = Assert.IsType<RuleBodySyntax>(rule.Content.Value);
             Assert.Equal("forbid", body.Effect!.Verb.Text);
-            Assert.IsType<EitherConditionSyntax>(body.Effect.Condition.Value);
+            Assert.StartsWith("either(", Show(body.Effect.Lines));
             Assert.Equal(2, body.Examples.Length);
         }
 
@@ -53,15 +55,15 @@ namespace Rules.Compiler.Tests
         [InlineData("forbid property returns bool", "all(property, returns(bool))")]
         [InlineData("forbid local function", "local function")]
         [InlineData("forbid attribute System.Obsolete in class", "all(attribute System.Obsolete, in(class))")]
-        [InlineData("forbid DataAccess\n        in Controller", "all(DataAccess, in(Controller))")]
-        [InlineData("forbid\n        System.Console\n        in method\n        public", "all(System.Console, in(all(method, public)))")]
+        [InlineData("forbid DataAccess\n        in Controller", "lines(DataAccess; in(Controller))")]
+        [InlineData("forbid\n        System.Console\n        in method\n        public", "lines(System.Console; in(method); public)")]
         [InlineData("restrict type Infra to (Contoso.Composition or Infra)", "all(type, Infra, to(either(Contoso.Composition, Infra)))")]
-        [InlineData("forbid X.Y\n        parameters contains (int, string)", "all(X.Y, parameters contains)")]
+        [InlineData("forbid X.Y\n        parameters contains (int, string)", "lines(X.Y; parameters contains)")]
         [InlineData("forbid prefix (\"I\" or \"T\") case pascal", "all(prefix, case)")]
         [InlineData("forbid assembly Contoso.*", "assembly Contoso.*")]
         public void Reads_conditions(string effect, string expected)
         {
-            Assert.Equal(expected, Show(ParseEffect(effect).Condition));
+            Assert.Equal(expected, Show(ParseEffect(effect).Lines));
         }
 
         [Fact]
@@ -78,8 +80,8 @@ namespace Rules.Compiler.Tests
                 "            **.Main";
 
             Assert.Equal(
-                "all(suffix, method, either(public, protected), neither(Contoso.Tests, **.Main))",
-                Show(ParseEffect(effect).Condition));
+                "lines(suffix; method; either(public, protected); neither(Contoso.Tests, **.Main))",
+                Show(ParseEffect(effect).Lines));
         }
 
         [Fact]
@@ -101,7 +103,7 @@ namespace Rules.Compiler.Tests
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
             var selector = Assert.Single(result.RuleSet!.Selectors);
             Assert.Equal("Handler", selector.Name.Text);
-            Assert.Equal("all(implements(MediatR.IRequestHandler<,>), not(abstract))", Show(selector.Condition));
+            Assert.Equal("lines(implements(MediatR.IRequestHandler<,>); not(abstract))", Show(selector.Lines));
             Assert.Equal(2, selector.Examples.Length);
         }
 
@@ -150,7 +152,7 @@ namespace Rules.Compiler.Tests
         {
             var effect = ParseEffect("forbid (System.Console\n            or System.IO.File)");
 
-            Assert.Equal("either(System.Console, System.IO.File)", Show(effect.Condition));
+            Assert.Equal("either(System.Console, System.IO.File)", Show(effect.Lines));
         }
 
         [Fact]
@@ -345,27 +347,82 @@ namespace Rules.Compiler.Tests
         /// <summary>A fix target, or Default without one.</summary>
         private static string Target(RulesGrammar.FixTargetSyntax? target) => target?.Kind?.ToString() ?? "Default";
 
-        /// <summary>A compact rendering of a condition tree, for assertions.</summary>
-        internal static string Show(ConditionSyntax condition) => condition switch
+        /// <summary>
+        /// A compact rendering of conditions, for assertions: one line as itself, several as
+        /// lines(a; b). A line that didn't parse is "error".
+        /// </summary>
+        internal static string Show(ImmutableArray<ConditionLineSyntax> lines) =>
+            lines.Length == 1 ? Show(lines[0]) : $"lines({string.Join("; ", lines.Select(Show))})";
+
+        private static string Show(ConditionLineSyntax line) => line switch
         {
-            AllConditionSyntax all => $"all({string.Join(", ", all.Operands.Select(Show))})",
-            EitherConditionSyntax either => $"either({string.Join(", ", either.Operands.Select(Show))})",
-            NeitherConditionSyntax neither => $"neither({string.Join(", ", neither.Operands.Select(Show))})",
-            NotConditionSyntax not => $"not({Show(not.Operand)})",
-            LocateConditionSyntax locate => $"{locate.Keyword.Text}({Show(locate.Operand)})",
-            SelectorReferenceSyntax selector => selector.Name.Text,
-            PatternConditionSyntax pattern => pattern.Pattern.ToString(),
-            IsConditionSyntax @is => $"is {@is.Symbol}",
-            KeywordConditionSyntax keyword => keyword.Keyword,
-            RelationConditionSyntax relation => $"{relation.Keyword.Text}({Show(relation.Operand)})",
-            ParametersConditionSyntax parameters => parameters.Contains ? "parameters contains" : "parameters",
-            AssemblyConditionSyntax assembly => $"assembly {assembly.Name}",
-            AttributeConditionSyntax attribute => $"attribute {attribute.Attribute}",
-            ModifierConditionSyntax modifier => $"modifier {modifier.Modifier.Text}",
-            NameTestSyntax test => test.Keyword.Text,
-            FileConditionSyntax => "file",
-            CustomConditionSyntax custom => $"custom {custom.Method.Text}",
+            RulesGrammar.LineSyntax read => Show(read.OrExpr, read.Locate),
             ErrorConditionSyntax => "error",
         };
+
+        /// <summary>A line, or what follows a locate keyword: juxtaposed conditions and the locate after them, joined by all.</summary>
+        private static string Show(RulesGrammar.OrExprSyntax? or, RulesGrammar.LocateSyntax? locate)
+        {
+            var parts = new List<string>();
+            if (or is { Terms.Count: 1 })
+            {
+                parts.AddRange(or.Terms[0].Factors.Select(Show));
+            }
+            else if (or != null)
+            {
+                parts.Add(Show(or));
+            }
+
+            if (locate != null)
+            {
+                parts.Add($"{((RulesGrammar.Leaf)locate.Node.Children[0]).Token.Text}({Show(locate.OrExpr, locate.Locate)})");
+            }
+
+            return parts.Count == 1 ? parts[0] : $"all({string.Join(", ", parts)})";
+        }
+
+        private static string Show(RulesGrammar.OrExprSyntax or) =>
+            or.Terms.Count == 1 ? Show(or.Terms[0]) : $"either({string.Join(", ", or.Terms.Select(Show))})";
+
+        private static string Show(RulesGrammar.TermSyntax term) =>
+            term.Factors.Count == 1 ? Show(term.Factors[0]) : $"all({string.Join(", ", term.Factors.Select(Show))})";
+
+        private static string Show(RulesGrammar.FactorSyntax factor) => factor.Choice switch
+        {
+            RulesGrammar.NotFactorSyntax not => $"not({Show(not.Factor!)})",
+            RulesGrammar.PrimarySyntax primary => Show(primary),
+            null => "error",
+        };
+
+        private static string Show(RulesGrammar.PrimarySyntax primary) => primary.Choice switch
+        {
+            RulesGrammar.ParenthesizedPrimarySyntax parenthesized => Show(parenthesized.Line!.OrExpr, parenthesized.Line.Locate),
+            RulesGrammar.IdentifierToken name => name.Text,
+            RulesGrammar.PatternSyntax pattern => pattern.ToString(),
+            RulesGrammar.SymbolKind or RulesGrammar.Modifier => primary.Node.Words(),
+            RulesGrammar.IsPrimarySyntax @is => $"is {@is.SymbolRef!.TypeRef}",
+            RulesGrammar.DerivesPrimarySyntax derives => $"derives({Show(derives.Factor!)})",
+            RulesGrammar.ImplementsPrimarySyntax implements => $"implements({Show(implements.Factor!)})",
+            RulesGrammar.ReturnsPrimarySyntax returns => $"returns({Show(returns.Factor!)})",
+            RulesGrammar.ParametersPrimarySyntax parameters => parameters.Contains ? "parameters contains" : "parameters",
+            RulesGrammar.NestedPrimarySyntax => "nested",
+            RulesGrammar.AnyPrimarySyntax => "any",
+            RulesGrammar.AssemblyPrimarySyntax assembly => $"assembly {string.Join(".", assembly.AssemblyName!.PatternParts)}",
+            RulesGrammar.AttributePrimarySyntax attribute => $"attribute {attribute.TypeRef}",
+            RulesGrammar.ModifierPrimarySyntax modifier => modifier.Node.Words(),
+            RulesGrammar.NameTestSyntax test => ((RulesGrammar.Leaf)test.Node.Children[0]).Token.Text,
+            RulesGrammar.FilePrimarySyntax => "file",
+            RulesGrammar.EitherPrimarySyntax either => $"either({Show(either.Block!)})",
+            RulesGrammar.NeitherPrimarySyntax neither => $"neither({Show(neither.Block!)})",
+            RulesGrammar.CustomPrimarySyntax custom => $"custom {custom.Identifier!.Text}",
+            null => "error",
+        };
+
+        /// <summary>The lines of an `either` or `neither` block; a line that didn't parse is "error".</summary>
+        private static string Show(RulesGrammar.BlockSyntax block) =>
+            string.Join(", ", block.Node.Children.OfType<RulesGrammar.Node>().Select(child =>
+                RulesGrammar.LineSyntax.From(child) is { } line && line.Node.First(RulesGrammar.Kind.Error) == null
+                    ? Show(line.OrExpr, line.Locate)
+                    : "error"));
     }
 }

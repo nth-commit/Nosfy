@@ -71,7 +71,8 @@ and the example runner.
   per broken line (RULES001). `SyntaxBuilder` turns its tree into the syntax
   records and makes the checks the grammar doesn't express: a rule ID's
   format, a rule without an effect, a rule with one case, `using` after an
-  item, and a lone wildcard.
+  item, and a lone wildcard. Settings, a fix's title and actions, and the
+  lines of conditions stay the typed views the generator writes.
 - `Binder` checks the semantics and lowers the syntax tree to `BoundModel`,
   which holds only what the emitter can generate. Anything the grammar
   allows but the compiler can't generate yet is reported as RULES002 at that

@@ -4,6 +4,7 @@ using Microsoft.CodeAnalysis.Text;
 
 // Syntax tree for .rules files. Node names follow the productions in
 // grammar/rules.ebnf, and every node records the span it was parsed from.
+// Settings, fixes and lines of conditions are the views RulesGrammar generates.
 //
 // A production with alternatives is a union of one record per alternative, so a
 // `switch` over it must handle every alternative (C# 15 union types).
@@ -46,8 +47,8 @@ namespace Rules.Compiler.Language
         };
     }
 
-    /// <param name="Condition">Every line of the selector's conditions, joined by AND.</param>
-    public sealed record SelectorSyntax(Token Name, ConditionSyntax Condition, ImmutableArray<ExampleSyntax> Examples, TextSpan Span);
+    /// <param name="Lines">The lines of the selector's conditions, joined by AND.</param>
+    public sealed record SelectorSyntax(Token Name, ImmutableArray<ConditionLineSyntax> Lines, ImmutableArray<ExampleSyntax> Examples, TextSpan Span);
 
     public sealed record PreludeSyntax(Token? AssemblyName, Token Code, TextSpan Span);
 
@@ -96,12 +97,11 @@ namespace Rules.Compiler.Language
     // ---------------------------------------------------------------- effects
 
     /// <param name="Verb">forbid, require or restrict.</param>
-    /// <param name="Condition">
-    /// The effect's lines joined by AND. An `in`, `at` or `to` holds the conditions after
-    /// it as its operand, so the conditions outside every LocateConditionSyntax describe
-    /// the occurrence.
+    /// <param name="Lines">
+    /// The lines of the effect's conditions, joined by AND. The conditions before the first
+    /// `in` or `to` describe the occurrence; see Static semantics in the grammar.
     /// </param>
-    public sealed record EffectSyntax(Token Verb, ConditionSyntax Condition, TextSpan Span);
+    public sealed record EffectSyntax(Token Verb, ImmutableArray<ConditionLineSyntax> Lines, TextSpan Span);
 
     // ---------------------------------------------------------------- fixes
 
@@ -154,142 +154,19 @@ namespace Rules.Compiler.Language
 
     // ---------------------------------------------------------------- conditions
 
-    // Line, OrExpr, Term, Factor and Primary, flattened into one union.
-    public union ConditionSyntax(
-        AllConditionSyntax,
-        EitherConditionSyntax,
-        NeitherConditionSyntax,
-        NotConditionSyntax,
-        LocateConditionSyntax,
-        SelectorReferenceSyntax,
-        PatternConditionSyntax,
-        IsConditionSyntax,
-        KeywordConditionSyntax,
-        RelationConditionSyntax,
-        ParametersConditionSyntax,
-        AssemblyConditionSyntax,
-        AttributeConditionSyntax,
-        ModifierConditionSyntax,
-        NameTestSyntax,
-        FileConditionSyntax,
-        CustomConditionSyntax,
-        ErrorConditionSyntax)
+    /// <summary>A line of conditions: Line, or a line that didn't parse.</summary>
+    public union ConditionLineSyntax(RulesGrammar.LineSyntax, ErrorConditionSyntax)
     {
         public TextSpan Span => this switch
         {
-            AllConditionSyntax c => c.Span,
-            EitherConditionSyntax c => c.Span,
-            NeitherConditionSyntax c => c.Span,
-            NotConditionSyntax c => c.Span,
-            LocateConditionSyntax c => c.Span,
-            SelectorReferenceSyntax c => c.Span,
-            PatternConditionSyntax c => c.Span,
-            IsConditionSyntax c => c.Span,
-            KeywordConditionSyntax c => c.Span,
-            RelationConditionSyntax c => c.Span,
-            ParametersConditionSyntax c => c.Span,
-            AssemblyConditionSyntax c => c.Span,
-            AttributeConditionSyntax c => c.Span,
-            ModifierConditionSyntax c => c.Span,
-            NameTestSyntax c => c.Span,
-            FileConditionSyntax c => c.Span,
-            CustomConditionSyntax c => c.Span,
-            ErrorConditionSyntax c => c.Span,
+            RulesGrammar.LineSyntax line => line.Node.Span,
+            ErrorConditionSyntax error => error.Span,
         };
     }
-
-    /// <summary>Every operand holds: conditions side by side, or on consecutive lines.</summary>
-    public sealed record AllConditionSyntax(ImmutableArray<ConditionSyntax> Operands, TextSpan Span);
-
-    /// <summary>At least one operand holds: `or`, or an `either` list.</summary>
-    public sealed record EitherConditionSyntax(ImmutableArray<ConditionSyntax> Operands, TextSpan Span);
-
-    /// <summary>No operand holds: a `neither` list.</summary>
-    public sealed record NeitherConditionSyntax(ImmutableArray<ConditionSyntax> Operands, TextSpan Span);
-
-    public sealed record NotConditionSyntax(ConditionSyntax Operand, TextSpan Span);
-
-    /// <param name="Keyword">in, at or to.</param>
-    /// <param name="Operand">Everything after the keyword in its line and body.</param>
-    public sealed record LocateConditionSyntax(Token Keyword, ConditionSyntax Operand, TextSpan Span);
-
-    public sealed record SelectorReferenceSyntax(Token Name, TextSpan Span);
-
-    /// <summary>A dotted name, maybe with wildcards.</summary>
-    public sealed record PatternConditionSyntax(PatternSyntax Pattern, TextSpan Span);
-
-    /// <summary>`is SymbolRef`, or a C# type keyword such as `bool`.</summary>
-    public sealed record IsConditionSyntax(TypeRefSyntax Symbol, TextSpan Span);
-
-    /// <summary>
-    /// A symbol kind, a bare modifier, `nested` or `any`. "local function" is one
-    /// keyword here.
-    /// </summary>
-    public sealed record KeywordConditionSyntax(string Keyword, TextSpan Span);
-
-    /// <param name="Keyword">derives, implements or returns.</param>
-    public sealed record RelationConditionSyntax(Token Keyword, ConditionSyntax Operand, TextSpan Span);
-
-    /// <param name="Contains">`parameters contains (…)`; otherwise the list is exact.</param>
-    public sealed record ParametersConditionSyntax(bool Contains, ImmutableArray<TypeRefSyntax> Types, TextSpan Span);
-
-    public sealed record AssemblyConditionSyntax(PatternSyntax Name, TextSpan Span);
-
-    public sealed record AttributeConditionSyntax(TypeRefSyntax Attribute, TextSpan Span);
-
-    /// <summary>`modifier M`: the keyword as written in the declaration.</summary>
-    public sealed record ModifierConditionSyntax(Token Modifier, TextSpan Span);
-
-    /// <param name="Keyword">prefix, suffix, case or word.</param>
-    /// <param name="Values">Strings for prefix, suffix and word; the case keyword for case.</param>
-    public sealed record NameTestSyntax(Token Keyword, ImmutableArray<Token> Values, TextSpan Span);
-
-    public sealed record FileConditionSyntax(Token Glob, TextSpan Span);
-
-    public sealed record CustomConditionSyntax(Token Method, TextSpan Span);
 
     /// <summary>
     /// A line of conditions that didn't parse; its error is already reported. A
     /// condition holding one can't be bound, and says nothing more about it.
     /// </summary>
     public sealed record ErrorConditionSyntax(TextSpan Span);
-
-    // ---------------------------------------------------------------- type references
-
-    /// <summary>Pattern or AssemblyName: dotted parts, each a name or a wildcard.</summary>
-    public sealed record PatternSyntax(ImmutableArray<PatternPartSyntax> Parts, TextSpan Span)
-    {
-        public bool HasWildcards => Parts.Any(p => p.Wildcard != null);
-
-        /// <summary>The pattern as a symbol reference; null when it has wildcards.</summary>
-        public TypeRefSyntax? AsTypeRef() =>
-            HasWildcards ? null : new TypeRefSyntax(Parts.Select(p => p.Name!).ToImmutableArray(), Span);
-
-        public override string ToString() => string.Join(".", Parts.Select(p => p.ToString()));
-    }
-
-    /// <summary>Exactly one of Name and Wildcard (`*` or `**`) is set.</summary>
-    public sealed record PatternPartSyntax(NamePartSyntax? Name, Token? Wildcard, TextSpan Span)
-    {
-        public override string ToString() => Wildcard?.Text ?? Name!.ToString();
-    }
-
-    public sealed record TypeRefSyntax(ImmutableArray<NamePartSyntax> Parts, TextSpan Span)
-    {
-        public override string ToString() => string.Join(".", Parts.Select(p => p.ToString()));
-    }
-
-    /// <param name="OpenArity">Arity of an open generic suffix (`&lt;,&gt;` is 2); 0 otherwise.</param>
-    /// <param name="Arguments">Type arguments of a closed generic suffix.</param>
-    public sealed record NamePartSyntax(
-        Token Name,
-        int OpenArity,
-        ImmutableArray<TypeRefSyntax> Arguments,
-        TextSpan Span)
-    {
-        public override string ToString() =>
-            OpenArity > 0 ? $"{Name.Text}<{new string(',', OpenArity - 1)}>"
-            : Arguments.Length > 0 ? $"{Name.Text}<{string.Join(", ", Arguments)}>"
-            : Name.Text;
-    }
 }

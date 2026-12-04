@@ -25,7 +25,7 @@ namespace Rules.Compiler.Tests
 
             Assert.Equal(new[] { "RULES001 2:27 ',' Expected the end of the line, found ','" }, Describe(text, result));
             var first = Body(result.RuleSet.Rules[0]);
-            Assert.Equal("error", ParserTests.Show(first.Effect!.Condition));
+            Assert.Equal("error", ParserTests.Show(first.Effect!.Lines));
             Assert.Single(first.Examples);
             Assert.Equal("BAD2", result.RuleSet.Rules[1].Id.Text);
         }
@@ -42,7 +42,7 @@ namespace Rules.Compiler.Tests
             var result = Parser.Parse(text);
 
             Assert.Equal(new[] { "RULES001 3:12 ',' Expected a condition, found ','" }, Describe(text, result));
-            Assert.Equal("all(System.Console, error, not(abstract))", ParserTests.Show(Body(result.RuleSet.Rules[0]).Effect!.Condition));
+            Assert.Equal("lines(System.Console; error; not(abstract))", ParserTests.Show(Body(result.RuleSet.Rules[0]).Effect!.Lines));
         }
 
         [Fact]
@@ -58,7 +58,7 @@ namespace Rules.Compiler.Tests
             var result = Parser.Parse(text);
 
             Assert.Single(result.Diagnostics);
-            Assert.Equal("either(is DbContext, error, is System.Data.IDbConnection)", ParserTests.Show(result.RuleSet.Selectors[0].Condition));
+            Assert.Equal("either(is DbContext, error, is System.Data.IDbConnection)", ParserTests.Show(result.RuleSet.Selectors[0].Lines));
         }
 
         [Theory]

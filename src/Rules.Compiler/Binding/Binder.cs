@@ -49,11 +49,11 @@ namespace Rules.Compiler.Binding
         private readonly HashSet<string> _selectors = new HashSet<string>();
 
         /// <summary>Each bound selector, by name, with the selectors its condition refers to.</summary>
-        private readonly Dictionary<string, (BoundPredicate? Condition, List<SelectorReferenceSyntax> References)> _boundSelectors =
-            new Dictionary<string, (BoundPredicate?, List<SelectorReferenceSyntax>)>();
+        private readonly Dictionary<string, (BoundPredicate? Condition, List<RulesGrammar.IdentifierToken> References)> _boundSelectors =
+            new Dictionary<string, (BoundPredicate?, List<RulesGrammar.IdentifierToken>)>();
 
         /// <summary>While a selector binds: the selectors it refers to.</summary>
-        private List<SelectorReferenceSyntax>? _references;
+        private List<RulesGrammar.IdentifierToken>? _references;
 
         /// <summary>`using Alias = Name`: alias to the namespace or type it names.</summary>
         private readonly Dictionary<string, string> _aliases = new Dictionary<string, string>();
@@ -262,8 +262,8 @@ namespace Rules.Compiler.Binding
 
         private void BindSelector(SelectorSyntax selector)
         {
-            _references = new List<SelectorReferenceSyntax>();
-            var condition = BindCondition(selector.Condition, Context.Symbol);
+            _references = new List<RulesGrammar.IdentifierToken>();
+            var condition = BindConditions(Segments(selector.Lines), 0, Context.Symbol);
             if (selector.Name.Text.Length > 0 && !_boundSelectors.ContainsKey(selector.Name.Text))
             {
                 _boundSelectors.Add(selector.Name.Text, (condition, _references));
@@ -293,7 +293,7 @@ namespace Rules.Compiler.Binding
                 path.Add(name);
                 foreach (var reference in selector.References)
                 {
-                    var target = reference.Name.Text;
+                    var target = reference.Text;
                     var loop = path.IndexOf(target);
                     if (loop >= 0)
                     {
@@ -646,7 +646,7 @@ namespace Rules.Compiler.Binding
                     return TemplateToken(addAttribute.Template) is { } addTemplate ? BindAddAttribute(addTemplate, addAttribute.FixTarget?.Kind, action.Node.Span, effect) : null;
                 case RulesGrammar.RemoveAttributeFixActionSyntax removeAttribute:
                     return removeAttribute.TypeRef is { } typeRef
-                        && BindAttributeType(SyntaxBuilder.TypeRef(typeRef.Node)) is { } attribute
+                        && BindAttributeType(typeRef) is { } attribute
                         && BindPlace(removeAttribute.FixTarget?.Kind, effect, action.Node.Span, "remove attribute") is { } attributePlace
                         ? new BoundRemoveAttributeFix(attribute, attributePlace)
                         : null;
@@ -1278,39 +1278,46 @@ namespace Rules.Compiler.Binding
             var restrict = verb == "restrict";
             var require = verb == "require";
             var context = restrict ? Context.Restrict : Context.Effect;
-            var operands = effect.Condition is AllConditionSyntax all ? all.Operands : ImmutableArray.Create(effect.Condition);
-            var locate = operands[operands.Length - 1] is LocateConditionSyntax last ? last : null;
-            var occurrence = locate == null ? operands : operands.RemoveAt(operands.Length - 1);
+            var segments = Segments(effect.Lines);
+
+            // The conditions before the first `in` or `to` describe the occurrence; that keyword takes the rest.
+            var locateAt = segments.FindIndex(s => s is RulesGrammar.LocateSyntax);
+            var locate = locateAt >= 0 && segments[locateAt] is RulesGrammar.LocateSyntax firstLocate ? firstLocate : null;
+            var occurrence = locateAt >= 0 ? segments.GetRange(0, locateAt) : segments;
 
             // The first attribute, modifier, name test or file decides what the occurrence is.
             // Name tests side by side make up one name.
-            var attachedIndexes = Enumerable.Range(0, occurrence.Length)
-                .Where(i => occurrence[i] is AttributeConditionSyntax or ModifierConditionSyntax or NameTestSyntax or FileConditionSyntax)
+            var attachedIndexes = Enumerable.Range(0, occurrence.Count)
+                .Where(i => Attached(occurrence[i]) != null)
                 .ToList();
-            var first = attachedIndexes.Count > 0 ? (ConditionSyntax?)occurrence[attachedIndexes[0]] : null;
-            var attribute = first is AttributeConditionSyntax a ? a : null;
-            var modifier = first is ModifierConditionSyntax m ? m : null;
-            var file = first is FileConditionSyntax f ? f : null;
-            var nameIndexes = first is NameTestSyntax ? attachedIndexes.Where(i => occurrence[i] is NameTestSyntax).ToList() : new List<int>();
-            var nameTests = nameIndexes.Select(i => occurrence[i] is NameTestSyntax t ? t : null!).ToList();
-            var attached = attribute != null ? $"attribute {attribute.Attribute}"
-                : modifier != null ? $"modifier {modifier.Modifier.Text}"
+            var first = attachedIndexes.Count > 0 ? Attached(occurrence[attachedIndexes[0]]) : null;
+            var attribute = first as RulesGrammar.AttributePrimarySyntax;
+            var modifier = first as RulesGrammar.ModifierPrimarySyntax;
+            var file = first as RulesGrammar.FilePrimarySyntax;
+            var nameIndexes = first is RulesGrammar.NameTestSyntax ? attachedIndexes.Where(i => Attached(occurrence[i]) is RulesGrammar.NameTestSyntax).ToList() : new List<int>();
+            var nameTests = nameIndexes.Select(i => (RulesGrammar.NameTestSyntax)Attached(occurrence[i])!).ToList();
+            var keyword = modifier == null ? null : ModifierText(modifier.Node);
+            var attached = attribute != null ? $"attribute {attribute.TypeRef}"
+                : modifier != null ? $"modifier {keyword}"
                 : nameTests.Count > 0 ? string.Join(" ", nameTests.Select(Describe))
-                : file != null ? $"file \"{file.Glob.Text}\""
+                : file != null ? $"file \"{file.String?.Text}\""
                 : null;
-            var attachedSpan = attribute?.Span ?? modifier?.Span ?? file?.Span ?? (nameTests.Count > 0 ? TextSpan.FromBounds(nameTests[0].Span.Start, nameTests[nameTests.Count - 1].Span.End) : default);
+            TextSpan attachedSpan = attribute != null ? attribute.Node.Span
+                : modifier != null ? modifier.Node.Span
+                : file != null ? file.Node.Span
+                : nameTests.Count > 0 ? TextSpan.FromBounds(nameTests[0].Node.Span.Start, nameTests[nameTests.Count - 1].Node.Span.End)
+                : default;
             foreach (var extra in attachedIndexes.Skip(1).Except(nameIndexes))
             {
-                Error(occurrence[extra].Span, $"An occurrence is one attribute, modifier, name or file, and this effect's is '{attached}'");
+                Error(SpanOf(occurrence[extra]), $"An occurrence is one attribute, modifier, name or file, and this effect's is '{attached}'");
             }
 
             var occurrenceIndexes = attribute != null || modifier != null || file != null ? new List<int> { attachedIndexes[0] } : nameIndexes;
-            var conditions = occurrence.Where((_, i) => !occurrenceIndexes.Contains(i)).ToImmutableArray();
+            var conditions = occurrence.Where((_, i) => !occurrenceIndexes.Contains(i)).ToList();
             _attachedOccurrence = attribute != null ? "an attribute" : modifier != null ? "a modifier" : nameTests.Count > 0 ? "a name" : file != null ? "a file" : null;
             var bound = BindOperands(conditions, context);
             _attachedOccurrence = null;
-            var attributeType = attribute == null ? null : BindAttributeType(attribute.Attribute);
-            var keyword = modifier?.Modifier.Text;
+            var attributeType = attribute?.TypeRef is { } attributeName ? BindAttributeType(attributeName) : null;
             var shape = nameTests.Count > 0 ? BindNameShape(nameTests) : null;
             var glob = file != null ? BindFileGlob(file) : null;
             var ok = bound != null && (attribute == null || attributeType != null) && (nameTests.Count == 0 || shape != null) && (file == null || glob != null);
@@ -1323,17 +1330,17 @@ namespace Rules.Compiler.Binding
 
             if (require && glob != null && glob.IndexOfAny(new[] { '*', '?' }) >= 0)
             {
-                Error(file!.Glob.Span, "A 'require file' with a wildcard can't say which file name would satisfy it; give the whole name, as in 'file \"{name}.cs\"'");
+                Error(file!.String!.Span, "A 'require file' with a wildcard can't say which file name would satisfy it; give the whole name, as in 'file \"{name}.cs\"'");
                 ok = false;
             }
 
-            if (require && nameTests.FirstOrDefault(t => t.Keyword.Text == "word") is { } word)
+            if (require && nameTests.FirstOrDefault(t => NameKeyword(t).Text == "word") is { } word)
             {
-                Error(word.Keyword.Span, "A 'require' with 'word' can't say which name would satisfy it; require a 'prefix' or 'suffix', or use 'word' in a 'forbid'");
+                Error(NameKeyword(word).Span, "A 'require' with 'word' can't say which name would satisfy it; require a 'prefix' or 'suffix', or use 'word' in a 'forbid'");
                 ok = false;
             }
 
-            if (require && attached != null && conditions.IsEmpty && locate == null)
+            if (require && attached != null && conditions.Count == 0 && locate == null)
             {
                 Error(effect.Verb.Span, $"A 'require' needs a condition that says which declarations must have '{attached}', such as a kind, a selector or 'in', as in 'class' on the line after 'require modifier sealed'");
                 ok = false;
@@ -1354,19 +1361,19 @@ namespace Rules.Compiler.Binding
                     Error(effect.Verb.Span, "A 'restrict' needs 'to' and where the occurrence is allowed, as in 'restrict Infrastructure to Contoso.**.Composition'");
                     ok = false;
                 }
-                else if (locate.Keyword.Text != "to")
+                else if (Keyword(locate.Node) is { Text: not "to" } locateKeyword)
                 {
-                    Error(locate.Keyword.Span, $"A 'restrict' says where the occurrence is allowed with 'to'; '{locate.Keyword.Text}' can't come before it");
+                    Error(locateKeyword.Span, $"A 'restrict' says where the occurrence is allowed with 'to'; '{locateKeyword.Text}' can't come before it");
                     ok = false;
                 }
                 else
                 {
                     // Like `in`'s operand, `to`'s tests declarations, each on its own.
-                    allowed = BindCondition(locate.Operand, Context.Symbol);
+                    allowed = BindConditions(segments, locateAt + 1, Context.Symbol);
                     ok &= allowed != null;
                 }
 
-                if (conditions.IsEmpty && attached == null)
+                if (conditions.Count == 0 && attached == null)
                 {
                     Error(effect.Verb.Span, "A 'restrict' needs an occurrence before 'to', such as a name or a selector");
                     ok = false;
@@ -1374,7 +1381,7 @@ namespace Rules.Compiler.Binding
             }
             else if (locate != null)
             {
-                where = BindLocate(locate, context);
+                where = BindLocate(locate, segments, locateAt + 1, context);
                 ok &= where != null;
             }
 
@@ -1529,60 +1536,253 @@ namespace Rules.Compiler.Binding
             Symbol,
         }
 
-        /// <summary>Lowers the conditions the engine can test.</summary>
-        private BoundPredicate? BindCondition(ConditionSyntax condition, Context context) => condition switch
+        // ------------------------------------------------------------ conditions
+
+        /// <summary>
+        /// One of a body's conditions in order: a factor, an `or` of terms, an `in` or `to`
+        /// keyword, or a line that didn't parse. Juxtaposed factors join the lines' AND, so
+        /// `type X` then `to Y` is all(type, X, to(Y)).
+        /// </summary>
+        private union Segment(RulesGrammar.FactorSyntax, RulesGrammar.OrExprSyntax, RulesGrammar.LocateSyntax, ErrorConditionSyntax);
+
+        private static List<Segment> Segments(IEnumerable<ConditionLineSyntax> lines)
         {
-            AllConditionSyntax all => BindOperands(all.Operands, context) is { } operands ? new BoundAndPredicate(operands) : null,
-            EitherConditionSyntax either => BindOperands(either.Operands, context) is { } operands ? new BoundOrPredicate(operands) : null,
-            NeitherConditionSyntax neither => BindOperands(neither.Operands, context) is { } operands
-                ? new BoundNotPredicate(new BoundOrPredicate(operands))
-                : null,
-            NotConditionSyntax not => BindCondition(not.Operand, context) is { } operand ? new BoundNotPredicate(operand) : null,
-            LocateConditionSyntax locate => BindLocate(locate, context),
-            SelectorReferenceSyntax selector => BindSelectorReference(selector),
-            PatternConditionSyntax { Pattern.HasWildcards: true } pattern => BindGlob(pattern.Pattern),
-            PatternConditionSyntax pattern => BindSymbol(pattern.Pattern.AsTypeRef()!),
-            IsConditionSyntax @is => BindIs(@is),
-            KeywordConditionSyntax keyword => new BoundKeywordPredicate(keyword.Keyword),
-            RelationConditionSyntax relation => BindRelation(relation),
-            ParametersConditionSyntax parameters => BindParameters(parameters),
-            AssemblyConditionSyntax assembly => Unsupported<BoundPredicate>(assembly.Span, "'assembly'"),
-            AttributeConditionSyntax attribute => BindAttributeType(attribute.Attribute) is { } type ? new BoundAttributePredicate(type) : (BoundPredicate?)null,
-            ModifierConditionSyntax modifier => new BoundModifierPredicate(modifier.Modifier.Text),
-            NameTestSyntax test => BindNameShape(new[] { test }) is { } shape ? new BoundNamePredicate(shape) : null,
-            FileConditionSyntax file => BindFileGlob(file) is { } glob ? new BoundFilePredicate(glob) : null,
-            CustomConditionSyntax custom => BindCustom(custom, context),
+            var segments = new List<Segment>();
+            foreach (var line in lines)
+            {
+                switch (line)
+                {
+                    case RulesGrammar.LineSyntax read:
+                        AddLine(read, segments);
+                        break;
+                    case ErrorConditionSyntax error:
+                        segments.Add(error);
+                        break;
+                }
+            }
+
+            return segments;
+        }
+
+        private static List<Segment> Segments(RulesGrammar.LineSyntax line)
+        {
+            var segments = new List<Segment>();
+            AddLine(line, segments);
+            return segments;
+        }
+
+        // Line ::= OrExpr Locate? | Locate, and Locate ::= 'in' OrExpr Locate? | 'to' OrExpr Locate?
+        private static void AddLine(RulesGrammar.LineSyntax line, List<Segment> segments)
+        {
+            AddOr(line.OrExpr, segments);
+            for (var locate = line.Locate; locate != null; locate = locate.Locate)
+            {
+                segments.Add(locate);
+                AddOr(locate.OrExpr, segments);
+            }
+        }
+
+        // OrExpr ::= Term ( 'or' Term )*, and Term ::= Factor+
+        private static void AddOr(RulesGrammar.OrExprSyntax? or, List<Segment> segments)
+        {
+            if (or == null)
+            {
+                return;
+            }
+
+            if (or.Terms.Count != 1)
+            {
+                segments.Add(or);
+                return;
+            }
+
+            foreach (var factor in Factors(or.Terms[0]))
+            {
+                segments.Add(factor);
+            }
+        }
+
+        /// <summary>
+        /// A term's factors, without the dropped word `at`: the grammar reads it as a name, and
+        /// SyntaxBuilder reports it. A term that is only `at` keeps it, as a name.
+        /// </summary>
+        private static IReadOnlyList<RulesGrammar.FactorSyntax> Factors(RulesGrammar.TermSyntax term)
+        {
+            var factors = term.Factors;
+            return factors.Count > 1 ? factors.Where(f => SyntaxBuilder.DroppedAt(f.Node) == null).ToList() : factors;
+        }
+
+        /// <summary>Where a segment is, for errors.</summary>
+        private static TextSpan SpanOf(Segment segment) => segment switch
+        {
+            RulesGrammar.FactorSyntax factor => factor.Node.Span,
+            RulesGrammar.OrExprSyntax or => or.Node.Span,
+            RulesGrammar.LocateSyntax locate => locate.Node.Span,
+            ErrorConditionSyntax error => error.Span,
+        };
+
+        /// <summary>
+        /// What a condition of the occurrence attaches it to: `attribute T`, `modifier M`, a name
+        /// test or `file "G"`, not inside `not` or parentheses. Null for any other condition.
+        /// </summary>
+        private static object? Attached(Segment segment) =>
+            segment is RulesGrammar.FactorSyntax factor && factor.Choice?.Value is RulesGrammar.PrimarySyntax primary
+                ? primary.Choice?.Value switch
+                {
+                    RulesGrammar.AttributePrimarySyntax attribute => attribute,
+                    RulesGrammar.ModifierPrimarySyntax modifier => modifier,
+                    RulesGrammar.NameTestSyntax test => test,
+                    RulesGrammar.FilePrimarySyntax file => file,
+                    _ => null,
+                }
+                : null;
+
+        /// <summary>
+        /// Lowers the conditions from <paramref name="from"/> on, joined by AND. An `in` or `to`
+        /// takes every condition after it as its operand.
+        /// </summary>
+        private BoundPredicate? BindConditions(List<Segment> segments, int from, Context context)
+        {
+            var at = segments.FindIndex(from, s => s is RulesGrammar.LocateSyntax);
+            var operands = segments.GetRange(from, (at >= 0 ? at : segments.Count) - from);
+            var bound = BindOperands(operands, context);
+            var located = at >= 0 && segments[at] is RulesGrammar.LocateSyntax locate ? BindLocate(locate, segments, at + 1, context) : null;
+            if (bound is not { } all || (at >= 0 && located == null))
+            {
+                return null;
+            }
+
+            var predicates = at >= 0 ? all.Add(located!.Value) : all;
+            return predicates.Length == 1 ? predicates[0] : new BoundAndPredicate(predicates);
+        }
+
+        private BoundPredicate? BindSegment(Segment segment, Context context) => segment switch
+        {
+            RulesGrammar.FactorSyntax factor => BindFactor(factor, context),
+            RulesGrammar.OrExprSyntax or => BindOr(or, context),
+
+            // A locate keyword is bound with the conditions after it, in BindConditions.
+            RulesGrammar.LocateSyntax => null,
 
             // The parser reported why the line is broken; nothing more to say about it.
             ErrorConditionSyntax => null,
         };
 
+        // OrExpr ::= Term ( 'or' Term )*
+        private BoundPredicate? BindOr(RulesGrammar.OrExprSyntax or, Context context)
+        {
+            if (or.Terms.Count == 1)
+            {
+                return BindTerm(or.Terms[0], context);
+            }
+
+            return BindJoined(or.Terms, t => Factors(t) is { Count: 1 } one ? NameTestOf(one[0]) : null, t => BindTerm(t, context)) is { } operands
+                ? (BoundPredicate?)new BoundOrPredicate(operands)
+                : null;
+        }
+
+        // Term ::= Factor+
+        private BoundPredicate? BindTerm(RulesGrammar.TermSyntax term, Context context)
+        {
+            var factors = Factors(term);
+            if (factors.Count == 1)
+            {
+                return BindFactor(factors[0], context);
+            }
+
+            return BindJoined(factors, f => NameTestOf(f), f => BindFactor(f, context)) is { } operands ? (BoundPredicate?)new BoundAndPredicate(operands) : null;
+        }
+
+        // Factor ::= 'not' Factor | Primary
+        private BoundPredicate? BindFactor(RulesGrammar.FactorSyntax factor, Context context) => factor.Choice switch
+        {
+            RulesGrammar.NotFactorSyntax not => not.Factor is { } operand && BindFactor(operand, context) is { } bound ? new BoundNotPredicate(bound) : null,
+            RulesGrammar.PrimarySyntax primary => BindPrimary(primary, context),
+            null => null,
+        };
+
+        /// <summary>Lowers the conditions the engine can test.</summary>
+        private BoundPredicate? BindPrimary(RulesGrammar.PrimarySyntax primary, Context context)
+        {
+            TextSpan span = primary.Node.Span;
+            return primary.Choice switch
+            {
+                RulesGrammar.ParenthesizedPrimarySyntax parenthesized => parenthesized.Line is { } line ? BindConditions(Segments(line), 0, context) : null,
+                RulesGrammar.IdentifierToken name => BindSelectorReference(name),
+                RulesGrammar.PatternSyntax { HasWildcards: true } pattern => BindGlob(pattern),
+                RulesGrammar.PatternSyntax pattern => BindSymbol(pattern.PatternParts.Select(p => p.Choice?.Value).OfType<RulesGrammar.NamePartSyntax>().ToList(), pattern.Node.Span),
+
+                // A symbol kind or a bare modifier; "local function" is one keyword here.
+                RulesGrammar.SymbolKind => new BoundKeywordPredicate(primary.Node.Words()),
+                RulesGrammar.Modifier => new BoundKeywordPredicate(primary.Node.Words()),
+                RulesGrammar.NestedPrimarySyntax => new BoundKeywordPredicate("nested"),
+                RulesGrammar.AnyPrimarySyntax => new BoundKeywordPredicate("any"),
+                RulesGrammar.IsPrimarySyntax @is => @is.SymbolRef?.TypeRef is { } symbol ? BindIs(symbol) : null,
+                RulesGrammar.DerivesPrimarySyntax derives => BindRelation(BoundRelation.Derives, derives.Factor),
+                RulesGrammar.ImplementsPrimarySyntax implements => BindRelation(BoundRelation.Implements, implements.Factor),
+                RulesGrammar.ReturnsPrimarySyntax returns => BindRelation(BoundRelation.Returns, returns.Factor),
+                RulesGrammar.ParametersPrimarySyntax parameters => BindParameters(parameters),
+                RulesGrammar.AssemblyPrimarySyntax => Unsupported<BoundPredicate>(span, "'assembly'"),
+                RulesGrammar.AttributePrimarySyntax attribute => attribute.TypeRef is { } type && BindAttributeType(type) is { } bound ? new BoundAttributePredicate(bound) : (BoundPredicate?)null,
+                RulesGrammar.ModifierPrimarySyntax modifier => ModifierText(modifier.Node) is { } keyword ? new BoundModifierPredicate(keyword) : null,
+                RulesGrammar.NameTestSyntax test => BindNameShape(new[] { test }) is { } shape ? new BoundNamePredicate(shape) : null,
+                RulesGrammar.FilePrimarySyntax file => BindFileGlob(file) is { } glob ? new BoundFilePredicate(glob) : null,
+                RulesGrammar.EitherPrimarySyntax either => either.Block is { } block && BindBlock(block, context) is { } operands ? new BoundOrPredicate(operands) : null,
+                RulesGrammar.NeitherPrimarySyntax neither => neither.Block is { } block && BindBlock(block, context) is { } operands
+                    ? new BoundNotPredicate(new BoundOrPredicate(operands))
+                    : null,
+                RulesGrammar.CustomPrimarySyntax custom => custom.Identifier is { } method ? BindCustom(method, context) : null,
+                null => null,
+            };
+        }
+
+        /// <summary>The lines of an `either` or `neither` block: one operand each.</summary>
+        private ImmutableArray<BoundPredicate>? BindBlock(RulesGrammar.BlockSyntax block, Context context)
+        {
+            // A line the parser couldn't read, or read out of place, is reported already.
+            var lines = block.Node.Children.OfType<RulesGrammar.Node>()
+                .Select(child => RulesGrammar.LineSyntax.From(child) is { } line && line.Node.First(RulesGrammar.Kind.Error) == null ? Segments(line) : null)
+                .ToList();
+            return BindJoined(
+                lines,
+                segments => segments is { Count: 1 } one ? NameTestOf(one[0]) : null,
+                segments => segments == null ? null : BindConditions(segments, 0, context));
+        }
+
+        /// <summary>The keyword a node starts with.</summary>
+        private static Token Keyword(RulesGrammar.Node node) => ((RulesGrammar.Leaf)node.Children[0]).Token;
+
+        /// <summary>The modifier keyword in a node that holds a Modifier, as written; null when the parser found none.</summary>
+        private static string? ModifierText(RulesGrammar.Node node) =>
+            node.First(RulesGrammar.Kind.Modifier) is { } modifier ? modifier.Words() : null;
+
         /// <summary>
         /// `in` tests the declarations around a symbol or reference. A `restrict`'s top-level `to`
         /// is bound with its effect, so any `to` here is misplaced.
         /// </summary>
-        private BoundPredicate? BindLocate(LocateConditionSyntax locate, Context context)
+        /// <param name="from">Where the locate's operand starts: every condition after the keyword.</param>
+        private BoundPredicate? BindLocate(RulesGrammar.LocateSyntax locate, List<Segment> segments, int from, Context context)
         {
-            var keyword = locate.Keyword.Text;
-            if (keyword == "in")
+            var keyword = Keyword(locate.Node);
+            if (keyword.Text == "in")
             {
                 // The operand tests declarations, each on its own.
-                return BindCondition(locate.Operand, Context.Symbol) is { } operand ? (BoundPredicate?)new BoundInPredicate(operand) : null;
+                return BindConditions(segments, from, Context.Symbol) is { } operand ? (BoundPredicate?)new BoundInPredicate(operand) : null;
             }
 
             if (context == Context.Symbol)
             {
-                Error(locate.Keyword.Span, $"'{keyword}' can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements' and 'returns', test a symbol on its own; use 'in' for the declarations around it");
+                Error(keyword.Span, $"'{keyword.Text}' can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements' and 'returns', test a symbol on its own; use 'in' for the declarations around it");
             }
             else
             {
-                Error(locate.Keyword.Span, context == Context.Restrict
+                Error(keyword.Span, context == Context.Restrict
                     ? "'to' goes at the top level of a 'restrict', after the occurrence, as in 'restrict Infrastructure to Contoso.**.Composition'"
                     : "'to' belongs to 'restrict'; use 'in' to say where an occurrence is");
             }
 
             // Bind the operand only to report what is wrong inside it.
-            BindCondition(locate.Operand, Context.Symbol);
+            BindConditions(segments, from, Context.Symbol);
             return null;
         }
 
@@ -1591,31 +1791,31 @@ namespace Rules.Compiler.Binding
         /// signature. A method that takes a Reference tests a reference, so it can only be one of a
         /// reference occurrence's conditions.
         /// </summary>
-        private BoundPredicate? BindCustom(CustomConditionSyntax custom, Context context)
+        private BoundPredicate? BindCustom(RulesGrammar.IdentifierToken method, Context context)
         {
-            var name = custom.Method.Text;
+            var name = method.Text;
             if (_customs == null)
             {
-                return new BoundCustomPredicate(name, CustomForm.Symbol, custom.Method.Span);
+                return new BoundCustomPredicate(name, CustomForm.Symbol, method.Span);
             }
 
             var overloads = _customs.Find(_analyzerType, name);
             if (overloads.IsEmpty)
             {
-                Error(custom.Method.Span, $"'custom {name}' calls a static method {name} on the partial class {_analyzerType}, and it has none; add one such as 'static bool {name}(ISymbol symbol)'");
+                Error(method.Span, $"'custom {name}' calls a static method {name} on the partial class {_analyzerType}, and it has none; add one such as 'static bool {name}(ISymbol symbol)'");
                 return null;
             }
 
             var usable = overloads.Where(o => o.Form is { } f && f != CustomForm.Fix).ToList();
             if (usable.Count == 0)
             {
-                Error(custom.Method.Span, $"'custom {name}' can't call {overloads[0].Signature}; it calls 'static bool {name}(ISymbol symbol)' or 'static bool {name}(Reference reference)', or a 'static Func<ISymbol, bool> {name}(Compilation compilation)' or 'static Func<Reference, bool> {name}(Compilation compilation)' that returns the test");
+                Error(method.Span, $"'custom {name}' can't call {overloads[0].Signature}; it calls 'static bool {name}(ISymbol symbol)' or 'static bool {name}(Reference reference)', or a 'static Func<ISymbol, bool> {name}(Compilation compilation)' or 'static Func<Reference, bool> {name}(Compilation compilation)' that returns the test");
                 return null;
             }
 
             if (usable.Count > 1)
             {
-                Error(custom.Method.Span, $"'custom {name}' could call more than one overload of {name} ({string.Join(", ", usable.Select(u => u.Signature))}); keep one");
+                Error(method.Span, $"'custom {name}' could call more than one overload of {name} ({string.Join(", ", usable.Select(u => u.Signature))}); keep one");
                 return null;
             }
 
@@ -1624,48 +1824,40 @@ namespace Rules.Compiler.Binding
             {
                 if (context == Context.Symbol)
                 {
-                    Error(custom.Method.Span, $"'custom {name}' takes a Reference, but selectors, and the operands of 'in', 'to', 'derives', 'implements' and 'returns', test a symbol on its own; take an ISymbol instead");
+                    Error(method.Span, $"'custom {name}' takes a Reference, but selectors, and the operands of 'in', 'to', 'derives', 'implements' and 'returns', test a symbol on its own; take an ISymbol instead");
                     return null;
                 }
 
                 if (_attachedOccurrence is { } attached)
                 {
-                    Error(custom.Method.Span, $"'custom {name}' takes a Reference, but this effect's occurrence is {attached}, and its conditions test the declaration carrying it; take an ISymbol instead");
+                    Error(method.Span, $"'custom {name}' takes a Reference, but this effect's occurrence is {attached}, and its conditions test the declaration carrying it; take an ISymbol instead");
                     return null;
                 }
             }
 
-            return new BoundCustomPredicate(name, form, custom.Method.Span);
+            return new BoundCustomPredicate(name, form, method.Span);
         }
 
-        private BoundPredicate? BindRelation(RelationConditionSyntax relation)
-        {
-            var kind = relation.Keyword.Text switch
-            {
-                "derives" => BoundRelation.Derives,
-                "implements" => BoundRelation.Implements,
-                _ => BoundRelation.Returns,
-            };
-
-            return BindCondition(relation.Operand, Context.Symbol) is { } operand ? (BoundPredicate?)new BoundRelationPredicate(kind, operand) : null;
-        }
+        private BoundPredicate? BindRelation(BoundRelation kind, RulesGrammar.FactorSyntax? operand) =>
+            operand != null && BindFactor(operand, Context.Symbol) is { } bound ? new BoundRelationPredicate(kind, bound) : (BoundPredicate?)null;
 
         /// <summary>`parameters (T, …)`: each name must be a type, so a C# type keyword stands for its System type.</summary>
-        private BoundPredicate? BindParameters(ParametersConditionSyntax parameters)
+        private BoundPredicate? BindParameters(RulesGrammar.ParametersPrimarySyntax parameters)
         {
-            var types = ImmutableArray.CreateBuilder<BoundTypeName>(parameters.Types.Length);
+            var list = parameters.ParameterList?.TypeRefs ?? Array.Empty<RulesGrammar.TypeRefSyntax>();
+            var types = ImmutableArray.CreateBuilder<BoundTypeName>(list.Count);
             var ok = true;
-            foreach (var type in parameters.Types)
+            foreach (var type in list)
             {
-                var parts = type.Parts;
-                if (parts.Length == 1 && parts[0].OpenArity == 0 && parts[0].Arguments.IsEmpty &&
-                    CSharpTypeNames.TryGetValue(parts[0].Name.Text, out var metadataName))
+                var parts = type.NameParts;
+                if (parts.Count == 1 && parts[0].GenericSuffix == null &&
+                    CSharpTypeNames.TryGetValue(parts[0].Identifier?.Text ?? "", out var metadataName))
                 {
-                    types.Add(new BoundTypeName(metadataName, ImmutableArray<string>.Empty, type.Span));
+                    types.Add(new BoundTypeName(metadataName, ImmutableArray<string>.Empty, type.Node.Span));
                 }
-                else if (BindName(type) is { } name)
+                else if (BindName(parts) is { } name)
                 {
-                    types.Add(new BoundTypeName(name.Reference, name.Imports, type.Span));
+                    types.Add(new BoundTypeName(name.Reference, name.Imports, type.Node.Span));
                 }
                 else
                 {
@@ -1675,7 +1867,7 @@ namespace Rules.Compiler.Binding
 
             if (parameters.Contains && types.Count == 0 && ok)
             {
-                Error(parameters.Span, "'parameters contains ()' holds for every method; list the types to look for, as in 'parameters contains (string)'");
+                Error(parameters.Node.Span, "'parameters contains ()' holds for every method; list the types to look for, as in 'parameters contains (string)'");
                 return null;
             }
 
@@ -1683,33 +1875,33 @@ namespace Rules.Compiler.Binding
         }
 
         /// <summary>A single name in a condition: a C# type keyword names that type; any other name is a selector.</summary>
-        private BoundPredicate? BindSelectorReference(SelectorReferenceSyntax reference)
+        private BoundPredicate? BindSelectorReference(RulesGrammar.IdentifierToken reference)
         {
-            if (CSharpTypeNames.TryGetValue(reference.Name.Text, out var metadataName))
+            if (CSharpTypeNames.TryGetValue(reference.Text, out var metadataName))
             {
                 return new BoundSymbolPredicate(metadataName, ImmutableArray<string>.Empty, reference.Span);
             }
 
-            if (!_selectors.Contains(reference.Name.Text))
+            if (!_selectors.Contains(reference.Text))
             {
-                Error(reference.Span, $"No selector is named '{reference.Name.Text}'; a single name must be a selector or a C# type keyword such as 'bool'");
+                Error(reference.Span, $"No selector is named '{reference.Text}'; a single name must be a selector or a C# type keyword such as 'bool'");
                 return null;
             }
 
             _references?.Add(reference);
-            return new BoundSelectorPredicate(reference.Name.Text, reference.Span);
+            return new BoundSelectorPredicate(reference.Text, reference.Span);
         }
 
-        private BoundPredicate? BindIs(IsConditionSyntax @is)
+        private BoundPredicate? BindIs(RulesGrammar.TypeRefSyntax symbol)
         {
-            var parts = @is.Symbol.Parts;
-            if (parts.Length == 1 && parts[0].OpenArity == 0 && parts[0].Arguments.IsEmpty &&
-                CSharpTypeNames.TryGetValue(parts[0].Name.Text, out var metadataName))
+            var parts = symbol.NameParts;
+            if (parts.Count == 1 && parts[0].GenericSuffix == null &&
+                CSharpTypeNames.TryGetValue(parts[0].Identifier?.Text ?? "", out var metadataName))
             {
-                return new BoundSymbolPredicate(metadataName, ImmutableArray<string>.Empty, @is.Symbol.Span);
+                return new BoundSymbolPredicate(metadataName, ImmutableArray<string>.Empty, symbol.Node.Span);
             }
 
-            return BindSymbol(@is.Symbol);
+            return BindSymbol(parts, symbol.Node.Span);
         }
 
         /// <summary>
@@ -1717,25 +1909,26 @@ namespace Rules.Compiler.Binding
         /// the file's imports, searched when it doesn't resolve as written (see Names in
         /// the grammar's static semantics).
         /// </summary>
-        private BoundPredicate? BindSymbol(TypeRefSyntax reference) =>
-            BindName(reference) is { } name ? new BoundSymbolPredicate(name.Reference, name.Imports, reference.Span) : (BoundPredicate?)null;
+        private BoundPredicate? BindSymbol(IReadOnlyList<RulesGrammar.NamePartSyntax> reference, TextSpan span) =>
+            BindName(reference) is { } name ? new BoundSymbolPredicate(name.Reference, name.Imports, span) : (BoundPredicate?)null;
 
         /// <summary>`attribute T`'s name, resolved like any other, with the "Attribute" suffix optional.</summary>
-        private BoundAttributeType? BindAttributeType(TypeRefSyntax reference) =>
-            BindName(reference) is { } name ? new BoundAttributeType(name.Reference, name.Imports, reference.Span) : null;
+        private BoundAttributeType? BindAttributeType(RulesGrammar.TypeRefSyntax reference) =>
+            BindName(reference.NameParts) is { } name ? new BoundAttributeType(name.Reference, name.Imports, reference.Node.Span) : null;
 
         /// <summary>A name in metadata form, with a leading alias expanded, and the imports to search when it has none.</summary>
-        private (string Reference, ImmutableArray<string> Imports)? BindName(TypeRefSyntax reference)
+        private (string Reference, ImmutableArray<string> Imports)? BindName(IReadOnlyList<RulesGrammar.NamePartSyntax> reference)
         {
-            if (BindSymbolReference(reference) is not { } name)
+            if (reference.Count == 0 || BindSymbolReference(reference) is not { } name)
             {
                 return null;
             }
 
-            var first = reference.Parts[0];
-            if (first.OpenArity == 0 && first.Arguments.IsEmpty && _aliases.TryGetValue(first.Name.Text, out var aliased))
+            var first = reference[0];
+            var firstName = first.Identifier?.Text ?? "";
+            if (first.GenericSuffix == null && _aliases.TryGetValue(firstName, out var aliased))
             {
-                return (aliased + name.Substring(first.Name.Text.Length), ImmutableArray<string>.Empty);
+                return (aliased + name.Substring(firstName.Length), ImmutableArray<string>.Empty);
             }
 
             return (name, _imports);
@@ -1745,25 +1938,28 @@ namespace Rules.Compiler.Binding
         /// A pattern with wildcards. It matches fully qualified names as written, so `using`
         /// doesn't apply.
         /// </summary>
-        private BoundPredicate? BindGlob(PatternSyntax pattern)
+        private BoundPredicate? BindGlob(RulesGrammar.PatternSyntax pattern)
         {
-            var parts = ImmutableArray.CreateBuilder<string>(pattern.Parts.Length);
-            foreach (var part in pattern.Parts)
+            var parts = ImmutableArray.CreateBuilder<string>(pattern.PatternParts.Count);
+            foreach (var part in pattern.PatternParts)
             {
-                if (part.Wildcard is { } wildcard)
+                switch (part.Choice)
                 {
-                    parts.Add(wildcard.Text);
-                    continue;
+                    case RulesGrammar.OneSegmentPatternPartSyntax:
+                        parts.Add("*");
+                        break;
+                    case RulesGrammar.AnySegmentsPatternPartSyntax:
+                        parts.Add("**");
+                        break;
+                    case RulesGrammar.NamePartSyntax name when name.GenericSuffix is { TypeRefs.Count: > 0 }:
+                        NotSupported(name.Node.Span, "A closed generic type reference");
+                        return null;
+                    case RulesGrammar.NamePartSyntax name:
+                        parts.Add(MetadataName(name));
+                        break;
+                    case null:
+                        return null;
                 }
-
-                var name = part.Name!;
-                if (!name.Arguments.IsEmpty)
-                {
-                    NotSupported(name.Span, "A closed generic type reference");
-                    return null;
-                }
-
-                parts.Add(name.OpenArity > 0 ? $"{name.Name.Text}`{name.OpenArity}" : name.Name.Text);
             }
 
             return new BoundGlobPredicate(parts.MoveToImmutable());
@@ -1774,17 +1970,26 @@ namespace Rules.Compiler.Binding
         /// Operands that all hold. Name tests among them join into one test of the name, since
         /// the prefix and suffix come off before the case is checked.
         /// </summary>
-        private ImmutableArray<BoundPredicate>? BindOperands(ImmutableArray<ConditionSyntax> operands, Context context)
+        private ImmutableArray<BoundPredicate>? BindOperands(IReadOnlyList<Segment> operands, Context context) =>
+            BindJoined(operands, NameTestOf, o => BindSegment(o, context));
+
+        /// <summary>
+        /// Binds operands side by side, joining the name tests among them into one test, as
+        /// <see cref="BindOperands"/> does for an AND. An `or` and an `either` block bind their
+        /// operands the same way.
+        /// </summary>
+        /// <param name="nameTestOf">The name test an operand is on its own; null for any other operand.</param>
+        private ImmutableArray<BoundPredicate>? BindJoined<T>(IReadOnlyList<T> operands, Func<T, RulesGrammar.NameTestSyntax?> nameTestOf, Func<T, BoundPredicate?> bind)
         {
-            var bound = ImmutableArray.CreateBuilder<BoundPredicate>(operands.Length);
-            var nameTests = operands.Select(o => o is NameTestSyntax t ? t : null).OfType<NameTestSyntax>().ToList();
+            var bound = ImmutableArray.CreateBuilder<BoundPredicate>(operands.Count);
+            var nameTests = operands.Select(nameTestOf).OfType<RulesGrammar.NameTestSyntax>().ToList();
             var ok = true;
             foreach (var operand in operands)
             {
                 BoundPredicate? b;
-                if (operand is NameTestSyntax test)
+                if (nameTestOf(operand) is { } test)
                 {
-                    if (test != nameTests[0])
+                    if (test.Node != nameTests[0].Node)
                     {
                         continue;
                     }
@@ -1793,7 +1998,7 @@ namespace Rules.Compiler.Binding
                 }
                 else
                 {
-                    b = BindCondition(operand, context);
+                    b = bind(operand);
                 }
 
                 if (b is { } value)
@@ -1809,25 +2014,48 @@ namespace Rules.Compiler.Binding
             return ok ? bound.ToImmutable() : null;
         }
 
-        /// <summary>Name tests side by side, as one test: a prefix, a suffix, a case and a word, each at most once.</summary>
-        private BoundNameShape? BindNameShape(IReadOnlyList<NameTestSyntax> tests)
+        /// <summary>The name test a segment is, not inside `not` or parentheses; null for any other.</summary>
+        private static RulesGrammar.NameTestSyntax? NameTestOf(Segment segment) =>
+            segment is RulesGrammar.FactorSyntax factor && factor.Choice?.Value is RulesGrammar.PrimarySyntax primary
+                ? primary.Choice?.Value as RulesGrammar.NameTestSyntax
+                : null;
+
+        /// <summary>A name test's keyword: prefix, suffix, case or word.</summary>
+        private static Token NameKeyword(RulesGrammar.NameTestSyntax test) => Keyword(test.Node);
+
+        /// <summary>The strings of a prefix, suffix or word test, or the case keyword of a case test.</summary>
+        private static List<Token> NameValues(RulesGrammar.NameTestSyntax test) => test.Choice switch
         {
-            var seen = new Dictionary<string, NameTestSyntax>();
+            RulesGrammar.PrefixNameTestSyntax prefix => Strings(prefix.StringSet),
+            RulesGrammar.SuffixNameTestSyntax suffix => Strings(suffix.StringSet),
+            RulesGrammar.WordNameTestSyntax word => Strings(word.StringSet),
+            RulesGrammar.CaseNameTestSyntax => test.Node.First(RulesGrammar.Kind.Case) is { } @case ? new List<Token> { Keyword(@case) } : new List<Token>(),
+            null => new List<Token>(),
+        };
+
+        private static List<Token> Strings(RulesGrammar.StringSetSyntax? set) =>
+            set?.Strings.Select(s => s.Token).ToList() ?? new List<Token>();
+
+        /// <summary>Name tests side by side, as one test: a prefix, a suffix, a case and a word, each at most once.</summary>
+        private BoundNameShape? BindNameShape(IReadOnlyList<RulesGrammar.NameTestSyntax> tests)
+        {
+            var seen = new Dictionary<string, List<Token>>();
             var ok = true;
             foreach (var test in tests)
             {
-                var kind = test.Keyword.Text;
+                var kind = NameKeyword(test).Text;
                 if (seen.ContainsKey(kind))
                 {
-                    Error(test.Span, kind == "case"
+                    Error(test.Node.Span, kind == "case"
                         ? "A name has one case, and this is its second 'case'"
                         : $"A name has one '{kind}' test, and this is its second; give the alternatives in one, as in '{kind} (\"A\" or \"B\")'");
                     ok = false;
                     continue;
                 }
 
-                seen.Add(kind, test);
-                if (kind != "case" && test.Values.Where(v => v.Text.Length == 0).Select(v => (Token?)v).FirstOrDefault() is { } empty)
+                var values = NameValues(test);
+                seen.Add(kind, values);
+                if (kind != "case" && values.Where(v => v.Text.Length == 0).Select(v => (Token?)v).FirstOrDefault() is { } empty)
                 {
                     Error(empty.Span, kind == "word"
                         ? "A word has at least one letter or digit; give the word to look for"
@@ -1842,10 +2070,10 @@ namespace Rules.Compiler.Binding
             }
 
             ImmutableArray<string> Values(string kind) =>
-                seen.TryGetValue(kind, out var test) ? test.Values.Select(v => v.Text).ToImmutableArray() : ImmutableArray<string>.Empty;
+                seen.TryGetValue(kind, out var values) ? values.Select(v => v.Text).ToImmutableArray() : ImmutableArray<string>.Empty;
 
-            var @case = seen.TryGetValue("case", out var caseTest)
-                ? caseTest.Values[0].Text switch
+            var @case = seen.TryGetValue("case", out var caseValues) && caseValues.Count > 0
+                ? caseValues[0].Text switch
                 {
                     "pascal" => "Pascal",
                     "camel" => "Camel",
@@ -1860,18 +2088,23 @@ namespace Rules.Compiler.Binding
         /// A file glob matches a document's name without its directories, and holds no
         /// placeholder but {name}.
         /// </summary>
-        private string? BindFileGlob(FileConditionSyntax file)
+        private string? BindFileGlob(RulesGrammar.FilePrimarySyntax file)
         {
-            var glob = file.Glob.Text;
+            if (file.String is not { } token)
+            {
+                return null;
+            }
+
+            var glob = token.Text;
             if (glob.Length == 0)
             {
-                Error(file.Glob.Span, "A file glob needs a file name to match, as in \"{name}.cs\"");
+                Error(token.Span, "A file glob needs a file name to match, as in \"{name}.cs\"");
                 return null;
             }
 
             if (glob.IndexOfAny(new[] { '/', '\\' }) >= 0)
             {
-                Error(file.Glob.Span, "A file glob matches a document's file name, and directories aren't compared; leave out the directories");
+                Error(token.Span, "A file glob matches a document's file name, and directories aren't compared; leave out the directories");
                 return null;
             }
 
@@ -1880,7 +2113,7 @@ namespace Rules.Compiler.Binding
                 .FirstOrDefault(match => match.Groups[1].Value != "name");
             if (unknown != null)
             {
-                Error(file.Glob.Span, $"Unknown placeholder '{unknown.Value}' in a file glob; use {{name}}, the symbol's simple name");
+                Error(token.Span, $"Unknown placeholder '{unknown.Value}' in a file glob; use {{name}}, the symbol's simple name");
                 return null;
             }
 
@@ -1888,15 +2121,16 @@ namespace Rules.Compiler.Binding
         }
 
         /// <summary>A name test as written, as in `prefix ("Is" or "Has")`, for messages.</summary>
-        private static string Describe(NameTestSyntax test)
+        private static string Describe(RulesGrammar.NameTestSyntax test)
         {
-            if (test.Keyword.Text == "case")
+            var keyword = NameKeyword(test).Text;
+            if (keyword == "case")
             {
-                return $"case {test.Values.Select(v => v.Text).FirstOrDefault()}";
+                return $"case {NameValues(test).Select(v => v.Text).FirstOrDefault()}";
             }
 
-            var values = test.Values.Select(v => $"\"{v.Text}\"").ToList();
-            return values.Count == 1 ? $"{test.Keyword.Text} {values[0]}" : $"{test.Keyword.Text} ({string.Join(" or ", values)})";
+            var values = NameValues(test).Select(v => $"\"{v.Text}\"").ToList();
+            return values.Count == 1 ? $"{keyword} {values[0]}" : $"{keyword} ({string.Join(" or ", values)})";
         }
 
         private T? Unsupported<T>(TextSpan span, string feature)
@@ -1907,21 +2141,28 @@ namespace Rules.Compiler.Binding
         }
 
         /// <summary>Lowers a SymbolRef to the engine's dotted metadata-style form.</summary>
-        private string? BindSymbolReference(TypeRefSyntax reference)
+        private string? BindSymbolReference(IReadOnlyList<RulesGrammar.NamePartSyntax> reference)
         {
             var parts = new List<string>();
-            foreach (var part in reference.Parts)
+            foreach (var part in reference)
             {
-                if (!part.Arguments.IsEmpty)
+                if (part.GenericSuffix is { TypeRefs.Count: > 0 })
                 {
-                    NotSupported(part.Span, "A closed generic type reference");
+                    NotSupported(part.Node.Span, "A closed generic type reference");
                     return null;
                 }
 
-                parts.Add(part.OpenArity > 0 ? $"{part.Name.Text}`{part.OpenArity}" : part.Name.Text);
+                parts.Add(MetadataName(part));
             }
 
             return string.Join(".", parts);
+        }
+
+        /// <summary>A name part in metadata form: <c>List`1</c> for <c>List&lt;&gt;</c>.</summary>
+        private static string MetadataName(RulesGrammar.NamePartSyntax part)
+        {
+            var name = part.Identifier?.Text ?? "";
+            return part.GenericSuffix is { OpenArity: > 0 } open ? $"{name}`{open.OpenArity}" : name;
         }
 
         /// <summary>

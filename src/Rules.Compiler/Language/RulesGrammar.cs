@@ -1,3 +1,4 @@
+using System.Linq;
 using Microsoft.CodeAnalysis.Text;
 using Rules.ParserGenerator;
 
@@ -49,6 +50,53 @@ namespace Rules.Compiler.Language
                 TokenKind.Dedent => "the end of the line",
                 TokenKind.Error => $"'{Text}'",
                 _ => Kind.ToString(),
+            };
+        }
+
+        /// <summary>GenericSuffix ::= '&lt;' ','* '&gt;' | '&lt;' TypeRef ( ',' TypeRef )* '&gt;'</summary>
+        public sealed partial class GenericSuffixSyntax
+        {
+            /// <summary>The arity of an open generic suffix: <c>&lt;,&gt;</c> is 2. Zero for a closed one.</summary>
+            public int OpenArity => TypeRefs.Count > 0 ? 0 : 1 + Node.FindAll("','").Count();
+        }
+
+        /// <summary>A type reference as written, without spaces: <c>System.Collections.Generic.List&lt;int&gt;</c>.</summary>
+        public sealed partial class TypeRefSyntax
+        {
+            public override string ToString() => string.Join(".", NameParts);
+        }
+
+        public sealed partial class NamePartSyntax
+        {
+            public override string ToString()
+            {
+                var name = Identifier?.Text ?? "";
+                return GenericSuffix switch
+                {
+                    null => name,
+                    { OpenArity: > 0 } open => $"{name}<{new string(',', open.OpenArity - 1)}>",
+                    { } closed => $"{name}<{string.Join(", ", closed.TypeRefs)}>",
+                };
+            }
+        }
+
+        /// <summary>A pattern as written, wildcards included: <c>Contoso.**.Infrastructure</c>.</summary>
+        public sealed partial class PatternSyntax
+        {
+            /// <summary>Whether a part is <c>*</c> or <c>**</c>.</summary>
+            public bool HasWildcards => PatternParts.Any(p => p.Choice is not RulesGrammar.NamePartSyntax);
+
+            public override string ToString() => string.Join(".", PatternParts);
+        }
+
+        public sealed partial class PatternPartSyntax
+        {
+            public override string ToString() => Choice switch
+            {
+                NamePartSyntax name => name.ToString(),
+                OneSegmentPatternPartSyntax => "*",
+                AnySegmentsPatternPartSyntax => "**",
+                null => "",
             };
         }
     }
