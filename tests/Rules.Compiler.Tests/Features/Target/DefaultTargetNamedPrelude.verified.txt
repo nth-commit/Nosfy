@@ -1,0 +1,9 @@
+error CS0234 (8,34): prelude "Contoso.Clocks": The type or namespace name 'TimeProvider' does not exist in the namespace 'System' (are you missing an assembly reference?)
+   8 |             public static System.TimeProvider Time => System.TimeProvider.System;
+     |                                  ^^^^^^^^^^^^
+
+error CS0234 (8,55): prelude "Contoso.Clocks": The type or namespace name 'TimeProvider' does not exist in the namespace 'System' (are you missing an assembly reference?)
+   8 |             public static System.TimeProvider Time => System.TimeProvider.System;
+     |                                                       ^^^^^^^^^^^^^^^^^^^
+
+Examples: 0 passed, 0 failed.

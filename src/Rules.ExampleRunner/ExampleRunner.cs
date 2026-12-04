@@ -45,7 +45,7 @@ namespace Rules.ExampleRunner
     /// Checks a rules file against the analyzer built from it, in three stages. Each stage
     /// runs only when the one before it passed, since its errors would only repeat them:
     /// <list type="number">
-    /// <item>The preludes compile against the examples target.</item>
+    /// <item>The preludes compile against the target.</item>
     /// <item>Each `using` names a namespace (or, for an alias, a namespace or type), and each
     /// name in a selector or rule resolves to one namespace, type or member.</item>
     /// <item>Each example compiles and raises its rule where marked; each nonexample
@@ -60,8 +60,14 @@ namespace Rules.ExampleRunner
         private const string NameId = "RULES011";
 
         private readonly ImmutableArray<DiagnosticAnalyzer> _analyzers;
+        private readonly string? _rootNamespace;
 
-        public ExampleRunner(ImmutableArray<DiagnosticAnalyzer> analyzers) => _analyzers = analyzers;
+        /// <param name="rootNamespace">The rules project's RootNamespace, which a file without a `namespace` line takes.</param>
+        public ExampleRunner(ImmutableArray<DiagnosticAnalyzer> analyzers, string? rootNamespace = null)
+        {
+            _analyzers = analyzers;
+            _rootNamespace = rootNamespace;
+        }
 
         public Task<FileResult> RunFileAsync(string path, string text) => new FileRun(this, path, SourceText.From(text)).RunAsync();
 
@@ -86,7 +92,7 @@ namespace Rules.ExampleRunner
 
             public async Task<FileResult> RunAsync()
             {
-                var compiled = RulesGenerator.Compile(_path, _source.ToString());
+                var compiled = RulesGenerator.Compile(_path, _source.ToString(), rootNamespace: _runner._rootNamespace);
                 if (compiled.RuleSet is { } ruleSet)
                 {
                     await RunAsync(compiled.Syntax, ruleSet);

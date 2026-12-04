@@ -1,0 +1,101 @@
+matched Walkers (33,24): class Robot
+  33 |         public class [|Robot|] : IWalker { }
+     |                        ^^^^^
+
+matched Walkers (34,24): class Sprinter
+  34 |         public class [|Sprinter|] : IRunner { }
+     |                        ^^^^^^^^
+
+matched Walkers (35,24): class Legged
+  35 |         public class [|Legged|] : WalkerBase { }
+     |                        ^^^^^^
+
+matched Walkers (36,25): struct Step
+  36 |         public struct [|Step|] : IWalker { }
+     |                         ^^^^
+
+matched Walkers (37,25): record Hiker
+  37 |         public record [|Hiker|] : IWalker;
+     |                         ^^^^^
+
+matched Walkers (38,28): interface IHopper
+  38 |         public interface [|IHopper|] : IWalker { }
+     |                            ^^^^^^^
+
+matched Walkers (43,29): type parameter TWalker in Walk<TWalker>
+  43 |         public class Walk<[|TWalker|]> where TWalker : IWalker { }
+     |                             ^^^^^^^
+
+matched Handlers (63,24): class GetOrder
+  63 |         public class [|GetOrder|] : IHandler<int, string> { }
+     |                        ^^^^^^^^
+
+matched AnyHandler (84,24): class GetOrder
+  84 |         public class [|GetOrder|] : IHandler<int, string> { }
+     |                        ^^^^^^^^
+
+matched AnyHandler (85,33): class HandlerBase<TRequest>
+  85 |         public abstract class [|HandlerBase|]<TRequest> : IHandler<TRequest, string> { }
+     |                                 ^^^^^^^^^^^
+
+matched Disposable (107,24): class Pool
+ 107 |         public class [|Pool|] : System.IDisposable { public void Dispose() { } }
+     |                        ^^^^
+
+matched Enumerable (131,24): class Numbers
+ 131 |         public class [|Numbers|] : System.Collections.Generic.List<int> { }
+     |                        ^^^^^^^
+
+matched ImplementsAnything (145,24): class Robot
+ 145 |         public class [|Robot|] : IWalker { }
+     |                        ^^^^^
+
+matched ImplementsAnything (146,24): class Sprinter
+ 146 |         public class [|Sprinter|] : IRunner { }
+     |                        ^^^^^^^^
+
+matched ImplementsAnything (147,24): class Legged
+ 147 |         public class [|Legged|] : WalkerBase { }
+     |                        ^^^^^^
+
+matched ImplementsAnything (148,25): struct Step
+ 148 |         public struct [|Step|] : IWalker { }
+     |                         ^^^^
+
+matched ImplementsAnything (149,25): record Hiker
+ 149 |         public record [|Hiker|] : IWalker;
+     |                         ^^^^^
+
+matched ImplementsAnything (150,28): interface IHopper
+ 150 |         public interface [|IHopper|] : IWalker { }
+     |                            ^^^^^^^
+
+matched ImplementsAnything (151,24): class GetOrder
+ 151 |         public class [|GetOrder|] : IHandler<int, string> { }
+     |                        ^^^^^^^^
+
+matched ImplementsAnything (152,33): class HandlerBase<TRequest>
+ 152 |         public abstract class [|HandlerBase|]<TRequest> : IHandler<TRequest, string> { }
+     |                                 ^^^^^^^^^^^
+
+matched ImplementsAnything (153,24): class Pool
+ 153 |         public class [|Pool|] : System.IDisposable { public void Dispose() { } }
+     |                        ^^^^
+
+matched ImplementsAnything (154,24): class Numbers
+ 154 |         public class [|Numbers|] : System.Collections.Generic.List<int> { }
+     |                        ^^^^^^^
+
+matched ImplementsAnything (155,29): type parameter TWalker in Walk<TWalker>
+ 155 |         public class Walk<[|TWalker|]> where TWalker : IWalker { }
+     |                             ^^^^^^^
+
+matched ImplementsAnything (156,23): enum Color
+ 156 |         public enum [|Color|] { Red }
+     |                       ^^^^^
+
+matched Constrained (177,29): type parameter TWalker in Walk<TWalker>
+ 177 |         public class Walk<[|TWalker|]> where TWalker : IWalker { }
+     |                             ^^^^^^^
+
+Examples: 7 passed, 0 failed.

@@ -1,0 +1,17 @@
+reported EXM001 (warning) (9,45): Greeter.Greet() uses System.Console
+   9 |             public void Greet() => System.[|Console|].Out.WriteLine(System.[|Console|].Out.NewLine);
+     |                                             ^^^^^^^
+
+reported EXM001 (warning) (9,78): Greeter.Greet() uses System.Console
+   9 |             public void Greet() => System.[|Console|].Out.WriteLine(System.[|Console|].Out.NewLine);
+     |                                                                              ^^^^^^^
+
+reported EXM001 (warning) (16,43): Greeter.Greet() uses System.Console
+  16 |             public void Greet() => System.Console.WriteLine();
+     |                                           ^^^^^^^
+
+reported EXM001 (warning) (23,45): Greeter.Greet() uses System.Console
+  23 |             public void Greet() => System.[|Console|].WriteLine();
+     |                                             ^^^^^^^
+
+Examples: 4 passed, 0 failed.

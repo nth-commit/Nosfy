@@ -37,15 +37,22 @@
 /* File structure                                                      */
 /* ------------------------------------------------------------------ */
 
-File            ::= Header ( NEWLINE Using )* ( NEWLINE Item )*
+File            ::= ( Header ( NEWLINE FileBody )? | FileBody )?
+
+FileBody        ::= Using ( NEWLINE Using )* ( NEWLINE Item )*
+                  | Item ( NEWLINE Item )*
 
 Header          ::= 'namespace' QualifiedName ( 'version' Integer )?
-                    /* QualifiedName is the generated analyzer's namespace. The
-                       analyzer's class is named after the file, without its
-                       extension: Minimal.rules with `namespace Contoso` gives
-                       Contoso.Minimal, in Contoso.Minimal.g.cs. So the file name
-                       must be a C# identifier that isn't a keyword. `version` is
-                       the DSL language version; it defaults to 1. */
+                  | 'version' Integer
+                    /* QualifiedName is the generated analyzer's namespace. Without
+                       it, the analyzer takes the rules project's RootNamespace
+                       (build/Rules.targets makes it visible to the compiler); a
+                       file without either is an error. The analyzer's class is
+                       named after the file, without its extension: Minimal.rules
+                       with `namespace Contoso` gives Contoso.Minimal, in
+                       Contoso.Minimal.g.cs. So the file name must be a C#
+                       identifier that isn't a keyword. `version` is the DSL
+                       language version; it defaults to 1. */
 
 Using           ::= 'using' ( Identifier '=' )? QualifiedName
                     /* Namespace import or alias, resolved like a C# using directive;
@@ -53,7 +60,7 @@ Using           ::= 'using' ( Identifier '=' )? QualifiedName
 
 Item            ::= Selector
                   | Prelude
-                  | ExampleTarget
+                  | Target
                   | Rule
 
 Selector        ::= 'selector' Identifier ( Line SelectorBlock? | SelectorBlock )
@@ -82,11 +89,14 @@ Prelude         ::= 'prelude' String? CodeBlock
                        that name, which every example references. Use it when a rule
                        tests `assembly`, or depends on `internal` visibility. */
 
-ExampleTarget   ::= 'examples' 'target' String
-                    /* Target framework whose reference assemblies the examples compile
-                       against, e.g. "net8.0". Defaults to "netstandard2.0". At most one
-                       per file. One of: netstandard2.0, netstandard2.1, net472, net8.0,
-                       net9.0, net10.0. */
+Target          ::= 'target' String
+                    /* Target framework whose reference assemblies the preludes and
+                       examples compile against, e.g. "net8.0": named preludes
+                       compile to assemblies against it, and unnamed preludes join
+                       each example's compilation. It doesn't change the analyzer,
+                       which targets netstandard2.0. Defaults to "netstandard2.0".
+                       At most one per file. One of: netstandard2.0, netstandard2.1,
+                       net472, net8.0, net9.0, net10.0. */
 
 
 /* ------------------------------------------------------------------ */
@@ -502,7 +512,7 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *     not the namespaces inside it, so the name's first part must be a type in
  *     the imported namespace. A namespace is imported at most once.
  *   - The example runner checks every `using` and every name against the
- *     examples' compilation (the examples target and the preludes): a `using`
+ *     examples' compilation (the target and the preludes): a `using`
  *     must name a namespace (an alias may also name a type), and a name must
  *     resolve to exactly one namespace, type or member. A name found through two imports
  *     is ambiguous. A generated analyzer matches every candidate, since the

@@ -1,0 +1,10 @@
+rule EXM001 "Code block syntax"
+    forbid System.Console
+
+    example ```python
+        print("not C#")
+        ```
+
+    example "no code block"
+
+    nonexample ``` class C { } ```

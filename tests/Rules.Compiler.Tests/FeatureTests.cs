@@ -49,13 +49,13 @@ namespace Rules.Compiler.Tests
             var path = Repository.Path(Path.Combine(Folder, name));
             var text = File.ReadAllText(path);
 
-            // Features/custom/Valid.rules builds with Features/custom/Valid.cs, as a rules project with its own code.
+            // Features/Custom/Valid.rules builds with Features/Custom/Valid.cs, as a rules project with its own code.
             var codePath = Path.ChangeExtension(path, ".cs");
             var code = File.Exists(codePath) ? new[] { File.ReadAllText(codePath) } : null;
 
             var actual = await Snapshot(Path.GetFileName(path), text, code);
 
-            // Beside the case: Features/using/Valid.rules -> Features/using/Valid.verified.txt.
+            // Beside the case: Features/Using/Valid.rules -> Features/Using/Valid.verified.txt.
             await Verify(actual)
                 .UseDirectory(Path.Combine("Features", Path.GetDirectoryName(name)!))
                 .UseFileName(Path.GetFileNameWithoutExtension(name));
@@ -66,7 +66,7 @@ namespace Rules.Compiler.Tests
         {
             var root = Repository.Path(Folder);
             var missing = Directory.GetDirectories(root)
-                .Where(d => Path.GetFileName(d) != "unsupported")
+                .Where(d => Path.GetFileName(d) != "Unsupported")
                 .Where(d => !File.Exists(Path.Combine(d, "Valid.rules")))
                 .Select(Path.GetFileName)
                 .ToList();
@@ -74,13 +74,16 @@ namespace Rules.Compiler.Tests
             Assert.True(missing.Count == 0, "Feature folders without a Valid.rules: " + string.Join(", ", missing));
         }
 
+        /// <summary>The feature cases' project RootNamespace, which a case without a `namespace` line takes.</summary>
+        internal const string RootNamespace = "Contoso.Features";
+
         /// <summary>Runs the pipeline over one rules file and renders the outcome.</summary>
         internal static async Task<string> Snapshot(string fileName, string text, IReadOnlyList<string>? code = null)
         {
             var source = SourceText.From(text);
             var entries = new List<string>();
 
-            var (generated, diagnostics) = GeneratorTests.GenerateText(fileName, text, code);
+            var (generated, diagnostics) = GeneratorTests.GenerateText(fileName, text, code, RootNamespace);
             foreach (var diagnostic in diagnostics.OrderBy(d => d.Location.SourceSpan.Start))
             {
                 entries.Add(Entry(source, diagnostic.Location.SourceSpan, $"{Severity(diagnostic.Severity)} {diagnostic.Id}", diagnostic.GetMessage()));
@@ -93,8 +96,8 @@ namespace Rules.Compiler.Tests
             }
             else
             {
-                var analyzer = GeneratorTests.BuildAnalyzerFromText(fileName, text, code);
-                var result = await new ExampleRunner.ExampleRunner(ImmutableArray.Create(analyzer)).RunFileAsync(fileName, text);
+                var analyzer = GeneratorTests.BuildAnalyzerFromText(fileName, text, code, RootNamespace);
+                var result = await new ExampleRunner.ExampleRunner(ImmutableArray.Create(analyzer), RootNamespace).RunFileAsync(fileName, text);
                 foreach (var failure in result.Failures.OrderBy(f => f.Span.Start))
                 {
                     entries.Add(Entry(source, failure.Span, $"error {failure.Id}", failure.Message));
@@ -150,13 +153,13 @@ namespace Rules.Compiler.Tests
         }
     }
 
-    /// <summary>The example runner and the rules compiler agree on the examples targets.</summary>
-    public class ExampleTargetTests
+    /// <summary>The example runner and the rules compiler agree on the targets.</summary>
+    public class TargetTests
     {
         [Fact]
         public void The_runner_has_references_for_every_target_the_compiler_accepts()
         {
-            Assert.Equal(ExampleTargets.Supported.ToArray(), ExampleRunner.ReferenceAssemblies.Targets.ToArray());
+            Assert.Equal(TargetFrameworks.Supported.ToArray(), ExampleRunner.ReferenceAssemblies.Targets.ToArray());
         }
 
         [Theory]

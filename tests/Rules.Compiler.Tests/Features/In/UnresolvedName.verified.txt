@@ -1,0 +1,5 @@
+error RULES011 (4,12): 'Contoso.Ordrs' doesn't name a namespace, type or member in the examples' references (netstandard2.0)
+   4 |         in Contoso.Ordrs
+     |            ^^^^^^^^^^^^^
+
+Examples: 0 passed, 0 failed.

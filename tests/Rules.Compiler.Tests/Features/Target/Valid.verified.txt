@@ -1,0 +1,5 @@
+reported TGT001 (warning) (33,64): Read the clock through TimeProvider
+  33 |             public System.DateTime Read() => System.DateTime.[|UtcNow|];
+     |                                                                ^^^^^^
+
+Examples: 2 passed, 0 failed.

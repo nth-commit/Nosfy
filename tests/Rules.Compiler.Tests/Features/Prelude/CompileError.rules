@@ -1,0 +1,21 @@
+// C# errors in a prelude show at their place in the rules file. Examples don't
+// run until the preludes compile.
+prelude ```
+    namespace Contoso.Stubs
+    {
+        public class Clock
+        {
+            public DateTime Now => default;
+        }
+    }
+    ```
+
+rule PRE001 "No Console"
+    forbid System.Console
+
+    example ```
+        public class C
+        {
+            public void M() => System.[|Console|].WriteLine();
+        }
+        ```

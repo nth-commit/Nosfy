@@ -1,0 +1,5 @@
+rule EXM001 "Unterminated code block"
+    forbid System.Console
+
+    example ```
+        public class Greeter { }

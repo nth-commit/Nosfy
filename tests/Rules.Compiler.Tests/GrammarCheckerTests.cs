@@ -5,8 +5,6 @@ namespace Rules.Compiler.Tests
     /// <summary>The samples conform to grammar/rules.ebnf as written, and the checker catches files that don't.</summary>
     public class GrammarCheckerTests
     {
-        private const string Header = "namespace Contoso.Checks\n";
-
         private static readonly GrammarChecker Checker = GrammarChecker.Load(Repository.Read("grammar/rules.ebnf"));
 
         public static TheoryData<string> Samples => new TheoryData<string>
@@ -32,49 +30,46 @@ namespace Rules.Compiler.Tests
         [Fact]
         public void A_minimal_rule_parses()
         {
-            var result = Checker.Check(Header + "rule OK1 \"Title\"\n    forbid System.Console\n");
+            var result = Checker.Check("rule OK1 \"Title\"\n    forbid System.Console\n");
 
             Assert.Equal(CheckOutcome.Ok, result.Outcome);
-            Assert.Equal("ok (14 tokens)", result.Message);
+            Assert.Equal("ok (9 tokens)", result.Message);
         }
 
         [Theory]
-        [InlineData("rule BAD1 \"Title\"\n    forbid System.Console ,\n", "3:27: syntax error: got punct ','")]
+        [InlineData("rule BAD1 \"Title\"\n    forbid System.Console ,\n", "2:27: syntax error: got punct ','")]
         [InlineData("rule BAD1 \"Title\"\n    severity error\n", "syntax error")]
-        [InlineData("rule bad1 \"Title\"\n    forbid System.Console\n", "2:6: syntax error: got ident 'bad1'; expected one of: RuleId")]
+        [InlineData("rule bad1 \"Title\"\n    forbid System.Console\n", "1:6: syntax error: got ident 'bad1'; expected one of: RuleId")]
         [InlineData("rule BAD1 \"Title\"\n    case\n        forbid System.Console\n", "syntax error")]
         public void Reports_syntax_errors(string rules, string expected)
         {
-            var result = Checker.Check(Header + rules);
+            var result = Checker.Check(rules);
 
             Assert.Equal(CheckOutcome.SyntaxError, result.Outcome);
             Assert.Contains(expected, result.Message);
         }
 
-        [Fact]
-        public void Reports_a_missing_header()
-        {
-            var result = Checker.Check("rule BAD1 \"Title\"\n    forbid System.Console\n");
-
-            Assert.Equal(CheckOutcome.SyntaxError, result.Outcome);
-            Assert.StartsWith("1:1: syntax error: got kw 'rule'; expected one of: ", result.Message);
-            Assert.Contains("'namespace'", result.Message);
-        }
+        [Theory]
+        [InlineData("rule OK1 \"Title\"\n    forbid System.Console\n")]
+        [InlineData("version 1\nrule OK1 \"Title\"\n    forbid System.Console\n")]
+        [InlineData("using System\nrule OK1 \"Title\"\n    forbid Console\n")]
+        public void A_file_needs_no_namespace_line(string rules) =>
+            Assert.Equal(CheckOutcome.Ok, Checker.Check(rules).Outcome);
 
         [Theory]
-        [InlineData("rule BAD1 \"Title\" {\n    forbid System.Console\n}\n", "2:19: lexical error: unexpected character '{'")]
-        [InlineData("rule BAD1 \"Title\n    forbid System.Console\n", "2:11: lexical error: unterminated string")]
-        [InlineData("rule BAD1 \"Ti\\qtle\"\n    forbid System.Console\n", "2:14: lexical error: invalid escape in string")]
-        [InlineData("rule BAD1 \"Title\"\n    forbid System.Console\n    example ```\n        class C { }\n", "4:13: lexical error: unterminated code block")]
-        [InlineData("rule BAD1 \"Title\"\n    forbid System.Console\n    example ```", "4:13: lexical error: unterminated code block")]
-        [InlineData("rule BAD1 \"Title\"\n    forbid System.Console\n    example ```python\n        x\n        ```\n", "4:13: lexical error: unexpected code block info string 'python'")]
-        [InlineData("rule BAD1 \"Title\"\n    forbid System.Console /* open\n", "3:27: lexical error: unterminated comment")]
-        [InlineData("rule BAD1 \"Title\"\n\tforbid System.Console\n", "3:2: lexical error: indent with spaces, not tabs")]
-        [InlineData("rule BAD1 \"Title\"\n        forbid System.Console\n    severity error\n", "4:5: lexical error: indentation matches no enclosing line")]
-        [InlineData("rule BAD1 \"Title\"\n    forbid @ System.Console\n", "3:12: lexical error: invalid identifier")]
+        [InlineData("rule BAD1 \"Title\" {\n    forbid System.Console\n}\n", "1:19: lexical error: unexpected character '{'")]
+        [InlineData("rule BAD1 \"Title\n    forbid System.Console\n", "1:11: lexical error: unterminated string")]
+        [InlineData("rule BAD1 \"Ti\\qtle\"\n    forbid System.Console\n", "1:14: lexical error: invalid escape in string")]
+        [InlineData("rule BAD1 \"Title\"\n    forbid System.Console\n    example ```\n        class C { }\n", "3:13: lexical error: unterminated code block")]
+        [InlineData("rule BAD1 \"Title\"\n    forbid System.Console\n    example ```", "3:13: lexical error: unterminated code block")]
+        [InlineData("rule BAD1 \"Title\"\n    forbid System.Console\n    example ```python\n        x\n        ```\n", "3:13: lexical error: unexpected code block info string 'python'")]
+        [InlineData("rule BAD1 \"Title\"\n    forbid System.Console /* open\n", "2:27: lexical error: unterminated comment")]
+        [InlineData("rule BAD1 \"Title\"\n\tforbid System.Console\n", "2:2: lexical error: indent with spaces, not tabs")]
+        [InlineData("rule BAD1 \"Title\"\n        forbid System.Console\n    severity error\n", "3:5: lexical error: indentation matches no enclosing line")]
+        [InlineData("rule BAD1 \"Title\"\n    forbid @ System.Console\n", "2:12: lexical error: invalid identifier")]
         public void Reports_lexical_errors(string rules, string expected)
         {
-            var result = Checker.Check(Header + rules);
+            var result = Checker.Check(rules);
 
             Assert.Equal(CheckOutcome.LexicalError, result.Outcome);
             Assert.Equal(expected, result.Message);
@@ -83,7 +78,7 @@ namespace Rules.Compiler.Tests
         [Fact]
         public void Reports_an_indented_first_line()
         {
-            var result = Checker.Check("  namespace Contoso.Checks\n");
+            var result = Checker.Check("  rule OK1 \"Title\"\n    forbid System.Console\n");
 
             Assert.Equal("1:3: lexical error: the first line must not be indented", result.Message);
         }

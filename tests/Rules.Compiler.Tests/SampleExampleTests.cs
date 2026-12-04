@@ -32,7 +32,7 @@ namespace Rules.Compiler.Tests
 
             // The file may use features the binder doesn't support yet, so the setup is read from the syntax.
             var items = parse.RuleSet.Items.Select(i => i.Value).ToList();
-            var target = items.OfType<ExampleTargetSyntax>().FirstOrDefault()?.Framework.Value ?? ExampleTargets.Default;
+            var target = items.OfType<TargetSyntax>().FirstOrDefault()?.Framework.Value ?? TargetFrameworks.Default;
             var preludes = items.OfType<PreludeSyntax>().Select(p => new BoundPrelude(p.AssemblyName?.Value, p.Code.Value, p.Code.Span));
             var setup = ExampleSetup.Create(target, preludes);
             Assert.Empty(setup.Errors.Select(e => e.Error.ToString()));

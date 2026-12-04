@@ -31,6 +31,9 @@
 
     <AdditionalFiles Include="**/*.rules" Exclude="$(DefaultItemExcludes)" />
 
+    <!-- A .rules file without a namespace line takes the project's RootNamespace. -->
+    <CompilerVisibleProperty Include="RootNamespace" />
+
     <ProjectReference Include="$(RulesRoot)src/Rules.Compiler/Rules.Compiler.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />
@@ -68,7 +71,7 @@
     </PropertyGroup>
 
     <!-- The runner prints failures as canonical errors, which fail this task on their own. -->
-    <Exec Command="&quot;$(_RulesDotnet)&quot; exec &quot;@(_RulesExampleRunner)&quot; --analyzer &quot;$(TargetPath)&quot; $(_RulesFiles)"
+    <Exec Command="&quot;$(_RulesDotnet)&quot; exec &quot;@(_RulesExampleRunner)&quot; --analyzer &quot;$(TargetPath)&quot; --root-namespace &quot;$(RootNamespace)&quot; $(_RulesFiles)"
           IgnoreExitCode="true">
       <Output TaskParameter="ExitCode" PropertyName="_RulesExampleExitCode" />
     </Exec>

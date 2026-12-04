@@ -1,9 +1,0 @@
-error RULES003 (4,28): An occurrence is one attribute, and this effect's is 'attribute Audit'
-   4 |     forbid attribute Audit attribute Reviewed
-     |                            ^^^^^^^^^^^^^^^^^^
-
-error RULES002 (7,30): A closed generic type reference is not supported by this version of the rules compiler
-   7 |     forbid attribute Contoso.Tag<int>
-     |                              ^^^^^^^^
-
-No analyzer generated.

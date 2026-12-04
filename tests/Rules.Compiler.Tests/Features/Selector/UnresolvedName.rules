@@ -1,0 +1,35 @@
+// A selector's names must resolve when the examples compile. Its examples are
+// skipped, and so are the examples of every selector and rule that uses it. The
+// error is reported once, in the selector.
+
+selector Controller
+    derives Microsoft.AspNetCore.Mvc.ControllerBase
+
+    example ```
+        public class [|OrdersController|] { }
+        ```
+
+selector ApiController
+    Controller public
+
+    example ```
+        public class [|OrdersController|] { }
+        ```
+
+rule FLT001 "Uses the selector"
+    forbid System.Console
+        in Controller
+
+    example ```
+        public class OrdersController
+        {
+            public void Get() => System.[|Console|].WriteLine();
+        }
+        ```
+
+selector Fine
+    class
+
+    example ```
+        public class [|Order|] { }
+        ```

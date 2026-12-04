@@ -1,0 +1,13 @@
+error RULES003 (3,9): 'to' belongs to 'restrict'; use 'in' to say where an occurrence is
+   3 |         to Contoso.Cli
+     |         ^^
+
+error RULES001 (7,11): Expected a condition, found the end of the line
+   7 |         in
+     |           ^
+
+error RULES003 (11,12): No selector is named 'Controller'; a single name must be a selector or a C# type keyword such as 'bool'
+  11 |         in Controller
+     |            ^^^^^^^^^^
+
+No analyzer generated.

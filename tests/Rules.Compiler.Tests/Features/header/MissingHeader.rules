@@ -1,2 +1,0 @@
-rule HDR001 "No Console"
-    forbid System.Console

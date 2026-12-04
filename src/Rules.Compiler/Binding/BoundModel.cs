@@ -20,7 +20,7 @@ namespace Rules.Compiler.Binding
     public sealed record BoundSelector(string Name, BoundPredicate Condition);
 
     /// <summary>How the examples compile. The emitter ignores it; the example runner uses it.</summary>
-    /// <param name="Target">A member of <see cref="ExampleTargets.Supported"/>.</param>
+    /// <param name="Target">A member of <see cref="TargetFrameworks.Supported"/>.</param>
     /// <param name="Preludes">In file order.</param>
     public sealed record BoundExamples(string Target, ImmutableArray<BoundPrelude> Preludes, ImmutableArray<BoundUsing> Usings);
 

@@ -1,0 +1,28 @@
+// Without a message, the diagnostic shows the title.
+rule RUL001 "Console output is reserved for the CLI"
+    severity info
+    category "Output"
+    because "Services write through ILogger, so output can be filtered."
+    help "https://example.com/rules/RUL001"
+
+    forbid System.Console
+
+    example ```
+        public class C
+        {
+            public void M() => System.[|Console|].WriteLine();
+        }
+        ```
+
+rule RUL002 "Hidden rules still run their examples"
+    severity hidden
+    message "{target} is discouraged"
+
+    forbid System.Environment.Exit
+
+    example ```
+        public class C
+        {
+            public void M() => System.Environment.[|Exit|](1);
+        }
+        ```

@@ -1,0 +1,3 @@
+rule UNS001 "Require a modifier"
+    require modifier sealed
+        at class

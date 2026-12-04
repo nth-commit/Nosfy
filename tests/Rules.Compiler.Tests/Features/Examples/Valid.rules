@@ -1,0 +1,32 @@
+rule EXM001 "No Console"
+    message "{site} uses {target}"
+
+    forbid System.Console
+
+    example "every marked span, and nothing else" ```
+        public class Greeter
+        {
+            public void Greet() => System.[|Console|].Out.WriteLine(System.[|Console|].Out.NewLine);
+        }
+        ```
+
+    example "unmarked: reported anywhere" ```
+        public class Greeter
+        {
+            public void Greet() => System.Console.WriteLine();
+        }
+        ```
+
+    example "in a named document" in "Greeter.cs" ```
+        public class Greeter
+        {
+            public void Greet() => System.[|Console|].WriteLine();
+        }
+        ```
+
+    nonexample "other System types are fine" ```
+        public class Greeter
+        {
+            public string Greet() => System.String.Concat("a", "b");
+        }
+        ```

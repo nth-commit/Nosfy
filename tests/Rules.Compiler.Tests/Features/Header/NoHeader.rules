@@ -1,0 +1,12 @@
+// Without a namespace line, the analyzer takes the rules project's
+// RootNamespace, here Contoso.Features: this file compiles to
+// Contoso.Features.NoHeader.
+rule HDR001 "No Console"
+    forbid System.Console
+
+    example ```
+        public class C
+        {
+            public void M() => System.[|Console|].WriteLine();
+        }
+        ```

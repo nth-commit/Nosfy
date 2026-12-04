@@ -1,5 +1,0 @@
-error RULES001 (1,1): Expected 'namespace' and the rule set's namespace on the first line, found 'rule'
-   1 | rule HDR001 "No Console"
-     | ^^^^
-
-No analyzer generated.

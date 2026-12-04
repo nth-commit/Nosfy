@@ -1,0 +1,9 @@
+error RULES002 (3,5): 'fix' is not supported by this version of the rules compiler
+   3 |     fix "Use the logger"
+     |     ^^^^^^^^^^^^^^^^^^^^
+
+error RULES002 (6,5): 'example fix' is not supported by this version of the rules compiler
+   6 |     example fix ```
+     |     ^^^^^^^^^^^^^^^
+
+No analyzer generated.

@@ -1,0 +1,21 @@
+// Without `target`, a named prelude compiles against netstandard2.0, which has
+// no TimeProvider. Examples don't run until the preludes compile.
+prelude "Contoso.Clocks" ```
+    namespace Contoso.Clocks
+    {
+        public static class SystemClock
+        {
+            public static System.TimeProvider Time => System.TimeProvider.System;
+        }
+    }
+    ```
+
+rule TGT001 "Read the clock through TimeProvider"
+    forbid System.DateTime.UtcNow
+
+    example ```
+        public class Clock
+        {
+            public System.DateTime Read() => System.DateTime.[|UtcNow|];
+        }
+        ```

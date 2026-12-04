@@ -1,0 +1,21 @@
+// A name must resolve when the examples compile. This rule's examples are skipped;
+// the other rule's still run.
+rule FBD001 "A typo"
+    forbid System.Consol
+
+    example ```
+        public class C
+        {
+            public void M() => System.[|Console|].WriteLine();
+        }
+        ```
+
+rule FBD002 "Spelled right"
+    forbid System.Console
+
+    example ```
+        public class C
+        {
+            public void M() => System.[|Console|].WriteLine();
+        }
+        ```

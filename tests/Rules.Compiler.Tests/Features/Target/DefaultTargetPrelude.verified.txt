@@ -1,0 +1,5 @@
+error CS0234 (6,16): prelude: The type or namespace name 'TimeProvider' does not exist in the namespace 'System' (are you missing an assembly reference?)
+   6 |         System.TimeProvider Time { get; }
+     |                ^^^^^^^^^^^^
+
+Examples: 0 passed, 0 failed.

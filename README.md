@@ -56,7 +56,9 @@ rule MIN002 "Write output through a logger"
 generator). `RulesGenerator` picks up every `.rules` file in `AdditionalFiles`.
 The header gives the analyzer's namespace and the file name gives its class, so
 `Minimal.rules` with `namespace Contoso` compiles to `Contoso.Minimal` in
-`Contoso.Minimal.g.cs`.
+`Contoso.Minimal.g.cs`. The header is optional. A file without one takes the
+project's `RootNamespace`, which `build/Rules.targets` passes to the generator
+and the example runner.
 
 - `Lexer` turns indentation into `INDENT`/`DEDENT`/`NEWLINE` tokens and reads
   fenced code blocks.
@@ -94,8 +96,8 @@ declaration it is attached to. The binder lowers `restrict X to P` to a
 it over every `.rules` file in the project. It checks each file in three
 stages, and each stage runs only when the one before it passed:
 
-1. The preludes compile against the reference assemblies of the
-   `examples target` (from the Basic.Reference.Assemblies packages).
+1. The preludes compile against the reference assemblies of the file's
+   `target` (from the Basic.Reference.Assemblies packages).
 2. Every `using`, and every name a selector or rule mentions, resolves in that
    compilation (RULES011). The runner resolves names with the engine's own
    `SymbolResolver`, so it matches what the analyzer will do.
@@ -208,7 +210,7 @@ through the generator, builds the analyzer, and runs the example runner.
 `.verified.txt` file beside the case. A snapshot shows each diagnostic under
 the line it points at, what the analyzer reported in rule examples, which
 symbols each selector matched in its examples, and the example counts. Every feature folder has a `Valid.rules` that passes, plus a
-case for each way the feature can fail. `unsupported/` records the RULES002
+case for each way the feature can fail. `Unsupported/` records the RULES002
 errors for features that aren't built yet.
 
 When an outcome changes, Verify writes `X.received.txt` and opens a diff tool
@@ -230,10 +232,11 @@ MIN002 and MIN003.
 The compiler supports the subset that `samples/Minimal/Rules/Minimal.rules`
 uses:
 
-- the `namespace` header, with the file name as the analyzer's class name
+- the optional `namespace` header, which defaults to the project's
+  `RootNamespace`, with the file name as the analyzer's class name
 - `rule`, `severity`, `message`, `category`, `because`, `help`
 - `using` imports and aliases, `prelude` (named and unnamed), and
-  `examples target`
+  `target`
 - `selector`, with its examples
 - `forbid` and `restrict … to`, with symbol names (`System.Console`,
   `is DateTime` under `using System`, `Contoso.Orders` for a namespace) and
@@ -261,7 +264,7 @@ examples until step 6, so a rule's detection is checked first. Each step below
 lands a slice of the language and turns on rules in the samples.
 
 1. **File-level declarations** (done)
-   - `prelude`, `using` and `examples target`, with prelude C# errors and
+   - `prelude`, `using` and `target`, with prelude C# errors and
      unresolved names reported in the rules file.
 
 2. **Selectors and `in`** → ARCH001 (done)

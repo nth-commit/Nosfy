@@ -8,13 +8,13 @@ using Microsoft.CodeAnalysis;
 
 namespace Rules.ExampleRunner
 {
-    /// <summary>The reference assemblies each `examples target` compiles against.</summary>
+    /// <summary>The reference assemblies each `target` compiles against.</summary>
     public static class ReferenceAssemblies
     {
         private static readonly ConcurrentDictionary<string, ImmutableArray<MetadataReference>> Cache =
             new ConcurrentDictionary<string, ImmutableArray<MetadataReference>>();
 
-        /// <summary>The targets this runner holds references for; Rules.Compiler.Binding.ExampleTargets lists the same.</summary>
+        /// <summary>The targets this runner holds references for; Rules.Compiler.Binding.TargetFrameworks lists the same.</summary>
         public static ImmutableArray<string> Targets { get; } = ImmutableArray.Create(
             "netstandard2.0", "netstandard2.1", "net472", "net8.0", "net9.0", "net10.0");
 
@@ -29,7 +29,7 @@ namespace Rules.ExampleRunner
             "net8.0" => Of(Net80.References.All),
             "net9.0" => Of(Net90.References.All),
             "net10.0" => Of(Net100.References.All),
-            _ => throw new ArgumentException($"No reference assemblies for examples target '{target}'.", nameof(target)),
+            _ => throw new ArgumentException($"No reference assemblies for target '{target}'.", nameof(target)),
         };
 
         private static ImmutableArray<MetadataReference> Of(IEnumerable<PortableExecutableReference> references) =>

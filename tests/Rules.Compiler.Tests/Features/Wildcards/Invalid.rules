@@ -1,0 +1,8 @@
+rule WLD001 "A lone wildcard"
+    forbid *
+
+rule WLD002 "A lone double wildcard"
+    forbid **
+
+rule WLD003 "Closed generics"
+    forbid Contoso.**.List<int>

@@ -1,5 +1,0 @@
-error RULES011 (12,15): 'Address' is ambiguous between Contoso.Billing.Address and Contoso.Shipping.Address; write the full name
-  12 |     forbid is Address
-     |               ^^^^^^^
-
-Examples: 0 passed, 0 failed.

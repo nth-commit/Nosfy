@@ -3,7 +3,7 @@
 //
 // Features used:
 //   - namespace header; the file name, Minimal, is the analyzer class name
-//   - examples target: the framework the examples compile against
+//   - target: the framework the examples compile against
 //   - rule with title, severity and message ({target}, {site} placeholders)
 //   - `forbid` with symbol references, joined by `or`
 //   - a selector, with symbol kinds and modifiers, used after `in`
@@ -14,7 +14,7 @@
 
 namespace Contoso
 
-examples target "net8.0"
+target "net8.0"
 
 rule MIN001 "Read the time through TimeProvider"
     severity warning

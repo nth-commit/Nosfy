@@ -41,7 +41,7 @@ namespace Rules.Compiler.Tests
             Assert.Equal(examples, result.Passed);
         }
 
-        /// <summary>The file's header and usings, its preludes and examples target, and the named selectors and rules, without fixes.</summary>
+        /// <summary>The file's header and usings, its preludes and target, and the named selectors and rules, without fixes.</summary>
         private static string Slice(string text, ImmutableHashSet<string> names)
         {
             var syntax = Parser.Parse(text).RuleSet;

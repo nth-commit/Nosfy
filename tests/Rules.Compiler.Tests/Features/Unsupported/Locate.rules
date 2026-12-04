@@ -1,0 +1,3 @@
+rule UNS001 "at"
+    forbid System.Console
+        at class

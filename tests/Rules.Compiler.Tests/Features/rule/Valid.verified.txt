@@ -1,9 +1,0 @@
-reported RUL001 (info) (15,41): Console output is reserved for the CLI
-  15 |             public void M() => System.[|Console|].WriteLine();
-     |                                         ^^^^^^^
-
-reported RUL002 (hidden) (28,53): System.Environment.Exit(int) is discouraged
-  28 |             public void M() => System.Environment.[|Exit|](1);
-     |                                                     ^^^^
-
-Examples: 2 passed, 0 failed.

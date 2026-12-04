@@ -71,7 +71,7 @@ namespace Rules.Compiler.Language
         {
             "abstract", "add", "any", "assembly", "async", "at", "attribute", "because", "becomes",
             "camel", "case", "category", "class", "const", "constructor", "contains", "custom",
-            "delegate", "derives", "either", "enum", "error", "event", "example", "examples",
+            "delegate", "derives", "either", "enum", "error", "event", "example",
             "field", "file", "fix", "forbid", "function", "help", "hidden", "implements", "in",
             "info", "interface", "internal", "is", "local", "lower_snake", "member", "message",
             "method", "modifier", "namespace", "neither", "nested", "nonexample", "not", "on", "or",

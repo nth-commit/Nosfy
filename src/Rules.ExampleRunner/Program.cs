@@ -9,8 +9,9 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace Rules.ExampleRunner
 {
     /// <summary>
-    /// Usage: Rules.ExampleRunner --analyzer &lt;rule-set.dll&gt; &lt;file.rules&gt;...
+    /// Usage: Rules.ExampleRunner --analyzer &lt;rule-set.dll&gt; [--root-namespace &lt;namespace&gt;] &lt;file.rules&gt;...
     ///
+    /// --root-namespace is the rules project's RootNamespace, which a file without a `namespace` line takes.
     /// Checks each rules file against the analyzer built from it (see <see cref="ExampleRunner"/>).
     /// Problems print in MSBuild's canonical error format, located in the rules file.
     /// </summary>
@@ -18,16 +19,24 @@ namespace Rules.ExampleRunner
     {
         public static async Task<int> Main(string[] args)
         {
-            if (args.Length < 3 || args[0] != "--analyzer")
+            var files = args.Skip(2).ToList();
+            string? rootNamespace = null;
+            if (files.Count >= 2 && files[0] == "--root-namespace")
             {
-                Console.Error.WriteLine("usage: Rules.ExampleRunner --analyzer <rule-set.dll> <file.rules>...");
+                rootNamespace = string.IsNullOrWhiteSpace(files[1]) ? null : files[1].Trim();
+                files.RemoveRange(0, 2);
+            }
+
+            if (args.Length < 3 || args[0] != "--analyzer" || files.Count == 0)
+            {
+                Console.Error.WriteLine("usage: Rules.ExampleRunner --analyzer <rule-set.dll> [--root-namespace <namespace>] <file.rules>...");
                 return 2;
             }
 
-            var runner = new ExampleRunner(LoadAnalyzers(Path.GetFullPath(args[1])));
+            var runner = new ExampleRunner(LoadAnalyzers(Path.GetFullPath(args[1])), rootNamespace);
             var failures = 0;
             var passed = 0;
-            foreach (var path in args.Skip(2))
+            foreach (var path in files)
             {
                 var result = await runner.RunFileAsync(Path.GetFullPath(path), File.ReadAllText(path));
                 passed += result.Passed;

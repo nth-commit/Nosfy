@@ -1,0 +1,17 @@
+rule UNS001 "Fixes"
+    forbid System.Console.WriteLine
+    fix "Use the logger"
+        replace with "logger.LogInformation($arg0)"
+
+    example fix ```
+        public class C
+        {
+            public void M() => System.Console.[|WriteLine|]("x");
+        }
+        ```
+    becomes ```
+        public class C
+        {
+            public void M() => logger.LogInformation("x");
+        }
+        ```

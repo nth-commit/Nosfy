@@ -1,5 +1,0 @@
-// Only language version 1 exists.
-namespace Contoso.Header version 2
-
-rule HDR001 "No Console"
-    forbid System.Console

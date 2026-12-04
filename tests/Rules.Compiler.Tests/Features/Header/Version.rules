@@ -1,0 +1,5 @@
+// Only language version 1 exists.
+version 2
+
+rule HDR001 "No Console"
+    forbid System.Console

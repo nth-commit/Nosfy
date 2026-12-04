@@ -12,8 +12,9 @@ namespace Rules.Compiler.Language
 {
     // ---------------------------------------------------------------- file
 
+    /// <param name="Name">The header's namespace; null when the file has none.</param>
     public sealed record RuleSetSyntax(
-        QualifiedNameSyntax Name,
+        QualifiedNameSyntax? Name,
         Token? Version,
         ImmutableArray<UsingSyntax> Usings,
         ImmutableArray<ItemSyntax> Items,
@@ -33,14 +34,14 @@ namespace Rules.Compiler.Language
 
     public sealed record UsingSyntax(Token? Alias, QualifiedNameSyntax Name, TextSpan Span);
 
-    // Item ::= Selector | Prelude | ExampleTarget | Rule
-    public union ItemSyntax(SelectorSyntax, PreludeSyntax, ExampleTargetSyntax, RuleSyntax)
+    // Item ::= Selector | Prelude | Target | Rule
+    public union ItemSyntax(SelectorSyntax, PreludeSyntax, TargetSyntax, RuleSyntax)
     {
         public TextSpan Span => this switch
         {
             SelectorSyntax selector => selector.Span,
             PreludeSyntax prelude => prelude.Span,
-            ExampleTargetSyntax target => target.Span,
+            TargetSyntax target => target.Span,
             RuleSyntax rule => rule.Span,
         };
     }
@@ -51,7 +52,7 @@ namespace Rules.Compiler.Language
 
     public sealed record PreludeSyntax(Token? AssemblyName, Token Code, TextSpan Span);
 
-    public sealed record ExampleTargetSyntax(Token Framework, TextSpan Span);
+    public sealed record TargetSyntax(Token Framework, TextSpan Span);
 
     // ---------------------------------------------------------------- rules
 

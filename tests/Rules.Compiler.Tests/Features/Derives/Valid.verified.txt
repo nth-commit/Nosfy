@@ -1,0 +1,81 @@
+matched Mammals (32,24): class Dog
+  32 |         public class [|Dog|] : Animal { }
+     |                        ^^^
+
+matched Mammals (33,24): class Puppy
+  33 |         public class [|Puppy|] : Dog { }
+     |                        ^^^^^
+
+matched Classes (54,24): class Dog
+  54 |         public class [|Dog|] : Animal { }
+     |                        ^^^
+
+matched Classes (55,24): class Puppy
+  55 |         public class [|Puppy|] : Dog { }
+     |                        ^^^^^
+
+matched Classes (56,24): class Circle
+  56 |         public class [|Circle|] : Shape { }
+     |                        ^^^^^^
+
+matched Classes (57,24): class IntBox
+  57 |         public class [|IntBox|] : Box<int> { }
+     |                        ^^^^^^
+
+matched Classes (58,24): class Crate<T>
+  58 |         public class [|Crate|]<T> : Box<T> { }
+     |                        ^^^^^
+
+matched Classes (59,25): record Cat
+  59 |         public record [|Cat|] : Pet;
+     |                         ^^^
+
+matched Classes (65,24): class Plain
+  65 |         public class [|Plain|] { }
+     |                        ^^^^^
+
+matched Boxes (78,24): class IntBox
+  78 |         public class [|IntBox|] : Box<int> { }
+     |                        ^^^^^^
+
+matched Boxes (79,24): class Crate<T>
+  79 |         public class [|Crate|]<T> : Box<T> { }
+     |                        ^^^^^
+
+matched Pets (101,25): record Cat
+ 101 |         public record [|Cat|] : Pet;
+     |                         ^^^
+
+matched ShapeLike (119,24): class Circle
+ 119 |         public class [|Circle|] : Shape { }
+     |                        ^^^^^^
+
+matched FromZoo (138,24): class Dog
+ 138 |         public class [|Dog|] : Animal { }
+     |                        ^^^
+
+matched FromZoo (139,24): class Puppy
+ 139 |         public class [|Puppy|] : Dog { }
+     |                        ^^^^^
+
+matched FromZoo (140,24): class Circle
+ 140 |         public class [|Circle|] : Shape { }
+     |                        ^^^^^^
+
+matched FromZoo (141,24): class IntBox
+ 141 |         public class [|IntBox|] : Box<int> { }
+     |                        ^^^^^^
+
+matched FromZoo (142,24): class Crate<T>
+ 142 |         public class [|Crate|]<T> : Box<T> { }
+     |                        ^^^^^
+
+matched FromZoo (143,25): record Cat
+ 143 |         public record [|Cat|] : Pet;
+     |                         ^^^
+
+matched Puppies (160,24): class Puppy
+ 160 |         public class [|Puppy|] : Dog { }
+     |                        ^^^^^
+
+Examples: 8 passed, 0 failed.

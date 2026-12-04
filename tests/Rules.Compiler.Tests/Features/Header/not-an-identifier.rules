@@ -1,0 +1,4 @@
+// A rules file is named after its analyzer class, so its name has to be a C#
+// identifier. This file's name has hyphens.
+rule HDR001 "A rule"
+    forbid System.Console

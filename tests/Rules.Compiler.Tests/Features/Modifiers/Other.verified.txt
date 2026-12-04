@@ -1,0 +1,21 @@
+matched Async (15,56): method Canvas.LoadAsync()
+  15 |             public async System.Threading.Tasks.Task [|LoadAsync|]()
+     |                                                        ^^^^^^^^^
+
+matched Async (17,53): local function Step in Canvas.LoadAsync()
+  17 |                 async System.Threading.Tasks.Task [|Step|]() => await System.Threading.Tasks.Task.Yield();
+     |                                                     ^^^^
+
+matched Partial (38,32): class Canvas
+  38 |         public partial class [|Canvas|]
+     |                                ^^^^^^
+
+matched Partial (40,28): method Canvas.OnDraw()
+  40 |             partial void [|OnDraw|]();
+     |                            ^^^^^^
+
+matched Partial (53,28): method Canvas.OnDraw()
+  53 |             partial void [|OnDraw|]() { }
+     |                            ^^^^^^
+
+Examples: 2 passed, 0 failed.

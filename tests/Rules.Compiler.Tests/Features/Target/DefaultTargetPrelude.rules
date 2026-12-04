@@ -1,0 +1,18 @@
+// Without `target`, an unnamed prelude compiles against netstandard2.0, which
+// has no TimeProvider. Examples don't run until the preludes compile.
+prelude ```
+    public interface IClock
+    {
+        System.TimeProvider Time { get; }
+    }
+    ```
+
+rule TGT001 "Read the clock through TimeProvider"
+    forbid System.DateTime.UtcNow
+
+    example ```
+        public class Clock
+        {
+            public System.DateTime Read() => System.DateTime.[|UtcNow|];
+        }
+        ```

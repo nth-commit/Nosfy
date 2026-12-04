@@ -89,11 +89,10 @@ namespace Rules.Compiler.Tests
                 }
             }
 
-            // One error per mistake: a line reports at most one syntax error. A missing header
-            // is a mistake of its own, reported on whatever line comes first.
+            // One error per mistake: a line reports at most one syntax error.
             var lineStarts = LineStarts(text);
             var crowded = result.Diagnostics
-                .Where(d => d.Descriptor.Id == "RULES001" && !d.Message.StartsWith("Expected 'namespace'", StringComparison.Ordinal))
+                .Where(d => d.Descriptor.Id == "RULES001")
                 .GroupBy(d => LineOf(lineStarts, d.Span.Start))
                 .FirstOrDefault(g => g.Count() > 1);
             if (crowded != null)

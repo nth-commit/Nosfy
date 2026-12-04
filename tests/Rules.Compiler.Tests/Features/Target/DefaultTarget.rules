@@ -1,0 +1,18 @@
+// Without `target`, examples and nonexamples compile against netstandard2.0,
+// which has no TimeProvider.
+rule TGT001 "Read the clock through TimeProvider"
+    forbid System.DateTime.UtcNow
+
+    example ```
+        public class Clock
+        {
+            public System.DateTime Read(System.TimeProvider time) => System.DateTime.[|UtcNow|];
+        }
+        ```
+
+    nonexample ```
+        public class Clock
+        {
+            public System.DateTimeOffset Read(System.TimeProvider time) => time.GetUtcNow();
+        }
+        ```

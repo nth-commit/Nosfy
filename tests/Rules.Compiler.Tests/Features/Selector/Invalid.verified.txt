@@ -1,0 +1,25 @@
+error RULES003 (4,10): A selector named 'Controller' is already defined
+   4 | selector Controller
+     |          ^^^^^^^^^^
+
+error RULES003 (8,5): 'at' can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements' and 'returns', test a symbol on its own; use 'in' for the declarations around it
+   8 |     at class
+     |     ^^
+
+error RULES003 (11,5): 'to' can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements' and 'returns', test a symbol on its own; use 'in' for the declarations around it
+  11 |     to Contoso.Orders
+     |     ^^
+
+error RULES003 (14,14): 'at' can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements' and 'returns', test a symbol on its own; use 'in' for the declarations around it
+  14 |     derives (at class)
+     |              ^^
+
+error RULES003 (17,5): No selector is named 'Missing'; a single name must be a selector or a C# type keyword such as 'bool'
+  17 |     Missing
+     |     ^^^^^^^
+
+error RULES001 (20,11): Expected the end of the line, found ','
+  20 |     class ,
+     |           ^
+
+No analyzer generated.

@@ -5,7 +5,7 @@
 
 namespace Contoso version 1
 
-examples target "net8.0"
+target "net8.0"
 
 prelude ```
     namespace Xunit

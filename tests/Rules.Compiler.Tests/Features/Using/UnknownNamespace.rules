@@ -1,0 +1,14 @@
+// Each `using` must name a namespace (an alias may also name a type) that the
+// examples can see. Until they do, no name is checked and no example runs.
+using Microsoft.EntityFrameworkCore
+using Mvc = Microsoft.AspNetCore.Mvc
+
+rule USE001 "No Console"
+    forbid System.Console
+
+    example ```
+        public class C
+        {
+            public void M() => System.[|Console|].WriteLine();
+        }
+        ```

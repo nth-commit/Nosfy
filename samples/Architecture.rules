@@ -5,7 +5,7 @@ namespace Contoso version 1
 using Microsoft.AspNetCore.Mvc
 using Microsoft.EntityFrameworkCore
 
-examples target "net8.0"
+target "net8.0"
 
 // Stubs so the examples compile without real package references.
 prelude ```

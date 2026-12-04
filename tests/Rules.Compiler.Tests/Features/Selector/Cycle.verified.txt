@@ -1,0 +1,13 @@
+error RULES003 (6,9): Selector 'Itself' refers to itself: Itself -> Itself
+   6 |     not Itself
+     |         ^^^^^^
+
+error RULES003 (12,5): Selector 'Ping' refers to itself: Ping -> Pong -> Ping
+  12 |     Ping
+     |     ^^^^
+
+error RULES003 (21,8): Selector 'First' refers to itself: First -> Second -> Third -> First
+  21 |     in First
+     |        ^^^^^
+
+No analyzer generated.

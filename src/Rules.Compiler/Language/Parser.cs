@@ -370,26 +370,32 @@ namespace Rules.Compiler.Language
 
         // ------------------------------------------------------------ file
 
-        // File ::= Header ( NEWLINE Using )* ( NEWLINE Item )*
+        // File ::= ( Header ( NEWLINE FileBody )? | FileBody )?
+        // FileBody ::= Using ( NEWLINE Using )* ( NEWLINE Item )* | Item ( NEWLINE Item )*
         private RuleSetSyntax ParseFile()
         {
             var start = StartOf;
             var failed = false;
 
-            // Header ::= 'namespace' QualifiedName ( 'version' Integer )?
-            QualifiedNameSyntax name;
+            // Header ::= 'namespace' QualifiedName ( 'version' Integer )? | 'version' Integer
+            // Without a namespace, the rule set takes the project's RootNamespace (see Binder).
+            QualifiedNameSyntax? name = null;
             Token? version = null;
-            if (TryKeyword("namespace"))
+            if (AtKeyword("namespace") || AtKeyword("version"))
             {
-                var nameStart = StartOf;
-                var parts = ImmutableArray.CreateBuilder<Token>();
-                parts.Add(HeaderPart(TokenKind.Identifier, "the rule set's namespace", ref failed));
-                while (!failed && TryPunctuation("."))
+                if (TryKeyword("namespace"))
                 {
-                    parts.Add(HeaderPart(TokenKind.Identifier, "a name", ref failed));
+                    var nameStart = StartOf;
+                    var parts = ImmutableArray.CreateBuilder<Token>();
+                    parts.Add(HeaderPart(TokenKind.Identifier, "the rule set's namespace", ref failed));
+                    while (!failed && TryPunctuation("."))
+                    {
+                        parts.Add(HeaderPart(TokenKind.Identifier, "a name", ref failed));
+                    }
+
+                    name = new QualifiedNameSyntax(parts.ToImmutable(), SpanFrom(nameStart));
                 }
 
-                name = new QualifiedNameSyntax(parts.ToImmutable(), SpanFrom(nameStart));
                 if (TryKeyword("version"))
                 {
                     version = HeaderPart(TokenKind.Integer, "a version number", ref failed);
@@ -407,19 +413,20 @@ namespace Rules.Compiler.Language
             }
             else
             {
-                // Report the missing header, then read the file's items as usual. A first line
-                // that starts no item is taken for a broken header, and skipped.
-                var lineStart = _pos;
-                var error = Unexpected("'namespace' and the rule set's namespace on the first line");
-                if (!(AtKeyword("rule") || AtKeyword("selector") || AtKeyword("prelude") || AtKeyword("examples") || AtKeyword("using")))
+                // A first line that is neither a header nor the start of an item is reported with
+                // everything a first line may be, then skipped.
+                while (At(TokenKind.Newline))
                 {
-                    SkipRestOfLine(0, stopAtIndent: false);
+                    Advance();
                 }
 
-                Record(error, lineStart);
-                name = new QualifiedNameSyntax(
-                    ImmutableArray.Create(new Token(TokenKind.Identifier, "", new TextSpan(start, 0))),
-                    new TextSpan(start, 0));
+                if (!At(TokenKind.EndOfFile) && !(AtKeyword("using") || AtKeyword("rule") || AtKeyword("selector") || AtKeyword("prelude") || AtKeyword("target")))
+                {
+                    var lineStart = _pos;
+                    var error = Unexpected("'namespace', 'using', 'rule', 'selector', 'prelude' or 'target'");
+                    SkipRestOfLine(0, stopAtIndent: false);
+                    Record(error, lineStart);
+                }
             }
 
             var usings = ImmutableArray.CreateBuilder<UsingSyntax>();
@@ -509,7 +516,7 @@ namespace Rules.Compiler.Language
             return new UsingSyntax(alias, ParseQualifiedName(), SpanFrom(start));
         }
 
-        // Item ::= Selector | Prelude | ExampleTarget | Rule
+        // Item ::= Selector | Prelude | Target | Rule
         private ItemSyntax ParseItem()
         {
             var start = StartOf;
@@ -536,11 +543,10 @@ namespace Rules.Compiler.Language
                 return new PreludeSyntax(assembly, code, SpanFrom(start));
             }
 
-            if (TryKeyword("examples"))
+            if (TryKeyword("target"))
             {
-                // ExampleTarget ::= 'examples' 'target' String
-                ExpectKeyword("target");
-                return new ExampleTargetSyntax(Expect(TokenKind.String, "a target framework"), SpanFrom(start));
+                // Target ::= 'target' String
+                return new TargetSyntax(Expect(TokenKind.String, "a target framework"), SpanFrom(start));
             }
 
             if (AtKeyword("rule"))
@@ -548,7 +554,7 @@ namespace Rules.Compiler.Language
                 return ParseRule();
             }
 
-            throw Unexpected("'rule', 'selector', 'prelude' or 'examples'");
+            throw Unexpected("'rule', 'selector', 'prelude' or 'target'");
         }
 
         // ------------------------------------------------------------ rules

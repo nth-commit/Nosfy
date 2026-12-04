@@ -72,10 +72,11 @@ namespace Rules.Compiler.Binding
         /// The methods in the rules project that `custom` may call. Without it, `custom` conditions
         /// bind unchecked, as `static bool Name(ISymbol symbol)`.
         /// </param>
-        public static (BoundRuleSet? RuleSet, ImmutableArray<RulesDiagnostic> Diagnostics) Bind(RuleSetSyntax syntax, string className, CustomMethods? customs = null)
+        /// <param name="rootNamespace">The rules project's RootNamespace: the namespace of a file without a `namespace` line.</param>
+        public static (BoundRuleSet? RuleSet, ImmutableArray<RulesDiagnostic> Diagnostics) Bind(RuleSetSyntax syntax, string className, CustomMethods? customs = null, string? rootNamespace = null)
         {
             var binder = new Binder(customs);
-            var ruleSet = binder.BindRuleSet(syntax, className);
+            var ruleSet = binder.BindRuleSet(syntax, className, rootNamespace);
             var diagnostics = binder._diagnostics.ToImmutableArray();
             return (diagnostics.Any(d => d.IsError) ? null : ruleSet, diagnostics);
         }
@@ -111,13 +112,36 @@ namespace Rules.Compiler.Binding
         private void Error(TextSpan span, string message) =>
             _diagnostics.Add(new RulesDiagnostic(RulesDiagnostics.SemanticError, span, message));
 
-        private BoundRuleSet BindRuleSet(RuleSetSyntax syntax, string className)
+        private BoundRuleSet BindRuleSet(RuleSetSyntax syntax, string className, string? rootNamespace)
         {
+            // Errors about the file as a whole point at its header, or, without one, at its first line.
+            var headerSpan = syntax.Name?.Span ?? new TextSpan(syntax.Usings.Select(u => u.Span.Start).Concat(syntax.Items.Select(i => i.Span.Start)).DefaultIfEmpty(0).Min(), 0);
+
+            string ruleSetNamespace;
+            if (syntax.Name is { } name)
+            {
+                ruleSetNamespace = name.ToString();
+            }
+            else if (string.IsNullOrWhiteSpace(rootNamespace))
+            {
+                Error(headerSpan, "A rules file without a 'namespace' line takes its project's RootNamespace, and the project has none; start the file with a line such as 'namespace Contoso'");
+                ruleSetNamespace = "";
+            }
+            else if (!rootNamespace!.Split('.').All(Microsoft.CodeAnalysis.CSharp.SyntaxFacts.IsValidIdentifier))
+            {
+                Error(headerSpan, $"A rules file without a 'namespace' line takes its project's RootNamespace, and '{rootNamespace}' isn't a namespace; start the file with a line such as 'namespace Contoso', or set <RootNamespace> in the project");
+                ruleSetNamespace = "";
+            }
+            else
+            {
+                ruleSetNamespace = rootNamespace;
+            }
+
             // The file's name is the class's, so it has to be one C# accepts.
             if (!Microsoft.CodeAnalysis.CSharp.SyntaxFacts.IsValidIdentifier(className)
                 || Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetKeywordKind(className) != Microsoft.CodeAnalysis.CSharp.SyntaxKind.None)
             {
-                Error(syntax.Name.Span, $"A rules file's name is its analyzer's class name, so '{className}' must be a C# identifier that isn't a keyword; rename the file, as in '{Suggest(className)}.rules'");
+                Error(headerSpan, $"A rules file's name is its analyzer's class name, so '{className}' must be a C# identifier that isn't a keyword; rename the file, as in '{Suggest(className)}.rules'");
             }
 
             if (syntax.Version is { } version && version.Value != "1")
@@ -126,7 +150,7 @@ namespace Rules.Compiler.Binding
             }
 
             var usings = BindUsings(syntax.Usings);
-            _analyzerType = syntax.Name + "." + className;
+            _analyzerType = ruleSetNamespace + "." + className;
 
             foreach (var selector in syntax.Selectors)
             {
@@ -141,7 +165,7 @@ namespace Rules.Compiler.Binding
             var ids = new HashSet<string>();
             var preludes = ImmutableArray.CreateBuilder<BoundPrelude>();
             var preludeNames = new HashSet<string>();
-            ExampleTargetSyntax? target = null;
+            TargetSyntax? target = null;
             foreach (var item in syntax.Items)
             {
                 switch (item.Value)
@@ -152,15 +176,15 @@ namespace Rules.Compiler.Binding
                     case PreludeSyntax prelude:
                         preludes.Add(BindPrelude(prelude, preludeNames));
                         break;
-                    case ExampleTargetSyntax exampleTarget:
+                    case TargetSyntax targetSyntax:
                         if (target != null)
                         {
-                            Error(exampleTarget.Span, "A file has at most one 'examples target'");
+                            Error(targetSyntax.Span, "A file has at most one 'target'");
                         }
                         else
                         {
-                            target = exampleTarget;
-                            BindExampleTarget(exampleTarget);
+                            target = targetSyntax;
+                            BindTarget(targetSyntax);
                         }
 
                         break;
@@ -180,11 +204,11 @@ namespace Rules.Compiler.Binding
             }
 
             return new BoundRuleSet(
-                syntax.Name.ToString(),
+                ruleSetNamespace,
                 className,
                 OrderSelectors(syntax.Selectors),
                 rules.ToImmutable(),
-                new BoundExamples(target?.Framework.Value ?? ExampleTargets.Default, preludes.ToImmutable(), usings));
+                new BoundExamples(target?.Framework.Value ?? TargetFrameworks.Default, preludes.ToImmutable(), usings));
         }
 
         private void BindSelector(SelectorSyntax selector)
@@ -317,12 +341,12 @@ namespace Rules.Compiler.Binding
             return new BoundPrelude(prelude.AssemblyName?.Value, prelude.Code.Value, prelude.Code.Span);
         }
 
-        private void BindExampleTarget(ExampleTargetSyntax target)
+        private void BindTarget(TargetSyntax target)
         {
             var framework = target.Framework.Value;
-            if (!ExampleTargets.Supported.Contains(framework))
+            if (!TargetFrameworks.Supported.Contains(framework))
             {
-                Error(target.Framework.Span, $"Unknown examples target '{framework}'; use one of {string.Join(", ", ExampleTargets.Supported)}");
+                Error(target.Framework.Span, $"Unknown target '{framework}'; use one of {string.Join(", ", TargetFrameworks.Supported)}");
             }
         }
 

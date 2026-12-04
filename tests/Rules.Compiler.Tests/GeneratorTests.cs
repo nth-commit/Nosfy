@@ -181,6 +181,39 @@ namespace Rules.Compiler.Tests
             Assert.IsType<Binding.BoundOrPredicate>(not.Operand.Value);
         }
 
+        [Fact]
+        public void A_file_without_a_namespace_line_takes_the_root_namespace()
+        {
+            var (sources, diagnostics) = GenerateText("Time.rules", "rule TIME1 \"Title\"\n    forbid System.DateTime.Now\n", rootNamespace: "Contoso.Rules");
+
+            Assert.Empty(diagnostics);
+            Assert.Contains("namespace Contoso.Rules", Assert.Single(sources));
+            Assert.Contains("public sealed partial class Time :", sources[0]);
+        }
+
+        [Fact]
+        public void A_version_line_needs_no_namespace()
+        {
+            var result = RulesGenerator.Compile("Time.rules", "version 1\nrule TIME1 \"Title\"\n    forbid System.DateTime.Now\n", rootNamespace: "Contoso.Rules");
+
+            Assert.Empty(result.Diagnostics);
+            Assert.Equal("Contoso.Rules", result.RuleSet!.Namespace);
+        }
+
+        [Theory]
+        [InlineData(null, "A rules file without a 'namespace' line takes its project's RootNamespace, and the project has none")]
+        [InlineData("My-Rules", "A rules file without a 'namespace' line takes its project's RootNamespace, and 'My-Rules' isn't a namespace")]
+        public void Reports_a_file_without_a_namespace(string? rootNamespace, string message)
+        {
+            var result = RulesGenerator.Compile("Time.rules", "\nrule TIME1 \"Title\"\n    forbid System.DateTime.Now\n", rootNamespace: rootNamespace);
+
+            var diagnostic = Assert.Single(result.Diagnostics);
+            Assert.Equal("RULES003", diagnostic.Descriptor.Id);
+            Assert.StartsWith(message, diagnostic.Message);
+            Assert.Equal(new TextSpan(1, 0), diagnostic.Span);
+            Assert.Null(result.RuleSet);
+        }
+
         [Theory]
         [InlineData("    forbid Unknown\n", "RULES003", "No selector is named 'Unknown'")]
         [InlineData("    require modifier sealed\n        at class\n", "RULES002", "'require' is not supported")]
@@ -203,10 +236,13 @@ namespace Rules.Compiler.Tests
         /// Runs the generator as a rules project would: over the rules file, in a compilation with the
         /// project's own <paramref name="code"/>, where `custom` methods live, and the engine it uses.
         /// </summary>
-        internal static (ImmutableArray<string> Sources, ImmutableArray<Diagnostic> Diagnostics) GenerateText(string path, string text, IReadOnlyList<string>? code = null)
+        /// <param name="rootNamespace">The project's RootNamespace, as build/Rules.targets passes it to the generator.</param>
+        internal static (ImmutableArray<string> Sources, ImmutableArray<Diagnostic> Diagnostics) GenerateText(string path, string text, IReadOnlyList<string>? code = null, string? rootNamespace = null)
         {
-            var driver = CSharpGeneratorDriver.Create(new RulesGenerator())
-                .AddAdditionalTexts(ImmutableArray.Create<AdditionalText>(new RulesText(path, text)));
+            var driver = CSharpGeneratorDriver.Create(
+                new[] { new RulesGenerator().AsSourceGenerator() },
+                ImmutableArray.Create<AdditionalText>(new RulesText(path, text)),
+                optionsProvider: new BuildProperties(rootNamespace));
             // Without code of its own, the project has nothing `custom` could call; leaving the engine out
             // keeps the many generator runs in these tests fast.
             var compilation = code == null
@@ -221,9 +257,9 @@ namespace Rules.Compiler.Tests
         internal static DiagnosticAnalyzer BuildAnalyzer(string rulesPath) =>
             BuildAnalyzerFromText(Repository.Path(rulesPath), Repository.Read(rulesPath), ProjectCode(rulesPath));
 
-        internal static DiagnosticAnalyzer BuildAnalyzerFromText(string path, string text, IReadOnlyList<string>? code = null)
+        internal static DiagnosticAnalyzer BuildAnalyzerFromText(string path, string text, IReadOnlyList<string>? code = null, string? rootNamespace = null)
         {
-            var (generated, diagnostics) = GenerateText(path, text, code);
+            var (generated, diagnostics) = GenerateText(path, text, code, rootNamespace);
             Assert.Empty(diagnostics);
 
             var trees = ProjectTrees(code).Concat(generated.Select(s => CSharpSyntaxTree.ParseText(s))).ToList();
@@ -253,6 +289,36 @@ namespace Rules.Compiler.Tests
 
             var diagnostics = await compilation.WithAnalyzers(ImmutableArray.Create(analyzer)).GetAnalyzerDiagnosticsAsync();
             return diagnostics.OrderBy(d => d.Location.SourceSpan.Start).ToImmutableArray();
+        }
+
+        /// <summary>The build properties the generator sees: only RootNamespace, when given.</summary>
+        private sealed class BuildProperties : AnalyzerConfigOptionsProvider
+        {
+            private readonly Options _global;
+
+            public BuildProperties(string? rootNamespace) =>
+                _global = new Options(rootNamespace == null ? null : ("build_property.RootNamespace", rootNamespace));
+
+            public override AnalyzerConfigOptions GlobalOptions => _global;
+
+            public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => Options.Empty;
+
+            public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => Options.Empty;
+
+            private sealed class Options : AnalyzerConfigOptions
+            {
+                public static readonly Options Empty = new Options(null);
+
+                private readonly (string Key, string Value)? _option;
+
+                public Options((string Key, string Value)? option) => _option = option;
+
+                public override bool TryGetValue(string key, out string value)
+                {
+                    value = _option is { } option && option.Key == key ? option.Value : null!;
+                    return value != null;
+                }
+            }
         }
 
         private sealed class RulesText : AdditionalText

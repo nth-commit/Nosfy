@@ -1,0 +1,5 @@
+error CS0029 (6,33): prelude "Contoso.Stubs": Cannot implicitly convert type 'string' to 'int'
+   6 |             public int Ticks => "not an int";
+     |                                 ^^^^^^^^^^^^
+
+Examples: 0 passed, 0 failed.

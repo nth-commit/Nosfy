@@ -1,0 +1,5 @@
+error RULES002 (3,9): 'at' is not supported by this version of the rules compiler
+   3 |         at class
+     |         ^^
+
+No analyzer generated.

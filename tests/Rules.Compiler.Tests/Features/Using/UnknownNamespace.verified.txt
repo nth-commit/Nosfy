@@ -1,0 +1,9 @@
+error RULES011 (3,7): 'Microsoft.EntityFrameworkCore' isn't a namespace in the examples' references (netstandard2.0)
+   3 | using Microsoft.EntityFrameworkCore
+     |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error RULES011 (4,13): 'Microsoft.AspNetCore.Mvc' isn't a namespace or type in the examples' references (netstandard2.0)
+   4 | using Mvc = Microsoft.AspNetCore.Mvc
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^
+
+Examples: 0 passed, 0 failed.

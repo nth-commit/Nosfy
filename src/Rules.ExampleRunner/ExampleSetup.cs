@@ -8,7 +8,7 @@ using Rules.Compiler.Binding;
 namespace Rules.ExampleRunner
 {
     /// <summary>
-    /// What every example in a rules file compiles with: the examples target's reference
+    /// What every example in a rules file compiles with: the target's reference
     /// assemblies, an assembly per named prelude, and the source of the unnamed preludes.
     /// </summary>
     public sealed class ExampleSetup

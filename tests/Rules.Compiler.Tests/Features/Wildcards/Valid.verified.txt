@@ -1,0 +1,173 @@
+reported WLD001 (warning) (185,60): Exporter.Read(string) uses System.IO.File
+ 185 |             public string Read(string path) => System.IO.[|File|].ReadAllText(System.IO.[|Path|].GetFullPath(path));
+     |                                                            ^^^^
+
+reported WLD001 (warning) (185,91): Exporter.Read(string) uses System.IO.Path
+ 185 |             public string Read(string path) => System.IO.[|File|].ReadAllText(System.IO.[|Path|].GetFullPath(path));
+     |                                                                                           ^^^^
+
+reported WLD002 (warning) (202,44): Anything in System.IO
+ 202 |             public System.IO.Compression.[|CompressionLevel|] Level = System.IO.Compression.[|CompressionLevel|].[|Fastest|];
+     |                                            ^^^^^^^^^^^^^^^^
+
+reported WLD002 (warning) (202,95): Anything in System.IO
+ 202 |             public System.IO.Compression.[|CompressionLevel|] Level = System.IO.Compression.[|CompressionLevel|].[|Fastest|];
+     |                                                                                               ^^^^^^^^^^^^^^^^
+
+reported WLD002 (warning) (202,116): Anything in System.IO
+ 202 |             public System.IO.Compression.[|CompressionLevel|] Level = System.IO.Compression.[|CompressionLevel|].[|Fastest|];
+     |                                                                                                                    ^^^^^^^
+
+reported WLD002 (warning) (204,60): Anything in System.IO
+ 204 |             public string Read(string path) => System.IO.[|File|].[|ReadAllText|](path);
+     |                                                            ^^^^
+
+reported WLD002 (warning) (204,69): Anything in System.IO
+ 204 |             public string Read(string path) => System.IO.[|File|].[|ReadAllText|](path);
+     |                                                                     ^^^^^^^^^^^
+
+reported WLD003 (warning) (217,47): Console in a CLI namespace
+ 217 |                 public void Run() => System.[|Console|].WriteLine("run");
+     |                                               ^^^^^^^
+
+reported WLD004 (warning) (241,19): Console inside Main methods
+ 241 |                 [|Console|].WriteLine("start");
+     |                   ^^^^^^^
+
+reported WLD004 (warning) (242,38): Console inside Main methods
+ 242 |                 Action log = () => [|Console|].WriteLine("lambda");
+     |                                      ^^^^^^^
+
+matched Infrastructure (13,29): namespace Contoso.Infrastructure
+  13 |         namespace Contoso.[|Infrastructure|] { }
+     |                             ^^^^^^^^^^^^^^
+
+matched Infrastructure (14,36): namespace Contoso.Orders.Infrastructure
+  14 |         namespace Contoso.Orders.[|Infrastructure|] { }
+     |                                    ^^^^^^^^^^^^^^
+
+matched Infrastructure (15,44): namespace Contoso.Orders.Billing.Infrastructure
+  15 |         namespace Contoso.Orders.Billing.[|Infrastructure|]
+     |                                            ^^^^^^^^^^^^^^
+
+matched InInfrastructure (29,28): class SqlStore
+  29 |             public class [|SqlStore|]
+     |                            ^^^^^^^^
+
+matched InInfrastructure (34,27): enum StoreKind
+  34 |             public enum [|StoreKind|] { Sql, Memory }
+     |                           ^^^^^^^^^
+
+matched InInfrastructure (37,51): namespace Contoso.Orders.Infrastructure.Sql
+  37 |         namespace Contoso.Orders.Infrastructure.[|Sql|]
+     |                                                   ^^^
+
+matched Members (53,31): field Order._count
+  53 |                 private int [|_count|];
+     |                               ^^^^^^
+
+matched Members (54,36): const Order.MaxLines
+  54 |                 public const int [|MaxLines|] = 10;
+     |                                    ^^^^^^^^
+
+matched Members (55,45): event Order.Shipped
+  55 |                 public event EventHandler [|Shipped|];
+     |                                             ^^^^^^^
+
+matched Members (57,26): static constructor Order.Order()
+  57 |                 static [|Order|]() { }
+     |                          ^^^^^
+
+matched Members (58,26): constructor Order.Order(int)
+  58 |                 public [|Order|](int count) => _count = count;
+     |                          ^^^^^
+
+matched Members (59,20): destructor Order.~Order()
+  59 |                 ~[|Order|]() { }
+     |                    ^^^^^
+
+matched Members (61,33): property Order.Name
+  61 |                 public string [|Name|] { get; set; } = "";
+     |                                 ^^^^
+
+matched Members (62,30): indexer Order.this[int]
+  62 |                 public int [|this|][int index] => index;
+     |                              ^^^^
+
+matched Members (64,31): method Order.Ship<T>(T)
+  64 |                 public void [|Ship|]<T>(T item)
+     |                               ^^^^
+
+matched Members (70,36): method Order.IDisposable.Dispose()
+  70 |                 void IDisposable.[|Dispose|]() { }
+     |                                    ^^^^^^^
+
+matched Members (72,48): operator Order.operator +(Order, Order)
+  72 |                 public static Order operator [|+|](Order a, Order b) => a;
+     |                                                ^
+
+matched Members (73,51): conversion Order.implicit operator int(Order)
+  73 |                 public static implicit operator [|int|](Order order) => order._count;
+     |                                                   ^^^
+
+matched Members (75,31): enum Order.Status
+  75 |                 public enum [|Status|] { Open, Closed }
+     |                               ^^^^^^
+
+matched Members (76,32): class Order.Line
+  76 |                 public class [|Line|] { }
+     |                                ^^^^
+
+matched Constructors (89,26): static constructor Order.Order()
+  89 |                 static [|Order|]() { }
+     |                          ^^^^^
+
+matched Constructors (90,26): constructor Order.Order()
+  90 |                 public [|Order|]() { }
+     |                          ^^^^^
+
+matched Constructors (91,26): constructor Order.Order(int)
+  91 |                 public [|Order|](int lines) { }
+     |                          ^^^^^
+
+matched PairHandler (104,32): interface IHandler<TRequest, TResponse>
+ 104 |             public interface [|IHandler|]<TRequest, TResponse> { }
+     |                                ^^^^^^^^
+
+matched AnyHandler (114,32): interface IHandler
+ 114 |             public interface [|IHandler|] { }
+     |                                ^^^^^^^^
+
+matched AnyHandler (115,32): interface IHandler<T>
+ 115 |             public interface [|IHandler|]<T> { }
+     |                                ^^^^^^^^
+
+matched AnyHandler (116,32): interface IHandler<TRequest, TResponse>
+ 116 |             public interface [|IHandler|]<TRequest, TResponse> { }
+     |                                ^^^^^^^^
+
+matched Mains (128,38): method Program.Main()
+ 128 |                 public static void [|Main|]() { }
+     |                                      ^^^^
+
+matched Mains (133,33): field Settings.Main
+ 133 |                 public string [|Main|] = "";
+     |                                 ^^^^
+
+matched Mains (142,21): namespace Main
+ 142 |         namespace [|Main|] { }
+     |                     ^^^^
+
+matched EntryPoints (151,34): method Program.Main()
+ 151 |             public static void [|Main|]() { }
+     |                                  ^^^^
+
+matched Disposers (168,27): method Connection.Dispose()
+ 168 |             public void [|Dispose|]() { }
+     |                           ^^^^^^^
+
+matched Disposers (173,32): method Reader.IDisposable.Dispose()
+ 173 |             void IDisposable.[|Dispose|]() { }
+     |                                ^^^^^^^
+
+Examples: 14 passed, 0 failed.

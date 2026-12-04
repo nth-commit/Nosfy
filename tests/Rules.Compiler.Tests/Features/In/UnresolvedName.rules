@@ -1,0 +1,14 @@
+// A namespace after `in` must exist when the examples compile.
+rule IN001 "A misspelled namespace"
+    forbid System.Console
+        in Contoso.Ordrs
+
+    example ```
+        namespace Contoso.Orders
+        {
+            public class C
+            {
+                public void M() => System.[|Console|].WriteLine();
+            }
+        }
+        ```

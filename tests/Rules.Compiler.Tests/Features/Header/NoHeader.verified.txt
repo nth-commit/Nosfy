@@ -1,0 +1,5 @@
+reported HDR001 (warning) (10,41): No Console
+  10 |             public void M() => System.[|Console|].WriteLine();
+     |                                         ^^^^^^^
+
+Examples: 1 passed, 0 failed.

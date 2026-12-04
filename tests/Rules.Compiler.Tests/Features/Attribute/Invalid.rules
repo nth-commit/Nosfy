@@ -1,0 +1,5 @@
+rule ATT001 "Two attributes in one occurrence"
+    forbid attribute Audit attribute Reviewed
+
+rule ATT002 "Closed generic attribute names"
+    forbid attribute Contoso.Tag<int>

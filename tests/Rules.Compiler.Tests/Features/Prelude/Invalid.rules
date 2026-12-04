@@ -1,0 +1,13 @@
+prelude "Contoso.Stubs" ```
+    namespace A { }
+    ```
+
+prelude "Contoso.Stubs" ```
+    namespace B { }
+    ```
+
+prelude "not an assembly name!" ```
+    namespace C { }
+    ```
+
+prelude

@@ -25,10 +25,17 @@ namespace Rules.Compiler
             // so an edit elsewhere in the project doesn't rerun the rules compiler.
             var customs = context.CompilationProvider.Select((compilation, cancellationToken) => CustomMethods.From(compilation, cancellationToken));
 
-            context.RegisterSourceOutput(files.Combine(customs), (spc, pair) => Generate(spc, pair.Left, pair.Right));
+            // A file without a `namespace` line takes the project's RootNamespace, which build/Rules.targets
+            // makes visible to the compiler.
+            var rootNamespace = context.AnalyzerConfigOptionsProvider.Select((options, _) =>
+                options.GlobalOptions.TryGetValue("build_property.RootNamespace", out var value) && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null);
+
+            context.RegisterSourceOutput(
+                files.Combine(customs.Combine(rootNamespace)),
+                (spc, pair) => Generate(spc, pair.Left, pair.Right.Left, pair.Right.Right));
         }
 
-        private static void Generate(SourceProductionContext context, AdditionalText file, CustomMethods customs)
+        private static void Generate(SourceProductionContext context, AdditionalText file, CustomMethods customs, string? rootNamespace)
         {
             var text = file.GetText(context.CancellationToken);
             if (text == null)
@@ -38,7 +45,7 @@ namespace Rules.Compiler
 
             try
             {
-                var result = Compile(file.Path, text.ToString(), customs);
+                var result = Compile(file.Path, text.ToString(), customs, rootNamespace);
                 foreach (var diagnostic in result.Diagnostics)
                 {
                     context.ReportDiagnostic(Diagnostic.Create(
@@ -66,14 +73,15 @@ namespace Rules.Compiler
         /// Parses and binds one rules file. The binder runs even when there are syntax
         /// errors, so every error shows at once; the rule set is generated only when there are none.
         /// Public for tests and tools. The file name, without its extension, is the generated
-        /// analyzer's class name: Minimal.rules gives class Minimal. Without <paramref name="customs"/>,
+        /// analyzer's class name: Minimal.rules gives class Minimal. Its namespace is the file's
+        /// `namespace` line, or else <paramref name="rootNamespace"/>. Without <paramref name="customs"/>,
         /// `custom` conditions are not checked against the rules project, so the result is for
         /// reading, not for emitting.
         /// </summary>
-        public static CompileResult Compile(string path, string text, CustomMethods? customs = null)
+        public static CompileResult Compile(string path, string text, CustomMethods? customs = null, string? rootNamespace = null)
         {
             var parse = Parser.Parse(text);
-            var (ruleSet, diagnostics) = Binder.Bind(parse.RuleSet, System.IO.Path.GetFileNameWithoutExtension(path), customs);
+            var (ruleSet, diagnostics) = Binder.Bind(parse.RuleSet, System.IO.Path.GetFileNameWithoutExtension(path), customs, rootNamespace);
             return new CompileResult(
                 parse.RuleSet,
                 parse.HasErrors ? null : ruleSet,

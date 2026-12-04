@@ -1,0 +1,3 @@
+// A C# keyword is no class name either.
+rule HDR001 "A rule"
+    forbid System.Console

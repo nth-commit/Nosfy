@@ -1,5 +1,0 @@
-reported PRE001 (warning) (46,88): Orders._clock uses Contoso.Clocks.SystemClock; inject IClock
-  46 |             private readonly Contoso.Abstractions.IClock _clock = new Contoso.Clocks.[|SystemClock|]();
-     |                                                                                        ^^^^^^^^^^^
-
-Examples: 2 passed, 0 failed.

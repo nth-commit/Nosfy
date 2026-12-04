@@ -24,7 +24,7 @@ namespace Rules.Compiler.Tests
             var ruleSet = Parser.Parse(Repository.Read("samples/Minimal/Rules/Minimal.rules")).RuleSet!;
 
             var rule = ruleSet.Rules.First();
-            Assert.Equal("Contoso", ruleSet.Name.ToString());
+            Assert.Equal("Contoso", ruleSet.Name?.ToString());
             Assert.Equal("MIN001", rule.Id.Value);
             Assert.Equal("Read the time through TimeProvider", rule.Title.Value);
             Assert.Equal(new[] { "severity", "message" }, rule.Settings.Select(s => s.Keyword.Value));
@@ -86,7 +86,6 @@ namespace Rules.Compiler.Tests
         public void Reads_selectors_with_examples()
         {
             const string text =
-                "namespace Contoso.Selectors\n" +
                 "selector Handler\n" +
                 "    implements MediatR.IRequestHandler<,>\n" +
                 "    not abstract\n" +
@@ -113,7 +112,7 @@ namespace Rules.Compiler.Tests
         [InlineData("forbid", "Expected a condition, found the end of the line")]
         public void Reports_condition_errors(string effect, string message)
         {
-            var result = Parser.Parse($"namespace Contoso.Effects\nrule TEST1 \"Title\"\n    {effect}\n");
+            var result = Parser.Parse($"rule TEST1 \"Title\"\n    {effect}\n");
 
             Assert.Contains(message, Assert.Single(result.Diagnostics).Message);
         }
@@ -122,7 +121,6 @@ namespace Rules.Compiler.Tests
         public void Reports_conditions_after_a_selectors_examples()
         {
             const string text =
-                "namespace Contoso.Selectors\n" +
                 "selector Handler\n" +
                 "    class\n" +
                 "    example ```\n" +
@@ -137,9 +135,9 @@ namespace Rules.Compiler.Tests
         }
 
         [Theory]
-        [InlineData("namespace Contoso.Bad\nrule BAD1 \"Title\"\n\tforbid System.Console\n", "tab")]
-        [InlineData("namespace Contoso.Bad\nrule BAD1 \"Title\"\n        forbid System.Console\n    severity error\n", "indent")]
-        [InlineData("  namespace Contoso.Bad\n", "indent")]
+        [InlineData("rule BAD1 \"Title\"\n\tforbid System.Console\n", "tab")]
+        [InlineData("rule BAD1 \"Title\"\n        forbid System.Console\n    severity error\n", "indent")]
+        [InlineData("  rule BAD1 \"Title\"\n    forbid System.Console\n", "indent")]
         public void Reports_layout_errors(string text, string word)
         {
             var diagnostic = Assert.Single(Parser.Parse(text).Diagnostics);
@@ -192,7 +190,7 @@ namespace Rules.Compiler.Tests
             "forbid", "A rule has one effect; for several checks under one ID, use 'case' blocks")]
         public void Reports_misplaced_cases(string body, string at, string message)
         {
-            var text = "namespace Contoso.Cases\nrule CASE1 \"Title\"\n" + body;
+            var text = "rule CASE1 \"Title\"\n" + body;
 
             var diagnostic = Assert.Single(Parser.Parse(text).Diagnostics);
 
@@ -203,7 +201,7 @@ namespace Rules.Compiler.Tests
         [Fact]
         public void Reports_a_syntax_error_at_its_token()
         {
-            const string text = "namespace Contoso.Broken\n\nrule BAD1 \"Title\"\n    forbid System.Console ,\n";
+            const string text = "rule BAD1 \"Title\"\n    forbid System.Console ,\n";
 
             var diagnostic = Assert.Single(Parser.Parse(text).Diagnostics);
 
@@ -225,7 +223,7 @@ namespace Rules.Compiler.Tests
         [InlineData("custom AddControllerBase", "custom AddControllerBase")]
         public void Reads_fix_actions(string action, string expected)
         {
-            var result = Parser.Parse($"namespace Contoso.Fixes\nrule FIX1 \"Title\"\n    forbid System.Console\n    fix \"Title\"\n        {action}\n");
+            var result = Parser.Parse($"rule FIX1 \"Title\"\n    forbid System.Console\n    fix \"Title\"\n        {action}\n");
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
             var fix = Assert.Single(Assert.IsType<RuleBodySyntax>(result.RuleSet.Rules.Single().Content.Value).Fixes);
@@ -235,7 +233,7 @@ namespace Rules.Compiler.Tests
         [Fact]
         public void Reads_named_fixes_and_fixes_derived_from_the_effect()
         {
-            var result = Parser.Parse("namespace Contoso.Fixes\nrule FIX1 \"Title\"\n    require modifier sealed\n    fix \"Seal it\"\n    fix other \"Other\"\n        remove statement\n");
+            var result = Parser.Parse("rule FIX1 \"Title\"\n    require modifier sealed\n    fix \"Seal it\"\n    fix other \"Other\"\n        remove statement\n");
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
             var fixes = Assert.IsType<RuleBodySyntax>(result.RuleSet.Rules.Single().Content.Value).Fixes;
@@ -253,7 +251,7 @@ namespace Rules.Compiler.Tests
         [InlineData("frob", "Expected a fix action ('add', 'remove', 'rename', 'replace', 'todo' or 'custom'), found identifier 'frob'")]
         public void Reports_fix_action_errors(string action, string message)
         {
-            var result = Parser.Parse($"namespace Contoso.Fixes\nrule FIX1 \"Title\"\n    forbid System.Console\n    fix \"Title\"\n        {action}\n");
+            var result = Parser.Parse($"rule FIX1 \"Title\"\n    forbid System.Console\n    fix \"Title\"\n        {action}\n");
 
             Assert.Equal(new[] { message }, result.Diagnostics.Select(d => d.Message));
         }
@@ -268,14 +266,14 @@ namespace Rules.Compiler.Tests
         [Fact]
         public void Rejects_braces()
         {
-            const string text = "namespace Contoso.Old\nrule OLD1 \"Title\" {\n    forbid System.Console\n}\n";
+            const string text = "rule OLD1 \"Title\" {\n    forbid System.Console\n}\n";
 
             Assert.NotEmpty(Parser.Parse(text).Diagnostics);
         }
 
         private static EffectSyntax ParseEffect(string effect)
         {
-            var result = Parser.Parse($"namespace Contoso.Effects\nrule TEST1 \"Title\"\n    {effect}\n");
+            var result = Parser.Parse($"rule TEST1 \"Title\"\n    {effect}\n");
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
             return Assert.IsType<RuleBodySyntax>(result.RuleSet.Rules.Single().Content.Value).Effect!;

@@ -1,5 +1,0 @@
-error CS0246 (10,20): prelude: The type or namespace name 'DateTime' could not be found (are you missing a using directive or an assembly reference?)
-  10 |             public DateTime Now => default;
-     |                    ^^^^^^^^
-
-Examples: 0 passed, 0 failed.

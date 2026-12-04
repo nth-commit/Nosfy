@@ -1,0 +1,37 @@
+reported RST001 (warning) (39,36): OrderEndpoint uses Contoso.Orders.Infrastructure.SqlOrderStore
+  39 |                 private readonly [|SqlOrderStore|] _store = new [|SqlOrderStore|]();
+     |                                    ^^^^^^^^^^^^^
+
+reported RST001 (warning) (39,67): OrderEndpoint._store uses Contoso.Orders.Infrastructure.SqlOrderStore
+  39 |                 private readonly [|SqlOrderStore|] _store = new [|SqlOrderStore|]();
+     |                                                                   ^^^^^^^^^^^^^
+
+reported RST001 (warning) (94,23): OrderEndpoint.Save() uses Contoso.Orders.Infrastructure.SqlOrderStore
+  94 |                     [|var|] store = Contoso.Orders.Composition.Stores.Create();
+     |                       ^^^
+
+reported RST001 (warning) (95,29): OrderEndpoint.Save() uses Contoso.Orders.Infrastructure.SqlOrderStore.Save()
+  95 |                     store.[|Save|]();
+     |                             ^^^^
+
+reported RST002 (warning) (113,51): Only the system clock reads the time
+ 113 |             public DateTime Stamp() => DateTime.[|UtcNow|];
+     |                                                   ^^^^^^
+
+reported RST003 (warning) (144,48): Console belongs to entry points and the CLI
+ 144 |                 public void Ship() => System.[|Console|].WriteLine("shipped");
+     |                                                ^^^^^^^
+
+reported RST004 (warning) (183,50): Internal types stay with internal code and the composition root
+ 183 |                 public Contoso.Orders.Internal.[|PriceRules|] Rules = new Contoso.Orders.Internal.[|PriceRules|]();
+     |                                                  ^^^^^^^^^^
+
+reported RST004 (warning) (183,101): Internal types stay with internal code and the composition root
+ 183 |                 public Contoso.Orders.Internal.[|PriceRules|] Rules = new Contoso.Orders.Internal.[|PriceRules|]();
+     |                                                                                                     ^^^^^^^^^^
+
+reported RST005 (warning) (218,52): Connections are used by repositories
+ 218 |                 public OrderService(Contoso.Data.[|IConnection|] connection) => connection.Open();
+     |                                                    ^^^^^^^^^^^
+
+Examples: 12 passed, 0 failed.

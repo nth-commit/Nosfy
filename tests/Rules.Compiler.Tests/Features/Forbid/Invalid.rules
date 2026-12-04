@@ -1,0 +1,11 @@
+rule FBD001 "A single name is a selector"
+    forbid Unknown
+
+rule FBD002 "Closed generics"
+    forbid System.Collections.Generic.List<int>
+
+rule FBD003 "A missing condition"
+    forbid
+
+rule FBD004 "A stray token"
+    forbid System.Console ,

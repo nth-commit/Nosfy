@@ -1,0 +1,57 @@
+error RULES010 (4,5): Classes example "a marked name the selector doesn't match": expected Classes to match method Order.Ship() at 'Ship' (3,17), but it doesn't
+   4 |     example "a marked name the selector doesn't match" ```
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error RULES010 (11,5): Classes example "a declaration the selector matches but that isn't marked": Classes also matches class Invoice at 'Invoice' (2,14), class Receipt at 'Receipt' (3,14), which aren't marked
+  11 |     example "a declaration the selector matches but that isn't marked" ```
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error RULES010 (17,5): Classes example "a span that isn't a name": 'public' (1,22) isn't the name of a declaration or a reference
+  17 |     example "a span that isn't a name" ```
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error RULES010 (21,5): Classes example "without spans, nothing matches": expected Classes to match a declaration, but it matches none
+  21 |     example "without spans, nothing matches" ```
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error RULES010 (25,5): Classes nonexample "something matches": expected Classes to match no declaration, but it matches class Order at 'Order' (1,14)
+  25 |     nonexample "something matches" ```
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error RULES010 (30,5): Classes nonexample "spans": a nonexample can't mark spans with [| |]
+  30 |     nonexample "spans" ```
+     |     ^^^^^^^^^^^^^^^^^^^^^^
+
+error CS0246 (35,34): Classes example "a compile error": The type or namespace name 'Missing' could not be found (are you missing a using directive or an assembly reference?)
+  35 |         public class [|Order|] : Missing { }
+     |                                  ^^^^^^^
+
+matched Classes (5,24): class Order
+   5 |         public class [|Order|]
+     |                        ^^^^^
+
+matched Classes (12,24): class Order
+  12 |         public class [|Order|] { }
+     |                        ^^^^^
+
+matched Classes (13,22): class Invoice
+  13 |         public class Invoice { }
+     |                      ^^^^^^^
+
+matched Classes (14,22): class Receipt
+  14 |         public class Receipt { }
+     |                      ^^^^^^^
+
+matched Classes (18,24): class Order
+  18 |         public class [|Order|] { [|public|] void Ship() { } }
+     |                        ^^^^^
+
+matched Classes (26,22): class Order
+  26 |         public class Order { }
+     |                      ^^^^^
+
+matched Classes (39,24): class Order
+  39 |         public class [|Order|] { }
+     |                        ^^^^^
+
+Examples: 1 passed, 7 failed.

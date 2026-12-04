@@ -1,0 +1,6 @@
+target "net7.0"
+target "net8.0"
+target
+
+rule TGT001 "No Console"
+    forbid System.Console
