@@ -10,6 +10,7 @@
 //   - indentation for rule bodies
 //   - example and nonexample, checked when this project builds, for
 //     rules and for selectors
+//   - `custom`, calling a method in this project (BlockingCalls.cs)
 
 ruleset Contoso.Minimal
 
@@ -86,5 +87,34 @@ rule MIN003 "Read environment variables at startup"
         public static class Program
         {
             public static void Main() => System.Environment.GetEnvironmentVariable("NAME");
+        }
+        ```
+
+// A check below the symbol level: whether a reference sits in async code.
+rule MIN004 "Await tasks in async code"
+    severity warning
+    message "{site} blocks on {target}; await the task instead"
+
+    forbid custom BlocksInAsync
+
+    example ```
+        using System.Threading.Tasks;
+
+        public class Loader
+        {
+            public async Task<int> Load(Task<int> count)
+            {
+                await Task.Yield();
+                return count.[|Result|];
+            }
+        }
+        ```
+
+    nonexample "blocking outside async code" ```
+        using System.Threading.Tasks;
+
+        public class Loader
+        {
+            public int Load(Task<int> count) => count.Result;
         }
         ```

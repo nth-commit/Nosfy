@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 
 namespace Contoso.Minimal.Consumer
 {
@@ -18,5 +19,14 @@ namespace Contoso.Minimal.Consumer
     {
         public string Greet(string? name) =>
             "Hello, " + (name ?? Environment.GetEnvironmentVariable("USER"));   // MIN003
+    }
+
+    public class Loader
+    {
+        public async Task<string> Load(Task<string> name)
+        {
+            await Task.Yield();
+            return name.Result;   // MIN004
+        }
     }
 }

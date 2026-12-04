@@ -56,9 +56,24 @@ namespace Rules.Compiler.Binding
         /// <summary>`using Name`, in file order.</summary>
         private ImmutableArray<string> _imports = ImmutableArray<string>.Empty;
 
-        public static (BoundRuleSet? RuleSet, ImmutableArray<RulesDiagnostic> Diagnostics) Bind(RuleSetSyntax syntax)
+        /// <summary>The methods `custom` may call; null when there is no rules project to check.</summary>
+        private readonly CustomMethods? _customs;
+
+        /// <summary>The generated analyzer's full name, whose partial class holds `custom` methods.</summary>
+        private string _analyzerType = "";
+
+        /// <summary>While an attribute occurrence's conditions bind: they test the declaration carrying it.</summary>
+        private bool _attributeOccurrence;
+
+        private Binder(CustomMethods? customs) => _customs = customs;
+
+        /// <param name="customs">
+        /// The methods in the rules project that `custom` may call. Without it, `custom` conditions
+        /// bind unchecked, as `static bool Name(ISymbol symbol)`.
+        /// </param>
+        public static (BoundRuleSet? RuleSet, ImmutableArray<RulesDiagnostic> Diagnostics) Bind(RuleSetSyntax syntax, CustomMethods? customs = null)
         {
-            var binder = new Binder();
+            var binder = new Binder(customs);
             var ruleSet = binder.BindRuleSet(syntax);
             var diagnostics = binder._diagnostics.ToImmutableArray();
             return (diagnostics.Any(d => d.IsError) ? null : ruleSet, diagnostics);
@@ -78,6 +93,8 @@ namespace Rules.Compiler.Binding
             }
 
             var usings = BindUsings(syntax.Usings);
+            var nameParts = syntax.Name.Parts;
+            _analyzerType = syntax.Name + "." + nameParts[nameParts.Length - 1].Value + "RuleSetAnalyzer";
 
             foreach (var selector in syntax.Selectors)
             {
@@ -402,7 +419,9 @@ namespace Rules.Compiler.Binding
             }
 
             var conditions = attribute == null ? occurrence : occurrence.Where(o => !(o is AttributeConditionSyntax)).ToImmutableArray();
+            _attributeOccurrence = attribute != null;
             var bound = BindOperands(conditions, context);
+            _attributeOccurrence = false;
             var attributeType = attribute == null ? null : BindAttributeType(attribute.Attribute);
             var ok = bound != null && (attribute == null || attributeType != null);
 
@@ -513,7 +532,7 @@ namespace Rules.Compiler.Binding
             ModifierConditionSyntax modifier => Unsupported<BoundPredicate>(modifier.Span, "'modifier'"),
             NameTestSyntax test => Unsupported<BoundPredicate>(test.Span, $"'{test.Keyword.Value}'"),
             FileConditionSyntax file => Unsupported<BoundPredicate>(file.Span, "'file'"),
-            CustomConditionSyntax custom => Unsupported<BoundPredicate>(custom.Span, "'custom'"),
+            CustomConditionSyntax custom => BindCustom(custom, context),
 
             // The parser reported why the line is broken; nothing more to say about it.
             ErrorConditionSyntax => null,
@@ -550,6 +569,58 @@ namespace Rules.Compiler.Binding
             // Bind the operand only to report what is wrong inside it.
             BindCondition(locate.Operand, Context.Symbol);
             return null;
+        }
+
+        /// <summary>
+        /// `custom Name` binds to a static method on the generated analyzer's partial class, by its
+        /// signature. A method that takes a Reference tests a reference, so it can only be one of a
+        /// reference occurrence's conditions.
+        /// </summary>
+        private BoundPredicate? BindCustom(CustomConditionSyntax custom, Context context)
+        {
+            var name = custom.Method.Value;
+            if (_customs == null)
+            {
+                return new BoundCustomPredicate(name, CustomForm.Symbol);
+            }
+
+            var overloads = _customs.Find(_analyzerType, name);
+            if (overloads.IsEmpty)
+            {
+                Error(custom.Method.Span, $"'custom {name}' calls a static method {name} on the partial class {_analyzerType}, and it has none; add one such as 'static bool {name}(ISymbol symbol)'");
+                return null;
+            }
+
+            var usable = overloads.Where(o => o.Form != null).ToList();
+            if (usable.Count == 0)
+            {
+                Error(custom.Method.Span, $"'custom {name}' can't call {overloads[0].Signature}; it calls 'static bool {name}(ISymbol symbol)' or 'static bool {name}(Reference reference)', or a 'static Func<ISymbol, bool> {name}(Compilation compilation)' or 'static Func<Reference, bool> {name}(Compilation compilation)' that returns the test");
+                return null;
+            }
+
+            if (usable.Count > 1)
+            {
+                Error(custom.Method.Span, $"'custom {name}' could call more than one overload of {name} ({string.Join(", ", usable.Select(u => u.Signature))}); keep one");
+                return null;
+            }
+
+            var form = usable[0].Form!.Value;
+            if (form is CustomForm.Reference or CustomForm.ReferenceSetup)
+            {
+                if (context == Context.Symbol)
+                {
+                    Error(custom.Method.Span, $"'custom {name}' takes a Reference, but selectors, and the operands of 'in', 'to', 'derives', 'implements' and 'returns', test a symbol on its own; take an ISymbol instead");
+                    return null;
+                }
+
+                if (_attributeOccurrence)
+                {
+                    Error(custom.Method.Span, $"'custom {name}' takes a Reference, but this effect's occurrence is an attribute, and its conditions test the declaration carrying it; take an ISymbol instead");
+                    return null;
+                }
+            }
+
+            return new BoundCustomPredicate(name, form);
         }
 
         private BoundPredicate? BindRelation(RelationConditionSyntax relation)

@@ -80,7 +80,8 @@ namespace Rules.Compiler.Binding
         BoundRelationPredicate,
         BoundInPredicate,
         BoundGlobPredicate,
-        BoundAttributePredicate);
+        BoundAttributePredicate,
+        BoundCustomPredicate);
 
     /// <summary>A name: a namespace, a type and the types deriving from it, or a member and its overrides.</summary>
     /// <param name="Reference">
@@ -129,4 +130,8 @@ namespace Rules.Compiler.Binding
 
     /// <summary>`attribute T`: the declaration has an attribute of type T, or of a type deriving from it.</summary>
     public sealed record BoundAttributePredicate(BoundAttributeType Attribute);
+
+    /// <summary>`custom Name`: a static method on the generated analyzer's partial class.</summary>
+    /// <param name="Form">How the method is called, by its signature.</param>
+    public sealed record BoundCustomPredicate(string Method, CustomForm Form);
 }

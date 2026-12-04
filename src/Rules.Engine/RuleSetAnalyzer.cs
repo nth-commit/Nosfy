@@ -65,7 +65,7 @@ namespace Rules.Engine
                 switch (rule.Effect)
                 {
                     case ForbidUse forbidUse:
-                        useRules.Add(new UseRule(rule, forbidUse.Target.Bind(binding), forbidUse.Target.UsesScope));
+                        useRules.Add(new UseRule(rule, forbidUse.Target.Bind(binding), forbidUse.Target.UsesScope, forbidUse.Target.UsesReference));
                         break;
                     case ForbidAttribute forbidAttribute:
                         var types = SymbolResolver.ResolveAttribute(context.Compilation, forbidAttribute.Attribute, forbidAttribute.Imports);
@@ -136,7 +136,7 @@ namespace Rules.Engine
             foreach (var rule in rules)
             {
                 // The declaration's `in` starts at the declaration itself.
-                if (!rule.Types.Any(t => SymbolPredicate.IsOrInherits(type, t)) || !rule.Declaration(declaration, declaration))
+                if (!rule.Types.Any(t => SymbolPredicate.IsOrInherits(type, t)) || !rule.Declaration(declaration, declaration, null))
                 {
                     continue;
                 }
@@ -569,7 +569,8 @@ namespace Rules.Engine
             string? site = null;
             ISymbol? scope = null;
             var scopeFound = false;
-            foreach (var (rule, target, usesScope) in rules)
+            ReferenceContext? reference = null;
+            foreach (var (rule, target, usesScope, usesReference) in rules)
             {
                 if (usesScope && !scopeFound)
                 {
@@ -577,7 +578,12 @@ namespace Rules.Engine
                     scopeFound = true;
                 }
 
-                var match = candidates.FirstOrDefault(c => target(c, scope));
+                if (usesReference)
+                {
+                    reference ??= new ReferenceContext(at, model, cancellationToken);
+                }
+
+                var match = candidates.FirstOrDefault(c => target(c, scope, reference));
                 if (match == null)
                 {
                     continue;
@@ -654,8 +660,9 @@ namespace Rules.Engine
         /// <summary>A `forbid` rule bound to a compilation. A plain class, since netstandard2.0 lacks what records need.</summary>
         private sealed class UseRule
         {
-            public UseRule(RuleDefinition rule, SymbolTest target, bool usesScope)
+            public UseRule(RuleDefinition rule, SymbolTest target, bool usesScope, bool usesReference)
             {
+                UsesReference = usesReference;
                 Rule = rule;
                 Target = target;
                 UsesScope = usesScope;
@@ -667,8 +674,11 @@ namespace Rules.Engine
 
             public bool UsesScope { get; }
 
-            public void Deconstruct(out RuleDefinition rule, out SymbolTest target, out bool usesScope)
+            public bool UsesReference { get; }
+
+            public void Deconstruct(out RuleDefinition rule, out SymbolTest target, out bool usesScope, out bool usesReference)
             {
+                usesReference = UsesReference;
                 rule = Rule;
                 target = Target;
                 usesScope = UsesScope;

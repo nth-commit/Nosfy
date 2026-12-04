@@ -1,0 +1,139 @@
+ruleset Contoso.Custom
+
+examples target "net8.0"
+
+// `custom Name` calls a static method on the generated analyzer's partial
+// class, here Contoso.Custom.CustomRuleSetAnalyzer in valid.cs. The method's
+// signature says what it tests:
+//   static bool Name(ISymbol symbol)                       a symbol
+//   static Func<ISymbol, bool> Name(Compilation c)         the same, set up once per compilation
+//   static bool Name(Reference reference)                  a reference
+//   static Func<Reference, bool> Name(Compilation c)       the same, set up once per compilation
+// A Reference has the referenced symbol, its syntax, operation and semantic
+// model, so it only exists for an occurrence that is a reference.
+
+selector ManyParameters
+    method
+    custom HasManyParameters
+
+    example "a method with more than three parameters" ```
+        namespace Contoso.Orders
+        {
+            public class Orders
+            {
+                public void [|Place|](int customer, int product, int quantity, int warehouse) { }
+                public void Cancel(int order) { }
+            }
+        }
+        ```
+
+    nonexample "a constructor is not a method" ```
+        namespace Contoso.Orders
+        {
+            public class Order
+            {
+                public Order(int customer, int product, int quantity, int warehouse) { }
+            }
+        }
+        ```
+
+rule CUS001 "Methods with many parameters take a request object"
+    message "{site} calls {target}, which has more than three parameters"
+
+    forbid ManyParameters
+
+    example ```
+        namespace Contoso.Orders
+        {
+            public class Orders
+            {
+                public void Place(int customer, int product, int quantity, int warehouse) { }
+
+                public void Reorder() => [|Place|](1, 2, 3, 4);
+            }
+        }
+        ```
+
+rule CUS002 "Task types stay out of the domain"
+    forbid
+        custom IsTaskType
+        in Contoso.**.Domain
+
+    example "a setup method looks up Task once per compilation" ```
+        using System.Threading.Tasks;
+
+        namespace Contoso.Orders.Domain
+        {
+            public class Order
+            {
+                public [|Task|] Save() => [|Task|].CompletedTask;
+                public [|Task<int>|] Count() => [|Task|].FromResult(0);
+            }
+        }
+        ```
+
+    nonexample ```
+        using System.Threading.Tasks;
+
+        namespace Contoso.Orders.Application
+        {
+            public class OrderService
+            {
+                public Task Save() => Task.CompletedTask;
+            }
+        }
+        ```
+
+rule CUS003 "A string method's result is used"
+    message "{target} returns a new string, and {site} discards it"
+
+    forbid
+        System.String.*
+        custom ResultDiscarded
+
+    example "the reference's operation is the call, whose parent is a statement" ```
+        namespace Contoso.Orders
+        {
+            public class Names
+            {
+                public string Clean(string name)
+                {
+                    name.[|Trim|]();
+                    return name.ToUpperInvariant();
+                }
+            }
+        }
+        ```
+
+rule CUS004 "Async code doesn't block on a task"
+    forbid custom BlocksInAsync
+
+    example "Result in an async method or an async lambda" ```
+        using System;
+        using System.Threading.Tasks;
+
+        namespace Contoso.Orders
+        {
+            public class Loader
+            {
+                public async Task<int> Load(Task<int> count)
+                {
+                    await Task.Yield();
+                    Func<Task<int>> later = async () => count.[|Result|];
+                    return count.[|Result|];
+                }
+            }
+        }
+        ```
+
+    nonexample "Result in a method that isn't async" ```
+        using System.Threading.Tasks;
+
+        namespace Contoso.Orders
+        {
+            public class Loader
+            {
+                public int Load(Task<int> count) => count.Result;
+            }
+        }
+        ```

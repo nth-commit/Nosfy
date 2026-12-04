@@ -1,0 +1,37 @@
+reported CUS001 (warning) (52,44): Orders.Reorder() calls Contoso.Orders.Orders.Place(int, int, int, int), which has more than three parameters
+  52 |                 public void Reorder() => [|Place|](1, 2, 3, 4);
+     |                                            ^^^^^
+
+reported CUS002 (warning) (69,26): Task types stay out of the domain
+  69 |                 public [|Task|] Save() => [|Task|].CompletedTask;
+     |                          ^^^^
+
+reported CUS002 (warning) (69,45): Task types stay out of the domain
+  69 |                 public [|Task|] Save() => [|Task|].CompletedTask;
+     |                                             ^^^^
+
+reported CUS002 (warning) (70,26): Task types stay out of the domain
+  70 |                 public [|Task<int>|] Count() => [|Task|].FromResult(0);
+     |                          ^^^^^^^^^
+
+reported CUS002 (warning) (70,51): Task types stay out of the domain
+  70 |                 public [|Task<int>|] Count() => [|Task|].FromResult(0);
+     |                                                   ^^^^
+
+reported CUS003 (warning) (101,28): string.Trim() returns a new string, and Names.Clean(string) discards it
+ 101 |                     name.[|Trim|]();
+     |                            ^^^^
+
+reported CUS004 (warning) (122,65): Async code doesn't block on a task
+ 122 |                     Func<Task<int>> later = async () => count.[|Result|];
+     |                                                                 ^^^^^^
+
+reported CUS004 (warning) (123,36): Async code doesn't block on a task
+ 123 |                     return count.[|Result|];
+     |                                    ^^^^^^
+
+matched ManyParameters (24,31): method Orders.Place(int, int, int, int)
+  24 |                 public void [|Place|](int customer, int product, int quantity, int warehouse) { }
+     |                               ^^^^^
+
+Examples: 8 passed, 0 failed.

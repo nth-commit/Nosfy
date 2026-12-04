@@ -18,8 +18,4 @@ error RULES002 (17,13): 'file' is not supported by this version of the rules com
   17 |             file "*.g.cs"
      |             ^^^^^^^^^^^^^
 
-error RULES002 (18,13): 'custom' is not supported by this version of the rules compiler
-  18 |             custom IsGenerated
-     |             ^^^^^^^^^^^^^^^^^^
-
 No analyzer generated.

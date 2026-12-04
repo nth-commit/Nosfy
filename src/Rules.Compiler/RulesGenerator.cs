@@ -21,10 +21,14 @@ namespace Rules.Compiler
             var files = context.AdditionalTextsProvider
                 .Where(file => file.Path.EndsWith(".rules", StringComparison.OrdinalIgnoreCase));
 
-            context.RegisterSourceOutput(files, Generate);
+            // `custom` binds to methods in the rules project's source. The catalog compares by value,
+            // so an edit elsewhere in the project doesn't rerun the rules compiler.
+            var customs = context.CompilationProvider.Select((compilation, cancellationToken) => CustomMethods.From(compilation, cancellationToken));
+
+            context.RegisterSourceOutput(files.Combine(customs), (spc, pair) => Generate(spc, pair.Left, pair.Right));
         }
 
-        private static void Generate(SourceProductionContext context, AdditionalText file)
+        private static void Generate(SourceProductionContext context, AdditionalText file, CustomMethods customs)
         {
             var text = file.GetText(context.CancellationToken);
             if (text == null)
@@ -34,7 +38,7 @@ namespace Rules.Compiler
 
             try
             {
-                var result = Compile(text.ToString());
+                var result = Compile(text.ToString(), customs);
                 foreach (var diagnostic in result.Diagnostics)
                 {
                     context.ReportDiagnostic(Diagnostic.Create(
@@ -61,12 +65,13 @@ namespace Rules.Compiler
         /// <summary>
         /// Parses and binds one rules file. The binder runs even when there are syntax
         /// errors, so every error shows at once; the rule set is generated only when there are none.
-        /// Public for tests and tools.
+        /// Public for tests and tools. Without <paramref name="customs"/>, `custom` conditions are
+        /// not checked against the rules project, so the result is for reading, not for emitting.
         /// </summary>
-        public static CompileResult Compile(string text)
+        public static CompileResult Compile(string text, CustomMethods? customs = null)
         {
             var parse = Parser.Parse(text);
-            var (ruleSet, diagnostics) = Binder.Bind(parse.RuleSet);
+            var (ruleSet, diagnostics) = Binder.Bind(parse.RuleSet, customs);
             return new CompileResult(
                 parse.RuleSet,
                 parse.HasErrors ? null : ruleSet,

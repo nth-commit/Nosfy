@@ -34,7 +34,7 @@ rule MIN002 "Write output through a logger"
 | [src/Rules.ExampleRunner](src/Rules.ExampleRunner) | Runs a rules file's examples against the built analyzer |
 | [build/Rules.targets](build/Rules.targets) | MSBuild import that turns a class library into a rule set |
 | [tests/Rules.Compiler.Tests](tests/Rules.Compiler.Tests) | Parser, generator, error and robustness tests, plus a checker that keeps the samples in line with the EBNF |
-| [tests/Rules.Compiler.Tests/Features](tests/Rules.Compiler.Tests/Features) | End-to-end snapshot cases, one folder per DSL feature |
+| [tests/Rules.Compiler.Tests/Features](tests/Rules.Compiler.Tests/Features) | End-to-end snapshot cases, one folder per DSL feature; a case's `.cs` file is its rules project's code |
 
 ## Architecture
 
@@ -104,6 +104,13 @@ stages, and each stage runs only when the one before it passed:
 Problems print in MSBuild's error format at their exact place in the rules
 file. That includes C# errors in preludes and examples, which keep their own
 `CS` IDs. Set `RunRuleExamples=false` to skip the runner.
+
+**Custom conditions**: `custom Name` calls a static method in the rules
+project. The generated analyzer class is `partial`, so the method goes in a
+`partial class` of the same name, such as `Contoso.Minimal.MinimalRuleSetAnalyzer`
+in [samples/Minimal/Rules/BlockingCalls.cs](samples/Minimal/Rules/BlockingCalls.cs).
+The generator reads the project's code to check each `custom` and to choose
+how to call it.
 
 **Consuming a rule set**: reference the rule set project with
 `OutputItemType="Analyzer" ReferenceOutputAssembly="false"`. Each rule is a
@@ -237,6 +244,8 @@ uses:
 - references without a name in source: `var`, constructors, operators,
   indexers, `foreach`, `await`, deconstruction, collection initializers and
   query clauses
+- `custom`, calling a static method in the rules project, on a symbol or on
+  a reference
 - `example` and `nonexample`
 
 The goal is to compile [samples/architecture.rules](samples/architecture.rules)
@@ -272,19 +281,21 @@ lands a slice of the language and turns on rules in the samples.
      operators and conversions, indexers, `foreach`, `await`, deconstruction,
      collection initializers and query clauses.
 
-4. **`custom` conditions** → the boundary described under Scope
-   - `custom Name` binds to a static method on the generated analyzer's
-     class, which becomes `partial` so the rules project can add to it. Two
-     signatures: `static bool Name(ISymbol symbol)`, and
-     `static Func<ISymbol, bool> Name(Compilation compilation)` for setup that
-     runs once per compilation, such as looking up a type.
-   - A form for references that also gets the reference's operation and
-     semantic model, for rules below the symbol level, such as `Task.Result`
-     inside an async method.
+4. **`custom` conditions** → the boundary described under Scope (done)
+   - `custom Name` calls a static method on the generated analyzer's class,
+     which is `partial` so the rules project can add to it. Four
+     signatures: `static bool Name(ISymbol symbol)`,
+     `static bool Name(Reference reference)`, and a
+     `static Func<…, bool> Name(Compilation compilation)` for either, for
+     setup that runs once per compilation, such as looking up a type.
+   - A `Reference` has the referenced symbol, its syntax, operation, semantic
+     model and site, for rules below the symbol level, such as `Task.Result`
+     inside an async method (MIN004 in the Minimal sample).
+   - The rules compiler checks each `custom` against the rules project's code
+     and reports a missing method, a signature it can't call, and a
+     `Reference` where only a symbol is tested.
    - Custom methods compile into the analyzer, so examples run against them
      like any other condition.
-   - No sample rule needs it yet. It comes before the larger steps so that
-     each of them can leave out what `custom` covers.
 
 5. **`case` and `parameters`** → detection for ARCH005
    - Several checks under one ID. The first matching case reports, with that

@@ -23,7 +23,7 @@ namespace Rules.Compiler.Generation
             source.Append("namespace ").AppendLine(string.Join(".", ruleSet.Namespace.Split('.').Select(Identifier)));
             source.AppendLine("{");
             source.AppendLine($"    [{Roslyn}.Diagnostics.DiagnosticAnalyzer({Roslyn}.LanguageNames.CSharp)]");
-            source.AppendLine($"    public sealed class {Identifier(ruleSet.ClassName)} : {Engine}.RuleSetAnalyzer");
+            source.AppendLine($"    public sealed partial class {Identifier(ruleSet.ClassName)} : {Engine}.RuleSetAnalyzer");
             source.AppendLine("    {");
 
             // Selectors come first, each after the selectors it refers to, since static fields initialize in order.
@@ -86,6 +86,16 @@ namespace Rules.Compiler.Generation
             BoundInPredicate @in => $"{Engine}.SymbolPredicate.In({Predicate(@in.Operand)})",
             BoundGlobPredicate glob => $"{Engine}.SymbolPredicate.Glob({string.Join(", ", glob.Parts.Select(Literal))})",
             BoundAttributePredicate attribute => $"{Engine}.SymbolPredicate.Attribute({Names(attribute.Attribute.Reference, attribute.Attribute.Imports)})",
+            BoundCustomPredicate custom => $"{Engine}.SymbolPredicate.{CustomFactory(custom.Form)}({Identifier(custom.Method)})",
+        };
+
+        /// <summary>The factory for a `custom` method's form. The method is on this partial class, so its name is enough.</summary>
+        private static string CustomFactory(CustomForm form) => form switch
+        {
+            CustomForm.Symbol => "Custom",
+            CustomForm.SymbolSetup => "CustomSetup",
+            CustomForm.Reference => "CustomReference",
+            _ => "CustomReferenceSetup",
         };
 
         /// <summary>A name and the imports searched for it, as literal arguments.</summary>

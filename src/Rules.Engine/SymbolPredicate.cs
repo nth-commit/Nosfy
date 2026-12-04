@@ -10,8 +10,10 @@ namespace Rules.Engine
     /// A predicate bound to a compilation. <paramref name="scope"/> is the innermost declaration
     /// around the thing being tested, where `in` starts looking: for a reference, the declaration
     /// the reference is written in; for a symbol on its own, the symbol's containing symbol.
+    /// <paramref name="reference"/> is where the reference is, for a `custom` condition that
+    /// takes a <see cref="Reference"/>; null when a symbol is tested on its own.
     /// </summary>
-    public delegate bool SymbolTest(ISymbol symbol, ISymbol? scope);
+    internal delegate bool SymbolTest(ISymbol symbol, ISymbol? scope, ReferenceContext? reference);
 
     /// <summary>
     /// A test over symbols, built by generated code and bound to a compilation once per
@@ -67,18 +69,42 @@ namespace Rules.Engine
         /// </summary>
         public static SymbolPredicate Attribute(string reference, params string[] imports) => new AttributePredicate(reference, imports);
 
+        /// <summary>
+        /// `custom Name`, for `static bool Name(ISymbol symbol)` in the rules project. The
+        /// generated analyzer class is partial, so the method lives beside it.
+        /// </summary>
+        public static SymbolPredicate Custom(Func<ISymbol, bool> test) => new CustomPredicate(_ => test);
+
+        /// <summary>
+        /// `custom Name`, for `static Func&lt;ISymbol, bool&gt; Name(Compilation compilation)`: the
+        /// method runs once per compilation, for setup such as looking up a type, and returns the test.
+        /// </summary>
+        public static SymbolPredicate CustomSetup(Func<Compilation, Func<ISymbol, bool>> setup) => new CustomPredicate(setup);
+
+        /// <summary>
+        /// `custom Name`, for `static bool Name(Reference reference)`: a test of a reference, with
+        /// its syntax, operation and semantic model.
+        /// </summary>
+        public static SymbolPredicate CustomReference(Func<Reference, bool> test) => new CustomReferencePredicate(_ => test);
+
+        /// <summary>`custom Name`, for `static Func&lt;Reference, bool&gt; Name(Compilation compilation)`.</summary>
+        public static SymbolPredicate CustomReferenceSetup(Func<Compilation, Func<Reference, bool>> setup) => new CustomReferencePredicate(setup);
+
         /// <summary>Whether the test reads its scope argument; when it doesn't, callers can skip computing it.</summary>
         public virtual bool UsesScope => false;
+
+        /// <summary>Whether the test reads its reference argument; when it doesn't, callers can pass null.</summary>
+        public virtual bool UsesReference => false;
 
         /// <summary>Resolves names against <paramref name="compilation"/> and returns a test of a symbol on its own.</summary>
         public Func<ISymbol, bool> Bind(Compilation compilation)
         {
             var test = BindTest(compilation);
-            return symbol => test(symbol, symbol.ContainingSymbol);
+            return symbol => test(symbol, symbol.ContainingSymbol, null);
         }
 
         /// <summary>Resolves names against <paramref name="compilation"/> and returns the test.</summary>
-        public SymbolTest BindTest(Compilation compilation) => Bind(new Binding(compilation));
+        internal SymbolTest BindTest(Compilation compilation) => Bind(new Binding(compilation));
 
         internal abstract SymbolTest Bind(Binding binding);
 
@@ -187,9 +213,9 @@ namespace Rules.Engine
                 {
                     // Bound through a forwarder, so a selector that refers to itself can't recurse forever here.
                     SymbolTest? bound = null;
-                    _selectors[selector] = (symbol, scope) => bound!(symbol, scope);
+                    _selectors[selector] = (symbol, scope, reference) => bound!(symbol, scope, reference);
                     var condition = selector.Condition.Bind(this);
-                    bound = (symbol, scope) => condition(symbol, symbol.ContainingSymbol);
+                    bound = (symbol, _, _) => condition(symbol, symbol.ContainingSymbol, null);
                     test = _selectors[selector] = bound;
                 }
 
@@ -210,12 +236,14 @@ namespace Rules.Engine
 
             public override bool UsesScope => _operands.Any(o => o.UsesScope);
 
+            public override bool UsesReference => _operands.Any(o => o.UsesReference);
+
             internal override SymbolTest Bind(Binding binding)
             {
                 var bound = _operands.Select(o => o.Bind(binding)).ToArray();
                 return _any
-                    ? (symbol, scope) => bound.Any(test => test(symbol, scope))
-                    : (symbol, scope) => bound.All(test => test(symbol, scope));
+                    ? (symbol, scope, reference) => bound.Any(test => test(symbol, scope, reference))
+                    : (symbol, scope, reference) => bound.All(test => test(symbol, scope, reference));
             }
         }
 
@@ -227,10 +255,12 @@ namespace Rules.Engine
 
             public override bool UsesScope => _operand.UsesScope;
 
+            public override bool UsesReference => _operand.UsesReference;
+
             internal override SymbolTest Bind(Binding binding)
             {
                 var bound = _operand.Bind(binding);
-                return (symbol, scope) => !bound(symbol, scope);
+                return (symbol, scope, reference) => !bound(symbol, scope, reference);
             }
         }
 
@@ -240,7 +270,39 @@ namespace Rules.Engine
 
             public KeywordPredicate(Func<ISymbol, bool> test) => _test = test;
 
-            internal override SymbolTest Bind(Binding binding) => (symbol, _) => _test(symbol);
+            internal override SymbolTest Bind(Binding binding) => (symbol, _, _) => _test(symbol);
+        }
+
+        private sealed class CustomPredicate : SymbolPredicate
+        {
+            private readonly Func<Compilation, Func<ISymbol, bool>> _setup;
+
+            public CustomPredicate(Func<Compilation, Func<ISymbol, bool>> setup) => _setup = setup;
+
+            internal override SymbolTest Bind(Binding binding)
+            {
+                var test = _setup(binding.Compilation);
+                return (symbol, _, _) => test(symbol);
+            }
+        }
+
+        /// <summary>
+        /// A test of a reference. A symbol on its own has no reference, so the test fails there; the
+        /// rules compiler allows it only among a reference occurrence's conditions.
+        /// </summary>
+        private sealed class CustomReferencePredicate : SymbolPredicate
+        {
+            private readonly Func<Compilation, Func<Reference, bool>> _setup;
+
+            public CustomReferencePredicate(Func<Compilation, Func<Reference, bool>> setup) => _setup = setup;
+
+            public override bool UsesReference => true;
+
+            internal override SymbolTest Bind(Binding binding)
+            {
+                var test = _setup(binding.Compilation);
+                return (symbol, _, reference) => reference != null && test(new Reference(symbol, reference));
+            }
         }
 
         /// <summary>Tests the types a symbol relates to, each on its own.</summary>
@@ -258,7 +320,7 @@ namespace Rules.Engine
             internal override SymbolTest Bind(Binding binding)
             {
                 var operand = _operand.Bind(binding);
-                return (symbol, _) => _related(symbol).Any(type => operand(type, type.ContainingSymbol));
+                return (symbol, _, _) => _related(symbol).Any(type => operand(type, type.ContainingSymbol, null));
             }
         }
 
@@ -273,7 +335,7 @@ namespace Rules.Engine
             internal override SymbolTest Bind(Binding binding)
             {
                 var operand = _operand.Bind(binding);
-                return (_, scope) => Around(scope).Any(declaration => operand(declaration, declaration.ContainingSymbol));
+                return (_, scope, _) => Around(scope).Any(declaration => operand(declaration, declaration.ContainingSymbol, null));
             }
         }
 
@@ -309,13 +371,13 @@ namespace Rules.Engine
                 if (targets.IsEmpty)
                 {
                     // The referenced library isn't part of this compilation: nothing can use it.
-                    return (_, _) => false;
+                    return (_, _, _) => false;
                 }
 
                 var namespaces = targets.OfType<INamespaceSymbol>().Select(n => n.ToDisplayString()).ToImmutableArray();
                 var types = targets.OfType<INamedTypeSymbol>().ToImmutableArray();
                 var members = targets.Where(t => !(t is INamedTypeSymbol) && !(t is INamespaceSymbol)).ToImmutableArray();
-                return (symbol, _) => Matches(symbol, namespaces, types, members);
+                return (symbol, _, _) => Matches(symbol, namespaces, types, members);
             }
 
             private static bool Matches(ISymbol symbol, ImmutableArray<string> namespaces, ImmutableArray<INamedTypeSymbol> types, ImmutableArray<ISymbol> members)
@@ -367,7 +429,7 @@ namespace Rules.Engine
                 _parts = parts.Select(p => p == "*" || p == "**" ? (p, -1) : SymbolResolver.SplitArity(p)).ToArray();
 
             internal override SymbolTest Bind(Binding binding) =>
-                (symbol, _) => QualifiedName(symbol) is { } name && Matches(0, name, 0);
+                (symbol, _, _) => QualifiedName(symbol) is { } name && Matches(0, name, 0);
 
             private bool Matches(int part, List<(string Name, int Arity)> name, int segment)
             {
@@ -453,10 +515,10 @@ namespace Rules.Engine
                 var types = SymbolResolver.ResolveAttribute(binding.Compilation, _reference, _imports);
                 if (types.IsEmpty)
                 {
-                    return (_, _) => false;
+                    return (_, _, _) => false;
                 }
 
-                return (symbol, _) => symbol.GetAttributes().Any(a => a.AttributeClass is { } type && types.Any(t => IsOrInherits(type, t)));
+                return (symbol, _, _) => symbol.GetAttributes().Any(a => a.AttributeClass is { } type && types.Any(t => IsOrInherits(type, t)));
             }
         }
     }

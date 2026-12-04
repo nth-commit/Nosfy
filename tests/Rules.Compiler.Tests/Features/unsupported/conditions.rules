@@ -10,9 +10,8 @@ rule UNS002 "Modifiers as written"
 rule UNS003 "Name tests"
     forbid prefix "Get"
 
-rule UNS004 "Assembly, file and custom"
+rule UNS004 "Assembly and file"
     forbid
         either
             assembly Contoso.*
             file "*.g.cs"
-            custom IsGenerated

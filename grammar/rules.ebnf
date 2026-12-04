@@ -608,9 +608,28 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *   there. A Selector tests the symbol in the position where it is used: in an
  *   effect, the referenced symbol, and its `in` tests the declarations around
  *   that symbol, not around the reference.
- * - `custom Name` binds to `static bool Name(ISymbol symbol)` on a partial class
- *   in the rules project named after the rule set. A missing or mismatched
- *   method is a rules-compiler error.
+ * - `custom Name` calls a static method Name on the generated analyzer's class,
+ *   which is partial so the rules project can add to it. The class is the rule
+ *   set's name followed by its last part and "RuleSetAnalyzer": `ruleset
+ *   Contoso.Minimal` gives Contoso.Minimal.MinimalRuleSetAnalyzer. The method's
+ *   signature says what it tests:
+ *     static bool Name(ISymbol symbol)                  the symbol
+ *     static Func<ISymbol, bool> Name(Compilation c)    the same, with setup
+ *     static bool Name(Reference reference)             the reference
+ *     static Func<Reference, bool> Name(Compilation c)  the same, with setup
+ *   A setup method runs once per compilation, for work such as looking up a
+ *   type, and returns the test. Rules.Engine.Reference has the referenced
+ *   Symbol, the Syntax that uses it, the SemanticModel, the innermost
+ *   Operation around the syntax, the Site (the declaration the reference is
+ *   written in, where `in` starts) and the CancellationToken. A method that
+ *   takes a Reference is valid only among a reference occurrence's
+ *   conditions: selectors and the operands of `in`, `to`, `derives`,
+ *   `implements` and `returns` test a symbol on its own, and an attribute
+ *   occurrence's conditions test the declaration carrying it. These are
+ *   rules-compiler errors (RULES003): no method of that name; no overload with
+ *   one of the four signatures; more than one; a Reference where only a
+ *   symbol is tested. The method compiles into the analyzer, so examples run
+ *   against it like any other condition.
  * - Prelude assembly names are unique within a file, and are dotted names
  *   (Contoso.Stubs). A named prelude cannot see the unnamed prelude's types,
  *   because those compile into each example. It can reference named preludes
@@ -639,9 +658,8 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *   - `nonexample`: the selector matches no declared symbol.
  *   - Selector examples come after the selector's conditions.
  * - Diagnostic location:
- *     reference          the name syntax that references the symbol; for a call,
- *                        the invocation expression; for an object creation, the
- *                        creation expression
+ *     reference          the name; for a use without a name, the place the
+ *                        Occurrences notes give
  *     attribute          the attribute (forbid), the declaration's identifier
  *                        (require)
  *     modifier           the keyword (forbid), the declaration's identifier

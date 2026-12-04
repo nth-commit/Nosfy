@@ -49,7 +49,11 @@ namespace Rules.Compiler.Tests
             var path = Repository.Path(Path.Combine(Folder, name));
             var text = File.ReadAllText(path);
 
-            var actual = await Snapshot(Path.GetFileName(path), text);
+            // Features/custom/valid.rules builds with Features/custom/valid.cs, as a rules project with its own code.
+            var codePath = Path.ChangeExtension(path, ".cs");
+            var code = File.Exists(codePath) ? new[] { File.ReadAllText(codePath) } : null;
+
+            var actual = await Snapshot(Path.GetFileName(path), text, code);
 
             // Beside the case: Features/using/valid.rules -> Features/using/valid.verified.txt.
             await Verify(actual)
@@ -71,12 +75,12 @@ namespace Rules.Compiler.Tests
         }
 
         /// <summary>Runs the pipeline over one rules file and renders the outcome.</summary>
-        internal static async Task<string> Snapshot(string fileName, string text)
+        internal static async Task<string> Snapshot(string fileName, string text, IReadOnlyList<string>? code = null)
         {
             var source = SourceText.From(text);
             var entries = new List<string>();
 
-            var (generated, diagnostics) = GeneratorTests.GenerateText(fileName, text);
+            var (generated, diagnostics) = GeneratorTests.GenerateText(fileName, text, code);
             foreach (var diagnostic in diagnostics.OrderBy(d => d.Location.SourceSpan.Start))
             {
                 entries.Add(Entry(source, diagnostic.Location.SourceSpan, $"{Severity(diagnostic.Severity)} {diagnostic.Id}", diagnostic.GetMessage()));
@@ -89,7 +93,7 @@ namespace Rules.Compiler.Tests
             }
             else
             {
-                var analyzer = GeneratorTests.BuildAnalyzerFromText(fileName, text);
+                var analyzer = GeneratorTests.BuildAnalyzerFromText(fileName, text, code);
                 var result = await new ExampleRunner.ExampleRunner(ImmutableArray.Create(analyzer)).RunFileAsync(fileName, text);
                 foreach (var failure in result.Failures.OrderBy(f => f.Span.Start))
                 {

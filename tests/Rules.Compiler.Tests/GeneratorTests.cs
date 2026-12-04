@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
@@ -17,6 +18,30 @@ namespace Rules.Compiler.Tests
     {
         private static readonly ImmutableArray<MetadataReference> PlatformReferences = TestReferences.Platform;
 
+        private static readonly ImmutableArray<MetadataReference> RoslynReferences = new[] { typeof(Compilation), typeof(CSharpCompilation) }
+            .Select(t => (MetadataReference)MetadataReference.CreateFromFile(t.Assembly.Location))
+            .ToImmutableArray();
+
+        /// <summary>The engine's sources, which build/Rules.targets compiles into every rule set.</summary>
+        private static readonly Lazy<ImmutableArray<SyntaxTree>> EngineTrees = new Lazy<ImmutableArray<SyntaxTree>>(() =>
+            Directory.GetFiles(Repository.Path("src/Rules.Engine"), "*.cs", SearchOption.TopDirectoryOnly)
+                .OrderBy(p => p, StringComparer.Ordinal)
+                .Select(p => CSharpSyntaxTree.ParseText(File.ReadAllText(p), path: p))
+                .ToImmutableArray());
+
+        /// <summary>A rules project's own sources: the engine, and the project's code if it has any.</summary>
+        private static ImmutableArray<SyntaxTree> ProjectTrees(IReadOnlyList<string>? code) =>
+            code == null
+                ? EngineTrees.Value
+                : EngineTrees.Value.AddRange(code.Select((c, i) => CSharpSyntaxTree.ParseText(c, path: $"Project{i}.cs")));
+
+        /// <summary>The C# files beside a rules file, which its rules project compiles with it; null when there are none.</summary>
+        private static IReadOnlyList<string>? ProjectCode(string rulesPath)
+        {
+            var files = Directory.GetFiles(Path.GetDirectoryName(Repository.Path(rulesPath))!, "*.cs", SearchOption.TopDirectoryOnly);
+            return files.Length == 0 ? null : files.OrderBy(f => f, StringComparer.Ordinal).Select(File.ReadAllText).ToList();
+        }
+
         [Fact]
         public void Compiles_the_minimal_sample_without_diagnostics()
         {
@@ -24,7 +49,7 @@ namespace Rules.Compiler.Tests
 
             Assert.Empty(diagnostics.Select(d => d.ToString()));
             var source = Assert.Single(generated);
-            Assert.Contains("public sealed class MinimalRuleSetAnalyzer : global::Rules.Engine.RuleSetAnalyzer", source);
+            Assert.Contains("public sealed partial class MinimalRuleSetAnalyzer : global::Rules.Engine.RuleSetAnalyzer", source);
             Assert.Contains("SymbolPredicate.Or(global::Rules.Engine.SymbolPredicate.Symbol(\"System.DateTime.Now\")", source);
         }
 
@@ -63,7 +88,7 @@ namespace Rules.Compiler.Tests
             var result = await runner.RunFileAsync("minimal.rules", Repository.Read("samples/Minimal/Rules/minimal.rules"));
 
             Assert.Empty(result.Failures.Select(f => f.ToString()));
-            Assert.Equal(7, result.Passed);
+            Assert.Equal(9, result.Passed);
         }
 
         [Fact]
@@ -172,13 +197,21 @@ namespace Rules.Compiler.Tests
         }
 
         private static (ImmutableArray<string> Sources, ImmutableArray<Diagnostic> Diagnostics) Generate(string rulesPath) =>
-            GenerateText(Repository.Path(rulesPath), Repository.Read(rulesPath));
+            GenerateText(Repository.Path(rulesPath), Repository.Read(rulesPath), ProjectCode(rulesPath));
 
-        internal static (ImmutableArray<string> Sources, ImmutableArray<Diagnostic> Diagnostics) GenerateText(string path, string text)
+        /// <summary>
+        /// Runs the generator as a rules project would: over the rules file, in a compilation with the
+        /// project's own <paramref name="code"/>, where `custom` methods live, and the engine it uses.
+        /// </summary>
+        internal static (ImmutableArray<string> Sources, ImmutableArray<Diagnostic> Diagnostics) GenerateText(string path, string text, IReadOnlyList<string>? code = null)
         {
             var driver = CSharpGeneratorDriver.Create(new RulesGenerator())
                 .AddAdditionalTexts(ImmutableArray.Create<AdditionalText>(new RulesText(path, text)));
-            var compilation = CSharpCompilation.Create("Rules", references: PlatformReferences);
+            // Without code of its own, the project has nothing `custom` could call; leaving the engine out
+            // keeps the many generator runs in these tests fast.
+            var compilation = code == null
+                ? CSharpCompilation.Create("Rules", references: PlatformReferences)
+                : CSharpCompilation.Create("Rules", ProjectTrees(code), PlatformReferences.Concat(RoslynReferences));
 
             var result = driver.RunGenerators(compilation).GetRunResult();
             return (result.GeneratedTrees.Select(t => t.ToString()).ToImmutableArray(), result.Diagnostics);
@@ -186,22 +219,18 @@ namespace Rules.Compiler.Tests
 
         /// <summary>Compiles the generated source with the engine, as build/Rules.targets does, and loads the analyzer.</summary>
         internal static DiagnosticAnalyzer BuildAnalyzer(string rulesPath) =>
-            BuildAnalyzerFromText(Repository.Path(rulesPath), Repository.Read(rulesPath));
+            BuildAnalyzerFromText(Repository.Path(rulesPath), Repository.Read(rulesPath), ProjectCode(rulesPath));
 
-        internal static DiagnosticAnalyzer BuildAnalyzerFromText(string path, string text)
+        internal static DiagnosticAnalyzer BuildAnalyzerFromText(string path, string text, IReadOnlyList<string>? code = null)
         {
-            var (generated, diagnostics) = GenerateText(path, text);
+            var (generated, diagnostics) = GenerateText(path, text, code);
             Assert.Empty(diagnostics);
 
-            var engine = Directory.GetFiles(Repository.Path("src/Rules.Engine"), "*.cs", SearchOption.TopDirectoryOnly)
-                .Select(p => CSharpSyntaxTree.ParseText(File.ReadAllText(p), path: p));
-            var trees = engine.Concat(generated.Select(s => CSharpSyntaxTree.ParseText(s))).ToList();
-            var roslyn = new[] { typeof(Compilation), typeof(CSharpCompilation) }
-                .Select(t => (MetadataReference)MetadataReference.CreateFromFile(t.Assembly.Location));
+            var trees = ProjectTrees(code).Concat(generated.Select(s => CSharpSyntaxTree.ParseText(s))).ToList();
             var compilation = CSharpCompilation.Create(
                 "RuleSet" + Guid.NewGuid().ToString("N"),
                 trees,
-                PlatformReferences.Concat(roslyn),
+                PlatformReferences.Concat(RoslynReferences),
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
 
             using var stream = new MemoryStream();

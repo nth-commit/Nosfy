@@ -23,4 +23,10 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- A feature case's .cs file belongs to the rule set it builds (FeatureTests), not to this project. -->
+    <Compile Remove="Features/**/*.cs" />
+    <None Include="Features/**/*.cs" />
+  </ItemGroup>
+
 </Project>

@@ -1,0 +1,35 @@
+ruleset Contoso.Custom
+
+rule CST001 "No method"
+    forbid custom Missing
+
+rule CST002 "A signature custom can't call"
+    forbid custom Counts
+
+rule CST003 "Not static"
+    forbid custom Instance
+
+rule CST004 "Two overloads it could call"
+    forbid custom Overloaded
+
+selector Async
+    custom InAsync
+
+rule CST005 "A reference test in a selector"
+    forbid Async
+
+rule CST006 "A reference test in the operand of in"
+    forbid
+        System.Console
+        in custom InAsync
+
+rule CST007 "A reference test of an attribute occurrence"
+    forbid
+        attribute System.ObsoleteAttribute
+        custom InAsync
+
+rule CST008 "A symbol test is fine in all of those places"
+    forbid
+        attribute System.ObsoleteAttribute
+        custom IsDomain
+        in custom IsDomain
