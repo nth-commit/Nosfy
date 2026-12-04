@@ -1,9 +1,37 @@
-error RULES002 (3,5): 'fix' is not supported by this version of the rules compiler
-   3 |     fix "Use the logger"
-     |     ^^^^^^^^^^^^^^^^^^^^
+error RULES002 (7,9): 'replace with' is not supported by this version of the rules compiler
+   7 |         replace with "logger.LogInformation($arg0)"
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error RULES002 (6,5): 'example fix' is not supported by this version of the rules compiler
-   6 |     example fix ```
-     |     ^^^^^^^^^^^^^^^
+error RULES002 (13,9): 'add attribute' is not supported by this version of the rules compiler
+  13 |         add attribute "System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)"
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error RULES002 (16,9): 'remove attribute' is not supported by this version of the rules compiler
+  16 |         remove attribute System.Obsolete
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error RULES002 (19,9): 'add' with a modifier is not supported by this version of the rules compiler
+  19 |         add sealed
+     |         ^^^^^^^^^^
+
+error RULES002 (22,9): 'remove' with a modifier is not supported by this version of the rules compiler
+  22 |         remove sealed
+     |         ^^^^^^^^^^^^^
+
+error RULES002 (25,9): 'rename' is not supported by this version of the rules compiler
+  25 |         rename to "Old{name}"
+     |         ^^^^^^^^^^^^^^^^^^^^^
+
+error RULES002 (28,9): 'remove statement' is not supported by this version of the rules compiler
+  28 |         remove statement
+     |         ^^^^^^^^^^^^^^^^
+
+error RULES002 (31,9): 'todo' is not supported by this version of the rules compiler
+  31 |         todo "Delete this"
+     |         ^^^^^^^^^^^^^^^^^^
+
+error RULES002 (38,9): A fix with more than one action is not supported by this version of the rules compiler
+  38 |         todo "Check the callers"
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^
 
 No analyzer generated.

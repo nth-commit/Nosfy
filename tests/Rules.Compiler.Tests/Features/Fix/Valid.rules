@@ -1,0 +1,108 @@
+// A fix without actions is derived from the effect. For `forbid attribute A`,
+// and `restrict attribute A`, it removes the attribute. An example inside a
+// fix applies the fix to each diagnostic in its first block, which must raise
+// the rule at its marked spans. The result must equal the `becomes` block,
+// which must not raise the rule.
+
+rule FIX001 "No Obsolete"
+    forbid attribute System.Obsolete
+
+    fix "Remove [Obsolete] from {symbol}"
+        example "alone in its brackets, on a line of its own" ```
+            // An old order.
+            [[|System.Obsolete|]]
+            public class OldOrder
+            {
+                [[|System.Obsolete|]]
+                public void Save() { }
+            }
+            ```
+        becomes ```
+            // An old order.
+            public class OldOrder
+            {
+                public void Save() { }
+            }
+            ```
+
+        example "beside other attributes" ```
+            public class Order
+            {
+                [[|System.Obsolete|], System.ComponentModel.Browsable(false)]
+                public int Count { get; set; }
+
+                [System.ComponentModel.Browsable(false)] [[|System.Obsolete|]] public int Total { get; set; }
+            }
+            ```
+        becomes ```
+            public class Order
+            {
+                [System.ComponentModel.Browsable(false)]
+                public int Count { get; set; }
+
+                [System.ComponentModel.Browsable(false)] public int Total { get; set; }
+            }
+            ```
+
+rule FIX002 "[Serializable] belongs on DTOs"
+    restrict attribute System.Serializable
+        to Contoso.Dtos.**
+
+    nonexample ```
+        namespace Contoso.Dtos
+        {
+            [System.Serializable]
+            public class OrderDto { }
+        }
+        ```
+
+    fix "Remove [Serializable]"
+        example ```
+            namespace Contoso.Orders
+            {
+                [[|System.Serializable|]]
+                public class Order { }
+            }
+            ```
+        becomes ```
+            namespace Contoso.Orders
+            {
+                public class Order { }
+            }
+            ```
+
+// A case's fixes apply to that case's diagnostics only.
+rule FIX003 "Obsolete types are deleted"
+    case
+        message "{symbol} is an obsolete type; delete it"
+        forbid attribute System.Obsolete
+            class
+
+        fix "Remove [Obsolete]"
+            example "the method's attribute is the second case's" ```
+                [[|System.Obsolete|]]
+                public class OldOrder
+                {
+                    [System.Obsolete]
+                    public void Save() { }
+                }
+                ```
+            becomes ```
+                public class OldOrder
+                {
+                    [System.Obsolete]
+                    public void Save() { }
+                }
+                ```
+
+    case
+        message "{symbol} is obsolete"
+        forbid attribute System.Obsolete
+
+        example ```
+            public class Order
+            {
+                [[|System.Obsolete|]]
+                public void Save() { }
+            }
+            ```

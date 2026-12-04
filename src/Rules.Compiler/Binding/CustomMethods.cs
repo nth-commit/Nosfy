@@ -23,6 +23,12 @@ namespace Rules.Compiler.Binding
 
         /// <summary>`static Func&lt;Reference, bool&gt; Name(Compilation compilation)`.</summary>
         ReferenceSetup,
+
+        /// <summary>
+        /// A fix action: `static Task&lt;Document&gt; Name(Document document, Diagnostic diagnostic,
+        /// CancellationToken cancellationToken)`. Never a condition.
+        /// </summary>
+        Fix,
     }
 
     /// <summary>A method on a partial class in the rules project.</summary>
@@ -40,6 +46,13 @@ namespace Rules.Compiler.Binding
         private const string ISymbolType = "global::Microsoft.CodeAnalysis.ISymbol";
         private const string ReferenceType = "global::Rules.Engine.Reference";
         private const string CompilationType = "global::Microsoft.CodeAnalysis.Compilation";
+        private const string DocumentTaskType = "global::System.Threading.Tasks.Task<global::Microsoft.CodeAnalysis.Document>";
+        private static readonly string[] FixParameterTypes =
+        {
+            "global::Microsoft.CodeAnalysis.Document",
+            "global::Microsoft.CodeAnalysis.Diagnostic",
+            "global::System.Threading.CancellationToken",
+        };
 
         /// <summary>A method as declared, with `static`, return type and parameters: "static int Count(ISymbol symbol)".</summary>
         private static readonly SymbolDisplayFormat SignatureFormat = new SymbolDisplayFormat(
@@ -101,6 +114,12 @@ namespace Rules.Compiler.Binding
 
         private static CustomForm? FormOf(IMethodSymbol method)
         {
+            if (method.IsStatic && !method.IsGenericMethod && Full(method.ReturnType) == DocumentTaskType &&
+                method.Parameters.Select(p => p.RefKind == RefKind.None ? Full(p.Type) : null).SequenceEqual(FixParameterTypes))
+            {
+                return CustomForm.Fix;
+            }
+
             if (!method.IsStatic || method.IsGenericMethod || method.Parameters.Length != 1 || method.Parameters[0].RefKind != RefKind.None)
             {
                 return null;

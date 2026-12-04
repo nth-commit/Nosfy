@@ -1,0 +1,20 @@
+rule FIX001 "No Obsolete"
+    forbid attribute System.Obsolete
+
+    fix "Remove [Obsolete]"
+        example "the becomes block differs" ```
+            [[|System.Obsolete|]]
+            public class OldOrder { }
+            ```
+        becomes ```
+            public class OldOrder { }
+
+            public class Order { }
+            ```
+
+        example "the first block raises nothing" ```
+            public class Order { }
+            ```
+        becomes ```
+            public class Order { }
+            ```

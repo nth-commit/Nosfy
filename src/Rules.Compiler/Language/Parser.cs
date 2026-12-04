@@ -661,7 +661,7 @@ namespace Rules.Compiler.Language
                 new RuleBodySyntax(Effect, Fixes.ToImmutable(), Examples.ToImmutable(), TextSpan.FromBounds(Started ? Start : end, end));
         }
 
-        // RuleBody ::= Effect ( NEWLINE Fix )* ( NEWLINE Example )*
+        // RuleBody ::= Effect ( NEWLINE Example )* ( NEWLINE Fix )*
         /// <summary>
         /// Parses one line of a RuleBody; false when the line starts none of its parts.
         /// A part out of order is reported and kept.
@@ -692,11 +692,11 @@ namespace Rules.Compiler.Language
             {
                 body.Start = body.Started ? body.Start : lineStart;
                 var keyword = Current.Span;
-                var misplaced = body.Effect == null || body.Examples.Count > 0;
+                var misplaced = body.Effect == null;
                 body.Fixes.Add(ParseFix());
                 if (misplaced)
                 {
-                    Misplaced(keyword, "Fixes come after the effect and before the examples");
+                    Misplaced(keyword, "Fixes come after the effect and its examples");
                 }
 
                 return true;
@@ -706,10 +706,15 @@ namespace Rules.Compiler.Language
             {
                 body.Start = body.Started ? body.Start : lineStart;
                 var keyword = Current.Span;
+                var afterFix = body.Fixes.Count > 0;
                 body.Examples.Add(ParseExample());
                 if (body.Effect == null)
                 {
                     Misplaced(keyword, "Examples come after the effect");
+                }
+                else if (afterFix)
+                {
+                    Misplaced(keyword, $"{body.Owner}'s examples come before its fixes; an example of a fix goes inside the fix, with a 'becomes' block");
                 }
 
                 return true;
@@ -852,7 +857,7 @@ namespace Rules.Compiler.Language
                         conditionLine = false;
                         if (examples != null && (AtKeyword("example") || AtKeyword("nonexample")))
                         {
-                            examples.Add(ParseExampleCase());
+                            examples.Add(ParseExample());
                             return;
                         }
 
@@ -1203,23 +1208,43 @@ namespace Rules.Compiler.Language
 
         // ------------------------------------------------------------ fixes
 
-        // Fix ::= 'fix' Identifier? String FixBody?
+        // Fix ::= 'fix' String ( INDENT FixLine ( NEWLINE FixLine )* DEDENT )?
+        // FixLine ::= FixAction | FixExample
         private FixSyntax ParseFix()
         {
             var start = StartOf;
             ExpectKeyword("fix");
-            var name = Optional(TokenKind.Identifier);
             var title = Expect(TokenKind.String, "a fix title");
-            ImmutableArray<FixActionSyntax>? body = null;
+            ImmutableArray<FixActionSyntax>.Builder? actions = null;
+            var examples = ImmutableArray.CreateBuilder<FixExampleSyntax>();
             if (At(TokenKind.Indent))
             {
-                // FixBody ::= INDENT FixAction ( NEWLINE FixAction )* DEDENT
-                var actions = ImmutableArray.CreateBuilder<FixActionSyntax>();
-                ParseBlockLines(() => actions.Add(ParseFixAction()));
-                body = actions.ToImmutable();
+                ParseBlockLines(() =>
+                {
+                    var keyword = Current.Span;
+                    if (AtKeyword("nonexample"))
+                    {
+                        throw Error(keyword, "A fix's examples show what it writes, so a fix has no nonexamples; put the nonexample in the rule");
+                    }
+
+                    if (AtKeyword("example"))
+                    {
+                        examples.Add(ParseFixExample());
+                        return;
+                    }
+
+                    // A line that isn't an example is an action, even when it fails, so the fix isn't derived.
+                    actions ??= ImmutableArray.CreateBuilder<FixActionSyntax>();
+                    var misplaced = examples.Count > 0;
+                    actions.Add(ParseFixAction());
+                    if (misplaced)
+                    {
+                        Misplaced(keyword, "A fix's actions come before its examples");
+                    }
+                });
             }
 
-            return new FixSyntax(name, title, body, SpanFrom(start));
+            return new FixSyntax(title, actions?.ToImmutable(), examples.ToImmutable(), SpanFrom(start));
         }
 
         private FixActionSyntax ParseFixAction()
@@ -1313,51 +1338,49 @@ namespace Rules.Compiler.Language
 
         // ------------------------------------------------------------ examples
 
-        // Example ::= ExampleCase
-        //           | 'example' 'fix' Identifier? String? FileName? CodeBlock NEWLINE 'becomes' FileName? CodeBlock
-        private ExampleSyntax ParseExample()
+        // FixExample ::= 'example' String? FileName? CodeBlock NEWLINE 'becomes' FileName? CodeBlock
+        private FixExampleSyntax ParseFixExample()
         {
-            if (!(AtKeyword("example") && PeekToken(1).IsKeyword("fix")))
-            {
-                return ParseExampleCase();
-            }
-
             var start = StartOf;
             ExpectKeyword("example");
-            ExpectKeyword("fix");
-            var fixName = Optional(TokenKind.Identifier);
             var label = Optional(TokenKind.String);
             var path = ParseFileName();
             var before = Expect(TokenKind.CodeBlock, "a code block");
             if (!At(TokenKind.Newline) || !PeekToken(1).IsKeyword("becomes"))
             {
-                throw Unexpected("'becomes' on the next line, at the same indentation as 'example fix'");
+                throw Unexpected("'becomes' on the next line, at the same indentation as 'example', with the code once the fix has run");
             }
 
             Advance();
             Advance();
             var afterPath = ParseFileName();
             var after = Expect(TokenKind.CodeBlock, "a code block");
-            return new FixExampleSyntax(fixName, label, path, before, afterPath, after, SpanFrom(start));
+            return new FixExampleSyntax(label, path, before, afterPath, after, SpanFrom(start));
         }
 
-        // ExampleCase ::= 'example' String? FileName? CodeBlock | 'nonexample' String? FileName? CodeBlock
-        private ExampleSyntax ParseExampleCase()
+        // Example ::= 'example' String? FileName? CodeBlock | 'nonexample' String? FileName? CodeBlock
+        private ExampleSyntax ParseExample()
         {
             var start = StartOf;
             var nonexample = AtKeyword("nonexample");
             Advance();
-            if (!nonexample && AtKeyword("fix"))
-            {
-                throw Error(Current.Span, "'example fix' belongs to a rule; a selector has no fixes");
-            }
-
             var label = Optional(TokenKind.String);
             var path = ParseFileName();
             var code = Expect(TokenKind.CodeBlock, "a code block");
+            var span = SpanFrom(start);
+            if (At(TokenKind.Newline) && PeekToken(1).IsKeyword("becomes"))
+            {
+                // Keep the example, and skip its 'becomes' block so the next line parses.
+                Advance();
+                Report(Current.Span, "Only an example inside a 'fix' has a 'becomes' block; indent the example under the fix it shows");
+                Advance();
+                ParseFileName();
+                Expect(TokenKind.CodeBlock, "a code block");
+            }
+
             return nonexample
-                ? new NonexampleSyntax(label, path, code, SpanFrom(start))
-                : new ViolationExampleSyntax(label, path, code, SpanFrom(start));
+                ? new NonexampleSyntax(label, path, code, span)
+                : new ViolationExampleSyntax(label, path, code, span);
         }
 
         // FileName ::= 'in' String

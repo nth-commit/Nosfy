@@ -18,6 +18,8 @@
     <!-- Name checks resolve names exactly as the generated analyzers do. -->
     <ProjectReference Include="../Rules.Engine/Rules.Engine.csproj" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <!-- Applies the rule sets' code fixes for `example fix` blocks. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
     <PackageReference Include="Basic.Reference.Assemblies.NetStandard20" />
     <PackageReference Include="Basic.Reference.Assemblies.NetStandard21" />
     <PackageReference Include="Basic.Reference.Assemblies.Net472" />

@@ -1,17 +1,38 @@
-rule UNS001 "Fixes"
+// Fix actions other than `custom` aren't built. Each change they describe can
+// be written in C#, as a `custom` fix, until the language earns it.
+rule UNS001 "Templates"
     forbid System.Console.WriteLine
+
     fix "Use the logger"
         replace with "logger.LogInformation($arg0)"
 
-    example fix ```
-        public class C
-        {
-            public void M() => System.Console.[|WriteLine|]("x");
-        }
-        ```
-    becomes ```
-        public class C
-        {
-            public void M() => logger.LogInformation("x");
-        }
-        ```
+rule UNS002 "Other actions"
+    forbid attribute System.Obsolete
+
+    fix "Add an attribute"
+        add attribute "System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)"
+
+    fix "Remove an attribute"
+        remove attribute System.Obsolete
+
+    fix "Seal it"
+        add sealed
+
+    fix "Unseal it"
+        remove sealed
+
+    fix "Rename it"
+        rename to "Old{name}"
+
+    fix "Remove the statement"
+        remove statement
+
+    fix "Leave a note"
+        todo "Delete this"
+
+rule UNS003 "More than one action"
+    forbid attribute System.Obsolete
+
+    fix "Remove [Obsolete] and note it"
+        custom RemoveIt
+        todo "Check the callers"

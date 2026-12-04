@@ -172,9 +172,6 @@ rule ARCH002 "Request handlers must be sealed"
     require modifier sealed
         at Handler
 
-    // No body: derived from the effect (require modifier sealed -> add sealed).
-    fix "Seal {symbol}"
-
     example ```
         public class [|GetOrderHandler|] : MediatR.IRequestHandler<int, string> { }
         ```
@@ -183,25 +180,20 @@ rule ARCH002 "Request handlers must be sealed"
         public sealed class GetOrderHandler : MediatR.IRequestHandler<int, string> { }
         ```
 
-    example fix ```
-        public class [|GetOrderHandler|] : MediatR.IRequestHandler<int, string> { }
-        ```
-    becomes ```
-        public sealed class GetOrderHandler : MediatR.IRequestHandler<int, string> { }
-        ```
+    // No body: derived from the effect (require modifier sealed -> add sealed).
+    fix "Seal {symbol}"
+        example ```
+            public class [|GetOrderHandler|] : MediatR.IRequestHandler<int, string> { }
+            ```
+        becomes ```
+            public sealed class GetOrderHandler : MediatR.IRequestHandler<int, string> { }
+            ```
 
 rule ARCH003 "[ApiController] belongs on controllers only"
     severity error
 
     restrict attribute ApiController
         to Controller
-
-    // Two fixes, so each is named.
-    fix strip "Remove [ApiController]"
-
-    fix derive "Make {symbol} a controller"
-        add attribute "global::Microsoft.AspNetCore.Mvc.Route(\"api/[controller]\")"
-        custom AddControllerBase
 
     example ```
         using Microsoft.AspNetCore.Mvc;
@@ -217,17 +209,23 @@ rule ARCH003 "[ApiController] belongs on controllers only"
         public class OrdersController : ControllerBase { }
         ```
 
-    example fix strip ```
-        using Microsoft.AspNetCore.Mvc;
+    // Two fixes, each with its own examples.
+    fix "Remove [ApiController]"
+        example ```
+            using Microsoft.AspNetCore.Mvc;
 
-        [[|ApiController|]]
-        public class OrderService { }
-        ```
-    becomes ```
-        using Microsoft.AspNetCore.Mvc;
+            [[|ApiController|]]
+            public class OrderService { }
+            ```
+        becomes ```
+            using Microsoft.AspNetCore.Mvc;
 
-        public class OrderService { }
-        ```
+            public class OrderService { }
+            ```
+
+    fix "Make {symbol} a controller"
+        add attribute "global::Microsoft.AspNetCore.Mvc.Route(\"api/[controller]\")"
+        custom AddControllerBase
 
 rule ARCH004 "Infrastructure is used only by infrastructure and composition code"
     severity error
@@ -291,10 +289,6 @@ rule ARCH005 "Serialize with System.Text.Json"
         forbid Newtonsoft.Json.JsonConvert.SerializeObject
             parameters (object)
 
-        // Template with a hole; the fix shortens the qualified name and adds the using.
-        fix "Use JsonSerializer.Serialize"
-            replace with "global::System.Text.Json.JsonSerializer.Serialize($arg0)"
-
         example ```
             public class Exporter
             {
@@ -311,35 +305,30 @@ rule ARCH005 "Serialize with System.Text.Json"
             }
             ```
 
-        example fix ```
-            public class Exporter
-            {
-                public string Export(object order) => [|Newtonsoft.Json.JsonConvert.SerializeObject(order)|];
-            }
-            ```
-        becomes ```
-            using System.Text.Json;
+        // Template with a hole; the fix shortens the qualified name and adds the using.
+        fix "Use JsonSerializer.Serialize"
+            replace with "global::System.Text.Json.JsonSerializer.Serialize($arg0)"
 
-            public class Exporter
-            {
-                public string Export(object order) => JsonSerializer.Serialize(order);
-            }
-            ```
+            example ```
+                public class Exporter
+                {
+                    public string Export(object order) => [|Newtonsoft.Json.JsonConvert.SerializeObject(order)|];
+                }
+                ```
+            becomes ```
+                using System.Text.Json;
+
+                public class Exporter
+                {
+                    public string Export(object order) => JsonSerializer.Serialize(order);
+                }
+                ```
 
     case
         message "{target} is being replaced by System.Text.Json; its settings need translating to JsonSerializerOptions"
 
         forbid Newtonsoft.Json.JsonConvert.SerializeObject
             parameters contains (Newtonsoft.Json.JsonSerializerSettings)
-
-        // Settings don't map 1-for-1, so the fix keeps the original argument behind
-        // a TODO marker. The result doesn't compile until someone translates it.
-        fix "Use JsonSerializer.Serialize (settings need translating)"
-            replace with ```
-                global::System.Text.Json.JsonSerializer.Serialize(
-                    $arg0,
-                    $todo("Translate these JsonSerializerSettings to JsonSerializerOptions", $arg1))
-                ```
 
         example ```
             using Newtonsoft.Json;
@@ -352,26 +341,35 @@ rule ARCH005 "Serialize with System.Text.Json"
             }
             ```
 
-        example fix ```
-            using Newtonsoft.Json;
+        // Settings don't map 1-for-1, so the fix keeps the original argument behind
+        // a TODO marker. The result doesn't compile until someone translates it.
+        fix "Use JsonSerializer.Serialize (settings need translating)"
+            replace with ```
+                global::System.Text.Json.JsonSerializer.Serialize(
+                    $arg0,
+                    $todo("Translate these JsonSerializerSettings to JsonSerializerOptions", $arg1))
+                ```
 
-            public class Exporter
-            {
-                private static readonly JsonSerializerSettings Settings = new() { IgnoreNullValues = true };
+            example ```
+                using Newtonsoft.Json;
 
-                public string Export(object order) => [|JsonConvert.SerializeObject(order, Settings)|];
-            }
-            ```
-        becomes ```
-            using Newtonsoft.Json;
-            using System.Text.Json;
+                public class Exporter
+                {
+                    private static readonly JsonSerializerSettings Settings = new() { IgnoreNullValues = true };
 
-            public class Exporter
-            {
-                private static readonly JsonSerializerSettings Settings = new() { IgnoreNullValues = true };
+                    public string Export(object order) => [|JsonConvert.SerializeObject(order, Settings)|];
+                }
+                ```
+            becomes ```
+                using Newtonsoft.Json;
+                using System.Text.Json;
 
-                public string Export(object order) => JsonSerializer.Serialize(
-                    order,
-                    /* TODO(ARCH005): Translate these JsonSerializerSettings to JsonSerializerOptions */ Settings);
-            }
-            ```
+                public class Exporter
+                {
+                    private static readonly JsonSerializerSettings Settings = new() { IgnoreNullValues = true };
+
+                    public string Export(object order) => JsonSerializer.Serialize(
+                        order,
+                        /* TODO(ARCH005): Translate these JsonSerializerSettings to JsonSerializerOptions */ Settings);
+                }
+                ```

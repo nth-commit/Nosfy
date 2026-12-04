@@ -16,12 +16,15 @@
     <IsRoslynComponent>true</IsRoslynComponent>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <!-- The rules file is the release record for its rule IDs. -->
-    <NoWarn>$(NoWarn);RS2008</NoWarn>
+    <!-- The code fix provider shares the analyzer's assembly. The analyzer never touches
+         Workspaces types, so the compiler loads it without them. -->
+    <NoWarn>$(NoWarn);RS2008;RS1038</NoWarn>
     <RunRuleExamples Condition="'$(RunRuleExamples)' == ''">true</RunRuleExamples>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" PrivateAssets="all" />
 
     <!-- The engine is compiled into the rule set, so the analyzer is one assembly. -->
     <Compile Include="$(RulesRoot)src/Rules.Engine/**/*.cs"

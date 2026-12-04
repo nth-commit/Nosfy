@@ -1,0 +1,49 @@
+error RULES010 (78,9): FIX003 fix example "the becomes block still raises the rule", its 'becomes' block: expected no FIX003, but it was reported: (3,39) FIX003 A fix that leaves the diagnostic
+  78 |         example "the becomes block still raises the rule" ```
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+reported FIX001 (warning) (20,38): Write to the debugger
+  20 |                     System.Console.[|WriteLine|]("x");
+     |                                      ^^^^^^^^^
+
+reported FIX001 (warning) (21,38): Write to the debugger
+  21 |                     System.Console.[|WriteLine|](42);
+     |                                      ^^^^^^^^^
+
+reported FIX002 (warning) (43,20): No Obsolete
+  43 |                 [[|System.Obsolete|]]
+     |                    ^^^^^^^^^^^^^^^
+
+reported FIX002 (warning) (60,20): No Obsolete
+  60 |                 [[|System.Obsolete|]]
+     |                    ^^^^^^^^^^^^^^^
+
+reported FIX003 (warning) (81,53): A fix that leaves the diagnostic
+  81 |                 public void M() => System.Console.[|Write|]("x");
+     |                                                     ^^^^^
+
+reported FIX003 (warning) (87,51): A fix that leaves the diagnostic
+  87 |                 public void M() => System.Console.Write("x");
+     |                                                   ^^^^^
+
+fixed FIX001 (20,38): Use Debug.WriteLine
+  20 |                     System.Console.[|WriteLine|]("x");
+     |                                      ^^^^^^^^^
+
+fixed FIX001 (21,38): Use Debug.WriteLine
+  21 |                     System.Console.[|WriteLine|](42);
+     |                                      ^^^^^^^^^
+
+fixed FIX002 (43,20): Remove [Obsolete]
+  43 |                 [[|System.Obsolete|]]
+     |                    ^^^^^^^^^^^^^^^
+
+fixed FIX002 (60,20): Hide Order.Save() from IntelliSense
+  60 |                 [[|System.Obsolete|]]
+     |                    ^^^^^^^^^^^^^^^
+
+fixed FIX003 (81,53): Do nothing
+  81 |                 public void M() => System.Console.[|Write|]("x");
+     |                                                     ^^^^^
+
+Examples: 3 passed, 1 failed.

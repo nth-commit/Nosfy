@@ -1,7 +1,8 @@
 // Sample rule set: naming and file layout. Grammar: grammar/rules.ebnf
 //
-// Rules with a fix use `example fix` in place of a separate `example`:
-// the fix's first block must already produce the diagnostic.
+// Rules with a fix put their examples inside the fix, each with a `becomes`
+// block, in place of a separate `example`: an example's first block must
+// already produce the diagnostic.
 
 namespace Contoso version 1
 
@@ -33,18 +34,17 @@ rule STYLE001 "Interfaces start with I"
     require prefix "I" case pascal
         at interface
 
-    fix "Rename to {expected}"
-
     nonexample ```
         public interface IOrderRepository { }
         ```
 
-    example fix ```
-        public interface [|OrderRepository|] { }
-        ```
-    becomes ```
-        public interface IOrderRepository { }
-        ```
+    fix "Rename to {expected}"
+        example ```
+            public interface [|OrderRepository|] { }
+            ```
+        becomes ```
+            public interface IOrderRepository { }
+            ```
 
 rule STYLE002 "Type parameters start with T"
     severity warning
@@ -53,19 +53,18 @@ rule STYLE002 "Type parameters start with T"
     require prefix "T" case pascal
         at typeparam
 
-    fix "Rename to {expected}"
-
     nonexample ```
         public class Cache<T> { }
         public class Lookup<TKey, TValue> { }
         ```
 
-    example fix ```
-        public class Cache<[|Key|]> { }
-        ```
-    becomes ```
-        public class Cache<TKey> { }
-        ```
+    fix "Rename to {expected}"
+        example ```
+            public class Cache<[|Key|]> { }
+            ```
+        becomes ```
+            public class Cache<TKey> { }
+            ```
 
 rule STYLE003 "Awaitable methods end with Async"
     severity warning
@@ -77,8 +76,6 @@ rule STYLE003 "Awaitable methods end with Async"
             TestMethod
             **.Main
 
-    fix "Rename to {expected}"
-
     nonexample "test methods are exempt" ```
         using System.Threading.Tasks;
 
@@ -89,22 +86,23 @@ rule STYLE003 "Awaitable methods end with Async"
         }
         ```
 
-    example fix ```
-        using System.Threading.Tasks;
+    fix "Rename to {expected}"
+        example ```
+            using System.Threading.Tasks;
 
-        public class OrderLoader
-        {
-            public Task<int> [|LoadOrders|]() => Task.FromResult(0);
-        }
-        ```
-    becomes ```
-        using System.Threading.Tasks;
+            public class OrderLoader
+            {
+                public Task<int> [|LoadOrders|]() => Task.FromResult(0);
+            }
+            ```
+        becomes ```
+            using System.Threading.Tasks;
 
-        public class OrderLoader
-        {
-            public Task<int> LoadOrdersAsync() => Task.FromResult(0);
-        }
-        ```
+            public class OrderLoader
+            {
+                public Task<int> LoadOrdersAsync() => Task.FromResult(0);
+            }
+            ```
 
 rule STYLE004 "Exception types end with Exception"
     severity warning
@@ -114,13 +112,12 @@ rule STYLE004 "Exception types end with Exception"
         at derives System.Exception
 
     fix "Rename to {expected}"
-
-    example fix ```
-        public class [|OrderNotFound|] : System.Exception { }
-        ```
-    becomes ```
-        public class OrderNotFoundException : System.Exception { }
-        ```
+        example ```
+            public class [|OrderNotFound|] : System.Exception { }
+            ```
+        becomes ```
+            public class OrderNotFoundException : System.Exception { }
+            ```
 
 rule STYLE005 "Private instance fields are _camelCase"
     severity warning
@@ -132,8 +129,6 @@ rule STYLE005 "Private instance fields are _camelCase"
             static
             const
 
-    fix "Rename to {expected}"
-
     nonexample "static and const fields are covered by other rules" ```
         public class Counter
         {
@@ -143,22 +138,23 @@ rule STYLE005 "Private instance fields are _camelCase"
         }
         ```
 
-    example fix ```
-        public class Counter
-        {
-            private int [|count|];
+    fix "Rename to {expected}"
+        example ```
+            public class Counter
+            {
+                private int [|count|];
 
-            public int Next() => ++count;
-        }
-        ```
-    becomes ```
-        public class Counter
-        {
-            private int _count;
+                public int Next() => ++count;
+            }
+            ```
+        becomes ```
+            public class Counter
+            {
+                private int _count;
 
-            public int Next() => ++_count;
-        }
-        ```
+                public int Next() => ++_count;
+            }
+            ```
 
 rule STYLE006 "Constants are PascalCase"
     severity warning
@@ -171,19 +167,18 @@ rule STYLE006 "Constants are PascalCase"
             local
 
     fix "Rename to {expected}"
-
-    example fix ```
-        public static class Retry
-        {
-            public const int [|MAX_RETRIES|] = 3;
-        }
-        ```
-    becomes ```
-        public static class Retry
-        {
-            public const int MaxRetries = 3;
-        }
-        ```
+        example ```
+            public static class Retry
+            {
+                public const int [|MAX_RETRIES|] = 3;
+            }
+            ```
+        becomes ```
+            public static class Retry
+            {
+                public const int MaxRetries = 3;
+            }
+            ```
 
 rule STYLE007 "Parameters and locals are camelCase"
     severity warning
@@ -195,27 +190,26 @@ rule STYLE007 "Parameters and locals are camelCase"
             local not const
 
     fix "Rename to {expected}"
-
-    example fix ```
-        public class OrderService
-        {
-            public int Total(int [|OrderId|])
+        example ```
+            public class OrderService
             {
-                var [|Line_Count|] = OrderId * 2;
-                return Line_Count;
+                public int Total(int [|OrderId|])
+                {
+                    var [|Line_Count|] = OrderId * 2;
+                    return Line_Count;
+                }
             }
-        }
-        ```
-    becomes ```
-        public class OrderService
-        {
-            public int Total(int orderId)
+            ```
+        becomes ```
+            public class OrderService
             {
-                var lineCount = orderId * 2;
-                return lineCount;
+                public int Total(int orderId)
+                {
+                    var lineCount = orderId * 2;
+                    return lineCount;
+                }
             }
-        }
-        ```
+            ```
 
 rule STYLE008 "Boolean properties read as questions"
     severity info
@@ -224,9 +218,6 @@ rule STYLE008 "Boolean properties read as questions"
     require prefix ("Is" or "Has" or "Can") case pascal
         at property
         returns bool
-
-    // Derived, with one code action per prefix: IsActive, HasActive, CanActive.
-    fix "Rename to {expected}"
 
     nonexample ```
         public class Order
@@ -237,18 +228,20 @@ rule STYLE008 "Boolean properties read as questions"
         }
         ```
 
-    example fix ```
-        public class Order
-        {
-            public bool [|Paid|] { get; set; }
-        }
-        ```
-    becomes ```
-        public class Order
-        {
-            public bool IsPaid { get; set; }
-        }
-        ```
+    // Derived, with one code action per prefix: IsActive, HasActive, CanActive.
+    fix "Rename to {expected}"
+        example ```
+            public class Order
+            {
+                public bool [|Paid|] { get; set; }
+            }
+            ```
+        becomes ```
+            public class Order
+            {
+                public bool IsPaid { get; set; }
+            }
+            ```
 
 rule STYLE009 "Type names avoid vague words"
     severity info
@@ -277,8 +270,6 @@ rule STYLE010 "Top-level types live in a file named after them"
         at type
         not nested
 
-    fix "Rename file to {expected}"
-
     nonexample "nested types are exempt" in "Orders/OrderService.cs" ```
         namespace Contoso.Orders;
 
@@ -292,13 +283,14 @@ rule STYLE010 "Top-level types live in a file named after them"
         public class Cache<T> { }
         ```
 
-    example fix in "Orders/Service.cs" ```
-        namespace Contoso.Orders;
+    fix "Rename file to {expected}"
+        example in "Orders/Service.cs" ```
+            namespace Contoso.Orders;
 
-        public class [|OrderService|] { }
-        ```
-    becomes in "Orders/OrderService.cs" ```
-        namespace Contoso.Orders;
+            public class [|OrderService|] { }
+            ```
+        becomes in "Orders/OrderService.cs" ```
+            namespace Contoso.Orders;
 
-        public class OrderService { }
-        ```
+            public class OrderService { }
+            ```

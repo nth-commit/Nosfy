@@ -3,6 +3,7 @@
     <!-- Analyzers and generators must not reference a newer Roslyn than the compiler
          that loads them. 4.14 is older than the compiler in SDK 9.0.300+ and 10.0. -->
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.14.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" />
     <!-- Reference assemblies for each `target` the example runner supports. -->
     <PackageVersion Include="Basic.Reference.Assemblies.NetStandard20" Version="1.8.15" />

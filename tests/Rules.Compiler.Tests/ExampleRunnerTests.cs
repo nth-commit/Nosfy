@@ -15,19 +15,19 @@ namespace Rules.Compiler.Tests
         [InlineData(
             "public System.DateTime Read() => System.DateTime.[|Now|];",
             "public System.DateTime Read() => [|System|].DateTime.Now;",
-            "Minimal.rules(25,5): error RULES010: MIN001 example: expected MIN001 at 'System' (3,38), but it was reported at 'Now' (3,54)")]
+            "Minimal.rules(26,5): error RULES010: MIN001 example: expected MIN001 at 'System' (3,38), but it was reported at 'Now' (3,54)")]
         [InlineData(
             "public System.DateTime Read() => System.DateTime.[|Now|];",
             "public System.DateTime Read() => [|default|];",
-            "Minimal.rules(25,5): error RULES010: MIN001 example: expected MIN001 at 'default' (3,38), but it wasn't reported")]
+            "Minimal.rules(26,5): error RULES010: MIN001 example: expected MIN001 at 'default' (3,38), but it wasn't reported")]
         [InlineData(
             "public System.DateTimeOffset Read(System.TimeProvider time) => time.GetUtcNow();",
             "public System.DateTimeOffset Read(System.TimeProvider time) => [|time|].GetUtcNow();",
-            "Minimal.rules(32,5): error RULES010: MIN001 nonexample \"TimeProvider is the replacement\": a nonexample can't mark spans with [| |]")]
+            "Minimal.rules(33,5): error RULES010: MIN001 nonexample \"TimeProvider is the replacement\": a nonexample can't mark spans with [| |]")]
         [InlineData(
             "public System.DateTimeOffset Read(System.TimeProvider time) => time.GetUtcNow();",
             "public System.DateTimeOffset Read(System.TimeProvider time) => tme.GetUtcNow();",
-            "Minimal.rules(35,76): error CS0103: MIN001 nonexample \"TimeProvider is the replacement\": The name 'tme' does not exist in the current context")]
+            "Minimal.rules(36,76): error CS0103: MIN001 nonexample \"TimeProvider is the replacement\": The name 'tme' does not exist in the current context")]
         public async Task A_failing_example_names_the_rule_the_example_and_the_reason(string original, string replacement, string expected)
         {
             var text = Minimal.Replace(original, replacement);
@@ -48,7 +48,7 @@ namespace Rules.Compiler.Tests
 
             var result = await Run(text);
 
-            Assert.Equal(new[] { "Minimal.rules(25,5): error RULES010: MIN001 example \"unmarked\": expected MIN001, but it wasn't reported" }, result.Failures.Select(f => f.ToString()));
+            Assert.Equal(new[] { "Minimal.rules(26,5): error RULES010: MIN001 example \"unmarked\": expected MIN001, but it wasn't reported" }, result.Failures.Select(f => f.ToString()));
         }
 
         [Fact]

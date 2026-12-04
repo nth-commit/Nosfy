@@ -72,16 +72,20 @@ namespace Rules.Compiler.Tests
                     case NonexampleSyntax counter:
                         yield return (where, Unmark(counter.Code.Value));
                         break;
-                    case FixExampleSyntax fix:
-                        yield return (where, Unmark(fix.Before.Value));
+                }
+            }
 
-                        // A fix that leaves a $todo produces code that compiles only once a person finishes it.
-                        if (!fix.After.Value.Contains("/* TODO("))
-                        {
-                            yield return (where + " (becomes)", fix.After.Value);
-                        }
+            var fixExamples = ruleSet.Rules.SelectMany(r => r.Bodies.SelectMany(b => b.Fixes).SelectMany(f => f.Examples).Select(e => (Owner: $"rule {r.Id.Value}", Example: e)));
+            foreach (var (owner, fix) in fixExamples)
+            {
+                var line = text.Take(fix.Span.Start).Count(c => c == '\n') + 1;
+                var where = $"{owner}, line {line}";
+                yield return (where, Unmark(fix.Before.Value));
 
-                        break;
+                // A fix that leaves a $todo produces code that compiles only once a person finishes it.
+                if (!fix.After.Value.Contains("/* TODO("))
+                {
+                    yield return (where + " (becomes)", fix.After.Value);
                 }
             }
         }

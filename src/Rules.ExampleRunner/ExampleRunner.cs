@@ -2,8 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CodeActions;
+using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
@@ -30,17 +33,23 @@ namespace Rules.ExampleRunner
     /// <param name="Symbol">The symbol's kind and name, e.g. "class Contoso.Orders.OrdersController".</param>
     public sealed record SelectorMatch(TextSpan Span, string Selector, string Symbol);
 
+    /// <summary>A fix that a fix's example applied, at the diagnostic it applied to, placed in the rules file.</summary>
+    /// <param name="Title">The code action's title, as the IDE shows it.</param>
+    public sealed record ExampleFix(TextSpan Span, string Id, string Title);
+
     /// <param name="Passed">Examples and nonexamples that passed.</param>
     /// <param name="Failed">Examples and nonexamples that ran and failed, by compile error or by the check.</param>
     /// <param name="Failures">Every problem found, in the examples or before them.</param>
     /// <param name="Reports">Everything the analyzers reported in rule examples, passing or not.</param>
     /// <param name="Matches">Everything the selectors matched in selector examples, passing or not.</param>
+    /// <param name="Fixes">The fixes that fixes' examples applied to their first block's diagnostics.</param>
     public sealed record FileResult(
         int Passed,
         int Failed,
         ImmutableArray<RunnerDiagnostic> Failures,
         ImmutableArray<ExampleReport> Reports,
-        ImmutableArray<SelectorMatch> Matches);
+        ImmutableArray<SelectorMatch> Matches,
+        ImmutableArray<ExampleFix> Fixes);
 
     /// <summary>
     /// Checks a rules file against the analyzer built from it, in three stages. Each stage
@@ -80,6 +89,7 @@ namespace Rules.ExampleRunner
             private readonly SourceText _source;
             private readonly ImmutableArray<RunnerDiagnostic>.Builder _failures = ImmutableArray.CreateBuilder<RunnerDiagnostic>();
             private readonly ImmutableArray<ExampleReport>.Builder _reports = ImmutableArray.CreateBuilder<ExampleReport>();
+            private readonly ImmutableArray<ExampleFix>.Builder _fixes = ImmutableArray.CreateBuilder<ExampleFix>();
             private readonly ImmutableArray<SelectorMatch>.Builder _matches = ImmutableArray.CreateBuilder<SelectorMatch>();
             private int _passed;
             private int _failed;
@@ -99,7 +109,7 @@ namespace Rules.ExampleRunner
                     await RunAsync(compiled.Syntax, ruleSet);
                 }
 
-                return new FileResult(_passed, _failed, _failures.ToImmutable(), _reports.ToImmutable(), _matches.ToImmutable());
+                return new FileResult(_passed, _failed, _failures.ToImmutable(), _reports.ToImmutable(), _matches.ToImmutable(), _fixes.ToImmutable());
             }
 
             private async Task RunAsync(RuleSetSyntax syntax, BoundRuleSet ruleSet)
@@ -261,33 +271,49 @@ namespace Rules.ExampleRunner
 
                 // A rule's examples, or each case's, with the case named in failures. A case's
                 // examples check what that case reports: an earlier case may report the same code.
-                var groups = rule.Content switch
+                var bodies = rule.Content switch
                 {
-                    RuleBodySyntax body => new[] { (Case: (int?)null, Examples: body.Examples) },
+                    RuleBodySyntax body => new[] { (Case: (int?)null, Body: body) },
                     RuleCasesSyntax cases => cases.Cases
-                        .Select((c, i) => (Case: (int?)(i + 1), Examples: c.Body.Examples))
+                        .Select((c, i) => (Case: (int?)(i + 1), Body: c.Body))
                         .ToArray(),
                 };
 
-                foreach (var (caseNumber, example) in groups.SelectMany(g => g.Examples.Select(e => (g.Case, e))))
+                foreach (var (caseNumber, body) in bodies)
                 {
                     var checkedId = caseNumber is { } n ? $"{rule.Id.Value} case {n}" : rule.Id.Value;
-                    var name = $"{checkedId} {Describe(example)}";
-                    bool? passed = example switch
+                    foreach (var example in body.Examples)
                     {
-                        ViolationExampleSyntax violation => await CheckAsync(setup, rule.Id.Value, caseNumber, name, analyzers, violation.Code, violation.Path?.Value, expectViolation: true, example.Span),
-                        NonexampleSyntax nonexample => await CheckAsync(setup, rule.Id.Value, caseNumber, name, analyzers, nonexample.Code, nonexample.Path?.Value, expectViolation: false, example.Span),
-                        FixExampleSyntax => null, // Fix examples need fixes, which the compiler doesn't generate yet.
-                    };
+                        var name = $"{checkedId} {Describe(example)}";
+                        Count(example switch
+                        {
+                            ViolationExampleSyntax violation => await CheckAsync(setup, rule.Id.Value, caseNumber, name, analyzers, violation.Code, violation.Path?.Value, expectViolation: true, example.Span),
+                            NonexampleSyntax nonexample => await CheckAsync(setup, rule.Id.Value, caseNumber, name, analyzers, nonexample.Code, nonexample.Path?.Value, expectViolation: false, example.Span),
+                        });
+                    }
 
-                    if (passed == true)
+                    for (var i = 0; i < body.Fixes.Length; i++)
                     {
-                        _passed++;
+                        // A fix is named by its place when there is more than one.
+                        var fixName = body.Fixes.Length > 1 ? $"fix {i + 1}" : "fix";
+                        foreach (var example in body.Fixes[i].Examples)
+                        {
+                            var name = $"{checkedId} {fixName} {Describe(example.Label)}";
+                            Count(await CheckFixAsync(setup, rule.Id.Value, caseNumber, i + 1, name, analyzers, example));
+                        }
                     }
-                    else if (passed == false)
-                    {
-                        _failed++;
-                    }
+                }
+            }
+
+            private void Count(bool? passed)
+            {
+                if (passed == true)
+                {
+                    _passed++;
+                }
+                else if (passed == false)
+                {
+                    _failed++;
                 }
             }
 
@@ -296,21 +322,11 @@ namespace Rules.ExampleRunner
                 foreach (var example in selector.Examples)
                 {
                     var name = $"{selector.Name.Value} {Describe(example)}";
-                    bool? passed = example switch
+                    Count(example switch
                     {
                         ViolationExampleSyntax violation => CheckSelector(setup, selector.Name.Value, name, selectors, violation.Code, violation.Path?.Value, expectMatch: true, example.Span),
                         NonexampleSyntax nonexample => CheckSelector(setup, selector.Name.Value, name, selectors, nonexample.Code, nonexample.Path?.Value, expectMatch: false, example.Span),
-                        FixExampleSyntax => null, // The parser doesn't put these in selectors.
-                    };
-
-                    if (passed == true)
-                    {
-                        _passed++;
-                    }
-                    else if (passed == false)
-                    {
-                        _failed++;
-                    }
+                    });
                 }
             }
 
@@ -509,6 +525,192 @@ namespace Rules.ExampleRunner
                 return failure == null;
             }
 
+            /// <summary>
+            /// A fix's `example … becomes …`. The first block raises the rule at its spans, as an
+            /// example does. The fix, applied to each of those diagnostics in turn, turns the first
+            /// block into the second. The second block compiles and doesn't raise the rule.
+            /// </summary>
+            /// <returns>Whether the example passed.</returns>
+            private async Task<bool> CheckFixAsync(
+                ExampleSetup setup,
+                string id,
+                int? caseNumber,
+                int fixNumber,
+                string name,
+                ImmutableArray<DiagnosticAnalyzer> analyzers,
+                FixExampleSyntax example)
+            {
+                var path = example.Path?.Value;
+                if (!await CheckAsync(setup, id, caseNumber, name, analyzers, example.Before, path, expectViolation: true, example.Span))
+                {
+                    return false;
+                }
+
+                if (FixProvider(analyzers) is not { } provider)
+                {
+                    Fail(example.Span, FailureId, $"{name}: the analyzer has no code fix provider");
+                    return false;
+                }
+
+                var marked = Markup.Parse(example.Before.Value);
+                var (result, offered, error) = await ApplyFixAsync(setup, id, caseNumber, fixNumber, analyzers, provider, marked.Code, path ?? "Example.cs");
+                var tree = ExampleSetup.Parse(marked.Code, path ?? "Example.cs");
+                foreach (var (span, title) in offered)
+                {
+                    _fixes.Add(new ExampleFix(MapToExample(Location.Create(tree, span), tree, marked, example.Before), id, title));
+                }
+
+                if (error != null)
+                {
+                    Fail(example.Span, FailureId, $"{name}: {error}");
+                    return false;
+                }
+
+                if (Difference(example.After.Value, result!) is { } difference)
+                {
+                    Fail(example.Span, FailureId, $"{name}: the fixed code differs from the 'becomes' block at line {difference.Line}: expected {difference.Expected}, but the fix wrote {difference.Actual}");
+                    return false;
+                }
+
+                return await CheckAsync(setup, id, caseNumber, $"{name}, its 'becomes' block", analyzers, example.After, example.AfterPath?.Value ?? path, expectViolation: false, example.Span);
+            }
+
+            /// <summary>The code fix provider generated in the rule's analyzer class.</summary>
+            private static CodeFixProvider? FixProvider(ImmutableArray<DiagnosticAnalyzer> analyzers) =>
+                analyzers
+                    .Select(a => a.GetType().GetNestedType(Emitter.FixesClass))
+                    .Where(t => t != null && typeof(CodeFixProvider).IsAssignableFrom(t))
+                    .Select(t => (CodeFixProvider)Activator.CreateInstance(t!)!)
+                    .FirstOrDefault();
+
+            /// <summary>
+            /// Applies a fix to the rule's diagnostics in <paramref name="code"/>, one at a time,
+            /// working out the diagnostics again after each change. It stops when none is left, or
+            /// after as many changes as there were diagnostics at the start.
+            /// </summary>
+            /// <param name="fixNumber">The fix to apply: its place among the case's fixes, from 1.</param>
+            /// <returns>
+            /// The fixed code, or why the fix couldn't be applied; and the fix's title at each
+            /// diagnostic in the unchanged code.
+            /// </returns>
+            private static async Task<(string? Code, List<(TextSpan Span, string Title)> Offered, string? Error)> ApplyFixAsync(
+                ExampleSetup setup,
+                string id,
+                int? caseNumber,
+                int fixNumber,
+                ImmutableArray<DiagnosticAnalyzer> analyzers,
+                CodeFixProvider provider,
+                string code,
+                string path)
+            {
+                using var workspace = new AdhocWorkspace();
+                var compilation = setup.Compilation;
+                var project = workspace.AddProject(ProjectInfo.Create(
+                    ProjectId.CreateNewId(),
+                    VersionStamp.Default,
+                    "Example",
+                    "Example",
+                    LanguageNames.CSharp,
+                    compilationOptions: compilation.Options.WithSpecificDiagnosticOptions(
+                        new Dictionary<string, ReportDiagnostic> { [id] = ReportDiagnostic.Warn }),
+                    parseOptions: ExampleSetup.ParseOptions,
+                    metadataReferences: compilation.References));
+                foreach (var tree in compilation.SyntaxTrees)
+                {
+                    project = project.AddDocument(tree.FilePath, await tree.GetTextAsync()).Project;
+                }
+
+                var added = project.AddDocument(path, code);
+                var documentId = added.Id;
+                var solution = added.Project.Solution;
+                var key = RuleFix.KeyFor(id, caseNumber ?? 1, fixNumber);
+                async Task<CodeAction?> FixFor(Document document, Diagnostic diagnostic)
+                {
+                    var actions = new List<CodeAction>();
+                    await provider.RegisterCodeFixesAsync(new CodeFixContext(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
+                    return actions.FirstOrDefault(a => a.EquivalenceKey == key);
+                }
+
+                var offered = new List<(TextSpan Span, string Title)>();
+                var limit = int.MaxValue;
+                for (var changes = 0; changes < limit; changes++)
+                {
+                    var document = solution.GetDocument(documentId)!;
+                    var diagnostics = await DiagnosticsAsync(document, id, caseNumber, analyzers);
+                    if (limit == int.MaxValue)
+                    {
+                        limit = diagnostics.Count;
+                        foreach (var diagnostic in diagnostics)
+                        {
+                            if (await FixFor(document, diagnostic) is { } offer)
+                            {
+                                offered.Add((diagnostic.Location.SourceSpan, offer.Title));
+                            }
+                        }
+                    }
+
+                    if (diagnostics.Count == 0)
+                    {
+                        break;
+                    }
+
+                    if (await FixFor(document, diagnostics[0]) is not { } fix)
+                    {
+                        return (null, offered, $"the fix wasn't offered for {Format(diagnostics[0])}");
+                    }
+
+                    var change = (await fix.GetOperationsAsync(CancellationToken.None)).OfType<ApplyChangesOperation>().FirstOrDefault();
+                    if (change == null)
+                    {
+                        return (null, offered, $"the fix changed nothing at {Format(diagnostics[0])}");
+                    }
+
+                    solution = change.ChangedSolution;
+                }
+
+                return ((await solution.GetDocument(documentId)!.GetTextAsync()).ToString(), offered, null);
+            }
+
+            /// <summary>The rule's diagnostics in one document, or for a case, that case's.</summary>
+            private static async Task<List<Diagnostic>> DiagnosticsAsync(Document document, string id, int? caseNumber, ImmutableArray<DiagnosticAnalyzer> analyzers)
+            {
+                var compilation = (await document.Project.GetCompilationAsync())!;
+                var tree = await document.GetSyntaxTreeAsync();
+                return (await compilation.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync())
+                    .Where(d => d.Id == id && d.Location.SourceTree == tree)
+                    .Where(d => caseNumber is not { } number || d.Descriptor.CustomTags.Contains(CaseTags.For(number)))
+                    .OrderBy(d => d.Location.SourceSpan.Start)
+                    .ToList();
+            }
+
+            /// <summary>
+            /// The first line where the fixed code differs from the expected, both quoted; null when
+            /// they match. Line endings and trailing blank lines don't count.
+            /// </summary>
+            private static (int Line, string Expected, string Actual)? Difference(string expected, string actual)
+            {
+                static string[] Lines(string code) => code.Replace("\r\n", "\n").TrimEnd().Split('\n');
+
+                var expectedLines = Lines(expected);
+                var actualLines = Lines(actual);
+                for (var i = 0; i < Math.Max(expectedLines.Length, actualLines.Length); i++)
+                {
+                    var e = Quote(expectedLines, i);
+                    var a = Quote(actualLines, i);
+                    if (e != a)
+                    {
+                        return (i + 1, e, a);
+                    }
+                }
+
+                return null;
+            }
+
+            private static string Quote(string[] lines, int index) =>
+                index >= lines.Length ? "the end of the code"
+                : lines[index].Trim().Length == 0 ? "a blank line"
+                : $"'{lines[index]}'";
+
             /// <returns>Why the example failed, or null when it passed.</returns>
             private static string? Judge(string id, MarkedCode marked, List<Diagnostic> reported, bool expectViolation)
             {
@@ -644,8 +846,9 @@ namespace Rules.ExampleRunner
             ViolationExampleSyntax => "example",
             NonexampleSyntax { Label: { } label } => $"nonexample \"{label.Value}\"",
             NonexampleSyntax => "nonexample",
-            FixExampleSyntax => "example fix",
         };
+
+        private static string Describe(Token? label) => label is { } l ? $"example \"{l.Value}\"" : "example";
 
         private static string Format(Diagnostic diagnostic)
         {

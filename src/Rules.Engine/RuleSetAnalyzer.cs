@@ -65,18 +65,19 @@ namespace Rules.Engine
                 // A rule's cases are all of one kind; the rules compiler sees to that.
                 var useCases = new List<UseCase>();
                 var attributeCases = new List<AttributeCase>();
-                foreach (var @case in rule.Cases)
+                for (var i = 0; i < rule.Cases.Length; i++)
                 {
+                    var @case = rule.Cases[i];
                     switch (@case.Effect)
                     {
                         case ForbidUse forbidUse:
-                            useCases.Add(new UseCase(@case.Descriptor, forbidUse.Target.Bind(binding), forbidUse.Target.UsesScope, forbidUse.Target.UsesReference));
+                            useCases.Add(new UseCase(i + 1, @case.Descriptor, forbidUse.Target.Bind(binding), forbidUse.Target.UsesScope, forbidUse.Target.UsesReference));
                             break;
                         case ForbidAttribute forbidAttribute:
                             var types = SymbolResolver.ResolveAttribute(context.Compilation, forbidAttribute.Attribute, forbidAttribute.Imports);
                             if (!types.IsEmpty)
                             {
-                                attributeCases.Add(new AttributeCase(@case.Descriptor, types, forbidAttribute.Declaration.Bind(binding)));
+                                attributeCases.Add(new AttributeCase(i + 1, @case.Descriptor, types, forbidAttribute.Declaration.Bind(binding)));
                             }
 
                             break;
@@ -162,12 +163,15 @@ namespace Rules.Engine
                 var display = declaration is IAssemblySymbol assembly
                     ? assembly.Name
                     : declaration.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+                var target = type.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+                var site = declaration is IAssemblySymbol ? display : DescribeSite(declaration);
                 context.ReportDiagnostic(Diagnostic.Create(
                     match.Descriptor,
                     attribute.GetLocation(),
+                    DiagnosticArguments.Properties(match.Number, display, target, site, rule.Rule.Title),
                     display,
-                    type.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat),
-                    declaration is IAssemblySymbol ? display : DescribeSite(declaration),
+                    target,
+                    site,
                     rule.Rule.Title));
             }
         }
@@ -611,7 +615,14 @@ namespace Rules.Engine
 
                     site ??= DescribeSite(model.GetEnclosingSymbol(at.SpanStart, cancellationToken));
                     var display = match.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
-                    report(Diagnostic.Create(@case.Descriptor, location, display, display, site, rule.Rule.Title));
+                    report(Diagnostic.Create(
+                        @case.Descriptor,
+                        location,
+                        DiagnosticArguments.Properties(@case.Number, display, display, site, rule.Rule.Title),
+                        display,
+                        display,
+                        site,
+                        rule.Rule.Title));
                     break;
                 }
             }
@@ -678,12 +689,16 @@ namespace Rules.Engine
 
         private sealed class AttributeCase
         {
-            public AttributeCase(DiagnosticDescriptor descriptor, ImmutableArray<INamedTypeSymbol> types, SymbolTest declaration)
+            public AttributeCase(int number, DiagnosticDescriptor descriptor, ImmutableArray<INamedTypeSymbol> types, SymbolTest declaration)
             {
+                Number = number;
                 Descriptor = descriptor;
                 Types = types;
                 Declaration = declaration;
             }
+
+            /// <summary>The case's number in its rule, from 1.</summary>
+            public int Number { get; }
 
             public DiagnosticDescriptor Descriptor { get; }
 
@@ -708,13 +723,17 @@ namespace Rules.Engine
 
         private sealed class UseCase
         {
-            public UseCase(DiagnosticDescriptor descriptor, SymbolTest target, bool usesScope, bool usesReference)
+            public UseCase(int number, DiagnosticDescriptor descriptor, SymbolTest target, bool usesScope, bool usesReference)
             {
+                Number = number;
                 Descriptor = descriptor;
                 Target = target;
                 UsesScope = usesScope;
                 UsesReference = usesReference;
             }
+
+            /// <summary>The case's number in its rule, from 1.</summary>
+            public int Number { get; }
 
             public DiagnosticDescriptor Descriptor { get; }
 

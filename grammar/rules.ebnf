@@ -78,7 +78,7 @@ Selector        ::= 'selector' Identifier ( Line SelectorBlock? | SelectorBlock 
 SelectorBlock   ::= INDENT SelectorItem ( NEWLINE SelectorItem )* DEDENT
 
 SelectorItem    ::= Line
-                  | ExampleCase
+                  | Example
 
 Prelude         ::= 'prelude' String? CodeBlock
                     /* Stubs for the types the rules refer to, so examples compile
@@ -108,7 +108,7 @@ Rule            ::= 'rule' RuleId String
                     /* String is the rule title (DiagnosticDescriptor.Title).
                        A rule has one RuleBody, or two or more RuleCases; never both. */
 
-RuleBody        ::= Effect ( NEWLINE Fix )* ( NEWLINE Example )*
+RuleBody        ::= Effect ( NEWLINE Example )* ( NEWLINE Fix )*
                     /* Exactly one Effect; zero or more Fixes. */
 
 RuleCase        ::= 'case' INDENT ( 'message' String NEWLINE )? RuleBody DEDENT
@@ -178,12 +178,11 @@ Locate          ::= 'in' Line                /* inside, or attached to, a matchi
 /* Fixes                                                               */
 /* ------------------------------------------------------------------ */
 
-Fix             ::= 'fix' Identifier? String FixBody?
+Fix             ::= 'fix' String FixBody?
                     /* String is the code action title; it accepts the message
-                       placeholders. Identifier names the fix for `example fix`; it
-                       may be omitted when the rule (or case) has a single fix.
+                       placeholders.
 
-                       Without a FixBody the fix is derived from the effect
+                       Without a FixAction the fix is derived from the effect
                        (`restrict` counts as `forbid`):
                          require attribute A   ->  add attribute A
                          forbid attribute A    ->  remove attribute A
@@ -195,10 +194,12 @@ Fix             ::= 'fix' Identifier? String FixBody?
                          forbid prefix P       ->  rename without the prefix
                          forbid suffix S       ->  rename without the suffix
                          require file F        ->  rename the document to {expected}
-                       Other effects have no derived fix and need a FixBody. */
+                       Other effects have no derived fix and need a FixAction. */
 
-FixBody         ::= INDENT FixAction ( NEWLINE FixAction )* DEDENT
-                    /* Actions apply in order and produce one code action. */
+FixBody         ::= INDENT FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )* DEDENT
+                  | INDENT FixExample ( NEWLINE FixExample )* DEDENT
+                    /* Actions apply in order and produce one code action. The
+                       examples after them show what the fix writes. */
 
 FixAction       ::= 'add' 'attribute' Template FixTarget?
                   | 'remove' 'attribute' TypeRef FixTarget?
@@ -417,26 +418,26 @@ QualifiedName   ::= Identifier ( '.' Identifier )*
 /* Examples                                                            */
 /* ------------------------------------------------------------------ */
 
-Example         ::= ExampleCase
-                  | 'example' 'fix' Identifier? String? FileName? CodeBlock
-                    NEWLINE 'becomes' FileName? CodeBlock
+Example         ::= 'example' String? FileName? CodeBlock
+                  | 'nonexample' String? FileName? CodeBlock
                     /* `example`: code that violates the rule.
                        `nonexample`: code that looks similar but complies.
                        String is an optional label shown when the check fails.
-                       Markup inside an `example` block or a fix's first block:
+                       Markup inside an `example` block or a FixExample's first block:
                          [| ... |]   span where a diagnostic of this rule is expected.
                        An `example` without markup expects at least one diagnostic of
-                       this rule anywhere. A `nonexample` expects none.
+                       this rule anywhere. A `nonexample` expects none. */
 
-                       `example fix` applies the named fix (or the rule's or case's only fix) to
-                       every diagnostic of this rule in the first block. The first block
-                       must produce at least one, as an `example` would. The result
-                       must equal the second block, and the second block must produce
-                       no diagnostic of this rule. When the fix has one code action per
-                       alternative, the example applies the first. */
-
-ExampleCase     ::= 'example' String? FileName? CodeBlock
-                  | 'nonexample' String? FileName? CodeBlock
+FixExample      ::= 'example' String? FileName? CodeBlock
+                    NEWLINE 'becomes' FileName? CodeBlock
+                    /* An example inside a fix. Its first block is checked as an
+                       `example` is. The fix is applied to every diagnostic of this
+                       rule (in a case, of this case) in the first block, one at a
+                       time. The result must equal the second block, and the second
+                       block must produce no diagnostic of this rule. When the fix has
+                       one code action per alternative, the example applies the
+                       first. Only a FixExample has a `becomes` block, and a fix has
+                       no nonexamples. */
 
 FileName        ::= 'in' String
                     /* Path of the example's document, relative to the project.
@@ -693,16 +694,27 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *                        (require)
  *     name tests, file   the declaration's identifier
  * - Fixes:
- *   - Fix identifiers are unique within a rule body. A body with more than one
- *     fix names every fix, and its `example fix` blocks name the fix they apply.
+ *   - Each fix holds its own examples. Two fixes that resolve the same code
+ *     differently each repeat its first block. Fix-all tells a body's fixes
+ *     apart by their order.
  *   - A hole is valid only where the occurrence binds it ($arguments needs a
  *     call or object creation, and so on).
  *   - After holes are substituted, a `replace` template parses as an expression,
  *     or as a type when the reference is a type name. An `add attribute` template
  *     parses as an attribute, without brackets.
  *   - `rename` uses solution-wide rename; it is not offered in fix-all.
- *   - `custom Name` binds to a static method in the code-fix assembly's partial
- *     class named after the rule set.
+ *   - `custom Name` binds to a static method on the analyzer's partial class,
+ *     the class `custom` conditions use:
+ *       static Task<Document> Name(Document document, Diagnostic diagnostic,
+ *                                  CancellationToken cancellationToken)
+ *     It returns the changed document. The generated code fix provider is
+ *     nested in that class, in the analyzer's assembly. The analyzer never
+ *     touches it, so the compiler loads the analyzer without Workspaces.
+ *   - A fix's title accepts the message placeholders. Each diagnostic carries
+ *     its case's number and the placeholders' values in its properties, so the
+ *     code fix offers the reporting case's fixes and fills in their titles.
+ *   - Fix-all applies a fix to every diagnostic it covers, through Roslyn's
+ *     batch fixer.
  * - Cases:
  *   - The descriptor settings (ID, title, severity, category, because, help)
  *     belong to the rule; a case may only replace `message`, as a whole. There
@@ -717,7 +729,7 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *     matching case.
  *   - A case's examples are checked against that case's diagnostics only, so a
  *     case's nonexample may hold an occurrence another case reports.
- *   - The code fix reads the case from the diagnostic's descriptor and offers
+ *   - The code fix reads the case from the diagnostic's properties and offers
  *     only that case's fixes.
  *   - TODO markers use the rule ID; a case has no ID of its own.
  * - Names:
@@ -757,7 +769,7 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *   - A code action whose result contains a marker carries a WarningAnnotation
  *     ("leaves N items to translate") in its preview, and places the caret on
  *     the first marker.
- *   - Compiler errors in an `example fix` result are allowed when they overlap
+ *   - Compiler errors in a FixExample's result are allowed when they overlap
  *     a $todo span. The result must contain the markers the fix emits.
  */
 

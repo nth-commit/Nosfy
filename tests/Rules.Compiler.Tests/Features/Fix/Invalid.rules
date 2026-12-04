@@ -1,0 +1,39 @@
+rule FIX001 "A reference has no derived fix"
+    forbid System.Console
+
+    fix "Remove the call"
+
+rule FIX002 "An unknown placeholder in a title"
+    forbid attribute System.Obsolete
+
+    fix "Remove [Obsolete] from {nope}"
+
+rule FIX003 "A 'becomes' block outside a fix"
+    forbid attribute System.Obsolete
+
+    example ```
+        [[|System.Obsolete|]]
+        public class C { }
+        ```
+    becomes ```
+        public class C { }
+        ```
+
+    fix "Remove [Obsolete]"
+
+rule FIX004 "A fix's example without a 'becomes' block"
+    forbid attribute System.Obsolete
+
+    fix "Remove [Obsolete]"
+        example ```
+            [[|System.Obsolete|]]
+            public class C { }
+            ```
+
+rule FIX005 "A nonexample inside a fix"
+    forbid attribute System.Obsolete
+
+    fix "Remove [Obsolete]"
+        nonexample ```
+            public class C { }
+            ```

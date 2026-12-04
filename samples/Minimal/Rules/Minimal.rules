@@ -10,7 +10,8 @@
 //   - indentation for rule bodies
 //   - example and nonexample, checked when this project builds, for
 //     rules and for selectors
-//   - `custom`, calling a method in this project (BlockingCalls.cs)
+//   - `custom`, calling a method in this project (BlockingCalls.cs), as a
+//     condition and as a fix, with an example inside the fix that checks it
 
 namespace Contoso
 
@@ -118,3 +119,33 @@ rule MIN004 "Await tasks in async code"
             public int Load(Task<int> count) => count.Result;
         }
         ```
+
+    fix "Await the task"
+        custom AwaitTask
+
+        example ```
+            using System.Threading.Tasks;
+
+            public class Loader
+            {
+                public async Task<string> Load(Task<int> count, Task<string> name)
+                {
+                    await Task.Yield();
+                    name.[|Wait|]();
+                    return count.[|Result|] + name.[|Result|].Trim();
+                }
+            }
+            ```
+        becomes ```
+            using System.Threading.Tasks;
+
+            public class Loader
+            {
+                public async Task<string> Load(Task<int> count, Task<string> name)
+                {
+                    await Task.Yield();
+                    await name;
+                    return await count + (await name).Trim();
+                }
+            }
+            ```

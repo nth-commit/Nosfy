@@ -227,18 +227,54 @@ namespace Rules.Compiler.Tests
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
             var fix = Assert.Single(Assert.IsType<RuleBodySyntax>(result.RuleSet.Rules.Single().Content.Value).Fixes);
-            Assert.Equal(expected, ShowAction(Assert.Single(fix.Body!.Value)));
+            Assert.Equal(expected, ShowAction(Assert.Single(fix.Actions!.Value)));
         }
 
         [Fact]
-        public void Reads_named_fixes_and_fixes_derived_from_the_effect()
+        public void Reads_fixes_with_examples_and_fixes_derived_from_the_effect()
         {
-            var result = Parser.Parse("rule FIX1 \"Title\"\n    require modifier sealed\n    fix \"Seal it\"\n    fix other \"Other\"\n        remove statement\n");
+            var result = Parser.Parse(
+                "rule FIX1 \"Title\"\n    require modifier sealed\n" +
+                "    fix \"Seal it\"\n" +
+                "        example \"open\" ```\n            class C { }\n            ```\n" +
+                "        becomes ```\n            sealed class C { }\n            ```\n" +
+                "    fix \"Other\"\n        remove statement\n");
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
             var fixes = Assert.IsType<RuleBodySyntax>(result.RuleSet.Rules.Single().Content.Value).Fixes;
-            Assert.Equal(new[] { "(derived) Seal it", "other Other" }, fixes.Select(f => $"{f.Name?.Value ?? "(derived)"} {f.Title.Value}"));
-            Assert.Null(fixes[0].Body);
+            Assert.Equal(new[] { "Seal it", "Other" }, fixes.Select(f => f.Title.Value));
+            Assert.Null(fixes[0].Actions);
+            var example = Assert.Single(fixes[0].Examples);
+            Assert.Equal("open", example.Label!.Value);
+            Assert.Equal("sealed class C { }\n", example.After.Value);
+            Assert.Single(fixes[1].Actions!.Value);
+            Assert.Empty(fixes[1].Examples);
+        }
+
+        [Theory]
+        [InlineData(
+            "    fix \"Title\"\n        example ```\n            class C { }\n            ```\n",
+            "", "Expected 'becomes' on the next line")]
+        [InlineData(
+            "    fix \"Title\"\n        nonexample ```\n            class C { }\n            ```\n",
+            "nonexample", "A fix's examples show what it writes, so a fix has no nonexamples")]
+        [InlineData(
+            "    fix \"Title\"\n        example ```\n            class C { }\n            ```\n        becomes ```\n            class C { }\n            ```\n        custom Seal\n",
+            "custom", "A fix's actions come before its examples")]
+        [InlineData(
+            "    example ```\n        class C { }\n        ```\n    becomes ```\n        class C { }\n        ```\n",
+            "becomes", "Only an example inside a 'fix' has a 'becomes' block")]
+        [InlineData(
+            "    fix \"Title\"\n    example ```\n        class C { }\n        ```\n",
+            "example", "A rule's examples come before its fixes")]
+        public void Reports_misplaced_fix_examples(string body, string at, string message)
+        {
+            var text = "rule FIX1 \"Title\"\n    forbid attribute System.Obsolete\n" + body;
+
+            var diagnostic = Assert.Single(Parser.Parse(text).Diagnostics);
+
+            Assert.StartsWith(message, diagnostic.Message);
+            Assert.Equal(at, text.Substring(diagnostic.Span.Start, diagnostic.Span.Length));
         }
 
         [Theory]

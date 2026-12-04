@@ -73,10 +73,53 @@ namespace Rules.Compiler.Generation
             source.AppendLine("))");
             source.AppendLine("        {");
             source.AppendLine("        }");
+            EmitFixes(source, ruleSet);
             source.AppendLine("    }");
             source.AppendLine("}");
             return source.ToString();
         }
+
+        /// <summary>
+        /// The code fix provider, nested in the analyzer's class so `custom` fixes may be private,
+        /// when any rule has a fix. The analyzer never touches it, so the compiler loads the
+        /// analyzer without the Workspaces assembly. The example runner finds it by its name.
+        /// </summary>
+        private static void EmitFixes(StringBuilder source, BoundRuleSet ruleSet)
+        {
+            var fixes = ruleSet.Rules
+                .SelectMany(rule => rule.Cases.SelectMany((c, i) => c.Fixes.Select((fix, j) =>
+                    $"new {Engine}.RuleFix({Literal(rule.Id)}, {i + 1}, {j + 1}, {Literal(fix.TitleFormat)}, {FixAction(fix.Action)})")))
+                .ToList();
+            if (fixes.Count == 0)
+            {
+                return;
+            }
+
+            source.AppendLine();
+            source.AppendLine($"        [{Roslyn}.CodeFixes.ExportCodeFixProvider({Roslyn}.LanguageNames.CSharp, Name = {Literal($"{ruleSet.Namespace}.{ruleSet.ClassName}.{FixesClass}")})]");
+            source.AppendLine($"        public sealed class {FixesClass} : {Engine}.RuleSetCodeFixProvider");
+            source.AppendLine("        {");
+            source.AppendLine($"            public {FixesClass}()");
+            source.AppendLine("                : base(");
+            for (var i = 0; i < fixes.Count; i++)
+            {
+                source.AppendLine($"                    {fixes[i]}{(i < fixes.Count - 1 ? "," : ")")}");
+            }
+
+            source.AppendLine("            {");
+            source.AppendLine("            }");
+            source.AppendLine("        }");
+        }
+
+        /// <summary>The code fix provider's name, nested in the analyzer's class.</summary>
+        public const string FixesClass = "Fixes";
+
+        /// <summary>A fix action; a `custom` method is on the enclosing partial class, so its name is enough.</summary>
+        private static string FixAction(BoundFixAction action) => action switch
+        {
+            BoundRemoveAttributeFix => $"new {Engine}.RemoveAttributeFix()",
+            BoundCustomFix custom => $"new {Engine}.CustomFix({Identifier(custom.Method)})",
+        };
 
         private static string Effect(BoundEffect effect) => effect switch
         {

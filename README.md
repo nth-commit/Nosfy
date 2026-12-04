@@ -71,7 +71,8 @@ and the example runner.
   construct. Semantic errors are RULES003.
 - `Emitter` writes one sealed analyzer class with a `DiagnosticDescriptor` per
   rule and a field per selector, and passes the rules' effects to the engine as
-  data. Rules and selectors share each selector's field.
+  data. Rules and selectors share each selector's field. When a rule has a
+  fix, it also writes a `CodeFixProvider`, nested in the analyzer class.
 
 Errors in a rules file are reported at their place in that file, so they show
 up in the IDE and the build like C# errors. The generator emits nothing for a
@@ -102,8 +103,11 @@ stages, and each stage runs only when the one before it passed:
    compilation (RULES011). The runner resolves names with the engine's own
    `SymbolResolver`, so it matches what the analyzer will do.
 3. Each `example` raises its rule at exactly the `[| |]` spans. Each
-   `nonexample` doesn't raise it at all (RULES010). A selector's examples
-   check which declarations it matches: exactly the marked ones. The runner
+   `nonexample` doesn't raise it at all (RULES010). An example inside a
+   `fix` raises the rule as an example does. The fix, applied to each
+   diagnostic in turn, gives the example's `becomes` block, which doesn't
+   raise the rule. A selector's examples check which declarations it
+   matches: exactly the marked ones. The runner
    gets the selector from the built analyzer, so it tests the generated code.
 
 Problems print in MSBuild's error format at their exact place in the rules
@@ -115,7 +119,9 @@ project. The generated analyzer class is `partial`, so the method goes in a
 `partial class` of the same name, such as `Contoso.Minimal` in
 [samples/Minimal/Rules/BlockingCalls.cs](samples/Minimal/Rules/BlockingCalls.cs).
 The generator reads the project's code to check each `custom` and to choose
-how to call it.
+how to call it. A fix's `custom Name` calls
+`static Task<Document> Name(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)`
+in the same class, and returns the changed document.
 
 **Consuming a rule set**: reference the rule set project with
 `OutputItemType="Analyzer" ReferenceOutputAssembly="false"`. Each rule is a
@@ -144,15 +150,14 @@ A feature belongs in the language when all three hold:
    syntax node kind.
 3. More than one rule in the samples uses it.
 
-Fixes follow the same line. In scope:
-
-- fixes derived from the effect, such as adding `sealed`, adding an attribute
-  or renaming
-- a `replace with` template that substitutes at the reference
-
-A template never matches on what its holes contain. A larger change is a
-`custom` fix, or a `fix manual` that describes the change with a tested
-before/after example.
+Fixes have a stricter bar, because each fix action is code the compiler
+generates and has to get right in every case. A fix action joins the
+language when it undoes an effect in one obvious way, such as removing a
+forbidden attribute, and more than one rule needs it. Any other change is a
+`custom` fix in C#, which the examples inside it check like any other
+fix. `replace with` templates, `rename`, `remove statement`, `todo`
+and `fix manual` are in the grammar, and each stays unbuilt until a case is
+made for it.
 
 The samples have two constructs at the edge. `modifier X` tests the keyword as
 written; it is the one condition that reads syntax, and a bare modifier may
@@ -253,6 +258,9 @@ uses:
   query clauses
 - `custom`, calling a static method in the rules project, on a symbol or on
   a reference
+- `fix`: the fix derived from `forbid attribute`, which removes the
+  attribute, and `custom` fixes in C#, each with examples inside it that
+  end in a `becomes` block
 - `case`, for several checks under one ID, and `parameters (…)` and
   `parameters contains (…)` for picking overloads
 - `example` and `nonexample`
@@ -261,8 +269,8 @@ The goal is to compile [samples/Architecture.rules](samples/Architecture.rules)
 and [samples/Style.rules](samples/Style.rules) and pass all their examples.
 `SampleExampleTests` already checks that every code block in those samples
 compiles. `SampleRuleTests` cuts the supported selectors and rules out of the
-samples and checks that they pass their examples. It leaves out fixes and fix
-examples until step 6, so a rule's detection is checked first. Each step below
+samples and checks that they pass their examples. It leaves out the fixes the
+compiler doesn't support yet, with the examples inside them. Each step below
 lands a slice of the language and turns on rules in the samples.
 
 1. **File-level declarations** (done)
@@ -319,26 +327,29 @@ lands a slice of the language and turns on rules in the samples.
      `IEnumerable<>` matches each construction. An extension method's
      receiver counts as its first parameter.
 
-6. **Fixes** → ARCH002, ARCH003 and ARCH005 fixes, and the fixes in
-   `Style.rules`
-   - Generate a `CodeFixProvider` next to the analyzer.
-   - Fixes derived from the effect (`fix "Seal {symbol}"` adds `sealed`).
-   - `strip`, `add attribute`, and named fixes when a rule has more than one.
-   - `replace with` templates with holes (`$arg0`) and `$todo` markers. A
-     template substitutes at the reference and never matches on what its
-     holes contain.
-   - `custom` fix actions: a static method in the rules project. This step
-     fixes its signature, and decides whether fixes stay in the rule set's
-     DLL or move to a separate code-fix assembly.
-   - `fix manual "title"`: a fix with no code action, for changes too large
-     to generate. A `{fix}` placeholder puts its title in the message. The
-     generated description holds `because`, the title and the code of its
-     `example fix … becomes` block. The runner could also write a page per
-     rule for `help` to link to.
-   - Run `example fix … becomes` blocks in the runner. A manual fix can't be
-     applied, so its pair is checked as an example and a nonexample: the
-     code before raises the rule at its spans, and the code after compiles
-     and doesn't raise it.
+6. **Fixes** → ARCH003's "Remove [ApiController]" fix, and MIN004's fix in
+   the Minimal sample
+   (in progress)
+   - A `CodeFixProvider` nested in each analyzer class, in the rule set's
+     assembly. The analyzer never touches it, so the compiler loads the
+     analyzer without the Workspaces assembly. Fix-all uses Roslyn's batch
+     fixer.
+   - The fix derived from `forbid attribute A`, and `restrict attribute A`,
+     removes the attribute.
+   - `custom Name` fix actions call a static method on the analyzer's partial
+     class: `static Task<Document> Name(Document document, Diagnostic
+     diagnostic, CancellationToken cancellationToken)`.
+   - A fix holds its own examples, each with a `becomes` block. A case's
+     fixes apply to that case's diagnostics only. Titles take the message
+     placeholders.
+   - The runner applies a fix to its examples' first-block diagnostics, one
+     at a time, and compares the result with the `becomes` block. Then it
+     checks that the `becomes` block doesn't raise the rule.
+   - Not built yet, each waiting for a case that it belongs in the language:
+     fixes derived from `require` (with step 7), `add attribute`,
+     `remove attribute`, the modifier actions, `rename`, `replace with`
+     templates and `$todo`, `remove statement`, `todo`, `fix manual`, a fix
+     with more than one action, and one code action per alternative.
 
 7. **`require`** → ARCH002, and STYLE001–STYLE010
    - Report declarations that lack something: a modifier, an attribute, a

@@ -47,7 +47,6 @@ namespace Rules.Compiler.Language
     }
 
     /// <param name="Condition">Every line of the selector's conditions, joined by AND.</param>
-    /// <param name="Examples">Only `example` and `nonexample`; never `example fix`.</param>
     public sealed record SelectorSyntax(Token Name, ConditionSyntax Condition, ImmutableArray<ExampleSyntax> Examples, TextSpan Span);
 
     public sealed record PreludeSyntax(Token? AssemblyName, Token Code, TextSpan Span);
@@ -110,8 +109,10 @@ namespace Rules.Compiler.Language
 
     // ---------------------------------------------------------------- fixes
 
-    /// <param name="Body">Null when the fix is derived from the effect.</param>
-    public sealed record FixSyntax(Token? Name, Token Title, ImmutableArray<FixActionSyntax>? Body, TextSpan Span);
+    // Fix ::= 'fix' String ( INDENT FixLine ( NEWLINE FixLine )* DEDENT )?
+    /// <param name="Actions">Null when the fix has no action lines, so it is derived from the effect.</param>
+    /// <param name="Examples">The examples of what the fix writes, after its actions.</param>
+    public sealed record FixSyntax(Token Title, ImmutableArray<FixActionSyntax>? Actions, ImmutableArray<FixExampleSyntax> Examples, TextSpan Span);
 
     // FixAction ::= 'add' 'attribute' Template FixTarget? | 'remove' 'attribute' TypeRef FixTarget?
     //             | 'add' Modifier FixTarget? | 'remove' Modifier FixTarget? | 'rename' 'to' String
@@ -174,14 +175,12 @@ namespace Rules.Compiler.Language
 
     // Example ::= 'example' String? FileName? CodeBlock
     //           | 'nonexample' String? FileName? CodeBlock
-    //           | 'example' 'fix' Identifier? String? FileName? CodeBlock 'becomes' FileName? CodeBlock
-    public union ExampleSyntax(ViolationExampleSyntax, NonexampleSyntax, FixExampleSyntax)
+    public union ExampleSyntax(ViolationExampleSyntax, NonexampleSyntax)
     {
         public TextSpan Span => this switch
         {
             ViolationExampleSyntax example => example.Span,
             NonexampleSyntax nonexample => nonexample.Span,
-            FixExampleSyntax fix => fix.Span,
         };
     }
 
@@ -191,9 +190,9 @@ namespace Rules.Compiler.Language
     /// <summary>`nonexample`: code that complies.</summary>
     public sealed record NonexampleSyntax(Token? Label, Token? Path, Token Code, TextSpan Span);
 
-    /// <summary>`example fix … becomes …`.</summary>
+    // FixExample ::= 'example' String? FileName? CodeBlock NEWLINE 'becomes' FileName? CodeBlock
+    /// <summary>`example … becomes …` inside a fix: the fix applied to the first block gives the second.</summary>
     public sealed record FixExampleSyntax(
-        Token? FixName,
         Token? Label,
         Token? Path,
         Token Before,

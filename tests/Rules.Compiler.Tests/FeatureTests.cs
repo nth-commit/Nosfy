@@ -108,6 +108,11 @@ namespace Rules.Compiler.Tests
                     entries.Add(Entry(source, report.Span, $"reported {report.Id} ({Severity(report.Severity)})", report.Message));
                 }
 
+                foreach (var fix in result.Fixes.OrderBy(f => f.Span.Start))
+                {
+                    entries.Add(Entry(source, fix.Span, $"fixed {fix.Id}", fix.Title));
+                }
+
                 foreach (var match in result.Matches.OrderBy(m => m.Span.Start))
                 {
                     entries.Add(Entry(source, match.Span, $"matched {match.Selector}", match.Symbol));

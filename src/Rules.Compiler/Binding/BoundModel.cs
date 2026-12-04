@@ -57,7 +57,20 @@ namespace Rules.Compiler.Binding
     /// A string.Format pattern: {0} symbol, {1} target, {2} site, {3} rule. The case's `message`,
     /// or else the rule's.
     /// </param>
-    public sealed record BoundCase(string MessageFormat, BoundEffect Effect);
+    /// <param name="Fixes">The case's `fix` lines, in order.</param>
+    public sealed record BoundCase(string MessageFormat, BoundEffect Effect, ImmutableArray<BoundFix> Fixes);
+
+    /// <summary>A `fix`: one code action.</summary>
+    /// <param name="TitleFormat">The code action's title, with placeholders numbered as in MessageFormat.</param>
+    public sealed record BoundFix(string TitleFormat, BoundFixAction Action);
+
+    public union BoundFixAction(BoundRemoveAttributeFix, BoundCustomFix);
+
+    /// <summary>The fix derived from `forbid attribute A`: remove the attribute.</summary>
+    public sealed record BoundRemoveAttributeFix();
+
+    /// <summary>`custom Name`: a static method on the analyzer's partial class.</summary>
+    public sealed record BoundCustomFix(string Method);
 
     public union BoundEffect(BoundForbidUse, BoundForbidAttribute);
 

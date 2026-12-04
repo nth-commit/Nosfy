@@ -18,7 +18,7 @@ namespace Rules.Compiler.Tests
     {
         private static readonly ImmutableArray<MetadataReference> PlatformReferences = TestReferences.Platform;
 
-        private static readonly ImmutableArray<MetadataReference> RoslynReferences = new[] { typeof(Compilation), typeof(CSharpCompilation) }
+        private static readonly ImmutableArray<MetadataReference> RoslynReferences = new[] { typeof(Compilation), typeof(CSharpCompilation), typeof(Microsoft.CodeAnalysis.Workspace), typeof(System.Composition.ExportAttribute) }
             .Select(t => (MetadataReference)MetadataReference.CreateFromFile(t.Assembly.Location))
             .ToImmutableArray();
 
@@ -88,7 +88,7 @@ namespace Rules.Compiler.Tests
             var result = await runner.RunFileAsync("Minimal.rules", Repository.Read("samples/Minimal/Rules/Minimal.rules"));
 
             Assert.Empty(result.Failures.Select(f => f.ToString()));
-            Assert.Equal(9, result.Passed);
+            Assert.Equal(10, result.Passed);
         }
 
         [Fact]

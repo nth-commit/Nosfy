@@ -378,8 +378,8 @@ namespace Rules.Compiler.Binding
                 : EscapeFormat(rule.Title.Value);
             var cases = rule.Content switch
             {
-                RuleBodySyntax body => BindBody(body) is { } effect && message != null
-                    ? ImmutableArray.Create(new BoundCase(message, effect))
+                RuleBodySyntax body => BindBody(body) is ({ } effect, { } fixes) && message != null
+                    ? ImmutableArray.Create(new BoundCase(message, effect, fixes))
                     : (ImmutableArray<BoundCase>?)null,
                 RuleCasesSyntax ruleCases => BindCases(ruleCases, message),
             };
@@ -419,7 +419,7 @@ namespace Rules.Compiler.Binding
             foreach (var @case in cases.Cases)
             {
                 var message = @case.Message is { } caseMessage ? BindMessage(caseMessage.Value) : ruleMessage;
-                var effect = BindBody(@case.Body);
+                var (effect, fixes) = BindBody(@case.Body);
                 if (effect is { } boundEffect)
                 {
                     var isAttribute = boundEffect is BoundForbidAttribute;
@@ -434,9 +434,9 @@ namespace Rules.Compiler.Binding
                     attributes ??= isAttribute;
                 }
 
-                if (effect is { } e && message != null)
+                if (effect is { } e && fixes is { } f && message != null)
                 {
-                    bound.Add(new BoundCase(message, e));
+                    bound.Add(new BoundCase(message, e, f));
                 }
                 else
                 {
@@ -447,25 +447,115 @@ namespace Rules.Compiler.Binding
             return ok ? bound.MoveToImmutable() : null;
         }
 
-        private BoundEffect? BindBody(RuleBodySyntax body)
+        private (BoundEffect? Effect, ImmutableArray<BoundFix>? Fixes) BindBody(RuleBodySyntax body)
         {
             // A missing effect was reported by the parser.
             var effect = body.Effect is { } syntax ? BindEffect(syntax) : null;
+            return (effect, BindFixes(body, effect));
+        }
 
+        /// <summary>A body's fixes, in order. A fix's examples are checked by the example runner.</summary>
+        /// <param name="effect">The body's effect; null when it has errors.</param>
+        private ImmutableArray<BoundFix>? BindFixes(RuleBodySyntax body, BoundEffect? effect)
+        {
+            var ok = true;
+            var bound = ImmutableArray.CreateBuilder<BoundFix>(body.Fixes.Length);
             foreach (var fix in body.Fixes)
             {
-                NotSupported(fix.Span, "'fix'");
-            }
-
-            foreach (var example in body.Examples)
-            {
-                if (example.Value is FixExampleSyntax fixExample)
+                var title = BindMessage(fix.Title, "fix title");
+                var action = BindFixAction(fix, effect);
+                if (title != null && action is { } boundAction)
                 {
-                    NotSupported(fixExample.Span, "'example fix'");
+                    bound.Add(new BoundFix(title, boundAction));
+                }
+                else
+                {
+                    ok = false;
                 }
             }
 
-            return effect;
+            return ok ? bound.MoveToImmutable() : null;
+        }
+
+        /// <summary>
+        /// What a fix does. A fix without actions is derived from the effect; so far only
+        /// `forbid attribute` has a derived fix. Of the actions, only `custom` is built: other
+        /// changes are written in C# until the language earns them.
+        /// </summary>
+        private BoundFixAction? BindFixAction(FixSyntax fix, BoundEffect? effect)
+        {
+            if (fix.Actions is not { } actions)
+            {
+                switch (effect)
+                {
+                    case null:
+                        return null;
+                    case BoundForbidAttribute:
+                        return new BoundRemoveAttributeFix();
+                    default:
+                        Error(fix.Title.Span, "This fix has no actions, so it is derived from the effect, and a 'forbid' of a reference has no fix to derive; give the fix a 'custom' action that calls a C# method in the rules project");
+                        return null;
+                }
+            }
+
+            if (actions.IsEmpty)
+            {
+                // The parser reported the body's errors.
+                return null;
+            }
+
+            if (actions.Length > 1)
+            {
+                NotSupported(actions[1].Span, "A fix with more than one action");
+                return null;
+            }
+
+            var action = actions[0];
+            switch (action)
+            {
+                case CustomActionSyntax custom:
+                    return BindCustomFix(custom);
+                default:
+                    NotSupported(action.Span, action switch
+                    {
+                        AddAttributeActionSyntax => "'add attribute'",
+                        RemoveAttributeActionSyntax => "'remove attribute'",
+                        AddModifierActionSyntax => "'add' with a modifier",
+                        RemoveModifierActionSyntax => "'remove' with a modifier",
+                        RenameActionSyntax => "'rename'",
+                        ReplaceActionSyntax => "'replace with'",
+                        RemoveStatementActionSyntax => "'remove statement'",
+                        TodoActionSyntax => "'todo'",
+                        _ => "This fix action",
+                    });
+                    return null;
+            }
+        }
+
+        /// <summary>`custom Name` as a fix action binds to a static method on the analyzer's partial class.</summary>
+        private BoundFixAction? BindCustomFix(CustomActionSyntax custom)
+        {
+            var name = custom.Method.Value;
+            var signature = $"static Task<Document> {name}(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)";
+            if (_customs == null)
+            {
+                return new BoundCustomFix(name);
+            }
+
+            var overloads = _customs.Find(_analyzerType, name);
+            if (overloads.IsEmpty)
+            {
+                Error(custom.Method.Span, $"'custom {name}' calls a static method {name} on the partial class {_analyzerType}, and it has none; add '{signature}'");
+                return null;
+            }
+
+            if (!overloads.Any(o => o.Form == CustomForm.Fix))
+            {
+                Error(custom.Method.Span, $"A fix's 'custom {name}' can't call {overloads[0].Signature}; it calls '{signature}'");
+                return null;
+            }
+
+            return new BoundCustomFix(name);
         }
 
         /// <summary>
@@ -671,7 +761,7 @@ namespace Rules.Compiler.Binding
                 return null;
             }
 
-            var usable = overloads.Where(o => o.Form != null).ToList();
+            var usable = overloads.Where(o => o.Form is { } f && f != CustomForm.Fix).ToList();
             if (usable.Count == 0)
             {
                 Error(custom.Method.Span, $"'custom {name}' can't call {overloads[0].Signature}; it calls 'static bool {name}(ISymbol symbol)' or 'static bool {name}(Reference reference)', or a 'static Func<ISymbol, bool> {name}(Compilation compilation)' or 'static Func<Reference, bool> {name}(Compilation compilation)' that returns the test");
@@ -877,7 +967,8 @@ namespace Rules.Compiler.Binding
         /// Turns a message with {name} placeholders into a string.Format pattern,
         /// doubling every other brace.
         /// </summary>
-        private string? BindMessage(Token message)
+        /// <param name="what">What the text is, for errors: "message" or "fix title".</param>
+        private string? BindMessage(Token message, string what = "message")
         {
             var text = message.Value;
             var result = new StringBuilder();
@@ -907,7 +998,7 @@ namespace Rules.Compiler.Binding
 
                     if (name.Length > 0 && name.All(char.IsLetter))
                     {
-                        Error(message.Span, $"Unknown placeholder '{{{name}}}' in message; use {{symbol}}, {{target}}, {{site}}, {{rule}} or {{expected}}");
+                        Error(message.Span, $"Unknown placeholder '{{{name}}}' in {what}; use {{symbol}}, {{target}}, {{site}}, {{rule}} or {{expected}}");
                         ok = false;
                         i = close;
                         continue;

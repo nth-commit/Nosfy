@@ -1,0 +1,21 @@
+error RULES003 (4,9): This fix has no actions, so it is derived from the effect, and a 'forbid' of a reference has no fix to derive; give the fix a 'custom' action that calls a C# method in the rules project
+   4 |     fix "Remove the call"
+     |         ^^^^^^^^^^^^^^^^^
+
+error RULES003 (9,9): Unknown placeholder '{nope}' in fix title; use {symbol}, {target}, {site}, {rule} or {expected}
+   9 |     fix "Remove [Obsolete] from {nope}"
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error RULES001 (18,5): Only an example inside a 'fix' has a 'becomes' block; indent the example under the fix it shows
+  18 |     becomes ```
+     |     ^^^^^^^
+
+error RULES001 (31,16): Expected 'becomes' on the next line, at the same indentation as 'example', with the code once the fix has run, found the end of the line
+  31 |             ```
+     |                ^
+
+error RULES001 (37,9): A fix's examples show what it writes, so a fix has no nonexamples; put the nonexample in the rule
+  37 |         nonexample ```
+     |         ^^^^^^^^^^
+
+No analyzer generated.

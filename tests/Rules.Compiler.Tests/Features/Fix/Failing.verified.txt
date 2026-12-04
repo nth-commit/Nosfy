@@ -1,0 +1,17 @@
+error RULES010 (5,9): FIX001 fix example "the becomes block differs": the fixed code differs from the 'becomes' block at line 2: expected a blank line, but the fix wrote the end of the code
+   5 |         example "the becomes block differs" ```
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error RULES010 (15,9): FIX001 fix example "the first block raises nothing": expected FIX001, but it wasn't reported
+  15 |         example "the first block raises nothing" ```
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+reported FIX001 (warning) (6,16): No Obsolete
+   6 |             [[|System.Obsolete|]]
+     |                ^^^^^^^^^^^^^^^
+
+fixed FIX001 (6,16): Remove [Obsolete]
+   6 |             [[|System.Obsolete|]]
+     |                ^^^^^^^^^^^^^^^
+
+Examples: 0 passed, 2 failed.

@@ -1,0 +1,17 @@
+namespace Contoso.Fix
+
+rule FIX001 "A missing method"
+    forbid System.Console
+
+    fix "Fix it"
+        custom Missing
+
+rule FIX002 "A method that isn't a fix"
+    forbid System.Console
+
+    fix "Fix it"
+        custom IsConsole
+
+rule FIX003 "A condition calling a fix"
+    forbid System.Console
+        custom Rewrite
