@@ -1,0 +1,192 @@
+ruleset Contoso.Modifiers
+
+// Records and init accessors need net5.0 or later.
+examples target "net8.0"
+
+// Modifiers about storage test what a symbol is, not the keywords it spells out.
+
+filter Static
+    static
+
+    // Static classes, members, constructors and local functions. A const is
+    // static too.
+    example ```
+        public static class [|Extensions|]
+        {
+            public static int [|Twice|](this int value) => value * 2;
+        }
+
+        public class Settings
+        {
+            public const int [|Retries|] = 3;
+            public static readonly Settings [|Default|] = new Settings();
+            private readonly string _name = "settings";
+            private static int [|_count|];
+
+            public string Name => _name;
+            public int Port { get; set; }
+            public int Timeout { get; init; }
+
+            static [|Settings|]() { }
+
+            public int Read()
+            {
+                const int Fallback = 1;
+                static int [|Double|](int x) => x * 2;
+                return Double(Fallback);
+            }
+        }
+
+        public readonly struct Point
+        {
+            public readonly int X;
+            public int Y => X;
+            public int Sum() => X + Y;
+        }
+
+        public struct Counter
+        {
+            public int Value;
+            public readonly int Peek() => Value;
+            public void Increment() => Value++;
+        }
+        ```
+
+filter ReadOnly
+    readonly
+
+    // Readonly fields, readonly structs and their members, readonly members of
+    // other structs, and properties without a setter. An init-only property has
+    // a setter.
+    example ```
+        public static class Extensions
+        {
+            public static int Twice(this int value) => value * 2;
+        }
+
+        public class Settings
+        {
+            public const int Retries = 3;
+            public static readonly Settings [|Default|] = new Settings();
+            private readonly string [|_name|] = "settings";
+            private static int _count;
+
+            public string [|Name|] => _name;
+            public int Port { get; set; }
+            public int Timeout { get; init; }
+
+            static Settings() { }
+
+            public int Read()
+            {
+                const int Fallback = 1;
+                static int Double(int x) => x * 2;
+                return Double(Fallback);
+            }
+        }
+
+        public readonly struct [|Point|]
+        {
+            public readonly int [|X|];
+            public int [|Y|] => X;
+            public int [|Sum|]() => X + Y;
+        }
+
+        public struct Counter
+        {
+            public int Value;
+            public readonly int [|Peek|]() => Value;
+            public void Increment() => Value++;
+        }
+        ```
+
+filter Const
+    const
+
+    // Const fields and const locals.
+    example ```
+        public static class Extensions
+        {
+            public static int Twice(this int value) => value * 2;
+        }
+
+        public class Settings
+        {
+            public const int [|Retries|] = 3;
+            public static readonly Settings Default = new Settings();
+            private readonly string _name = "settings";
+            private static int _count;
+
+            public string Name => _name;
+            public int Port { get; set; }
+            public int Timeout { get; init; }
+
+            static Settings() { }
+
+            public int Read()
+            {
+                const int [|Fallback|] = 1;
+                static int Double(int x) => x * 2;
+                return Double(Fallback);
+            }
+        }
+
+        public readonly struct Point
+        {
+            public readonly int X;
+            public int Y => X;
+            public int Sum() => X + Y;
+        }
+
+        public struct Counter
+        {
+            public int Value;
+            public readonly int Peek() => Value;
+            public void Increment() => Value++;
+        }
+        ```
+
+filter StaticFields
+    field static not const
+
+    example ```
+        public static class Extensions
+        {
+            public static int Twice(this int value) => value * 2;
+        }
+
+        public class Settings
+        {
+            public const int Retries = 3;
+            public static readonly Settings [|Default|] = new Settings();
+            private readonly string _name = "settings";
+            private static int [|_count|];
+
+            public string Name => _name;
+            public int Port { get; set; }
+            public int Timeout { get; init; }
+
+            static Settings() { }
+
+            public int Read()
+            {
+                const int Fallback = 1;
+                static int Double(int x) => x * 2;
+                return Double(Fallback);
+            }
+        }
+
+        public readonly struct Point
+        {
+            public readonly int X;
+            public int Y => X;
+            public int Sum() => X + Y;
+        }
+
+        public struct Counter
+        {
+            public int Value;
+            public readonly int Peek() => Value;
+            public void Increment() => Value++;
+        }
+        ```

@@ -1,0 +1,37 @@
+ruleset Contoso.Filters
+
+// A filter's names must resolve when the examples compile. Its examples are
+// skipped, and so are the examples of every filter and rule that uses it. The
+// error is reported once, in the filter.
+
+filter Controller
+    derives Microsoft.AspNetCore.Mvc.ControllerBase
+
+    example ```
+        public class [|OrdersController|] { }
+        ```
+
+filter ApiController
+    Controller public
+
+    example ```
+        public class [|OrdersController|] { }
+        ```
+
+rule FLT001 "Uses the filter"
+    forbid System.Console
+        in Controller
+
+    example ```
+        public class OrdersController
+        {
+            public void Get() => System.[|Console|].WriteLine();
+        }
+        ```
+
+filter Fine
+    class
+
+    example ```
+        public class [|Order|] { }
+        ```

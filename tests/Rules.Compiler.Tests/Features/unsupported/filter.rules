@@ -1,7 +1,0 @@
-ruleset Contoso.Unsupported
-
-filter Controller
-    derives Microsoft.AspNetCore.Mvc.ControllerBase
-
-rule UNS001 "Uses a filter"
-    forbid Controller

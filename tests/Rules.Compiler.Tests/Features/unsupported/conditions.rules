@@ -1,24 +1,25 @@
 ruleset Contoso.Unsupported
 
-rule UNS001 "Kinds and modifiers"
-    forbid class public static
-
-rule UNS002 "Relations"
-    forbid derives System.Exception
-
-rule UNS003 "Parameters"
+rule UNS001 "Parameters"
     forbid System.Console.WriteLine
         parameters (string)
 
-rule UNS004 "Attributes"
+rule UNS002 "Attributes"
     forbid attribute System.ObsoleteAttribute
 
-rule UNS005 "Name tests"
+rule UNS003 "Modifiers as written"
+    forbid modifier sealed
+
+rule UNS004 "Name tests"
     forbid prefix "Get"
 
-rule UNS006 "Assembly, file and custom"
+rule UNS005 "Assembly, file and custom"
     forbid
         either
             assembly Contoso.*
             file "*.g.cs"
             custom IsGenerated
+
+rule UNS006 "Wildcards"
+    forbid System.Console
+        in Contoso.**.Infrastructure

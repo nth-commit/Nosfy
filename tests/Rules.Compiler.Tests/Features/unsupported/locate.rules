@@ -1,9 +1,5 @@
 ruleset Contoso.Unsupported
 
-rule UNS001 "in"
+rule UNS001 "at"
     forbid System.Console
-        in Contoso.Orders.Api.OrderEndpoint
-
-rule UNS002 "at"
-    forbid System.Console
-        at Contoso.Orders.Api.OrderEndpoint
+        at class

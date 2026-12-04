@@ -1,0 +1,22 @@
+ruleset Contoso.Filters
+
+filter Controller
+    class
+
+filter Controller
+    struct
+
+filter Placed
+    at class
+
+filter Allowed
+    to Contoso.Orders
+
+filter Related
+    derives (at class)
+
+filter Unknown
+    Missing
+
+filter Broken
+    class ,

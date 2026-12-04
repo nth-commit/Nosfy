@@ -8,6 +8,15 @@ namespace Contoso.Minimal.Consumer
         {
             var started = DateTime.UtcNow;   // MIN001
             Console.WriteLine(started);      // MIN002 (an error by default; see .editorconfig)
+
+            var name = Environment.GetEnvironmentVariable("NAME");   // fine: Program is the entry point
+            Console.WriteLine(new Greeter().Greet(name));            // MIN002
         }
+    }
+
+    public class Greeter
+    {
+        public string Greet(string? name) =>
+            "Hello, " + (name ?? Environment.GetEnvironmentVariable("USER"));   // MIN003
     }
 }

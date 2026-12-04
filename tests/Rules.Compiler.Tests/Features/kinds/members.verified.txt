@@ -1,0 +1,105 @@
+matched Members (15,32): const Account.Limit
+  15 |             public const int [|Limit|] = 10;
+     |                                ^^^^^
+
+matched Members (16,31): field Account._balance
+  16 |             private decimal [|_balance|];
+     |                               ^^^^^^^^
+
+matched Members (18,22): static constructor Account.Account()
+  18 |             static [|Account|]() { }
+     |                      ^^^^^^^
+
+matched Members (19,25): constructor Account.Account()
+  19 |             protected [|Account|]() { }
+     |                         ^^^^^^^
+
+matched Members (20,16): destructor Account.~Account()
+  20 |             ~[|Account|]() { }
+     |                ^^^^^^^
+
+matched Members (22,30): property Account.Balance
+  22 |             public decimal [|Balance|] => _balance;
+     |                              ^^^^^^^
+
+matched Members (23,30): indexer Account.this[int]
+  23 |             public decimal [|this|][int month] => 0;
+     |                              ^^^^
+
+matched Members (24,48): event Account.Changed
+  24 |             public event System.EventHandler [|Changed|];
+     |                                                ^^^^^^^
+
+matched Members (25,48): event Account.Closed
+  25 |             public event System.EventHandler [|Closed|] { add { } remove { } }
+     |                                                ^^^^^^
+
+matched Members (27,27): method Account.Deposit(decimal)
+  27 |             public void [|Deposit|](decimal amount) { }
+     |                           ^^^^^^^
+
+matched Members (28,36): method Account.Close()
+  28 |             public abstract void [|Close|]();
+     |                                    ^^^^^
+
+matched Members (29,46): operator Account.operator +(Account, Account)
+  29 |             public static Account operator [|+|](Account a, Account b) => a;
+     |                                              ^
+
+matched Members (30,47): conversion Account.implicit operator decimal(Account)
+  30 |             public static implicit operator [|decimal|](Account account) => account._balance;
+     |                                               ^^^^^^^
+
+matched Methods (46,16): destructor Account.~Account()
+  46 |             ~[|Account|]() { }
+     |                ^^^^^^^
+
+matched Methods (53,27): method Account.Deposit(decimal)
+  53 |             public void [|Deposit|](decimal amount) { }
+     |                           ^^^^^^^
+
+matched Methods (54,36): method Account.Close()
+  54 |             public abstract void [|Close|]();
+     |                                    ^^^^^
+
+matched Methods (55,46): operator Account.operator +(Account, Account)
+  55 |             public static Account operator [|+|](Account a, Account b) => a;
+     |                                              ^
+
+matched Methods (56,47): conversion Account.implicit operator decimal(Account)
+  56 |             public static implicit operator [|decimal|](Account account) => account._balance;
+     |                                               ^^^^^^^
+
+matched Constructors (70,22): static constructor Account.Account()
+  70 |             static [|Account|]() { }
+     |                      ^^^^^^^
+
+matched Constructors (71,25): constructor Account.Account()
+  71 |             protected [|Account|]() { }
+     |                         ^^^^^^^
+
+matched Properties (100,30): property Account.Balance
+ 100 |             public decimal [|Balance|] => _balance;
+     |                              ^^^^^^^
+
+matched Properties (101,30): indexer Account.this[int]
+ 101 |             public decimal [|this|][int month] => 0;
+     |                              ^^^^
+
+matched Fields (119,32): const Account.Limit
+ 119 |             public const int [|Limit|] = 10;
+     |                                ^^^^^
+
+matched Fields (120,31): field Account._balance
+ 120 |             private decimal [|_balance|];
+     |                               ^^^^^^^^
+
+matched Events (154,48): event Account.Changed
+ 154 |             public event System.EventHandler [|Changed|];
+     |                                                ^^^^^^^
+
+matched Events (155,48): event Account.Closed
+ 155 |             public event System.EventHandler [|Closed|] { add { } remove { } }
+     |                                                ^^^^^^
+
+Examples: 6 passed, 0 failed.

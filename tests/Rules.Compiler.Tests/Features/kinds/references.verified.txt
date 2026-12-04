@@ -1,0 +1,33 @@
+reported KND001 (warning) (16,19): References to locals
+  16 |                 [|total|] += 1;
+     |                   ^^^^^
+
+reported KND001 (warning) (17,26): References to locals
+  17 |                 return [|total|] * [|total|];
+     |                          ^^^^^
+
+reported KND001 (warning) (17,38): References to locals
+  17 |                 return [|total|] * [|total|];
+     |                                      ^^^^^
+
+reported KND002 (warning) (30,22): References to enums
+  30 |             public [|Color|] M() => [|Color|].Red;
+     |                      ^^^^^
+
+reported KND002 (warning) (30,39): References to enums
+  30 |             public [|Color|] M() => [|Color|].Red;
+     |                                       ^^^^^
+
+reported KND003 (warning) (44,35): References to static fields
+  44 |             public int Sum() => [|Retries|] + [|Limit|] + Port;
+     |                                   ^^^^^^^
+
+reported KND003 (warning) (44,49): References to static fields
+  44 |             public int Sum() => [|Retries|] + [|Limit|] + Port;
+     |                                                 ^^^^^
+
+reported KND004 (warning) (62,25): References to async methods
+  62 |                 await [|Load|]();
+     |                         ^^^^
+
+Examples: 4 passed, 0 failed.

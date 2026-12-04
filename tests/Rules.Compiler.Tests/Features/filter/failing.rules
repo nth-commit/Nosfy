@@ -1,0 +1,42 @@
+ruleset Contoso.Filters
+
+filter Classes
+    class
+
+    example "a marked name the filter doesn't match" ```
+        public class [|Order|]
+        {
+            public void [|Ship|]() { }
+        }
+        ```
+
+    example "a declaration the filter matches but that isn't marked" ```
+        public class [|Order|] { }
+        public class Invoice { }
+        public class Receipt { }
+        ```
+
+    example "a span that isn't a name" ```
+        public class [|Order|] { [|public|] void Ship() { } }
+        ```
+
+    example "without spans, nothing matches" ```
+        public interface IOrder { }
+        ```
+
+    counterexample "something matches" ```
+        public class Order { }
+        public struct Point { }
+        ```
+
+    counterexample "spans" ```
+        public class [|Order|] { }
+        ```
+
+    example "a compile error" ```
+        public class [|Order|] : Missing { }
+        ```
+
+    example "this one passes" ```
+        public class [|Order|] { }
+        ```

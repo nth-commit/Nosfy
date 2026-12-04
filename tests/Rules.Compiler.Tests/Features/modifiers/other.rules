@@ -1,0 +1,59 @@
+ruleset Contoso.Modifiers
+
+examples target "net8.0"
+
+// `async` and `partial`.
+
+filter Async
+    async
+
+    // Async methods and local functions. A method that returns a Task without
+    // `async` isn't async.
+    example ```
+        public partial class Canvas
+        {
+            partial void OnDraw();
+
+            public async System.Threading.Tasks.Task [|LoadAsync|]()
+            {
+                async System.Threading.Tasks.Task [|Step|]() => await System.Threading.Tasks.Task.Yield();
+                await Step();
+            }
+
+            public System.Threading.Tasks.Task Save() => System.Threading.Tasks.Task.CompletedTask;
+        }
+
+        public partial class Canvas
+        {
+            partial void OnDraw() { }
+        }
+
+        public class Brush { }
+        ```
+
+filter Partial
+    partial
+
+    // Each part of a partial type declares the same type, so marking one part is
+    // enough. A partial method's declaration and implementation are two symbols.
+    example ```
+        public partial class [|Canvas|]
+        {
+            partial void [|OnDraw|]();
+
+            public async System.Threading.Tasks.Task LoadAsync()
+            {
+                async System.Threading.Tasks.Task Step() => await System.Threading.Tasks.Task.Yield();
+                await Step();
+            }
+
+            public System.Threading.Tasks.Task Save() => System.Threading.Tasks.Task.CompletedTask;
+        }
+
+        public partial class Canvas
+        {
+            partial void [|OnDraw|]() { }
+        }
+
+        public class Brush { }
+        ```

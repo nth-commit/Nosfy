@@ -1,0 +1,182 @@
+ruleset Contoso.Relations
+
+using Contoso.Zoo
+
+examples target "net8.0"
+
+// The types the conditions name are in the prelude: the runner resolves every
+// name before it compiles an example.
+prelude ```
+    namespace Contoso.Zoo
+    {
+        public class Animal { }
+        public abstract class Shape { }
+        public class Box<T> { }
+        public record Pet;
+
+        public interface IWalker { }
+        public interface IRunner : IWalker { }
+        public interface IHandler<TRequest, TResponse> { }
+        public abstract class WalkerBase : IWalker { }
+    }
+    ```
+
+// `implements`: an interface the type implements, directly or not, matches the operand.
+
+filter Walkers
+    implements is IWalker
+
+    // Directly, through another interface, or through a base class. An
+    // interface that extends IWalker implements it too, and so does a type
+    // parameter constrained to it.
+    example ```
+        using Contoso.Zoo;
+
+        public class [|Robot|] : IWalker { }
+        public class [|Sprinter|] : IRunner { }
+        public class [|Legged|] : WalkerBase { }
+        public struct [|Step|] : IWalker { }
+        public record [|Hiker|] : IWalker;
+        public interface [|IHopper|] : IWalker { }
+        public class GetOrder : IHandler<int, string> { }
+        public abstract class HandlerBase<TRequest> : IHandler<TRequest, string> { }
+        public class Pool : System.IDisposable { public void Dispose() { } }
+        public class Numbers : System.Collections.Generic.List<int> { }
+        public class Walk<[|TWalker|]> where TWalker : IWalker { }
+        public enum Color { Red }
+        public class Plain { }
+        ```
+
+filter Handlers
+    implements is IHandler<,>
+    not abstract
+
+    // An open generic matches every construction. This is the sample's Handler
+    // filter.
+    example ```
+        using Contoso.Zoo;
+
+        public class Robot : IWalker { }
+        public class Sprinter : IRunner { }
+        public class Legged : WalkerBase { }
+        public struct Step : IWalker { }
+        public record Hiker : IWalker;
+        public interface IHopper : IWalker { }
+        public class [|GetOrder|] : IHandler<int, string> { }
+        public abstract class HandlerBase<TRequest> : IHandler<TRequest, string> { }
+        public class Pool : System.IDisposable { public void Dispose() { } }
+        public class Numbers : System.Collections.Generic.List<int> { }
+        public class Walk<TWalker> where TWalker : IWalker { }
+        public enum Color { Red }
+        public class Plain { }
+        ```
+
+filter AnyHandler
+    implements is IHandler<,>
+
+    example ```
+        using Contoso.Zoo;
+
+        public class Robot : IWalker { }
+        public class Sprinter : IRunner { }
+        public class Legged : WalkerBase { }
+        public struct Step : IWalker { }
+        public record Hiker : IWalker;
+        public interface IHopper : IWalker { }
+        public class [|GetOrder|] : IHandler<int, string> { }
+        public abstract class [|HandlerBase|]<TRequest> : IHandler<TRequest, string> { }
+        public class Pool : System.IDisposable { public void Dispose() { } }
+        public class Numbers : System.Collections.Generic.List<int> { }
+        public class Walk<TWalker> where TWalker : IWalker { }
+        public enum Color { Red }
+        public class Plain { }
+        ```
+
+filter Disposable
+    implements System.IDisposable
+
+    example ```
+        using Contoso.Zoo;
+
+        public class Robot : IWalker { }
+        public class Sprinter : IRunner { }
+        public class Legged : WalkerBase { }
+        public struct Step : IWalker { }
+        public record Hiker : IWalker;
+        public interface IHopper : IWalker { }
+        public class GetOrder : IHandler<int, string> { }
+        public abstract class HandlerBase<TRequest> : IHandler<TRequest, string> { }
+        public class [|Pool|] : System.IDisposable { public void Dispose() { } }
+        public class Numbers : System.Collections.Generic.List<int> { }
+        public class Walk<TWalker> where TWalker : IWalker { }
+        public enum Color { Red }
+        public class Plain { }
+        ```
+
+filter Enumerable
+    implements System.Collections.IEnumerable
+
+    // Interfaces of base classes in the framework count. Enums implement
+    // IComparable and others, but not IEnumerable.
+    example ```
+        using Contoso.Zoo;
+
+        public class Robot : IWalker { }
+        public class Sprinter : IRunner { }
+        public class Legged : WalkerBase { }
+        public struct Step : IWalker { }
+        public record Hiker : IWalker;
+        public interface IHopper : IWalker { }
+        public class GetOrder : IHandler<int, string> { }
+        public abstract class HandlerBase<TRequest> : IHandler<TRequest, string> { }
+        public class Pool : System.IDisposable { public void Dispose() { } }
+        public class [|Numbers|] : System.Collections.Generic.List<int> { }
+        public class Walk<TWalker> where TWalker : IWalker { }
+        public enum Color { Red }
+        public class Plain { }
+        ```
+
+filter ImplementsAnything
+    implements any
+
+    // Enums implement IComparable, IConvertible and more through System.Enum.
+    // Type parameters have their constraints' interfaces.
+    example ```
+        using Contoso.Zoo;
+
+        public class [|Robot|] : IWalker { }
+        public class [|Sprinter|] : IRunner { }
+        public class [|Legged|] : WalkerBase { }
+        public struct [|Step|] : IWalker { }
+        public record [|Hiker|] : IWalker;
+        public interface [|IHopper|] : IWalker { }
+        public class [|GetOrder|] : IHandler<int, string> { }
+        public abstract class [|HandlerBase|]<TRequest> : IHandler<TRequest, string> { }
+        public class [|Pool|] : System.IDisposable { public void Dispose() { } }
+        public class [|Numbers|] : System.Collections.Generic.List<int> { }
+        public class Walk<[|TWalker|]> where TWalker : IWalker { }
+        public enum [|Color|] { Red }
+        public class Plain { }
+        ```
+
+filter Constrained
+    typeparam implements any
+
+    // A type parameter implements the interfaces of its constraints.
+    example ```
+        using Contoso.Zoo;
+
+        public class Robot : IWalker { }
+        public class Sprinter : IRunner { }
+        public class Legged : WalkerBase { }
+        public struct Step : IWalker { }
+        public record Hiker : IWalker;
+        public interface IHopper : IWalker { }
+        public class GetOrder : IHandler<int, string> { }
+        public abstract class HandlerBase<TRequest> : IHandler<TRequest, string> { }
+        public class Pool : System.IDisposable { public void Dispose() { } }
+        public class Numbers : System.Collections.Generic.List<int> { }
+        public class Walk<[|TWalker|]> where TWalker : IWalker { }
+        public enum Color { Red }
+        public class Plain { }
+        ```

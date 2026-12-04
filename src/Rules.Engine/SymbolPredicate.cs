@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
@@ -6,17 +7,24 @@ using Microsoft.CodeAnalysis;
 namespace Rules.Engine
 {
     /// <summary>
-    /// A test over symbols, built by generated code and bound to a compilation once
-    /// per compilation. Mirrors the Predicate production of grammar/rules.ebnf.
+    /// A predicate bound to a compilation. <paramref name="scope"/> is the innermost declaration
+    /// around the thing being tested, where `in` starts looking: for a reference, the declaration
+    /// the reference is written in; for a symbol on its own, the symbol's containing symbol.
+    /// </summary>
+    public delegate bool SymbolTest(ISymbol symbol, ISymbol? scope);
+
+    /// <summary>
+    /// A test over symbols, built by generated code and bound to a compilation once per
+    /// compilation. Mirrors the conditions of grammar/rules.ebnf.
     /// </summary>
     public abstract class SymbolPredicate
     {
         /// <summary>
-        /// `is Name`: a type (and types deriving from or implementing it), or a member
-        /// (and its overrides). <paramref name="reference"/> is a dotted name using
-        /// metadata arity for generics, e.g. "System.Collections.Generic.List`1".
-        /// <paramref name="imports"/> are the rules file's `using` namespaces, searched
-        /// when the reference doesn't resolve as written.
+        /// A name: a namespace, a type (and types deriving from or implementing it), or a member
+        /// (and its overrides). <paramref name="reference"/> is a dotted name using metadata arity
+        /// for generics, e.g. "System.Collections.Generic.List`1". <paramref name="imports"/> are
+        /// the rules file's `using` namespaces, searched when the reference doesn't resolve as
+        /// written.
         /// </summary>
         public static SymbolPredicate Symbol(string reference, params string[] imports) => new SymbolReferencePredicate(reference, imports);
 
@@ -26,8 +34,138 @@ namespace Rules.Engine
 
         public static SymbolPredicate Not(SymbolPredicate operand) => new NotPredicate(operand);
 
+        /// <summary>A symbol kind (`class`, `local function`), a bare modifier (`static`), `nested` or `any`.</summary>
+        public static SymbolPredicate Keyword(string keyword) => new KeywordPredicate(SymbolKeywords.Test(keyword));
+
+        /// <summary>`derives P`: a class or record with a base class, however far up, that matches <paramref name="operand"/>.</summary>
+        public static SymbolPredicate Derives(SymbolPredicate operand) => new RelationPredicate(operand, DerivesFrom);
+
+        /// <summary>`implements P`: a type with an interface, direct or inherited, that matches <paramref name="operand"/>.</summary>
+        public static SymbolPredicate Implements(SymbolPredicate operand) => new RelationPredicate(operand, Implemented);
+
+        /// <summary>`returns P`: a method whose return type, or a property, field, parameter or local whose type, matches <paramref name="operand"/>.</summary>
+        public static SymbolPredicate Returns(SymbolPredicate operand) => new RelationPredicate(operand, Returned);
+
+        /// <summary>`in P`: a declaration around the scope, the scope itself included, matches <paramref name="operand"/>.</summary>
+        public static SymbolPredicate In(SymbolPredicate operand) => new InPredicate(operand);
+
+        /// <summary>`filter Name`: a named condition. It tests a symbol on its own wherever it is used.</summary>
+        public static SymbolPredicate Filter(string name, SymbolPredicate condition) => new FilterPredicate(name, condition);
+
+        /// <summary>Whether the test reads its scope argument; when it doesn't, callers can skip computing it.</summary>
+        public virtual bool UsesScope => false;
+
+        /// <summary>Resolves names against <paramref name="compilation"/> and returns a test of a symbol on its own.</summary>
+        public Func<ISymbol, bool> Bind(Compilation compilation)
+        {
+            var test = BindTest(compilation);
+            return symbol => test(symbol, symbol.ContainingSymbol);
+        }
+
         /// <summary>Resolves names against <paramref name="compilation"/> and returns the test.</summary>
-        public abstract Func<ISymbol, bool> Bind(Compilation compilation);
+        public SymbolTest BindTest(Compilation compilation) => Bind(new Binding(compilation));
+
+        internal abstract SymbolTest Bind(Binding binding);
+
+        /// <summary>The declarations around <paramref name="scope"/>, innermost first, up to the global namespace.</summary>
+        public static IEnumerable<ISymbol> Around(ISymbol? scope)
+        {
+            for (var current = scope; current != null; current = current.ContainingSymbol)
+            {
+                if (current is INamespaceSymbol { IsGlobalNamespace: true } || current is IModuleSymbol || current is IAssemblySymbol)
+                {
+                    yield break;
+                }
+
+                // An accessor belongs to its property or event, which is the declaration around it.
+                if (current is IMethodSymbol { AssociatedSymbol: { } associated })
+                {
+                    current = associated;
+                }
+
+                yield return current;
+            }
+        }
+
+        private static IEnumerable<ITypeSymbol> DerivesFrom(ISymbol symbol)
+        {
+            if (symbol is INamedTypeSymbol { TypeKind: TypeKind.Class } type)
+            {
+                for (var current = type.BaseType; current != null; current = current.BaseType)
+                {
+                    yield return current;
+                }
+            }
+        }
+
+        /// <summary>A type's interfaces, or for a type parameter, its constraints' interfaces.</summary>
+        private static IEnumerable<ITypeSymbol> Implemented(ISymbol symbol)
+        {
+            if (symbol is ITypeParameterSymbol parameter)
+            {
+                // Roslyn gives a type parameter no interfaces of its own. C# forbids constraint cycles.
+                foreach (var constraint in parameter.ConstraintTypes)
+                {
+                    if (constraint.TypeKind == TypeKind.Interface)
+                    {
+                        yield return constraint;
+                    }
+
+                    foreach (var inherited in Implemented(constraint))
+                    {
+                        yield return inherited;
+                    }
+                }
+            }
+            else if (symbol is ITypeSymbol type)
+            {
+                foreach (var @interface in type.AllInterfaces)
+                {
+                    yield return @interface;
+                }
+            }
+        }
+
+        private static IEnumerable<ITypeSymbol> Returned(ISymbol symbol)
+        {
+            var type = symbol switch
+            {
+                IMethodSymbol { MethodKind: MethodKind.Constructor or MethodKind.StaticConstructor or MethodKind.Destructor } => null,
+                IMethodSymbol method => method.ReturnType,
+                IPropertySymbol property => property.Type,
+                IFieldSymbol field => field.Type,
+                IParameterSymbol parameter => parameter.Type,
+                ILocalSymbol local => local.Type,
+                _ => null,
+            };
+
+            return type == null ? Enumerable.Empty<ITypeSymbol>() : new[] { type };
+        }
+
+        /// <summary>What one compilation's binding shares: each filter binds once, however many conditions use it.</summary>
+        internal sealed class Binding
+        {
+            private readonly Dictionary<FilterPredicate, SymbolTest> _filters = new Dictionary<FilterPredicate, SymbolTest>();
+
+            public Binding(Compilation compilation) => Compilation = compilation;
+
+            public Compilation Compilation { get; }
+
+            public SymbolTest Filter(FilterPredicate filter)
+            {
+                if (!_filters.TryGetValue(filter, out var test))
+                {
+                    // Bound through a forwarder, so a filter that refers to itself can't recurse forever here.
+                    SymbolTest? bound = null;
+                    _filters[filter] = (symbol, scope) => bound!(symbol, scope);
+                    var condition = filter.Condition.Bind(this);
+                    bound = (symbol, scope) => condition(symbol, symbol.ContainingSymbol);
+                    test = _filters[filter] = bound;
+                }
+
+                return test;
+            }
+        }
 
         private sealed class CombinedPredicate : SymbolPredicate
         {
@@ -40,12 +178,14 @@ namespace Rules.Engine
                 _any = any;
             }
 
-            public override Func<ISymbol, bool> Bind(Compilation compilation)
+            public override bool UsesScope => _operands.Any(o => o.UsesScope);
+
+            internal override SymbolTest Bind(Binding binding)
             {
-                var bound = _operands.Select(o => o.Bind(compilation)).ToArray();
+                var bound = _operands.Select(o => o.Bind(binding)).ToArray();
                 return _any
-                    ? symbol => bound.Any(test => test(symbol))
-                    : symbol => bound.All(test => test(symbol));
+                    ? (symbol, scope) => bound.Any(test => test(symbol, scope))
+                    : (symbol, scope) => bound.All(test => test(symbol, scope));
             }
         }
 
@@ -55,11 +195,71 @@ namespace Rules.Engine
 
             public NotPredicate(SymbolPredicate operand) => _operand = operand;
 
-            public override Func<ISymbol, bool> Bind(Compilation compilation)
+            public override bool UsesScope => _operand.UsesScope;
+
+            internal override SymbolTest Bind(Binding binding)
             {
-                var bound = _operand.Bind(compilation);
-                return symbol => !bound(symbol);
+                var bound = _operand.Bind(binding);
+                return (symbol, scope) => !bound(symbol, scope);
             }
+        }
+
+        private sealed class KeywordPredicate : SymbolPredicate
+        {
+            private readonly Func<ISymbol, bool> _test;
+
+            public KeywordPredicate(Func<ISymbol, bool> test) => _test = test;
+
+            internal override SymbolTest Bind(Binding binding) => (symbol, _) => _test(symbol);
+        }
+
+        /// <summary>Tests the types a symbol relates to, each on its own.</summary>
+        private sealed class RelationPredicate : SymbolPredicate
+        {
+            private readonly SymbolPredicate _operand;
+            private readonly Func<ISymbol, IEnumerable<ITypeSymbol>> _related;
+
+            public RelationPredicate(SymbolPredicate operand, Func<ISymbol, IEnumerable<ITypeSymbol>> related)
+            {
+                _operand = operand;
+                _related = related;
+            }
+
+            internal override SymbolTest Bind(Binding binding)
+            {
+                var operand = _operand.Bind(binding);
+                return (symbol, _) => _related(symbol).Any(type => operand(type, type.ContainingSymbol));
+            }
+        }
+
+        private sealed class InPredicate : SymbolPredicate
+        {
+            private readonly SymbolPredicate _operand;
+
+            public InPredicate(SymbolPredicate operand) => _operand = operand;
+
+            public override bool UsesScope => true;
+
+            internal override SymbolTest Bind(Binding binding)
+            {
+                var operand = _operand.Bind(binding);
+                return (_, scope) => Around(scope).Any(declaration => operand(declaration, declaration.ContainingSymbol));
+            }
+        }
+
+        internal sealed class FilterPredicate : SymbolPredicate
+        {
+            public FilterPredicate(string name, SymbolPredicate condition)
+            {
+                Name = name;
+                Condition = condition;
+            }
+
+            public string Name { get; }
+
+            public SymbolPredicate Condition { get; }
+
+            internal override SymbolTest Bind(Binding binding) => binding.Filter(this);
         }
 
         private sealed class SymbolReferencePredicate : SymbolPredicate
@@ -73,28 +273,33 @@ namespace Rules.Engine
                 _imports = imports;
             }
 
-            public override Func<ISymbol, bool> Bind(Compilation compilation)
+            internal override SymbolTest Bind(Binding binding)
             {
-                var targets = SymbolResolver.Resolve(compilation, _reference, _imports);
+                var targets = SymbolResolver.Resolve(binding.Compilation, _reference, _imports);
                 if (targets.IsEmpty)
                 {
                     // The referenced library isn't part of this compilation: nothing can use it.
-                    return _ => false;
+                    return (_, _) => false;
                 }
 
+                var namespaces = targets.OfType<INamespaceSymbol>().Select(n => n.ToDisplayString()).ToImmutableArray();
                 var types = targets.OfType<INamedTypeSymbol>().ToImmutableArray();
-                var members = targets.Where(t => !(t is INamedTypeSymbol)).ToImmutableArray();
-                return symbol => Matches(symbol, types, members);
+                var members = targets.Where(t => !(t is INamedTypeSymbol) && !(t is INamespaceSymbol)).ToImmutableArray();
+                return (symbol, _) => Matches(symbol, namespaces, types, members);
             }
 
-            private static bool Matches(ISymbol symbol, ImmutableArray<INamedTypeSymbol> types, ImmutableArray<ISymbol> members)
+            private static bool Matches(ISymbol symbol, ImmutableArray<string> namespaces, ImmutableArray<INamedTypeSymbol> types, ImmutableArray<ISymbol> members)
             {
-                if (symbol is ITypeSymbol type)
+                switch (symbol)
                 {
-                    return !types.IsEmpty && types.Any(t => IsOrInherits(type, t));
+                    case INamespaceSymbol ns:
+                        // Namespaces from different assemblies are different symbols with one name.
+                        return !namespaces.IsEmpty && namespaces.Contains(ns.ToDisplayString());
+                    case ITypeSymbol type:
+                        return !types.IsEmpty && types.Any(t => IsOrInherits(type, t));
+                    default:
+                        return !members.IsEmpty && members.Any(m => IsOrOverrides(symbol, m));
                 }
-
-                return !members.IsEmpty && members.Any(m => IsOrOverrides(symbol, m));
             }
 
             private static bool IsOrInherits(ITypeSymbol type, INamedTypeSymbol target)

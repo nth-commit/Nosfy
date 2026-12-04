@@ -1,0 +1,89 @@
+matched InOrders (21,28): class Shipment
+  21 |             public class [|Shipment|]
+     |                            ^^^^^^^^
+
+matched InOrders (23,31): method Shipment.Ship(int)
+  23 |                 public void [|Ship|](int [|count|])
+     |                               ^^^^
+
+matched InOrders (23,44): parameter count in Shipment.Ship(int)
+  23 |                 public void [|Ship|](int [|count|])
+     |                                            ^^^^^
+
+matched InOrders (25,27): local left in Shipment.Ship(int)
+  25 |                     var [|left|] = count;
+     |                           ^^^^
+
+matched InOrders (30,36): namespace Contoso.Orders.Api
+  30 |         namespace Contoso.Orders.[|Api|]
+     |                                    ^^^
+
+matched InOrders (32,32): interface IOrderApi
+  32 |             public interface [|IOrderApi|] { }
+     |                                ^^^^^^^^^
+
+matched InMethods (51,30): type parameter TValue in Calculator<T>.Add<TValue>(int)
+  51 |             public int Add<[|TValue|]>(int [|value|])
+     |                              ^^^^^^
+
+matched InMethods (51,46): parameter value in Calculator<T>.Add<TValue>(int)
+  51 |             public int Add<[|TValue|]>(int [|value|])
+     |                                              ^^^^^
+
+matched InMethods (53,23): local sum in Calculator<T>.Add<TValue>(int)
+  53 |                 var [|sum|] = _total + value;
+     |                       ^^^
+
+matched InMethods (54,23): local function Twice in Calculator<T>.Add<TValue>(int)
+  54 |                 int [|Twice|](int [|n|]) => n * 2;
+     |                       ^^^^^
+
+matched InMethods (54,37): parameter n in Twice(int)
+  54 |                 int [|Twice|](int [|n|]) => n * 2;
+     |                                     ^
+
+matched InMethods (55,41): local square in Calculator<T>.Add<TValue>(int)
+  55 |                 System.Func<int, int> [|square|] = [|x|] => x * x;
+     |                                         ^^^^^^
+
+matched InMethods (55,54): parameter x in a lambda
+  55 |                 System.Func<int, int> [|square|] = [|x|] => x * x;
+     |                                                      ^
+
+matched InProperties (74,29): local size in Grid.Size
+  74 |                 get { var [|size|] = 4; return size; }
+     |                             ^^^^
+
+matched InProperties (77,35): parameter row in Grid.this[int, int]
+  77 |             public int this[int [|row|], int [|column|]] => row * column;
+     |                                   ^^^
+
+matched InProperties (77,48): parameter column in Grid.this[int, int]
+  77 |             public int this[int [|row|], int [|column|]] => row * column;
+     |                                                ^^^^^^
+
+matched NestedTypes (89,28): class Outer.Inner
+  89 |             public class [|Inner|]
+     |                            ^^^^^
+
+matched NestedTypes (91,31): enum Outer.Inner.Mode
+  91 |                 public enum [|Mode|] { On }
+     |                               ^^^^
+
+matched NestedTypes (94,36): delegate Outer.Changed
+  94 |             public delegate void [|Changed|]();
+     |                                    ^^^^^^^
+
+matched OrderParameters (106,39): parameter count in Shipment.Shipment(int, string)
+ 106 |                 public Shipment(int [|count|], string [|address|]) { }
+     |                                       ^^^^^
+
+matched OrderParameters (106,57): parameter address in Shipment.Shipment(int, string)
+ 106 |                 public Shipment(int [|count|], string [|address|]) { }
+     |                                                         ^^^^^^^
+
+matched TopLevelTypes (123,24): class Outer
+ 123 |         public class [|Outer|]
+     |                        ^^^^^
+
+Examples: 6 passed, 0 failed.

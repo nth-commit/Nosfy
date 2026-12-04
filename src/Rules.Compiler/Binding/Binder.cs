@@ -43,6 +43,13 @@ namespace Rules.Compiler.Binding
 
         private readonly HashSet<string> _filters = new HashSet<string>();
 
+        /// <summary>Each bound filter, by name, with the filters its condition refers to.</summary>
+        private readonly Dictionary<string, (BoundPredicate? Condition, List<FilterReferenceSyntax> References)> _boundFilters =
+            new Dictionary<string, (BoundPredicate?, List<FilterReferenceSyntax>)>();
+
+        /// <summary>While a filter binds: the filters it refers to.</summary>
+        private List<FilterReferenceSyntax>? _references;
+
         /// <summary>`using Alias = Name`: alias to the namespace or type it names.</summary>
         private readonly Dictionary<string, string> _aliases = new Dictionary<string, string>();
 
@@ -91,8 +98,7 @@ namespace Rules.Compiler.Binding
                 switch (item.Value)
                 {
                     case FilterSyntax filter:
-                        NotSupported(filter.Span, "'filter'");
-                        BindCondition(filter.Condition);
+                        BindFilter(filter);
                         break;
                     case PreludeSyntax prelude:
                         preludes.Add(BindPrelude(prelude, preludeNames));
@@ -128,8 +134,71 @@ namespace Rules.Compiler.Binding
             return new BoundRuleSet(
                 syntax.Name.ToString(),
                 parts[parts.Length - 1].Value + "RuleSetAnalyzer",
+                OrderFilters(syntax.Filters),
                 rules.ToImmutable(),
                 new BoundExamples(target?.Framework.Value ?? ExampleTargets.Default, preludes.ToImmutable(), usings));
+        }
+
+        private void BindFilter(FilterSyntax filter)
+        {
+            _references = new List<FilterReferenceSyntax>();
+            var condition = BindCondition(filter.Condition, Context.Symbol);
+            if (filter.Name.Value.Length > 0 && !_boundFilters.ContainsKey(filter.Name.Value))
+            {
+                _boundFilters.Add(filter.Name.Value, (condition, _references));
+            }
+
+            _references = null;
+        }
+
+        /// <summary>
+        /// Puts each filter after the filters it refers to, so generated code can initialize
+        /// them in order. A filter that refers to itself, directly or through others, is an
+        /// error at the reference that closes the loop.
+        /// </summary>
+        private ImmutableArray<BoundFilter> OrderFilters(ImmutableArray<FilterSyntax> filters)
+        {
+            var ordered = ImmutableArray.CreateBuilder<BoundFilter>();
+            var done = new HashSet<string>();
+            var path = new List<string>();
+
+            void Visit(string name)
+            {
+                if (done.Contains(name) || !_boundFilters.TryGetValue(name, out var filter))
+                {
+                    return;
+                }
+
+                path.Add(name);
+                foreach (var reference in filter.References)
+                {
+                    var target = reference.Name.Value;
+                    var loop = path.IndexOf(target);
+                    if (loop >= 0)
+                    {
+                        var cycle = path.Skip(loop).Append(target);
+                        Error(reference.Span, $"Filter '{target}' refers to itself: {string.Join(" -> ", cycle)}");
+                    }
+                    else
+                    {
+                        Visit(target);
+                    }
+                }
+
+                path.RemoveAt(path.Count - 1);
+                done.Add(name);
+                if (filter.Condition is { } condition)
+                {
+                    ordered.Add(new BoundFilter(name, condition));
+                }
+            }
+
+            foreach (var filter in filters)
+            {
+                Visit(filter.Name.Value);
+            }
+
+            return ordered.ToImmutable();
         }
 
         /// <summary>
@@ -304,33 +373,47 @@ namespace Rules.Compiler.Binding
 
         private BoundEffect? BindEffect(EffectSyntax effect)
         {
-            if (effect.Verb.Value != "forbid")
+            var verb = effect.Verb.Value;
+            if (verb != "forbid")
             {
                 // Walk the conditions anyway, so unknown filters and the like are reported too.
-                BindCondition(effect.Condition);
-                NotSupported(effect.Verb.Span, $"'{effect.Verb.Value}'");
+                BindCondition(effect.Condition, verb == "restrict" ? Context.Restrict : Context.Effect);
+                NotSupported(effect.Verb.Span, $"'{verb}'");
                 return null;
             }
 
-            return BindCondition(effect.Condition) is { } predicate ? (BoundEffect?)new BoundForbidUse(predicate) : null;
+            return BindCondition(effect.Condition, Context.Effect) is { } predicate ? (BoundEffect?)new BoundForbidUse(predicate) : null;
         }
 
-        /// <summary>Lowers the conditions the engine can test: names and their combinations.</summary>
-        private BoundPredicate? BindCondition(ConditionSyntax condition) => condition switch
+        /// <summary>Where a condition is, which decides what `in`, `at` and `to` may do there.</summary>
+        private enum Context
         {
-            AllConditionSyntax all => BindOperands(all.Operands) is { } operands ? new BoundAndPredicate(operands) : null,
-            EitherConditionSyntax either => BindOperands(either.Operands) is { } operands ? new BoundOrPredicate(operands) : null,
-            NeitherConditionSyntax neither => BindOperands(neither.Operands) is { } operands
+            /// <summary>An effect's conditions: they test an occurrence, and `in` tests where it is.</summary>
+            Effect,
+
+            /// <summary>A `restrict`'s conditions, where `to` belongs.</summary>
+            Restrict,
+
+            /// <summary>A filter, or the operand of a relation: a symbol on its own, where `at` and `to` mean nothing.</summary>
+            Symbol,
+        }
+
+        /// <summary>Lowers the conditions the engine can test.</summary>
+        private BoundPredicate? BindCondition(ConditionSyntax condition, Context context) => condition switch
+        {
+            AllConditionSyntax all => BindOperands(all.Operands, context) is { } operands ? new BoundAndPredicate(operands) : null,
+            EitherConditionSyntax either => BindOperands(either.Operands, context) is { } operands ? new BoundOrPredicate(operands) : null,
+            NeitherConditionSyntax neither => BindOperands(neither.Operands, context) is { } operands
                 ? new BoundNotPredicate(new BoundOrPredicate(operands))
                 : null,
-            NotConditionSyntax not => BindCondition(not.Operand) is { } operand ? new BoundNotPredicate(operand) : null,
-            LocateConditionSyntax locate => UnsupportedOperand(locate.Keyword.Span, $"'{locate.Keyword.Value}'", locate.Operand),
+            NotConditionSyntax not => BindCondition(not.Operand, context) is { } operand ? new BoundNotPredicate(operand) : null,
+            LocateConditionSyntax locate => BindLocate(locate, context),
             FilterReferenceSyntax filter => BindFilterReference(filter),
             PatternConditionSyntax { Pattern.HasWildcards: true } pattern => Unsupported<BoundPredicate>(pattern.Span, "A wildcard pattern"),
             PatternConditionSyntax pattern => BindSymbol(pattern.Pattern.AsTypeRef()!),
             IsConditionSyntax @is => BindIs(@is),
-            KeywordConditionSyntax keyword => Unsupported<BoundPredicate>(keyword.Span, $"The '{keyword.Keyword}' condition"),
-            RelationConditionSyntax relation => UnsupportedOperand(relation.Keyword.Span, $"'{relation.Keyword.Value}'", relation.Operand),
+            KeywordConditionSyntax keyword => new BoundKeywordPredicate(keyword.Keyword),
+            RelationConditionSyntax relation => BindRelation(relation),
             ParametersConditionSyntax parameters => Unsupported<BoundPredicate>(parameters.Span, parameters.Contains ? "'parameters contains'" : "'parameters'"),
             AssemblyConditionSyntax assembly => Unsupported<BoundPredicate>(assembly.Span, "'assembly'"),
             AttributeConditionSyntax attribute => Unsupported<BoundPredicate>(attribute.Span, "'attribute'"),
@@ -343,12 +426,47 @@ namespace Rules.Compiler.Binding
             ErrorConditionSyntax => null,
         };
 
-        /// <summary>Reports <paramref name="feature"/>, and binds the operand only to report what is wrong inside it.</summary>
-        private BoundPredicate? UnsupportedOperand(TextSpan span, string feature, ConditionSyntax operand)
+        /// <summary>
+        /// `in` tests the declarations around a symbol or reference. `at` waits for `require`,
+        /// and `to` for `restrict`. Neither means anything for a symbol on its own.
+        /// </summary>
+        private BoundPredicate? BindLocate(LocateConditionSyntax locate, Context context)
         {
-            NotSupported(span, feature);
-            BindCondition(operand);
+            var keyword = locate.Keyword.Value;
+            if (keyword == "in")
+            {
+                // The operand tests declarations, each on its own.
+                return BindCondition(locate.Operand, Context.Symbol) is { } operand ? (BoundPredicate?)new BoundInPredicate(operand) : null;
+            }
+
+            if (context == Context.Symbol)
+            {
+                Error(locate.Keyword.Span, $"'{keyword}' can't be used here: a filter, and the operand of 'derives', 'implements' or 'returns', test a symbol on its own; use 'in' for the declarations around it");
+            }
+            else if (keyword == "to" && context != Context.Restrict)
+            {
+                Error(locate.Keyword.Span, "'to' belongs to 'restrict'; use 'in' to say where an occurrence is");
+            }
+            else
+            {
+                NotSupported(locate.Keyword.Span, $"'{keyword}'");
+            }
+
+            // Bind the operand only to report what is wrong inside it.
+            BindCondition(locate.Operand, Context.Symbol);
             return null;
+        }
+
+        private BoundPredicate? BindRelation(RelationConditionSyntax relation)
+        {
+            var kind = relation.Keyword.Value switch
+            {
+                "derives" => BoundRelation.Derives,
+                "implements" => BoundRelation.Implements,
+                _ => BoundRelation.Returns,
+            };
+
+            return BindCondition(relation.Operand, Context.Symbol) is { } operand ? (BoundPredicate?)new BoundRelationPredicate(kind, operand) : null;
         }
 
         private BoundPredicate? BindFilterReference(FilterReferenceSyntax reference)
@@ -359,7 +477,8 @@ namespace Rules.Compiler.Binding
                 return null;
             }
 
-            return Unsupported<BoundPredicate>(reference.Span, $"Using a filter ('{reference.Name.Value}')");
+            _references?.Add(reference);
+            return new BoundFilterPredicate(reference.Name.Value);
         }
 
         private BoundPredicate? BindIs(IsConditionSyntax @is)
@@ -397,13 +516,13 @@ namespace Rules.Compiler.Binding
         }
 
         /// <returns>The bound operands, or null when any operand failed to bind.</returns>
-        private ImmutableArray<BoundPredicate>? BindOperands(ImmutableArray<ConditionSyntax> operands)
+        private ImmutableArray<BoundPredicate>? BindOperands(ImmutableArray<ConditionSyntax> operands, Context context)
         {
             var bound = ImmutableArray.CreateBuilder<BoundPredicate>(operands.Length);
             var ok = true;
             foreach (var operand in operands)
             {
-                if (BindCondition(operand) is { } b)
+                if (BindCondition(operand, context) is { } b)
                 {
                     bound.Add(b);
                 }

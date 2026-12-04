@@ -7,12 +7,40 @@ namespace Rules.Engine
 {
     /// <summary>
     /// Resolves a dotted symbol reference the way a C# cref resolves: the longest
-    /// prefix that names a type, then nested types or a member of that type.
+    /// prefix that names a type, then nested types or a member of that type. A
+    /// reference that names no type or member may name a namespace.
     /// </summary>
     public static class SymbolResolver
     {
-        /// <returns>The type, or every overload of the member; empty when nothing matches.</returns>
+        /// <returns>The type, every overload of the member, or the namespace; empty when nothing matches.</returns>
         public static ImmutableArray<ISymbol> Resolve(Compilation compilation, string reference)
+        {
+            var member = ResolveTypeOrMember(compilation, reference);
+            if (!member.IsEmpty)
+            {
+                return member;
+            }
+
+            return Namespace(compilation, reference) is { } ns ? ImmutableArray.Create<ISymbol>(ns) : ImmutableArray<ISymbol>.Empty;
+        }
+
+        /// <returns>The namespace named <paramref name="name"/>, merged across the compilation's assemblies; null when there is none.</returns>
+        public static INamespaceSymbol? Namespace(Compilation compilation, string name)
+        {
+            INamespaceSymbol? current = compilation.GlobalNamespace;
+            foreach (var part in name.Split('.'))
+            {
+                current = current.GetNamespaceMembers().FirstOrDefault(n => n.Name == part);
+                if (current == null)
+                {
+                    return null;
+                }
+            }
+
+            return current;
+        }
+
+        private static ImmutableArray<ISymbol> ResolveTypeOrMember(Compilation compilation, string reference)
         {
             var parts = reference.Split('.');
 

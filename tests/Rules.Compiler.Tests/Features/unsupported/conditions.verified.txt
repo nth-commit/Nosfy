@@ -1,41 +1,33 @@
-error RULES002 (4,12): The 'class' condition is not supported by this version of the rules compiler
-   4 |     forbid class public static
-     |            ^^^^^
-
-error RULES002 (4,18): The 'public' condition is not supported by this version of the rules compiler
-   4 |     forbid class public static
-     |                  ^^^^^^
-
-error RULES002 (4,25): The 'static' condition is not supported by this version of the rules compiler
-   4 |     forbid class public static
-     |                         ^^^^^^
-
-error RULES002 (7,12): 'derives' is not supported by this version of the rules compiler
-   7 |     forbid derives System.Exception
-     |            ^^^^^^^
-
-error RULES002 (11,9): 'parameters' is not supported by this version of the rules compiler
-  11 |         parameters (string)
+error RULES002 (5,9): 'parameters' is not supported by this version of the rules compiler
+   5 |         parameters (string)
      |         ^^^^^^^^^^^^^^^^^^^
 
-error RULES002 (14,12): 'attribute' is not supported by this version of the rules compiler
-  14 |     forbid attribute System.ObsoleteAttribute
+error RULES002 (8,12): 'attribute' is not supported by this version of the rules compiler
+   8 |     forbid attribute System.ObsoleteAttribute
      |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error RULES002 (17,12): 'prefix' is not supported by this version of the rules compiler
-  17 |     forbid prefix "Get"
+error RULES002 (11,12): 'modifier' is not supported by this version of the rules compiler
+  11 |     forbid modifier sealed
+     |            ^^^^^^^^^^^^^^^
+
+error RULES002 (14,12): 'prefix' is not supported by this version of the rules compiler
+  14 |     forbid prefix "Get"
      |            ^^^^^^^^^^^^
 
-error RULES002 (22,13): 'assembly' is not supported by this version of the rules compiler
-  22 |             assembly Contoso.*
+error RULES002 (19,13): 'assembly' is not supported by this version of the rules compiler
+  19 |             assembly Contoso.*
      |             ^^^^^^^^^^^^^^^^^^
 
-error RULES002 (23,13): 'file' is not supported by this version of the rules compiler
-  23 |             file "*.g.cs"
+error RULES002 (20,13): 'file' is not supported by this version of the rules compiler
+  20 |             file "*.g.cs"
      |             ^^^^^^^^^^^^^
 
-error RULES002 (24,13): 'custom' is not supported by this version of the rules compiler
-  24 |             custom IsGenerated
+error RULES002 (21,13): 'custom' is not supported by this version of the rules compiler
+  21 |             custom IsGenerated
      |             ^^^^^^^^^^^^^^^^^^
+
+error RULES002 (25,12): A wildcard pattern is not supported by this version of the rules compiler
+  25 |         in Contoso.**.Infrastructure
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^
 
 No analyzer generated.

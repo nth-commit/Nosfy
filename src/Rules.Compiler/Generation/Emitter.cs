@@ -26,6 +26,14 @@ namespace Rules.Compiler.Generation
             source.AppendLine($"    public sealed class {Identifier(ruleSet.ClassName)} : {Engine}.RuleSetAnalyzer");
             source.AppendLine("    {");
 
+            // Filters come first, each after the filters it refers to, since static fields initialize in order.
+            foreach (var filter in ruleSet.Filters)
+            {
+                source.AppendLine($"        private static readonly {Engine}.SymbolPredicate {FilterField(filter.Name)} =");
+                source.AppendLine($"            {Engine}.SymbolPredicate.Filter({Literal(filter.Name)}, {Predicate(filter.Condition)});");
+                source.AppendLine();
+            }
+
             foreach (var rule in ruleSet.Rules)
             {
                 source.AppendLine($"        public static readonly {Roslyn}.DiagnosticDescriptor {FieldName(rule)} = new {Roslyn}.DiagnosticDescriptor(");
@@ -49,7 +57,10 @@ namespace Rules.Compiler.Generation
                 source.AppendLine($"                new {Engine}.RuleDefinition({FieldName(rule)}, {Literal(rule.Title)}, {Effect(rule.Effect)}){separator}");
             }
 
-            source.AppendLine("            ))");
+            source.Append("            ), ");
+            source.Append($"global::System.Collections.Immutable.ImmutableArray.Create<{Engine}.SymbolPredicate>(");
+            source.Append(string.Join(", ", ruleSet.Filters.Select(f => FilterField(f.Name))));
+            source.AppendLine("))");
             source.AppendLine("        {");
             source.AppendLine("        }");
             source.AppendLine("    }");
@@ -68,7 +79,17 @@ namespace Rules.Compiler.Generation
             BoundOrPredicate or => $"{Engine}.SymbolPredicate.Or({string.Join(", ", or.Operands.Select(Predicate))})",
             BoundAndPredicate and => $"{Engine}.SymbolPredicate.And({string.Join(", ", and.Operands.Select(Predicate))})",
             BoundNotPredicate not => $"{Engine}.SymbolPredicate.Not({Predicate(not.Operand)})",
+            BoundKeywordPredicate keyword => $"{Engine}.SymbolPredicate.Keyword({Literal(keyword.Keyword)})",
+            BoundFilterPredicate filter => FilterField(filter.Name),
+            BoundRelationPredicate relation => $"{Engine}.SymbolPredicate.{relation.Relation}({Predicate(relation.Operand)})",
+            BoundInPredicate @in => $"{Engine}.SymbolPredicate.In({Predicate(@in.Operand)})",
         };
+
+        /// <summary>
+        /// The field holding a filter. The prefix keeps it apart from the rule descriptors, whose
+        /// IDs have no underscore, and from C# keywords.
+        /// </summary>
+        private static string FilterField(string name) => "Filter_" + name;
 
         /// <summary>The grammar limits rule IDs to capital letters and digits, so each is an identifier.</summary>
         private static string FieldName(BoundRule rule) => Identifier(rule.Id);

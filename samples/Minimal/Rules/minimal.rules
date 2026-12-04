@@ -6,8 +6,10 @@
 //   - examples target: the framework the examples compile against
 //   - rule with title, severity and message ({target}, {site} placeholders)
 //   - `forbid` with symbol references, joined by `or`
+//   - a filter, with symbol kinds and modifiers, used after `in`
 //   - indentation for rule bodies
-//   - example and counterexample, checked when this project builds
+//   - example and counterexample, checked when this project builds, for
+//     rules and for filters
 
 ruleset Contoso.Minimal
 
@@ -54,5 +56,35 @@ rule MIN002 "Write output through a logger"
         public class Greeter
         {
             public string Greet() => String.Concat("hello", Environment.NewLine);
+        }
+        ```
+
+// The entry point: a static class, such as Program.
+filter EntryPoint
+    class static
+
+    example ```
+        public static class [|Program|] { }
+        public class Greeter { }
+        ```
+
+rule MIN003 "Read environment variables at startup"
+    severity warning
+    message "{site} reads an environment variable; pass settings in from the entry point instead"
+
+    forbid System.Environment.GetEnvironmentVariable
+        not (in EntryPoint)
+
+    example ```
+        public class Greeter
+        {
+            public string Name() => System.Environment.[|GetEnvironmentVariable|]("NAME");
+        }
+        ```
+
+    counterexample "the entry point reads them" ```
+        public static class Program
+        {
+            public static void Main() => System.Environment.GetEnvironmentVariable("NAME");
         }
         ```

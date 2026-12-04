@@ -8,7 +8,16 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace Rules.Compiler.Binding
 {
-    public sealed record BoundRuleSet(string Namespace, string ClassName, ImmutableArray<BoundRule> Rules, BoundExamples Examples);
+    /// <param name="Filters">Every filter, each after the filters it refers to.</param>
+    public sealed record BoundRuleSet(
+        string Namespace,
+        string ClassName,
+        ImmutableArray<BoundFilter> Filters,
+        ImmutableArray<BoundRule> Rules,
+        BoundExamples Examples);
+
+    /// <summary>`filter Name`: a named condition that rules and other filters share.</summary>
+    public sealed record BoundFilter(string Name, BoundPredicate Condition);
 
     /// <summary>How the examples compile. The emitter ignores it; the example runner uses it.</summary>
     /// <param name="Target">A member of <see cref="ExampleTargets.Supported"/>.</param>
@@ -42,8 +51,22 @@ namespace Rules.Compiler.Binding
     /// <summary>`forbid Target`.</summary>
     public sealed record BoundForbidUse(BoundPredicate Target);
 
-    public union BoundPredicate(BoundSymbolPredicate, BoundOrPredicate, BoundAndPredicate, BoundNotPredicate);
+    /// <summary>
+    /// A test over a symbol. Effect conditions test the referenced symbol, except under `in`,
+    /// which tests the declarations around the reference. Filters and the operands of
+    /// relations test a symbol on its own, so `in` there tests the declarations around it.
+    /// </summary>
+    public union BoundPredicate(
+        BoundSymbolPredicate,
+        BoundOrPredicate,
+        BoundAndPredicate,
+        BoundNotPredicate,
+        BoundKeywordPredicate,
+        BoundFilterPredicate,
+        BoundRelationPredicate,
+        BoundInPredicate);
 
+    /// <summary>A name: a namespace, a type and the types deriving from it, or a member and its overrides.</summary>
     /// <param name="Reference">
     /// Dotted metadata-style name, e.g. "System.Collections.Generic.List`1", with any
     /// `using` alias already expanded.
@@ -60,4 +83,27 @@ namespace Rules.Compiler.Binding
     public sealed record BoundAndPredicate(ImmutableArray<BoundPredicate> Operands);
 
     public sealed record BoundNotPredicate(BoundPredicate Operand);
+
+    /// <summary>A symbol kind (`class`, `local function`), a bare modifier (`static`), `nested` or `any`.</summary>
+    public sealed record BoundKeywordPredicate(string Keyword);
+
+    /// <summary>A reference to a filter, by name.</summary>
+    public sealed record BoundFilterPredicate(string Name);
+
+    public enum BoundRelation
+    {
+        /// <summary>A strict base class matches the operand.</summary>
+        Derives,
+
+        /// <summary>An interface the type implements, directly or not, matches the operand.</summary>
+        Implements,
+
+        /// <summary>The return type, or the type of a property, field, parameter or local, matches the operand.</summary>
+        Returns,
+    }
+
+    public sealed record BoundRelationPredicate(BoundRelation Relation, BoundPredicate Operand);
+
+    /// <summary>`in P`: a declaration around the symbol or reference matches the operand.</summary>
+    public sealed record BoundInPredicate(BoundPredicate Operand);
 }

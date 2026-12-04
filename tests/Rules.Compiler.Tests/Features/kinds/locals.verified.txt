@@ -1,0 +1,57 @@
+matched Parameters (15,47): parameter input in Parser<TResult>.Parse<TInput>(TInput, out int)
+  15 |             public int Parse<TInput>(TInput [|input|], out int [|consumed|])
+     |                                               ^^^^^
+
+matched Parameters (15,66): parameter consumed in Parser<TResult>.Parse<TInput>(TInput, out int)
+  15 |             public int Parse<TInput>(TInput [|input|], out int [|consumed|])
+     |                                                                  ^^^^^^^^
+
+matched Parameters (19,32): parameter step in Next(int)
+  19 |                 int Next(int [|step|]) => position + step;
+     |                                ^^^^
+
+matched Parameters (20,49): parameter n in a lambda
+  20 |                 System.Func<int, int> twice = [|n|] => n * 2;
+     |                                                 ^
+
+matched TypeParameters (46,31): type parameter TResult in Parser<TResult>
+  46 |         public class Parser<[|TResult|]>
+     |                               ^^^^^^^
+
+matched TypeParameters (48,32): type parameter TInput in Parser<TResult>.Parse<TInput>(TInput, out int)
+  48 |             public int Parse<[|TInput|]>(TInput input, out int consumed)
+     |                                ^^^^^^
+
+matched Locals (83,29): local constant Start in Parser<TResult>.Parse<TInput>(TInput, out int)
+  83 |                 const int [|Start|] = 0;
+     |                             ^^^^^
+
+matched Locals (84,23): local position in Parser<TResult>.Parse<TInput>(TInput, out int)
+  84 |                 var [|position|] = Start;
+     |                       ^^^^^^^^
+
+matched Locals (86,41): local twice in Parser<TResult>.Parse<TInput>(TInput, out int)
+  86 |                 System.Func<int, int> [|twice|] = n => n * 2;
+     |                                         ^^^^^
+
+matched Locals (88,32): local ch in Parser<TResult>.Parse<TInput>(TInput, out int)
+  88 |                 foreach (var [|ch|] in input.ToString())
+     |                                ^^
+
+matched Locals (93,39): local text in Parser<TResult>.Parse<TInput>(TInput, out int)
+  93 |                 if (input is string [|text|])
+     |                                       ^^^^
+
+matched Locals (99,43): local error in Parser<TResult>.Parse<TInput>(TInput, out int)
+  99 |                 catch (System.Exception [|error|]) { position = error.HResult; }
+     |                                           ^^^^^
+
+matched LocalFunctions (117,23): local function Next in Parser<TResult>.Parse<TInput>(TInput, out int)
+ 117 |                 int [|Next|](int step) => position + step;
+     |                       ^^^^
+
+matched LocalConstants (148,29): local constant Start in Parser<TResult>.Parse<TInput>(TInput, out int)
+ 148 |                 const int [|Start|] = 0;
+     |                             ^^^^^
+
+Examples: 5 passed, 0 failed.

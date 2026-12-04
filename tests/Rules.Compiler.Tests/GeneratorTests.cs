@@ -63,7 +63,7 @@ namespace Rules.Compiler.Tests
             var result = await runner.RunFileAsync("minimal.rules", Repository.Read("samples/Minimal/Rules/minimal.rules"));
 
             Assert.Empty(result.Failures.Select(f => f.ToString()));
-            Assert.Equal(4, result.Passed);
+            Assert.Equal(7, result.Passed);
         }
 
         [Fact]
@@ -119,7 +119,7 @@ namespace Rules.Compiler.Tests
             Assert.Empty(generated);
             Assert.NotEmpty(diagnostics);
             Assert.All(diagnostics, d => Assert.Equal("RULES002", d.Id));
-            Assert.Contains(diagnostics, d => d.GetMessage() == "'filter' is not supported by this version of the rules compiler");
+            Assert.Contains(diagnostics, d => d.GetMessage() == "'require' is not supported by this version of the rules compiler");
             Assert.All(diagnostics, d => Assert.EndsWith("architecture.rules", d.Location.GetLineSpan().Path));
         }
 
