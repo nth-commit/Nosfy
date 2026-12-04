@@ -295,6 +295,22 @@ rule ARCH005 "Serialize with System.Text.Json"
         fix "Use JsonSerializer.Serialize"
             replace with "global::System.Text.Json.JsonSerializer.Serialize($arg0)"
 
+        example ```
+            public class Exporter
+            {
+                public string Export(object order) => Newtonsoft.Json.JsonConvert.[|SerializeObject|](order);
+            }
+            ```
+
+        nonexample "the second case reports calls with settings" ```
+            using Newtonsoft.Json;
+
+            public class Exporter
+            {
+                public string Export(object order, JsonSerializerSettings settings) => JsonConvert.SerializeObject(order, settings);
+            }
+            ```
+
         example fix ```
             public class Exporter
             {
@@ -324,6 +340,17 @@ rule ARCH005 "Serialize with System.Text.Json"
                     $arg0,
                     $todo("Translate these JsonSerializerSettings to JsonSerializerOptions", $arg1))
                 ```
+
+        example ```
+            using Newtonsoft.Json;
+
+            public class Exporter
+            {
+                private static readonly JsonSerializerSettings Settings = new() { IgnoreNullValues = true };
+
+                public string Export(object order) => JsonConvert.[|SerializeObject|](order, Settings);
+            }
+            ```
 
         example fix ```
             using Newtonsoft.Json;

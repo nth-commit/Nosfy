@@ -1,0 +1,34 @@
+// A case's example checks what that case reports. Here the first case reports
+// every WriteLine, so the second case never does, and its example fails.
+rule CAS001 "Console"
+    case
+        forbid System.Console.WriteLine
+
+    case
+        message "{target} writes a string"
+        forbid System.Console.WriteLine
+            parameters (string)
+
+        example ```
+            public class C
+            {
+                public void M() => System.Console.[|WriteLine|]("x");
+            }
+            ```
+
+// A later case can't take an occurrence from an earlier one. Here case 1 doesn't
+// match WriteLine(string) at all, so the failure names no other case.
+rule CAS002 "Console"
+    case
+        forbid System.Console.WriteLine
+            parameters (int)
+
+        example ```
+            public class C
+            {
+                public void M() => System.Console.[|WriteLine|]("x");
+            }
+            ```
+
+    case
+        forbid System.Console.WriteLine

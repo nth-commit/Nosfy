@@ -63,6 +63,16 @@ namespace Rules.Engine
         public static SymbolPredicate Glob(params string[] parts) => new GlobPredicate(parts);
 
         /// <summary>
+        /// `parameters (T, …)`: a method or indexer whose parameter types are <paramref name="types"/>,
+        /// exactly and in order. With <paramref name="contains"/>, `parameters contains (T, …)`: each
+        /// of <paramref name="types"/> is a parameter's type, in any order, as many times as listed.
+        /// A parameter's type matches when it is the type itself, or a construction of a generic
+        /// type definition such as "System.Collections.Generic.List`1". It may match as declared
+        /// or as used, so `List&lt;int&gt;.Add` has a parameter of type int.
+        /// </summary>
+        public static SymbolPredicate Parameters(bool contains, params TypeName[] types) => new ParametersPredicate(contains, types);
+
+        /// <summary>
         /// `attribute T`: a declaration with an attribute whose class is, or derives from, the
         /// attribute type <paramref name="reference"/> names. The name may leave out the
         /// "Attribute" suffix, as in C#. <paramref name="imports"/> work as for <see cref="Symbol"/>.
@@ -497,6 +507,80 @@ namespace Rules.Engine
                 IPropertySymbol or IFieldSymbol or IEventSymbol => (symbol.Name, 0),
                 _ => null,
             };
+        }
+
+        private sealed class ParametersPredicate : SymbolPredicate
+        {
+            private readonly bool _contains;
+            private readonly TypeName[] _types;
+
+            public ParametersPredicate(bool contains, TypeName[] types)
+            {
+                _contains = contains;
+                _types = types;
+            }
+
+            internal override SymbolTest Bind(Binding binding)
+            {
+                var types = _types
+                    .Select(t => SymbolResolver.Resolve(binding.Compilation, t.Reference, t.Imports).OfType<ITypeSymbol>().ToImmutableArray())
+                    .ToArray();
+                if (types.Any(t => t.IsEmpty))
+                {
+                    // A type isn't part of this compilation, so no parameter has it.
+                    return (_, _, _) => false;
+                }
+
+                return (symbol, _, _) => Signature(symbol) is { } signature && (_contains ? Contains(signature, types) : Exactly(signature, types));
+            }
+
+            /// <summary>Each parameter's type as used and as declared; null for a symbol without a parameter list.</summary>
+            private static (ITypeSymbol Used, ITypeSymbol Declared)[]? Signature(ISymbol symbol)
+            {
+                switch (symbol)
+                {
+                    case IMethodSymbol { ReducedFrom: { } unreduced } reduced:
+                        // `order.Save(x)` calls `Save(this Order order, X x)`: the receiver is the first parameter.
+                        var used = new[] { reduced.ReceiverType! }.Concat(reduced.Parameters.Select(p => p.Type)).ToArray();
+                        return used.Zip(unreduced.Parameters, (u, d) => (u, d.Type)).ToArray();
+                    case IMethodSymbol method:
+                        return method.Parameters.Zip(method.OriginalDefinition.Parameters, (u, d) => (u.Type, d.Type)).ToArray();
+                    case IPropertySymbol { IsIndexer: true } indexer:
+                        return indexer.Parameters.Zip(indexer.OriginalDefinition.Parameters, (u, d) => (u.Type, d.Type)).ToArray();
+                    default:
+                        return null;
+                }
+            }
+
+            private static bool Exactly((ITypeSymbol Used, ITypeSymbol Declared)[] signature, ImmutableArray<ITypeSymbol>[] types) =>
+                signature.Length == types.Length && signature.Select((p, i) => Matches(p, types[i])).All(m => m);
+
+            private static bool Contains((ITypeSymbol Used, ITypeSymbol Declared)[] signature, ImmutableArray<ITypeSymbol>[] types)
+            {
+                var unused = signature.ToList();
+                foreach (var type in types)
+                {
+                    var index = unused.FindIndex(p => Matches(p, type));
+                    if (index < 0)
+                    {
+                        return false;
+                    }
+
+                    unused.RemoveAt(index);
+                }
+
+                return true;
+            }
+
+            private static bool Matches((ITypeSymbol Used, ITypeSymbol Declared) parameter, ImmutableArray<ITypeSymbol> types) =>
+                types.Any(t => Is(parameter.Used, t) || Is(parameter.Declared, t));
+
+            /// <summary>The type itself; for a generic type definition, any construction of it too.</summary>
+            private static bool Is(ITypeSymbol type, ITypeSymbol target) =>
+                SymbolEqualityComparer.Default.Equals(type, target)
+                || target is INamedTypeSymbol { IsGenericType: true } definition
+                    && SymbolEqualityComparer.Default.Equals(definition, definition.OriginalDefinition)
+                    && SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, definition);
         }
 
         private sealed class AttributePredicate : SymbolPredicate

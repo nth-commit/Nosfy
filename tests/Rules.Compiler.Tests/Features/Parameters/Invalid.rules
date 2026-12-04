@@ -1,0 +1,7 @@
+rule PAR001 "contains needs a type"
+    forbid System.Console.WriteLine
+        parameters contains ()
+
+rule PAR002 "A closed generic type"
+    forbid System.String.Join
+        parameters (string, System.Collections.Generic.IEnumerable<string>)

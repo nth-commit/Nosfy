@@ -1,7 +1,3 @@
-rule UNS001 "Parameters"
-    forbid System.Console.WriteLine
-        parameters (string)
-
 rule UNS002 "Modifiers as written"
     forbid modifier sealed
 

@@ -1,0 +1,15 @@
+// An occurrence is a reference or an attribute, so a rule's cases all flag one
+// kind: the first case that matches an occurrence is then the one that reports.
+rule CAS001 "Attributes and references"
+    case
+        forbid attribute System.Obsolete
+    case
+        forbid System.Console
+
+// A case's message is checked like the rule's.
+rule CAS002 "A case's message"
+    case
+        message "{nope} is used"
+        forbid System.Console
+    case
+        forbid System.IO.File

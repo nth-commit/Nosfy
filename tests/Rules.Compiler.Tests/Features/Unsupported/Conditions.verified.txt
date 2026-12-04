@@ -1,21 +1,17 @@
-error RULES002 (3,9): 'parameters' is not supported by this version of the rules compiler
-   3 |         parameters (string)
-     |         ^^^^^^^^^^^^^^^^^^^
-
-error RULES002 (6,12): 'modifier' is not supported by this version of the rules compiler
-   6 |     forbid modifier sealed
+error RULES002 (2,12): 'modifier' is not supported by this version of the rules compiler
+   2 |     forbid modifier sealed
      |            ^^^^^^^^^^^^^^^
 
-error RULES002 (9,12): 'prefix' is not supported by this version of the rules compiler
-   9 |     forbid prefix "Get"
+error RULES002 (5,12): 'prefix' is not supported by this version of the rules compiler
+   5 |     forbid prefix "Get"
      |            ^^^^^^^^^^^^
 
-error RULES002 (14,13): 'assembly' is not supported by this version of the rules compiler
-  14 |             assembly Contoso.*
+error RULES002 (10,13): 'assembly' is not supported by this version of the rules compiler
+  10 |             assembly Contoso.*
      |             ^^^^^^^^^^^^^^^^^^
 
-error RULES002 (15,13): 'file' is not supported by this version of the rules compiler
-  15 |             file "*.g.cs"
+error RULES002 (11,13): 'file' is not supported by this version of the rules compiler
+  11 |             file "*.g.cs"
      |             ^^^^^^^^^^^^^
 
 No analyzer generated.

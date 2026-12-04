@@ -257,8 +257,21 @@ Primary         ::= '(' Line ')'
                                                 types have no type to test */
                   | 'parameters' 'contains'? ParameterList
                                              /* parameter types: exactly and in order,
-                                                or with `contains`, each one present.
-                                                Selects overloads */
+                                                or with `contains`, each one present
+                                                (a type listed twice must appear
+                                                twice). Selects overloads. Holds only
+                                                for methods and indexers. A parameter
+                                                matches its type as used or as
+                                                declared, so `IEnumerable<>` matches
+                                                both Join(string, IEnumerable<string>)
+                                                and Join<T>(string, IEnumerable<T>).
+                                                A generic type definition matches each
+                                                of its constructions; a closed generic
+                                                type is not supported. An extension
+                                                method's receiver is its first
+                                                parameter, whether it is called as an
+                                                extension or as a static method.
+                                                `parameters contains ()` is an error */
                   | 'nested'                 /* a type declared inside another type */
                   | 'assembly' AssemblyName  /* declared in an assembly whose name
                                                 matches */
@@ -694,14 +707,18 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *   - The descriptor settings (ID, title, severity, category, because, help)
  *     belong to the rule; a case may only replace `message`, as a whole. There
  *     is no placeholder for the case.
- *   - When any case replaces the message, the descriptor's message format is
- *     "{0}" and each diagnostic carries its case's message with the
- *     placeholders filled in. Tools that read the descriptor show "{0}".
- *     Otherwise the rule's message is the format, as for a rule without cases.
+ *   - Each case has a descriptor of its own, with the rule's ID and settings
+ *     and the case's message (or the rule's, when the case has none). A case's
+ *     descriptor carries the custom tag "RulesCase:n", where n is the case's
+ *     number, counting from 1. The generated fields are ID_1, ID_2, ...
+ *   - A rule's cases all flag references or all flag attributes. A case of
+ *     the other kind is a rules-compiler error (RULES003).
  *   - An occurrence that several cases match is reported once, by the first
  *     matching case.
- *   - Each diagnostic records its case's index in its properties; the code fix
- *     offers only that case's fixes.
+ *   - A case's examples are checked against that case's diagnostics only, so a
+ *     case's nonexample may hold an occurrence another case reports.
+ *   - The code fix reads the case from the diagnostic's descriptor and offers
+ *     only that case's fixes.
  *   - TODO markers use the rule ID; a case has no ID of its own.
  * - Names:
  *   - Words: a name splits into words at underscores, at digits, and at case

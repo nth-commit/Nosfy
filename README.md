@@ -253,6 +253,8 @@ uses:
   query clauses
 - `custom`, calling a static method in the rules project, on a symbol or on
   a reference
+- `case`, for several checks under one ID, and `parameters (…)` and
+  `parameters contains (…)` for picking overloads
 - `example` and `nonexample`
 
 The goal is to compile [samples/Architecture.rules](samples/Architecture.rules)
@@ -304,10 +306,18 @@ lands a slice of the language and turns on rules in the samples.
    - Custom methods compile into the analyzer, so examples run against them
      like any other condition.
 
-5. **`case` and `parameters`** → detection for ARCH005
+5. **`case` and `parameters`** → detection for ARCH005 (done)
    - Several checks under one ID. The first matching case reports, with that
-     case's message.
-   - Add `parameters (…)` and `parameters contains (…)` for picking overloads.
+     case's message. Each case has a descriptor of its own with the rule's ID.
+     A tag on the descriptor names the case.
+   - A rule's cases all flag references or all flag attributes.
+   - A case's examples are checked against that case's diagnostics only.
+   - `parameters (…)` matches overloads by their parameter types, exactly and
+     in order. `parameters contains (…)` needs each type among the
+     parameters. Both hold for methods and indexers. A parameter matches its
+     type as used or as declared. A generic type definition such as
+     `IEnumerable<>` matches each construction. An extension method's
+     receiver counts as its first parameter.
 
 6. **Fixes** → ARCH002, ARCH003 and ARCH005 fixes, and the fixes in
    `Style.rules`

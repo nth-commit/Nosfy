@@ -9,6 +9,7 @@ using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 using Rules.Compiler;
 using Rules.Compiler.Binding;
+using Rules.Compiler.Generation;
 using Rules.Compiler.Language;
 using Rules.Engine;
 
@@ -126,7 +127,7 @@ namespace Rules.ExampleRunner
                 }
 
                 var resolvedRules = new HashSet<string>(ruleSet.Rules
-                    .Where(r => CheckNames(setup, ruleSet.Examples, Condition(r.Effect), resolvedSelectors))
+                    .Where(r => CheckNames(setup, ruleSet.Examples, new BoundAndPredicate(r.Cases.Select(c => Condition(c.Effect)).ToImmutableArray()), resolvedSelectors))
                     .Select(r => r.Id));
 
                 var selectors = SelectorSource(ruleSet);
@@ -193,7 +194,7 @@ namespace Rules.ExampleRunner
                 foreach (var name in Names(condition).GroupBy(n => n.Span).Select(g => g.First()))
                 {
                     var written = _source.ToString(name.Span);
-                    var candidates = name.Attribute
+                    var candidates = name.Kind == NameKind.Attribute
                         ? SymbolResolver.ResolveAttribute(setup.Compilation, name.Reference, name.Imports).Select(t => t.ToDisplayString()).ToList()
                         : Candidates(setup.Compilation, name);
                     if (candidates.Count == 1)
@@ -205,14 +206,19 @@ namespace Rules.ExampleRunner
                     if (candidates.Count > 1)
                     {
                         // As in C#, [X] is ambiguous when both X and XAttribute are attributes; only the suffix tells them apart.
-                        var advice = name.Attribute && candidates.Any(c => c.EndsWith("Attribute"))
+                        var advice = name.Kind == NameKind.Attribute && candidates.Any(c => c.EndsWith("Attribute"))
                             ? "write the full name, with the 'Attribute' suffix for the type that has it"
                             : "write the full name";
                         Fail(name.Span, NameId, $"'{written}' is ambiguous between {string.Join(" and ", candidates)}; {advice}");
                     }
                     else
                     {
-                        var what = name.Attribute ? "an attribute type" : "a namespace, type or member";
+                        var what = name.Kind switch
+                        {
+                            NameKind.Attribute => "an attribute type",
+                            NameKind.Type => "a type",
+                            _ => "a namespace, type or member",
+                        };
                         var imports = name.Imports.IsEmpty ? "" : $", directly or through 'using {string.Join("', 'using ", name.Imports)}'";
                         Fail(name.Span, NameId, $"'{written}' doesn't name {what} in {Where(examples)}{imports}");
                     }
@@ -221,17 +227,22 @@ namespace Rules.ExampleRunner
                 return ok;
             }
 
-            /// <summary>What a name resolves to as written, or else through each import; one entry for each distinct symbol.</summary>
+            /// <summary>
+            /// What a name resolves to as written, or else through each import; one entry for each
+            /// distinct symbol. A name that must be a type counts only types.
+            /// </summary>
             private static List<string> Candidates(Compilation compilation, Name name)
             {
-                var direct = SymbolResolver.Resolve(compilation, name.Reference);
-                if (!direct.IsEmpty)
+                IEnumerable<ISymbol> Kept(IEnumerable<ISymbol> symbols) => name.Kind == NameKind.Type ? symbols.OfType<ITypeSymbol>() : symbols;
+
+                var direct = Kept(SymbolResolver.Resolve(compilation, name.Reference)).ToList();
+                if (direct.Count > 0)
                 {
                     return new List<string> { direct[0].ToDisplayString() };
                 }
 
                 return name.Imports
-                    .SelectMany(import => SymbolResolver.ResolveImported(compilation, import, name.Reference).Take(1))
+                    .SelectMany(import => Kept(SymbolResolver.ResolveImported(compilation, import, name.Reference)).Take(1))
                     .Select(s => s.ToDisplayString())
                     .Distinct()
                     .ToList();
@@ -248,22 +259,24 @@ namespace Rules.ExampleRunner
                     return;
                 }
 
-                // A rule's examples, or each case's, with the case named in failures.
+                // A rule's examples, or each case's, with the case named in failures. A case's
+                // examples check what that case reports: an earlier case may report the same code.
                 var groups = rule.Content switch
                 {
-                    RuleBodySyntax body => new[] { (Case: "", Examples: body.Examples) },
+                    RuleBodySyntax body => new[] { (Case: (int?)null, Examples: body.Examples) },
                     RuleCasesSyntax cases => cases.Cases
-                        .Select((c, i) => (Case: $"case {i + 1} ", Examples: c.Body.Examples))
+                        .Select((c, i) => (Case: (int?)(i + 1), Examples: c.Body.Examples))
                         .ToArray(),
                 };
 
-                foreach (var (caseName, example) in groups.SelectMany(g => g.Examples.Select(e => (g.Case, e))))
+                foreach (var (caseNumber, example) in groups.SelectMany(g => g.Examples.Select(e => (g.Case, e))))
                 {
-                    var name = $"{rule.Id.Value} {caseName}{Describe(example)}";
+                    var checkedId = caseNumber is { } n ? $"{rule.Id.Value} case {n}" : rule.Id.Value;
+                    var name = $"{checkedId} {Describe(example)}";
                     bool? passed = example switch
                     {
-                        ViolationExampleSyntax violation => await CheckAsync(setup, rule.Id.Value, name, analyzers, violation.Code, violation.Path?.Value, expectViolation: true, example.Span),
-                        NonexampleSyntax nonexample => await CheckAsync(setup, rule.Id.Value, name, analyzers, nonexample.Code, nonexample.Path?.Value, expectViolation: false, example.Span),
+                        ViolationExampleSyntax violation => await CheckAsync(setup, rule.Id.Value, caseNumber, name, analyzers, violation.Code, violation.Path?.Value, expectViolation: true, example.Span),
+                        NonexampleSyntax nonexample => await CheckAsync(setup, rule.Id.Value, caseNumber, name, analyzers, nonexample.Code, nonexample.Path?.Value, expectViolation: false, example.Span),
                         FixExampleSyntax => null, // Fix examples need fixes, which the compiler doesn't generate yet.
                     };
 
@@ -444,9 +457,11 @@ namespace Rules.ExampleRunner
             }
 
             /// <returns>Whether the example passed.</returns>
+            /// <param name="caseNumber">For a case's example, the case, whose diagnostics alone are checked.</param>
             private async Task<bool> CheckAsync(
                 ExampleSetup setup,
                 string id,
+                int? caseNumber,
                 string name,
                 ImmutableArray<DiagnosticAnalyzer> analyzers,
                 Token block,
@@ -478,7 +493,14 @@ namespace Rules.ExampleRunner
                         diagnostic.GetMessage()));
                 }
 
-                var failure = Judge(id, marked, reported, expectViolation);
+                var checkedReports = caseNumber is { } number
+                    ? reported.Where(d => d.Descriptor.CustomTags.Contains(CaseTags.For(number))).ToList()
+                    : reported;
+                var failure = Judge(caseNumber is { } n ? $"{id} case {n}" : id, marked, checkedReports, expectViolation);
+                if (failure != null && expectViolation && caseNumber is { } current)
+                {
+                    failure += Shadowed(current, marked, checkedReports, reported);
+                }
                 if (failure != null)
                 {
                     Fail(exampleSpan, FailureId, $"{name}: {failure}");
@@ -508,7 +530,34 @@ namespace Rules.ExampleRunner
                     return null;
                 }
 
-                return $"expected {id} at {Spans(marked.Code, marked.Spans)}, but it was reported at {(actual.Count == 0 ? "no span" : Spans(marked.Code, actual))}";
+                var expected = $"expected {id} at {Spans(marked.Code, marked.Spans)}";
+                return actual.Count == 0
+                    ? $"{expected}, but it wasn't reported"
+                    : $"{expected}, but it was reported at {Spans(marked.Code, actual)}";
+            }
+
+            /// <summary>
+            /// For a case's example that missed marked spans, the earlier cases that reported at those
+            /// spans. The first case that matches an occurrence reports it, so the later case never does.
+            /// </summary>
+            private static string Shadowed(int caseNumber, MarkedCode marked, List<Diagnostic> checkedReports, List<Diagnostic> reported)
+            {
+                var missed = marked.Spans.Except(checkedReports.Select(d => d.Location.SourceSpan)).ToImmutableHashSet();
+                var earlier = reported
+                    .Select(d => (Case: CaseTags.Of(d.Descriptor.CustomTags), Span: d.Location.SourceSpan))
+                    .Where(r => r.Case < caseNumber && missed.Contains(r.Span))
+                    .GroupBy(r => r.Case!.Value)
+                    .OrderBy(g => g.Key)
+                    .ToList();
+                if (earlier.Count == 0)
+                {
+                    return "";
+                }
+
+                var parts = earlier.Select(g => $"Case {g.Key} reported {Spans(marked.Code, g.Select(r => r.Span).Distinct().OrderBy(s => s.Start))} first");
+                var cases = string.Join(" and ", earlier.Select(g => $"case {g.Key}"));
+                var above = earlier.Count == 1 ? $"case {earlier[0].Key}" : "them";
+                return $". {string.Join(". ", parts)}. An occurrence goes to the first case that matches it. Move case {caseNumber} above {above}, or narrow {cases}.";
             }
 
             private void Fail(TextSpan span, string id, string message) =>
@@ -546,14 +595,27 @@ namespace Rules.ExampleRunner
             BoundForbidAttribute forbid => new BoundAndPredicate(ImmutableArray.Create<BoundPredicate>(new BoundAttributePredicate(forbid.Attribute), forbid.Declaration)),
         };
 
-        /// <summary>A name a condition mentions: a namespace, type or member, or an attribute type.</summary>
-        private sealed record Name(string Reference, ImmutableArray<string> Imports, TextSpan Span, bool Attribute);
+        private enum NameKind
+        {
+            /// <summary>A namespace, type or member.</summary>
+            Symbol,
+
+            /// <summary>An attribute type, which may leave out the "Attribute" suffix.</summary>
+            Attribute,
+
+            /// <summary>A type, as in a parameter list.</summary>
+            Type,
+        }
+
+        /// <summary>A name a condition mentions.</summary>
+        private sealed record Name(string Reference, ImmutableArray<string> Imports, TextSpan Span, NameKind Kind);
 
         /// <summary>The names in a condition, not counting those inside the selectors it uses. Globs match names as patterns, so they resolve nothing.</summary>
         private static IEnumerable<Name> Names(BoundPredicate predicate) => predicate switch
         {
-            BoundSymbolPredicate symbol => new[] { new Name(symbol.Reference, symbol.Imports, symbol.Span, Attribute: false) },
-            BoundAttributePredicate attribute => new[] { new Name(attribute.Attribute.Reference, attribute.Attribute.Imports, attribute.Attribute.Span, Attribute: true) },
+            BoundSymbolPredicate symbol => new[] { new Name(symbol.Reference, symbol.Imports, symbol.Span, NameKind.Symbol) },
+            BoundAttributePredicate attribute => new[] { new Name(attribute.Attribute.Reference, attribute.Attribute.Imports, attribute.Attribute.Span, NameKind.Attribute) },
+            BoundParametersPredicate parameters => parameters.Types.Select(t => new Name(t.Reference, t.Imports, t.Span, NameKind.Type)),
             BoundOrPredicate or => or.Operands.SelectMany(Names),
             BoundAndPredicate and => and.Operands.SelectMany(Names),
             BoundNotPredicate not => Names(not.Operand),
@@ -571,7 +633,7 @@ namespace Rules.ExampleRunner
             BoundNotPredicate not => SelectorReferences(not.Operand),
             BoundRelationPredicate relation => SelectorReferences(relation.Operand),
             BoundInPredicate @in => SelectorReferences(@in.Operand),
-            BoundSymbolPredicate or BoundKeywordPredicate or BoundGlobPredicate or BoundAttributePredicate or BoundCustomPredicate => Enumerable.Empty<string>(),
+            BoundSymbolPredicate or BoundKeywordPredicate or BoundGlobPredicate or BoundAttributePredicate or BoundCustomPredicate or BoundParametersPredicate => Enumerable.Empty<string>(),
         };
 
         private static bool IsNamespace(Compilation compilation, string name) => SymbolResolver.Namespace(compilation, name) != null;

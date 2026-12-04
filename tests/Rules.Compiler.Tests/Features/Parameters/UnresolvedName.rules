@@ -1,0 +1,9 @@
+// Each name in a parameter list must be a type in the examples' references or
+// preludes.
+rule PAR001 "A misspelled type"
+    forbid System.Console.WriteLine
+        parameters (Strng)
+
+rule PAR002 "A member is not a type"
+    forbid System.Console.WriteLine
+        parameters (System.Console.Out)

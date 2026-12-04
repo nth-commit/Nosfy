@@ -1,0 +1,17 @@
+error RULES001 (2,10): Expected the end of the line, found string "first"
+   2 |     case "first"
+     |          ^^^^^^^
+
+error RULES001 (8,5): A rule with cases needs two or more; move this case's lines into the rule
+   8 |     case
+     |     ^^^^
+
+error RULES001 (13,5): A rule has one effect or two or more cases, not both
+  13 |     case
+     |     ^^^^
+
+error RULES001 (18,9): A case may set only 'message'; 'severity' belongs to the rule
+  18 |         severity error
+     |         ^^^^^^^^
+
+No analyzer generated.

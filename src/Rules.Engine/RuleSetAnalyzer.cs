@@ -34,7 +34,7 @@ namespace Rules.Engine
         {
             _rules = rules;
             _selectors = selectors;
-            SupportedDiagnostics = rules.Select(r => r.Descriptor).ToImmutableArray();
+            SupportedDiagnostics = rules.SelectMany(r => r.Cases).Select(c => c.Descriptor).ToImmutableArray();
         }
 
         public sealed override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; }
@@ -62,19 +62,35 @@ namespace Rules.Engine
             var attributeRules = new List<AttributeRule>();
             foreach (var rule in _rules)
             {
-                switch (rule.Effect)
+                // A rule's cases are all of one kind; the rules compiler sees to that.
+                var useCases = new List<UseCase>();
+                var attributeCases = new List<AttributeCase>();
+                foreach (var @case in rule.Cases)
                 {
-                    case ForbidUse forbidUse:
-                        useRules.Add(new UseRule(rule, forbidUse.Target.Bind(binding), forbidUse.Target.UsesScope, forbidUse.Target.UsesReference));
-                        break;
-                    case ForbidAttribute forbidAttribute:
-                        var types = SymbolResolver.ResolveAttribute(context.Compilation, forbidAttribute.Attribute, forbidAttribute.Imports);
-                        if (!types.IsEmpty)
-                        {
-                            attributeRules.Add(new AttributeRule(rule, types, forbidAttribute.Declaration.Bind(binding)));
-                        }
+                    switch (@case.Effect)
+                    {
+                        case ForbidUse forbidUse:
+                            useCases.Add(new UseCase(@case.Descriptor, forbidUse.Target.Bind(binding), forbidUse.Target.UsesScope, forbidUse.Target.UsesReference));
+                            break;
+                        case ForbidAttribute forbidAttribute:
+                            var types = SymbolResolver.ResolveAttribute(context.Compilation, forbidAttribute.Attribute, forbidAttribute.Imports);
+                            if (!types.IsEmpty)
+                            {
+                                attributeCases.Add(new AttributeCase(@case.Descriptor, types, forbidAttribute.Declaration.Bind(binding)));
+                            }
 
-                        break;
+                            break;
+                    }
+                }
+
+                if (useCases.Count > 0)
+                {
+                    useRules.Add(new UseRule(rule, useCases.ToArray()));
+                }
+
+                if (attributeCases.Count > 0)
+                {
+                    attributeRules.Add(new AttributeRule(rule, attributeCases.ToArray()));
                 }
             }
 
@@ -135,8 +151,9 @@ namespace Rules.Engine
 
             foreach (var rule in rules)
             {
-                // The declaration's `in` starts at the declaration itself.
-                if (!rule.Types.Any(t => SymbolPredicate.IsOrInherits(type, t)) || !rule.Declaration(declaration, declaration, null))
+                // The first case that matches reports. The declaration's `in` starts at the declaration itself.
+                var match = rule.Cases.FirstOrDefault(c => c.Types.Any(t => SymbolPredicate.IsOrInherits(type, t)) && c.Declaration(declaration, declaration, null));
+                if (match == null)
                 {
                     continue;
                 }
@@ -146,7 +163,7 @@ namespace Rules.Engine
                     ? assembly.Name
                     : declaration.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
                 context.ReportDiagnostic(Diagnostic.Create(
-                    rule.Rule.Descriptor,
+                    match.Descriptor,
                     attribute.GetLocation(),
                     display,
                     type.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat),
@@ -570,28 +587,33 @@ namespace Rules.Engine
             ISymbol? scope = null;
             var scopeFound = false;
             ReferenceContext? reference = null;
-            foreach (var (rule, target, usesScope, usesReference) in rules)
+            foreach (var rule in rules)
             {
-                if (usesScope && !scopeFound)
+                // The first case with a matching candidate reports, with that case's message.
+                foreach (var @case in rule.Cases)
                 {
-                    scope = DeclarationAround(model, at, cancellationToken);
-                    scopeFound = true;
-                }
+                    if (@case.UsesScope && !scopeFound)
+                    {
+                        scope = DeclarationAround(model, at, cancellationToken);
+                        scopeFound = true;
+                    }
 
-                if (usesReference)
-                {
-                    reference ??= new ReferenceContext(at, model, cancellationToken);
-                }
+                    if (@case.UsesReference)
+                    {
+                        reference ??= new ReferenceContext(at, model, cancellationToken);
+                    }
 
-                var match = candidates.FirstOrDefault(c => target(c, scope, reference));
-                if (match == null)
-                {
-                    continue;
-                }
+                    var match = candidates.FirstOrDefault(c => @case.Target(c, scope, reference));
+                    if (match == null)
+                    {
+                        continue;
+                    }
 
-                site ??= DescribeSite(model.GetEnclosingSymbol(at.SpanStart, cancellationToken));
-                var display = match.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
-                report(Diagnostic.Create(rule.Descriptor, location, display, display, site, rule.Title));
+                    site ??= DescribeSite(model.GetEnclosingSymbol(at.SpanStart, cancellationToken));
+                    var display = match.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+                    report(Diagnostic.Create(@case.Descriptor, location, display, display, site, rule.Rule.Title));
+                    break;
+                }
             }
         }
 
@@ -640,49 +662,67 @@ namespace Rules.Engine
             return symbol?.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat) ?? "<unknown>";
         }
 
-        /// <summary>A `forbid attribute` rule bound to a compilation.</summary>
+        /// <summary>A rule's `forbid attribute` cases, bound to a compilation.</summary>
         private sealed class AttributeRule
         {
-            public AttributeRule(RuleDefinition rule, ImmutableArray<INamedTypeSymbol> types, SymbolTest declaration)
+            public AttributeRule(RuleDefinition rule, AttributeCase[] cases)
             {
                 Rule = rule;
+                Cases = cases;
+            }
+
+            public RuleDefinition Rule { get; }
+
+            public AttributeCase[] Cases { get; }
+        }
+
+        private sealed class AttributeCase
+        {
+            public AttributeCase(DiagnosticDescriptor descriptor, ImmutableArray<INamedTypeSymbol> types, SymbolTest declaration)
+            {
+                Descriptor = descriptor;
                 Types = types;
                 Declaration = declaration;
             }
 
-            public RuleDefinition Rule { get; }
+            public DiagnosticDescriptor Descriptor { get; }
 
             public ImmutableArray<INamedTypeSymbol> Types { get; }
 
             public SymbolTest Declaration { get; }
         }
 
-        /// <summary>A `forbid` rule bound to a compilation. A plain class, since netstandard2.0 lacks what records need.</summary>
+        /// <summary>A rule's `forbid` cases, bound to a compilation. Plain classes, since netstandard2.0 lacks what records need.</summary>
         private sealed class UseRule
         {
-            public UseRule(RuleDefinition rule, SymbolTest target, bool usesScope, bool usesReference)
+            public UseRule(RuleDefinition rule, UseCase[] cases)
             {
-                UsesReference = usesReference;
                 Rule = rule;
-                Target = target;
-                UsesScope = usesScope;
+                Cases = cases;
             }
 
             public RuleDefinition Rule { get; }
+
+            public UseCase[] Cases { get; }
+        }
+
+        private sealed class UseCase
+        {
+            public UseCase(DiagnosticDescriptor descriptor, SymbolTest target, bool usesScope, bool usesReference)
+            {
+                Descriptor = descriptor;
+                Target = target;
+                UsesScope = usesScope;
+                UsesReference = usesReference;
+            }
+
+            public DiagnosticDescriptor Descriptor { get; }
 
             public SymbolTest Target { get; }
 
             public bool UsesScope { get; }
 
             public bool UsesReference { get; }
-
-            public void Deconstruct(out RuleDefinition rule, out SymbolTest target, out bool usesScope, out bool usesReference)
-            {
-                usesReference = UsesReference;
-                rule = Rule;
-                target = Target;
-                usesScope = UsesScope;
-            }
         }
     }
 }

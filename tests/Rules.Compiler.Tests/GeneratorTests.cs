@@ -174,7 +174,7 @@ namespace Rules.Compiler.Tests
             var result = RulesGenerator.Compile("Test.rules", text);
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
-            var effect = Assert.IsType<Binding.BoundForbidUse>(Assert.Single(result.RuleSet!.Rules).Effect.Value);
+            var effect = Assert.IsType<Binding.BoundForbidUse>(Assert.Single(Assert.Single(result.RuleSet!.Rules).Cases).Effect.Value);
             var and = Assert.IsType<Binding.BoundAndPredicate>(effect.Target.Value);
             Assert.IsType<Binding.BoundOrPredicate>(and.Operands[0].Value);
             var not = Assert.IsType<Binding.BoundNotPredicate>(and.Operands[1].Value);
@@ -219,7 +219,6 @@ namespace Rules.Compiler.Tests
         [InlineData("    require modifier sealed\n        at class\n", "RULES002", "'require' is not supported")]
         [InlineData("    restrict System.Console\n", "RULES003", "A 'restrict' needs 'to'")]
         [InlineData("    forbid System.Collections.Generic.List<int>\n", "RULES002", "A closed generic type reference is not supported")]
-        [InlineData("    case\n        forbid System.Console\n    case \"files\"\n        message \"{nope}\"\n        forbid System.IO.File\n", "RULES002", "'case' is not supported")]
         [InlineData("    case\n        forbid System.Console\n    case \"files\"\n        message \"{nope}\"\n        forbid System.IO.File\n", "RULES003", "Unknown placeholder '{nope}'")]
         public void Reports_conditions_it_cannot_bind(string body, string id, string message)
         {

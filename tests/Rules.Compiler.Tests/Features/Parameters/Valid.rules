@@ -1,0 +1,166 @@
+// `parameters (T, …)` picks overloads by their parameter types, exactly and in
+// order. `parameters contains (T, …)` needs each type among the parameters.
+// A C# type keyword stands for its System type.
+using System.Collections.Generic
+
+target "net8.0"
+
+prelude ```
+    namespace Contoso
+    {
+        public class Order { }
+
+        public static class OrderExtensions
+        {
+            public static void Archive(this Order order) { }
+
+            public static void Archive(this Order order, string reason) { }
+        }
+
+        public class Ledger
+        {
+            public int this[int index] => 0;
+
+            public int this[string key] => 0;
+        }
+    }
+    ```
+
+rule PAR001 "Exactly these types, in order"
+    forbid System.Console.WriteLine
+        parameters (string)
+
+    example ```
+        public class C
+        {
+            public void M() => System.Console.[|WriteLine|]("x");
+        }
+        ```
+
+    nonexample "other overloads" ```
+        public class C
+        {
+            public void M()
+            {
+                System.Console.WriteLine(42);
+                System.Console.WriteLine("{0}", 42);
+            }
+        }
+        ```
+
+rule PAR002 "No parameters"
+    forbid System.Console.WriteLine
+        parameters ()
+
+    example ```
+        public class C
+        {
+            public void M() => System.Console.[|WriteLine|]();
+        }
+        ```
+
+    nonexample ```
+        public class C
+        {
+            public void M() => System.Console.WriteLine("x");
+        }
+        ```
+
+rule PAR003 "Each type among the parameters"
+    forbid System.String.Join
+        parameters contains (char)
+
+    example ```
+        public class C
+        {
+            public string M(string[] parts) => string.[|Join|](',', parts);
+        }
+        ```
+
+    nonexample ```
+        public class C
+        {
+            public string M(string[] parts) => string.Join(", ", parts);
+        }
+        ```
+
+rule PAR004 "A generic type definition matches each construction"
+    forbid System.String.Join
+        parameters (string, IEnumerable<>)
+
+    example "as declared, IEnumerable<string> and IEnumerable<T>" ```
+        using System.Collections.Generic;
+
+        public class C
+        {
+            public string M(List<string> names, List<int> numbers) =>
+                string.[|Join|](", ", names) + string.[|Join|](", ", numbers);
+        }
+        ```
+
+    nonexample "string[] picks another overload" ```
+        public class C
+        {
+            public string M(string[] names) => string.Join(", ", names);
+        }
+        ```
+
+rule PAR005 "An extension method's receiver is its first parameter"
+    forbid Contoso.OrderExtensions.Archive
+        parameters (Contoso.Order, string)
+
+    example ```
+        using Contoso;
+
+        public class C
+        {
+            public void M(Contoso.Order order)
+            {
+                order.[|Archive|]("old");
+                Contoso.OrderExtensions.[|Archive|](order, "old");
+            }
+        }
+        ```
+
+    nonexample ```
+        using Contoso;
+
+        public class C
+        {
+            public void M(Contoso.Order order) => order.Archive();
+        }
+        ```
+
+rule PAR006 "An indexer has parameters"
+    forbid Contoso.Ledger.*
+        parameters (string)
+
+    example ```
+        public class C
+        {
+            public int M(Contoso.Ledger ledger) => ledger[|["cash"]|];
+        }
+        ```
+
+    nonexample ```
+        public class C
+        {
+            public int M(Contoso.Ledger ledger) => ledger[0];
+        }
+        ```
+
+selector TakesOrder
+    method
+    parameters contains (Contoso.Order)
+
+    example ```
+        namespace Contoso.Shipping
+        {
+            public class Shipper
+            {
+                public void [|Ship|](Contoso.Order order, int priority) { }
+
+                public void Ping() { }
+            }
+        }
+        ```

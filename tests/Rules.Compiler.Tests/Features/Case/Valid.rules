@@ -1,0 +1,123 @@
+// A rule with cases runs several checks under one ID. For each occurrence, the
+// first case that matches reports it, with that case's message, or the rule's
+// when the case has none. A case's examples check what that case reports.
+target "net8.0"
+
+// The namespaces CAS002 names, so the names resolve.
+prelude ```
+    namespace Contoso.Domain { internal class DomainMarker { } }
+    namespace Contoso.Infrastructure { internal class InfrastructureMarker { } }
+    ```
+
+rule CAS001 "Write through ILogger"
+    message "{target} writes to the console; use ILogger"
+
+    case
+        message "{target} writes a string; use ILogger.LogInformation"
+        forbid System.Console.WriteLine
+            parameters (string)
+
+        example ```
+            public class C
+            {
+                public void M() => System.Console.[|WriteLine|]("x");
+            }
+            ```
+
+        nonexample "the second case reports other overloads" ```
+            public class C
+            {
+                public void M() => System.Console.WriteLine(42);
+            }
+            ```
+
+    case
+        forbid System.Console.WriteLine or System.Console.Write
+
+        example "the rule's message" ```
+            public class C
+            {
+                public void M()
+                {
+                    System.Console.[|WriteLine|](42);
+                    System.Console.[|Write|]("x");
+                }
+            }
+            ```
+
+        nonexample "the first case reports WriteLine(string)" ```
+            public class C
+            {
+                public void M() => System.Console.WriteLine("x");
+            }
+            ```
+
+// Each case may restrict or forbid, with conditions of its own.
+rule CAS002 "Files stay in infrastructure"
+    case
+        message "{site} deletes a file; only Contoso.Infrastructure may"
+        restrict System.IO.File.Delete to Contoso.Infrastructure
+
+        example ```
+            namespace Contoso.Domain
+            {
+                public class Order
+                {
+                    public void Forget() => System.IO.File.[|Delete|]("order.json");
+                }
+            }
+            ```
+
+        nonexample ```
+            namespace Contoso.Infrastructure
+            {
+                public class Store
+                {
+                    public void Forget() => System.IO.File.Delete("order.json");
+                }
+            }
+            ```
+
+    case
+        message "{site} uses {target} in the domain"
+        forbid System.IO.File
+            in Contoso.Domain
+
+        example ```
+            namespace Contoso.Domain
+            {
+                public class Order
+                {
+                    public bool Saved() => System.IO.[|File|].Exists("order.json");
+                }
+            }
+            ```
+
+// A rule's cases may all flag attributes.
+rule CAS003 "No Obsolete without a replacement"
+    case
+        message "{symbol} is an obsolete type; delete it instead"
+        forbid attribute System.Obsolete
+            class
+
+        example ```
+            [[|System.Obsolete|]]
+            public class OldOrder { }
+            ```
+
+    case
+        message "{symbol} is obsolete; say what replaces it"
+        forbid attribute System.Obsolete
+
+        example ```
+            public class Order
+            {
+                [[|System.Obsolete|]]
+                public void Save() { }
+            }
+            ```
+
+        nonexample "the first case reports types" ```
+            [System.Obsolete]
+            public class OldOrder { }
+            ```

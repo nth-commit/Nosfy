@@ -34,18 +34,25 @@ namespace Rules.Compiler.Generation
                 source.AppendLine();
             }
 
+            // A descriptor per case: the cases share the rule's ID and settings, and each has its own
+            // message. A tag tells the example runner which case reported.
             foreach (var rule in ruleSet.Rules)
             {
-                source.AppendLine($"        public static readonly {Roslyn}.DiagnosticDescriptor {FieldName(rule)} = new {Roslyn}.DiagnosticDescriptor(");
-                source.AppendLine($"            id: {Literal(rule.Id)},");
-                source.AppendLine($"            title: {Literal(rule.Title)},");
-                source.AppendLine($"            messageFormat: {Literal(rule.MessageFormat)},");
-                source.AppendLine($"            category: {Literal(rule.Category)},");
-                source.AppendLine($"            defaultSeverity: {Roslyn}.DiagnosticSeverity.{rule.Severity},");
-                source.AppendLine("            isEnabledByDefault: true,");
-                source.AppendLine($"            description: {Literal(rule.Description)},");
-                source.AppendLine($"            helpLinkUri: {Literal(rule.HelpLink)});");
-                source.AppendLine();
+                for (var i = 0; i < rule.Cases.Length; i++)
+                {
+                    source.AppendLine($"        public static readonly {Roslyn}.DiagnosticDescriptor {FieldName(rule, i)} = new {Roslyn}.DiagnosticDescriptor(");
+                    source.AppendLine($"            id: {Literal(rule.Id)},");
+                    source.AppendLine($"            title: {Literal(rule.Title)},");
+                    source.AppendLine($"            messageFormat: {Literal(rule.Cases[i].MessageFormat)},");
+                    source.AppendLine($"            category: {Literal(rule.Category)},");
+                    source.AppendLine($"            defaultSeverity: {Roslyn}.DiagnosticSeverity.{rule.Severity},");
+                    source.AppendLine("            isEnabledByDefault: true,");
+                    source.AppendLine($"            description: {Literal(rule.Description)},");
+                    source.AppendLine(rule.HasCases
+                        ? $"            helpLinkUri: {Literal(rule.HelpLink)},\n            customTags: new string[] {{ {Literal(CaseTags.For(i + 1))} }});"
+                        : $"            helpLinkUri: {Literal(rule.HelpLink)});");
+                    source.AppendLine();
+                }
             }
 
             source.AppendLine($"        public {Identifier(ruleSet.ClassName)}()");
@@ -54,7 +61,10 @@ namespace Rules.Compiler.Generation
             {
                 var rule = ruleSet.Rules[i];
                 var separator = i < ruleSet.Rules.Length - 1 ? "," : "";
-                source.AppendLine($"                new {Engine}.RuleDefinition({FieldName(rule)}, {Literal(rule.Title)}, {Effect(rule.Effect)}){separator}");
+                var definition = rule.HasCases
+                    ? $"new {Engine}.RuleDefinition({Literal(rule.Title)}, {string.Join(", ", rule.Cases.Select((c, j) => $"new {Engine}.RuleCase({FieldName(rule, j)}, {Effect(c.Effect)})"))})"
+                    : $"new {Engine}.RuleDefinition({FieldName(rule, 0)}, {Literal(rule.Title)}, {Effect(rule.Cases[0].Effect)})";
+                source.AppendLine($"                {definition}{separator}");
             }
 
             source.Append("            ), ");
@@ -87,6 +97,7 @@ namespace Rules.Compiler.Generation
             BoundGlobPredicate glob => $"{Engine}.SymbolPredicate.Glob({string.Join(", ", glob.Parts.Select(Literal))})",
             BoundAttributePredicate attribute => $"{Engine}.SymbolPredicate.Attribute({Names(attribute.Attribute.Reference, attribute.Attribute.Imports)})",
             BoundCustomPredicate custom => $"{Engine}.SymbolPredicate.{CustomFactory(custom.Form)}({Identifier(custom.Method)})",
+            BoundParametersPredicate parameters => $"{Engine}.SymbolPredicate.Parameters({(parameters.Contains ? "true" : "false")}{string.Concat(parameters.Types.Select(t => $", new {Engine}.TypeName({Names(t.Reference, t.Imports)})"))})",
         };
 
         /// <summary>The factory for a `custom` method's form. The method is on this partial class, so its name is enough.</summary>
@@ -108,8 +119,12 @@ namespace Rules.Compiler.Generation
         /// </summary>
         private static string SelectorField(string name) => "Selector_" + name;
 
-        /// <summary>The grammar limits rule IDs to capital letters and digits, so each is an identifier.</summary>
-        private static string FieldName(BoundRule rule) => Identifier(rule.Id);
+        /// <summary>
+        /// A case's descriptor field: the rule's ID, and for a rule with cases, the case's number,
+        /// as in ARCH005_2. The grammar limits rule IDs to capital letters and digits, so each is an
+        /// identifier.
+        /// </summary>
+        private static string FieldName(BoundRule rule, int index) => Identifier(rule.HasCases ? $"{rule.Id}_{index + 1}" : rule.Id);
 
         private static string Identifier(string name) =>
             SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None || SyntaxFacts.GetContextualKeywordKind(name) != SyntaxKind.None

@@ -35,16 +35,29 @@ namespace Rules.Compiler.Binding
     public sealed record BoundUsing(string? Alias, string Name, TextSpan NameSpan);
 
     /// <param name="Severity">A Microsoft.CodeAnalysis.DiagnosticSeverity member name.</param>
-    /// <param name="MessageFormat">A string.Format pattern: {0} symbol, {1} target, {2} site, {3} rule.</param>
+    /// <param name="Cases">
+    /// The rule's checks, in the order they are tried: one for a rule without `case` blocks, or
+    /// one per `case`.
+    /// </param>
     public sealed record BoundRule(
         string Id,
         string Title,
         string Severity,
-        string MessageFormat,
         string Category,
         string? Description,
         string? HelpLink,
-        BoundEffect Effect);
+        ImmutableArray<BoundCase> Cases)
+    {
+        /// <summary>Whether the rule is written with `case` blocks, which always number two or more.</summary>
+        public bool HasCases => Cases.Length > 1;
+    }
+
+    /// <summary>One check of a rule. For each occurrence, the first case that matches reports it.</summary>
+    /// <param name="MessageFormat">
+    /// A string.Format pattern: {0} symbol, {1} target, {2} site, {3} rule. The case's `message`,
+    /// or else the rule's.
+    /// </param>
+    public sealed record BoundCase(string MessageFormat, BoundEffect Effect);
 
     public union BoundEffect(BoundForbidUse, BoundForbidAttribute);
 
@@ -81,7 +94,8 @@ namespace Rules.Compiler.Binding
         BoundInPredicate,
         BoundGlobPredicate,
         BoundAttributePredicate,
-        BoundCustomPredicate);
+        BoundCustomPredicate,
+        BoundParametersPredicate);
 
     /// <summary>A name: a namespace, a type and the types deriving from it, or a member and its overrides.</summary>
     /// <param name="Reference">
@@ -130,6 +144,18 @@ namespace Rules.Compiler.Binding
 
     /// <summary>`attribute T`: the declaration has an attribute of type T, or of a type deriving from it.</summary>
     public sealed record BoundAttributePredicate(BoundAttributeType Attribute);
+
+    /// <summary>
+    /// `parameters (T, …)`: a method or indexer with exactly these parameter types, in order;
+    /// with <paramref name="Contains"/>, `parameters contains (T, …)`, each of them among its
+    /// parameter types.
+    /// </summary>
+    public sealed record BoundParametersPredicate(bool Contains, ImmutableArray<BoundTypeName> Types);
+
+    /// <summary>A type's name, as in a parameter list.</summary>
+    /// <param name="Reference">As for <see cref="BoundSymbolPredicate.Reference"/>.</param>
+    /// <param name="Imports">As for <see cref="BoundSymbolPredicate.Imports"/>.</param>
+    public sealed record BoundTypeName(string Reference, ImmutableArray<string> Imports, TextSpan Span);
 
     /// <summary>`custom Name`: a static method on the generated analyzer's partial class.</summary>
     /// <param name="Form">How the method is called, by its signature.</param>

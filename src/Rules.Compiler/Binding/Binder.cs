@@ -373,17 +373,18 @@ namespace Rules.Compiler.Binding
             }
 
             var severity = settings.TryGetValue("severity", out var s) ? s.Value.Value : "warning";
-            var effect = rule.Content switch
-            {
-                RuleBodySyntax body => BindBody(body),
-                RuleCasesSyntax cases => BindCases(cases),
-            };
-
             var message = settings.TryGetValue("message", out var m)
                 ? BindMessage(m.Value)
                 : EscapeFormat(rule.Title.Value);
+            var cases = rule.Content switch
+            {
+                RuleBodySyntax body => BindBody(body) is { } effect && message != null
+                    ? ImmutableArray.Create(new BoundCase(message, effect))
+                    : (ImmutableArray<BoundCase>?)null,
+                RuleCasesSyntax ruleCases => BindCases(ruleCases, message),
+            };
 
-            if (effect is not { } boundEffect || message == null)
+            if (cases is not { } boundCases || message == null)
             {
                 return null;
             }
@@ -398,28 +399,52 @@ namespace Rules.Compiler.Binding
                     "hidden" => "Hidden",
                     _ => "Warning",
                 },
-                message,
                 settings.TryGetValue("category", out var category) ? category.Value.Value : defaultCategory,
                 settings.TryGetValue("because", out var because) ? because.Value.Value : null,
                 settings.TryGetValue("help", out var help) ? help.Value.Value : null,
-                boundEffect);
+                boundCases);
         }
 
-        /// <summary>Reports cases as unsupported, binding each one so everything else wrong inside it is reported too.</summary>
-        private BoundEffect? BindCases(RuleCasesSyntax cases)
+        /// <summary>
+        /// Each case is a check of its own, with its own message or the rule's. An occurrence is
+        /// a reference or an attribute, and a rule's cases all flag one kind, so the first case
+        /// that matches an occurrence is the one that reports it.
+        /// </summary>
+        /// <param name="ruleMessage">The rule's message format; null when it has errors.</param>
+        private ImmutableArray<BoundCase>? BindCases(RuleCasesSyntax cases, string? ruleMessage)
         {
+            var bound = ImmutableArray.CreateBuilder<BoundCase>(cases.Cases.Length);
+            var ok = true;
+            bool? attributes = null;
             foreach (var @case in cases.Cases)
             {
-                NotSupported(@case.Keyword.Span, "'case'");
-                if (@case.Message is { } message)
+                var message = @case.Message is { } caseMessage ? BindMessage(caseMessage.Value) : ruleMessage;
+                var effect = BindBody(@case.Body);
+                if (effect is { } boundEffect)
                 {
-                    BindMessage(message.Value);
+                    var isAttribute = boundEffect is BoundForbidAttribute;
+                    if (attributes is { } first && first != isAttribute)
+                    {
+                        Error(@case.Keyword.Span, first
+                            ? "This case flags references, and the rule's first case flags attributes; a rule's cases all flag attributes or all flag references, so put this check in a rule of its own"
+                            : "This case flags attributes, and the rule's first case flags references; a rule's cases all flag references or all flag attributes, so put this check in a rule of its own");
+                        ok = false;
+                    }
+
+                    attributes ??= isAttribute;
                 }
 
-                BindBody(@case.Body);
+                if (effect is { } e && message != null)
+                {
+                    bound.Add(new BoundCase(message, e));
+                }
+                else
+                {
+                    ok = false;
+                }
             }
 
-            return null;
+            return ok ? bound.MoveToImmutable() : null;
         }
 
         private BoundEffect? BindBody(RuleBodySyntax body)
@@ -581,7 +606,7 @@ namespace Rules.Compiler.Binding
             IsConditionSyntax @is => BindIs(@is),
             KeywordConditionSyntax keyword => new BoundKeywordPredicate(keyword.Keyword),
             RelationConditionSyntax relation => BindRelation(relation),
-            ParametersConditionSyntax parameters => Unsupported<BoundPredicate>(parameters.Span, parameters.Contains ? "'parameters contains'" : "'parameters'"),
+            ParametersConditionSyntax parameters => BindParameters(parameters),
             AssemblyConditionSyntax assembly => Unsupported<BoundPredicate>(assembly.Span, "'assembly'"),
             AttributeConditionSyntax attribute => BindAttributeType(attribute.Attribute) is { } type ? new BoundAttributePredicate(type) : (BoundPredicate?)null,
             ModifierConditionSyntax modifier => Unsupported<BoundPredicate>(modifier.Span, "'modifier'"),
@@ -688,6 +713,38 @@ namespace Rules.Compiler.Binding
             };
 
             return BindCondition(relation.Operand, Context.Symbol) is { } operand ? (BoundPredicate?)new BoundRelationPredicate(kind, operand) : null;
+        }
+
+        /// <summary>`parameters (T, …)`: each name must be a type, so a C# type keyword stands for its System type.</summary>
+        private BoundPredicate? BindParameters(ParametersConditionSyntax parameters)
+        {
+            var types = ImmutableArray.CreateBuilder<BoundTypeName>(parameters.Types.Length);
+            var ok = true;
+            foreach (var type in parameters.Types)
+            {
+                var parts = type.Parts;
+                if (parts.Length == 1 && parts[0].OpenArity == 0 && parts[0].Arguments.IsEmpty &&
+                    CSharpTypeNames.TryGetValue(parts[0].Name.Value, out var metadataName))
+                {
+                    types.Add(new BoundTypeName(metadataName, ImmutableArray<string>.Empty, type.Span));
+                }
+                else if (BindName(type) is { } name)
+                {
+                    types.Add(new BoundTypeName(name.Reference, name.Imports, type.Span));
+                }
+                else
+                {
+                    ok = false;
+                }
+            }
+
+            if (parameters.Contains && types.Count == 0 && ok)
+            {
+                Error(parameters.Span, "'parameters contains ()' holds for every method; list the types to look for, as in 'parameters contains (string)'");
+                return null;
+            }
+
+            return ok ? new BoundParametersPredicate(parameters.Contains, types.MoveToImmutable()) : null;
         }
 
         private BoundPredicate? BindSelectorReference(SelectorReferenceSyntax reference)

@@ -1,0 +1,45 @@
+reported CAS001 (warning) (23,53): System.Console.WriteLine(string?) writes a string; use ILogger.LogInformation
+  23 |                 public void M() => System.Console.[|WriteLine|]("x");
+     |                                                     ^^^^^^^^^
+
+reported CAS001 (warning) (30,51): System.Console.WriteLine(int) writes to the console; use ILogger
+  30 |                 public void M() => System.Console.WriteLine(42);
+     |                                                   ^^^^^^^^^
+
+reported CAS001 (warning) (42,38): System.Console.WriteLine(int) writes to the console; use ILogger
+  42 |                     System.Console.[|WriteLine|](42);
+     |                                      ^^^^^^^^^
+
+reported CAS001 (warning) (43,38): System.Console.Write(string?) writes to the console; use ILogger
+  43 |                     System.Console.[|Write|]("x");
+     |                                      ^^^^^
+
+reported CAS001 (warning) (51,51): System.Console.WriteLine(string?) writes a string; use ILogger.LogInformation
+  51 |                 public void M() => System.Console.WriteLine("x");
+     |                                                   ^^^^^^^^^
+
+reported CAS002 (warning) (66,55): Order.Forget() uses System.IO.File in the domain
+  66 |                     public void Forget() => System.IO.File.[|Delete|]("order.json");
+     |                                                       ^^^^
+
+reported CAS002 (warning) (66,62): Order.Forget() deletes a file; only Contoso.Infrastructure may
+  66 |                     public void Forget() => System.IO.File.[|Delete|]("order.json");
+     |                                                              ^^^^^^
+
+reported CAS002 (warning) (91,56): Order.Saved() uses System.IO.File in the domain
+  91 |                     public bool Saved() => System.IO.[|File|].Exists("order.json");
+     |                                                        ^^^^
+
+reported CAS003 (warning) (104,16): OldOrder is an obsolete type; delete it instead
+ 104 |             [[|System.Obsolete|]]
+     |                ^^^^^^^^^^^^^^^
+
+reported CAS003 (warning) (115,20): Order.Save() is obsolete; say what replaces it
+ 115 |                 [[|System.Obsolete|]]
+     |                    ^^^^^^^^^^^^^^^
+
+reported CAS003 (warning) (121,14): OldOrder is an obsolete type; delete it instead
+ 121 |             [System.Obsolete]
+     |              ^^^^^^^^^^^^^^^
+
+Examples: 10 passed, 0 failed.
