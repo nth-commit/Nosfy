@@ -27,7 +27,7 @@ rule MIN002 "Write output through a logger"
 | Path | Contents |
 |---|---|
 | [grammar/rules.ebnf](grammar/rules.ebnf) | Language specification: syntax, layout rules and static semantics |
-| [samples/architecture.rules](samples/architecture.rules), [samples/style.rules](samples/style.rules) | Aspirational rule sets that use the whole language; they drive the roadmap |
+| [samples/Architecture.rules](samples/Architecture.rules), [samples/Style.rules](samples/Style.rules) | Aspirational rule sets that use the whole language; they drive the roadmap |
 | [samples/Minimal](samples/Minimal) | A rule set the compiler supports today, and a console app that consumes it |
 | [src/Rules.Compiler](src/Rules.Compiler) | Source generator: lexer, parser, binder, emitter |
 | [src/Rules.Engine](src/Rules.Engine) | Runtime base class and symbol matching, compiled into each rule set |
@@ -39,7 +39,7 @@ rule MIN002 "Write output through a logger"
 ## Architecture
 
 ```text
- .rules file ──► Lexer ──► Parser ──► Binder ──► Emitter ──► <RuleSet>RuleSetAnalyzer.g.cs
+ .rules file ──► Lexer ──► Parser ──► Binder ──► Emitter ──► <Namespace>.<File>.g.cs
    (AdditionalFiles)   tokens,      syntax     bound      C# source        │
                        INDENT/      tree       model                       │ compiled with
                        DEDENT                                              ▼ Rules.Engine
@@ -54,6 +54,9 @@ rule MIN002 "Write output through a logger"
 
 **Compiler** (`netstandard2.0`, runs inside the C# compiler as an incremental
 generator). `RulesGenerator` picks up every `.rules` file in `AdditionalFiles`.
+The header gives the analyzer's namespace and the file name gives its class, so
+`Minimal.rules` with `namespace Contoso` compiles to `Contoso.Minimal` in
+`Contoso.Minimal.g.cs`.
 
 - `Lexer` turns indentation into `INDENT`/`DEDENT`/`NEWLINE` tokens and reads
   fenced code blocks.
@@ -107,8 +110,8 @@ file. That includes C# errors in preludes and examples, which keep their own
 
 **Custom conditions**: `custom Name` calls a static method in the rules
 project. The generated analyzer class is `partial`, so the method goes in a
-`partial class` of the same name, such as `Contoso.Minimal.MinimalRuleSetAnalyzer`
-in [samples/Minimal/Rules/BlockingCalls.cs](samples/Minimal/Rules/BlockingCalls.cs).
+`partial class` of the same name, such as `Contoso.Minimal` in
+[samples/Minimal/Rules/BlockingCalls.cs](samples/Minimal/Rules/BlockingCalls.cs).
 The generator reads the project's code to check each `custom` and to choose
 how to call it.
 
@@ -204,7 +207,7 @@ through the generator, builds the analyzer, and runs the example runner.
 [Verify](https://github.com/VerifyTests/Verify) compares the outcome with the
 `.verified.txt` file beside the case. A snapshot shows each diagnostic under
 the line it points at, what the analyzer reported in rule examples, which
-symbols each selector matched in its examples, and the example counts. Every feature folder has a `valid.rules` that passes, plus a
+symbols each selector matched in its examples, and the example counts. Every feature folder has a `Valid.rules` that passes, plus a
 case for each way the feature can fail. `unsupported/` records the RULES002
 errors for features that aren't built yet.
 
@@ -224,10 +227,11 @@ MIN002 and MIN003.
 
 ## Roadmap
 
-The compiler supports the subset that `samples/Minimal/Rules/minimal.rules`
+The compiler supports the subset that `samples/Minimal/Rules/Minimal.rules`
 uses:
 
-- `ruleset`, `rule`, `severity`, `message`, `category`, `because`, `help`
+- the `namespace` header, with the file name as the analyzer's class name
+- `rule`, `severity`, `message`, `category`, `because`, `help`
 - `using` imports and aliases, `prelude` (named and unnamed), and
   `examples target`
 - `selector`, with its examples
@@ -248,8 +252,8 @@ uses:
   a reference
 - `example` and `nonexample`
 
-The goal is to compile [samples/architecture.rules](samples/architecture.rules)
-and [samples/style.rules](samples/style.rules) and pass all their examples.
+The goal is to compile [samples/Architecture.rules](samples/Architecture.rules)
+and [samples/Style.rules](samples/Style.rules) and pass all their examples.
 `SampleExampleTests` already checks that every code block in those samples
 compiles. `SampleRuleTests` cuts the supported selectors and rules out of the
 samples and checks that they pass their examples. It leaves out fixes and fix
@@ -303,7 +307,7 @@ lands a slice of the language and turns on rules in the samples.
    - Add `parameters (…)` and `parameters contains (…)` for picking overloads.
 
 6. **Fixes** → ARCH002, ARCH003 and ARCH005 fixes, and the fixes in
-   `style.rules`
+   `Style.rules`
    - Generate a `CodeFixProvider` next to the analyzer.
    - Fixes derived from the effect (`fix "Seal {symbol}"` adds `sealed`).
    - `strip`, `add attribute`, and named fixes when a rule has more than one.

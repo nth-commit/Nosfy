@@ -5,15 +5,15 @@ namespace Rules.Compiler.Tests
     /// <summary>The samples conform to grammar/rules.ebnf as written, and the checker catches files that don't.</summary>
     public class GrammarCheckerTests
     {
-        private const string Header = "ruleset Contoso.Checks\n";
+        private const string Header = "namespace Contoso.Checks\n";
 
         private static readonly GrammarChecker Checker = GrammarChecker.Load(Repository.Read("grammar/rules.ebnf"));
 
         public static TheoryData<string> Samples => new TheoryData<string>
         {
-            "samples/architecture.rules",
-            "samples/style.rules",
-            "samples/Minimal/Rules/minimal.rules",
+            "samples/Architecture.rules",
+            "samples/Style.rules",
+            "samples/Minimal/Rules/Minimal.rules",
         };
 
         [Theory]
@@ -58,7 +58,7 @@ namespace Rules.Compiler.Tests
 
             Assert.Equal(CheckOutcome.SyntaxError, result.Outcome);
             Assert.StartsWith("1:1: syntax error: got kw 'rule'; expected one of: ", result.Message);
-            Assert.Contains("'ruleset'", result.Message);
+            Assert.Contains("'namespace'", result.Message);
         }
 
         [Theory]
@@ -83,7 +83,7 @@ namespace Rules.Compiler.Tests
         [Fact]
         public void Reports_an_indented_first_line()
         {
-            var result = Checker.Check("  ruleset Contoso.Checks\n");
+            var result = Checker.Check("  namespace Contoso.Checks\n");
 
             Assert.Equal("1:3: lexical error: the first line must not be indented", result.Message);
         }

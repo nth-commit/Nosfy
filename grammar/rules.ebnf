@@ -39,9 +39,13 @@
 
 File            ::= Header ( NEWLINE Using )* ( NEWLINE Item )*
 
-Header          ::= 'ruleset' QualifiedName ( 'version' Integer )?
-                    /* QualifiedName becomes the generated analyzer's namespace.
-                       `version` is the DSL language version; it defaults to 1. */
+Header          ::= 'namespace' QualifiedName ( 'version' Integer )?
+                    /* QualifiedName is the generated analyzer's namespace. The
+                       analyzer's class is named after the file, without its
+                       extension: Minimal.rules with `namespace Contoso` gives
+                       Contoso.Minimal, in Contoso.Minimal.g.cs. So the file name
+                       must be a C# identifier that isn't a keyword. `version` is
+                       the DSL language version; it defaults to 1. */
 
 Using           ::= 'using' ( Identifier '=' )? QualifiedName
                     /* Namespace import or alias, resolved like a C# using directive;
@@ -609,10 +613,10 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *   effect, the referenced symbol, and its `in` tests the declarations around
  *   that symbol, not around the reference.
  * - `custom Name` calls a static method Name on the generated analyzer's class,
- *   which is partial so the rules project can add to it. The class is the rule
- *   set's name followed by its last part and "RuleSetAnalyzer": `ruleset
- *   Contoso.Minimal` gives Contoso.Minimal.MinimalRuleSetAnalyzer. The method's
- *   signature says what it tests:
+ *   which is partial so the rules project can add to it. The class is the
+ *   header's namespace and the file's name: Minimal.rules with `namespace
+ *   Contoso` gives Contoso.Minimal (see Header). The method's signature says
+ *   what it tests:
  *     static bool Name(ISymbol symbol)                  the symbol
  *     static Func<ISymbol, bool> Name(Compilation c)    the same, with setup
  *     static bool Name(Reference reference)             the reference

@@ -1,0 +1,5 @@
+error RULES003 (3,11): A rules file's name is its analyzer's class name, so 'not-an-identifier' must be a C# identifier that isn't a keyword; rename the file, as in 'NotAnIdentifier.rules'
+   3 | namespace Contoso.Header
+     |           ^^^^^^^^^^^^^^
+
+No analyzer generated.

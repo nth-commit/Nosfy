@@ -1,0 +1,12 @@
+namespace Contoso.Usings
+
+using Contoso.Billing
+using Contoso.Shipping
+
+prelude ```
+    namespace Contoso.Billing { public class Address { } }
+    namespace Contoso.Shipping { public class Address { } }
+    ```
+
+rule USE001 "Two imports declare Address"
+    forbid is Address

@@ -1,0 +1,5 @@
+error RULES003 (2,34): Unknown language version 2; this compiler understands version 1
+   2 | namespace Contoso.Header version 2
+     |                                  ^
+
+No analyzer generated.

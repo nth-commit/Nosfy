@@ -49,13 +49,13 @@ namespace Rules.Compiler.Tests
             var path = Repository.Path(Path.Combine(Folder, name));
             var text = File.ReadAllText(path);
 
-            // Features/custom/valid.rules builds with Features/custom/valid.cs, as a rules project with its own code.
+            // Features/custom/Valid.rules builds with Features/custom/Valid.cs, as a rules project with its own code.
             var codePath = Path.ChangeExtension(path, ".cs");
             var code = File.Exists(codePath) ? new[] { File.ReadAllText(codePath) } : null;
 
             var actual = await Snapshot(Path.GetFileName(path), text, code);
 
-            // Beside the case: Features/using/valid.rules -> Features/using/valid.verified.txt.
+            // Beside the case: Features/using/Valid.rules -> Features/using/Valid.verified.txt.
             await Verify(actual)
                 .UseDirectory(Path.Combine("Features", Path.GetDirectoryName(name)!))
                 .UseFileName(Path.GetFileNameWithoutExtension(name));
@@ -67,11 +67,11 @@ namespace Rules.Compiler.Tests
             var root = Repository.Path(Folder);
             var missing = Directory.GetDirectories(root)
                 .Where(d => Path.GetFileName(d) != "unsupported")
-                .Where(d => !File.Exists(Path.Combine(d, "valid.rules")))
+                .Where(d => !File.Exists(Path.Combine(d, "Valid.rules")))
                 .Select(Path.GetFileName)
                 .ToList();
 
-            Assert.True(missing.Count == 0, "Feature folders without a valid.rules: " + string.Join(", ", missing));
+            Assert.True(missing.Count == 0, "Feature folders without a Valid.rules: " + string.Join(", ", missing));
         }
 
         /// <summary>Runs the pipeline over one rules file and renders the outcome.</summary>

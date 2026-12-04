@@ -1,0 +1,261 @@
+namespace Contoso.Attributes
+
+using Contoso.Annotations
+
+examples target "net8.0"
+
+// Among an effect's occurrence conditions, `attribute T` makes the occurrence
+// that attribute: every [T], or attribute deriving from T, on a declaration.
+// The effect's other conditions test the declaration it is attached to.
+// Anywhere else, `attribute T` tests whether a declaration has the attribute.
+// The name may leave out the "Attribute" suffix, as in C#.
+
+prelude ```
+    namespace Contoso.Annotations
+    {
+        [System.AttributeUsage(System.AttributeTargets.All, AllowMultiple = true)]
+        public class AuditAttribute : System.Attribute { }
+
+        public sealed class SecurityAuditAttribute : AuditAttribute { }
+
+        [System.AttributeUsage(System.AttributeTargets.All)]
+        public sealed class ReviewedAttribute : System.Attribute { }
+
+        [System.AttributeUsage(System.AttributeTargets.All)]
+        public sealed class Generated : System.Attribute { }
+    }
+
+    namespace Contoso.Services
+    {
+        public abstract class ServiceBase { }
+    }
+    ```
+
+rule ATT001 "Every place an attribute goes"
+    message "[{target}] on {symbol}"
+
+    forbid attribute Audit
+
+    example "a field's attribute belongs to its first variable, an accessor's to its property, a lambda's to the declaration around it" ```
+        using System;
+        using Contoso.Annotations;
+
+        [assembly: [|Audit|]]
+
+        namespace Contoso.Orders
+        {
+            [[|Audit|]]
+            public class Order<[[|Audit|]] T>
+            {
+                [[|Audit|]]
+                private int _lines, _total;
+
+                [[|Audit|]]
+                public event EventHandler Shipped;
+
+                [[|Audit|]]
+                public Order() { }
+
+                [[|Audit|]]
+                public string Name
+                {
+                    [[|Audit|]]
+                    get => "";
+                }
+
+                [[|Audit|]]
+                public int this[int index] => index;
+
+                [[|Audit|]]
+                [return: [|Audit|]]
+                public int Ship([[|Audit|]] int count)
+                {
+                    [[|Audit|]]
+                    int Local() => count;
+
+                    Func<int> lambda = [[|Audit|]] () => count;
+                    return Local() + lambda();
+                }
+            }
+
+            [[|SecurityAudit|]]
+            public struct Money { }
+
+            [[|Audit|]]
+            public interface IPriced { }
+
+            [[|Audit|]]
+            public enum Status
+            {
+                [[|Audit|]]
+                Open,
+            }
+
+            [[|Audit|]]
+            public delegate void Changed();
+        }
+        ```
+
+rule ATT002 "With the suffix written"
+    forbid attribute AuditAttribute
+
+    example "the occurrence is the whole attribute, arguments included" ```
+        using Contoso.Annotations;
+
+        [[|Audit|]]
+        public class Order { }
+
+        [[|AuditAttribute()|]]
+        public class Invoice { }
+        ```
+
+    nonexample ```
+        using Contoso.Annotations;
+
+        [Reviewed]
+        public class Order { }
+        ```
+
+rule ATT003 "An attribute class without the suffix"
+    forbid attribute Generated
+
+    example ```
+        using Contoso.Annotations;
+
+        [[|Contoso.Annotations.Generated|]]
+        public class Order { }
+
+        [[|Generated|]]
+        public class Invoice { }
+        ```
+
+rule ATT004 "Audited methods need a review"
+    message "{symbol} is audited but not reviewed"
+
+    forbid attribute Audit method not attribute Reviewed
+
+    example ```
+        using Contoso.Annotations;
+
+        [Audit]
+        public class Order
+        {
+            [[|Audit|]]
+            public void Ship() { }
+
+            [Audit, Reviewed]
+            public void Pay() { }
+
+            [Audit]
+            public int Total { get; set; }
+        }
+        ```
+
+rule ATT005 "Audits inside classes"
+    forbid attribute Audit
+        in class
+
+    example "the declaration itself, and every one around it" ```
+        using Contoso.Annotations;
+
+        [[|Audit|]]
+        public class Order
+        {
+            [[|Audit|]]
+            public void Ship([[|Audit|]] int count) { }
+        }
+
+        [Audit]
+        public struct Money
+        {
+            [Audit]
+            public void Add() { }
+        }
+        ```
+
+selector Service
+    derives is Contoso.Services.ServiceBase
+
+rule ATT006 "Audits belong on services"
+    restrict attribute Audit
+        to Service
+
+    example "an attribute gets no allowance from the declaration that carries it" ```
+        using Contoso.Annotations;
+
+        [[|Audit|]]
+        public class Report
+        {
+            [[|Audit|]]
+            public void Print() { }
+        }
+        ```
+
+    nonexample ```
+        using Contoso.Annotations;
+        using Contoso.Services;
+
+        [Audit]
+        public class OrderService : ServiceBase
+        {
+            [Audit]
+            public void Ship() { }
+        }
+        ```
+
+selector Audited
+    attribute Audit
+
+    example "declarations that carry the attribute, or one deriving from it" ```
+        using Contoso.Annotations;
+
+        [Audit]
+        public class [|Order|]
+        {
+            [SecurityAudit]
+            public void [|Ship|]([Audit] int [|count|]) { }
+
+            public void Pay() { }
+        }
+        ```
+
+rule ATT007 "References to audited code go through a selector"
+    message "{site} uses {target}"
+
+    forbid Audited
+
+    example ```
+        using Contoso.Annotations;
+
+        [Audit]
+        public class Ledger
+        {
+            [Audit]
+            public static void Post() { }
+        }
+
+        public class Billing
+        {
+            public void Run()
+            {
+                var ledger = new [|Ledger|]();
+                [|Ledger|].[|Post|]();
+            }
+        }
+        ```
+
+rule ATT008 "Console inside audited code"
+    forbid System.Console
+        in attribute Audit
+
+    example ```
+        using Contoso.Annotations;
+
+        public class Order
+        {
+            [Audit]
+            public void Ship() => System.[|Console|].WriteLine("ship");
+
+            public void Pay() => System.Console.WriteLine("pay");
+        }
+        ```

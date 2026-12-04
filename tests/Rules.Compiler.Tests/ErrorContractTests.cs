@@ -9,7 +9,7 @@ namespace Rules.Compiler.Tests
     /// </summary>
     public class ErrorContractTests
     {
-        private const string Header = "ruleset Contoso.Broken\n";
+        private const string Header = "namespace Contoso.Broken\n";
 
         [Fact]
         public void A_broken_line_becomes_an_error_node_and_the_next_rule_still_parses()
@@ -124,7 +124,7 @@ namespace Rules.Compiler.Tests
 
             var result = Parser.Parse(text);
 
-            Assert.Equal(new[] { "RULES001 1:1 'rule' Expected 'ruleset' and the rule set's name on the first line, found 'rule'" }, Describe(text, result));
+            Assert.Equal(new[] { "RULES001 1:1 'rule' Expected 'namespace' and the rule set's namespace on the first line, found 'rule'" }, Describe(text, result));
             Assert.Equal("BAD1", Assert.Single(result.RuleSet.Rules).Id.Value);
         }
 
@@ -159,7 +159,7 @@ namespace Rules.Compiler.Tests
                 "    message \"{nope} is used\"\n" +
                 "    forbid System.Console\n";
 
-            var result = RulesGenerator.Compile(text);
+            var result = RulesGenerator.Compile("Test.rules", text);
 
             Assert.Null(result.RuleSet);
             Assert.Equal(new[] { "RULES001", "RULES003" }, result.Diagnostics.Select(d => d.Descriptor.Id));

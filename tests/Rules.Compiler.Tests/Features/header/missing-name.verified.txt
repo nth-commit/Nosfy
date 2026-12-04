@@ -1,5 +1,0 @@
-error RULES001 (1,8): Expected the rule set's name, found the end of the line
-   1 | ruleset
-     |        ^
-
-No analyzer generated.

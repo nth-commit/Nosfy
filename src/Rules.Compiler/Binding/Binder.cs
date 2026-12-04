@@ -67,16 +67,42 @@ namespace Rules.Compiler.Binding
 
         private Binder(CustomMethods? customs) => _customs = customs;
 
+        /// <param name="className">The generated analyzer's class name: the rules file's name without its extension.</param>
         /// <param name="customs">
         /// The methods in the rules project that `custom` may call. Without it, `custom` conditions
         /// bind unchecked, as `static bool Name(ISymbol symbol)`.
         /// </param>
-        public static (BoundRuleSet? RuleSet, ImmutableArray<RulesDiagnostic> Diagnostics) Bind(RuleSetSyntax syntax, CustomMethods? customs = null)
+        public static (BoundRuleSet? RuleSet, ImmutableArray<RulesDiagnostic> Diagnostics) Bind(RuleSetSyntax syntax, string className, CustomMethods? customs = null)
         {
             var binder = new Binder(customs);
-            var ruleSet = binder.BindRuleSet(syntax);
+            var ruleSet = binder.BindRuleSet(syntax, className);
             var diagnostics = binder._diagnostics.ToImmutableArray();
             return (diagnostics.Any(d => d.IsError) ? null : ruleSet, diagnostics);
+        }
+
+        /// <summary>A class name like the file name: "unresolved-name" gives "UnresolvedName", "default" gives "Default".</summary>
+        private static string Suggest(string fileName)
+        {
+            var name = new StringBuilder();
+            var startOfWord = true;
+            foreach (var c in fileName)
+            {
+                if (!char.IsLetterOrDigit(c))
+                {
+                    startOfWord = true;
+                    continue;
+                }
+
+                name.Append(startOfWord ? char.ToUpperInvariant(c) : c);
+                startOfWord = false;
+            }
+
+            if (name.Length == 0)
+            {
+                return "Rules";
+            }
+
+            return char.IsDigit(name[0]) ? "_" + name : name.ToString();
         }
 
         private void NotSupported(TextSpan span, string feature) =>
@@ -85,16 +111,22 @@ namespace Rules.Compiler.Binding
         private void Error(TextSpan span, string message) =>
             _diagnostics.Add(new RulesDiagnostic(RulesDiagnostics.SemanticError, span, message));
 
-        private BoundRuleSet BindRuleSet(RuleSetSyntax syntax)
+        private BoundRuleSet BindRuleSet(RuleSetSyntax syntax, string className)
         {
+            // The file's name is the class's, so it has to be one C# accepts.
+            if (!Microsoft.CodeAnalysis.CSharp.SyntaxFacts.IsValidIdentifier(className)
+                || Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetKeywordKind(className) != Microsoft.CodeAnalysis.CSharp.SyntaxKind.None)
+            {
+                Error(syntax.Name.Span, $"A rules file's name is its analyzer's class name, so '{className}' must be a C# identifier that isn't a keyword; rename the file, as in '{Suggest(className)}.rules'");
+            }
+
             if (syntax.Version is { } version && version.Value != "1")
             {
                 Error(version.Span, $"Unknown language version {version.Value}; this compiler understands version 1");
             }
 
             var usings = BindUsings(syntax.Usings);
-            var nameParts = syntax.Name.Parts;
-            _analyzerType = syntax.Name + "." + nameParts[nameParts.Length - 1].Value + "RuleSetAnalyzer";
+            _analyzerType = syntax.Name + "." + className;
 
             foreach (var selector in syntax.Selectors)
             {
@@ -138,7 +170,7 @@ namespace Rules.Compiler.Binding
                             Error(rule.Id.Span, $"Rule ID '{rule.Id.Value}' is already used in this rule set");
                         }
 
-                        if (BindRule(rule, syntax.Name.ToString()) is { } bound)
+                        if (BindRule(rule, _analyzerType) is { } bound)
                         {
                             rules.Add(bound);
                         }
@@ -147,10 +179,9 @@ namespace Rules.Compiler.Binding
                 }
             }
 
-            var parts = syntax.Name.Parts;
             return new BoundRuleSet(
                 syntax.Name.ToString(),
-                parts[parts.Length - 1].Value + "RuleSetAnalyzer",
+                className,
                 OrderSelectors(syntax.Selectors),
                 rules.ToImmutable(),
                 new BoundExamples(target?.Framework.Value ?? ExampleTargets.Default, preludes.ToImmutable(), usings));
@@ -302,7 +333,7 @@ namespace Rules.Compiler.Binding
                 (char.IsLetter(part[0]) || part[0] == '_') &&
                 part.All(c => char.IsLetterOrDigit(c) || c == '_'));
 
-        private BoundRule? BindRule(RuleSyntax rule, string ruleSetName)
+        private BoundRule? BindRule(RuleSyntax rule, string defaultCategory)
         {
             var settings = new Dictionary<string, SettingSyntax>();
             foreach (var setting in rule.Settings)
@@ -344,7 +375,7 @@ namespace Rules.Compiler.Binding
                     _ => "Warning",
                 },
                 message,
-                settings.TryGetValue("category", out var category) ? category.Value.Value : ruleSetName,
+                settings.TryGetValue("category", out var category) ? category.Value.Value : defaultCategory,
                 settings.TryGetValue("because", out var because) ? because.Value.Value : null,
                 settings.TryGetValue("help", out var help) ? help.Value.Value : null,
                 boundEffect);

@@ -1,0 +1,22 @@
+namespace Contoso.Selectors
+
+selector Controller
+    class
+
+selector Controller
+    struct
+
+selector Placed
+    at class
+
+selector Allowed
+    to Contoso.Orders
+
+selector Related
+    derives (at class)
+
+selector Unknown
+    Missing
+
+selector Broken
+    class ,

@@ -25,9 +25,9 @@ namespace Rules.Compiler.Tests
 
         public static TheoryData<string> Samples => new TheoryData<string>
         {
-            "samples/architecture.rules",
-            "samples/style.rules",
-            "samples/Minimal/Rules/minimal.rules",
+            "samples/Architecture.rules",
+            "samples/Style.rules",
+            "samples/Minimal/Rules/Minimal.rules",
         };
 
         [Theory]
@@ -68,7 +68,7 @@ namespace Rules.Compiler.Tests
             CompileResult result;
             try
             {
-                result = RulesGenerator.Compile(text);
+                result = RulesGenerator.Compile("Test.rules", text);
             }
             catch (Exception e)
             {
@@ -93,7 +93,7 @@ namespace Rules.Compiler.Tests
             // is a mistake of its own, reported on whatever line comes first.
             var lineStarts = LineStarts(text);
             var crowded = result.Diagnostics
-                .Where(d => d.Descriptor.Id == "RULES001" && !d.Message.StartsWith("Expected 'ruleset'", StringComparison.Ordinal))
+                .Where(d => d.Descriptor.Id == "RULES001" && !d.Message.StartsWith("Expected 'namespace'", StringComparison.Ordinal))
                 .GroupBy(d => LineOf(lineStarts, d.Span.Start))
                 .FirstOrDefault(g => g.Count() > 1);
             if (crowded != null)

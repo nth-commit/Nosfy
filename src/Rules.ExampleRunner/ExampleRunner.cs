@@ -86,7 +86,7 @@ namespace Rules.ExampleRunner
 
             public async Task<FileResult> RunAsync()
             {
-                var compiled = RulesGenerator.Compile(_source.ToString());
+                var compiled = RulesGenerator.Compile(_path, _source.ToString());
                 if (compiled.RuleSet is { } ruleSet)
                 {
                     await RunAsync(compiled.Syntax, ruleSet);

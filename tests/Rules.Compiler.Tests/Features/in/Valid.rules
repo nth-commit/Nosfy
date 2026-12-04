@@ -1,0 +1,231 @@
+namespace Contoso.In
+
+examples target "net8.0"
+
+// `in` on an effect tests the declarations around each reference: the innermost
+// one, and every one around it up to the namespaces. A reference belongs to the
+// declaration it is written in or attached to.
+
+prelude ```
+    namespace Contoso.Orders
+    {
+        public class Order { }
+    }
+    ```
+
+rule IN001 "In a method"
+    message "{site} uses {target}"
+
+    forbid System.Console
+        in method
+
+    example "local functions and lambdas are inside the method" ```
+        using System;
+
+        public class Report
+        {
+            private readonly int _width = Console.WindowWidth;
+
+            public Report() => Console.WriteLine("new");
+
+            public string Title => Console.Title;
+
+            public void Print()
+            {
+                [|Console|].WriteLine("print");
+
+                void Local() => [|Console|].WriteLine("local");
+                Action lambda = () => [|Console|].WriteLine("lambda");
+            }
+        }
+        ```
+
+rule IN002 "In a property"
+    forbid System.Console
+        in property
+
+    example "accessors belong to their property; an indexer is a property" ```
+        using System;
+
+        public class Settings
+        {
+            private string _name = "";
+
+            public string Name
+            {
+                get { [|Console|].WriteLine("get"); return _name; }
+                set { [|Console|].WriteLine(value); _name = value; }
+            }
+
+            public int Width => [|Console|].WindowWidth;
+
+            public string this[int index] => [|Console|].Title;
+
+            public void Save() => Console.WriteLine(_name);
+        }
+        ```
+
+rule IN003 "In a parameter"
+    forbid System.IO.TextWriter
+        in parameter
+
+    example "a parameter's type belongs to the parameter" ```
+        using System.IO;
+
+        public class Logger
+        {
+            public Logger([|TextWriter|] output) { }
+
+            public void Write([|TextWriter|] writer, string text) { }
+
+            public System.Func<TextWriter, int> Measure() => ([|TextWriter|] w) => 0;
+
+            public TextWriter Output => TextWriter.Null;
+        }
+        ```
+
+rule IN004 "In a field"
+    forbid System.IO.TextWriter
+        in field
+
+    example "a field's type and initializer belong to the field" ```
+        using System.IO;
+
+        public class Logger
+        {
+            private [|TextWriter|] _output = [|TextWriter|].Null;
+            private [|TextWriter|] _first, _second;
+
+            public void Write()
+            {
+                TextWriter local = TextWriter.Null;
+            }
+        }
+        ```
+
+rule IN005 "In a local"
+    forbid System.IO.TextWriter
+        in local
+
+    example "a local's type and initializer belong to the local; a foreach's collection doesn't" ```
+        using System.IO;
+
+        public class Logger
+        {
+            private TextWriter _output = TextWriter.Null;
+
+            public void Write()
+            {
+                [|TextWriter|] writer = [|TextWriter|].Null;
+                var other = [|TextWriter|].Null;
+
+                foreach (var item in new TextWriter[0]) { }
+            }
+        }
+        ```
+
+rule IN006 "In a class, however deep"
+    forbid System.Exception
+        in class
+
+    example "a base type belongs to the type; nested declarations are inside their outer ones" ```
+        using System;
+
+        public class OrderFailed : [|Exception|] { }
+
+        public struct Result
+        {
+            public Exception Error;
+        }
+
+        public class Handler
+        {
+            public struct Outcome
+            {
+                public [|Exception|] Error;
+            }
+        }
+        ```
+
+rule IN007 "In a namespace"
+    forbid System.Console
+        in Contoso.Orders
+
+    example "namespaces inside it count" ```
+        namespace Contoso.Orders.Api
+        {
+            public class OrderEndpoint
+            {
+                public void Get() => System.[|Console|].WriteLine("get");
+            }
+        }
+
+        namespace Contoso.Billing
+        {
+            public class InvoiceEndpoint
+            {
+                public void Get() => System.Console.WriteLine("get");
+            }
+        }
+        ```
+
+rule IN008 "Not in a method"
+    forbid System.Console
+        not (in method)
+
+    example ```
+        using System;
+
+        public class Report
+        {
+            private readonly int _width = [|Console|].WindowWidth;
+
+            public void Print() => Console.WriteLine("print");
+        }
+        ```
+
+selector OrdersApi
+    class in Contoso.Orders
+
+rule IN009 "In a selector, and in conditions"
+    forbid System.Console
+        in OrdersApi
+
+    example ```
+        namespace Contoso.Orders
+        {
+            public class OrderEndpoint
+            {
+                public void Get() => System.[|Console|].WriteLine("get");
+            }
+        }
+
+        public class Elsewhere
+        {
+            public void Get() => System.Console.WriteLine("get");
+        }
+        ```
+
+    nonexample "the namespace alone isn't a class" ```
+        namespace Contoso.Orders
+        {
+            public delegate void Handler(System.IO.TextWriter writer);
+        }
+        ```
+
+rule IN010 "An occurrence and where it is, in one line"
+    forbid (System.Console in constructor) or (System.IO.TextWriter in method)
+
+    example ```
+        using System;
+        using System.IO;
+
+        public class Logger
+        {
+            public Logger() => [|Console|].WriteLine("new");
+
+            public void Write() { [|TextWriter|] writer = [|TextWriter|].Null; }
+
+            public void Print() => Console.WriteLine("print");
+        }
+        ```

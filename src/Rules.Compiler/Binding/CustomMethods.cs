@@ -26,7 +26,7 @@ namespace Rules.Compiler.Binding
     }
 
     /// <summary>A method on a partial class in the rules project.</summary>
-    /// <param name="Type">The class's full name, as in "Contoso.Rules.RulesRuleSetAnalyzer".</param>
+    /// <param name="Type">The class's full name, as in "Contoso.Minimal".</param>
     /// <param name="Form">How `custom` calls it; null when its signature fits no form.</param>
     /// <param name="Signature">The method as C# shows it, for messages.</param>
     public sealed record CustomMethod(string Type, string Name, CustomForm? Form, string Signature);

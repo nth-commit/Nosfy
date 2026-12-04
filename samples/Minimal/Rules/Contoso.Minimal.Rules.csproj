@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- A rule set: minimal.rules compiles to Contoso.Minimal.MinimalRuleSetAnalyzer. -->
+  <!-- A rule set: Minimal.rules compiles to the analyzer Contoso.Minimal. -->
 
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>

@@ -1,0 +1,14 @@
+namespace Contoso.Preludes
+
+prelude "Contoso.Stubs" ```
+    namespace Contoso.Stubs
+    {
+        public class Clock
+        {
+            public int Ticks => "not an int";
+        }
+    }
+    ```
+
+rule PRE001 "No Console"
+    forbid System.Console

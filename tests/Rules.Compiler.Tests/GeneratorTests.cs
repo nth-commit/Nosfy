@@ -45,18 +45,18 @@ namespace Rules.Compiler.Tests
         [Fact]
         public void Compiles_the_minimal_sample_without_diagnostics()
         {
-            var (generated, diagnostics) = Generate("samples/Minimal/Rules/minimal.rules");
+            var (generated, diagnostics) = Generate("samples/Minimal/Rules/Minimal.rules");
 
             Assert.Empty(diagnostics.Select(d => d.ToString()));
             var source = Assert.Single(generated);
-            Assert.Contains("public sealed partial class MinimalRuleSetAnalyzer : global::Rules.Engine.RuleSetAnalyzer", source);
+            Assert.Contains("public sealed partial class Minimal : global::Rules.Engine.RuleSetAnalyzer", source);
             Assert.Contains("SymbolPredicate.Or(global::Rules.Engine.SymbolPredicate.Symbol(\"System.DateTime.Now\")", source);
         }
 
         [Fact]
         public async Task The_generated_analyzer_reports_each_rule_at_the_name()
         {
-            var analyzer = BuildAnalyzer("samples/Minimal/Rules/minimal.rules");
+            var analyzer = BuildAnalyzer("samples/Minimal/Rules/Minimal.rules");
             const string code =
                 "using System;\n" +
                 "class C\n" +
@@ -82,10 +82,10 @@ namespace Rules.Compiler.Tests
         [Fact]
         public async Task The_minimal_samples_examples_pass()
         {
-            var analyzer = BuildAnalyzer("samples/Minimal/Rules/minimal.rules");
+            var analyzer = BuildAnalyzer("samples/Minimal/Rules/Minimal.rules");
             var runner = new ExampleRunner.ExampleRunner(ImmutableArray.Create(analyzer));
 
-            var result = await runner.RunFileAsync("minimal.rules", Repository.Read("samples/Minimal/Rules/minimal.rules"));
+            var result = await runner.RunFileAsync("Minimal.rules", Repository.Read("samples/Minimal/Rules/Minimal.rules"));
 
             Assert.Empty(result.Failures.Select(f => f.ToString()));
             Assert.Equal(9, result.Passed);
@@ -94,12 +94,12 @@ namespace Rules.Compiler.Tests
         [Fact]
         public async Task A_nonexample_that_violates_the_rule_fails()
         {
-            var analyzer = BuildAnalyzer("samples/Minimal/Rules/minimal.rules");
+            var analyzer = BuildAnalyzer("samples/Minimal/Rules/Minimal.rules");
             var runner = new ExampleRunner.ExampleRunner(ImmutableArray.Create(analyzer));
-            var text = Repository.Read("samples/Minimal/Rules/minimal.rules")
+            var text = Repository.Read("samples/Minimal/Rules/Minimal.rules")
                 .Replace("=> time.GetUtcNow();", "=> System.DateTime.Now;");
 
-            var result = await runner.RunFileAsync("minimal.rules", text);
+            var result = await runner.RunFileAsync("Minimal.rules", text);
 
             var failure = Assert.Single(result.Failures).ToString();
             Assert.Contains("error RULES010: MIN001 nonexample \"TimeProvider is the replacement\": expected no MIN001", failure);
@@ -109,13 +109,13 @@ namespace Rules.Compiler.Tests
         public async Task The_generated_analyzer_combines_and_or_and_not()
         {
             const string rules =
-                "ruleset Contoso.Time\n" +
+                "namespace Contoso.Time\n" +
                 "rule TIME1 \"Read UTC time\"\n" +
                 "    message \"{target} is local time\"\n" +
                 "    forbid System.DateTime.Now or System.DateTime.UtcNow or System.DateTime.Today\n" +
                 "        neither\n" +
                 "            System.DateTime.UtcNow\n";
-            var analyzer = BuildAnalyzerFromText("time.rules", rules);
+            var analyzer = BuildAnalyzerFromText("Time.rules", rules);
             const string code =
                 "using System;\n" +
                 "class C\n" +
@@ -139,21 +139,21 @@ namespace Rules.Compiler.Tests
         [Fact]
         public void Reports_features_the_compiler_does_not_support_yet()
         {
-            var (generated, diagnostics) = Generate("samples/architecture.rules");
+            var (generated, diagnostics) = Generate("samples/Architecture.rules");
 
             Assert.Empty(generated);
             Assert.NotEmpty(diagnostics);
             Assert.All(diagnostics, d => Assert.Equal("RULES002", d.Id));
             Assert.Contains(diagnostics, d => d.GetMessage() == "'require' is not supported by this version of the rules compiler");
-            Assert.All(diagnostics, d => Assert.EndsWith("architecture.rules", d.Location.GetLineSpan().Path));
+            Assert.All(diagnostics, d => Assert.EndsWith("Architecture.rules", d.Location.GetLineSpan().Path));
         }
 
         [Fact]
         public void Reports_unknown_message_placeholders()
         {
-            var text = "ruleset Contoso.Bad\nrule BAD1 \"Title\"\n    message \"{nope} used\"\n    forbid System.Console\n";
+            var text = "namespace Contoso.Bad\nrule BAD1 \"Title\"\n    message \"{nope} used\"\n    forbid System.Console\n";
 
-            var result = RulesGenerator.Compile(text);
+            var result = RulesGenerator.Compile("Test.rules", text);
 
             var diagnostic = Assert.Single(result.Diagnostics);
             Assert.Equal("RULES003", diagnostic.Descriptor.Id);
@@ -164,14 +164,14 @@ namespace Rules.Compiler.Tests
         public void Lowers_neither_and_type_keywords()
         {
             var text =
-                "ruleset Contoso.Names\n" +
+                "namespace Contoso.Names\n" +
                 "rule NAME1 \"Title\"\n" +
                 "    forbid System.Console or bool\n" +
                 "        neither\n" +
                 "            System.Console.Out\n" +
                 "            System.Console.Error\n";
 
-            var result = RulesGenerator.Compile(text);
+            var result = RulesGenerator.Compile("Test.rules", text);
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
             var effect = Assert.IsType<Binding.BoundForbidUse>(Assert.Single(result.RuleSet!.Rules).Effect.Value);
@@ -190,7 +190,7 @@ namespace Rules.Compiler.Tests
         [InlineData("    case\n        forbid System.Console\n    case \"files\"\n        message \"{nope}\"\n        forbid System.IO.File\n", "RULES003", "Unknown placeholder '{nope}'")]
         public void Reports_conditions_it_cannot_bind(string body, string id, string message)
         {
-            var result = RulesGenerator.Compile("ruleset Contoso.Bad\nrule BAD1 \"Title\"\n" + body);
+            var result = RulesGenerator.Compile("Test.rules", "namespace Contoso.Bad\nrule BAD1 \"Title\"\n" + body);
 
             Assert.Contains(result.Diagnostics, d => d.Descriptor.Id == id && d.Message.StartsWith(message));
             Assert.Null(result.RuleSet);

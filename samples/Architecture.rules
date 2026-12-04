@@ -1,0 +1,350 @@
+// Sample rule set. Grammar: grammar/rules.ebnf
+
+namespace Contoso version 1
+
+using Microsoft.AspNetCore.Mvc
+using Microsoft.EntityFrameworkCore
+
+examples target "net8.0"
+
+// Stubs so the examples compile without real package references.
+prelude ```
+    namespace Microsoft.AspNetCore.Mvc
+    {
+        public abstract class ControllerBase { }
+
+        [System.AttributeUsage(System.AttributeTargets.Class)]
+        public sealed class ApiControllerAttribute : System.Attribute { }
+    }
+
+    namespace Microsoft.EntityFrameworkCore
+    {
+        public class DbContext { }
+    }
+
+    namespace MediatR
+    {
+        public interface IRequestHandler<TRequest, TResponse> { }
+    }
+
+    namespace Newtonsoft.Json
+    {
+        public class JsonSerializerSettings
+        {
+            public bool IgnoreNullValues { get; set; }
+        }
+
+        public static class JsonConvert
+        {
+            public static string SerializeObject(object value) => "";
+            public static string SerializeObject(object value, JsonSerializerSettings settings) => "";
+        }
+    }
+    ```
+
+// A selector's examples check which symbols it matches: every declaration
+// marked with [| |], and no other declaration in the block.
+
+selector Controller
+    derives Microsoft.AspNetCore.Mvc.ControllerBase
+
+    example "direct and indirect controllers" ```
+        using Microsoft.AspNetCore.Mvc;
+
+        public class [|OrdersController|] : ControllerBase { }
+        public class [|AdminOrdersController|] : OrdersController { }
+        ```
+
+    nonexample "the name alone doesn't make a controller" ```
+        public class OrdersController { }
+        ```
+
+selector DataAccess
+    either
+        is DbContext
+        is System.Data.IDbConnection
+
+    // A marked reference checks the symbol it refers to.
+    example ```
+        using System.Data;
+        using Microsoft.EntityFrameworkCore;
+
+        public class [|AppDbContext|] : DbContext { }
+
+        public class Reports
+        {
+            public Reports([|IDbConnection|] db) { }
+        }
+        ```
+
+selector Handler
+    implements MediatR.IRequestHandler<,>
+    not abstract
+
+    example ```
+        public sealed class [|GetOrderHandler|] : MediatR.IRequestHandler<int, string> { }
+        ```
+
+    nonexample "abstract base handlers are not handlers" ```
+        public abstract class HandlerBase<TRequest> : MediatR.IRequestHandler<TRequest, string> { }
+        ```
+
+selector Infrastructure
+    in Contoso.**.Infrastructure
+
+    example "everything declared inside the namespace" ```
+        namespace Contoso.Orders.Infrastructure
+        {
+            public class [|SqlOrderStore|]
+            {
+                public void [|Save|](int [|orderId|]) { }
+            }
+        }
+        ```
+
+    nonexample "globs match whole segments" ```
+        namespace Contoso.Orders.InfrastructureTests
+        {
+            public class SqlOrderStoreTests { }
+        }
+        ```
+
+rule ARCH001 "Controllers must not use data access directly"
+    severity error
+    message "{site} uses {target} directly; inject an application service instead"
+    because "Controllers depend on application services so data access stays testable."
+
+    forbid DataAccess
+        in Controller
+
+    example ```
+        using Microsoft.AspNetCore.Mvc;
+        using Microsoft.EntityFrameworkCore;
+
+        public class AppDbContext : DbContext { }
+
+        public class OrdersController : ControllerBase
+        {
+            public OrdersController([|AppDbContext|] db) { }
+        }
+        ```
+
+    example "database connection in a controller" ```
+        using System.Data;
+        using Microsoft.AspNetCore.Mvc;
+
+        public class ReportsController : ControllerBase
+        {
+            private readonly [|IDbConnection|] _db;
+
+            public ReportsController([|IDbConnection|] db) => _db = db;
+
+            public object OrderCount()
+            {
+                using var command = _db.CreateCommand();
+                command.CommandText = "select count(*) from orders";
+                return command.ExecuteScalar();
+            }
+        }
+        ```
+
+    nonexample "Data access outside of a controller" ```
+        using System.Data;
+        using Microsoft.EntityFrameworkCore;
+
+        public class AppDbContext : DbContext { }
+
+        public class OrderRepository
+        {
+            public OrderRepository(AppDbContext db) { }
+        }
+
+        public class OrderQueries
+        {
+            public OrderQueries(IDbConnection db) { }
+        }
+        ```
+
+rule ARCH002 "Request handlers must be sealed"
+    severity warning
+    message "{symbol} handles requests and must be sealed"
+
+    require modifier sealed
+        at Handler
+
+    // No body: derived from the effect (require modifier sealed -> add sealed).
+    fix "Seal {symbol}"
+
+    example ```
+        public class [|GetOrderHandler|] : MediatR.IRequestHandler<int, string> { }
+        ```
+
+    nonexample ```
+        public sealed class GetOrderHandler : MediatR.IRequestHandler<int, string> { }
+        ```
+
+    example fix ```
+        public class [|GetOrderHandler|] : MediatR.IRequestHandler<int, string> { }
+        ```
+    becomes ```
+        public sealed class GetOrderHandler : MediatR.IRequestHandler<int, string> { }
+        ```
+
+rule ARCH003 "[ApiController] belongs on controllers only"
+    severity error
+
+    restrict attribute ApiController
+        to Controller
+
+    // Two fixes, so each is named.
+    fix strip "Remove [ApiController]"
+
+    fix derive "Make {symbol} a controller"
+        add attribute "global::Microsoft.AspNetCore.Mvc.Route(\"api/[controller]\")"
+        custom AddControllerBase
+
+    example ```
+        using Microsoft.AspNetCore.Mvc;
+
+        [[|ApiController|]]
+        public class OrderService { }
+        ```
+
+    nonexample ```
+        using Microsoft.AspNetCore.Mvc;
+
+        [ApiController]
+        public class OrdersController : ControllerBase { }
+        ```
+
+    example fix strip ```
+        using Microsoft.AspNetCore.Mvc;
+
+        [[|ApiController|]]
+        public class OrderService { }
+        ```
+    becomes ```
+        using Microsoft.AspNetCore.Mvc;
+
+        public class OrderService { }
+        ```
+
+rule ARCH004 "Infrastructure is used only by infrastructure and composition code"
+    severity error
+
+    // Infrastructure code may use other infrastructure: a reference whose
+    // site matches the restricted conditions is allowed (grammar: `to P`).
+    restrict Infrastructure
+        to Contoso.**.Composition
+
+    example "API layer reaches into infrastructure" ```
+        namespace Contoso.Orders.Infrastructure
+        {
+            public class SqlOrderStore { }
+        }
+
+        namespace Contoso.Orders.Api
+        {
+            using Contoso.Orders.Infrastructure;
+
+            public class OrderEndpoint
+            {
+                private readonly [|SqlOrderStore|] _store;
+            }
+        }
+        ```
+
+    nonexample "composition root wires infrastructure" ```
+        namespace Contoso.Orders.Infrastructure
+        {
+            public class SqlOrderStore { }
+        }
+
+        namespace Contoso.Orders.Composition
+        {
+            public class Registrations
+            {
+                public object Create() => new Contoso.Orders.Infrastructure.SqlOrderStore();
+            }
+        }
+        ```
+
+    nonexample "infrastructure uses other infrastructure" ```
+        namespace Contoso.Orders.Infrastructure
+        {
+            public class SqlConnectionFactory { }
+
+            public class SqlOrderStore
+            {
+                private readonly SqlConnectionFactory _connections = new SqlConnectionFactory();
+            }
+        }
+        ```
+
+rule ARCH005 "Serialize with System.Text.Json"
+    severity warning
+    message "{target} is being replaced by System.Text.Json"
+
+    // Two checks under one ID. The first matching case reports an occurrence,
+    // so a call with settings gets the second case's message and fix.
+    case
+        forbid Newtonsoft.Json.JsonConvert.SerializeObject
+            parameters (object)
+
+        // Template with a hole; the fix shortens the qualified name and adds the using.
+        fix "Use JsonSerializer.Serialize"
+            replace with "global::System.Text.Json.JsonSerializer.Serialize($arg0)"
+
+        example fix ```
+            public class Exporter
+            {
+                public string Export(object order) => [|Newtonsoft.Json.JsonConvert.SerializeObject(order)|];
+            }
+            ```
+        becomes ```
+            using System.Text.Json;
+
+            public class Exporter
+            {
+                public string Export(object order) => JsonSerializer.Serialize(order);
+            }
+            ```
+
+    case
+        message "{target} is being replaced by System.Text.Json; its settings need translating to JsonSerializerOptions"
+
+        forbid Newtonsoft.Json.JsonConvert.SerializeObject
+            parameters contains (Newtonsoft.Json.JsonSerializerSettings)
+
+        // Settings don't map 1-for-1, so the fix keeps the original argument behind
+        // a TODO marker. The result doesn't compile until someone translates it.
+        fix "Use JsonSerializer.Serialize (settings need translating)"
+            replace with ```
+                global::System.Text.Json.JsonSerializer.Serialize(
+                    $arg0,
+                    $todo("Translate these JsonSerializerSettings to JsonSerializerOptions", $arg1))
+                ```
+
+        example fix ```
+            using Newtonsoft.Json;
+
+            public class Exporter
+            {
+                private static readonly JsonSerializerSettings Settings = new() { IgnoreNullValues = true };
+
+                public string Export(object order) => [|JsonConvert.SerializeObject(order, Settings)|];
+            }
+            ```
+        becomes ```
+            using Newtonsoft.Json;
+            using System.Text.Json;
+
+            public class Exporter
+            {
+                private static readonly JsonSerializerSettings Settings = new() { IgnoreNullValues = true };
+
+                public string Export(object order) => JsonSerializer.Serialize(
+                    order,
+                    /* TODO(ARCH005): Translate these JsonSerializerSettings to JsonSerializerOptions */ Settings);
+            }
+            ```

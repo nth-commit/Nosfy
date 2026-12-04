@@ -376,14 +376,14 @@ namespace Rules.Compiler.Language
             var start = StartOf;
             var failed = false;
 
-            // Header ::= 'ruleset' QualifiedName ( 'version' Integer )?
+            // Header ::= 'namespace' QualifiedName ( 'version' Integer )?
             QualifiedNameSyntax name;
             Token? version = null;
-            if (TryKeyword("ruleset"))
+            if (TryKeyword("namespace"))
             {
                 var nameStart = StartOf;
                 var parts = ImmutableArray.CreateBuilder<Token>();
-                parts.Add(HeaderPart(TokenKind.Identifier, "the rule set's name", ref failed));
+                parts.Add(HeaderPart(TokenKind.Identifier, "the rule set's namespace", ref failed));
                 while (!failed && TryPunctuation("."))
                 {
                     parts.Add(HeaderPart(TokenKind.Identifier, "a name", ref failed));
@@ -410,7 +410,7 @@ namespace Rules.Compiler.Language
                 // Report the missing header, then read the file's items as usual. A first line
                 // that starts no item is taken for a broken header, and skipped.
                 var lineStart = _pos;
-                var error = Unexpected("'ruleset' and the rule set's name on the first line");
+                var error = Unexpected("'namespace' and the rule set's namespace on the first line");
                 if (!(AtKeyword("rule") || AtKeyword("selector") || AtKeyword("prelude") || AtKeyword("examples") || AtKeyword("using")))
                 {
                     SkipRestOfLine(0, stopAtIndent: false);

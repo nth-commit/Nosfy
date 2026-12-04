@@ -1,8 +1,0 @@
-ruleset Contoso.Targets
-
-examples target "net7.0"
-examples target "net8.0"
-examples target
-
-rule TGT001 "No Console"
-    forbid System.Console

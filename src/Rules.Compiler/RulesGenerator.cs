@@ -38,7 +38,7 @@ namespace Rules.Compiler
 
             try
             {
-                var result = Compile(text.ToString(), customs);
+                var result = Compile(file.Path, text.ToString(), customs);
                 foreach (var diagnostic in result.Diagnostics)
                 {
                     context.ReportDiagnostic(Diagnostic.Create(
@@ -49,7 +49,7 @@ namespace Rules.Compiler
 
                 if (result.RuleSet is { } ruleSet)
                 {
-                    context.AddSource($"{ruleSet.Namespace}.g.cs", SourceText.From(Emitter.Emit(ruleSet), System.Text.Encoding.UTF8));
+                    context.AddSource($"{ruleSet.Namespace}.{ruleSet.ClassName}.g.cs", SourceText.From(Emitter.Emit(ruleSet), System.Text.Encoding.UTF8));
                 }
             }
             catch (Exception e) when (e is not OperationCanceledException)
@@ -65,13 +65,15 @@ namespace Rules.Compiler
         /// <summary>
         /// Parses and binds one rules file. The binder runs even when there are syntax
         /// errors, so every error shows at once; the rule set is generated only when there are none.
-        /// Public for tests and tools. Without <paramref name="customs"/>, `custom` conditions are
-        /// not checked against the rules project, so the result is for reading, not for emitting.
+        /// Public for tests and tools. The file name, without its extension, is the generated
+        /// analyzer's class name: Minimal.rules gives class Minimal. Without <paramref name="customs"/>,
+        /// `custom` conditions are not checked against the rules project, so the result is for
+        /// reading, not for emitting.
         /// </summary>
-        public static CompileResult Compile(string text, CustomMethods? customs = null)
+        public static CompileResult Compile(string path, string text, CustomMethods? customs = null)
         {
             var parse = Parser.Parse(text);
-            var (ruleSet, diagnostics) = Binder.Bind(parse.RuleSet, customs);
+            var (ruleSet, diagnostics) = Binder.Bind(parse.RuleSet, System.IO.Path.GetFileNameWithoutExtension(path), customs);
             return new CompileResult(
                 parse.RuleSet,
                 parse.HasErrors ? null : ruleSet,

@@ -1,0 +1,132 @@
+namespace Contoso.In
+
+examples target "net8.0"
+
+// In a selector, `in` tests the declarations around a symbol: the symbols that
+// contain it, up to the namespaces, but not the symbol itself.
+
+prelude ```
+    namespace Contoso.Orders
+    {
+        public class Order { }
+    }
+    ```
+
+selector InOrders
+    in Contoso.Orders
+
+    example "every declaration inside the namespace, at any depth" ```
+        namespace Contoso.Orders
+        {
+            public class [|Shipment|]
+            {
+                public void [|Ship|](int [|count|])
+                {
+                    var [|left|] = count;
+                }
+            }
+        }
+
+        namespace Contoso.Orders.[|Api|]
+        {
+            public interface [|IOrderApi|] { }
+        }
+
+        namespace Contoso.Billing
+        {
+            public class Invoice { }
+        }
+        ```
+
+selector InMethods
+    in method
+
+    example "local functions and lambdas are inside the method; accessors and constructors aren't methods" ```
+        public class Calculator<T>
+        {
+            private int _total;
+
+            public Calculator(int start) => _total = start;
+
+            public int Add<[|TValue|]>(int [|value|])
+            {
+                var [|sum|] = _total + value;
+                int [|Twice|](int [|n|]) => n * 2;
+                System.Func<int, int> [|square|] = [|x|] => x * x;
+                return Twice(sum) + square(sum);
+            }
+
+            public int Total
+            {
+                get { var current = _total; return current; }
+            }
+        }
+        ```
+
+selector InProperties
+    in property
+
+    example "a local in an accessor, and an indexer's parameters" ```
+        public class Grid
+        {
+            public int Size
+            {
+                get { var [|size|] = 4; return size; }
+            }
+
+            public int this[int [|row|], int [|column|]] => row * column;
+
+            public int Area() { var area = Size * Size; return area; }
+        }
+        ```
+
+selector NestedTypes
+    type in type
+
+    example "the same types as `nested`" ```
+        public class Outer
+        {
+            public class [|Inner|]
+            {
+                public enum [|Mode|] { On }
+            }
+
+            public delegate void [|Changed|]();
+        }
+        ```
+
+selector OrderParameters
+    parameter in (constructor in Contoso.Orders)
+
+    example "conditions in the operand test each declaration around the symbol" ```
+        namespace Contoso.Orders
+        {
+            public class Shipment
+            {
+                public Shipment(int [|count|], string [|address|]) { }
+
+                public void Ship(int speed) { }
+            }
+        }
+
+        public class Elsewhere
+        {
+            public Elsewhere(int count) { }
+        }
+        ```
+
+selector TopLevelTypes
+    type
+    not (in any)
+
+    example "the global namespace isn't a declaration, so a top-level type is in nothing" ```
+        public class [|Outer|]
+        {
+            public class Inner { }
+        }
+
+        namespace Contoso.Orders
+        {
+            public class Shipment { }
+        }
+        ```

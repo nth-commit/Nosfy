@@ -1,0 +1,23 @@
+namespace Contoso.Unsupported
+
+rule UNS001 "Nothing follows case on its line"
+    case "first"
+        forbid System.Console.Write
+    case
+        forbid System.Console.WriteLine
+
+rule UNS002 "A rule with cases needs two or more"
+    case
+        forbid System.Console
+
+rule UNS003 "One effect or cases, not both"
+    forbid System.Console
+    case
+        forbid System.IO.File
+
+rule UNS004 "A case may set only message"
+    case
+        severity error
+        forbid System.Console
+    case
+        forbid System.IO.File

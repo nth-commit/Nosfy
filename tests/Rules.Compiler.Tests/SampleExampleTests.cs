@@ -17,9 +17,9 @@ namespace Rules.Compiler.Tests
     {
         public static TheoryData<string> Samples => new TheoryData<string>
         {
-            "samples/architecture.rules",
-            "samples/style.rules",
-            "samples/Minimal/Rules/minimal.rules",
+            "samples/Architecture.rules",
+            "samples/Style.rules",
+            "samples/Minimal/Rules/Minimal.rules",
         };
 
         [Theory]

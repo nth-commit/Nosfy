@@ -1,0 +1,199 @@
+namespace Contoso.Modifiers
+
+// Accessibility keywords test the declared accessibility, each keyword one part of it.
+
+selector Public
+    public
+
+    // Interface members are public without saying so.
+    example ```
+        public class [|Outer|]
+        {
+            public int [|A|];
+            internal int B;
+            protected int C;
+            private int D;
+            protected internal int E;
+            private protected int F;
+            int G;
+
+            class Inner { }
+
+            public void [|M|](int p) { }
+        }
+
+        internal interface IPort
+        {
+            void [|Open|]();
+        }
+
+        class Hidden { }
+        ```
+
+selector Internal
+    internal
+
+    // `internal` includes protected internal. A top-level type is internal
+    // without saying so.
+    example ```
+        public class Outer
+        {
+            public int A;
+            internal int [|B|];
+            protected int C;
+            private int D;
+            protected internal int [|E|];
+            private protected int F;
+            int G;
+
+            class Inner { }
+
+            public void M(int p) { }
+        }
+
+        internal interface [|IPort|]
+        {
+            void Open();
+        }
+
+        class [|Hidden|] { }
+        ```
+
+selector Protected
+    protected
+
+    // `protected` includes protected internal and private protected.
+    example ```
+        public class Outer
+        {
+            public int A;
+            internal int B;
+            protected int [|C|];
+            private int D;
+            protected internal int [|E|];
+            private protected int [|F|];
+            int G;
+
+            class Inner { }
+
+            public void M(int p) { }
+        }
+
+        internal interface IPort
+        {
+            void Open();
+        }
+
+        class Hidden { }
+        ```
+
+selector Private
+    private
+
+    // `private` includes private protected. A member is private without saying so.
+    example ```
+        public class Outer
+        {
+            public int A;
+            internal int B;
+            protected int C;
+            private int [|D|];
+            protected internal int E;
+            private protected int [|F|];
+            int [|G|];
+
+            class [|Inner|] { }
+
+            public void M(int p) { }
+        }
+
+        internal interface IPort
+        {
+            void Open();
+        }
+
+        class Hidden { }
+        ```
+
+selector ProtectedInternal
+    protected internal
+
+    // Juxtaposed keywords combine as in C#.
+    example ```
+        public class Outer
+        {
+            public int A;
+            internal int B;
+            protected int C;
+            private int D;
+            protected internal int [|E|];
+            private protected int F;
+            int G;
+
+            class Inner { }
+
+            public void M(int p) { }
+        }
+
+        internal interface IPort
+        {
+            void Open();
+        }
+
+        class Hidden { }
+        ```
+
+selector PrivateProtected
+    private protected
+
+    example ```
+        public class Outer
+        {
+            public int A;
+            internal int B;
+            protected int C;
+            private int D;
+            protected internal int E;
+            private protected int [|F|];
+            int G;
+
+            class Inner { }
+
+            public void M(int p) { }
+        }
+
+        internal interface IPort
+        {
+            void Open();
+        }
+
+        class Hidden { }
+        ```
+
+selector NotPublic
+    not public
+
+    // Parameters, locals and namespaces have no accessibility at all.
+    example ```
+        public class Outer
+        {
+            public int A;
+            internal int [|B|];
+            protected int [|C|];
+            private int [|D|];
+            protected internal int [|E|];
+            private protected int [|F|];
+            int [|G|];
+
+            class [|Inner|] { }
+
+            public void M(int [|p|]) { }
+        }
+
+        internal interface [|IPort|]
+        {
+            void Open();
+        }
+
+        class [|Hidden|] { }
+        ```

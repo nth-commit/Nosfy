@@ -1,0 +1,22 @@
+namespace Contoso.Preludes
+
+// The unnamed prelude compiles into each example, so a named prelude can't see it.
+prelude ```
+    namespace Contoso.Stubs
+    {
+        public class Clock { }
+    }
+    ```
+
+prelude "Contoso.Services" ```
+    namespace Contoso.Services
+    {
+        public class Scheduler
+        {
+            public Contoso.Stubs.Clock Clock { get; set; }
+        }
+    }
+    ```
+
+rule PRE001 "No Console"
+    forbid System.Console

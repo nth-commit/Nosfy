@@ -1,0 +1,183 @@
+namespace Contoso.Modifiers
+
+// Default interface members need net5.0 or later.
+examples target "net8.0"
+
+// Modifiers about inheritance test what a symbol is, not the keywords it spells out.
+
+selector Abstract
+    abstract
+
+    // Abstract classes and members, and interfaces and their members without
+    // a body: none can be instantiated or called directly.
+    example ```
+        public abstract class [|Shape|]
+        {
+            public abstract double [|Area|]();
+            public virtual string Name => "shape";
+            public override string ToString() => Name;
+        }
+
+        public sealed class Circle : Shape
+        {
+            public override double Area() => 0;
+            public sealed override string Name => "circle";
+        }
+
+        public class Square : Shape
+        {
+            public override double Area() => 1;
+        }
+
+        public interface [|IShape|]
+        {
+            double [|Perimeter|]();
+            string Describe() => "shape";
+        }
+
+        public struct Point { }
+        public enum Color { Red }
+        public delegate void Drawn();
+        public static class Geometry { }
+        ```
+
+selector Sealed
+    sealed
+
+    // Sealed classes and overrides, and structs, enums and delegates, which no
+    // type can derive from.
+    example ```
+        public abstract class Shape
+        {
+            public abstract double Area();
+            public virtual string Name => "shape";
+            public override string ToString() => Name;
+        }
+
+        public sealed class [|Circle|] : Shape
+        {
+            public override double Area() => 0;
+            public sealed override string [|Name|] => "circle";
+        }
+
+        public class Square : Shape
+        {
+            public override double Area() => 1;
+        }
+
+        public interface IShape
+        {
+            double Perimeter();
+            string Describe() => "shape";
+        }
+
+        public struct [|Point|] { }
+        public enum [|Color|] { Red }
+        public delegate void [|Drawn|]();
+        public static class Geometry { }
+        ```
+
+selector Virtual
+    virtual
+
+    // Members declared virtual. An interface member with a body is virtual too.
+    example ```
+        public abstract class Shape
+        {
+            public abstract double Area();
+            public virtual string [|Name|] => "shape";
+            public override string ToString() => Name;
+        }
+
+        public sealed class Circle : Shape
+        {
+            public override double Area() => 0;
+            public sealed override string Name => "circle";
+        }
+
+        public class Square : Shape
+        {
+            public override double Area() => 1;
+        }
+
+        public interface IShape
+        {
+            double Perimeter();
+            string [|Describe|]() => "shape";
+        }
+
+        public struct Point { }
+        public enum Color { Red }
+        public delegate void Drawn();
+        public static class Geometry { }
+        ```
+
+selector Override
+    override
+
+    example ```
+        public abstract class Shape
+        {
+            public abstract double Area();
+            public virtual string Name => "shape";
+            public override string [|ToString|]() => Name;
+        }
+
+        public sealed class Circle : Shape
+        {
+            public override double [|Area|]() => 0;
+            public sealed override string [|Name|] => "circle";
+        }
+
+        public class Square : Shape
+        {
+            public override double [|Area|]() => 1;
+        }
+
+        public interface IShape
+        {
+            double Perimeter();
+            string Describe() => "shape";
+        }
+
+        public struct Point { }
+        public enum Color { Red }
+        public delegate void Drawn();
+        public static class Geometry { }
+        ```
+
+selector ConcreteClasses
+    class not abstract
+
+    // `not abstract` excludes interfaces as well as abstract classes. A static
+    // class isn't abstract.
+    example ```
+        public abstract class Shape
+        {
+            public abstract double Area();
+            public virtual string Name => "shape";
+            public override string ToString() => Name;
+        }
+
+        public sealed class [|Circle|] : Shape
+        {
+            public override double Area() => 0;
+            public sealed override string Name => "circle";
+        }
+
+        public class [|Square|] : Shape
+        {
+            public override double Area() => 1;
+        }
+
+        public interface IShape
+        {
+            double Perimeter();
+            string Describe() => "shape";
+        }
+
+        public struct Point { }
+        public enum Color { Red }
+        public delegate void Drawn();
+        public static class [|Geometry|] { }
+        ```

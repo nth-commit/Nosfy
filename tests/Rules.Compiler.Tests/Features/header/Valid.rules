@@ -1,0 +1,13 @@
+// The header is the generated analyzer's namespace. The file's name, Valid,
+// is its class: Contoso.Header.Valid.
+namespace Contoso.Header version 1
+
+rule HDR001 "No Console"
+    forbid System.Console
+
+    example ```
+        public class C
+        {
+            public void M() => System.[|Console|].WriteLine();
+        }
+        ```

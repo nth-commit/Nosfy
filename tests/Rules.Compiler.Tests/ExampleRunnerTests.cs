@@ -7,27 +7,27 @@ namespace Rules.Compiler.Tests
     /// <summary>The messages the example runner gives when an example in a rules file fails.</summary>
     public class ExampleRunnerTests
     {
-        private const string Path = "minimal.rules";
+        private const string Path = "Minimal.rules";
 
-        private static readonly string Minimal = Repository.Read("samples/Minimal/Rules/minimal.rules");
+        private static readonly string Minimal = Repository.Read("samples/Minimal/Rules/Minimal.rules");
 
         [Theory]
         [InlineData(
             "public System.DateTime Read() => System.DateTime.[|Now|];",
             "public System.DateTime Read() => [|System|].DateTime.Now;",
-            "minimal.rules(25,5): error RULES010: MIN001 example: expected MIN001 at 'System' (3,38), but it was reported at 'Now' (3,54)")]
+            "Minimal.rules(25,5): error RULES010: MIN001 example: expected MIN001 at 'System' (3,38), but it was reported at 'Now' (3,54)")]
         [InlineData(
             "public System.DateTime Read() => System.DateTime.[|Now|];",
             "public System.DateTime Read() => [|default|];",
-            "minimal.rules(25,5): error RULES010: MIN001 example: expected MIN001 at 'default' (3,38), but it was reported at no span")]
+            "Minimal.rules(25,5): error RULES010: MIN001 example: expected MIN001 at 'default' (3,38), but it was reported at no span")]
         [InlineData(
             "public System.DateTimeOffset Read(System.TimeProvider time) => time.GetUtcNow();",
             "public System.DateTimeOffset Read(System.TimeProvider time) => [|time|].GetUtcNow();",
-            "minimal.rules(32,5): error RULES010: MIN001 nonexample \"TimeProvider is the replacement\": a nonexample can't mark spans with [| |]")]
+            "Minimal.rules(32,5): error RULES010: MIN001 nonexample \"TimeProvider is the replacement\": a nonexample can't mark spans with [| |]")]
         [InlineData(
             "public System.DateTimeOffset Read(System.TimeProvider time) => time.GetUtcNow();",
             "public System.DateTimeOffset Read(System.TimeProvider time) => tme.GetUtcNow();",
-            "minimal.rules(35,76): error CS0103: MIN001 nonexample \"TimeProvider is the replacement\": The name 'tme' does not exist in the current context")]
+            "Minimal.rules(35,76): error CS0103: MIN001 nonexample \"TimeProvider is the replacement\": The name 'tme' does not exist in the current context")]
         public async Task A_failing_example_names_the_rule_the_example_and_the_reason(string original, string replacement, string expected)
         {
             var text = Minimal.Replace(original, replacement);
@@ -48,7 +48,7 @@ namespace Rules.Compiler.Tests
 
             var result = await Run(text);
 
-            Assert.Equal(new[] { "minimal.rules(25,5): error RULES010: MIN001 example \"unmarked\": expected MIN001, but it wasn't reported" }, result.Failures.Select(f => f.ToString()));
+            Assert.Equal(new[] { "Minimal.rules(25,5): error RULES010: MIN001 example \"unmarked\": expected MIN001, but it wasn't reported" }, result.Failures.Select(f => f.ToString()));
         }
 
         [Fact]
@@ -62,7 +62,7 @@ namespace Rules.Compiler.Tests
 
         private static Task<ExampleRunner.FileResult> Run(string text)
         {
-            var analyzer = GeneratorTests.BuildAnalyzer("samples/Minimal/Rules/minimal.rules");
+            var analyzer = GeneratorTests.BuildAnalyzer("samples/Minimal/Rules/Minimal.rules");
             var runner = new ExampleRunner.ExampleRunner(ImmutableArray.Create(analyzer));
             return runner.RunFileAsync(Path, text);
         }

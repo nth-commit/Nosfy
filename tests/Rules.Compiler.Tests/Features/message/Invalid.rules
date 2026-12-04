@@ -1,0 +1,13 @@
+namespace Contoso.Messages
+
+rule MSG001 "Unknown placeholder"
+    message "{nope} is not a placeholder"
+    forbid System.Console
+
+rule MSG002 "Expected needs a require with name tests"
+    message "rename to {expected}"
+    forbid System.Console
+
+rule MSG003 "Unterminated string"
+    message "no closing quote
+    forbid System.Console

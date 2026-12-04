@@ -2,11 +2,11 @@ using System;
 using Microsoft.CodeAnalysis;
 using Rules.Engine;
 
-namespace Contoso.Minimal
+namespace Contoso
 {
-    // The rules project's half of the generated analyzer: `custom BlocksInAsync` in minimal.rules
+    // The rules project's half of the generated analyzer: `custom BlocksInAsync` in Minimal.rules
     // calls this method.
-    partial class MinimalRuleSetAnalyzer
+    partial class Minimal
     {
         /// <summary>
         /// Task.Result or Task.Wait() in an async method or lambda. Runs once per compilation, so

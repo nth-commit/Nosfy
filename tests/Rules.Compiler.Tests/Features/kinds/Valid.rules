@@ -1,0 +1,236 @@
+namespace Contoso.Kinds
+
+// Records and their init accessors need net5.0 or later.
+examples target "net8.0"
+
+// Symbol kinds that name types, and `nested` and `any`, each tested against the
+// same declarations.
+
+selector Namespaces
+    namespace
+
+    // Each part of a dotted namespace name declares a namespace.
+    example ```
+        namespace [|Contoso|].[|Shapes|]
+        {
+            public class Circle
+            {
+                public class Builder { }
+            }
+
+            public struct Point { }
+            public interface IShape { }
+            public record Square(int Side);
+            public record struct Size(int Width, int Height);
+            public enum Color { Red, Green }
+            public delegate void Drawn(IShape shape);
+        }
+        ```
+
+selector Types
+    type
+
+    // Every named type, nested ones included.
+    example ```
+        namespace Contoso.Shapes
+        {
+            public class [|Circle|]
+            {
+                public class [|Builder|] { }
+            }
+
+            public struct [|Point|] { }
+            public interface [|IShape|] { }
+            public record [|Square|](int Side);
+            public record struct [|Size|](int Width, int Height);
+            public enum [|Color|] { Red, Green }
+            public delegate void [|Drawn|](IShape shape);
+        }
+        ```
+
+selector Classes
+    class
+
+    // A record class is a class.
+    example ```
+        namespace Contoso.Shapes
+        {
+            public class [|Circle|]
+            {
+                public class [|Builder|] { }
+            }
+
+            public struct Point { }
+            public interface IShape { }
+            public record [|Square|](int Side);
+            public record struct Size(int Width, int Height);
+            public enum Color { Red, Green }
+            public delegate void Drawn(IShape shape);
+        }
+        ```
+
+selector Structs
+    struct
+
+    // A record struct is a struct; an enum is not.
+    example ```
+        namespace Contoso.Shapes
+        {
+            public class Circle
+            {
+                public class Builder { }
+            }
+
+            public struct [|Point|] { }
+            public interface IShape { }
+            public record Square(int Side);
+            public record struct [|Size|](int Width, int Height);
+            public enum Color { Red, Green }
+            public delegate void Drawn(IShape shape);
+        }
+        ```
+
+selector Interfaces
+    interface
+
+    example ```
+        namespace Contoso.Shapes
+        {
+            public class Circle
+            {
+                public class Builder { }
+            }
+
+            public struct Point { }
+            public interface [|IShape|] { }
+            public record Square(int Side);
+            public record struct Size(int Width, int Height);
+            public enum Color { Red, Green }
+            public delegate void Drawn(IShape shape);
+        }
+        ```
+
+selector Records
+    record
+
+    // Record classes and record structs.
+    example ```
+        namespace Contoso.Shapes
+        {
+            public class Circle
+            {
+                public class Builder { }
+            }
+
+            public struct Point { }
+            public interface IShape { }
+            public record [|Square|](int Side);
+            public record struct [|Size|](int Width, int Height);
+            public enum Color { Red, Green }
+            public delegate void Drawn(IShape shape);
+        }
+        ```
+
+selector Enums
+    enum
+
+    example ```
+        namespace Contoso.Shapes
+        {
+            public class Circle
+            {
+                public class Builder { }
+            }
+
+            public struct Point { }
+            public interface IShape { }
+            public record Square(int Side);
+            public record struct Size(int Width, int Height);
+            public enum [|Color|] { Red, Green }
+            public delegate void Drawn(IShape shape);
+        }
+        ```
+
+selector Delegates
+    delegate
+
+    example ```
+        namespace Contoso.Shapes
+        {
+            public class Circle
+            {
+                public class Builder { }
+            }
+
+            public struct Point { }
+            public interface IShape { }
+            public record Square(int Side);
+            public record struct Size(int Width, int Height);
+            public enum Color { Red, Green }
+            public delegate void [|Drawn|](IShape shape);
+        }
+        ```
+
+selector NestedTypes
+    nested
+
+    // A type declared inside another type.
+    example ```
+        namespace Contoso.Shapes
+        {
+            public class Circle
+            {
+                public class [|Builder|] { }
+            }
+
+            public struct Point { }
+            public interface IShape { }
+            public record Square(int Side);
+            public record struct Size(int Width, int Height);
+            public enum Color { Red, Green }
+            public delegate void Drawn(IShape shape);
+        }
+        ```
+
+selector Everything
+    any
+
+    // Every declared symbol. The properties a positional record declares
+    // have no name of their own in the source, so they aren't checked.
+    example ```
+        namespace [|Contoso|].[|Shapes|]
+        {
+            public class [|Circle|]
+            {
+                public class [|Builder|] { }
+            }
+
+            public struct [|Point|] { }
+            public interface [|IShape|] { }
+            public record [|Square|](int [|Side|]);
+            public record struct [|Size|](int [|Width|], int [|Height|]);
+            public enum [|Color|] { [|Red|], [|Green|] }
+            public delegate void [|Drawn|](IShape [|shape|]);
+        }
+        ```
+
+selector NotTypes
+    not type
+
+    // Namespaces, parameters and enum members.
+    example ```
+        namespace [|Contoso|].[|Shapes|]
+        {
+            public class Circle
+            {
+                public class Builder { }
+            }
+
+            public struct Point { }
+            public interface IShape { }
+            public record Square(int [|Side|]);
+            public record struct Size(int [|Width|], int [|Height|]);
+            public enum Color { [|Red|], [|Green|] }
+            public delegate void Drawn(IShape [|shape|]);
+        }
+        ```

@@ -1,0 +1,5 @@
+// A C# keyword is no class name either.
+namespace Contoso.Header
+
+rule HDR001 "A rule"
+    forbid System.Console

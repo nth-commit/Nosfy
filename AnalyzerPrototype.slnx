@@ -8,8 +8,8 @@
     <Project Path="tests/Rules.Compiler.Tests/Rules.Compiler.Tests.csproj" />
   </Folder>
   <Folder Name="/samples/">
-    <File Path="samples/architecture.rules" />
-    <File Path="samples/style.rules" />
+    <File Path="samples/Architecture.rules" />
+    <File Path="samples/Style.rules" />
   </Folder>
   <Folder Name="/samples/Minimal/">
     <Project Path="samples/Minimal/Rules/Contoso.Minimal.Rules.csproj" />
