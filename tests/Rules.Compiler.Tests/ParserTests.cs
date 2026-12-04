@@ -50,7 +50,7 @@ namespace Rules.Compiler.Tests
         [InlineData("forbid not static method", "all(not(static), method)")]
         [InlineData("forbid Contoso.**.Infrastructure", "Contoso.**.Infrastructure")]
         [InlineData("forbid **.Main", "**.Main")]
-        [InlineData("forbid property returns bool", "all(property, returns(is bool))")]
+        [InlineData("forbid property returns bool", "all(property, returns(bool))")]
         [InlineData("forbid local function", "local function")]
         [InlineData("forbid attribute System.Obsolete in class", "all(attribute System.Obsolete, in(class))")]
         [InlineData("forbid DataAccess\n        in Controller", "all(DataAccess, in(Controller))")]

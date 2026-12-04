@@ -6,7 +6,7 @@ error RULES003 (6,6): Rule ID 'RUL001' is already used in this rule set
    6 | rule RUL001 "IDs are unique"
      |      ^^^^^^
 
-error RULES001 (9,6): Rule ID 'rul2' must be upper-case letters and digits, ending in a digit (e.g. ARCH001)
+error RULES003 (9,6): Rule ID 'rul2' must be upper-case letters and digits, ending in a digit (e.g. ARCH001)
    9 | rule rul2 "IDs are capitals and digits, ending in a digit"
      |      ^^^^
 

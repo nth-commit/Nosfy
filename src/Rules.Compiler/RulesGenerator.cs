@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
@@ -82,10 +83,14 @@ namespace Rules.Compiler
         {
             var parse = Parser.Parse(text);
             var (ruleSet, diagnostics) = Binder.Bind(parse.RuleSet, System.IO.Path.GetFileNameWithoutExtension(path), customs, rootNamespace, Microsoft.CodeAnalysis.Text.SourceText.From(text));
+
+            // One error per mistake: a line with a syntax error gets no semantic errors as well.
+            var badLines = new HashSet<int>(parse.Diagnostics.Where(d => d.IsError).Select(d => Parser.LineStart(text, d.Span.Start)));
+            var semantic = diagnostics.Where(d => d.Descriptor != RulesDiagnostics.SemanticError || !badLines.Contains(Parser.LineStart(text, d.Span.Start)));
             return new CompileResult(
                 parse.RuleSet,
                 parse.HasErrors ? null : ruleSet,
-                parse.Diagnostics.AddRange(diagnostics).OrderBy(d => d.Span.Start).ToImmutableArray());
+                parse.Diagnostics.AddRange(semantic).OrderBy(d => d.Span.Start).ToImmutableArray());
         }
     }
 

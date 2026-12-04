@@ -24,15 +24,6 @@ namespace Rules.Compiler.Language
     /// </remarks>
     internal sealed class SyntaxBuilder
     {
-        private static readonly Regex RuleIdPattern = new Regex("^[A-Z][A-Z0-9]*[0-9]$");
-
-        /// <summary>C# type keywords. As a condition, one of these names a type, never a selector.</summary>
-        private static readonly HashSet<string> CSharpTypes = new HashSet<string>
-        {
-            "bool", "byte", "sbyte", "char", "decimal", "double", "float", "int", "uint", "nint",
-            "nuint", "long", "ulong", "short", "ushort", "object", "string", "void",
-        };
-
         private readonly IReadOnlyList<Token> _tokens;
         private readonly Node _root;
         private readonly List<RulesDiagnostic> _output;
@@ -463,16 +454,6 @@ namespace Rules.Compiler.Language
                 return null;
             }
 
-            if (name.Text.Length > 0 && !RuleIdPattern.IsMatch(name.Text))
-            {
-                foreach (var entry in _entries.Where(e => e.Start > name.Span.Start && e.Start <= node.Span.End))
-                {
-                    entry.Diagnostic = null;
-                }
-
-                Report(name.Span, $"Rule ID '{name.Text}' must be upper-case letters and digits, ending in a digit (e.g. ARCH001)");
-            }
-
             var title = leaves.Count > 2 && leaves[2].Kind == TokenKind.String ? leaves[2] : Missing(TokenKind.String, name.Span.End);
             var body = new RuleBodySyntax(null, ImmutableArray<FixSyntax>.Empty, ImmutableArray<ExampleSyntax>.Empty, new TextSpan(node.Span.End, 0));
             return new RuleSyntax(name, title, ImmutableArray<SettingSyntax>.Empty, body, node.Span);
@@ -500,17 +481,6 @@ namespace Rules.Compiler.Language
             var id = TokenOf(node, "Identifier") ?? Missing(TokenKind.Identifier, keyword.Span.End);
             var title = TokenOf(node, "String") ?? Missing(TokenKind.String, id.Span.End);
             var failed = header != null;
-            if (id.Text.Length > 0 && !RuleIdPattern.IsMatch(id.Text))
-            {
-                // What else is wrong with the line would be a second error on it.
-                if (header != null)
-                {
-                    Drop(header);
-                }
-
-                Report(id.Span, $"Rule ID '{id.Text}' must be upper-case letters and digits, ending in a digit (e.g. ARCH001)");
-                failed = true;
-            }
 
             var settings = ImmutableArray.CreateBuilder<SettingSyntax>();
             var body = new BodyState("A rule");
@@ -1135,10 +1105,8 @@ namespace Rules.Compiler.Language
                 case "custom":
                     return new CustomConditionSyntax(RequiredToken(node, "Identifier"), span);
                 default:
-                    // Identifier: a selector, or a C# type keyword.
-                    return CSharpTypes.Contains(token.Text)
-                        ? new IsConditionSyntax(new TypeRefSyntax(ImmutableArray.Create(new NamePartSyntax(token, 0, ImmutableArray<TypeRefSyntax>.Empty, span)), span), span)
-                        : new SelectorReferenceSyntax(token, span);
+                    // Identifier: a selector, or a C# type keyword; the Binder tells them apart.
+                    return new SelectorReferenceSyntax(token, span);
             }
         }
 

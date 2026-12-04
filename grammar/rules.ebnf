@@ -116,7 +116,7 @@ Rule            ::= 'rule' Identifier /*: "a rule ID" */ String /*: "a rule titl
                     INDENT /*: "the rule's settings and effect, indented on the lines below" */
                     ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT
                     /* Identifier is the rule ID, of the form [A-Z] [A-Z0-9]* [0-9];
-                       SyntaxBuilder checks it, so a malformed ID gets its own message.
+                       see Static semantics.
                        String is the rule title (DiagnosticDescriptor.Title).
                        A rule has one RuleBody, or two or more RuleCases; never both. */
 
@@ -536,7 +536,7 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
 /* ------------------------------------------------------------------ */
 
 /*
- * - Rule IDs are unique within a rule set.
+ * - Rule IDs have the form [A-Z] [A-Z0-9]* [0-9] and are unique within a rule set.
  * - Selector names are unique and do not form cycles: a selector that refers to
  *   itself, directly or through other selectors, is an error at the reference
  *   that closes the loop. A reference to an undefined Selector is an error. These identifiers are C# type keywords, never Selectors:

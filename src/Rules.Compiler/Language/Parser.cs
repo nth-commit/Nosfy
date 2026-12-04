@@ -33,7 +33,8 @@ namespace Rules.Compiler.Language
             return new ParseResult(ruleSet, kept.OrderBy(d => d.Span.Start).ToImmutableArray());
         }
 
-        private static int LineStart(string text, int offset) =>
+        /// <summary>Where the line holding <paramref name="offset"/> starts.</summary>
+        internal static int LineStart(string text, int offset) =>
             offset == 0 ? 0 : text.LastIndexOf('\n', Math.Min(offset, text.Length) - 1) + 1;
     }
 }

@@ -173,6 +173,32 @@ namespace Rules.Compiler.Tests
             Assert.Contains("{nope}", result.Diagnostics[1].Message);
         }
 
+        /// <summary>A rule line with a syntax error doesn't also report its malformed ID.</summary>
+        [Fact]
+        public void A_line_with_a_syntax_error_gets_no_semantic_error()
+        {
+            var text = "namespace Contoso.Broken\n" + "rule bad1\n    forbid System.Console\n";
+
+            var result = RulesGenerator.Compile("Test.rules", text);
+
+            var diagnostic = Assert.Single(result.Diagnostics);
+            Assert.Equal("RULES001", diagnostic.Descriptor.Id);
+            Assert.StartsWith("Expected a rule title", diagnostic.Message);
+        }
+
+        /// <summary>A malformed rule ID on a line that parses is a semantic error.</summary>
+        [Fact]
+        public void A_malformed_rule_id_is_a_semantic_error()
+        {
+            var text = "namespace Contoso.Broken\n" + "rule bad1 \"Title\"\n    forbid System.Console\n";
+
+            var result = RulesGenerator.Compile("Test.rules", text);
+
+            var diagnostic = Assert.Single(result.Diagnostics);
+            Assert.Equal("RULES003", diagnostic.Descriptor.Id);
+            Assert.Equal("Rule ID 'bad1' must be upper-case letters and digits, ending in a digit (e.g. ARCH001)", diagnostic.Message);
+        }
+
         private static RuleBodySyntax Body(RuleSyntax rule) => Assert.IsType<RuleBodySyntax>(rule.Content.Value);
 
         /// <summary>Each diagnostic as "ID line:column 'spanned text' message", lines and columns from 1.</summary>

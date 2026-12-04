@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis.Text;
 using Rules.Compiler.Language;
 
@@ -16,6 +17,9 @@ namespace Rules.Compiler.Binding
     public sealed class Binder
     {
         private static readonly string[] UsagePlaceholders = { "symbol", "target", "site", "rule" };
+
+        /// <summary>The form of a rule ID: upper-case letters and digits, ending in a digit.</summary>
+        private static readonly Regex RuleIdPattern = new Regex("^[A-Z][A-Z0-9]*[0-9]$");
 
         /// <summary>C# type keywords, which a condition may name on their own.</summary>
         private static readonly Dictionary<string, string> CSharpTypeNames = new Dictionary<string, string>
@@ -218,7 +222,12 @@ namespace Rules.Compiler.Binding
 
                         break;
                     case RuleSyntax rule:
-                        if (rule.Id.Text.Length > 0 && !ids.Add(rule.Id.Text))
+                        // A rule whose ID is missing was reported by the parser.
+                        if (rule.Id.Text.Length > 0 && !RuleIdPattern.IsMatch(rule.Id.Text))
+                        {
+                            Error(rule.Id.Span, $"Rule ID '{rule.Id.Text}' must be upper-case letters and digits, ending in a digit (e.g. ARCH001)");
+                        }
+                        else if (rule.Id.Text.Length > 0 && !ids.Add(rule.Id.Text))
                         {
                             Error(rule.Id.Span, $"Rule ID '{rule.Id.Text}' is already used in this rule set");
                         }
@@ -1637,8 +1646,14 @@ namespace Rules.Compiler.Binding
             return ok ? new BoundParametersPredicate(parameters.Contains, types.MoveToImmutable()) : null;
         }
 
+        /// <summary>A single name in a condition: a C# type keyword names that type; any other name is a selector.</summary>
         private BoundPredicate? BindSelectorReference(SelectorReferenceSyntax reference)
         {
+            if (CSharpTypeNames.TryGetValue(reference.Name.Text, out var metadataName))
+            {
+                return new BoundSymbolPredicate(metadataName, ImmutableArray<string>.Empty, reference.Span);
+            }
+
             if (!_selectors.Contains(reference.Name.Text))
             {
                 Error(reference.Span, $"No selector is named '{reference.Name.Text}'; a single name must be a selector or a C# type keyword such as 'bool'");
