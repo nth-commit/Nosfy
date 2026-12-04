@@ -518,8 +518,9 @@ namespace Rules.ExampleRunner
                 var compilation = exampleCompilation.WithOptions(exampleCompilation.Options.WithSpecificDiagnosticOptions(
                     new Dictionary<string, ReportDiagnostic> { [id] = ReportDiagnostic.Warn }));
 
+                // A prelude may raise the rule too; only the example's own code is checked.
                 var reported = (await compilation.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync())
-                    .Where(d => d.Id == id)
+                    .Where(d => d.Id == id && d.Location.SourceTree == tree)
                     .OrderBy(d => d.Location.SourceSpan.Start)
                     .ToList();
                 foreach (var diagnostic in reported)
@@ -821,6 +822,9 @@ namespace Rules.ExampleRunner
         {
             BoundForbidUse forbid => forbid.Target,
             BoundForbidAttribute forbid => new BoundAndPredicate(ImmutableArray.Create<BoundPredicate>(new BoundAttributePredicate(forbid.Attribute), forbid.Declaration)),
+            BoundForbidModifier forbid => forbid.Declaration,
+            BoundRequireModifier require => require.Declaration,
+            BoundRequireAttribute require => new BoundAndPredicate(ImmutableArray.Create<BoundPredicate>(new BoundAttributePredicate(require.Attribute), require.Declaration)),
         };
 
         private enum NameKind
@@ -847,7 +851,7 @@ namespace Rules.ExampleRunner
             BoundOrPredicate or => or.Operands.SelectMany(Names),
             BoundAndPredicate and => and.Operands.SelectMany(Names),
             BoundNotPredicate not => Names(not.Operand),
-            BoundKeywordPredicate or BoundSelectorPredicate or BoundGlobPredicate or BoundCustomPredicate => Enumerable.Empty<Name>(),
+            BoundKeywordPredicate or BoundSelectorPredicate or BoundGlobPredicate or BoundCustomPredicate or BoundModifierPredicate => Enumerable.Empty<Name>(),
             BoundRelationPredicate relation => Names(relation.Operand),
             BoundInPredicate @in => Names(@in.Operand),
         };
@@ -861,7 +865,7 @@ namespace Rules.ExampleRunner
             BoundNotPredicate not => SelectorReferences(not.Operand),
             BoundRelationPredicate relation => SelectorReferences(relation.Operand),
             BoundInPredicate @in => SelectorReferences(@in.Operand),
-            BoundSymbolPredicate or BoundKeywordPredicate or BoundGlobPredicate or BoundAttributePredicate or BoundCustomPredicate or BoundParametersPredicate => Enumerable.Empty<string>(),
+            BoundSymbolPredicate or BoundKeywordPredicate or BoundGlobPredicate or BoundAttributePredicate or BoundCustomPredicate or BoundParametersPredicate or BoundModifierPredicate => Enumerable.Empty<string>(),
         };
 
         private static bool IsNamespace(Compilation compilation, string name) => SymbolResolver.Namespace(compilation, name) != null;

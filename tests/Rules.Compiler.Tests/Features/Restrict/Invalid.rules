@@ -6,11 +6,6 @@ rule RST002 "in before to"
         in Contoso.Orders
         to Contoso.Cli
 
-rule RST003 "at before to"
-    restrict System.Console
-        at class
-        to Contoso.Cli
-
 rule RST004 "to under not"
     restrict System.Console
         not (to Contoso.Cli)

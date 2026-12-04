@@ -4,14 +4,11 @@ selector Controller
 selector Controller
     struct
 
-selector Placed
-    at class
-
 selector Allowed
     to Contoso.Orders
 
 selector Related
-    derives (at class)
+    derives (to class)
 
 selector Unknown
     Missing

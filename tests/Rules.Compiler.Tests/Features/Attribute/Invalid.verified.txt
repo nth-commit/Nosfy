@@ -1,4 +1,4 @@
-error RULES003 (2,28): An occurrence is one attribute, and this effect's is 'attribute Audit'
+error RULES003 (2,28): An occurrence is one attribute or modifier, and this effect's is 'attribute Audit'
    2 |     forbid attribute Audit attribute Reviewed
      |                            ^^^^^^^^^^^^^^^^^^
 

@@ -60,11 +60,15 @@ namespace Rules.Engine
             var binding = new SymbolPredicate.Binding(context.Compilation);
             var useRules = new List<UseRule>();
             var attributeRules = new List<AttributeRule>();
+            var modifierRules = new List<ModifierRule>();
+            var requireRules = new List<RequireRule>();
             foreach (var rule in _rules)
             {
                 // A rule's cases are all of one kind; the rules compiler sees to that.
                 var useCases = new List<UseCase>();
                 var attributeCases = new List<AttributeCase>();
+                var modifierCases = new List<ModifierCase>();
+                var requireCases = new List<RequireCase>();
                 for (var i = 0; i < rule.Cases.Length; i++)
                 {
                     var @case = rule.Cases[i];
@@ -81,7 +85,31 @@ namespace Rules.Engine
                             }
 
                             break;
+                        case ForbidModifier forbidModifier:
+                            modifierCases.Add(new ModifierCase(i + 1, @case.Descriptor, forbidModifier.Keyword, forbidModifier.Declaration.Bind(binding)));
+                            break;
+                        case RequireModifier requireModifier:
+                            requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireModifier.Declaration.Bind(binding), requireModifier.Keyword, ImmutableArray<INamedTypeSymbol>.Empty));
+                            break;
+                        case RequireAttribute requireAttribute:
+                            var required = SymbolResolver.ResolveAttribute(context.Compilation, requireAttribute.Attribute, requireAttribute.Imports);
+                            if (!required.IsEmpty)
+                            {
+                                requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireAttribute.Declaration.Bind(binding), null, required));
+                            }
+
+                            break;
                     }
+                }
+
+                if (modifierCases.Count > 0)
+                {
+                    modifierRules.Add(new ModifierRule(rule, modifierCases.ToArray()));
+                }
+
+                if (requireCases.Count > 0)
+                {
+                    requireRules.Add(new RequireRule(rule, requireCases.ToArray()));
                 }
 
                 if (useCases.Count > 0)
@@ -130,6 +158,132 @@ namespace Rules.Engine
                 var bound = attributeRules.ToArray();
                 context.RegisterSyntaxNodeAction(c => AnalyzeAttribute(c, bound), SyntaxKind.Attribute);
             }
+
+            if (modifierRules.Count > 0 || requireRules.Count > 0)
+            {
+                var modifiers = modifierRules.ToArray();
+                var requires = requireRules.ToArray();
+                context.RegisterSymbolAction(
+                    c => AnalyzeDeclaration(c, modifiers, requires),
+                    SymbolKind.NamedType,
+                    SymbolKind.Method,
+                    SymbolKind.Property,
+                    SymbolKind.Field,
+                    SymbolKind.Event);
+            }
+        }
+
+        /// <summary>
+        /// `forbid modifier M` reports each keyword as written, on a declaration that matches.
+        /// `require` reports a declaration that matches, could carry the occurrence, and lacks it;
+        /// the diagnostic goes on the declaration's name.
+        /// </summary>
+        private static void AnalyzeDeclaration(SymbolAnalysisContext context, ModifierRule[] modifierRules, RequireRule[] requireRules)
+        {
+            var symbol = context.Symbol;
+            if (!IsWrittenDeclaration(symbol))
+            {
+                return;
+            }
+
+            var display = symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+            var site = DescribeSite(symbol);
+            foreach (var rule in modifierRules)
+            {
+                foreach (var list in Modifiers.Lists(symbol, context.CancellationToken))
+                {
+                    foreach (var token in list)
+                    {
+                        // The first case that matches reports. The declaration's `in` starts at the declaration itself.
+                        var match = rule.Cases.FirstOrDefault(c => token.IsKind(c.Kind) && c.Declaration(symbol, symbol, null));
+                        if (match != null)
+                        {
+                            context.ReportDiagnostic(Diagnostic.Create(
+                                match.Descriptor,
+                                token.GetLocation(),
+                                DiagnosticArguments.Properties(match.Number, display, match.Keyword, site, rule.Rule.Title),
+                                display,
+                                match.Keyword,
+                                site,
+                                rule.Rule.Title));
+                        }
+                    }
+                }
+            }
+
+            foreach (var rule in requireRules)
+            {
+                var match = rule.Cases.FirstOrDefault(c => c.IsMissing(symbol) && c.Declaration(symbol, symbol, null));
+                if (match == null || symbol.Locations.IsEmpty)
+                {
+                    continue;
+                }
+
+                var target = match.Keyword ?? match.Types[0].ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+                context.ReportDiagnostic(Diagnostic.Create(
+                    match.Descriptor,
+                    symbol.Locations[0],
+                    DiagnosticArguments.Properties(match.Number, display, target, site, rule.Rule.Title),
+                    display,
+                    target,
+                    site,
+                    rule.Rule.Title));
+            }
+        }
+
+        /// <summary>
+        /// A declaration the code writes, once: not an accessor, a generated member, or a field or
+        /// event after the first in its declaration, which shares the first one's modifiers and
+        /// attributes.
+        /// </summary>
+        private static bool IsWrittenDeclaration(ISymbol symbol)
+        {
+            if (symbol.IsImplicitlyDeclared || symbol.DeclaringSyntaxReferences.IsEmpty)
+            {
+                return false;
+            }
+
+            if (symbol is IMethodSymbol method && method.MethodKind is not (MethodKind.Ordinary or MethodKind.Constructor or MethodKind.StaticConstructor
+                or MethodKind.Destructor or MethodKind.UserDefinedOperator or MethodKind.Conversion or MethodKind.ExplicitInterfaceImplementation))
+            {
+                return false;
+            }
+
+            return !(symbol.DeclaringSyntaxReferences[0].GetSyntax() is VariableDeclaratorSyntax variable
+                && variable.Parent is VariableDeclarationSyntax declaration
+                && declaration.Variables[0] != variable);
+        }
+
+        /// <summary>Whether an attribute's AttributeUsage allows it on the symbol; with none, it goes anywhere.</summary>
+        private static bool AllowsOn(INamedTypeSymbol attribute, ISymbol symbol)
+        {
+            var target = symbol switch
+            {
+                INamedTypeSymbol { TypeKind: TypeKind.Class } => AttributeTargets.Class,
+                INamedTypeSymbol { TypeKind: TypeKind.Struct } => AttributeTargets.Struct,
+                INamedTypeSymbol { TypeKind: TypeKind.Enum } => AttributeTargets.Enum,
+                INamedTypeSymbol { TypeKind: TypeKind.Interface } => AttributeTargets.Interface,
+                INamedTypeSymbol { TypeKind: TypeKind.Delegate } => AttributeTargets.Delegate,
+                IMethodSymbol { MethodKind: MethodKind.Constructor or MethodKind.StaticConstructor } => AttributeTargets.Constructor,
+                IMethodSymbol => AttributeTargets.Method,
+                IPropertySymbol => AttributeTargets.Property,
+                IFieldSymbol => AttributeTargets.Field,
+                IEventSymbol => AttributeTargets.Event,
+                IParameterSymbol => AttributeTargets.Parameter,
+                ITypeParameterSymbol => AttributeTargets.GenericParameter,
+                _ => (AttributeTargets)0,
+            };
+
+            for (var type = attribute; type != null; type = type.BaseType)
+            {
+                var usage = type.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == "System.AttributeUsageAttribute");
+                if (usage is { ConstructorArguments.Length: > 0 } && usage.ConstructorArguments[0].Value is int targets)
+                {
+                    return ((AttributeTargets)targets & target) != 0;
+                }
+            }
+
+            return target != 0;
         }
 
         /// <summary>
@@ -705,6 +859,91 @@ namespace Rules.Engine
             public ImmutableArray<INamedTypeSymbol> Types { get; }
 
             public SymbolTest Declaration { get; }
+        }
+
+        /// <summary>A rule's `forbid modifier` cases, bound to a compilation.</summary>
+        private sealed class ModifierRule
+        {
+            public ModifierRule(RuleDefinition rule, ModifierCase[] cases)
+            {
+                Rule = rule;
+                Cases = cases;
+            }
+
+            public RuleDefinition Rule { get; }
+
+            public ModifierCase[] Cases { get; }
+        }
+
+        private sealed class ModifierCase
+        {
+            public ModifierCase(int number, DiagnosticDescriptor descriptor, string keyword, SymbolTest declaration)
+            {
+                Number = number;
+                Descriptor = descriptor;
+                Keyword = keyword;
+                Kind = Modifiers.KindOf(keyword);
+                Declaration = declaration;
+            }
+
+            public int Number { get; }
+
+            public DiagnosticDescriptor Descriptor { get; }
+
+            public string Keyword { get; }
+
+            public SyntaxKind Kind { get; }
+
+            public SymbolTest Declaration { get; }
+        }
+
+        /// <summary>A rule's `require` cases, bound to a compilation.</summary>
+        private sealed class RequireRule
+        {
+            public RequireRule(RuleDefinition rule, RequireCase[] cases)
+            {
+                Rule = rule;
+                Cases = cases;
+            }
+
+            public RuleDefinition Rule { get; }
+
+            public RequireCase[] Cases { get; }
+        }
+
+        /// <summary>`require modifier M`, with <see cref="Keyword"/>, or `require attribute T`, with <see cref="Types"/>.</summary>
+        private sealed class RequireCase
+        {
+            public RequireCase(int number, DiagnosticDescriptor descriptor, SymbolTest declaration, string? keyword, ImmutableArray<INamedTypeSymbol> types)
+            {
+                Number = number;
+                Descriptor = descriptor;
+                Declaration = declaration;
+                Keyword = keyword;
+                Types = types;
+            }
+
+            public int Number { get; }
+
+            public DiagnosticDescriptor Descriptor { get; }
+
+            public SymbolTest Declaration { get; }
+
+            public string? Keyword { get; }
+
+            public ImmutableArray<INamedTypeSymbol> Types { get; }
+
+            /// <summary>Whether the symbol could carry the occurrence and doesn't.</summary>
+            public bool IsMissing(ISymbol symbol)
+            {
+                if (Keyword != null)
+                {
+                    return Modifiers.CanSpell(symbol, Keyword) && !Modifiers.Spells(symbol, Keyword);
+                }
+
+                return Types.Any(t => AllowsOn(t, symbol))
+                    && !symbol.GetAttributes().Any(a => a.AttributeClass is { } attribute && Types.Any(t => SymbolPredicate.IsOrInherits(attribute, t)));
+            }
         }
 
         /// <summary>A rule's `forbid` cases, bound to a compilation. Plain classes, since netstandard2.0 lacks what records need.</summary>

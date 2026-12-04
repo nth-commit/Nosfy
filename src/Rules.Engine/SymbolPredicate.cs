@@ -39,6 +39,9 @@ namespace Rules.Engine
         /// <summary>A symbol kind (`class`, `local function`), a bare modifier (`static`), `nested` or `any`.</summary>
         public static SymbolPredicate Keyword(string keyword) => new KeywordPredicate(SymbolKeywords.Test(keyword));
 
+        /// <summary>`modifier M`: a declaration of the symbol spells the keyword.</summary>
+        public static SymbolPredicate Modifier(string keyword) => new KeywordPredicate(symbol => Modifiers.Spells(symbol, keyword));
+
         /// <summary>`derives P`: a class or record with a base class, however far up, that matches <paramref name="operand"/>.</summary>
         public static SymbolPredicate Derives(SymbolPredicate operand) => new RelationPredicate(operand, DerivesFrom);
 

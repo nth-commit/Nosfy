@@ -1,0 +1,102 @@
+target "net8.0"
+
+// `modifier M` tests the keyword as the declaration spells it. A bare `sealed`
+// tests what the symbol is, so a struct is sealed without saying so. Among an
+// effect's occurrence conditions, `modifier M` makes the occurrence that
+// keyword, and the effect's other conditions test the declaration that spells it.
+
+prelude ```
+    namespace Contoso.Generated
+    {
+        public partial class Mapper { }
+    }
+    ```
+
+selector SpelledSealed
+    modifier sealed
+
+    example "a struct and an enum are sealed without spelling it" ```
+        public sealed class [|Order|] { }
+
+        public class Invoice { }
+
+        public struct Money { }
+
+        public enum Status { Open }
+
+        public class Base
+        {
+            public virtual void Ship() { }
+        }
+
+        public class Derived : Base
+        {
+            public sealed override void [|Ship|]() { }
+        }
+        ```
+
+rule MOD001 "Sealed as written"
+    message "{symbol} spells '{target}'"
+
+    forbid modifier sealed
+
+    example "the occurrence is the keyword" ```
+        public [|sealed|] class Order { }
+
+        public class Base
+        {
+            public virtual void Ship() { }
+        }
+
+        public class Derived : Base
+        {
+            public [|sealed|] override void Ship() { }
+        }
+        ```
+
+    nonexample ```
+        public struct Money { }
+
+        public record struct Point(int X, int Y);
+        ```
+
+rule MOD002 "Partial types outside generated code"
+    forbid modifier partial
+        type
+        not (in Contoso.Generated)
+
+    example "each declaration of a partial type spells the keyword" ```
+        namespace Contoso.Orders
+        {
+            public [|partial|] class Order { }
+
+            [|partial|] class Order { }
+        }
+
+        namespace Contoso.Generated
+        {
+            public partial class Mapper { }
+        }
+        ```
+
+    nonexample "a partial method isn't a type" ```
+        namespace Contoso.Generated
+        {
+            public partial class Mapper
+            {
+                partial void OnMapped();
+            }
+        }
+        ```
+
+rule MOD003 "Static fields"
+    forbid modifier static field
+
+    example "a field's variables share its modifiers, and the keyword is reported once" ```
+        public class Order
+        {
+            private [|static|] int _count, _total;
+
+            public const int Max = 10;
+        }
+        ```

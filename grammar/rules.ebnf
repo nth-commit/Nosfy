@@ -24,7 +24,7 @@
  * Lists, one condition per line, indented under the keyword:
  *   either          at least one holds
  *   neither         none holds
- * `in`, `at` and `to` take everything after them: the rest of their line and
+ * `in` and `to` take everything after them: the rest of their line and
  * the lines after it in the same Body.
  *
  * Baselines are out of scope: a separate, generic DiagnosticSuppressor package
@@ -142,14 +142,14 @@ Severity        ::= 'error' | 'warning' | 'info' | 'hidden'
 /* ------------------------------------------------------------------ */
 
 Effect          ::= ( 'forbid' | 'require' | 'restrict' ) Body
-                    /* The conditions before the first `in`, `at` or `to` describe an
+                    /* The conditions before the first `in` or `to` describe an
                        occurrence; that keyword and everything after it describe
                        where (the subject). See Static semantics.
                          forbid System.Console
                          forbid DataAccess
                              in Controller
                          require modifier sealed
-                             at Handler
+                             Handler
                          restrict Infrastructure
                              to Contoso.**.Composition */
 
@@ -170,7 +170,6 @@ Factor          ::= 'not' Factor
                   | Primary
 
 Locate          ::= 'in' Line                /* inside, or attached to, a matching declaration */
-                  | 'at' Line                /* attached to a matching declaration itself */
                   | 'to' Line                /* `restrict` only: where the occurrence is allowed */
 
 
@@ -336,9 +335,10 @@ Modifier        ::= Accessibility
                          partial   types, methods and properties declared partial
                          const     consts and constant locals
                        So `not abstract` excludes interfaces. `modifier M` tests the
-                       keyword as written: `require modifier sealed` flags a struct
-                       that matches the subject. In fix actions (`add` / `remove`),
-                       a modifier is the keyword. */
+                       keyword as written: a struct is sealed, but doesn't spell
+                       `sealed`. `require modifier M` tests only declarations where
+                       C# allows M and doesn't imply it (see Effects). In fix
+                       actions (`add` / `remove`), a modifier is the keyword. */
 
 Accessibility   ::= 'public' | 'internal' | 'protected' | 'private'
                     /* Each keyword tests one part of the declared accessibility:
@@ -550,7 +550,7 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *   generic suffix (`IHandler<,>`) matches that arity only; a part without one
  *   matches the name at any arity. The runner doesn't check globs, since a
  *   glob that matches nothing in the examples may match the analyzed code.
- * - Occurrences. An Effect's conditions before its first `in`, `at` or `to`
+ * - Occurrences. An Effect's conditions before its first `in` or `to`
  *   describe an occurrence:
  *   - With `attribute`, `modifier`, a NameTest or `file`, the occurrence is
  *     that attribute, keyword, name or document on a declaration. Every other
@@ -603,7 +603,7 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *     report it. Out of reach: `dynamic`, which binds at run time; reflection;
  *     the types of implicitly typed lambda parameters; the Dispose behind
  *     `using`; and generated code, which the analyzer skips.
- * - Subjects. `in`, `at` and `to` take the rest of their line and the lines
+ * - Subjects. `in` and `to` take the rest of their line and the lines
  *   after it in their Body; those conditions test declarations, each on its
  *   own.
  *     in P   the occurrence is inside, or attached to, a declaration that
@@ -616,11 +616,10 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *            or event. Lambdas are not declarations; their parameters are.
  *            The global namespace is not a declaration, so `in any` holds
  *            for anything inside a type or a named namespace.
- *     at P   the occurrence is attached to a declaration that matches P
  *     to P   `restrict X to P` means `forbid X` where the occurrence is not
  *            `in P`. A `restrict` needs a `to`, after its occurrence and at
  *            the top level of its conditions; no other effect may have one,
- *            and an `in` or `at` can't come before it. Like `in`'s operand,
+ *            and an `in` can't come before it. Like `in`'s operand,
  *            `to`'s tests declarations, each on its own.
  *            A reference is also allowed when its site, or a declaration
  *            containing it, matches X's own conditions (so infrastructure
@@ -630,14 +629,32 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *     forbid    reports each occurrence that matches. A `to` in a `forbid` or
  *               `require` is an error.
  *     restrict  as forbid.
- *     require   reports each declaration that matches the subject and has no
- *               matching occurrence. It needs exactly one top-level `in` or
- *               `at`, which names the subject. With `at`, the occurrence must be
- *               attached to the declaration itself.
+ *     require   reports each declaration that matches the effect's other
+ *               conditions and lacks the occurrence: an attribute, a modifier,
+ *               a name shape or a file name. The occurrence is one of these;
+ *               a `require` of a reference is an error. It needs at least one
+ *               condition besides the occurrence, such as a kind, a selector
+ *               or `in`. It tests only declarations that can carry the
+ *               occurrence:
+ *                 modifier   where C# allows the keyword and doesn't imply
+ *                            it: not a struct for `sealed`, not a static or
+ *                            abstract class, not an override for an access
+ *                            keyword, not a member the compiler generates.
+ *                            `require modifier const` is an error, since
+ *                            adding the keyword can't make a const.
+ *                 attribute  where the attribute's AttributeUsage allows it.
+ *                 name       a name the author chooses (see Names below).
+ *                 file       a top-level type.
+ *               When kind keywords, `derives`, `implements`, `parameters` and
+ *               selectors show that none of the declarations can spell a
+ *               modifier, the rule is an error, as in `require modifier
+ *               sealed` with `namespace`; likewise for `forbid modifier`.
+ *     `at` was dropped from the language. On an attached occurrence the
+ *     effect's other conditions already test the declaration it is on. The
+ *     parser reports an `at` and reads on as if it weren't there.
  * - Inside a Selector, and inside the operand of `derives`, `implements` and
  *   `returns`, conditions test a symbol: `in P` means one of its containing
- *   declarations matches P, not the symbol itself. `at` and `to` are errors
- *   there. A Selector tests the symbol in the position where it is used: in an
+ *   declarations matches P, not the symbol itself. `to` is an error there. A Selector tests the symbol in the position where it is used: in an
  *   effect, the referenced symbol, and its `in` tests the declarations around
  *   that symbol, not around the reference.
  * - `custom Name` calls a static method Name on the generated analyzer's class,

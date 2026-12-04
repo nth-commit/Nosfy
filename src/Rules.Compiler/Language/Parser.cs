@@ -42,7 +42,7 @@ namespace Rules.Compiler.Language
             "custom", "any",
         };
 
-        private static readonly HashSet<string> LocateKeywords = new HashSet<string> { "in", "at", "to" };
+        private static readonly HashSet<string> LocateKeywords = new HashSet<string> { "in", "to" };
 
         private static readonly HashSet<string> SettingKeywords = new HashSet<string>
         {
@@ -828,6 +828,7 @@ namespace Rules.Compiler.Language
                 else
                 {
                     var lineStart = _pos;
+                    var misplaced = _misplaced.Count;
                     try
                     {
                         ParseLine(segments);
@@ -835,9 +836,12 @@ namespace Rules.Compiler.Language
                         {
                             throw Unexpected("the end of the line");
                         }
+
+                        SettleMisplaced(misplaced, lineFailed: false);
                     }
                     catch (ParseException e)
                     {
+                        SettleMisplaced(misplaced, lineFailed: true);
                         SkipRestOfLine(depth, stopAtIndent: true);
                         Record(e, lineStart);
                         segments.Clear();
@@ -894,20 +898,45 @@ namespace Rules.Compiler.Language
 
         /// <summary>
         /// Line ::= OrExpr Locate? | Locate. Adds the line to <paramref name="segments"/>:
-        /// conditions, and the `in`, `at` and `to` keywords between them.
+        /// conditions, and the `in` and `to` keywords between them.
         /// </summary>
         private void ParseLine(List<object> segments)
         {
+            SkipAt();
             if (!IsLocate(Current))
             {
                 segments.Add(ParseOr());
             }
 
-            while (IsLocate(Current))
+            while (IsLocate(Current) || AtKeyword("at"))
             {
+                if (SkipAt())
+                {
+                    // What followed `at` joins the line's conditions.
+                    segments.Add(ParseOr());
+                    continue;
+                }
+
                 segments.Add(Advance());
                 segments.Add(ParseOr());
             }
+        }
+
+        /// <summary>
+        /// `at` was dropped from the language: on an attribute, modifier, name or file, the
+        /// effect's other conditions test the declaration it is on. Reports an `at` once its line
+        /// parses, and reads on as if it weren't there.
+        /// </summary>
+        private bool SkipAt()
+        {
+            if (!AtKeyword("at"))
+            {
+                return false;
+            }
+
+            Misplaced(Current.Span, "Leave out 'at': an effect's conditions on an attribute, modifier, name or file already test the declaration it's on");
+            Advance();
+            return true;
         }
 
         private static bool IsLocate(Token token) => token.Kind == TokenKind.Keyword && LocateKeywords.Contains(token.Value);

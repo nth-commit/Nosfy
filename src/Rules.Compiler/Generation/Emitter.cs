@@ -125,6 +125,9 @@ namespace Rules.Compiler.Generation
         {
             BoundForbidUse forbid => $"new {Engine}.ForbidUse({Predicate(forbid.Target)})",
             BoundForbidAttribute forbid => $"new {Engine}.ForbidAttribute({Predicate(forbid.Declaration)}, {Names(forbid.Attribute.Reference, forbid.Attribute.Imports)})",
+            BoundForbidModifier forbid => $"new {Engine}.ForbidModifier({Predicate(forbid.Declaration)}, {Literal(forbid.Keyword)})",
+            BoundRequireModifier require => $"new {Engine}.RequireModifier({Predicate(require.Declaration)}, {Literal(require.Keyword)})",
+            BoundRequireAttribute require => $"new {Engine}.RequireAttribute({Predicate(require.Declaration)}, {Names(require.Attribute.Reference, require.Attribute.Imports)})",
         };
 
         private static string Predicate(BoundPredicate predicate) => predicate switch
@@ -140,6 +143,7 @@ namespace Rules.Compiler.Generation
             BoundGlobPredicate glob => $"{Engine}.SymbolPredicate.Glob({string.Join(", ", glob.Parts.Select(Literal))})",
             BoundAttributePredicate attribute => $"{Engine}.SymbolPredicate.Attribute({Names(attribute.Attribute.Reference, attribute.Attribute.Imports)})",
             BoundCustomPredicate custom => $"{Engine}.SymbolPredicate.{CustomFactory(custom.Form)}({Identifier(custom.Method)})",
+            BoundModifierPredicate modifier => $"{Engine}.SymbolPredicate.Modifier({Literal(modifier.Keyword)})",
             BoundParametersPredicate parameters => $"{Engine}.SymbolPredicate.Parameters({(parameters.Contains ? "true" : "false")}{string.Concat(parameters.Types.Select(t => $", new {Engine}.TypeName({Names(t.Reference, t.Imports)})"))})",
         };
 

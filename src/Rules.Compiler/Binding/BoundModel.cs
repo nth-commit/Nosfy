@@ -72,7 +72,7 @@ namespace Rules.Compiler.Binding
     /// <summary>`custom Name`: a static method on the analyzer's partial class.</summary>
     public sealed record BoundCustomFix(string Method);
 
-    public union BoundEffect(BoundForbidUse, BoundForbidAttribute);
+    public union BoundEffect(BoundForbidUse, BoundForbidAttribute, BoundForbidModifier, BoundRequireModifier, BoundRequireAttribute);
 
     /// <summary>
     /// `forbid Target`, where the occurrence is a reference. A `restrict` lowers to this too:
@@ -85,6 +85,18 @@ namespace Rules.Compiler.Binding
     /// tests the declaration the attribute is attached to, and its `in` starts at that declaration.
     /// </summary>
     public sealed record BoundForbidAttribute(BoundAttributeType Attribute, BoundPredicate Declaration);
+
+    /// <summary>
+    /// `forbid modifier M`, where the occurrence is the keyword as written. <paramref name="Declaration"/>
+    /// tests the declaration that spells it.
+    /// </summary>
+    public sealed record BoundForbidModifier(string Keyword, BoundPredicate Declaration);
+
+    /// <summary>`require modifier M`: each declaration that matches, and could spell the keyword, spells it.</summary>
+    public sealed record BoundRequireModifier(string Keyword, BoundPredicate Declaration);
+
+    /// <summary>`require attribute T`: each declaration that matches, and could carry the attribute, has it.</summary>
+    public sealed record BoundRequireAttribute(BoundAttributeType Attribute, BoundPredicate Declaration);
 
     /// <summary>An attribute type's name, which may leave out the "Attribute" suffix.</summary>
     /// <param name="Reference">As for <see cref="BoundSymbolPredicate.Reference"/>.</param>
@@ -108,7 +120,8 @@ namespace Rules.Compiler.Binding
         BoundGlobPredicate,
         BoundAttributePredicate,
         BoundCustomPredicate,
-        BoundParametersPredicate);
+        BoundParametersPredicate,
+        BoundModifierPredicate);
 
     /// <summary>A name: a namespace, a type and the types deriving from it, or a member and its overrides.</summary>
     /// <param name="Reference">
@@ -173,4 +186,7 @@ namespace Rules.Compiler.Binding
     /// <summary>`custom Name`: a static method on the generated analyzer's partial class.</summary>
     /// <param name="Form">How the method is called, by its signature.</param>
     public sealed record BoundCustomPredicate(string Method, CustomForm Form);
+
+    /// <summary>`modifier M` as a test: a declaration of the symbol spells the keyword.</summary>
+    public sealed record BoundModifierPredicate(string Keyword);
 }

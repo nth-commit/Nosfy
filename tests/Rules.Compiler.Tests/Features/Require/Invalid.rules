@@ -1,0 +1,40 @@
+rule REQ001 "Which declarations"
+    require modifier sealed
+
+rule REQ002 "A kind that can't spell the keyword"
+    require modifier sealed
+        namespace
+
+rule REQ003 "A selector's kinds"
+    require modifier async
+        Types
+
+rule REQ004 "Nothing to require"
+    require System.Console
+        class
+
+rule REQ005 "Const"
+    require modifier const
+        field
+
+rule REQ006 "at"
+    require modifier sealed
+        at class
+
+rule REQ007 "Mixed cases"
+    case
+        forbid modifier sealed
+    case
+        require modifier sealed
+            class
+
+rule REQ008 "Forbid on a kind that can't spell it"
+    forbid modifier virtual
+        either
+            class
+            struct
+
+selector Types
+    either
+        class
+        interface

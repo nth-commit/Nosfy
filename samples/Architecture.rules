@@ -170,7 +170,7 @@ rule ARCH002 "Request handlers must be sealed"
     message "{symbol} handles requests and must be sealed"
 
     require modifier sealed
-        at Handler
+        Handler
 
     example ```
         public class [|GetOrderHandler|] : MediatR.IRequestHandler<int, string> { }

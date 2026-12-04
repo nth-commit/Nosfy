@@ -1,4 +1,4 @@
-error RULES003 (6,5): This case flags references, and the rule's first case flags attributes; a rule's cases all flag attributes or all flag references, so put this check in a rule of its own
+error RULES003 (6,5): This case flags references, and the rule's first case flags attributes; a rule's cases all flag one kind of occurrence, so put this check in a rule of its own
    6 |     case
      |     ^^^^
 

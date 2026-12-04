@@ -328,8 +328,7 @@ lands a slice of the language and turns on rules in the samples.
      receiver counts as its first parameter.
 
 6. **Fixes** → ARCH003's "Remove [ApiController]" fix, and MIN004's fix in
-   the Minimal sample
-   (in progress)
+   the Minimal sample (done)
    - A `CodeFixProvider` nested in each analyzer class, in the rule set's
      assembly. The analyzer never touches it, so the compiler loads the
      analyzer without the Workspaces assembly. Fix-all uses Roslyn's batch
@@ -355,8 +354,26 @@ lands a slice of the language and turns on rules in the samples.
      templates and `$todo`, `remove statement`, `todo`, `fix manual`, a fix
      with more than one action, and one code action per alternative.
 
-7. **`require`** → ARCH002, and STYLE001–STYLE010
+7. **`require`** → ARCH002, and STYLE001–STYLE010 (in progress)
    - Report declarations that lack something: a modifier, an attribute, a
-     name shape, a file name.
-   - Add `at`, name tests (`prefix`, `suffix`, `case`, `word`), `file`, and
-     the `{expected}` placeholder.
+     name shape, a file name. `forbid` takes the same occurrences.
+   - Add name tests (`prefix`, `suffix`, `case`, `word`), `file`, and the
+     `{expected}` placeholder.
+   - Drop `at`. On an attribute, modifier, name or file, the effect's other
+     conditions already test the declaration it is on, so `at` added nothing
+     there. Its other meaning, a reference attached to a declaration but not
+     inside it, had no rule that needed it.
+   - A `require` names its declarations with at least one condition besides
+     the occurrence, such as a kind, a selector or `in`.
+   - The analyzer tests only declarations that can carry the occurrence: a
+     modifier where C# allows it and doesn't imply it, an attribute where
+     its `AttributeUsage` allows it, a name the code chooses (not a
+     constructor, operator, explicit implementation or override), and a file
+     for top-level types.
+   - The compiler reports a rule whose declarations can't carry its
+     occurrence, as in `require modifier sealed` on namespaces, when it can
+     tell their kinds from kind keywords, `derives`, `implements` and
+     selectors.
+   - Fixes derived from `require` and from `forbid` of these occurrences
+     come after detection: add a modifier or attribute, remove a modifier,
+     rename to `{expected}`, rename the document.

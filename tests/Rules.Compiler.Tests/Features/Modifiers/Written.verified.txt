@@ -1,0 +1,29 @@
+reported MOD001 (warning) (44,18): Order spells 'sealed'
+  44 |         public [|sealed|] class Order { }
+     |                  ^^^^^^
+
+reported MOD001 (warning) (53,22): Derived.Ship() spells 'sealed'
+  53 |             public [|sealed|] override void Ship() { }
+     |                      ^^^^^^
+
+reported MOD002 (warning) (71,22): Partial types outside generated code
+  71 |             public [|partial|] class Order { }
+     |                      ^^^^^^^
+
+reported MOD002 (warning) (73,15): Partial types outside generated code
+  73 |             [|partial|] class Order { }
+     |               ^^^^^^^
+
+reported MOD003 (warning) (98,23): Static fields
+  98 |             private [|static|] int _count, _total;
+     |                       ^^^^^^
+
+matched SpelledSealed (19,31): class Order
+  19 |         public sealed class [|Order|] { }
+     |                               ^^^^^
+
+matched SpelledSealed (34,43): method Derived.Ship()
+  34 |             public sealed override void [|Ship|]() { }
+     |                                           ^^^^
+
+Examples: 6 passed, 0 failed.

@@ -1,0 +1,21 @@
+reported REQ001 (warning) (42,24): OrderHandler must be 'sealed'
+  42 |         public class [|OrderHandler|] : IHandler { }
+     |                        ^^^^^^^^^^^^
+
+reported REQ001 (warning) (46,28): Outer.InnerHandler must be 'sealed'
+  46 |             public class [|InnerHandler|] : IHandler { }
+     |                            ^^^^^^^^^^^^
+
+reported REQ002 (warning) (82,31): Contoso.Orders.Order.Ship() needs [Contoso.Annotations.AuditAttribute]
+  82 |                 public void [|Ship|]() { }
+     |                               ^^^^
+
+reported REQ003 (warning) (114,27): Private fields are readonly
+ 114 |             private int [|_count|];
+     |                           ^^^^^^
+
+reported REQ004 (warning) (128,24): Kinds that can't carry the attribute
+ 128 |         public class [|Order|] { }
+     |                        ^^^^^
+
+Examples: 7 passed, 0 failed.

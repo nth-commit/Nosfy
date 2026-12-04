@@ -17,7 +17,7 @@ namespace Rules.Compiler.Tests
     {
         public static TheoryData<string, string> Supported => new TheoryData<string, string>
         {
-            { "samples/Architecture.rules", "Controller DataAccess Handler Infrastructure ARCH001 ARCH003 ARCH004 ARCH005" },
+            { "samples/Architecture.rules", "Controller DataAccess Handler Infrastructure ARCH001 ARCH002 ARCH003 ARCH004 ARCH005" },
         };
 
         [Theory]

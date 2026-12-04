@@ -77,4 +77,57 @@ namespace Rules.Engine
 
         public string[] Imports { get; }
     }
+
+    /// <summary>`forbid modifier M`: the keyword, as written, on a declaration that matches <see cref="Declaration"/>.</summary>
+    public sealed class ForbidModifier : RuleEffect
+    {
+        /// <param name="declaration">Tests the declaration that spells the keyword; its `in` starts at that declaration.</param>
+        public ForbidModifier(SymbolPredicate declaration, string keyword)
+        {
+            Declaration = declaration;
+            Keyword = keyword;
+        }
+
+        public SymbolPredicate Declaration { get; }
+
+        public string Keyword { get; }
+    }
+
+    /// <summary>
+    /// `require modifier M`: each declaration that matches <see cref="Declaration"/>, and could spell
+    /// the keyword, spells it.
+    /// </summary>
+    public sealed class RequireModifier : RuleEffect
+    {
+        public RequireModifier(SymbolPredicate declaration, string keyword)
+        {
+            Declaration = declaration;
+            Keyword = keyword;
+        }
+
+        public SymbolPredicate Declaration { get; }
+
+        public string Keyword { get; }
+    }
+
+    /// <summary>
+    /// `require attribute T`: each declaration that matches <see cref="Declaration"/>, and that the
+    /// attribute's AttributeUsage allows it on, has the attribute or one deriving from it.
+    /// </summary>
+    public sealed class RequireAttribute : RuleEffect
+    {
+        /// <param name="attribute">The attribute type's name, as for <see cref="SymbolPredicate.Attribute"/>.</param>
+        public RequireAttribute(SymbolPredicate declaration, string attribute, params string[] imports)
+        {
+            Declaration = declaration;
+            Attribute = attribute;
+            Imports = imports;
+        }
+
+        public SymbolPredicate Declaration { get; }
+
+        public string Attribute { get; }
+
+        public string[] Imports { get; }
+    }
 }

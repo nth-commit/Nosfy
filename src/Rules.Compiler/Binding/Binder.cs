@@ -62,8 +62,15 @@ namespace Rules.Compiler.Binding
         /// <summary>The generated analyzer's full name, whose partial class holds `custom` methods.</summary>
         private string _analyzerType = "";
 
-        /// <summary>While an attribute occurrence's conditions bind: they test the declaration carrying it.</summary>
-        private bool _attributeOccurrence;
+        /// <summary>
+        /// While an attached occurrence's conditions bind, "an attribute" or "a modifier": they
+        /// test the declaration carrying it.
+        /// </summary>
+        private string? _attachedOccurrence;
+
+        /// <summary>Each modifier occurrence's declarations, checked once every selector is bound.</summary>
+        private readonly List<(BoundPredicate Declaration, string Keyword, TextSpan Span)> _kindChecks =
+            new List<(BoundPredicate, string, TextSpan)>();
 
         private Binder(CustomMethods? customs) => _customs = customs;
 
@@ -201,6 +208,12 @@ namespace Rules.Compiler.Binding
 
                         break;
                 }
+            }
+
+            // Selectors may come after the rules that use them, so kinds are checked once all are bound.
+            foreach (var (declaration, keyword, span) in _kindChecks)
+            {
+                CheckCanCarry(declaration, keyword, span);
             }
 
             return new BoundRuleSet(
@@ -407,7 +420,8 @@ namespace Rules.Compiler.Binding
 
         /// <summary>
         /// Each case is a check of its own, with its own message or the rule's. An occurrence is
-        /// a reference or an attribute, and a rule's cases all flag one kind, so the first case
+        /// a reference, an attribute, a modifier or a declaration that lacks one, and a rule's
+        /// cases all flag one kind, so the first case
         /// that matches an occurrence is the one that reports it.
         /// </summary>
         /// <param name="ruleMessage">The rule's message format; null when it has errors.</param>
@@ -415,23 +429,21 @@ namespace Rules.Compiler.Binding
         {
             var bound = ImmutableArray.CreateBuilder<BoundCase>(cases.Cases.Length);
             var ok = true;
-            bool? attributes = null;
+            string? flags = null;
             foreach (var @case in cases.Cases)
             {
                 var message = @case.Message is { } caseMessage ? BindMessage(caseMessage.Value) : ruleMessage;
                 var (effect, fixes) = BindBody(@case.Body, "case");
                 if (effect is { } boundEffect)
                 {
-                    var isAttribute = boundEffect is BoundForbidAttribute;
-                    if (attributes is { } first && first != isAttribute)
+                    var kind = Flags(boundEffect);
+                    if (flags != null && flags != kind)
                     {
-                        Error(@case.Keyword.Span, first
-                            ? "This case flags references, and the rule's first case flags attributes; a rule's cases all flag attributes or all flag references, so put this check in a rule of its own"
-                            : "This case flags attributes, and the rule's first case flags references; a rule's cases all flag references or all flag attributes, so put this check in a rule of its own");
+                        Error(@case.Keyword.Span, $"This case flags {kind}, and the rule's first case flags {flags}; a rule's cases all flag one kind of occurrence, so put this check in a rule of its own");
                         ok = false;
                     }
 
-                    attributes ??= isAttribute;
+                    flags ??= kind;
                 }
 
                 if (effect is { } e && fixes is { } f && message != null)
@@ -446,6 +458,15 @@ namespace Rules.Compiler.Binding
 
             return ok ? bound.MoveToImmutable() : null;
         }
+
+        /// <summary>What an effect reports, for errors.</summary>
+        private static string Flags(BoundEffect effect) => effect switch
+        {
+            BoundForbidUse => "references",
+            BoundForbidAttribute => "attributes",
+            BoundForbidModifier => "modifiers",
+            BoundRequireModifier or BoundRequireAttribute => "declarations that lack something",
+        };
 
         /// <param name="owner">"rule" or "case", for errors.</param>
         private (BoundEffect? Effect, ImmutableArray<BoundFix>? Fixes) BindBody(RuleBodySyntax body, string owner)
@@ -522,6 +543,12 @@ namespace Rules.Compiler.Binding
                         return null;
                     case BoundForbidAttribute:
                         return new BoundRemoveAttributeFix();
+                    case BoundForbidModifier:
+                        NotSupported(fix.Title.Span, "A fix derived from 'forbid modifier'");
+                        return null;
+                    case BoundRequireModifier or BoundRequireAttribute:
+                        NotSupported(fix.Title.Span, "A fix derived from 'require'");
+                        return null;
                     default:
                         Error(fix.Title.Span, "This fix has no actions, so it is derived from the effect, and a 'forbid' of a reference has no fix to derive; give the fix a 'custom' action that calls a C# method in the rules project");
                         return null;
@@ -589,41 +616,64 @@ namespace Rules.Compiler.Binding
         }
 
         /// <summary>
-        /// Splits an effect's top-level conditions into the occurrence's and the `in`, `at` or `to`
-        /// after them, which the parser puts last. An `attribute T` among the occurrence's
-        /// conditions makes the occurrence that attribute; the other conditions then test the
-        /// declaration it is attached to.
+        /// Splits an effect's top-level conditions into the occurrence's and the `in` or `to`
+        /// after them, which the parser puts last. An `attribute T` or `modifier M` among the
+        /// occurrence's conditions makes the occurrence that attribute or keyword; the other
+        /// conditions then test the declaration it is on. A `require` takes one of these, and
+        /// reports the declarations that lack it.
         /// </summary>
         private BoundEffect? BindEffect(EffectSyntax effect)
         {
             var verb = effect.Verb.Value;
-            if (verb == "require")
-            {
-                // Walk the conditions anyway, so unknown selectors and the like are reported too.
-                BindCondition(effect.Condition, Context.Effect);
-                NotSupported(effect.Verb.Span, "'require'");
-                return null;
-            }
-
             var restrict = verb == "restrict";
+            var require = verb == "require";
             var context = restrict ? Context.Restrict : Context.Effect;
             var operands = effect.Condition is AllConditionSyntax all ? all.Operands : ImmutableArray.Create(effect.Condition);
             var locate = operands[operands.Length - 1] is LocateConditionSyntax last ? last : null;
             var occurrence = locate == null ? operands : operands.RemoveAt(operands.Length - 1);
 
-            var attributes = occurrence.Where(o => o is AttributeConditionSyntax).ToList();
-            var attribute = attributes.Count > 0 && attributes[0] is AttributeConditionSyntax first ? first : null;
-            foreach (var extra in attributes.Skip(1))
+            var attachedIndexes = Enumerable.Range(0, occurrence.Length)
+                .Where(i => occurrence[i] is AttributeConditionSyntax or ModifierConditionSyntax)
+                .ToList();
+            var attribute = attachedIndexes.Count > 0 && occurrence[attachedIndexes[0]] is AttributeConditionSyntax a ? a : null;
+            var modifier = attachedIndexes.Count > 0 && occurrence[attachedIndexes[0]] is ModifierConditionSyntax m ? m : null;
+            var attached = attribute != null ? $"attribute {attribute.Attribute}" : modifier != null ? $"modifier {modifier.Modifier.Value}" : null;
+            var attachedSpan = attribute?.Span ?? modifier?.Span ?? default;
+            foreach (var extra in attachedIndexes.Skip(1))
             {
-                Error(extra.Span, $"An occurrence is one attribute, and this effect's is 'attribute {attribute!.Attribute}'");
+                Error(occurrence[extra].Span, $"An occurrence is one attribute or modifier, and this effect's is '{attached}'");
             }
 
-            var conditions = attribute == null ? occurrence : occurrence.Where(o => !(o is AttributeConditionSyntax)).ToImmutableArray();
-            _attributeOccurrence = attribute != null;
+            var conditions = attached == null ? occurrence : occurrence.RemoveAt(attachedIndexes[0]);
+            _attachedOccurrence = attribute != null ? "an attribute" : modifier != null ? "a modifier" : null;
             var bound = BindOperands(conditions, context);
-            _attributeOccurrence = false;
+            _attachedOccurrence = null;
             var attributeType = attribute == null ? null : BindAttributeType(attribute.Attribute);
+            var keyword = modifier?.Modifier.Value;
             var ok = bound != null && (attribute == null || attributeType != null);
+
+            if (require && attached == null)
+            {
+                // A name test or `file` among the conditions was reported as unsupported.
+                if (!conditions.Any(c => c is NameTestSyntax or FileConditionSyntax))
+                {
+                    Error(effect.Verb.Span, "A 'require' needs what each declaration must have, such as 'modifier sealed' or 'attribute Serializable'");
+                }
+
+                ok = false;
+            }
+
+            if (require && attached != null && conditions.IsEmpty && locate == null)
+            {
+                Error(effect.Verb.Span, $"A 'require' needs a condition that says which declarations must have '{attached}', such as a kind, a selector or 'in', as in 'class' on the line after 'require modifier sealed'");
+                ok = false;
+            }
+
+            if (require && keyword == "const")
+            {
+                Error(attachedSpan, "A const needs a constant value, so adding the keyword can't meet 'require modifier const'; use 'forbid' for the declarations that must not be const");
+                ok = false;
+            }
 
             BoundPredicate? where = null;
             BoundPredicate? allowed = null;
@@ -646,7 +696,7 @@ namespace Rules.Compiler.Binding
                     ok &= allowed != null;
                 }
 
-                if (conditions.IsEmpty && attribute == null)
+                if (conditions.IsEmpty && attached == null)
                 {
                     Error(effect.Verb.Span, "A 'restrict' needs an occurrence before 'to', such as a name or a selector");
                     ok = false;
@@ -664,14 +714,25 @@ namespace Rules.Compiler.Binding
             }
 
             var tested = All(bound!.Value.Select(b => (BoundPredicate?)b).ToArray());
-            if (attributeType != null)
+            if (attached != null)
             {
                 // An attached occurrence gets no allowance for matching its own conditions: the
                 // declaration carrying it always does.
                 var declaration = restrict
                     ? All(tested, new BoundNotPredicate(new BoundInPredicate(allowed!.Value)))
                     : All(tested, where);
-                return new BoundForbidAttribute(attributeType, declaration);
+                if (keyword != null)
+                {
+                    _kindChecks.Add((declaration, keyword, attachedSpan));
+                }
+
+                return (require, keyword) switch
+                {
+                    (true, null) => new BoundRequireAttribute(attributeType!, declaration),
+                    (true, _) => new BoundRequireModifier(keyword, declaration),
+                    (false, null) => new BoundForbidAttribute(attributeType!, declaration),
+                    (false, _) => new BoundForbidModifier(keyword, declaration),
+                };
             }
 
             // A reference is allowed where `to` holds, and where its own conditions hold around
@@ -680,6 +741,20 @@ namespace Rules.Compiler.Binding
                 ? All(tested, new BoundNotPredicate(new BoundInPredicate(new BoundOrPredicate(ImmutableArray.Create(allowed!.Value, tested)))))
                 : All(tested, where);
             return new BoundForbidUse(target);
+        }
+
+        /// <summary>
+        /// Reports a modifier occurrence whose declarations can't spell the keyword, as far as
+        /// their kinds tell: `require modifier sealed` on namespaces could never report.
+        /// </summary>
+        private void CheckCanCarry(BoundPredicate declaration, string keyword, TextSpan span)
+        {
+            var kinds = DeclarationKindsOf.Of(declaration, name => _boundSelectors.TryGetValue(name, out var s) ? s.Condition : null);
+            var spelling = DeclarationKindsOf.Spelling(keyword);
+            if ((kinds & spelling) == 0)
+            {
+                Error(span, $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, which can't be '{keyword}', so it would never report; 'modifier {keyword}' goes on {DeclarationKindsOf.Describe(spelling)}");
+            }
         }
 
         /// <summary>The conditions that are there, joined by AND: `any` for none, the condition itself for one.</summary>
@@ -729,7 +804,7 @@ namespace Rules.Compiler.Binding
             ParametersConditionSyntax parameters => BindParameters(parameters),
             AssemblyConditionSyntax assembly => Unsupported<BoundPredicate>(assembly.Span, "'assembly'"),
             AttributeConditionSyntax attribute => BindAttributeType(attribute.Attribute) is { } type ? new BoundAttributePredicate(type) : (BoundPredicate?)null,
-            ModifierConditionSyntax modifier => Unsupported<BoundPredicate>(modifier.Span, "'modifier'"),
+            ModifierConditionSyntax modifier => new BoundModifierPredicate(modifier.Modifier.Value),
             NameTestSyntax test => Unsupported<BoundPredicate>(test.Span, $"'{test.Keyword.Value}'"),
             FileConditionSyntax file => Unsupported<BoundPredicate>(file.Span, "'file'"),
             CustomConditionSyntax custom => BindCustom(custom, context),
@@ -739,8 +814,8 @@ namespace Rules.Compiler.Binding
         };
 
         /// <summary>
-        /// `in` tests the declarations around a symbol or reference. `at` waits for `require`.
-        /// A `restrict`'s top-level `to` is bound with its effect, so any `to` here is misplaced.
+        /// `in` tests the declarations around a symbol or reference. A `restrict`'s top-level `to`
+        /// is bound with its effect, so any `to` here is misplaced.
         /// </summary>
         private BoundPredicate? BindLocate(LocateConditionSyntax locate, Context context)
         {
@@ -755,15 +830,11 @@ namespace Rules.Compiler.Binding
             {
                 Error(locate.Keyword.Span, $"'{keyword}' can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements' and 'returns', test a symbol on its own; use 'in' for the declarations around it");
             }
-            else if (keyword == "to")
+            else
             {
                 Error(locate.Keyword.Span, context == Context.Restrict
                     ? "'to' goes at the top level of a 'restrict', after the occurrence, as in 'restrict Infrastructure to Contoso.**.Composition'"
                     : "'to' belongs to 'restrict'; use 'in' to say where an occurrence is");
-            }
-            else
-            {
-                NotSupported(locate.Keyword.Span, $"'{keyword}'");
             }
 
             // Bind the operand only to report what is wrong inside it.
@@ -813,9 +884,9 @@ namespace Rules.Compiler.Binding
                     return null;
                 }
 
-                if (_attributeOccurrence)
+                if (_attachedOccurrence is { } attached)
                 {
-                    Error(custom.Method.Span, $"'custom {name}' takes a Reference, but this effect's occurrence is an attribute, and its conditions test the declaration carrying it; take an ISymbol instead");
+                    Error(custom.Method.Span, $"'custom {name}' takes a Reference, but this effect's occurrence is {attached}, and its conditions test the declaration carrying it; take an ISymbol instead");
                     return null;
                 }
             }

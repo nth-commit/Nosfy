@@ -54,7 +54,7 @@ namespace Rules.Compiler.Tests
         [InlineData("forbid local function", "local function")]
         [InlineData("forbid attribute System.Obsolete in class", "all(attribute System.Obsolete, in(class))")]
         [InlineData("forbid DataAccess\n        in Controller", "all(DataAccess, in(Controller))")]
-        [InlineData("forbid\n        System.Console\n        at method\n        public", "all(System.Console, at(all(method, public)))")]
+        [InlineData("forbid\n        System.Console\n        in method\n        public", "all(System.Console, in(all(method, public)))")]
         [InlineData("restrict type Infra to (Contoso.Composition or Infra)", "all(type, Infra, to(either(Contoso.Composition, Infra)))")]
         [InlineData("forbid X.Y\n        parameters contains (int, string)", "all(X.Y, parameters contains)")]
         [InlineData("forbid prefix (\"I\" or \"T\") case pascal", "all(prefix, case)")]
@@ -69,7 +69,7 @@ namespace Rules.Compiler.Tests
         {
             const string effect =
                 "require suffix \"Async\"\n" +
-                "        at method\n" +
+                "        method\n" +
                 "        either\n" +
                 "            public\n" +
                 "            protected\n" +
@@ -78,7 +78,7 @@ namespace Rules.Compiler.Tests
                 "            **.Main";
 
             Assert.Equal(
-                "all(suffix, at(all(method, either(public, protected), neither(Contoso.Tests, **.Main))))",
+                "all(suffix, method, either(public, protected), neither(Contoso.Tests, **.Main))",
                 Show(ParseEffect(effect).Condition));
         }
 

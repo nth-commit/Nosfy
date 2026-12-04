@@ -1,0 +1,135 @@
+using Contoso.Annotations
+
+target "net8.0"
+
+// `require` reports each declaration that lacks a modifier or attribute. Its
+// other conditions say which declarations must have it. The analyzer tests
+// only declarations that can have it: a modifier where C# allows the keyword
+// and doesn't imply it, and an attribute where its AttributeUsage allows it.
+
+prelude ```
+    namespace Contoso.Annotations
+    {
+        [System.AttributeUsage(System.AttributeTargets.Class | System.AttributeTargets.Method)]
+        public class AuditAttribute : System.Attribute { }
+
+        public sealed class SecurityAuditAttribute : AuditAttribute { }
+    }
+
+    namespace Contoso.Handlers
+    {
+        public interface IHandler { }
+    }
+
+    namespace Contoso.Orders
+    {
+        public interface IOrderEvents { }
+    }
+    ```
+
+selector Handler
+    implements Contoso.Handlers.IHandler
+
+rule REQ001 "Handlers are sealed"
+    message "{symbol} must be '{target}'"
+
+    require modifier sealed
+        Handler
+
+    example "the diagnostic is on the declaration's name" ```
+        using Contoso.Handlers;
+
+        public class [|OrderHandler|] : IHandler { }
+
+        public class Outer
+        {
+            public class [|InnerHandler|] : IHandler { }
+        }
+        ```
+
+    nonexample "a struct, a static class, an abstract class and an interface can't be sealed" ```
+        using Contoso.Handlers;
+
+        public sealed class OrderHandler : IHandler { }
+
+        public struct ValueHandler : IHandler { }
+
+        public abstract class HandlerBase : IHandler { }
+
+        public interface ISpecialHandler : IHandler { }
+        ```
+
+    nonexample "a record's generated members don't spell anything" ```
+        using Contoso.Handlers;
+
+        public sealed record OrderHandler(int Id) : IHandler;
+        ```
+
+rule REQ002 "Audited public methods"
+    message "{symbol} needs [{target}]"
+
+    require attribute Audit
+        public method
+        in Contoso.Orders
+
+    example "an attribute deriving from the one required meets it" ```
+        using Contoso.Annotations;
+
+        namespace Contoso.Orders
+        {
+            public class Order
+            {
+                public void [|Ship|]() { }
+
+                [Audit]
+                public void Cancel() { }
+
+                [SecurityAudit]
+                public void Refund() { }
+
+                private void Track() { }
+            }
+        }
+        ```
+
+    nonexample "'in' limits the rule to Contoso.Orders" ```
+        using Contoso.Annotations;
+
+        namespace Contoso.Billing
+        {
+            public class Invoice
+            {
+                public void Send() { }
+            }
+        }
+        ```
+
+rule REQ003 "Private fields are readonly"
+    require modifier readonly
+        private field
+
+    example "a const field can't be readonly, and each variable of a field is reported" ```
+        public class Order
+        {
+            private int [|_count|];
+            private readonly int _total;
+            private const int Max = 10;
+            public int Lines;
+        }
+        ```
+
+rule REQ004 "Kinds that can't carry the attribute"
+    require attribute Audit
+        type
+
+    example "AttributeUsage allows [Audit] on classes only, among types" ```
+        using Contoso.Annotations;
+
+        public class [|Order|] { }
+
+        public struct Money { }
+
+        public interface IPriced { }
+
+        public enum Status { Open }
+        ```

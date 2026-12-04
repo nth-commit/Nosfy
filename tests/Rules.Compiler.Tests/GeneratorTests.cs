@@ -144,7 +144,7 @@ namespace Rules.Compiler.Tests
             Assert.Empty(generated);
             Assert.NotEmpty(diagnostics);
             Assert.All(diagnostics, d => Assert.Equal("RULES002", d.Id));
-            Assert.Contains(diagnostics, d => d.GetMessage() == "'require' is not supported by this version of the rules compiler");
+            Assert.Contains(diagnostics, d => d.GetMessage() == "A fix derived from 'require' is not supported by this version of the rules compiler");
             Assert.All(diagnostics, d => Assert.EndsWith("Architecture.rules", d.Location.GetLineSpan().Path));
         }
 
@@ -216,7 +216,8 @@ namespace Rules.Compiler.Tests
 
         [Theory]
         [InlineData("    forbid Unknown\n", "RULES003", "No selector is named 'Unknown'")]
-        [InlineData("    require modifier sealed\n        at class\n", "RULES002", "'require' is not supported")]
+        [InlineData("    require modifier sealed\n", "RULES003", "A 'require' needs a condition that says which declarations")]
+        [InlineData("    require modifier sealed\n        namespace\n", "RULES003", "This rule's declarations are namespaces")]
         [InlineData("    restrict System.Console\n", "RULES003", "A 'restrict' needs 'to'")]
         [InlineData("    forbid System.Collections.Generic.List<int>\n", "RULES002", "A closed generic type reference is not supported")]
         [InlineData("    case\n        forbid System.Console\n    case \"files\"\n        message \"{nope}\"\n        forbid System.IO.File\n", "RULES003", "Unknown placeholder '{nope}'")]
