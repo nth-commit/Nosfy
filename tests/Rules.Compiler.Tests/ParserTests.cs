@@ -216,8 +216,8 @@ namespace Rules.Compiler.Tests
         [InlineData("add sealed on site", "add sealed Site")]
         [InlineData("remove static", "remove static Default")]
         [InlineData("rename to \"{name}Async\"", "rename to {name}Async")]
-        [InlineData("replace with \"global::System.Console.Out\"", "replace with global::System.Console.Out")]
-        [InlineData("replace with ```\n            $receiver.Trim()\n            ```", "replace with $receiver.Trim()\n")]
+        [InlineData("substitute \"global::System.Console.Out\"", "substitute global::System.Console.Out")]
+        [InlineData("substitute ```\n            $receiver.Trim()\n            ```", "substitute $receiver.Trim()\n")]
         [InlineData("remove statement", "remove statement")]
         [InlineData("todo \"Check the caller\" on site", "todo Check the caller Site")]
         [InlineData("custom AddControllerBase", "custom AddControllerBase")]
@@ -288,10 +288,10 @@ namespace Rules.Compiler.Tests
         [InlineData("rename \"x\"", "Expected 'to', found string \"x\"")]
         [InlineData("add attribute", "Expected a string or code block template, found the end of the line")]
         [InlineData("add", "Expected 'attribute' or a modifier, found the end of the line")]
-        [InlineData("replace with 42", "Expected a string or code block template, found number 42")]
+        [InlineData("substitute 42", "Expected a string or code block template, found number 42")]
         [InlineData("remove", "Expected 'attribute', 'statement' or a modifier, found the end of the line")]
         [InlineData("add sealed on nowhere", "Expected 'symbol', 'site' or 'site type', found identifier 'nowhere'")]
-        [InlineData("frob", "Expected a fix action ('add', 'remove', 'rename', 'replace', 'todo' or 'custom'), found identifier 'frob'")]
+        [InlineData("frob", "Expected a fix action ('add', 'remove', 'rename', 'substitute', 'todo' or 'custom'), found identifier 'frob'")]
         public void Reports_fix_action_errors(string action, string message)
         {
             var result = Parser.Parse($"rule FIX1 \"Title\"\n    forbid System.Console\n    fix \"Title\"\n        {action}\n");
@@ -329,7 +329,7 @@ namespace Rules.Compiler.Tests
             AddModifierActionSyntax a => $"add {a.Modifier.Value} {a.Target}",
             RemoveModifierActionSyntax a => $"remove {a.Modifier.Value} {a.Target}",
             RenameActionSyntax a => $"rename to {a.NewName.Value}",
-            ReplaceActionSyntax a => $"replace with {a.Template.Value}",
+            SubstituteActionSyntax a => $"substitute {a.Template.Value}",
             RemoveStatementActionSyntax => "remove statement",
             TodoActionSyntax a => $"todo {a.Note.Value} {a.Target}",
             CustomActionSyntax a => $"custom {a.Method.Value}",

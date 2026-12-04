@@ -1,0 +1,25 @@
+error RULES003 (5,9): 'substitute' replaces a reference, and this rule flags attributes
+   5 |         substitute "global::System.ObsoleteAttribute"
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error RULES003 (11,20): A 'substitute' template is a C# expression once its $todo markers are written, and this one isn't; C# says: Unexpected token ';'
+  11 |         substitute "global::System.DateTime.UtcNow;;"
+     |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error RULES003 (17,20): A '$' in a template starts a hole or $todo; write '$$' for a '$' of its own
+  17 |         substitute "$ 5"
+     |                    ^^^^^
+
+error RULES003 (23,20): This template's $todo( has no closing ')'
+  23 |         substitute "$todo(\"Finish\", global::System.DateTime.UtcNow"
+     |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error RULES003 (29,20): A $todo starts with its note in quotes, on one line and without '*/', as in $todo("Translate the settings")
+  29 |         substitute "$todo(\"\")"
+     |                    ^^^^^^^^^^^^^
+
+error RULES003 (35,20): A 'substitute' template is a C# expression once its $todo markers are written, and this one isn't; it is empty
+  35 |         substitute "  "
+     |                    ^^^^
+
+No analyzer generated.

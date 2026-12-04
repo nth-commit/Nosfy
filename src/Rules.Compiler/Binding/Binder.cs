@@ -68,6 +68,9 @@ namespace Rules.Compiler.Binding
         /// </summary>
         private string? _attachedOccurrence;
 
+        /// <summary>The ID of the rule being bound, for the TODO markers its fixes write.</summary>
+        private string _ruleId = "";
+
         /// <summary>Each modifier occurrence's declarations, checked once every selector is bound.</summary>
         private readonly List<(BoundPredicate Declaration, string? Keyword, TextSpan Span)> _kindChecks =
             new List<(BoundPredicate, string?, TextSpan)>();
@@ -372,6 +375,7 @@ namespace Rules.Compiler.Binding
 
         private BoundRule? BindRule(RuleSyntax rule, string defaultCategory)
         {
+            _ruleId = rule.Id.Value;
             var settings = new Dictionary<string, SettingSyntax>();
             foreach (var setting in rule.Settings)
             {
@@ -577,6 +581,8 @@ namespace Rules.Compiler.Binding
             {
                 case CustomActionSyntax custom:
                     return BindCustomFix(custom);
+                case SubstituteActionSyntax substitute:
+                    return BindSubstitute(substitute, effect);
                 default:
                     NotSupported(action.Span, action switch
                     {
@@ -585,13 +591,187 @@ namespace Rules.Compiler.Binding
                         AddModifierActionSyntax => "'add' with a modifier",
                         RemoveModifierActionSyntax => "'remove' with a modifier",
                         RenameActionSyntax => "'rename'",
-                        ReplaceActionSyntax => "'replace with'",
+                        SubstituteActionSyntax => "'substitute'",
                         RemoveStatementActionSyntax => "'remove statement'",
                         TodoActionSyntax => "'todo'",
                         _ => "This fix action",
                     });
                     return null;
             }
+        }
+
+        /// <summary>
+        /// `substitute T` replaces the flagged reference with the template's C#: a call with its
+        /// arguments, a member access with its receiver, or a name. Each `$todo` becomes a TODO
+        /// marker comment. Holes such as `$arg0` aren't built yet.
+        /// </summary>
+        private BoundFixAction? BindSubstitute(SubstituteActionSyntax substitute, BoundEffect? effect)
+        {
+            if (effect is { } bound && bound.Value is not BoundForbidUse)
+            {
+                Error(substitute.Span, $"'substitute' replaces a reference, and this rule flags {Flags(bound)}");
+                return null;
+            }
+
+            var template = substitute.Template;
+            var code = new StringBuilder();
+            if (!ExpandTemplate(template, template.Value, 0, code, nested: false, out _))
+            {
+                return null;
+            }
+
+            var text = code.ToString().Trim();
+            var error = Microsoft.CodeAnalysis.CSharp.SyntaxFactory.ParseExpression(text).GetDiagnostics()
+                .FirstOrDefault(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error);
+            if (text.Length == 0 || error != null)
+            {
+                var problem = text.Length == 0 ? "it is empty" : $"C# says: {error!.GetMessage()}";
+                Error(template.Span, $"A 'substitute' template is a C# expression once its $todo markers are written, and this one isn't; {problem}");
+                return null;
+            }
+
+            return effect == null ? (BoundFixAction?)null : new BoundSubstituteFix(text);
+        }
+
+        /// <summary>
+        /// Writes template text as C#, from <paramref name="start"/>: `$$` as `$`, and each
+        /// `$todo("note")` or `$todo("note", code)` as a comment `/* TODO(RuleId): note */`
+        /// before the code. Parentheses nest; with <paramref name="nested"/>, an unmatched `)`
+        /// ends the text, and <paramref name="end"/> is where.
+        /// </summary>
+        private bool ExpandTemplate(Token template, string text, int start, StringBuilder code, bool nested, out int end)
+        {
+            var depth = 0;
+            for (var i = start; i < text.Length; i++)
+            {
+                var c = text[i];
+                if (c == '(')
+                {
+                    depth++;
+                }
+                else if (c == ')')
+                {
+                    if (depth == 0 && nested)
+                    {
+                        end = i;
+                        return true;
+                    }
+
+                    depth--;
+                }
+                else if (c == '$')
+                {
+                    if (i + 1 < text.Length && text[i + 1] == '$')
+                    {
+                        code.Append('$');
+                        i++;
+                        continue;
+                    }
+
+                    var name = new string(text.Skip(i + 1).TakeWhile(ch => char.IsLetterOrDigit(ch) || ch == '_').ToArray());
+                    if (name == "todo" && i + 5 < text.Length && text[i + 5] == '(')
+                    {
+                        if (!ExpandTodo(template, text, i + 6, code, out i))
+                        {
+                            end = i;
+                            return false;
+                        }
+
+                        continue;
+                    }
+
+                    if (name.Length == 0)
+                    {
+                        Error(template.Span, "A '$' in a template starts a hole or $todo; write '$$' for a '$' of its own");
+                    }
+                    else
+                    {
+                        NotSupported(template.Span, $"A hole in a 'substitute' template ('${name}')");
+                    }
+
+                    end = i;
+                    return false;
+                }
+
+                code.Append(c);
+            }
+
+            end = text.Length;
+            if (nested)
+            {
+                Error(template.Span, "This template's $todo( has no closing ')'");
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>`$todo("note")` or `$todo("note", code)`, from just after `$todo(`; <paramref name="end"/> is at its `)`.</summary>
+        private bool ExpandTodo(Token template, string text, int start, StringBuilder code, out int end)
+        {
+            end = start;
+            var i = start;
+            while (i < text.Length && char.IsWhiteSpace(text[i]))
+            {
+                i++;
+            }
+
+            var note = new StringBuilder();
+            var closed = false;
+            if (i < text.Length && text[i] == '"')
+            {
+                for (i++; i < text.Length; i++)
+                {
+                    if (text[i] == '\\' && i + 1 < text.Length)
+                    {
+                        note.Append(text[++i]);
+                    }
+                    else if (text[i] == '"')
+                    {
+                        closed = true;
+                        i++;
+                        break;
+                    }
+                    else
+                    {
+                        note.Append(text[i]);
+                    }
+                }
+            }
+
+            if (!closed || note.ToString().Trim().Length == 0 || note.ToString().Contains("*/") || note.ToString().Contains("\n"))
+            {
+                Error(template.Span, "A $todo starts with its note in quotes, on one line and without '*/', as in $todo(\"Translate the settings\")");
+                return false;
+            }
+
+            code.Append($"/* TODO({_ruleId}): {note.ToString().Trim()} */");
+            while (i < text.Length && char.IsWhiteSpace(text[i]))
+            {
+                i++;
+            }
+
+            if (i < text.Length && text[i] == ',')
+            {
+                code.Append(' ');
+                var inner = new StringBuilder();
+                if (!ExpandTemplate(template, text, i + 1, inner, nested: true, out end))
+                {
+                    return false;
+                }
+
+                code.Append(inner.ToString().Trim());
+                return true;
+            }
+
+            if (i < text.Length && text[i] == ')')
+            {
+                end = i;
+                return true;
+            }
+
+            Error(template.Span, "A $todo's note is followed by ')' or by ', ' and the code to start from");
+            return false;
         }
 
         /// <summary>`custom Name` as a fix action binds to a static method on the analyzer's partial class.</summary>

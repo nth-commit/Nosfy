@@ -311,3 +311,82 @@ namespace Rules.Engine
         }
     }
 }
+
+namespace Rules.Engine
+{
+    /// <summary>
+    /// `substitute T`: replaces the flagged reference with C#. A call is replaced with its
+    /// arguments, a member access with its receiver, and a type name with what qualifies it;
+    /// where only a type can go, T is a type. Names written in full, as in global::System.Text.Json.JsonSerializer, get a
+    /// using directive and their short form.
+    /// </summary>
+    public sealed class SubstituteFix : FixAction
+    {
+        private readonly string _code;
+
+        /// <param name="code">The C# to write, its TODO markers written as comments.</param>
+        public SubstituteFix(string code) => _code = code;
+
+        public override System.Collections.Generic.IEnumerable<string?> Variants(Diagnostic diagnostic)
+        {
+            if (diagnostic.Location.SourceTree?.GetRoot() is { } root && Target(root, diagnostic.Location.SourceSpan) != null)
+            {
+                yield return null;
+            }
+        }
+
+        public override async System.Threading.Tasks.Task<Document> ApplyAsync(Document document, Diagnostic diagnostic, System.Threading.CancellationToken cancellationToken)
+        {
+            var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+            if (root == null || Target(root, diagnostic.Location.SourceSpan) is not { } target)
+            {
+                return document;
+            }
+
+            SyntaxNode replacement = target is TypeSyntax type && SyntaxFacts.IsInTypeOnlyContext(type)
+                ? SyntaxFactory.ParseTypeName(_code)
+                : SyntaxFactory.ParseExpression(_code);
+            // The reference's own comments go around the template's, such as a TODO marker before it.
+            replacement = replacement
+                .WithLeadingTrivia(target.GetLeadingTrivia().AddRange(replacement.GetLeadingTrivia()))
+                .WithTrailingTrivia(replacement.GetTrailingTrivia().AddRange(target.GetTrailingTrivia()))
+                .WithAdditionalAnnotations(Microsoft.CodeAnalysis.Simplification.Simplifier.Annotation, Microsoft.CodeAnalysis.Simplification.Simplifier.AddImportsAnnotation);
+            var changed = document.WithSyntaxRoot(root.ReplaceNode(target, replacement));
+            changed = await Microsoft.CodeAnalysis.Editing.ImportAdder.AddImportsAsync(changed, Microsoft.CodeAnalysis.Simplification.Simplifier.AddImportsAnnotation, cancellationToken: cancellationToken).ConfigureAwait(false);
+            changed = await Microsoft.CodeAnalysis.Simplification.Simplifier.ReduceAsync(changed, Microsoft.CodeAnalysis.Simplification.Simplifier.Annotation, cancellationToken: cancellationToken).ConfigureAwait(false);
+            return await Microsoft.CodeAnalysis.Formatting.Formatter.FormatAsync(changed, Microsoft.CodeAnalysis.Formatting.Formatter.Annotation, cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// The expression a reference at <paramref name="span"/> writes: a name with what qualifies
+        /// it, then the call it names. Null in a using directive, or where the reference writes no
+        /// expression.
+        /// </summary>
+        private static SyntaxNode? Target(SyntaxNode root, Microsoft.CodeAnalysis.Text.TextSpan span)
+        {
+            var node = root.FindNode(span, getInnermostNodeForTie: true);
+            while (true)
+            {
+                switch (node.Parent)
+                {
+                    case MemberAccessExpressionSyntax access when access.Name == node:
+                    case QualifiedNameSyntax qualified when qualified.Right == node:
+                    case AliasQualifiedNameSyntax alias when alias.Name == node:
+                        node = node.Parent;
+                        continue;
+                }
+
+                break;
+            }
+
+            if (node.Parent is InvocationExpressionSyntax invocation && invocation.Expression == node)
+            {
+                node = invocation;
+            }
+
+            return node is ExpressionSyntax && !node.AncestorsAndSelf().Any(n => n is UsingDirectiveSyntax or MemberBindingExpressionSyntax)
+                ? node
+                : null;
+        }
+    }
+}

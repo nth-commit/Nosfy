@@ -1,0 +1,13 @@
+error CS0117 (33,70): SFL001 fix example, its 'becomes' block: 'JsonSerializer' does not contain a definition for 'Serialise'
+  33 |                 public string Export(object order) => JsonSerializer.Serialise(/* TODO(SFL001): Pass the value to serialize */);
+     |                                                                      ^^^^^^^^^
+
+reported SFL001 (warning) (25,85): Serialize with System.Text.Json
+  25 |                 public string Export(object order) => Newtonsoft.Json.JsonConvert.[|SerializeObject|](order);
+     |                                                                                     ^^^^^^^^^^^^^^^
+
+fixed SFL001 (25,85): Use JsonSerializer.Serialize
+  25 |                 public string Export(object order) => Newtonsoft.Json.JsonConvert.[|SerializeObject|](order);
+     |                                                                                     ^^^^^^^^^^^^^^^
+
+Examples: 0 passed, 1 failed.

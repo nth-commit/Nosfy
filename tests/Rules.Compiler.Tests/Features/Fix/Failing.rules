@@ -76,3 +76,27 @@ rule FIX004 "One type per file"
         becomes in "Orders.cs" ```
             public class OrderService { }
             ```
+
+// A TODO marker excuses only the errors of the code a person still has to
+// write: here a call's missing argument. A misspelled name in the template
+// still fails the 'becomes' block.
+rule FIX005 "No Console.WriteLine"
+    forbid System.Console.WriteLine
+
+    fix "Log it"
+        substitute "global::System.Diagnostics.Trace.TraceInformatio($todo(\"Pass the message\"))"
+
+        example ```
+            public class Greeter
+            {
+                public void Greet() => System.Console.[|WriteLine|]("Hello");
+            }
+            ```
+        becomes ```
+            using System.Diagnostics;
+
+            public class Greeter
+            {
+                public void Greet() => Trace.TraceInformatio(/* TODO(FIX005): Pass the message */);
+            }
+            ```

@@ -77,10 +77,10 @@ namespace Rules.Compiler.Language
             "method", "modifier", "namespace", "neither", "nested", "nonexample", "not", "on", "or",
             "override", "parameter", "parameters", "partial", "pascal", "prefix", "prelude",
             "private", "property", "protected", "public", "readonly", "record", "remove", "rename",
-            "replace", "require", "restrict", "returns", "rule", "sealed", "selector",
-            "severity", "site", "statement", "static", "struct", "suffix", "symbol", "target", "to",
-            "todo", "type", "typeparam", "upper_snake", "using", "version", "virtual", "warning",
-            "with", "word",
+            "require", "restrict", "returns", "rule", "sealed", "selector",
+            "severity", "site", "statement", "static", "struct", "substitute", "suffix", "symbol",
+            "target", "to", "todo", "type", "typeparam", "upper_snake", "using", "version",
+            "virtual", "warning", "word",
         };
 
         /// <summary>Punctuation, longest first so `**` lexes as one token.</summary>

@@ -22,6 +22,10 @@ error RULES010 (73,9): FIX004 fix example: the 'becomes' block is in "Orders.cs"
   73 |         example in "Service.cs" ```
      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+error CS0117 (100,46): FIX005 fix example, its 'becomes' block: 'Trace' does not contain a definition for 'TraceInformatio'
+ 100 |                 public void Greet() => Trace.TraceInformatio(/* TODO(FIX005): Pass the message */);
+     |                                              ^^^^^^^^^^^^^^^
+
 reported FIX001 (warning) (6,16): No Obsolete
    6 |             [[|System.Obsolete|]]
      |                ^^^^^^^^^^^^^^^
@@ -42,6 +46,10 @@ reported FIX004 (warning) (74,28): One type per file
   74 |             public class [|OrderService|] { }
      |                            ^^^^^^^^^^^^
 
+reported FIX005 (warning) (92,57): No Console.WriteLine
+  92 |                 public void Greet() => System.Console.[|WriteLine|]("Hello");
+     |                                                         ^^^^^^^^^
+
 fixed FIX001 (6,16): Remove [Obsolete]
    6 |             [[|System.Obsolete|]]
      |                ^^^^^^^^^^^^^^^
@@ -58,4 +66,8 @@ fixed FIX004 (74,28): Rename file to OrderService.cs
   74 |             public class [|OrderService|] { }
      |                            ^^^^^^^^^^^^
 
-Examples: 1 passed, 6 failed.
+fixed FIX005 (92,57): Log it
+  92 |                 public void Greet() => System.Console.[|WriteLine|]("Hello");
+     |                                                         ^^^^^^^^^
+
+Examples: 1 passed, 7 failed.

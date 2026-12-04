@@ -116,7 +116,7 @@ namespace Rules.Compiler.Language
 
     // FixAction ::= 'add' 'attribute' Template FixTarget? | 'remove' 'attribute' TypeRef FixTarget?
     //             | 'add' Modifier FixTarget? | 'remove' Modifier FixTarget? | 'rename' 'to' String
-    //             | 'replace' 'with' Template | 'remove' 'statement' | 'todo' String FixTarget?
+    //             | 'substitute' Template | 'remove' 'statement' | 'todo' String FixTarget?
     //             | 'custom' Identifier
     public union FixActionSyntax(
         AddAttributeActionSyntax,
@@ -124,7 +124,7 @@ namespace Rules.Compiler.Language
         AddModifierActionSyntax,
         RemoveModifierActionSyntax,
         RenameActionSyntax,
-        ReplaceActionSyntax,
+        SubstituteActionSyntax,
         RemoveStatementActionSyntax,
         TodoActionSyntax,
         CustomActionSyntax)
@@ -136,7 +136,7 @@ namespace Rules.Compiler.Language
             AddModifierActionSyntax a => a.Span,
             RemoveModifierActionSyntax a => a.Span,
             RenameActionSyntax a => a.Span,
-            ReplaceActionSyntax a => a.Span,
+            SubstituteActionSyntax a => a.Span,
             RemoveStatementActionSyntax a => a.Span,
             TodoActionSyntax a => a.Span,
             CustomActionSyntax a => a.Span,
@@ -163,7 +163,7 @@ namespace Rules.Compiler.Language
     public sealed record RenameActionSyntax(Token NewName, TextSpan Span);
 
     /// <param name="Template">A string or code block.</param>
-    public sealed record ReplaceActionSyntax(Token Template, TextSpan Span);
+    public sealed record SubstituteActionSyntax(Token Template, TextSpan Span);
 
     public sealed record RemoveStatementActionSyntax(TextSpan Span);
 

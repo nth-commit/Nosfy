@@ -64,7 +64,10 @@ namespace Rules.Compiler.Binding
     /// <param name="TitleFormat">The code action's title, with placeholders numbered as in MessageFormat.</param>
     public sealed record BoundFix(string TitleFormat, BoundFixAction Action);
 
-    public union BoundFixAction(BoundDerivedFix, BoundCustomFix);
+    public union BoundFixAction(BoundDerivedFix, BoundSubstituteFix, BoundCustomFix);
+
+    /// <summary>`substitute T`: replace the flagged reference with C#, its TODO markers written.</summary>
+    public sealed record BoundSubstituteFix(string Code);
 
     /// <summary>
     /// A fix without actions, derived from the effect: remove a forbidden attribute or modifier,

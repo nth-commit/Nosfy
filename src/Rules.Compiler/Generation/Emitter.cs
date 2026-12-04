@@ -128,6 +128,7 @@ namespace Rules.Compiler.Generation
                 BoundRequireFile => $"new {Engine}.RenameDocumentFix()",
                 _ => throw new System.InvalidOperationException("The binder derives no fix from this effect."),
             },
+            BoundSubstituteFix substitute => $"new {Engine}.SubstituteFix({Literal(substitute.Code)})",
             BoundCustomFix custom => $"new {Engine}.CustomFix({Identifier(custom.Method)})",
         };
 

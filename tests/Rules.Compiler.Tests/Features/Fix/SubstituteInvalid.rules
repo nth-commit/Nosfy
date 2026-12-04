@@ -1,0 +1,35 @@
+rule SIN001 "Not a reference"
+    forbid attribute System.Obsolete
+
+    fix "Swap it"
+        substitute "global::System.ObsoleteAttribute"
+
+rule SIN002 "Not an expression"
+    forbid System.DateTime.Now
+
+    fix "Broken"
+        substitute "global::System.DateTime.UtcNow;;"
+
+rule SIN003 "A lone dollar"
+    forbid System.DateTime.Now
+
+    fix "Price"
+        substitute "$ 5"
+
+rule SIN004 "An unclosed todo"
+    forbid System.DateTime.Now
+
+    fix "Unclosed"
+        substitute "$todo(\"Finish\", global::System.DateTime.UtcNow"
+
+rule SIN005 "A todo without a note"
+    forbid System.DateTime.Now
+
+    fix "Empty"
+        substitute "$todo(\"\")"
+
+rule SIN006 "An empty template"
+    forbid System.DateTime.Now
+
+    fix "Nothing"
+        substitute "  "

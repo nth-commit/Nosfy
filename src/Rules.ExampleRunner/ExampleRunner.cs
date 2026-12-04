@@ -471,7 +471,8 @@ namespace Rules.ExampleRunner
                 Token block,
                 string? path,
                 bool canMark,
-                TextSpan exampleSpan)
+                TextSpan exampleSpan,
+                string? todoRule = null)
             {
                 var marked = Markup.Parse(block.Value);
                 if (!canMark && !marked.Spans.IsEmpty)
@@ -482,7 +483,11 @@ namespace Rules.ExampleRunner
 
                 var tree = ExampleSetup.Parse(marked.Code, path ?? "Example.cs");
                 var compilation = setup.Compilation.AddSyntaxTrees(tree);
-                var errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+                var allowed = todoRule == null ? null : TodoErrors(tree, todoRule);
+                var errors = compilation.GetDiagnostics()
+                    .Where(d => d.Severity == DiagnosticSeverity.Error)
+                    .Where(d => allowed == null || d.Location.SourceTree != tree || !allowed(d))
+                    .ToList();
                 foreach (var error in errors)
                 {
                     var span = setup.PreludeOf(error.Location.SourceTree) is { } prelude
@@ -493,6 +498,48 @@ namespace Rules.ExampleRunner
 
                 return errors.Count == 0 ? (compilation, tree, marked) : null;
             }
+
+            /// <summary>
+            /// The errors that the code a fix left to a person causes, at the rule's TODO markers in a
+            /// `becomes` block: errors in the code after a marker, as `$todo("note", code)` writes
+            /// it, and a call's complaints about its arguments when a marker is among them. Any
+            /// other error, such as a misspelled name in the template, still fails the example.
+            /// </summary>
+            private static Func<Diagnostic, bool> TodoErrors(SyntaxTree tree, string ruleId)
+            {
+                var code = new List<TextSpan>();
+                var calls = new List<TextSpan>();
+                foreach (var marker in tree.GetRoot().DescendantTrivia()
+                    .Where(t => t.IsKind(SyntaxKind.MultiLineCommentTrivia) && t.ToString().Contains($"TODO({ruleId}):")))
+                {
+                    // A comment after a token on its line trails that token; the marker is for the code after it.
+                    var next = marker.Token.TrailingTrivia.Contains(marker) ? marker.Token.GetNextToken() : marker.Token;
+                    var written = next.Parent?.AncestorsAndSelf()
+                        .TakeWhile(n => n.SpanStart == next.SpanStart && n is Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax)
+                        .LastOrDefault();
+                    if (written != null)
+                    {
+                        code.Add(written.Span);
+                    }
+
+                    if (next.Parent?.AncestorsAndSelf().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.BaseArgumentListSyntax>().FirstOrDefault() is { Parent: { } call } list
+                        && list.FullSpan.Contains(marker.Span))
+                    {
+                        calls.Add(call.Span);
+                    }
+                }
+
+                return error =>
+                    code.Any(span => span.Contains(error.Location.SourceSpan))
+                    || (ArgumentErrors.Contains(error.Id) && calls.Any(span => span.Contains(error.Location.SourceSpan)));
+            }
+
+            /// <summary>
+            /// A call's complaints about its arguments: none given for a required parameter, no
+            /// overload or constructor that takes that many, an argument of the wrong type, type
+            /// arguments it can't infer.
+            /// </summary>
+            private static readonly HashSet<string> ArgumentErrors = new HashSet<string> { "CS7036", "CS1501", "CS1503", "CS1729", "CS0411" };
 
             /// <returns>Whether the example passed.</returns>
             /// <param name="caseNumber">For a case's example, the case, whose diagnostics alone are checked.</param>
@@ -505,9 +552,10 @@ namespace Rules.ExampleRunner
                 Token block,
                 string? path,
                 bool expectViolation,
-                TextSpan exampleSpan)
+                TextSpan exampleSpan,
+                bool allowTodoErrors = false)
             {
-                if (Compile(setup, name, block, path, expectViolation, exampleSpan) is not { } compiled)
+                if (Compile(setup, name, block, path, expectViolation, exampleSpan, allowTodoErrors ? id : null) is not { } compiled)
                 {
                     return false;
                 }
@@ -608,7 +656,7 @@ namespace Rules.ExampleRunner
                     return false;
                 }
 
-                return await CheckAsync(setup, id, caseNumber, $"{name}, its 'becomes' block", analyzers, example.After, example.AfterPath?.Value ?? path, expectViolation: false, example.Span);
+                return await CheckAsync(setup, id, caseNumber, $"{name}, its 'becomes' block", analyzers, example.After, example.AfterPath?.Value ?? path, expectViolation: false, example.Span, allowTodoErrors: true);
             }
 
             /// <summary>The code fix provider generated in the rule's analyzer class.</summary>

@@ -203,12 +203,13 @@ FixBody         ::= INDENT FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample
                     /* Actions apply in order and produce one code action. The
                        examples after them show what the fix writes. */
 
-FixAction       ::= 'add' 'attribute' Template FixTarget?
+FixAction       ::= /* One verb each: add, remove, substitute, plus rename, todo and custom. */
+                    'add' 'attribute' Template FixTarget?
                   | 'remove' 'attribute' TypeRef FixTarget?
                   | 'add' Modifier FixTarget?
                   | 'remove' Modifier FixTarget?
                   | 'rename' 'to' String     /* placeholder {name}: current simple name */
-                  | 'replace' 'with' Template
+                  | 'substitute' Template    /* the flagged reference, with the template */
                   | 'remove' 'statement'     /* the statement containing the reference */
                   | 'todo' String FixTarget? /* TODO comment above the target; see $todo */
                   | 'custom' Identifier
@@ -730,8 +731,13 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *     apart by their order.
  *   - A hole is valid only where the occurrence binds it ($arguments needs a
  *     call or object creation, and so on).
- *   - After holes are substituted, a `replace` template parses as an expression,
- *     or as a type when the reference is a type name. An `add attribute` template
+ *   - `substitute` takes a reference occurrence; on any other it is an error.
+ *     It replaces the expression the reference writes: a call with its
+ *     arguments, a member access with its receiver, and a type name with what
+ *     qualifies it. In a using directive or after `?.` it isn't offered.
+ *   - After holes are filled in and each $todo is written as its comment, a
+ *     `substitute` template parses as an expression, or as a type when the
+ *     reference is a type name where only a type can go. An `add attribute` template
  *     parses as an attribute, without brackets.
  *   - `rename`, and the renames derived from name tests, use solution-wide
  *     rename. The fix derived from `require file` renames the document. Fix-all
@@ -877,8 +883,14 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *   - A code action whose result contains a marker carries a WarningAnnotation
  *     ("leaves N items to translate") in its preview, and places the caret on
  *     the first marker.
- *   - Compiler errors in a FixExample's result are allowed when they overlap
- *     a $todo span. The result must contain the markers the fix emits.
+ *   - A FixExample's result may have the compiler errors that the code left
+ *     to a person causes, at the rule's markers: errors in the code after a
+ *     marker, and a call's complaints about its arguments (none for a
+ *     required parameter, no overload or constructor that takes that many,
+ *     a wrong argument type, type arguments it can't infer) when a marker is
+ *     among them. Any other error, such as a misspelled name in the
+ *     template, fails the example. The result must contain the markers the
+ *     fix emits.
  */
 
 

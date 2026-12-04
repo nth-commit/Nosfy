@@ -155,9 +155,10 @@ generates and has to get right in every case. A fix action joins the
 language when it undoes an effect in one obvious way, such as removing a
 forbidden attribute, and more than one rule needs it. Any other change is a
 `custom` fix in C#, which the examples inside it check like any other
-fix. `replace with` templates, `rename`, `remove statement`, `todo`
-and `fix manual` are in the grammar, and each stays unbuilt until a case is
-made for it.
+fix. Each fix action is one verb: `add`, `remove` and `substitute`, plus
+`rename`, `todo` and `custom`. Holes in `substitute` templates, `rename`,
+`remove statement`, `todo` and `fix manual` are in the grammar, and each
+stays unbuilt until a case is made for it.
 
 The samples have two constructs at the edge. `modifier X` tests the keyword as
 written; it is the one condition that reads syntax, and a bare modifier may
@@ -267,8 +268,9 @@ uses:
   query clauses
 - `custom`, calling a static method in the rules project, on a symbol or on
   a reference
-- `fix`: fixes derived from the effect, and `custom` fixes in C#, each with
-  examples inside it that end in a `becomes` block. A derived fix adds or
+- `fix`: fixes derived from the effect, `substitute` templates with `$todo`
+  markers, and `custom` fixes in C#, each with examples inside it that end
+  in a `becomes` block. A derived fix adds or
   removes an attribute or modifier, renames across the solution to
   `{expected}` or without a forbidden prefix or suffix, or renames the
   document
@@ -361,9 +363,10 @@ lands a slice of the language and turns on rules in the samples.
      when it fails, the fix's example isn't run.
    - Not built yet, each waiting for a case that it belongs in the language:
      `add attribute`, `remove attribute`, the modifier actions, `rename`,
-     `replace with` templates and `$todo`, `remove statement`, `todo`,
-     `fix manual`, and a fix with more than one action. Step 7 built the
-     fixes derived from `require` and one code action per alternative.
+     holes in templates, `remove statement`, `todo`, `fix manual`, and a fix
+     with more than one action. Step 7 built the fixes derived from
+     `require` and one code action per alternative. Step 8 built
+     `substitute` with `$todo`.
 
 7. **`require`** → ARCH002, and STYLE001–STYLE010 with their fixes (done)
    - Report declarations that lack something: a modifier, an attribute, a
@@ -396,3 +399,19 @@ lands a slice of the language and turns on rules in the samples.
    - The document rename is offered only when the document declares no
      other top-level type. Its example says the new path with `becomes in`,
      and the runner checks the fixed document's path against it.
+
+8. **`substitute`** → ARCH005's fixes (in progress)
+   - Done so far: `substitute T`, which was `replace with T`. It replaces the
+     flagged reference: a call with its arguments, a member access with its
+     receiver, a type name with what qualifies it. Names written in full get
+     a using directive and their short form.
+   - `$todo("note")` writes a `/* TODO(<RuleId>): note */` comment, and
+     `$todo("note", code)` writes one before the code. A `becomes` block may
+     have the compile errors that unwritten code causes: errors in a
+     marker's code, and a call's complaints about its arguments when a
+     marker is among them. A misspelled name in a template still fails.
+   - ARCH005's fixes write a `$todo` where the arguments go, since holes
+     aren't built.
+   - Still to do: holes (`$arg0`, `$arguments`, `$receiver`, ...), the
+     diagnostic each analyzer reports on its markers, and the code action's
+     warning and caret on the first marker.

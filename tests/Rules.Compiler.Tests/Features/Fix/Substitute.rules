@@ -1,0 +1,96 @@
+// `substitute T` replaces the flagged reference with the template's C#: a call
+// with its arguments, a member access with its receiver, and a type name where
+// only a type can go. Names written in full get a using directive and their
+// short form. `$todo("note")` writes a TODO marker comment, and
+// `$todo("note", code)` writes one before the code. A `becomes` block may have
+// the compile errors that unwritten code causes: errors in a marker's code,
+// and a call's complaints about its arguments when a marker is among them.
+
+rule SUB001 "Read the clock in UTC"
+    forbid System.DateTime.Now
+
+    fix "Use UtcNow"
+        substitute "global::System.DateTime.UtcNow"
+
+        example ```
+            public class Clock
+            {
+                public System.DateTime Read() => System.DateTime.[|Now|];
+            }
+            ```
+        becomes ```
+            using System;
+
+            public class Clock
+            {
+                public System.DateTime Read() => DateTime.UtcNow;
+            }
+            ```
+
+rule SUB002 "No ArrayList"
+    forbid System.Collections.ArrayList
+
+    fix "Use List<object>"
+        substitute "global::System.Collections.Generic.List<object>"
+
+        example "a type where only a type can go, and a constructor call" ```
+            using System.Collections;
+
+            public class Basket
+            {
+                private readonly [|ArrayList|] _items = new [|ArrayList|]();
+            }
+            ```
+        becomes ```
+            using System.Collections;
+            using System.Collections.Generic;
+
+            public class Basket
+            {
+                private readonly List<object> _items = new List<object>();
+            }
+            ```
+
+rule SUB003 "No Console.WriteLine"
+    forbid System.Console.WriteLine
+
+    fix "Log it"
+        substitute ```
+            global::System.Diagnostics.Trace.TraceInformation($todo("Pass the message"))
+            ```
+
+        example "the call is replaced with its arguments, and the result may not compile around the marker" ```
+            public class Greeter
+            {
+                public void Greet() => System.Console.[|WriteLine|]("Hello");
+            }
+            ```
+        becomes ```
+            using System.Diagnostics;
+
+            public class Greeter
+            {
+                public void Greet() => Trace.TraceInformation(/* TODO(SUB003): Pass the message */);
+            }
+            ```
+
+rule SUB004 "No DateTime.Today"
+    forbid System.DateTime.Today
+
+    fix "Use the UTC date"
+        substitute "$todo(\"Check the time zone\", global::System.DateTime.UtcNow.Date)"
+
+        example "a marker before code" ```
+            public class Calendar
+            {
+                public System.DateTime Day() => System.DateTime.[|Today|];
+            }
+            ```
+        becomes ```
+            using System;
+
+            public class Calendar
+            {
+                public System.DateTime Day() => /* TODO(SUB004): Check the time zone */ DateTime.UtcNow.Date;
+            }
+            ```

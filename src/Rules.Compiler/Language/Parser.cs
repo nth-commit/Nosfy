@@ -1315,10 +1315,9 @@ namespace Rules.Compiler.Language
                 return new RenameActionSyntax(Expect(TokenKind.String, "a name"), SpanFrom(start));
             }
 
-            if (TryKeyword("replace"))
+            if (TryKeyword("substitute"))
             {
-                ExpectKeyword("with");
-                return new ReplaceActionSyntax(ParseTemplate(), SpanFrom(start));
+                return new SubstituteActionSyntax(ParseTemplate(), SpanFrom(start));
             }
 
             if (TryKeyword("todo"))
@@ -1332,7 +1331,7 @@ namespace Rules.Compiler.Language
                 return new CustomActionSyntax(Expect(TokenKind.Identifier, "a method name"), SpanFrom(start));
             }
 
-            throw Unexpected("a fix action ('add', 'remove', 'rename', 'replace', 'todo' or 'custom')");
+            throw Unexpected("a fix action ('add', 'remove', 'rename', 'substitute', 'todo' or 'custom')");
         }
 
         private Token ExpectModifier(string expected = "a modifier") =>

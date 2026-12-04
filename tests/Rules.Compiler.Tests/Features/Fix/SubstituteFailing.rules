@@ -1,0 +1,35 @@
+target "net8.0"
+
+prelude ```
+    namespace Newtonsoft.Json
+    {
+        public static class JsonConvert
+        {
+            public static string SerializeObject(object value) => "";
+        }
+    }
+    ```
+
+// A TODO marker excuses only the errors of the code a person still has to
+// write: here the call's missing argument. Serialise is misspelled in the
+// template, and the 'becomes' block fails at it.
+rule SFL001 "Serialize with System.Text.Json"
+    forbid Newtonsoft.Json.JsonConvert.SerializeObject
+
+    fix "Use JsonSerializer.Serialize"
+        substitute "global::System.Text.Json.JsonSerializer.Serialise($todo(\"Pass the value to serialize\"))"
+
+        example ```
+            public class Exporter
+            {
+                public string Export(object order) => Newtonsoft.Json.JsonConvert.[|SerializeObject|](order);
+            }
+            ```
+        becomes ```
+            using System.Text.Json;
+
+            public class Exporter
+            {
+                public string Export(object order) => JsonSerializer.Serialise(/* TODO(SFL001): Pass the value to serialize */);
+            }
+            ```
