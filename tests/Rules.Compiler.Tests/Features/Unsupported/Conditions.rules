@@ -1,6 +1,3 @@
-rule UNS003 "Name tests"
-    forbid prefix "Get"
-
 rule UNS004 "Assembly and file"
     forbid
         either

@@ -128,7 +128,15 @@ namespace Rules.Compiler.Generation
             BoundForbidModifier forbid => $"new {Engine}.ForbidModifier({Predicate(forbid.Declaration)}, {Literal(forbid.Keyword)})",
             BoundRequireModifier require => $"new {Engine}.RequireModifier({Predicate(require.Declaration)}, {Literal(require.Keyword)})",
             BoundRequireAttribute require => $"new {Engine}.RequireAttribute({Predicate(require.Declaration)}, {Names(require.Attribute.Reference, require.Attribute.Imports)})",
+            BoundForbidName forbid => $"new {Engine}.ForbidName({Predicate(forbid.Declaration)}, {Shape(forbid.Name)})",
+            BoundRequireName require => $"new {Engine}.RequireName({Predicate(require.Declaration)}, {Shape(require.Name)})",
         };
+
+        private static string Shape(BoundNameShape shape) =>
+            $"new {Engine}.NameShape({Strings(shape.Prefixes)}, {Strings(shape.Suffixes)}, {Engine}.NameCase.{shape.Case}, {Strings(shape.Words)})";
+
+        private static string Strings(System.Collections.Immutable.ImmutableArray<string> values) =>
+            $"new string[] {{ {string.Join(", ", values.Select(Literal))} }}";
 
         private static string Predicate(BoundPredicate predicate) => predicate switch
         {
@@ -144,6 +152,7 @@ namespace Rules.Compiler.Generation
             BoundAttributePredicate attribute => $"{Engine}.SymbolPredicate.Attribute({Names(attribute.Attribute.Reference, attribute.Attribute.Imports)})",
             BoundCustomPredicate custom => $"{Engine}.SymbolPredicate.{CustomFactory(custom.Form)}({Identifier(custom.Method)})",
             BoundModifierPredicate modifier => $"{Engine}.SymbolPredicate.Modifier({Literal(modifier.Keyword)})",
+            BoundNamePredicate name => $"{Engine}.SymbolPredicate.Named({Shape(name.Shape)})",
             BoundParametersPredicate parameters => $"{Engine}.SymbolPredicate.Parameters({(parameters.Contains ? "true" : "false")}{string.Concat(parameters.Types.Select(t => $", new {Engine}.TypeName({Names(t.Reference, t.Imports)})"))})",
         };
 

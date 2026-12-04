@@ -2,7 +2,7 @@ error RULES003 (2,13): Unknown placeholder '{nope}' in message; use {symbol}, {t
    2 |     message "{nope} is not a placeholder"
      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error RULES002 (6,13): The '{expected}' placeholder is not supported by this version of the rules compiler
+error RULES003 (6,13): The '{expected}' placeholder is the name that a 'require' with name tests asks for, and this message is for a rule that flags references
    6 |     message "rename to {expected}"
      |             ^^^^^^^^^^^^^^^^^^^^^^
 

@@ -249,6 +249,13 @@ uses:
   `not`, `either` and `neither`
 - `attribute`, as an occurrence (`forbid attribute Audit`) and as a test of a
   declaration
+- `require`, which reports declarations that lack an attribute, a modifier
+  or a name shape
+- `modifier`, as an occurrence (`forbid modifier partial`) and as a test of
+  the keywords a declaration writes
+- name tests (`prefix`, `suffix`, `case`, `word`), as an occurrence
+  (`require prefix "I" case pascal`) and as a test of a symbol's name, and
+  the `{expected}` placeholder
 - symbol kinds (`class`, `local function`, ...), bare modifiers (`static`,
   `protected internal`, ...), `nested` and `any`
 - `derives`, `implements` and `returns`
@@ -355,6 +362,9 @@ lands a slice of the language and turns on rules in the samples.
      with more than one action, and one code action per alternative.
 
 7. **`require`** → ARCH002, and STYLE001–STYLE010 (in progress)
+   - Done so far: modifiers and attributes (ARCH002), and name tests with
+     `{expected}` (STYLE001–STYLE009, without their fixes). Still to do:
+     `file`, and the derived fixes.
    - Report declarations that lack something: a modifier, an attribute, a
      name shape, a file name. `forbid` takes the same occurrences.
    - Add name tests (`prefix`, `suffix`, `case`, `word`), `file`, and the

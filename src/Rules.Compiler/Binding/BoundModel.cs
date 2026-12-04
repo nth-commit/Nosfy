@@ -54,8 +54,8 @@ namespace Rules.Compiler.Binding
 
     /// <summary>One check of a rule. For each occurrence, the first case that matches reports it.</summary>
     /// <param name="MessageFormat">
-    /// A string.Format pattern: {0} symbol, {1} target, {2} site, {3} rule. The case's `message`,
-    /// or else the rule's.
+    /// A string.Format pattern: {0} symbol, {1} target, {2} site, {3} rule, {4} expected. The
+    /// case's `message`, or else the rule's.
     /// </param>
     /// <param name="Fixes">The case's `fix` lines, in order.</param>
     public sealed record BoundCase(string MessageFormat, BoundEffect Effect, ImmutableArray<BoundFix> Fixes);
@@ -72,7 +72,7 @@ namespace Rules.Compiler.Binding
     /// <summary>`custom Name`: a static method on the analyzer's partial class.</summary>
     public sealed record BoundCustomFix(string Method);
 
-    public union BoundEffect(BoundForbidUse, BoundForbidAttribute, BoundForbidModifier, BoundRequireModifier, BoundRequireAttribute);
+    public union BoundEffect(BoundForbidUse, BoundForbidAttribute, BoundForbidModifier, BoundRequireModifier, BoundRequireAttribute, BoundForbidName, BoundRequireName);
 
     /// <summary>
     /// `forbid Target`, where the occurrence is a reference. A `restrict` lowers to this too:
@@ -98,6 +98,25 @@ namespace Rules.Compiler.Binding
     /// <summary>`require attribute T`: each declaration that matches, and could carry the attribute, has it.</summary>
     public sealed record BoundRequireAttribute(BoundAttributeType Attribute, BoundPredicate Declaration);
 
+    /// <summary>
+    /// `forbid` with name tests: the name of each declaration that matches, whose author chooses
+    /// it, and that passes the tests.
+    /// </summary>
+    public sealed record BoundForbidName(BoundNameShape Name, BoundPredicate Declaration);
+
+    /// <summary>
+    /// `require` with name tests: each declaration that matches, and whose author chooses its
+    /// name, has a name that passes the tests.
+    /// </summary>
+    public sealed record BoundRequireName(BoundNameShape Name, BoundPredicate Declaration);
+
+    /// <summary>Name tests side by side, joined: each kind at most once.</summary>
+    /// <param name="Prefixes">The prefix's alternatives; empty for no `prefix`.</param>
+    /// <param name="Suffixes">The suffix's alternatives; empty for no `suffix`.</param>
+    /// <param name="Case">A Rules.Engine.NameCase member name.</param>
+    /// <param name="Words">The word's alternatives; empty for no `word`.</param>
+    public sealed record BoundNameShape(ImmutableArray<string> Prefixes, ImmutableArray<string> Suffixes, string Case, ImmutableArray<string> Words);
+
     /// <summary>An attribute type's name, which may leave out the "Attribute" suffix.</summary>
     /// <param name="Reference">As for <see cref="BoundSymbolPredicate.Reference"/>.</param>
     /// <param name="Imports">As for <see cref="BoundSymbolPredicate.Imports"/>.</param>
@@ -121,7 +140,8 @@ namespace Rules.Compiler.Binding
         BoundAttributePredicate,
         BoundCustomPredicate,
         BoundParametersPredicate,
-        BoundModifierPredicate);
+        BoundModifierPredicate,
+        BoundNamePredicate);
 
     /// <summary>A name: a namespace, a type and the types deriving from it, or a member and its overrides.</summary>
     /// <param name="Reference">
@@ -189,4 +209,7 @@ namespace Rules.Compiler.Binding
 
     /// <summary>`modifier M` as a test: a declaration of the symbol spells the keyword.</summary>
     public sealed record BoundModifierPredicate(string Keyword);
+
+    /// <summary>Name tests as a test: the symbol's simple name passes them.</summary>
+    public sealed record BoundNamePredicate(BoundNameShape Shape);
 }

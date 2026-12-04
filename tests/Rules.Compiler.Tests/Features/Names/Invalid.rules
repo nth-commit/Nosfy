@@ -1,0 +1,56 @@
+rule NIN001 "Require a word"
+    require word "Order"
+        class
+
+rule NIN002 "Two prefixes"
+    require prefix "I" prefix "T"
+        interface
+
+rule NIN003 "Two cases"
+    forbid case pascal case camel
+        class
+
+rule NIN004 "An empty prefix"
+    require prefix ""
+        interface
+
+rule NIN005 "An empty word"
+    forbid word ("Manager" or "")
+        class
+
+rule NIN006 "Expected in a forbid of a name"
+    message "{symbol} should be {expected}"
+    forbid word "Manager"
+        class
+
+rule NIN007 "Expected in a require of a modifier"
+    message "{symbol} should be {expected}"
+    require modifier sealed
+        class
+
+rule NIN008 "A name and a modifier"
+    require prefix "I" modifier sealed
+        class
+
+rule NIN009 "Which declarations"
+    require prefix "I"
+
+rule NIN010 "No fix to derive"
+    forbid word "Manager"
+        class
+
+    fix "Rename"
+
+rule NIN011 "Mixed cases"
+    case
+        forbid word "Manager"
+            class
+    case
+        forbid modifier sealed
+            class
+
+rule NIN012 "Two prefixes in a selector"
+    forbid Prefixed
+
+selector Prefixed
+    prefix "I" prefix "T"

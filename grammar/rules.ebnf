@@ -125,7 +125,8 @@ Setting         ::= 'severity' Severity
                          {symbol}   the symbol the diagnostic is about: the referenced
                                     symbol for a reference, otherwise the declaration
                          {target}   references: the referenced symbol; attributes:
-                                    the attribute type
+                                    the attribute type; modifiers: the keyword;
+                                    names: the name
                          {site}     references: the member containing the reference;
                                     attributes: the declaration carrying it
                          {rule}     the rule title
@@ -555,7 +556,9 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *   - With `attribute`, `modifier`, a NameTest or `file`, the occurrence is
  *     that attribute, keyword, name or document on a declaration. Every other
  *     condition there tests that declaration, and `in` starts at that
- *     declaration.
+ *     declaration. The first of these among the occurrence's top-level
+ *     conditions decides what the occurrence is; any other is an error, except
+ *     that NameTests side by side make up one name.
  *   - `attribute T` makes the occurrence an attribute only as one of the
  *     occurrence's top-level conditions; an occurrence is one attribute, so a
  *     second top-level `attribute` is an error. Under `not`, `or`, `either` or
@@ -644,6 +647,9 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *                            adding the keyword can't make a const.
  *                 attribute  where the attribute's AttributeUsage allows it.
  *                 name       a name the author chooses (see Names below).
+ *                            `require` with `word` is an error, since no
+ *                            name follows from it; require a prefix or
+ *                            suffix instead.
  *                 file       a top-level type.
  *               When kind keywords, `derives`, `implements`, `parameters` and
  *               selectors show that none of the declarations can spell a
@@ -744,8 +750,9 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *     and the case's message (or the rule's, when the case has none). A case's
  *     descriptor carries the custom tag "RulesCase:n", where n is the case's
  *     number, counting from 1. The generated fields are ID_1, ID_2, ...
- *   - A rule's cases all flag references or all flag attributes. A case of
- *     the other kind is a rules-compiler error (RULES003).
+ *   - A rule's cases all flag one kind of occurrence: references, attributes,
+ *     modifiers, names, or declarations that lack an attribute or modifier.
+ *     A case of another kind is a rules-compiler error (RULES003).
  *   - An occurrence that several cases match is reported once, by the first
  *     matching case.
  *   - A case's examples are checked against that case's diagnostics only, so a
@@ -754,28 +761,54 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *     only that case's fixes.
  *   - TODO markers use the rule ID; a case has no ID of its own.
  * - Names:
- *   - Words: a name splits into words at underscores, at digits, and at case
+ *   - Name tests side by side (on one line, or on the lines of one list) join
+ *     into one test of the name, so the prefix and suffix come off before the
+ *     case is checked. A name has at most one `prefix`, `suffix`, `case` and
+ *     `word`; a second is an error. So is an empty string. As an occurrence,
+ *     they test the name a declaration writes; anywhere else, such as in a
+ *     selector or under `not`, they test a symbol's simple name.
+ *   - Words: a name splits into words at underscores and other characters
+ *     that are not letters or digits, around runs of digits, and at case
  *     changes. OrderManagerFactory -> Order, Manager, Factory.
- *     MAX_RETRIES -> MAX, RETRIES. IOStream -> IO, Stream. `word` compares
- *     words ordinally.
+ *     MAX_RETRIES -> MAX, RETRIES. IOStream -> IO, Stream. Http2Client ->
+ *     Http, 2, Client. `word` compares words ordinally.
+ *   - `prefix` and `suffix` compare the text as written, so `forbid prefix
+ *     "I"` holds for Item. Add a case to compare words: `forbid prefix "I"
+ *     case pascal` holds for IOrder and not for Item.
  *   - Cases, checked on the name with prefix and suffix removed:
- *       pascal       every word starts upper case, the rest lower case; no
- *                    underscores. Two-letter acronyms may be all upper case
- *                    (IOStream), longer ones may not (HttpClient, not HTTPClient).
- *       camel        as pascal, but the first word starts lower case.
- *       upper_snake  upper-case words joined by `_`.
- *       lower_snake  lower-case words joined by `_`.
+ *       pascal       starts with a capital; no underscores. Two-letter
+ *                    acronyms may be all capitals (IOStream, OrderID), longer
+ *                    ones may not (HttpClient, not HTTPClient).
+ *       camel        as pascal, but starts with a small letter.
+ *       upper_snake  capitals and digits, in parts joined by single `_`.
+ *       lower_snake  small letters and digits, in parts joined by single `_`.
  *     An empty remainder satisfies every case, so `prefix "T" case pascal`
  *     accepts T.
  *   - {expected} for `require` with name tests: the name's words, recased, with
  *     the prefix and suffix added when missing. MAX_RETRIES -> MaxRetries under
- *     `case pascal`; count -> _count under `prefix "_" case camel`. With a
- *     StringSet, the first alternative in a message, and each code action's
- *     own alternative in a derived fix's title.
- *   - `require` with name tests skips declarations whose name the author does
- *     not choose: overrides, interface member implementations, constructors,
- *     destructors, operators, extern members, and compiler- or
- *     generator-produced symbols.
+ *     `case pascal`; count -> _count under `prefix "_" case camel`. A
+ *     two-letter word in capitals stays so in pascal and camel case when the
+ *     name has small letters (IOStream), and not otherwise (ORDER_ID ->
+ *     OrderId). A name holds a prefix of its own when the prefix ends in a
+ *     character that isn't a letter or digit, or a word of the name starts
+ *     right after it: Item holds no prefix "I", so it gives IItem. Likewise
+ *     for a suffix. With a StringSet, the alternative the name holds, or
+ *     else the first: Has_lines -> HasLines, Paid -> IsPaid under `prefix ("Is"
+ *     or "Has")`. A derived fix's code actions each take their own
+ *     alternative. {expected} in any other effect's message or fix title is
+ *     an error.
+ *   - Name tests, in `require` and `forbid`, skip names the author doesn't
+ *     choose: an override's, an interface member implementation's (explicit
+ *     or not), and the parameters and type parameters of those; constructors,
+ *     destructors, operators, conversions and indexers; extern members; the
+ *     implementation of a partial method or property; a positional record's
+ *     parameters, which name its properties; discards; a namespace that a
+ *     referenced assembly also declares; and what the compiler or a generator
+ *     produces. They test namespaces (each part of a dotted name), types,
+ *     enum members, methods, properties, fields, events, parameters (lambdas'
+ *     included), type parameters, local functions and locals (`out var`,
+ *     patterns, `foreach` and `catch` included). A declaration written in
+ *     several places, such as a partial type, is tested once, at its first.
  *   - `require file F`: F accepts {name}, the type's simple name without
  *     generic arity. The rule holds when any declaration of the type (partial
  *     types have several) is in a document with that file name; directories

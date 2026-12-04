@@ -10,7 +10,7 @@ error RULES003 (9,13): This rule's declarations are classes and interfaces, whic
    9 |     require modifier async
      |             ^^^^^^^^^^^^^^
 
-error RULES003 (13,5): A 'require' needs what each declaration must have, such as 'modifier sealed' or 'attribute Serializable'
+error RULES003 (13,5): A 'require' needs what each declaration must have, such as 'modifier sealed', 'attribute Serializable' or 'suffix "Async"'
   13 |     require System.Console
      |     ^^^^^^^
 

@@ -42,6 +42,9 @@ namespace Rules.Engine
         /// <summary>`modifier M`: a declaration of the symbol spells the keyword.</summary>
         public static SymbolPredicate Modifier(string keyword) => new KeywordPredicate(symbol => Modifiers.Spells(symbol, keyword));
 
+        /// <summary>Name tests: the symbol's simple name passes <paramref name="shape"/>.</summary>
+        public static SymbolPredicate Named(NameShape shape) => new KeywordPredicate(symbol => shape.Matches(symbol.Name));
+
         /// <summary>`derives P`: a class or record with a base class, however far up, that matches <paramref name="operand"/>.</summary>
         public static SymbolPredicate Derives(SymbolPredicate operand) => new RelationPredicate(operand, DerivesFrom);
 

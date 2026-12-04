@@ -391,10 +391,10 @@ namespace Rules.Compiler.Binding
                 : EscapeFormat(rule.Title.Value);
             var cases = rule.Content switch
             {
-                RuleBodySyntax body => BindBody(body, "rule") is ({ } effect, { } fixes) && message != null
+                RuleBodySyntax body => BindBody(body, "rule") is ({ } effect, { } fixes) && message != null && CheckExpected(m?.Value, effect, "message", "rule")
                     ? ImmutableArray.Create(new BoundCase(message, effect, fixes))
                     : (ImmutableArray<BoundCase>?)null,
-                RuleCasesSyntax ruleCases => BindCases(ruleCases, message),
+                RuleCasesSyntax ruleCases => BindCases(ruleCases, message, m?.Value),
             };
 
             if (cases is not { } boundCases || message == null)
@@ -425,7 +425,8 @@ namespace Rules.Compiler.Binding
         /// that matches an occurrence is the one that reports it.
         /// </summary>
         /// <param name="ruleMessage">The rule's message format; null when it has errors.</param>
-        private ImmutableArray<BoundCase>? BindCases(RuleCasesSyntax cases, string? ruleMessage)
+        /// <param name="ruleMessageText">The rule's `message`; null when it has none.</param>
+        private ImmutableArray<BoundCase>? BindCases(RuleCasesSyntax cases, string? ruleMessage, Token? ruleMessageText)
         {
             var bound = ImmutableArray.CreateBuilder<BoundCase>(cases.Cases.Length);
             var ok = true;
@@ -446,7 +447,7 @@ namespace Rules.Compiler.Binding
                     flags ??= kind;
                 }
 
-                if (effect is { } e && fixes is { } f && message != null)
+                if (effect is { } e && fixes is { } f && message != null && CheckExpected(@case.Message?.Value ?? ruleMessageText, e, "message", "case"))
                 {
                     bound.Add(new BoundCase(message, e, f));
                 }
@@ -466,6 +467,7 @@ namespace Rules.Compiler.Binding
             BoundForbidAttribute => "attributes",
             BoundForbidModifier => "modifiers",
             BoundRequireModifier or BoundRequireAttribute => "declarations that lack something",
+            BoundForbidName or BoundRequireName => "names",
         };
 
         /// <param name="owner">"rule" or "case", for errors.</param>
@@ -473,7 +475,7 @@ namespace Rules.Compiler.Binding
         {
             // A missing effect was reported by the parser.
             var effect = body.Effect is { } syntax ? BindEffect(syntax) : null;
-            var fixes = BindFixes(body, effect);
+            var fixes = BindFixes(body, effect, owner);
             return CheckExampleReferences(body, owner) ? (effect, fixes) : (effect, null);
         }
 
@@ -507,7 +509,8 @@ namespace Rules.Compiler.Binding
 
         /// <summary>A body's fixes, in order. A fix's examples are checked by the example runner.</summary>
         /// <param name="effect">The body's effect; null when it has errors.</param>
-        private ImmutableArray<BoundFix>? BindFixes(RuleBodySyntax body, BoundEffect? effect)
+        /// <param name="owner">"rule" or "case", for errors.</param>
+        private ImmutableArray<BoundFix>? BindFixes(RuleBodySyntax body, BoundEffect? effect, string owner)
         {
             var ok = true;
             var bound = ImmutableArray.CreateBuilder<BoundFix>(body.Fixes.Length);
@@ -515,7 +518,7 @@ namespace Rules.Compiler.Binding
             {
                 var title = BindMessage(fix.Title, "fix title");
                 var action = BindFixAction(fix, effect);
-                if (title != null && action is { } boundAction)
+                if (title != null && action is { } boundAction && CheckExpected(fix.Title, effect, "fix title", owner))
                 {
                     bound.Add(new BoundFix(title, boundAction));
                 }
@@ -546,8 +549,14 @@ namespace Rules.Compiler.Binding
                     case BoundForbidModifier:
                         NotSupported(fix.Title.Span, "A fix derived from 'forbid modifier'");
                         return null;
-                    case BoundRequireModifier or BoundRequireAttribute:
+                    case BoundRequireModifier or BoundRequireAttribute or BoundRequireName:
                         NotSupported(fix.Title.Span, "A fix derived from 'require'");
+                        return null;
+                    case BoundForbidName { Name: var shape } when !shape.Prefixes.IsEmpty || !shape.Suffixes.IsEmpty:
+                        NotSupported(fix.Title.Span, $"A fix derived from 'forbid {(shape.Prefixes.IsEmpty ? "suffix" : "prefix")}'");
+                        return null;
+                    case BoundForbidName:
+                        Error(fix.Title.Span, "This fix has no actions, so it is derived from the effect, and a 'forbid' of a name without a prefix or suffix has no fix to derive, since a better name needs a person; give the fix a 'custom' action that calls a C# method in the rules project");
                         return null;
                     default:
                         Error(fix.Title.Span, "This fix has no actions, so it is derived from the effect, and a 'forbid' of a reference has no fix to derive; give the fix a 'custom' action that calls a C# method in the rules project");
@@ -618,9 +627,9 @@ namespace Rules.Compiler.Binding
         /// <summary>
         /// Splits an effect's top-level conditions into the occurrence's and the `in` or `to`
         /// after them, which the parser puts last. An `attribute T` or `modifier M` among the
-        /// occurrence's conditions makes the occurrence that attribute or keyword; the other
-        /// conditions then test the declaration it is on. A `require` takes one of these, and
-        /// reports the declarations that lack it.
+        /// occurrence's conditions makes the occurrence that attribute or keyword, and name tests
+        /// make it the declaration's name; the other conditions then test the declaration it is
+        /// on. A `require` takes one of these, and reports the declarations that lack it.
         /// </summary>
         private BoundEffect? BindEffect(EffectSyntax effect)
         {
@@ -632,34 +641,50 @@ namespace Rules.Compiler.Binding
             var locate = operands[operands.Length - 1] is LocateConditionSyntax last ? last : null;
             var occurrence = locate == null ? operands : operands.RemoveAt(operands.Length - 1);
 
+            // The first attribute, modifier or name test decides what the occurrence is. Name
+            // tests side by side make up one name.
             var attachedIndexes = Enumerable.Range(0, occurrence.Length)
-                .Where(i => occurrence[i] is AttributeConditionSyntax or ModifierConditionSyntax)
+                .Where(i => occurrence[i] is AttributeConditionSyntax or ModifierConditionSyntax or NameTestSyntax)
                 .ToList();
-            var attribute = attachedIndexes.Count > 0 && occurrence[attachedIndexes[0]] is AttributeConditionSyntax a ? a : null;
-            var modifier = attachedIndexes.Count > 0 && occurrence[attachedIndexes[0]] is ModifierConditionSyntax m ? m : null;
-            var attached = attribute != null ? $"attribute {attribute.Attribute}" : modifier != null ? $"modifier {modifier.Modifier.Value}" : null;
-            var attachedSpan = attribute?.Span ?? modifier?.Span ?? default;
-            foreach (var extra in attachedIndexes.Skip(1))
+            var first = attachedIndexes.Count > 0 ? (ConditionSyntax?)occurrence[attachedIndexes[0]] : null;
+            var attribute = first is AttributeConditionSyntax a ? a : null;
+            var modifier = first is ModifierConditionSyntax m ? m : null;
+            var nameIndexes = first is NameTestSyntax ? attachedIndexes.Where(i => occurrence[i] is NameTestSyntax).ToList() : new List<int>();
+            var nameTests = nameIndexes.Select(i => occurrence[i] is NameTestSyntax t ? t : null!).ToList();
+            var attached = attribute != null ? $"attribute {attribute.Attribute}"
+                : modifier != null ? $"modifier {modifier.Modifier.Value}"
+                : nameTests.Count > 0 ? string.Join(" ", nameTests.Select(Describe))
+                : null;
+            var attachedSpan = attribute?.Span ?? modifier?.Span ?? (nameTests.Count > 0 ? TextSpan.FromBounds(nameTests[0].Span.Start, nameTests[nameTests.Count - 1].Span.End) : default);
+            foreach (var extra in attachedIndexes.Skip(1).Except(nameIndexes))
             {
-                Error(occurrence[extra].Span, $"An occurrence is one attribute or modifier, and this effect's is '{attached}'");
+                Error(occurrence[extra].Span, $"An occurrence is one attribute, modifier or name, and this effect's is '{attached}'");
             }
 
-            var conditions = attached == null ? occurrence : occurrence.RemoveAt(attachedIndexes[0]);
-            _attachedOccurrence = attribute != null ? "an attribute" : modifier != null ? "a modifier" : null;
+            var occurrenceIndexes = attribute != null || modifier != null ? new List<int> { attachedIndexes[0] } : nameIndexes;
+            var conditions = occurrence.Where((_, i) => !occurrenceIndexes.Contains(i)).ToImmutableArray();
+            _attachedOccurrence = attribute != null ? "an attribute" : modifier != null ? "a modifier" : nameTests.Count > 0 ? "a name" : null;
             var bound = BindOperands(conditions, context);
             _attachedOccurrence = null;
             var attributeType = attribute == null ? null : BindAttributeType(attribute.Attribute);
             var keyword = modifier?.Modifier.Value;
-            var ok = bound != null && (attribute == null || attributeType != null);
+            var shape = nameTests.Count > 0 ? BindNameShape(nameTests) : null;
+            var ok = bound != null && (attribute == null || attributeType != null) && (nameTests.Count == 0 || shape != null);
 
             if (require && attached == null)
             {
-                // A name test or `file` among the conditions was reported as unsupported.
-                if (!conditions.Any(c => c is NameTestSyntax or FileConditionSyntax))
+                // `file` among the conditions was reported as unsupported.
+                if (!conditions.Any(c => c is FileConditionSyntax))
                 {
-                    Error(effect.Verb.Span, "A 'require' needs what each declaration must have, such as 'modifier sealed' or 'attribute Serializable'");
+                    Error(effect.Verb.Span, "A 'require' needs what each declaration must have, such as 'modifier sealed', 'attribute Serializable' or 'suffix \"Async\"'");
                 }
 
+                ok = false;
+            }
+
+            if (require && nameTests.FirstOrDefault(t => t.Keyword.Value == "word") is { } word)
+            {
+                Error(word.Keyword.Span, "A 'require' with 'word' can't say which name would satisfy it; require a 'prefix' or 'suffix', or use 'word' in a 'forbid'");
                 ok = false;
             }
 
@@ -724,6 +749,11 @@ namespace Rules.Compiler.Binding
                 if (keyword != null)
                 {
                     _kindChecks.Add((declaration, keyword, attachedSpan));
+                }
+
+                if (shape != null)
+                {
+                    return require ? new BoundRequireName(shape, declaration) : new BoundForbidName(shape, declaration);
                 }
 
                 return (require, keyword) switch
@@ -805,7 +835,7 @@ namespace Rules.Compiler.Binding
             AssemblyConditionSyntax assembly => Unsupported<BoundPredicate>(assembly.Span, "'assembly'"),
             AttributeConditionSyntax attribute => BindAttributeType(attribute.Attribute) is { } type ? new BoundAttributePredicate(type) : (BoundPredicate?)null,
             ModifierConditionSyntax modifier => new BoundModifierPredicate(modifier.Modifier.Value),
-            NameTestSyntax test => Unsupported<BoundPredicate>(test.Span, $"'{test.Keyword.Value}'"),
+            NameTestSyntax test => BindNameShape(new[] { test }) is { } shape ? new BoundNamePredicate(shape) : null,
             FileConditionSyntax file => Unsupported<BoundPredicate>(file.Span, "'file'"),
             CustomConditionSyntax custom => BindCustom(custom, context),
 
@@ -1020,15 +1050,35 @@ namespace Rules.Compiler.Binding
         }
 
         /// <returns>The bound operands, or null when any operand failed to bind.</returns>
+        /// <summary>
+        /// Operands that all hold. Name tests among them join into one test of the name, since
+        /// the prefix and suffix come off before the case is checked.
+        /// </summary>
         private ImmutableArray<BoundPredicate>? BindOperands(ImmutableArray<ConditionSyntax> operands, Context context)
         {
             var bound = ImmutableArray.CreateBuilder<BoundPredicate>(operands.Length);
+            var nameTests = operands.Select(o => o is NameTestSyntax t ? t : null).OfType<NameTestSyntax>().ToList();
             var ok = true;
             foreach (var operand in operands)
             {
-                if (BindCondition(operand, context) is { } b)
+                BoundPredicate? b;
+                if (operand is NameTestSyntax test)
                 {
-                    bound.Add(b);
+                    if (test != nameTests[0])
+                    {
+                        continue;
+                    }
+
+                    b = BindNameShape(nameTests) is { } shape ? new BoundNamePredicate(shape) : (BoundPredicate?)null;
+                }
+                else
+                {
+                    b = BindCondition(operand, context);
+                }
+
+                if (b is { } value)
+                {
+                    bound.Add(value);
                 }
                 else
                 {
@@ -1036,7 +1086,66 @@ namespace Rules.Compiler.Binding
                 }
             }
 
-            return ok ? bound.MoveToImmutable() : null;
+            return ok ? bound.ToImmutable() : null;
+        }
+
+        /// <summary>Name tests side by side, as one test: a prefix, a suffix, a case and a word, each at most once.</summary>
+        private BoundNameShape? BindNameShape(IReadOnlyList<NameTestSyntax> tests)
+        {
+            var seen = new Dictionary<string, NameTestSyntax>();
+            var ok = true;
+            foreach (var test in tests)
+            {
+                var kind = test.Keyword.Value;
+                if (seen.ContainsKey(kind))
+                {
+                    Error(test.Span, kind == "case"
+                        ? "A name has one case, and this is its second 'case'"
+                        : $"A name has one '{kind}' test, and this is its second; give the alternatives in one, as in '{kind} (\"A\" or \"B\")'");
+                    ok = false;
+                    continue;
+                }
+
+                seen.Add(kind, test);
+                if (kind != "case" && test.Values.FirstOrDefault(v => v.Value.Length == 0) is { } empty)
+                {
+                    Error(empty.Span, kind == "word"
+                        ? "A word has at least one letter or digit; give the word to look for"
+                        : $"An empty {kind} holds for every name; give the text it must have");
+                    ok = false;
+                }
+            }
+
+            if (!ok)
+            {
+                return null;
+            }
+
+            ImmutableArray<string> Values(string kind) =>
+                seen.TryGetValue(kind, out var test) ? test.Values.Select(v => v.Value).ToImmutableArray() : ImmutableArray<string>.Empty;
+
+            var @case = seen.TryGetValue("case", out var caseTest)
+                ? caseTest.Values[0].Value switch
+                {
+                    "pascal" => "Pascal",
+                    "camel" => "Camel",
+                    "upper_snake" => "UpperSnake",
+                    _ => "LowerSnake",
+                }
+                : "None";
+            return new BoundNameShape(Values("prefix"), Values("suffix"), @case, Values("word"));
+        }
+
+        /// <summary>A name test as written, as in `prefix ("Is" or "Has")`, for messages.</summary>
+        private static string Describe(NameTestSyntax test)
+        {
+            if (test.Keyword.Value == "case")
+            {
+                return $"case {test.Values.FirstOrDefault()?.Value}";
+            }
+
+            var values = test.Values.Select(v => $"\"{v.Value}\"").ToList();
+            return values.Count == 1 ? $"{test.Keyword.Value} {values[0]}" : $"{test.Keyword.Value} ({string.Join(" or ", values)})";
         }
 
         private T? Unsupported<T>(TextSpan span, string feature)
@@ -1091,8 +1200,8 @@ namespace Rules.Compiler.Binding
 
                     if (name == "expected")
                     {
-                        NotSupported(message.Span, "The '{expected}' placeholder");
-                        ok = false;
+                        // Whether the effect has an expected name is checked with the effect.
+                        result.Append("{4}");
                         i = close;
                         continue;
                     }
@@ -1118,6 +1227,23 @@ namespace Rules.Compiler.Binding
             }
 
             return ok ? result.ToString() : null;
+        }
+
+        /// <summary>
+        /// The {expected} placeholder is the name a `require` with name tests asks for, so only
+        /// such an effect's message and fix titles may hold it.
+        /// </summary>
+        /// <param name="text">The message or fix title; null for none.</param>
+        /// <param name="effect">The effect it reports for; null when it has errors.</param>
+        private bool CheckExpected(Token? text, BoundEffect? effect, string what, string owner)
+        {
+            if (text == null || effect is not { } bound || bound is BoundRequireName || !text.Value.Contains("{expected}"))
+            {
+                return true;
+            }
+
+            Error(text.Span, $"The '{{expected}}' placeholder is the name that a 'require' with name tests asks for, and this {what} is for a {owner} that flags {Flags(bound)}");
+            return false;
         }
 
         private static string EscapeFormat(string text) => text.Replace("{", "{{").Replace("}", "}}");

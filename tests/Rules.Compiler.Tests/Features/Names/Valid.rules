@@ -1,0 +1,330 @@
+target "net8.0"
+
+// Name tests check the name a declaration writes. Top-level name tests in an
+// effect make the occurrence the declaration's name, and the effect's other
+// conditions test the declaration. A `require` reports a name that fails the
+// tests; {expected} is the name that would pass them. A `forbid` reports a
+// name that passes them. Names the code's author doesn't choose are skipped.
+
+prelude ```
+    namespace Contoso.Jobs
+    {
+        public interface IJob
+        {
+            System.Threading.Tasks.Task Run();
+        }
+    }
+    ```
+
+rule NAM001 "Interfaces start with I"
+    message "{symbol} should be named {expected}"
+
+    require prefix "I" case pascal
+        interface
+
+    example "a missing prefix is added" ```
+        public interface [|OrderRepository|] { }
+        ```
+
+    example "the prefix comes off before the case is checked" ```
+        public interface [|Item|] { }
+        ```
+
+    nonexample ```
+        public interface IOrderRepository { }
+        public interface IOStream { }
+        ```
+
+rule NAM002 "Type parameters start with T"
+    message "{symbol} should be named {expected}"
+
+    require prefix "T" case pascal
+        typeparam
+
+    example ```
+        public class Cache<[|key|]> { }
+        ```
+
+    nonexample "an empty remainder is in every case" ```
+        public class Cache<T> { }
+        public class Lookup<TKey, TValue> { }
+        ```
+
+rule NAM003 "Awaitable methods end with Async"
+    message "{symbol} returns a task; name it {expected}"
+
+    require suffix "Async"
+        method
+        returns System.Threading.Tasks.Task
+
+    example ```
+        using System.Threading.Tasks;
+
+        public class OrderLoader
+        {
+            public Task [|LoadOrders|]() => Task.CompletedTask;
+        }
+        ```
+
+    nonexample "an interface member's implementation takes the interface's name" ```
+        using System.Threading.Tasks;
+
+        public class NightlyJob : Contoso.Jobs.IJob
+        {
+            public Task Run() => Task.CompletedTask;
+        }
+        ```
+
+    nonexample "so does an override" ```
+        using System.Threading.Tasks;
+
+        public abstract class JobBase
+        {
+            public abstract Task RunAsync();
+        }
+
+        public class Job : JobBase
+        {
+            public override Task RunAsync() => Task.CompletedTask;
+        }
+        ```
+
+rule NAM004 "Private instance fields are _camelCase"
+    message "Field {symbol} should be named {expected}"
+
+    require prefix "_" case camel
+        private field
+        neither
+            static
+            const
+
+    example "each variable of a declaration has its own name" ```
+        public class Counter
+        {
+            private int [|count|], [|Total|];
+            private int [|_Limit|];
+            private int _next;
+        }
+        ```
+
+rule NAM005 "Constants are PascalCase"
+    message "Constant {symbol} should be named {expected}"
+
+    require case pascal
+        const
+        either
+            field
+            local
+
+    example ```
+        public static class Retry
+        {
+            public const int [|MAX_RETRIES|] = 3;
+            public const string [|HTTPHeader|] = "X-Retry";
+
+            public static int Twice()
+            {
+                const int [|times|] = 2;
+                return times * MAX_RETRIES;
+            }
+        }
+        ```
+
+    nonexample "two-letter acronyms may be capitals" ```
+        public static class Ids
+        {
+            public const int OrderID = 1;
+        }
+        ```
+
+rule NAM006 "Parameters and locals are camelCase"
+    message "{symbol} should be named {expected}"
+
+    require case camel
+        either
+            parameter
+            local
+
+    example "parameters, and locals however they are declared" ```
+        using System;
+        using System.Collections.Generic;
+
+        public class OrderService
+        {
+            public int Total(int [|OrderId|], IEnumerable<int> [|Line_Counts|])
+            {
+                var [|Sum|] = 0;
+                foreach (var [|Count|] in Line_Counts)
+                {
+                    Sum += Count;
+                }
+
+                try
+                {
+                    int.TryParse("1", out var [|Parsed|]);
+                    return Sum + OrderId + Parsed;
+                }
+                catch (FormatException [|Error|])
+                {
+                    throw new InvalidOperationException(Error.Message);
+                }
+            }
+        }
+        ```
+
+    nonexample "a positional record's parameters name its properties" ```
+        public record Order(int OrderId, string CustomerName);
+        ```
+
+    nonexample "discards, and an override's parameters" ```
+        using System;
+
+        public class Base
+        {
+            public virtual void Handle(int orderId) { }
+        }
+
+        public class Derived : Base
+        {
+            public override void Handle(int OrderId)
+            {
+                Func<int, int, int> first = (_, _) => 0;
+            }
+        }
+        ```
+
+rule NAM007 "Boolean properties read as questions"
+    message "{symbol} is a bool; consider {expected}"
+
+    require prefix ("Is" or "Has" or "Can") case pascal
+        property
+        returns bool
+
+    example ```
+        public class Order
+        {
+            public bool [|Paid|] { get; set; }
+            public bool [|Has_lines|] { get; set; }
+        }
+        ```
+
+    nonexample ```
+        public class Order
+        {
+            public bool IsPaid { get; set; }
+            public bool HasLines { get; set; }
+            public bool CanShip { get; set; }
+        }
+        ```
+
+rule NAM008 "Type names avoid vague words"
+    message "{symbol} contains a vague word"
+
+    forbid word ("Manager" or "Helper" or "Util" or "Utils")
+        type
+
+    example ```
+        public class [|OrderManager|] { }
+        public static class [|StringUtils|] { }
+        public class [|HelperForDates|] { }
+        ```
+
+    nonexample "a word is a whole word" ```
+        public class OrderScheduler { }
+        public class Managerial { }
+        ```
+
+rule NAM009 "Classes don't look like interfaces"
+    forbid prefix "I" case pascal
+        class
+
+    example ```
+        public class [|IOrder|] { }
+        ```
+
+    nonexample ```
+        public class Item { }
+        public class Inventory { }
+        ```
+
+rule NAM010 "Namespaces are PascalCase"
+    message "Namespace {symbol} should be named {expected}"
+
+    require case pascal
+        namespace
+
+    example "each part of a dotted name" ```
+        namespace [|billing|].Invoices.[|due_dates|]
+        {
+            public class Invoice { }
+        }
+        ```
+
+rule NAM011 "Methods are PascalCase"
+    message "{symbol} should be named {expected}"
+
+    require case pascal
+        method
+
+    example "a partial type's or partial method's name counts once" ```
+        public partial class Ledger
+        {
+            public void [|post|]() { }
+            partial void [|onPosted|]();
+        }
+
+        public partial class Ledger
+        {
+            partial void onPosted() { }
+        }
+        ```
+
+    nonexample "constructors, operators, and an explicit implementation" ```
+        public class Money : System.IComparable
+        {
+            public Money() { }
+            public static Money operator +(Money a, Money b) => a;
+            int System.IComparable.CompareTo(object other) => 0;
+        }
+        ```
+
+selector Repository
+    suffix "Repository" case pascal
+
+    example ```
+        public class [|OrderRepository|] { }
+        public class order_repositoryRepository { }
+        ```
+
+rule NAM012 "Names in a selector"
+    message "{symbol} is a repository type"
+
+    forbid Repository
+        in class
+
+    example ```
+        public class OrderRepository { }
+
+        public class Shop
+        {
+            private [|OrderRepository|] _orders = new [|OrderRepository|]();
+        }
+        ```
+
+rule NAM013 "Cases"
+    case
+        message "{symbol} isn't PascalCase; name it {expected}"
+        require case pascal
+            class
+
+        example ```
+            public class [|order_line|] { }
+            ```
+    case
+        message "{symbol} contains a vague word"
+        forbid word "Manager"
+            class
+
+        example ```
+            public class [|OrderManager|] { }
+            ```

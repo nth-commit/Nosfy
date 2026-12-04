@@ -1,13 +1,9 @@
-error RULES002 (2,12): 'prefix' is not supported by this version of the rules compiler
-   2 |     forbid prefix "Get"
-     |            ^^^^^^^^^^^^
-
-error RULES002 (7,13): 'assembly' is not supported by this version of the rules compiler
-   7 |             assembly Contoso.*
+error RULES002 (4,13): 'assembly' is not supported by this version of the rules compiler
+   4 |             assembly Contoso.*
      |             ^^^^^^^^^^^^^^^^^^
 
-error RULES002 (8,13): 'file' is not supported by this version of the rules compiler
-   8 |             file "*.g.cs"
+error RULES002 (5,13): 'file' is not supported by this version of the rules compiler
+   5 |             file "*.g.cs"
      |             ^^^^^^^^^^^^^
 
 No analyzer generated.

@@ -130,4 +130,39 @@ namespace Rules.Engine
 
         public string[] Imports { get; }
     }
+
+    /// <summary>
+    /// `forbid` with name tests: the name of each declaration that matches
+    /// <see cref="Declaration"/>, whose author chooses it, and that passes <see cref="Name"/>.
+    /// </summary>
+    public sealed class ForbidName : RuleEffect
+    {
+        /// <param name="declaration">Tests the declaration; its `in` starts at that declaration.</param>
+        public ForbidName(SymbolPredicate declaration, NameShape name)
+        {
+            Declaration = declaration;
+            Name = name;
+        }
+
+        public SymbolPredicate Declaration { get; }
+
+        public NameShape Name { get; }
+    }
+
+    /// <summary>
+    /// `require` with name tests: each declaration that matches <see cref="Declaration"/>, and
+    /// whose author chooses its name, has a name that passes <see cref="Name"/>.
+    /// </summary>
+    public sealed class RequireName : RuleEffect
+    {
+        public RequireName(SymbolPredicate declaration, NameShape name)
+        {
+            Declaration = declaration;
+            Name = name;
+        }
+
+        public SymbolPredicate Declaration { get; }
+
+        public NameShape Name { get; }
+    }
 }

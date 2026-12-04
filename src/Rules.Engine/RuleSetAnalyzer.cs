@@ -62,6 +62,7 @@ namespace Rules.Engine
             var attributeRules = new List<AttributeRule>();
             var modifierRules = new List<ModifierRule>();
             var requireRules = new List<RequireRule>();
+            var nameRules = new List<NameRule>();
             foreach (var rule in _rules)
             {
                 // A rule's cases are all of one kind; the rules compiler sees to that.
@@ -69,6 +70,7 @@ namespace Rules.Engine
                 var attributeCases = new List<AttributeCase>();
                 var modifierCases = new List<ModifierCase>();
                 var requireCases = new List<RequireCase>();
+                var nameCases = new List<NameRuleCase>();
                 for (var i = 0; i < rule.Cases.Length; i++)
                 {
                     var @case = rule.Cases[i];
@@ -99,7 +101,18 @@ namespace Rules.Engine
                             }
 
                             break;
+                        case ForbidName forbidName:
+                            nameCases.Add(new NameRuleCase(i + 1, @case.Descriptor, forbidName.Declaration.Bind(binding), forbidName.Name, require: false));
+                            break;
+                        case RequireName requireName:
+                            nameCases.Add(new NameRuleCase(i + 1, @case.Descriptor, requireName.Declaration.Bind(binding), requireName.Name, require: true));
+                            break;
                     }
+                }
+
+                if (nameCases.Count > 0)
+                {
+                    nameRules.Add(new NameRule(rule, nameCases.ToArray()));
                 }
 
                 if (modifierCases.Count > 0)
@@ -157,6 +170,13 @@ namespace Rules.Engine
             {
                 var bound = attributeRules.ToArray();
                 context.RegisterSyntaxNodeAction(c => AnalyzeAttribute(c, bound), SyntaxKind.Attribute);
+            }
+
+            if (nameRules.Count > 0)
+            {
+                var bound = nameRules.ToArray();
+                var compilation = context.Compilation;
+                context.RegisterSyntaxNodeAction(c => AnalyzeNames(c, compilation, bound), Names.DeclaringKinds);
             }
 
             if (modifierRules.Count > 0 || requireRules.Count > 0)
@@ -230,6 +250,55 @@ namespace Rules.Engine
                     rule.Rule.Title));
             }
         }
+
+        /// <summary>
+        /// Name tests: each name a declaration writes, where the code's author chooses it. A
+        /// `forbid` reports a name that passes its tests; a `require` reports one that doesn't,
+        /// with the name that would. The diagnostic goes on the name.
+        /// </summary>
+        private static void AnalyzeNames(SyntaxNodeAnalysisContext context, Compilation compilation, NameRule[] rules)
+        {
+            foreach (var (symbol, identifier) in Names.Declared(context.Node, context.SemanticModel, context.CancellationToken))
+            {
+                if (!Names.IsChosen(symbol, identifier, compilation))
+                {
+                    continue;
+                }
+
+                var name = identifier.ValueText;
+                string? display = null;
+                string? site = null;
+                foreach (var rule in rules)
+                {
+                    // The first case that matches reports. The declaration's `in` starts at the declaration itself.
+                    var match = rule.Cases.FirstOrDefault(c => c.Name.Matches(name) != c.Require && c.Declaration(symbol, symbol, null));
+                    if (match == null)
+                    {
+                        continue;
+                    }
+
+                    display ??= DescribeDeclaration(symbol);
+                    site ??= DescribeSite(symbol);
+                    var expected = match.Require ? match.Name.Expected(name) : "";
+                    context.ReportDiagnostic(Diagnostic.Create(
+                        match.Descriptor,
+                        identifier.GetLocation(),
+                        DiagnosticArguments.Properties(match.Number, display, name, site, rule.Rule.Title, expected),
+                        display,
+                        name,
+                        site,
+                        rule.Rule.Title,
+                        expected));
+                }
+            }
+        }
+
+        /// <summary>A declaration for a message: a parameter, local or type parameter by its name alone.</summary>
+        private static string DescribeDeclaration(ISymbol symbol) => symbol switch
+        {
+            IParameterSymbol or ILocalSymbol or ITypeParameterSymbol or IRangeVariableSymbol => symbol.Name,
+            _ => symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat),
+        };
 
         /// <summary>
         /// A declaration the code writes, once: not an accessor, a generated member, or a field or
@@ -895,6 +964,44 @@ namespace Rules.Engine
             public SyntaxKind Kind { get; }
 
             public SymbolTest Declaration { get; }
+        }
+
+        /// <summary>A rule's name test cases, bound to a compilation.</summary>
+        private sealed class NameRule
+        {
+            public NameRule(RuleDefinition rule, NameRuleCase[] cases)
+            {
+                Rule = rule;
+                Cases = cases;
+            }
+
+            public RuleDefinition Rule { get; }
+
+            public NameRuleCase[] Cases { get; }
+        }
+
+        /// <summary>`forbid` or `require` with name tests.</summary>
+        private sealed class NameRuleCase
+        {
+            public NameRuleCase(int number, DiagnosticDescriptor descriptor, SymbolTest declaration, NameShape name, bool require)
+            {
+                Number = number;
+                Descriptor = descriptor;
+                Declaration = declaration;
+                Name = name;
+                Require = require;
+            }
+
+            public int Number { get; }
+
+            public DiagnosticDescriptor Descriptor { get; }
+
+            public SymbolTest Declaration { get; }
+
+            public NameShape Name { get; }
+
+            /// <summary>Whether the case reports names that fail <see cref="Name"/>; otherwise it reports those that pass.</summary>
+            public bool Require { get; }
         }
 
         /// <summary>A rule's `require` cases, bound to a compilation.</summary>

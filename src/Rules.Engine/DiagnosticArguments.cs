@@ -11,24 +11,26 @@ namespace Rules.Engine
     public static class DiagnosticArguments
     {
         private const string CaseKey = "Rules.Case";
-        private static readonly string[] PlaceholderKeys = { "Rules.Symbol", "Rules.Target", "Rules.Site", "Rules.Rule" };
+        private static readonly string[] PlaceholderKeys = { "Rules.Symbol", "Rules.Target", "Rules.Site", "Rules.Rule", "Rules.Expected" };
 
         /// <param name="caseNumber">The case's number in its rule, from 1; a rule without cases has one.</param>
-        public static ImmutableDictionary<string, string?> Properties(int caseNumber, string symbol, string target, string site, string rule) =>
+        /// <param name="expected">The name that would satisfy a `require` with name tests; empty for other effects.</param>
+        public static ImmutableDictionary<string, string?> Properties(int caseNumber, string symbol, string target, string site, string rule, string expected = "") =>
             ImmutableDictionary<string, string?>.Empty
                 .Add(CaseKey, caseNumber.ToString(System.Globalization.CultureInfo.InvariantCulture))
                 .Add(PlaceholderKeys[0], symbol)
                 .Add(PlaceholderKeys[1], target)
                 .Add(PlaceholderKeys[2], site)
-                .Add(PlaceholderKeys[3], rule);
+                .Add(PlaceholderKeys[3], rule)
+                .Add(PlaceholderKeys[4], expected);
 
         /// <summary>The case that reported <paramref name="diagnostic"/>, from 1.</summary>
         public static int Case(Diagnostic diagnostic) =>
             diagnostic.Properties.TryGetValue(CaseKey, out var value) && int.TryParse(value, out var number) ? number : 1;
 
         /// <summary>
-        /// Fills a format whose {0} to {3} stand for {symbol}, {target}, {site} and {rule}, as the
-        /// rules compiler numbers message placeholders.
+        /// Fills a format whose {0} to {4} stand for {symbol}, {target}, {site}, {rule} and
+        /// {expected}, as the rules compiler numbers message placeholders.
         /// </summary>
         public static string Format(string format, Diagnostic diagnostic)
         {
