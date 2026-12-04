@@ -68,12 +68,15 @@ namespace Rules.Compiler
             var parse = Parser.Parse(text);
             var (ruleSet, diagnostics) = Binder.Bind(parse.RuleSet);
             return new CompileResult(
+                parse.RuleSet,
                 parse.HasErrors ? null : ruleSet,
                 parse.Diagnostics.AddRange(diagnostics).OrderBy(d => d.Span.Start).ToImmutableArray());
         }
     }
 
-    public sealed record CompileResult(BoundRuleSet? RuleSet, ImmutableArray<RulesDiagnostic> Diagnostics)
+    /// <param name="Syntax">The parsed file, always present.</param>
+    /// <param name="RuleSet">Null when the file has errors.</param>
+    public sealed record CompileResult(RuleSetSyntax Syntax, BoundRuleSet? RuleSet, ImmutableArray<RulesDiagnostic> Diagnostics)
     {
         public bool HasErrors => Diagnostics.Any(d => d.IsError);
     }

@@ -1,0 +1,5 @@
+reported LAY001 (warning) (15,61): System.DateTime.Now reads the clock
+  15 |             public System.DateTime M() => System.DateTime.[|Now|];
+     |                                                             ^^^
+
+Examples: 1 passed, 0 failed.

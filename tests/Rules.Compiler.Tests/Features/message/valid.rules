@@ -1,0 +1,13 @@
+ruleset Contoso.Messages
+
+rule MSG001 "Clock reads"
+    message "{rule}: {site} reads {target} ({symbol}); {0} and { braces } stay as written"
+
+    forbid System.DateTime.Now
+
+    example ```
+        public class Clock
+        {
+            public System.DateTime Read() => System.DateTime.[|Now|];
+        }
+        ```

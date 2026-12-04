@@ -3,12 +3,15 @@
 //
 // Features used:
 //   - ruleset header
+//   - examples target: the framework the examples compile against
 //   - rule with title, severity and message ({target}, {site} placeholders)
 //   - `forbid` with symbol references, joined by `or`
 //   - indentation for rule bodies
 //   - example and counterexample, checked when this project builds
 
 ruleset Contoso.Minimal
+
+examples target "net8.0"
 
 rule MIN001 "Read the time through TimeProvider"
     severity warning

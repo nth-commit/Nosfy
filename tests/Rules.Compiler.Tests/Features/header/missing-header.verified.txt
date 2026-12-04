@@ -1,0 +1,5 @@
+error RULES001 (1,1): Expected 'ruleset' and the rule set's name on the first line, found 'rule'
+   1 | rule HDR001 "No Console"
+     | ^^^^
+
+No analyzer generated.

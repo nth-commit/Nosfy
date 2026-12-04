@@ -1,0 +1,9 @@
+error CS0117 (10,55): EXM001 example: 'Console' does not contain a definition for 'WriteLin'
+  10 |             public void Greet() => System.[|Console|].WriteLin();
+     |                                                       ^^^^^^^^
+
+error CS0103 (17,38): EXM001 counterexample: The name 'missing' does not exist in the current context
+  17 |             public string Greet() => missing;
+     |                                      ^^^^^^^
+
+Examples: 0 passed, 2 failed.

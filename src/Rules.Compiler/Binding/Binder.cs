@@ -43,6 +43,12 @@ namespace Rules.Compiler.Binding
 
         private readonly HashSet<string> _filters = new HashSet<string>();
 
+        /// <summary>`using Alias = Name`: alias to the namespace or type it names.</summary>
+        private readonly Dictionary<string, string> _aliases = new Dictionary<string, string>();
+
+        /// <summary>`using Name`, in file order.</summary>
+        private ImmutableArray<string> _imports = ImmutableArray<string>.Empty;
+
         public static (BoundRuleSet? RuleSet, ImmutableArray<RulesDiagnostic> Diagnostics) Bind(RuleSetSyntax syntax)
         {
             var binder = new Binder();
@@ -64,10 +70,7 @@ namespace Rules.Compiler.Binding
                 Error(version.Span, $"Unknown language version {version.Value}; this compiler understands version 1");
             }
 
-            foreach (var directive in syntax.Usings)
-            {
-                NotSupported(directive.Span, "'using'");
-            }
+            var usings = BindUsings(syntax.Usings);
 
             foreach (var filter in syntax.Filters)
             {
@@ -80,6 +83,9 @@ namespace Rules.Compiler.Binding
 
             var rules = ImmutableArray.CreateBuilder<BoundRule>();
             var ids = new HashSet<string>();
+            var preludes = ImmutableArray.CreateBuilder<BoundPrelude>();
+            var preludeNames = new HashSet<string>();
+            ExampleTargetSyntax? target = null;
             foreach (var item in syntax.Items)
             {
                 switch (item.Value)
@@ -89,10 +95,19 @@ namespace Rules.Compiler.Binding
                         BindCondition(filter.Condition);
                         break;
                     case PreludeSyntax prelude:
-                        NotSupported(prelude.Span, "'prelude'");
+                        preludes.Add(BindPrelude(prelude, preludeNames));
                         break;
-                    case ExampleTargetSyntax target:
-                        NotSupported(target.Span, "'examples target'");
+                    case ExampleTargetSyntax exampleTarget:
+                        if (target != null)
+                        {
+                            Error(exampleTarget.Span, "A file has at most one 'examples target'");
+                        }
+                        else
+                        {
+                            target = exampleTarget;
+                            BindExampleTarget(exampleTarget);
+                        }
+
                         break;
                     case RuleSyntax rule:
                         if (rule.Id.Value.Length > 0 && !ids.Add(rule.Id.Value))
@@ -113,8 +128,93 @@ namespace Rules.Compiler.Binding
             return new BoundRuleSet(
                 syntax.Name.ToString(),
                 parts[parts.Length - 1].Value + "RuleSetAnalyzer",
-                rules.ToImmutable());
+                rules.ToImmutable(),
+                new BoundExamples(target?.Framework.Value ?? ExampleTargets.Default, preludes.ToImmutable(), usings));
         }
+
+        /// <summary>
+        /// Records aliases and imports for symbol references. Whether each names a real
+        /// namespace or type is up to the compilation: the example runner checks it.
+        /// </summary>
+        private ImmutableArray<BoundUsing> BindUsings(ImmutableArray<UsingSyntax> usings)
+        {
+            var bound = ImmutableArray.CreateBuilder<BoundUsing>();
+            var imports = ImmutableArray.CreateBuilder<string>();
+            foreach (var directive in usings)
+            {
+                // A missing name was reported by the parser.
+                if (directive.Name.Parts.Any(p => p.Value.Length == 0) || directive.Alias is { Value.Length: 0 })
+                {
+                    continue;
+                }
+
+                var name = directive.Name.ToString();
+                if (directive.Alias is { } alias)
+                {
+                    if (CSharpTypeNames.ContainsKey(alias.Value))
+                    {
+                        Error(alias.Span, $"'{alias.Value}' is a C# type keyword, so it can't be an alias");
+                        continue;
+                    }
+
+                    if (_aliases.ContainsKey(alias.Value))
+                    {
+                        Error(alias.Span, $"An alias named '{alias.Value}' is already defined");
+                        continue;
+                    }
+
+                    _aliases.Add(alias.Value, name);
+                }
+                else
+                {
+                    if (imports.Contains(name))
+                    {
+                        Error(directive.Name.Span, $"'{name}' is already imported");
+                        continue;
+                    }
+
+                    imports.Add(name);
+                }
+
+                bound.Add(new BoundUsing(directive.Alias?.Value, name, directive.Name.Span));
+            }
+
+            _imports = imports.ToImmutable();
+            return bound.ToImmutable();
+        }
+
+        private BoundPrelude BindPrelude(PreludeSyntax prelude, HashSet<string> names)
+        {
+            if (prelude.AssemblyName is { } name)
+            {
+                if (!IsAssemblyName(name.Value))
+                {
+                    Error(name.Span, $"'{name.Value}' isn't an assembly name; use a dotted name such as \"Contoso.Stubs\"");
+                }
+                else if (!names.Add(name.Value))
+                {
+                    Error(name.Span, $"A prelude named '{name.Value}' is already defined");
+                }
+            }
+
+            return new BoundPrelude(prelude.AssemblyName?.Value, prelude.Code.Value, prelude.Code.Span);
+        }
+
+        private void BindExampleTarget(ExampleTargetSyntax target)
+        {
+            var framework = target.Framework.Value;
+            if (!ExampleTargets.Supported.Contains(framework))
+            {
+                Error(target.Framework.Span, $"Unknown examples target '{framework}'; use one of {string.Join(", ", ExampleTargets.Supported)}");
+            }
+        }
+
+        /// <summary>Identifiers joined by dots, as in Contoso.Stubs.</summary>
+        private static bool IsAssemblyName(string name) =>
+            name.Split('.').All(part =>
+                part.Length > 0 &&
+                (char.IsLetter(part[0]) || part[0] == '_') &&
+                part.All(c => char.IsLetterOrDigit(c) || c == '_'));
 
         private BoundRule? BindRule(RuleSyntax rule, string ruleSetName)
         {
@@ -268,19 +368,33 @@ namespace Rules.Compiler.Binding
             if (parts.Length == 1 && parts[0].OpenArity == 0 && parts[0].Arguments.IsEmpty &&
                 CSharpTypeNames.TryGetValue(parts[0].Name.Value, out var metadataName))
             {
-                return new BoundSymbolPredicate(metadataName);
-            }
-
-            if (parts.Length == 1)
-            {
-                return Unsupported<BoundPredicate>(@is.Span, $"'is' with a name brought in by 'using' ('{@is.Symbol}')");
+                return new BoundSymbolPredicate(metadataName, ImmutableArray<string>.Empty, @is.Symbol.Span);
             }
 
             return BindSymbol(@is.Symbol);
         }
 
-        private BoundPredicate? BindSymbol(TypeRefSyntax reference) =>
-            BindSymbolReference(reference) is { } name ? (BoundPredicate?)new BoundSymbolPredicate(name) : null;
+        /// <summary>
+        /// Lowers a reference, expanding a leading alias. Without one, the reference keeps
+        /// the file's imports, searched when it doesn't resolve as written (see Names in
+        /// the grammar's static semantics).
+        /// </summary>
+        private BoundPredicate? BindSymbol(TypeRefSyntax reference)
+        {
+            if (BindSymbolReference(reference) is not { } name)
+            {
+                return null;
+            }
+
+            var first = reference.Parts[0];
+            if (first.OpenArity == 0 && first.Arguments.IsEmpty && _aliases.TryGetValue(first.Name.Value, out var aliased))
+            {
+                var rest = name.Substring(first.Name.Value.Length);
+                return new BoundSymbolPredicate(aliased + rest, ImmutableArray<string>.Empty, reference.Span);
+            }
+
+            return new BoundSymbolPredicate(name, _imports, reference.Span);
+        }
 
         /// <returns>The bound operands, or null when any operand failed to bind.</returns>
         private ImmutableArray<BoundPredicate>? BindOperands(ImmutableArray<ConditionSyntax> operands)

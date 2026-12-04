@@ -719,13 +719,6 @@ namespace Rules.Compiler.Language
             var keyword = ExpectKeyword("case");
             var failuresBefore = _failures;
             var failed = false;
-            if (At(TokenKind.String))
-            {
-                // Skip the label so the case's body still parses; one error for the header line.
-                Report(Advance().Span, "A case has no label; its 'message' tells it apart from the other cases");
-                failed = true;
-            }
-
             EndHeader("the end of the line", ref failed);
 
             SettingSyntax? message = null;

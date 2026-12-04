@@ -1,0 +1,13 @@
+error RULES002 (3,1): 'filter' is not supported by this version of the rules compiler
+   3 | filter Controller
+     | ^^^^^^^^^^^^^^^^^
+
+error RULES002 (4,5): 'derives' is not supported by this version of the rules compiler
+   4 |     derives Microsoft.AspNetCore.Mvc.ControllerBase
+     |     ^^^^^^^
+
+error RULES002 (7,12): Using a filter ('Controller') is not supported by this version of the rules compiler
+   7 |     forbid Controller
+     |            ^^^^^^^^^^
+
+No analyzer generated.

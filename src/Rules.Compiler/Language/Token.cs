@@ -50,7 +50,7 @@ namespace Rules.Compiler.Language
             TokenKind.Keyword => $"'{Value}'",
             TokenKind.Punctuation => $"'{Value}'",
             TokenKind.Identifier => $"identifier '{Value}'",
-            TokenKind.String => "string",
+            TokenKind.String => Value.Length <= 30 ? $"string \"{Value}\"" : $"string \"{Value.Substring(0, 27)}...\"",
             TokenKind.Integer => $"number {Value}",
             TokenKind.CodeBlock => "code block",
             TokenKind.Newline => "the end of the line",

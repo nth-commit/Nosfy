@@ -1,0 +1,12 @@
+ruleset Contoso.Targets
+
+// Without `examples target`, examples compile against netstandard2.0, which has no TimeProvider.
+rule TGT001 "Read the clock through TimeProvider"
+    forbid System.DateTime.UtcNow
+
+    counterexample ```
+        public class Clock
+        {
+            public System.DateTimeOffset Read(System.TimeProvider time) => time.GetUtcNow();
+        }
+        ```

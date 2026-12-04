@@ -1,0 +1,13 @@
+error RULES003 (4,13): Unknown placeholder '{nope}' in message; use {symbol}, {target}, {site}, {rule} or {expected}
+   4 |     message "{nope} is not a placeholder"
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error RULES002 (8,13): The '{expected}' placeholder is not supported by this version of the rules compiler
+   8 |     message "rename to {expected}"
+     |             ^^^^^^^^^^^^^^^^^^^^^^
+
+error RULES001 (12,13): Unterminated string
+  12 |     message "no closing quote
+     |             ^^^^^^^^^^^^^^^^^
+
+No analyzer generated.

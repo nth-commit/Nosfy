@@ -44,7 +44,8 @@ Header          ::= 'ruleset' QualifiedName ( 'version' Integer )?
                        `version` is the DSL language version; it defaults to 1. */
 
 Using           ::= 'using' ( Identifier '=' )? QualifiedName
-                    /* Namespace import or alias, resolved like a C# using directive. */
+                    /* Namespace import or alias, resolved like a C# using directive;
+                       see Names under Static semantics. */
 
 Item            ::= Filter
                   | Prelude
@@ -80,7 +81,8 @@ Prelude         ::= 'prelude' String? CodeBlock
 ExampleTarget   ::= 'examples' 'target' String
                     /* Target framework whose reference assemblies the examples compile
                        against, e.g. "net8.0". Defaults to "netstandard2.0". At most one
-                       per file. */
+                       per file. One of: netstandard2.0, netstandard2.1, net472, net8.0,
+                       net9.0, net10.0. */
 
 
 /* ------------------------------------------------------------------ */
@@ -96,8 +98,7 @@ RuleBody        ::= Effect ( NEWLINE Fix )* ( NEWLINE Example )*
                     /* Exactly one Effect; zero or more Fixes. */
 
 RuleCase        ::= 'case' INDENT ( 'message' String NEWLINE )? RuleBody DEDENT
-                    /* Several checks sharing one diagnostic ID. A case has no
-                       label: its `message` tells it apart. A case's `message`
+                    /* Several checks sharing one diagnostic ID. A case's `message`
                        replaces the rule's; no other setting is allowed in a case.
                        A case's fixes and examples belong to that case alone. */
 
@@ -450,6 +451,21 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *   short ushort object string void. A parenthesized condition right after a
  *   Pattern, as in `System.Console.WriteLine(string)`, is an error that suggests
  *   `parameters (string)`.
+ * - Usings and name resolution. Names in conditions (a Pattern without
+ *   wildcards, and the operand of `is`) resolve like this:
+ *   - A name whose first part is an alias stands for the alias's namespace or
+ *     type followed by the rest of the name. Aliases are unique, and a C# type
+ *     keyword can't be one.
+ *   - Any other name resolves as written first. If that finds nothing, each
+ *     imported namespace is tried: as in C#, an import brings in its types but
+ *     not the namespaces inside it, so the name's first part must be a type in
+ *     the imported namespace. A namespace is imported at most once.
+ *   - The example runner checks every `using` and every name against the
+ *     examples' compilation (the examples target and the preludes): a `using`
+ *     must name a namespace (an alias may also name a type), and a name must
+ *     resolve to exactly one type or member. A name found through two imports
+ *     is ambiguous. A generated analyzer matches every candidate, since the
+ *     code it analyzes may differ from the examples.
  * - Globs: `*` matches within one dotted segment; `**` matches zero or more
  *   segments. "Contoso.**" matches Contoso and every namespace below it.
  * - Occurrences. An Effect's conditions before its first `in`, `at` or `to`
@@ -487,9 +503,14 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  * - `custom Name` binds to `static bool Name(ISymbol symbol)` on a partial class
  *   in the rules project named after the rule set. A missing or mismatched
  *   method is a rules-compiler error.
- * - Prelude assembly names are unique within a file. A named prelude cannot
- *   see the unnamed prelude's types, because those compile into each example.
- *   It can reference named preludes declared before it.
+ * - Prelude assembly names are unique within a file, and are dotted names
+ *   (Contoso.Stubs). A named prelude cannot see the unnamed prelude's types,
+ *   because those compile into each example. It can reference named preludes
+ *   declared before it. Unnamed preludes see every named prelude.
+ * - The example runner compiles the preludes before any example, and reports
+ *   their C# errors at their place in the rules file. Examples run only once
+ *   the preludes compile, the usings and names resolve, and (for each rule) the
+ *   rule's own names resolve.
  * - Each Example is compiled with the file's Preludes and checked against this
  *   rule only. Diagnostics from other rules and from the compiler are ignored,
  *   except compiler errors, which fail the example.
@@ -614,4 +635,9 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  * - Diagnostic IDs are stable: RULES001 syntax error (lexical errors
  *   included), RULES002 feature not supported yet, RULES003 invalid rule
  *   definition, RULES004 compiler failure (a bug in the compiler).
+ * - After a rule set builds, the example runner reports, at their place in
+ *   the rules file: RULES010 an example or counterexample that fails its
+ *   check, RULES011 a `using` or name that doesn't resolve in the examples'
+ *   compilation, and C# compiler errors (CS....) in preludes and examples
+ *   under their own IDs.
  */

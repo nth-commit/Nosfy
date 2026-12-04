@@ -1,0 +1,5 @@
+error CS0234 (10,54): TGT001 counterexample: The type or namespace name 'TimeProvider' does not exist in the namespace 'System' (are you missing an assembly reference?)
+  10 |             public System.DateTimeOffset Read(System.TimeProvider time) => time.GetUtcNow();
+     |                                                      ^^^^^^^^^^^^
+
+Examples: 0 passed, 1 failed.

@@ -15,7 +15,7 @@ namespace Rules.Compiler.Tests
 {
     public class GeneratorTests
     {
-        private static readonly ImmutableArray<MetadataReference> PlatformReferences = ExampleRunner.ExampleRunner.PlatformReferences();
+        private static readonly ImmutableArray<MetadataReference> PlatformReferences = TestReferences.Platform;
 
         [Fact]
         public void Compiles_the_minimal_sample_without_diagnostics()
@@ -58,11 +58,11 @@ namespace Rules.Compiler.Tests
         public async Task The_minimal_samples_examples_pass()
         {
             var analyzer = BuildAnalyzer("samples/Minimal/Rules/minimal.rules");
-            var runner = new ExampleRunner.ExampleRunner(ImmutableArray.Create(analyzer), PlatformReferences);
+            var runner = new ExampleRunner.ExampleRunner(ImmutableArray.Create(analyzer));
 
             var result = await runner.RunFileAsync("minimal.rules", Repository.Read("samples/Minimal/Rules/minimal.rules"));
 
-            Assert.Empty(result.Failures);
+            Assert.Empty(result.Failures.Select(f => f.ToString()));
             Assert.Equal(4, result.Passed);
         }
 
@@ -70,13 +70,13 @@ namespace Rules.Compiler.Tests
         public async Task A_counterexample_that_violates_the_rule_fails()
         {
             var analyzer = BuildAnalyzer("samples/Minimal/Rules/minimal.rules");
-            var runner = new ExampleRunner.ExampleRunner(ImmutableArray.Create(analyzer), PlatformReferences);
+            var runner = new ExampleRunner.ExampleRunner(ImmutableArray.Create(analyzer));
             var text = Repository.Read("samples/Minimal/Rules/minimal.rules")
                 .Replace("=> time.GetUtcNow();", "=> System.DateTime.Now;");
 
             var result = await runner.RunFileAsync("minimal.rules", text);
 
-            var failure = Assert.Single(result.Failures);
+            var failure = Assert.Single(result.Failures).ToString();
             Assert.Contains("error RULES010: MIN001 counterexample \"TimeProvider is the replacement\": expected no MIN001", failure);
         }
 
@@ -174,7 +174,7 @@ namespace Rules.Compiler.Tests
         private static (ImmutableArray<string> Sources, ImmutableArray<Diagnostic> Diagnostics) Generate(string rulesPath) =>
             GenerateText(Repository.Path(rulesPath), Repository.Read(rulesPath));
 
-        private static (ImmutableArray<string> Sources, ImmutableArray<Diagnostic> Diagnostics) GenerateText(string path, string text)
+        internal static (ImmutableArray<string> Sources, ImmutableArray<Diagnostic> Diagnostics) GenerateText(string path, string text)
         {
             var driver = CSharpGeneratorDriver.Create(new RulesGenerator())
                 .AddAdditionalTexts(ImmutableArray.Create<AdditionalText>(new RulesText(path, text)));

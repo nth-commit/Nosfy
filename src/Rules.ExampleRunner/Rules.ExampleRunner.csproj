@@ -15,7 +15,15 @@
 
   <ItemGroup>
     <ProjectReference Include="../Rules.Compiler/Rules.Compiler.csproj" />
+    <!-- Name checks resolve names exactly as the generated analyzers do. -->
+    <ProjectReference Include="../Rules.Engine/Rules.Engine.csproj" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Basic.Reference.Assemblies.NetStandard20" />
+    <PackageReference Include="Basic.Reference.Assemblies.NetStandard21" />
+    <PackageReference Include="Basic.Reference.Assemblies.Net472" />
+    <PackageReference Include="Basic.Reference.Assemblies.Net80" />
+    <PackageReference Include="Basic.Reference.Assemblies.Net90" />
+    <PackageReference Include="Basic.Reference.Assemblies.Net100" />
   </ItemGroup>
 
 </Project>

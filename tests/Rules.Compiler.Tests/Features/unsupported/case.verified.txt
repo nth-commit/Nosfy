@@ -1,0 +1,9 @@
+error RULES002 (6,5): 'case' is not supported by this version of the rules compiler
+   6 |     case
+     |     ^^^^
+
+error RULES002 (9,5): 'case' is not supported by this version of the rules compiler
+   9 |     case
+     |     ^^^^
+
+No analyzer generated.

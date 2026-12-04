@@ -1,0 +1,32 @@
+ruleset Contoso.Examples
+
+rule EXM001 "No Console"
+    forbid System.Console
+
+    example "marked in the wrong place" ```
+        public class Greeter
+        {
+            public void Greet() => [|System|].Console.WriteLine();
+        }
+        ```
+
+    example "nothing reported" ```
+        public class Greeter
+        {
+            public void Greet() { }
+        }
+        ```
+
+    counterexample "reported in a counterexample" ```
+        public class Greeter
+        {
+            public void Greet() => System.Console.WriteLine();
+        }
+        ```
+
+    counterexample "marks in a counterexample" ```
+        public class Greeter
+        {
+            public void Greet() => [|Greet|]();
+        }
+        ```

@@ -1,0 +1,37 @@
+error RULES002 (4,5): 'case' is not supported by this version of the rules compiler
+   4 |     case "first"
+     |     ^^^^
+
+error RULES001 (4,10): Expected the end of the line, found string "first"
+   4 |     case "first"
+     |          ^^^^^^^
+
+error RULES002 (6,5): 'case' is not supported by this version of the rules compiler
+   6 |     case
+     |     ^^^^
+
+error RULES001 (10,5): A rule with cases needs two or more; move this case's lines into the rule
+  10 |     case
+     |     ^^^^
+
+error RULES002 (10,5): 'case' is not supported by this version of the rules compiler
+  10 |     case
+     |     ^^^^
+
+error RULES001 (15,5): A rule has one effect or two or more cases, not both
+  15 |     case
+     |     ^^^^
+
+error RULES002 (19,5): 'case' is not supported by this version of the rules compiler
+  19 |     case
+     |     ^^^^
+
+error RULES001 (20,9): A case may set only 'message'; 'severity' belongs to the rule
+  20 |         severity error
+     |         ^^^^^^^^
+
+error RULES002 (22,5): 'case' is not supported by this version of the rules compiler
+  22 |     case
+     |     ^^^^
+
+No analyzer generated.

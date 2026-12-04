@@ -15,8 +15,10 @@ namespace Rules.Engine
         /// `is Name`: a type (and types deriving from or implementing it), or a member
         /// (and its overrides). <paramref name="reference"/> is a dotted name using
         /// metadata arity for generics, e.g. "System.Collections.Generic.List`1".
+        /// <paramref name="imports"/> are the rules file's `using` namespaces, searched
+        /// when the reference doesn't resolve as written.
         /// </summary>
-        public static SymbolPredicate Symbol(string reference) => new SymbolReferencePredicate(reference);
+        public static SymbolPredicate Symbol(string reference, params string[] imports) => new SymbolReferencePredicate(reference, imports);
 
         public static SymbolPredicate Or(params SymbolPredicate[] operands) => new CombinedPredicate(operands, any: true);
 
@@ -63,12 +65,17 @@ namespace Rules.Engine
         private sealed class SymbolReferencePredicate : SymbolPredicate
         {
             private readonly string _reference;
+            private readonly string[] _imports;
 
-            public SymbolReferencePredicate(string reference) => _reference = reference;
+            public SymbolReferencePredicate(string reference, string[] imports)
+            {
+                _reference = reference;
+                _imports = imports;
+            }
 
             public override Func<ISymbol, bool> Bind(Compilation compilation)
             {
-                var targets = SymbolResolver.Resolve(compilation, _reference);
+                var targets = SymbolResolver.Resolve(compilation, _reference, _imports);
                 if (targets.IsEmpty)
                 {
                     // The referenced library isn't part of this compilation: nothing can use it.

@@ -1,0 +1,25 @@
+error RULES003 (5,5): 'severity' is set more than once
+   5 |     severity warning
+     |     ^^^^^^^^^^^^^^^^
+
+error RULES003 (8,6): Rule ID 'RUL001' is already used in this rule set
+   8 | rule RUL001 "IDs are unique"
+     |      ^^^^^^
+
+error RULES001 (11,6): Rule ID 'rul2' must be upper-case letters and digits, ending in a digit (e.g. ARCH001)
+  11 | rule rul2 "IDs are capitals and digits, ending in a digit"
+     |      ^^^^
+
+error RULES001 (14,12): Expected a rule title, found the end of the line
+  14 | rule RUL003
+     |            ^
+
+error RULES001 (17,6): Rule RUL004 has no effect; add a 'forbid', 'require' or 'restrict' line
+  17 | rule RUL004 "A rule needs an effect"
+     |      ^^^^^^
+
+error RULES001 (21,14): Expected error, warning, info or hidden, found identifier 'fatal'
+  21 |     severity fatal
+     |              ^^^^^
+
+No analyzer generated.

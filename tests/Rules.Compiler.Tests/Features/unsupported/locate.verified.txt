@@ -1,0 +1,9 @@
+error RULES002 (5,9): 'in' is not supported by this version of the rules compiler
+   5 |         in Contoso.Orders.Api.OrderEndpoint
+     |         ^^
+
+error RULES002 (9,9): 'at' is not supported by this version of the rules compiler
+   9 |         at Contoso.Orders.Api.OrderEndpoint
+     |         ^^
+
+No analyzer generated.

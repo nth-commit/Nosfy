@@ -1,0 +1,2 @@
+# Verify snapshots compare byte for byte; keep LF on every platform.
+*.verified.txt text eol=lf

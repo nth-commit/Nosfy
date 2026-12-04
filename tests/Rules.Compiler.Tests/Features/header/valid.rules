@@ -1,0 +1,12 @@
+// The header names the rule set. The last part names the generated analyzer.
+ruleset Contoso.Header version 1
+
+rule HDR001 "No Console"
+    forbid System.Console
+
+    example ```
+        public class C
+        {
+            public void M() => System.[|Console|].WriteLine();
+        }
+        ```

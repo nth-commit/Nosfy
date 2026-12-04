@@ -1,0 +1,11 @@
+ruleset Contoso.Unsupported
+
+rule UNS001 "Cases"
+    severity warning
+
+    case
+        forbid System.Console.Write
+
+    case
+        message "{target} writes a line"
+        forbid System.Console.WriteLine

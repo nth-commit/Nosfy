@@ -1,0 +1,21 @@
+error RULES003 (4,7): An alias named 'Gen' is already defined
+   4 | using Gen = System.Collections
+     |       ^^^
+
+error RULES003 (5,7): 'bool' is a C# type keyword, so it can't be an alias
+   5 | using bool = System.Boolean
+     |       ^^^^
+
+error RULES003 (7,7): 'System.IO' is already imported
+   7 | using System.IO
+     |       ^^^^^^^^^
+
+error RULES001 (8,6): Expected a name, found the end of the line
+   8 | using
+     |      ^
+
+error RULES001 (13,1): 'using' directives must come before other items
+  13 | using System.Text
+     | ^^^^^
+
+No analyzer generated.

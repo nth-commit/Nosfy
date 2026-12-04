@@ -1,0 +1,13 @@
+ruleset Contoso.Usings
+
+using Gen = System.Collections.Generic
+using Gen = System.Collections
+using bool = System.Boolean
+using System.IO
+using System.IO
+using
+
+rule USE001 "Placeholder"
+    forbid System.Console
+
+using System.Text

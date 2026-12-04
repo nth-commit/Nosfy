@@ -186,7 +186,7 @@ namespace Rules.Compiler.Tests
             "severity", "A case may set only 'message'")]
         [InlineData(
             "    case \"plain\"\n        forbid System.Console\n    case\n        forbid System.IO.File\n",
-            "\"plain\"", "A case has no label")]
+            "\"plain\"", "Expected the end of the line, found")]
         [InlineData(
             "    forbid System.Console\n    forbid System.IO.File\n",
             "forbid", "A rule has one effect; for several checks under one ID, use 'case' blocks")]
@@ -244,7 +244,7 @@ namespace Rules.Compiler.Tests
         }
 
         [Theory]
-        [InlineData("rename \"x\"", "Expected 'to', found string")]
+        [InlineData("rename \"x\"", "Expected 'to', found string \"x\"")]
         [InlineData("add attribute", "Expected a string or code block template, found the end of the line")]
         [InlineData("add", "Expected 'attribute' or a modifier, found the end of the line")]
         [InlineData("replace with 42", "Expected a string or code block template, found number 42")]

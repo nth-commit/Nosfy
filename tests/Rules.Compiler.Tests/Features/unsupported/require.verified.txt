@@ -1,0 +1,17 @@
+error RULES002 (4,5): 'require' is not supported by this version of the rules compiler
+   4 |     require modifier sealed
+     |     ^^^^^^^
+
+error RULES002 (4,13): 'modifier' is not supported by this version of the rules compiler
+   4 |     require modifier sealed
+     |             ^^^^^^^^^^^^^^^
+
+error RULES002 (5,9): 'at' is not supported by this version of the rules compiler
+   5 |         at class
+     |         ^^
+
+error RULES002 (5,12): The 'class' condition is not supported by this version of the rules compiler
+   5 |         at class
+     |            ^^^^^
+
+No analyzer generated.

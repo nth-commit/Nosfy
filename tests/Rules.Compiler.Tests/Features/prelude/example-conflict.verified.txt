@@ -1,0 +1,5 @@
+error CS0101 (17,26): PRE001 counterexample: The namespace 'Contoso.Stubs' already contains a definition for 'Clock'
+  17 |             public class Clock { }
+     |                          ^^^^^
+
+Examples: 0 passed, 1 failed.

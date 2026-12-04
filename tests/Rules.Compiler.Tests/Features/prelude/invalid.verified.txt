@@ -1,0 +1,13 @@
+error RULES003 (7,9): A prelude named 'Contoso.Stubs' is already defined
+   7 | prelude "Contoso.Stubs" ```
+     |         ^^^^^^^^^^^^^^^
+
+error RULES003 (11,9): 'not an assembly name!' isn't an assembly name; use a dotted name such as "Contoso.Stubs"
+  11 | prelude "not an assembly name!" ```
+     |         ^^^^^^^^^^^^^^^^^^^^^^^
+
+error RULES001 (15,8): Expected a code block, found the end of the file
+  15 | prelude
+     |        ^
+
+No analyzer generated.

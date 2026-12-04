@@ -34,6 +34,7 @@ rule MIN002 "Write output through a logger"
 | [src/Rules.ExampleRunner](src/Rules.ExampleRunner) | Runs a rules file's examples against the built analyzer |
 | [build/Rules.targets](build/Rules.targets) | MSBuild import that turns a class library into a rule set |
 | [tests/Rules.Compiler.Tests](tests/Rules.Compiler.Tests) | Parser, generator, error and robustness tests, plus a checker that keeps the samples in line with the EBNF |
+| [tests/Rules.Compiler.Tests/Features](tests/Rules.Compiler.Tests/Features) | End-to-end snapshot cases, one folder per DSL feature |
 
 ## Architecture
 
@@ -77,10 +78,20 @@ only the Roslyn callbacks its rules need. `SymbolPredicate` and
 test each symbol against them.
 
 **Example runner** (`net10.0`). After the rule set builds, `Rules.targets` runs
-it over every `.rules` file in the project. An `example` must raise its rule
-at exactly the `[| |]` spans. A `counterexample` must not raise it. Failures
-are printed in MSBuild's error format and point at the example in the rules
-file. Set `RunRuleExamples=false` to skip the runner.
+it over every `.rules` file in the project. It checks each file in three
+stages, and each stage runs only when the one before it passed:
+
+1. The preludes compile against the reference assemblies of the
+   `examples target` (from the Basic.Reference.Assemblies packages).
+2. Every `using`, and every name a rule mentions, resolves in that
+   compilation (RULES011). The runner resolves names with the engine's own
+   `SymbolResolver`, so it matches what the analyzer will do.
+3. Each `example` raises its rule at exactly the `[| |]` spans. Each
+   `counterexample` doesn't raise it at all (RULES010).
+
+Problems print in MSBuild's error format at their exact place in the rules
+file. That includes C# errors in preludes and examples, which keep their own
+`CS` IDs. Set `RunRuleExamples=false` to skip the runner.
 
 **Consuming a rule set**: reference the rule set project with
 `OutputItemType="Analyzer" ReferenceOutputAssembly="false"`. Each rule is a
@@ -93,6 +104,23 @@ pinned in [global.json](global.json).
 
 ```bash
 dotnet test
+```
+
+`FeatureTests` runs each case under
+[tests/Rules.Compiler.Tests/Features](tests/Rules.Compiler.Tests/Features)
+through the generator, builds the analyzer, and runs the example runner.
+[Verify](https://github.com/VerifyTests/Verify) compares the outcome with the
+`.verified.txt` file beside the case. A snapshot shows each diagnostic under
+the line it points at, what the analyzer reported in the examples, and the
+example counts. Every feature folder has a `valid.rules` that passes, plus a
+case for each way the feature can fail. `unsupported/` records the RULES002
+errors for features that aren't built yet.
+
+When an outcome changes, Verify writes `X.received.txt` and opens a diff tool
+to accept it. To accept every change at once:
+
+```bash
+UPDATE_SNAPSHOTS=1 dotnet test
 ```
 
 ```bash
@@ -108,8 +136,10 @@ The compiler supports the subset that `samples/Minimal/Rules/minimal.rules`
 uses:
 
 - `ruleset`, `rule`, `severity`, `message`, `category`, `because`, `help`
-- `forbid` with fully qualified symbol names, combined with `or`, `and`,
-  `not`, `either` and `neither`
+- `using` imports and aliases, `prelude` (named and unnamed), and
+  `examples target`
+- `forbid` with symbol names (`System.Console`, `is DateTime` under
+  `using System`), combined with `or`, `and`, `not`, `either` and `neither`
 - `example` and `counterexample`
 
 The goal is to compile [samples/architecture.rules](samples/architecture.rules)
@@ -118,15 +148,9 @@ and [samples/style.rules](samples/style.rules) and pass all their examples.
 compiles. Each step below lands a slice of the language and turns on rules
 in the samples.
 
-1. **File-level declarations**
-   - Unnamed `prelude`: compile it into every example, in the runner as well
-     as in `SampleExampleTests`.
-   - `using`: resolve short names such as `is DbContext` against each
-     imported namespace.
-   - `examples target`: choose the reference assemblies the examples
-     compile against.
-
-   Every rule in `architecture.rules` needs these.
+1. **File-level declarations** (done)
+   - `prelude`, `using` and `examples target`, with prelude C# errors and
+     unresolved names reported in the rules file.
 
 2. **Filters and `in`** → ARCH001
    - Lower filters to named conditions that the generated code shares.

@@ -1,0 +1,5 @@
+error CS0234 (16,28): prelude "Contoso.Services": The type or namespace name 'Stubs' does not exist in the namespace 'Contoso' (are you missing an assembly reference?)
+  16 |             public Contoso.Stubs.Clock Clock { get; set; }
+     |                            ^^^^^
+
+Examples: 0 passed, 0 failed.

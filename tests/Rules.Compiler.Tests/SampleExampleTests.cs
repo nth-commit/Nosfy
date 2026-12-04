@@ -2,8 +2,9 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
+using Rules.Compiler.Binding;
 using Rules.Compiler.Language;
+using Rules.ExampleRunner;
 
 namespace Rules.Compiler.Tests
 {
@@ -14,8 +15,6 @@ namespace Rules.Compiler.Tests
     /// </summary>
     public class SampleExampleTests
     {
-        private static readonly ImmutableArray<MetadataReference> PlatformReferences = ExampleRunner.ExampleRunner.PlatformReferences();
-
         public static TheoryData<string> Samples => new TheoryData<string>
         {
             "samples/architecture.rules",
@@ -31,18 +30,22 @@ namespace Rules.Compiler.Tests
             var parse = Parser.Parse(text);
             Assert.Empty(parse.Diagnostics.Select(d => d.Message));
 
-            var preludes = parse.RuleSet.Items.Select(i => i.Value).OfType<PreludeSyntax>().ToList();
-            var shared = preludes.Where(p => p.AssemblyName == null).Select(p => p.Code.Value).ToList();
-            var references = PlatformReferences.AddRange(preludes
-                .Where(p => p.AssemblyName != null)
-                .Select(p => Compile(p.AssemblyName!.Value, new[] { p.Code.Value }, PlatformReferences, out _).ToMetadataReference()));
+            // The file may use features the binder doesn't support yet, so the setup is read from the syntax.
+            var items = parse.RuleSet.Items.Select(i => i.Value).ToList();
+            var target = items.OfType<ExampleTargetSyntax>().FirstOrDefault()?.Framework.Value ?? ExampleTargets.Default;
+            var preludes = items.OfType<PreludeSyntax>().Select(p => new BoundPrelude(p.AssemblyName?.Value, p.Code.Value, p.Code.Span));
+            var setup = ExampleSetup.Create(target, preludes);
+            Assert.Empty(setup.Errors.Select(e => e.Error.ToString()));
 
             var problems = new List<string>();
             var count = 0;
             foreach (var (where, code) in CodeBlocks(parse.RuleSet, text))
             {
                 count++;
-                Compile("Example", shared.Append(code), references, out var errors);
+                var errors = setup.Compilation.AddSyntaxTrees(ExampleSetup.Parse(code, "Example.cs")).GetDiagnostics()
+                    .Where(d => d.Severity == DiagnosticSeverity.Error)
+                    .Select(d => $"{d.Id} {d.GetMessage()} in '{d.Location.SourceTree?.GetText().GetSubText(d.Location.SourceSpan)}'")
+                    .ToList();
                 if (errors.Count > 0)
                 {
                     problems.Add($"{where}: {string.Join("; ", errors.Take(3))}");
@@ -83,20 +86,6 @@ namespace Rules.Compiler.Tests
             }
         }
 
-        private static string Unmark(string code) => ExampleRunner.Markup.Parse(code).Code;
-
-        private static CSharpCompilation Compile(string name, IEnumerable<string> sources, ImmutableArray<MetadataReference> references, out List<string> errors)
-        {
-            var compilation = CSharpCompilation.Create(
-                name,
-                sources.Select(s => CSharpSyntaxTree.ParseText(s, new CSharpParseOptions(LanguageVersion.Preview))),
-                references,
-                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-            errors = compilation.GetDiagnostics()
-                .Where(d => d.Severity == DiagnosticSeverity.Error)
-                .Select(d => $"{d.Id} {d.GetMessage()} in '{d.Location.SourceTree?.GetText().GetSubText(d.Location.SourceSpan)}'")
-                .ToList();
-            return compilation;
-        }
+        private static string Unmark(string code) => Markup.Parse(code).Code;
     }
 }

@@ -64,7 +64,7 @@ namespace Rules.Compiler.Generation
 
         private static string Predicate(BoundPredicate predicate) => predicate switch
         {
-            BoundSymbolPredicate symbol => $"{Engine}.SymbolPredicate.Symbol({Literal(symbol.Reference)})",
+            BoundSymbolPredicate symbol => $"{Engine}.SymbolPredicate.Symbol({string.Join(", ", new[] { symbol.Reference }.Concat(symbol.Imports).Select(Literal))})",
             BoundOrPredicate or => $"{Engine}.SymbolPredicate.Or({string.Join(", ", or.Operands.Select(Predicate))})",
             BoundAndPredicate and => $"{Engine}.SymbolPredicate.And({string.Join(", ", and.Operands.Select(Predicate))})",
             BoundNotPredicate not => $"{Engine}.SymbolPredicate.Not({Predicate(not.Operand)})",

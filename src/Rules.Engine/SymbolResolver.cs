@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
@@ -31,6 +32,43 @@ namespace Rules.Engine
             }
 
             return ImmutableArray<ISymbol>.Empty;
+        }
+
+        /// <summary>
+        /// Resolves <paramref name="reference"/> as written, or else through the namespaces a
+        /// rules file imports. An import brings in its namespace's types, as a C# using
+        /// directive does, so <c>DbContext</c> under <c>using Microsoft.EntityFrameworkCore</c>
+        /// resolves to <c>Microsoft.EntityFrameworkCore.DbContext</c>.
+        /// </summary>
+        /// <returns>
+        /// What the first successful step finds: the reference as written, or else every
+        /// import that resolves it. More than one import is an ambiguity; the example runner
+        /// reports it, and the analyzer matches all of them.
+        /// </returns>
+        public static ImmutableArray<ISymbol> Resolve(Compilation compilation, string reference, IReadOnlyList<string> imports)
+        {
+            var direct = Resolve(compilation, reference);
+            if (!direct.IsEmpty || imports.Count == 0)
+            {
+                return direct;
+            }
+
+            return imports
+                .SelectMany(import => ResolveImported(compilation, import, reference))
+                .Distinct(SymbolEqualityComparer.Default)
+                .ToImmutableArray()!;
+        }
+
+        /// <summary>
+        /// Resolves <paramref name="reference"/> through one imported namespace: its first part
+        /// must be a type in <paramref name="import"/>, since an import brings in types but not
+        /// nested namespaces.
+        /// </summary>
+        public static ImmutableArray<ISymbol> ResolveImported(Compilation compilation, string import, string reference)
+        {
+            var parts = reference.Split('.');
+            var type = compilation.GetTypeByMetadataName(import + "." + parts[0]);
+            return type == null ? ImmutableArray<ISymbol>.Empty : Walk(type, parts, 1);
         }
 
         private static ImmutableArray<ISymbol> Walk(INamedTypeSymbol type, string[] parts, int index)

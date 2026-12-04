@@ -1,0 +1,41 @@
+error RULES002 (4,12): The 'class' condition is not supported by this version of the rules compiler
+   4 |     forbid class public static
+     |            ^^^^^
+
+error RULES002 (4,18): The 'public' condition is not supported by this version of the rules compiler
+   4 |     forbid class public static
+     |                  ^^^^^^
+
+error RULES002 (4,25): The 'static' condition is not supported by this version of the rules compiler
+   4 |     forbid class public static
+     |                         ^^^^^^
+
+error RULES002 (7,12): 'derives' is not supported by this version of the rules compiler
+   7 |     forbid derives System.Exception
+     |            ^^^^^^^
+
+error RULES002 (11,9): 'parameters' is not supported by this version of the rules compiler
+  11 |         parameters (string)
+     |         ^^^^^^^^^^^^^^^^^^^
+
+error RULES002 (14,12): 'attribute' is not supported by this version of the rules compiler
+  14 |     forbid attribute System.ObsoleteAttribute
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error RULES002 (17,12): 'prefix' is not supported by this version of the rules compiler
+  17 |     forbid prefix "Get"
+     |            ^^^^^^^^^^^^
+
+error RULES002 (22,13): 'assembly' is not supported by this version of the rules compiler
+  22 |             assembly Contoso.*
+     |             ^^^^^^^^^^^^^^^^^^
+
+error RULES002 (23,13): 'file' is not supported by this version of the rules compiler
+  23 |             file "*.g.cs"
+     |             ^^^^^^^^^^^^^
+
+error RULES002 (24,13): 'custom' is not supported by this version of the rules compiler
+  24 |             custom IsGenerated
+     |             ^^^^^^^^^^^^^^^^^^
+
+No analyzer generated.
