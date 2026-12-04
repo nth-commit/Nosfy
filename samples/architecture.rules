@@ -310,7 +310,7 @@ rule ARCH005 "Serialize with System.Text.Json"
             }
             ```
 
-    case "with settings"
+    case
         message "{target} is being replaced by System.Text.Json; its settings need translating to JsonSerializerOptions"
 
         forbid Newtonsoft.Json.JsonConvert.SerializeObject

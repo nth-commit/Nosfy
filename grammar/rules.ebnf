@@ -95,9 +95,9 @@ Rule            ::= 'rule' RuleId String
 RuleBody        ::= Effect ( NEWLINE Fix )* ( NEWLINE Example )*
                     /* Exactly one Effect; zero or more Fixes. */
 
-RuleCase        ::= 'case' String? INDENT ( 'message' String NEWLINE )? RuleBody DEDENT
-                    /* Several checks sharing one diagnostic ID. String is a label,
-                       used only in example failure messages. A case's `message`
+RuleCase        ::= 'case' INDENT ( 'message' String NEWLINE )? RuleBody DEDENT
+                    /* Several checks sharing one diagnostic ID. A case has no
+                       label: its `message` tells it apart. A case's `message`
                        replaces the rule's; no other setting is allowed in a case.
                        A case's fixes and examples belong to that case alone. */
 
@@ -577,4 +577,41 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *     the first marker.
  *   - Compiler errors in an `example fix` result are allowed when they overlap
  *     a $todo span. The result must contain the markers the fix emits.
+ */
+
+
+/* ------------------------------------------------------------------ */
+/* Errors                                                              */
+/* ------------------------------------------------------------------ */
+
+/*
+ * How the compiler treats a file with mistakes in it. A language server will
+ * run the same parser and binder on every edit, so each point below holds for
+ * any text, including a file halfway through being typed.
+ *
+ * - Never fails: any text produces a result and diagnostics. The compiler
+ *   throws no exception, and every diagnostic's span lies inside the file.
+ * - Always a tree: the parser returns a syntax tree for every file. A missing
+ *   or broken part is kept as a missing token (empty, at the place it was
+ *   expected) or an error node, so an outline, hover and completion still
+ *   work around it.
+ * - Errors don't block each other: lexical errors don't stop parsing, and
+ *   syntax errors don't stop binding. The binder skips error nodes and
+ *   missing tokens without reporting them again. Only generating the
+ *   analyzer needs a file without errors.
+ * - Recovery by line: a line that doesn't parse costs that line, with the
+ *   lines indented under it. The rule, filter, case or list holding it keeps
+ *   its other lines. A broken header line (`rule`, `filter`, `prelude`)
+ *   costs its whole item only when the item can't be named.
+ * - One error per mistake: a line reports at most one syntax error. A
+ *   character the lexer can't read is reported by the lexer alone; the
+ *   parser treats its line as already reported.
+ * - Error positions: a missing token is reported as a zero-length span just
+ *   after the token before it, where an editor would place the caret. An
+ *   unexpected token is reported on that token.
+ * - Messages say what was expected and what was found: "Expected a
+ *   condition, found the end of the line".
+ * - Diagnostic IDs are stable: RULES001 syntax error (lexical errors
+ *   included), RULES002 feature not supported yet, RULES003 invalid rule
+ *   definition, RULES004 compiler failure (a bug in the compiler).
  */

@@ -1,0 +1,180 @@
+using System.Linq;
+using Rules.Compiler.Language;
+
+namespace Rules.Compiler.Tests
+{
+    /// <summary>
+    /// The error contract in grammar/rules.ebnf ("Errors"): one error per mistake, a span
+    /// that points at it, and a tree for the rest of the file.
+    /// </summary>
+    public class ErrorContractTests
+    {
+        private const string Header = "ruleset Contoso.Broken\n";
+
+        [Fact]
+        public void A_broken_line_becomes_an_error_node_and_the_next_rule_still_parses()
+        {
+            const string text =
+                Header +
+                "rule BAD1 \"First\"\n" +
+                "    forbid System.Console ,\n" +
+                "    example ```\n" +
+                "        class C { }\n" +
+                "        ```\n" +
+                "rule BAD2 \"Second\"\n" +
+                "    forbid System.Console\n";
+
+            var result = Parser.Parse(text);
+
+            Assert.Equal(new[] { "RULES001 3:27 ',' Expected the end of the line, found ','" }, Describe(text, result));
+            var first = Body(result.RuleSet.Rules[0]);
+            Assert.Equal("error", ParserTests.Show(first.Effect!.Condition));
+            Assert.Single(first.Examples);
+            Assert.Equal("BAD2", result.RuleSet.Rules[1].Id.Value);
+        }
+
+        [Fact]
+        public void A_broken_condition_line_keeps_the_lines_around_it()
+        {
+            const string text =
+                Header +
+                "rule BAD1 \"Title\"\n" +
+                "    forbid System.Console\n" +
+                "        in ,\n" +
+                "        not abstract\n";
+
+            var result = Parser.Parse(text);
+
+            Assert.Equal(new[] { "RULES001 4:12 ',' Expected a condition, found ','" }, Describe(text, result));
+            Assert.Equal("all(System.Console, error, not(abstract))", ParserTests.Show(Body(result.RuleSet.Rules[0]).Effect!.Condition));
+        }
+
+        [Fact]
+        public void A_broken_either_operand_keeps_the_other_operands()
+        {
+            const string text =
+                Header +
+                "filter Data\n" +
+                "    either\n" +
+                "        is DbContext\n" +
+                "        is ,\n" +
+                "        is System.Data.IDbConnection\n";
+
+            var result = Parser.Parse(text);
+
+            Assert.Single(result.Diagnostics);
+            Assert.Equal("either(is DbContext, error, is System.Data.IDbConnection)", ParserTests.Show(result.RuleSet.Filters[0].Condition));
+        }
+
+        [Theory]
+        [InlineData("rule BAD1 \"Title\"\n    forbid\n", "RULES001 3:11 '' Expected a condition, found the end of the line")]
+        [InlineData("rule BAD1\n    forbid System.Console\n", "RULES001 2:10 '' Expected a rule title, found the end of the line")]
+        [InlineData("rule BAD1 \"Title\"\n    forbid System.\n", "RULES001 3:19 '' Expected a name, found the end of the line")]
+        public void A_missing_token_is_reported_after_the_token_before_it(string rules, string expected)
+        {
+            var text = Header + rules;
+
+            Assert.Equal(new[] { expected }, Describe(text, Parser.Parse(text)));
+        }
+
+        [Fact]
+        public void An_unexpected_token_is_reported_on_that_token()
+        {
+            var text = Header + "rule BAD1 \"Title\" extra\n    forbid System.Console\n";
+
+            Assert.Equal(new[] { "RULES001 2:19 'extra' Expected the end of the line, found identifier 'extra'" }, Describe(text, Parser.Parse(text)));
+        }
+
+        [Theory]
+        [InlineData("    forbid System.Cons#ole\n", "RULES001 3:23 '#' Unexpected character '#'")]
+        [InlineData("    forbid System.Console\n   example ```\n        class C { }\n        ```\n", "RULES001 4:4 'example' This line's indentation matches no enclosing line")]
+        [InlineData("    forbid System.Console\n    example ```class C { }```\n", "RULES001 4:13 '```' A code block's opening ``` ends its line; the code starts on the next line")]
+        [InlineData("    forbid System.Console\n\tsevere\n", "RULES001 4:1 '\t' Indent with spaces, not tabs")]
+        [InlineData("    forbid System.Console \"open\n", "RULES001 3:27 '\"open' Unterminated string")]
+        public void A_lexical_error_is_reported_once_and_the_rest_of_the_file_parses(string body, string expected)
+        {
+            var text = Header + "rule BAD1 \"First\"\n" + body + "rule OK2 \"Second\"\n    forbid System.Console\n";
+
+            var result = Parser.Parse(text);
+
+            Assert.Equal(new[] { expected }, Describe(text, result));
+            Assert.Equal(new[] { "BAD1", "OK2" }, result.RuleSet.Rules.Select(r => r.Id.Value));
+        }
+
+        [Theory]
+        [InlineData("    forbid System.Console /* open\n", "RULES001 3:27 '/*' Unterminated comment")]
+        [InlineData("    message \"a\\qb\"\n    forbid System.Console\n", "RULES001 3:15 '\\q' Invalid escape sequence '\\q'")]
+        [InlineData("    forbid System.Cons#$ole\n", "RULES001 3:23 '#$' Unexpected characters '#$'")]
+        [InlineData("    forbid @ System.Console\n", "RULES001 3:12 '@' Expected an identifier after '@'")]
+        [InlineData("    forbid System.Console\n    example ```python\n        x\n        ```\n", "RULES001 4:16 'python' Unexpected code block language 'python'; use csharp or cs")]
+        [InlineData("    forbid System.Console\n    example ```\n        class C { }\n", "RULES001 4:13 '```' Unterminated code block; close it with ``` on a line of its own")]
+        [InlineData("    forbid System.Console\n    example ```", "RULES001 4:13 '```' Unterminated code block")]
+        [InlineData("  rule BAD1 \"Title\"\n", "RULES001 1:3 'rule' The first line must not be indented")]
+        public void Each_lexical_error_names_the_mistake(string rules, string expected)
+        {
+            var text = rules.StartsWith("  rule", System.StringComparison.Ordinal) ? rules : Header + "rule BAD1 \"Title\"\n" + rules;
+
+            Assert.Equal(expected, Describe(text, Parser.Parse(text)).First());
+        }
+
+        [Fact]
+        public void A_missing_header_is_one_error_and_the_rules_still_parse()
+        {
+            const string text = "rule BAD1 \"Title\"\n    forbid System.Console\n";
+
+            var result = Parser.Parse(text);
+
+            Assert.Equal(new[] { "RULES001 1:1 'rule' Expected 'ruleset' and the rule set's name on the first line, found 'rule'" }, Describe(text, result));
+            Assert.Equal("BAD1", Assert.Single(result.RuleSet.Rules).Id.Value);
+        }
+
+        [Fact]
+        public void A_misspelled_effect_is_one_error()
+        {
+            var text = Header + "rule BAD1 \"Title\"\n    frobid System.Console\n";
+
+            var message = Assert.Single(Describe(text, Parser.Parse(text)));
+            Assert.StartsWith("RULES001 3:5 'frobid' Expected a setting, an effect", message);
+            Assert.EndsWith("found identifier 'frobid'", message);
+        }
+
+        [Fact]
+        public void A_line_in_the_wrong_place_is_reported_only_when_it_parses()
+        {
+            var misplaced = Header + "rule BAD1 \"Title\"\n    forbid System.Console\n    severity error\n";
+            var broken = Header + "rule BAD1 \"Title\"\n    forbid System.Console\n    severity ,\n";
+
+            Assert.Equal(new[] { "RULES001 4:5 'severity' Settings come before the effect" }, Describe(misplaced, Parser.Parse(misplaced)));
+            Assert.Equal(new[] { "RULES001 4:14 ',' Expected error, warning, info or hidden, found ','" }, Describe(broken, Parser.Parse(broken)));
+        }
+
+        [Fact]
+        public void Syntax_and_definition_errors_are_reported_together()
+        {
+            var text =
+                Header +
+                "rule BAD1 \"First\"\n" +
+                "    forbid System.Cons#ole\n" +
+                "rule BAD2 \"Second\"\n" +
+                "    message \"{nope} is used\"\n" +
+                "    forbid System.Console\n";
+
+            var result = RulesGenerator.Compile(text);
+
+            Assert.Null(result.RuleSet);
+            Assert.Equal(new[] { "RULES001", "RULES003" }, result.Diagnostics.Select(d => d.Descriptor.Id));
+            Assert.Contains("{nope}", result.Diagnostics[1].Message);
+        }
+
+        private static RuleBodySyntax Body(RuleSyntax rule) => Assert.IsType<RuleBodySyntax>(rule.Content.Value);
+
+        /// <summary>Each diagnostic as "ID line:column 'spanned text' message", lines and columns from 1.</summary>
+        private static string[] Describe(string text, ParseResult result) =>
+            result.Diagnostics.Select(d =>
+            {
+                var lineStart = d.Span.Start == 0 ? 0 : text.LastIndexOf('\n', d.Span.Start - 1) + 1;
+                var line = text.Take(d.Span.Start).Count(c => c == '\n') + 1;
+                return $"{d.Descriptor.Id} {line}:{d.Span.Start - lineStart + 1} '{text.Substring(d.Span.Start, d.Span.Length)}' {d.Message}";
+            }).ToArray();
+    }
+}

@@ -1,0 +1,3 @@
+# Each rule has its own diagnostic ID, so its severity is set like any other analyzer's.
+[*.cs]
+dotnet_diagnostic.MIN002.severity = warning

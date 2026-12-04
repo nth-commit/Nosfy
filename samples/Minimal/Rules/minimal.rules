@@ -1,0 +1,55 @@
+// The smallest useful rule set: the feature set the rules compiler supports
+// first. Grammar: grammar/rules.ebnf.
+//
+// Features used:
+//   - ruleset header
+//   - rule with title, severity and message ({target}, {site} placeholders)
+//   - `forbid` with symbol references, joined by `or`
+//   - indentation for rule bodies
+//   - example and counterexample, checked when this project builds
+
+ruleset Contoso.Minimal
+
+rule MIN001 "Read the time through TimeProvider"
+    severity warning
+    message "{target} reads the system clock; inject a TimeProvider instead"
+
+    forbid System.DateTime.Now or System.DateTime.UtcNow
+
+    example ```
+        public class Clock
+        {
+            public System.DateTime Read() => System.DateTime.[|Now|];
+        }
+        ```
+
+    counterexample "TimeProvider is the replacement" ```
+        public class Clock
+        {
+            public System.DateTimeOffset Read(System.TimeProvider time) => time.GetUtcNow();
+        }
+        ```
+
+rule MIN002 "Write output through a logger"
+    severity error
+    message "{site} uses {target}; write through ILogger instead"
+
+    forbid System.Console
+
+    example ```
+        using System;
+
+        public class Greeter
+        {
+            public void Greet() => [|Console|].WriteLine("hello");
+        }
+        ```
+
+    counterexample "other System types are fine" ```
+        using System;
+
+        public class Greeter
+        {
+            public string Greet() => String.Concat("hello", Environment.NewLine);
+        }
+        ```

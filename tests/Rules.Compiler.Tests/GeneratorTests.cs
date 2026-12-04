@@ -1,0 +1,244 @@
+using System;
+using System.Collections.Immutable;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Text;
+using Rules.ExampleRunner;
+
+namespace Rules.Compiler.Tests
+{
+    public class GeneratorTests
+    {
+        private static readonly ImmutableArray<MetadataReference> PlatformReferences = ExampleRunner.ExampleRunner.PlatformReferences();
+
+        [Fact]
+        public void Compiles_the_minimal_sample_without_diagnostics()
+        {
+            var (generated, diagnostics) = Generate("samples/Minimal/Rules/minimal.rules");
+
+            Assert.Empty(diagnostics.Select(d => d.ToString()));
+            var source = Assert.Single(generated);
+            Assert.Contains("public sealed class MinimalRuleSetAnalyzer : global::Rules.Engine.RuleSetAnalyzer", source);
+            Assert.Contains("SymbolPredicate.Or(global::Rules.Engine.SymbolPredicate.Symbol(\"System.DateTime.Now\")", source);
+        }
+
+        [Fact]
+        public async Task The_generated_analyzer_reports_each_rule_at_the_name()
+        {
+            var analyzer = BuildAnalyzer("samples/Minimal/Rules/minimal.rules");
+            const string code =
+                "using System;\n" +
+                "class C\n" +
+                "{\n" +
+                "    void M() => Console.WriteLine(DateTime.UtcNow);\n" +
+                "}\n";
+
+            var diagnostics = await Analyze(analyzer, code);
+
+            Assert.Equal(
+                new[]
+                {
+                    "MIN002 (4,17) C.M() uses System.Console; write through ILogger instead",
+                    "MIN001 (4,44) System.DateTime.UtcNow reads the system clock; inject a TimeProvider instead",
+                },
+                diagnostics.Select(d =>
+                {
+                    var start = d.Location.GetLineSpan().StartLinePosition;
+                    return $"{d.Id} ({start.Line + 1},{start.Character + 1}) {d.GetMessage()}";
+                }));
+        }
+
+        [Fact]
+        public async Task The_minimal_samples_examples_pass()
+        {
+            var analyzer = BuildAnalyzer("samples/Minimal/Rules/minimal.rules");
+            var runner = new ExampleRunner.ExampleRunner(ImmutableArray.Create(analyzer), PlatformReferences);
+
+            var result = await runner.RunFileAsync("minimal.rules", Repository.Read("samples/Minimal/Rules/minimal.rules"));
+
+            Assert.Empty(result.Failures);
+            Assert.Equal(4, result.Passed);
+        }
+
+        [Fact]
+        public async Task A_counterexample_that_violates_the_rule_fails()
+        {
+            var analyzer = BuildAnalyzer("samples/Minimal/Rules/minimal.rules");
+            var runner = new ExampleRunner.ExampleRunner(ImmutableArray.Create(analyzer), PlatformReferences);
+            var text = Repository.Read("samples/Minimal/Rules/minimal.rules")
+                .Replace("=> time.GetUtcNow();", "=> System.DateTime.Now;");
+
+            var result = await runner.RunFileAsync("minimal.rules", text);
+
+            var failure = Assert.Single(result.Failures);
+            Assert.Contains("error RULES010: MIN001 counterexample \"TimeProvider is the replacement\": expected no MIN001", failure);
+        }
+
+        [Fact]
+        public async Task The_generated_analyzer_combines_and_or_and_not()
+        {
+            const string rules =
+                "ruleset Contoso.Time\n" +
+                "rule TIME1 \"Read UTC time\"\n" +
+                "    message \"{target} is local time\"\n" +
+                "    forbid System.DateTime.Now or System.DateTime.UtcNow or System.DateTime.Today\n" +
+                "        neither\n" +
+                "            System.DateTime.UtcNow\n";
+            var analyzer = BuildAnalyzerFromText("time.rules", rules);
+            const string code =
+                "using System;\n" +
+                "class C\n" +
+                "{\n" +
+                "    DateTime A() => DateTime.Now;\n" +
+                "    DateTime B() => DateTime.UtcNow;\n" +
+                "    DateTime D() => DateTime.Today;\n" +
+                "}\n";
+
+            var diagnostics = await Analyze(analyzer, code);
+
+            Assert.Equal(
+                new[] { "TIME1 (4,30) System.DateTime.Now is local time", "TIME1 (6,30) System.DateTime.Today is local time" },
+                diagnostics.Select(d =>
+                {
+                    var start = d.Location.GetLineSpan().StartLinePosition;
+                    return $"{d.Id} ({start.Line + 1},{start.Character + 1}) {d.GetMessage()}";
+                }));
+        }
+
+        [Fact]
+        public void Reports_features_the_compiler_does_not_support_yet()
+        {
+            var (generated, diagnostics) = Generate("samples/architecture.rules");
+
+            Assert.Empty(generated);
+            Assert.NotEmpty(diagnostics);
+            Assert.All(diagnostics, d => Assert.Equal("RULES002", d.Id));
+            Assert.Contains(diagnostics, d => d.GetMessage() == "'filter' is not supported by this version of the rules compiler");
+            Assert.All(diagnostics, d => Assert.EndsWith("architecture.rules", d.Location.GetLineSpan().Path));
+        }
+
+        [Fact]
+        public void Reports_unknown_message_placeholders()
+        {
+            var text = "ruleset Contoso.Bad\nrule BAD1 \"Title\"\n    message \"{nope} used\"\n    forbid System.Console\n";
+
+            var result = RulesGenerator.Compile(text);
+
+            var diagnostic = Assert.Single(result.Diagnostics);
+            Assert.Equal("RULES003", diagnostic.Descriptor.Id);
+            Assert.Null(result.RuleSet);
+        }
+
+        [Fact]
+        public void Lowers_neither_and_type_keywords()
+        {
+            var text =
+                "ruleset Contoso.Names\n" +
+                "rule NAME1 \"Title\"\n" +
+                "    forbid System.Console or bool\n" +
+                "        neither\n" +
+                "            System.Console.Out\n" +
+                "            System.Console.Error\n";
+
+            var result = RulesGenerator.Compile(text);
+
+            Assert.Empty(result.Diagnostics.Select(d => d.Message));
+            var effect = Assert.IsType<Binding.BoundForbidUse>(Assert.Single(result.RuleSet!.Rules).Effect.Value);
+            var and = Assert.IsType<Binding.BoundAndPredicate>(effect.Target.Value);
+            Assert.IsType<Binding.BoundOrPredicate>(and.Operands[0].Value);
+            var not = Assert.IsType<Binding.BoundNotPredicate>(and.Operands[1].Value);
+            Assert.IsType<Binding.BoundOrPredicate>(not.Operand.Value);
+        }
+
+        [Theory]
+        [InlineData("    forbid Unknown\n", "RULES003", "No filter is named 'Unknown'")]
+        [InlineData("    require modifier sealed\n        at class\n", "RULES002", "'require' is not supported")]
+        [InlineData("    forbid Contoso.**.Infrastructure\n", "RULES002", "A wildcard pattern is not supported")]
+        [InlineData("    forbid System.Collections.Generic.List<int>\n", "RULES002", "A closed generic type reference is not supported")]
+        [InlineData("    case\n        forbid System.Console\n    case \"files\"\n        message \"{nope}\"\n        forbid System.IO.File\n", "RULES002", "'case' is not supported")]
+        [InlineData("    case\n        forbid System.Console\n    case \"files\"\n        message \"{nope}\"\n        forbid System.IO.File\n", "RULES003", "Unknown placeholder '{nope}'")]
+        public void Reports_conditions_it_cannot_bind(string body, string id, string message)
+        {
+            var result = RulesGenerator.Compile("ruleset Contoso.Bad\nrule BAD1 \"Title\"\n" + body);
+
+            Assert.Contains(result.Diagnostics, d => d.Descriptor.Id == id && d.Message.StartsWith(message));
+            Assert.Null(result.RuleSet);
+        }
+
+        private static (ImmutableArray<string> Sources, ImmutableArray<Diagnostic> Diagnostics) Generate(string rulesPath) =>
+            GenerateText(Repository.Path(rulesPath), Repository.Read(rulesPath));
+
+        private static (ImmutableArray<string> Sources, ImmutableArray<Diagnostic> Diagnostics) GenerateText(string path, string text)
+        {
+            var driver = CSharpGeneratorDriver.Create(new RulesGenerator())
+                .AddAdditionalTexts(ImmutableArray.Create<AdditionalText>(new RulesText(path, text)));
+            var compilation = CSharpCompilation.Create("Rules", references: PlatformReferences);
+
+            var result = driver.RunGenerators(compilation).GetRunResult();
+            return (result.GeneratedTrees.Select(t => t.ToString()).ToImmutableArray(), result.Diagnostics);
+        }
+
+        /// <summary>Compiles the generated source with the engine, as build/Rules.targets does, and loads the analyzer.</summary>
+        internal static DiagnosticAnalyzer BuildAnalyzer(string rulesPath) =>
+            BuildAnalyzerFromText(Repository.Path(rulesPath), Repository.Read(rulesPath));
+
+        internal static DiagnosticAnalyzer BuildAnalyzerFromText(string path, string text)
+        {
+            var (generated, diagnostics) = GenerateText(path, text);
+            Assert.Empty(diagnostics);
+
+            var engine = Directory.GetFiles(Repository.Path("src/Rules.Engine"), "*.cs", SearchOption.TopDirectoryOnly)
+                .Select(p => CSharpSyntaxTree.ParseText(File.ReadAllText(p), path: p));
+            var trees = engine.Concat(generated.Select(s => CSharpSyntaxTree.ParseText(s))).ToList();
+            var roslyn = new[] { typeof(Compilation), typeof(CSharpCompilation) }
+                .Select(t => (MetadataReference)MetadataReference.CreateFromFile(t.Assembly.Location));
+            var compilation = CSharpCompilation.Create(
+                "RuleSet" + Guid.NewGuid().ToString("N"),
+                trees,
+                PlatformReferences.Concat(roslyn),
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+
+            using var stream = new MemoryStream();
+            var emit = compilation.Emit(stream);
+            Assert.True(emit.Success, string.Join("\n", emit.Diagnostics));
+
+            var assembly = Assembly.Load(stream.ToArray());
+            var type = assembly.GetTypes().Single(t => typeof(DiagnosticAnalyzer).IsAssignableFrom(t) && !t.IsAbstract);
+            return (DiagnosticAnalyzer)Activator.CreateInstance(type)!;
+        }
+
+        internal static async Task<ImmutableArray<Diagnostic>> Analyze(DiagnosticAnalyzer analyzer, string code)
+        {
+            var compilation = CSharpCompilation.Create(
+                "Consumer",
+                new[] { CSharpSyntaxTree.ParseText(code) },
+                PlatformReferences,
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
+
+            var diagnostics = await compilation.WithAnalyzers(ImmutableArray.Create(analyzer)).GetAnalyzerDiagnosticsAsync();
+            return diagnostics.OrderBy(d => d.Location.SourceSpan.Start).ToImmutableArray();
+        }
+
+        private sealed class RulesText : AdditionalText
+        {
+            private readonly string _text;
+
+            public RulesText(string path, string text)
+            {
+                Path = path;
+                _text = text;
+            }
+
+            public override string Path { get; }
+
+            public override SourceText GetText(CancellationToken cancellationToken = default) => SourceText.From(_text);
+        }
+    }
+}

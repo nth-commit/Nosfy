@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A rule set: minimal.rules compiles to Contoso.Minimal.MinimalRuleSetAnalyzer. -->
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+  </PropertyGroup>
+
+  <Import Project="../../../build/Rules.targets" />
+
+</Project>

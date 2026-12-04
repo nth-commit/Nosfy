@@ -1,0 +1,80 @@
+using System;
+using System.Collections.Immutable;
+using System.Linq;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Text;
+using Rules.Compiler.Binding;
+using Rules.Compiler.Generation;
+using Rules.Compiler.Language;
+
+namespace Rules.Compiler
+{
+    /// <summary>
+    /// Compiles each .rules file in AdditionalFiles to a DiagnosticAnalyzer. Problems
+    /// in a rules file are reported as RULES diagnostics at their place in that file.
+    /// </summary>
+    [Generator(LanguageNames.CSharp)]
+    public sealed class RulesGenerator : IIncrementalGenerator
+    {
+        public void Initialize(IncrementalGeneratorInitializationContext context)
+        {
+            var files = context.AdditionalTextsProvider
+                .Where(file => file.Path.EndsWith(".rules", StringComparison.OrdinalIgnoreCase));
+
+            context.RegisterSourceOutput(files, Generate);
+        }
+
+        private static void Generate(SourceProductionContext context, AdditionalText file)
+        {
+            var text = file.GetText(context.CancellationToken);
+            if (text == null)
+            {
+                return;
+            }
+
+            try
+            {
+                var result = Compile(text.ToString());
+                foreach (var diagnostic in result.Diagnostics)
+                {
+                    context.ReportDiagnostic(Diagnostic.Create(
+                        diagnostic.Descriptor,
+                        Location.Create(file.Path, diagnostic.Span, text.Lines.GetLinePositionSpan(diagnostic.Span)),
+                        diagnostic.Arguments));
+                }
+
+                if (result.RuleSet is { } ruleSet)
+                {
+                    context.AddSource($"{ruleSet.Namespace}.g.cs", SourceText.From(Emitter.Emit(ruleSet), System.Text.Encoding.UTF8));
+                }
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                context.ReportDiagnostic(Diagnostic.Create(
+                    RulesDiagnostics.GeneratorCrash,
+                    Location.Create(file.Path, default, default),
+                    file.Path,
+                    $"{e.GetType().Name}: {e.Message} {e.StackTrace?.Replace("\n", " ")}"));
+            }
+        }
+
+        /// <summary>
+        /// Parses and binds one rules file. The binder runs even when there are syntax
+        /// errors, so every error shows at once; the rule set is generated only when there are none.
+        /// Public for tests and tools.
+        /// </summary>
+        public static CompileResult Compile(string text)
+        {
+            var parse = Parser.Parse(text);
+            var (ruleSet, diagnostics) = Binder.Bind(parse.RuleSet);
+            return new CompileResult(
+                parse.HasErrors ? null : ruleSet,
+                parse.Diagnostics.AddRange(diagnostics).OrderBy(d => d.Span.Start).ToImmutableArray());
+        }
+    }
+
+    public sealed record CompileResult(BoundRuleSet? RuleSet, ImmutableArray<RulesDiagnostic> Diagnostics)
+    {
+        public bool HasErrors => Diagnostics.Any(d => d.IsError);
+    }
+}
