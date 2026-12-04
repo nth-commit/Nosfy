@@ -52,15 +52,15 @@ namespace Rules.Compiler.Tests
         private static string Slice(string text, ImmutableHashSet<string> names)
         {
             var syntax = Parser.Parse(text).RuleSet;
-            var declared = syntax.Selectors.Select(f => f.Name.Value).Concat(syntax.Rules.Select(r => r.Id.Value));
+            var declared = syntax.Selectors.Select(f => f.Name.Text).Concat(syntax.Rules.Select(r => r.Id.Text));
             Assert.Empty(names.Except(declared));
 
             var header = text.Substring(0, syntax.Items[0].Span.Start);
             var kept = syntax.Items
                 .Where(i => i.Value switch
                 {
-                    SelectorSyntax selector => names.Contains(selector.Name.Value),
-                    RuleSyntax rule => names.Contains(rule.Id.Value),
+                    SelectorSyntax selector => names.Contains(selector.Name.Text),
+                    RuleSyntax rule => names.Contains(rule.Id.Text),
                     _ => true,
                 })
                 .Select(i => text.Substring(i.Span.Start, i.Span.Length));

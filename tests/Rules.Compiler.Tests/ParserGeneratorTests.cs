@@ -15,22 +15,9 @@ namespace Rules.Compiler.Tests
 
             namespace Demo
             {
-                public sealed record Tok(string Kind, string Text, int Start);
-
-                [GeneratedParser("demo.ebnf", typeof(Tok), Start = "List", Terminals = new[] { "Name", "NEWLINE" }LOOKAHEAD)]
+                [GeneratedParser("demo.ebnf", Terminals = new[] { TERMINALS }OPTIONS)]
                 public static partial class DemoGrammar
                 {
-                    private static partial bool Matches(Tok token, string terminal) => token.Kind == terminal || "'" + token.Text + "'" == terminal;
-
-                    private static partial bool IsEnd(Tok token) => token.Kind == "EOF";
-
-                    private static partial bool IsError(Tok token) => false;
-
-                    private static partial int StartOf(Tok token) => token.Start;
-
-                    private static partial int EndOf(Tok token) => token.Start + token.Text.Length;
-
-                    private static partial string Describe(Tok token) => token.Text;
                 }
             }
             """;
@@ -75,6 +62,24 @@ namespace Rules.Compiler.Tests
         }
 
         [Fact]
+        public void Parses_an_input_as_the_first_production()
+        {
+            var (compilation, diagnostics) = Run("Item ::= 'a' Name | 'b'\nList ::= Item ( NEWLINE Item )*\n");
+
+            Assert.Empty(diagnostics);
+            Assert.Contains("Parses a whole input as Item.", Generated(compilation));
+            Assert.DoesNotContain("Parse_List", Generated(compilation));
+        }
+
+        [Fact]
+        public void Reports_a_grammar_with_no_productions()
+        {
+            var (_, diagnostics) = Run("/* nothing */\n");
+
+            Assert.Equal(new[] { "PG002: demo.ebnf: grammar: it defines no productions" }, diagnostics.Select(d => $"{d.Id}: {d.GetMessage()}"));
+        }
+
+        [Fact]
         public void Reports_a_grammar_it_cannot_read()
         {
             var (_, diagnostics) = Run("List ::= Missing\n");
@@ -90,13 +95,137 @@ namespace Rules.Compiler.Tests
             Assert.Equal(new[] { "PG001: No AdditionalFiles item is named 'demo.ebnf'" }, diagnostics.Select(d => $"{d.Id}: {d.GetMessage()}"));
         }
 
-        private static (Compilation Compilation, ImmutableArray<Diagnostic> Diagnostics) Run(string? grammar, int? lookahead = null)
+        /// <remarks>
+        /// The Roslyn these tests reference can't parse union types, so these read the generated
+        /// text. Rules.Compiler turns unions on, and the SDK's compiler builds them.
+        /// </remarks>
+        [Fact]
+        public void Gives_a_choice_of_productions_a_union()
+        {
+            var (compilation, diagnostics) = Run("List ::= Item ( NEWLINE Item )*\nItem ::= Pair | Single\nPair ::= 'a' Name\nSingle ::= 'b'\n", unions: true);
+            var generated = Generated(compilation);
+
+            Assert.Empty(diagnostics);
+            Assert.Contains("public union ItemChoice(PairSyntax, SingleSyntax);", generated);
+            Assert.Contains("public ItemChoice? Choice", generated);
+            Assert.Contains("case Kind.Pair: return new ItemChoice(new PairSyntax(node));", generated);
+            Assert.DoesNotContain("ListChoice", generated);
+            Assert.Contains("public union Syntax(ErrorSyntax, MisplacedSyntax, ItemSyntax, ListSyntax, PairSyntax, SingleSyntax)", generated);
+            Assert.Contains("case Kind.Misplaced: return new Syntax(new MisplacedSyntax(node));", generated);
+            Assert.Contains("internal interface IUnion", generated);
+        }
+
+        [Fact]
+        public void Writes_no_unions_unless_told()
+        {
+            var (compilation, _) = Run("List ::= Item ( NEWLINE Item )*\nItem ::= Pair | Single\nPair ::= 'a' Name\nSingle ::= 'b'\n");
+            var generated = Generated(compilation);
+
+            Assert.DoesNotContain("union ", generated);
+            Assert.DoesNotContain("IUnion", generated);
+        }
+
+        [Fact]
+        public void Gives_no_union_to_a_choice_with_an_option_named_Choice()
+        {
+            var (compilation, diagnostics) = Run("List ::= Item ( NEWLINE Item )*\nItem ::= Choice | Single\nChoice ::= 'a' Name\nSingle ::= 'b'\n", unions: true);
+
+            Assert.Equal(new[] { "PG006: demo.ebnf: Item gets no union type, because one of its options is named Choice" }, diagnostics.Select(d => $"{d.Id}: {d.GetMessage()}"));
+            Assert.DoesNotContain("ItemChoice", Generated(compilation));
+        }
+
+        /// <summary>The generated parser and union types, without the attribute's source.</summary>
+        private static string Generated(Compilation compilation) => string.Concat(compilation.SyntaxTrees
+            .Where(t => t.FilePath.EndsWith(".g.cs", System.StringComparison.Ordinal) && !t.FilePath.EndsWith("GeneratedParserAttribute.g.cs", System.StringComparison.Ordinal))
+            .Select(t => t.ToString()));
+
+        [Fact]
+        public void Writes_the_token_kinds_keywords_and_punctuation()
+        {
+            var (compilation, diagnostics) = Run("List ::= Item ( NEWLINE Item )*\nItem ::= 'let' Name '=' Name | 'print' '(' Name ')' | '**'\n");
+            var generated = Generated(compilation);
+
+            Assert.Empty(diagnostics);
+            Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString()));
+            var kinds = compilation.GetTypeByMetadataName("Demo.DemoGrammar+TokenKind")!.GetMembers().OfType<IFieldSymbol>().Select(f => f.Name);
+            Assert.Equal(new[] { "EndOfFile", "Error", "Keyword", "Punctuation", "Name", "Newline" }, kinds);
+            Assert.Contains("Keywords { get; } = new string[] { \"let\", \"print\" };", generated);
+            Assert.Contains("Punctuation { get; } = new string[] { \"**\", \"(\", \")\", \"=\" };", generated);
+            Assert.Contains("case \"Name\": return KindOf(token) == TokenKind.Name;", generated);
+        }
+
+        [Theory]
+        [InlineData("\"Name\", \"Name\"", "PG007: Terminal 'Name': it is listed twice")]
+        [InlineData("\"Name\", \"Error\"", "PG007: Terminal 'Error': TokenKind.Error is always there; name the terminal something else")]
+        public void Reports_a_bad_terminal(string terminals, string expected)
+        {
+            var (_, diagnostics) = Run("List ::= Name\n", terminals: terminals);
+
+            Assert.Equal(new[] { expected }, diagnostics.Select(d => $"{d.Id}: {d.GetMessage()}"));
+        }
+
+        [Fact]
+        public void Writes_a_token_that_a_partial_part_can_describe()
+        {
+            var (compilation, diagnostics) = Run("List ::= Name\n", extra: """
+                namespace Demo
+                {
+                    public static partial class DemoGrammar
+                    {
+                        public readonly partial struct Token
+                        {
+                            partial void Describe(ref string description) => description = "name " + Text;
+                        }
+                    }
+                }
+                """);
+
+            Assert.Empty(diagnostics);
+            Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString()));
+            var token = compilation.GetTypeByMetadataName("Demo.DemoGrammar+Token")!;
+            Assert.True(token.IsReadOnly && token.IsValueType);
+            Assert.Equal(
+                new[] { "Kind", "Text", "Span" },
+                token.GetMembers().OfType<IPropertySymbol>().Select(p => p.Name));
+        }
+
+        [Fact]
+        public void Writes_a_span_that_a_partial_part_can_convert()
+        {
+            var (compilation, diagnostics) = Run("List ::= Name\n", extra: """
+                namespace Demo
+                {
+                    public static partial class DemoGrammar
+                    {
+                        public readonly partial struct Span
+                        {
+                            public static implicit operator (int, int)(Span span) => (span.Start, span.Length);
+                        }
+
+                        public static (int, int) Of(Token token) => token.Span;
+                    }
+                }
+                """);
+
+            Assert.Empty(diagnostics);
+            Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString()));
+            var span = compilation.GetTypeByMetadataName("Demo.DemoGrammar+Span")!;
+            Assert.True(span.IsReadOnly && span.IsValueType);
+            Assert.Equal(
+                new[] { "Start", "Length", "End" },
+                span.GetMembers().OfType<IPropertySymbol>().Select(p => p.Name));
+        }
+
+        private static (Compilation Compilation, ImmutableArray<Diagnostic> Diagnostics) Run(
+            string? grammar, int? lookahead = null, bool unions = false, string terminals = "\"Name\", \"NEWLINE\"", string? extra = null)
         {
             var parse = new CSharpParseOptions(LanguageVersion.Preview);
-            var source = Source.Replace("LOOKAHEAD", lookahead is { } k ? $", Lookahead = {k}" : "");
+            var source = Source
+                .Replace("TERMINALS", terminals)
+                .Replace("OPTIONS", (lookahead is { } k ? $", Lookahead = {k}" : "") + (unions ? ", Unions = true" : ""));
             var compilation = CSharpCompilation.Create(
                 "Demo",
-                new[] { CSharpSyntaxTree.ParseText(source, parse) },
+                new[] { source, extra }.Where(t => t != null).Select(t => CSharpSyntaxTree.ParseText(t!, parse)),
                 TestReferences.Platform,
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
             var texts = grammar == null ? ImmutableArray<AdditionalText>.Empty : ImmutableArray.Create<AdditionalText>(new Text("/repo/demo.ebnf", grammar));

@@ -25,11 +25,11 @@ namespace Rules.Compiler.Tests
 
             var rule = ruleSet.Rules.First();
             Assert.Equal("Contoso", ruleSet.Name?.ToString());
-            Assert.Equal("MIN001", rule.Id.Value);
-            Assert.Equal("Read the time through TimeProvider", rule.Title.Value);
-            Assert.Equal(new[] { "severity", "message" }, rule.Settings.Select(s => s.Keyword.Value));
+            Assert.Equal("MIN001", rule.Id.Text);
+            Assert.Equal("Read the time through TimeProvider", rule.Title.Text);
+            Assert.Equal(new[] { "severity", "message" }, rule.Settings.Select(s => s.Keyword.Text));
             var body = Assert.IsType<RuleBodySyntax>(rule.Content.Value);
-            Assert.Equal("forbid", body.Effect!.Verb.Value);
+            Assert.Equal("forbid", body.Effect!.Verb.Text);
             Assert.IsType<EitherConditionSyntax>(body.Effect.Condition.Value);
             Assert.Equal(2, body.Examples.Length);
         }
@@ -40,7 +40,7 @@ namespace Rules.Compiler.Tests
             var ruleSet = Parser.Parse(Repository.Read("samples/Minimal/Rules/Minimal.rules")).RuleSet!;
 
             var example = Assert.IsType<ViolationExampleSyntax>(ruleSet.Rules.First().Bodies[0].Examples[0].Value);
-            Assert.StartsWith("public class Clock\n{\n    public", example.Code.Value.Replace("\r\n", "\n"));
+            Assert.StartsWith("public class Clock\n{\n    public", example.Code.Text.Replace("\r\n", "\n"));
         }
 
         [Theory]
@@ -100,7 +100,7 @@ namespace Rules.Compiler.Tests
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
             var selector = Assert.Single(result.RuleSet!.Selectors);
-            Assert.Equal("Handler", selector.Name.Value);
+            Assert.Equal("Handler", selector.Name.Text);
             Assert.Equal("all(implements(MediatR.IRequestHandler<,>), not(abstract))", Show(selector.Condition));
             Assert.Equal(2, selector.Examples.Length);
         }
@@ -156,12 +156,12 @@ namespace Rules.Compiler.Tests
         [Fact]
         public void Reads_cases()
         {
-            var rule = Parser.Parse(Repository.Read("samples/Architecture.rules")).RuleSet!.Rules.Single(r => r.Id.Value == "ARCH005");
+            var rule = Parser.Parse(Repository.Read("samples/Architecture.rules")).RuleSet!.Rules.Single(r => r.Id.Text == "ARCH005");
 
             var cases = Assert.IsType<RuleCasesSyntax>(rule.Content.Value).Cases;
             Assert.Equal(2, cases.Length);
             Assert.Null(cases[0].Message);
-            Assert.StartsWith("{target} is being replaced", cases[1].Message!.Value.Value);
+            Assert.StartsWith("{target} is being replaced", cases[1].Message!.Value.Text);
             Assert.All(cases, c => Assert.Single(c.Body.Fixes));
             Assert.Equal(2, rule.Bodies.Length);
         }
@@ -243,15 +243,15 @@ namespace Rules.Compiler.Tests
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
             var fixes = Assert.IsType<RuleBodySyntax>(result.RuleSet.Rules.Single().Content.Value).Fixes;
-            Assert.Equal(new[] { "Seal it", "Other" }, fixes.Select(f => f.Title.Value));
+            Assert.Equal(new[] { "Seal it", "Other" }, fixes.Select(f => f.Title.Text));
             Assert.Null(fixes[0].Actions);
             var example = Assert.Single(fixes[0].Examples);
-            Assert.Equal("open", example.Label!.Value);
-            Assert.Equal("sealed class C { }\n", example.After.Value);
+            Assert.Equal("open", example.Label!.Value.Text);
+            Assert.Equal("sealed class C { }\n", example.After.Text);
             Assert.Null(example.Reference);
             Assert.Single(fixes[1].Actions!.Value);
             var reference = Assert.Single(fixes[1].Examples);
-            Assert.Equal("1", reference.Reference!.Value);
+            Assert.Equal("1", reference.Reference!.Value.Text);
             Assert.Null(reference.Before);
         }
 
@@ -323,14 +323,14 @@ namespace Rules.Compiler.Tests
 
         private static string ShowAction(FixActionSyntax action) => action switch
         {
-            AddAttributeActionSyntax a => $"add attribute {a.Template.Value} {a.Target}",
+            AddAttributeActionSyntax a => $"add attribute {a.Template.Text} {a.Target}",
             RemoveAttributeActionSyntax a => $"remove attribute {a.Attribute} {a.Target}",
-            AddModifierActionSyntax a => $"add {a.Modifier.Value} {a.Target}",
-            RemoveModifierActionSyntax a => $"remove {a.Modifier.Value} {a.Target}",
-            SubstituteActionSyntax a => $"substitute {a.Template.Value}",
+            AddModifierActionSyntax a => $"add {a.Modifier.Text} {a.Target}",
+            RemoveModifierActionSyntax a => $"remove {a.Modifier.Text} {a.Target}",
+            SubstituteActionSyntax a => $"substitute {a.Template.Text}",
             RemoveStatementActionSyntax => "remove statement",
-            TodoActionSyntax a => $"todo {a.Note.Value} {a.Target}",
-            CustomActionSyntax a => $"custom {a.Method.Value}",
+            TodoActionSyntax a => $"todo {a.Note.Text} {a.Target}",
+            CustomActionSyntax a => $"custom {a.Method.Text}",
         };
 
         /// <summary>A compact rendering of a condition tree, for assertions.</summary>
@@ -340,19 +340,19 @@ namespace Rules.Compiler.Tests
             EitherConditionSyntax either => $"either({string.Join(", ", either.Operands.Select(Show))})",
             NeitherConditionSyntax neither => $"neither({string.Join(", ", neither.Operands.Select(Show))})",
             NotConditionSyntax not => $"not({Show(not.Operand)})",
-            LocateConditionSyntax locate => $"{locate.Keyword.Value}({Show(locate.Operand)})",
-            SelectorReferenceSyntax selector => selector.Name.Value,
+            LocateConditionSyntax locate => $"{locate.Keyword.Text}({Show(locate.Operand)})",
+            SelectorReferenceSyntax selector => selector.Name.Text,
             PatternConditionSyntax pattern => pattern.Pattern.ToString(),
             IsConditionSyntax @is => $"is {@is.Symbol}",
             KeywordConditionSyntax keyword => keyword.Keyword,
-            RelationConditionSyntax relation => $"{relation.Keyword.Value}({Show(relation.Operand)})",
+            RelationConditionSyntax relation => $"{relation.Keyword.Text}({Show(relation.Operand)})",
             ParametersConditionSyntax parameters => parameters.Contains ? "parameters contains" : "parameters",
             AssemblyConditionSyntax assembly => $"assembly {assembly.Name}",
             AttributeConditionSyntax attribute => $"attribute {attribute.Attribute}",
-            ModifierConditionSyntax modifier => $"modifier {modifier.Modifier.Value}",
-            NameTestSyntax test => test.Keyword.Value,
+            ModifierConditionSyntax modifier => $"modifier {modifier.Modifier.Text}",
+            NameTestSyntax test => test.Keyword.Text,
             FileConditionSyntax => "file",
-            CustomConditionSyntax custom => $"custom {custom.Method.Value}",
+            CustomConditionSyntax custom => $"custom {custom.Method.Text}",
             ErrorConditionSyntax => "error",
         };
     }

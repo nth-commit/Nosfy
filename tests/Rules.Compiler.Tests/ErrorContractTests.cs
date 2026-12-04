@@ -27,7 +27,7 @@ namespace Rules.Compiler.Tests
             var first = Body(result.RuleSet.Rules[0]);
             Assert.Equal("error", ParserTests.Show(first.Effect!.Condition));
             Assert.Single(first.Examples);
-            Assert.Equal("BAD2", result.RuleSet.Rules[1].Id.Value);
+            Assert.Equal("BAD2", result.RuleSet.Rules[1].Id.Text);
         }
 
         [Fact]
@@ -93,7 +93,7 @@ namespace Rules.Compiler.Tests
             var result = Parser.Parse(text);
 
             Assert.Equal(new[] { expected }, Describe(text, result));
-            Assert.Equal(new[] { "BAD1", "OK2" }, result.RuleSet.Rules.Select(r => r.Id.Value));
+            Assert.Equal(new[] { "BAD1", "OK2" }, result.RuleSet.Rules.Select(r => r.Id.Text));
         }
 
         [Theory]
@@ -121,7 +121,7 @@ namespace Rules.Compiler.Tests
 
             Assert.Empty(Describe(text, result));
             Assert.Null(result.RuleSet.Name);
-            Assert.Equal("OK1", Assert.Single(result.RuleSet.Rules).Id.Value);
+            Assert.Equal("OK1", Assert.Single(result.RuleSet.Rules).Id.Text);
         }
 
         [Fact]
@@ -132,7 +132,7 @@ namespace Rules.Compiler.Tests
             var result = Parser.Parse(text);
 
             Assert.Equal(new[] { "RULES001 1:1 'ruleset' Expected 'namespace', 'using', 'rule', 'selector', 'prelude' or 'target', found identifier 'ruleset'" }, Describe(text, result));
-            Assert.Equal("BAD1", Assert.Single(result.RuleSet.Rules).Id.Value);
+            Assert.Equal("BAD1", Assert.Single(result.RuleSet.Rules).Id.Text);
         }
 
         [Fact]

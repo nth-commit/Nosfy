@@ -173,9 +173,9 @@ namespace Rules.Compiler.Binding
                 Error(headerSpan, $"A rules file's name is its analyzer's class name, so '{className}' must be a C# identifier that isn't a keyword; rename the file, as in '{Suggest(className)}.rules'");
             }
 
-            if (syntax.Version is { } version && version.Value != "1")
+            if (syntax.Version is { } version && version.Text != "1")
             {
-                Error(version.Span, $"Unknown language version {version.Value}; this compiler understands version 1");
+                Error(version.Span, $"Unknown language version {version.Text}; this compiler understands version 1");
             }
 
             var usings = BindUsings(syntax.Usings);
@@ -184,9 +184,9 @@ namespace Rules.Compiler.Binding
             foreach (var selector in syntax.Selectors)
             {
                 // A selector whose name is missing was reported by the parser.
-                if (selector.Name.Value.Length > 0 && !_selectors.Add(selector.Name.Value))
+                if (selector.Name.Text.Length > 0 && !_selectors.Add(selector.Name.Text))
                 {
-                    Error(selector.Name.Span, $"A selector named '{selector.Name.Value}' is already defined");
+                    Error(selector.Name.Span, $"A selector named '{selector.Name.Text}' is already defined");
                 }
             }
 
@@ -218,9 +218,9 @@ namespace Rules.Compiler.Binding
 
                         break;
                     case RuleSyntax rule:
-                        if (rule.Id.Value.Length > 0 && !ids.Add(rule.Id.Value))
+                        if (rule.Id.Text.Length > 0 && !ids.Add(rule.Id.Text))
                         {
-                            Error(rule.Id.Span, $"Rule ID '{rule.Id.Value}' is already used in this rule set");
+                            Error(rule.Id.Span, $"Rule ID '{rule.Id.Text}' is already used in this rule set");
                         }
 
                         if (BindRule(rule, _analyzerType) is { } bound)
@@ -248,16 +248,16 @@ namespace Rules.Compiler.Binding
                 className,
                 OrderSelectors(syntax.Selectors),
                 rules.ToImmutable(),
-                new BoundExamples(target?.Framework.Value ?? TargetFrameworks.Default, preludes.ToImmutable(), usings));
+                new BoundExamples(target?.Framework.Text ?? TargetFrameworks.Default, preludes.ToImmutable(), usings));
         }
 
         private void BindSelector(SelectorSyntax selector)
         {
             _references = new List<SelectorReferenceSyntax>();
             var condition = BindCondition(selector.Condition, Context.Symbol);
-            if (selector.Name.Value.Length > 0 && !_boundSelectors.ContainsKey(selector.Name.Value))
+            if (selector.Name.Text.Length > 0 && !_boundSelectors.ContainsKey(selector.Name.Text))
             {
-                _boundSelectors.Add(selector.Name.Value, (condition, _references));
+                _boundSelectors.Add(selector.Name.Text, (condition, _references));
             }
 
             _references = null;
@@ -284,7 +284,7 @@ namespace Rules.Compiler.Binding
                 path.Add(name);
                 foreach (var reference in selector.References)
                 {
-                    var target = reference.Name.Value;
+                    var target = reference.Name.Text;
                     var loop = path.IndexOf(target);
                     if (loop >= 0)
                     {
@@ -307,7 +307,7 @@ namespace Rules.Compiler.Binding
 
             foreach (var selector in selectors)
             {
-                Visit(selector.Name.Value);
+                Visit(selector.Name.Text);
             }
 
             return ordered.ToImmutable();
@@ -324,7 +324,7 @@ namespace Rules.Compiler.Binding
             foreach (var directive in usings)
             {
                 // A missing name was reported by the parser.
-                if (directive.Name.Parts.Any(p => p.Value.Length == 0) || directive.Alias is { Value.Length: 0 })
+                if (directive.Name.Parts.Any(p => p.Text.Length == 0) || directive.Alias is { Text.Length: 0 })
                 {
                     continue;
                 }
@@ -332,19 +332,19 @@ namespace Rules.Compiler.Binding
                 var name = directive.Name.ToString();
                 if (directive.Alias is { } alias)
                 {
-                    if (CSharpTypeNames.ContainsKey(alias.Value))
+                    if (CSharpTypeNames.ContainsKey(alias.Text))
                     {
-                        Error(alias.Span, $"'{alias.Value}' is a C# type keyword, so it can't be an alias");
+                        Error(alias.Span, $"'{alias.Text}' is a C# type keyword, so it can't be an alias");
                         continue;
                     }
 
-                    if (_aliases.ContainsKey(alias.Value))
+                    if (_aliases.ContainsKey(alias.Text))
                     {
-                        Error(alias.Span, $"An alias named '{alias.Value}' is already defined");
+                        Error(alias.Span, $"An alias named '{alias.Text}' is already defined");
                         continue;
                     }
 
-                    _aliases.Add(alias.Value, name);
+                    _aliases.Add(alias.Text, name);
                 }
                 else
                 {
@@ -357,7 +357,7 @@ namespace Rules.Compiler.Binding
                     imports.Add(name);
                 }
 
-                bound.Add(new BoundUsing(directive.Alias?.Value, name, directive.Name.Span));
+                bound.Add(new BoundUsing(directive.Alias?.Text, name, directive.Name.Span));
             }
 
             _imports = imports.ToImmutable();
@@ -368,22 +368,22 @@ namespace Rules.Compiler.Binding
         {
             if (prelude.AssemblyName is { } name)
             {
-                if (!IsAssemblyName(name.Value))
+                if (!IsAssemblyName(name.Text))
                 {
-                    Error(name.Span, $"'{name.Value}' isn't an assembly name; use a dotted name such as \"Contoso.Stubs\"");
+                    Error(name.Span, $"'{name.Text}' isn't an assembly name; use a dotted name such as \"Contoso.Stubs\"");
                 }
-                else if (!names.Add(name.Value))
+                else if (!names.Add(name.Text))
                 {
-                    Error(name.Span, $"A prelude named '{name.Value}' is already defined");
+                    Error(name.Span, $"A prelude named '{name.Text}' is already defined");
                 }
             }
 
-            return new BoundPrelude(prelude.AssemblyName?.Value, prelude.Code.Value, prelude.Code.Span);
+            return new BoundPrelude(prelude.AssemblyName?.Text, prelude.Code.Text, prelude.Code.Span);
         }
 
         private void BindTarget(TargetSyntax target)
         {
-            var framework = target.Framework.Value;
+            var framework = target.Framework.Text;
             if (!TargetFrameworks.Supported.Contains(framework))
             {
                 Error(target.Framework.Span, $"Unknown target '{framework}'; use one of {string.Join(", ", TargetFrameworks.Supported)}");
@@ -399,24 +399,24 @@ namespace Rules.Compiler.Binding
 
         private BoundRule? BindRule(RuleSyntax rule, string defaultCategory)
         {
-            _ruleId = rule.Id.Value;
+            _ruleId = rule.Id.Text;
             var settings = new Dictionary<string, SettingSyntax>();
             foreach (var setting in rule.Settings)
             {
-                if (settings.ContainsKey(setting.Keyword.Value))
+                if (settings.ContainsKey(setting.Keyword.Text))
                 {
-                    Error(setting.Span, $"'{setting.Keyword.Value}' is set more than once");
+                    Error(setting.Span, $"'{setting.Keyword.Text}' is set more than once");
                 }
                 else
                 {
-                    settings.Add(setting.Keyword.Value, setting);
+                    settings.Add(setting.Keyword.Text, setting);
                 }
             }
 
-            var severity = settings.TryGetValue("severity", out var s) ? s.Value.Value : "warning";
+            var severity = settings.TryGetValue("severity", out var s) ? s.Value.Text : "warning";
             var message = settings.TryGetValue("message", out var m)
                 ? BindMessage(m.Value)
-                : EscapeFormat(rule.Title.Value);
+                : EscapeFormat(rule.Title.Text);
             var cases = rule.Content switch
             {
                 RuleBodySyntax body => BindBody(body, "rule") is ({ } effect, { } fixes) && message != null && CheckExpected(m?.Value, effect, "message", "rule")
@@ -431,8 +431,8 @@ namespace Rules.Compiler.Binding
             }
 
             return new BoundRule(
-                rule.Id.Value,
-                rule.Title.Value,
+                rule.Id.Text,
+                rule.Title.Text,
                 severity switch
                 {
                     "error" => "Error",
@@ -440,9 +440,9 @@ namespace Rules.Compiler.Binding
                     "hidden" => "Hidden",
                     _ => "Warning",
                 },
-                settings.TryGetValue("category", out var category) ? category.Value.Value : defaultCategory,
-                settings.TryGetValue("because", out var because) ? because.Value.Value : null,
-                settings.TryGetValue("help", out var help) ? help.Value.Value : null,
+                settings.TryGetValue("category", out var category) ? category.Value.Text : defaultCategory,
+                settings.TryGetValue("because", out var because) ? because.Value.Text : null,
+                settings.TryGetValue("help", out var help) ? help.Value.Text : null,
                 boundCases);
         }
 
@@ -518,7 +518,7 @@ namespace Rules.Compiler.Binding
             var count = body.Examples.Count(e => e.Value is ViolationExampleSyntax);
             foreach (var reference in body.Fixes.SelectMany(f => f.Examples).Select(e => e.Reference).OfType<Token>())
             {
-                var valid = int.TryParse(reference.Value, out var n) && n >= 1 && n <= count;
+                var valid = int.TryParse(reference.Text, out var n) && n >= 1 && n <= count;
                 if (valid)
                 {
                     continue;
@@ -526,9 +526,9 @@ namespace Rules.Compiler.Binding
 
                 Error(reference.Span, count switch
                 {
-                    0 => $"This {owner} has no examples for 'example {reference.Value}' to refer to; give the fix's example a code block of its own",
+                    0 => $"This {owner} has no examples for 'example {reference.Text}' to refer to; give the fix's example a code block of its own",
                     1 => $"This {owner} has one example, so a fix refers to it as 'example 1'; nonexamples aren't counted",
-                    _ => $"This {owner} has {count} examples, so 'example {reference.Value}' refers to none; a fix refers to them as 'example 1' to 'example {count}', counting the {owner}'s examples but not its nonexamples",
+                    _ => $"This {owner} has {count} examples, so 'example {reference.Text}' refers to none; a fix refers to them as 'example 1' to 'example {count}', counting the {owner}'s examples but not its nonexamples",
                 });
                 ok = false;
             }
@@ -620,12 +620,12 @@ namespace Rules.Compiler.Binding
                         ? new BoundRemoveAttributeFix(attribute, attributePlace)
                         : null;
                 case AddModifierActionSyntax addModifier:
-                    return BindPlace(addModifier.Target, effect, addModifier.Span, $"add {addModifier.Modifier.Value}") is { } addPlace
-                        ? new BoundModifierFix(addModifier.Modifier.Value, Add: true, addPlace)
+                    return BindPlace(addModifier.Target, effect, addModifier.Span, $"add {addModifier.Modifier.Text}") is { } addPlace
+                        ? new BoundModifierFix(addModifier.Modifier.Text, Add: true, addPlace)
                         : null;
                 case RemoveModifierActionSyntax removeModifier:
-                    return BindPlace(removeModifier.Target, effect, removeModifier.Span, $"remove {removeModifier.Modifier.Value}") is { } removePlace
-                        ? new BoundModifierFix(removeModifier.Modifier.Value, Add: false, removePlace)
+                    return BindPlace(removeModifier.Target, effect, removeModifier.Span, $"remove {removeModifier.Modifier.Text}") is { } removePlace
+                        ? new BoundModifierFix(removeModifier.Modifier.Text, Add: false, removePlace)
                         : null;
                 default:
                     NotSupported(action.Span, action switch
@@ -648,7 +648,7 @@ namespace Rules.Compiler.Binding
         {
             var template = add.Template;
             var code = new TemplateCode();
-            if (!ExpandTemplate(template, template.Value, 0, code, nested: false, out _))
+            if (!ExpandTemplate(template, template.Text, 0, code, nested: false, out _))
             {
                 return null;
             }
@@ -773,7 +773,7 @@ namespace Rules.Compiler.Binding
             }
 
             var code = new TemplateCode();
-            if (!ExpandTemplate(template, template.Value, 0, code, nested: false, out _))
+            if (!ExpandTemplate(template, template.Text, 0, code, nested: false, out _))
             {
                 return null;
             }
@@ -810,7 +810,7 @@ namespace Rules.Compiler.Binding
         private BoundFixAction? BindRename(Token template, BoundEffect effect)
         {
             var code = new TemplateCode();
-            if (!ExpandTemplate(template, template.Value, 0, code, nested: false, out _))
+            if (!ExpandTemplate(template, template.Text, 0, code, nested: false, out _))
             {
                 return null;
             }
@@ -926,9 +926,9 @@ namespace Rules.Compiler.Binding
             {
                 var line = 0;
                 var lineStart = 0;
-                for (var i = 0; i < valueOffset && i < template.Value.Length; i++)
+                for (var i = 0; i < valueOffset && i < template.Text.Length; i++)
                 {
-                    if (template.Value[i] == '\n')
+                    if (template.Text[i] == '\n')
                     {
                         line++;
                         lineStart = i + 1;
@@ -1197,7 +1197,7 @@ namespace Rules.Compiler.Binding
         /// <summary>`custom Name` as a fix action binds to a static method on the analyzer's partial class.</summary>
         private BoundFixAction? BindCustomFix(CustomActionSyntax custom)
         {
-            var name = custom.Method.Value;
+            var name = custom.Method.Text;
             var signature = $"static Task<Document> {name}(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)";
             if (_customs == null)
             {
@@ -1229,7 +1229,7 @@ namespace Rules.Compiler.Binding
         /// </summary>
         private BoundEffect? BindEffect(EffectSyntax effect)
         {
-            var verb = effect.Verb.Value;
+            var verb = effect.Verb.Text;
             var restrict = verb == "restrict";
             var require = verb == "require";
             var context = restrict ? Context.Restrict : Context.Effect;
@@ -1249,9 +1249,9 @@ namespace Rules.Compiler.Binding
             var nameIndexes = first is NameTestSyntax ? attachedIndexes.Where(i => occurrence[i] is NameTestSyntax).ToList() : new List<int>();
             var nameTests = nameIndexes.Select(i => occurrence[i] is NameTestSyntax t ? t : null!).ToList();
             var attached = attribute != null ? $"attribute {attribute.Attribute}"
-                : modifier != null ? $"modifier {modifier.Modifier.Value}"
+                : modifier != null ? $"modifier {modifier.Modifier.Text}"
                 : nameTests.Count > 0 ? string.Join(" ", nameTests.Select(Describe))
-                : file != null ? $"file \"{file.Glob.Value}\""
+                : file != null ? $"file \"{file.Glob.Text}\""
                 : null;
             var attachedSpan = attribute?.Span ?? modifier?.Span ?? file?.Span ?? (nameTests.Count > 0 ? TextSpan.FromBounds(nameTests[0].Span.Start, nameTests[nameTests.Count - 1].Span.End) : default);
             foreach (var extra in attachedIndexes.Skip(1).Except(nameIndexes))
@@ -1265,7 +1265,7 @@ namespace Rules.Compiler.Binding
             var bound = BindOperands(conditions, context);
             _attachedOccurrence = null;
             var attributeType = attribute == null ? null : BindAttributeType(attribute.Attribute);
-            var keyword = modifier?.Modifier.Value;
+            var keyword = modifier?.Modifier.Text;
             var shape = nameTests.Count > 0 ? BindNameShape(nameTests) : null;
             var glob = file != null ? BindFileGlob(file) : null;
             var ok = bound != null && (attribute == null || attributeType != null) && (nameTests.Count == 0 || shape != null) && (file == null || glob != null);
@@ -1282,7 +1282,7 @@ namespace Rules.Compiler.Binding
                 ok = false;
             }
 
-            if (require && nameTests.FirstOrDefault(t => t.Keyword.Value == "word") is { } word)
+            if (require && nameTests.FirstOrDefault(t => t.Keyword.Text == "word") is { } word)
             {
                 Error(word.Keyword.Span, "A 'require' with 'word' can't say which name would satisfy it; require a 'prefix' or 'suffix', or use 'word' in a 'forbid'");
                 ok = false;
@@ -1309,9 +1309,9 @@ namespace Rules.Compiler.Binding
                     Error(effect.Verb.Span, "A 'restrict' needs 'to' and where the occurrence is allowed, as in 'restrict Infrastructure to Contoso.**.Composition'");
                     ok = false;
                 }
-                else if (locate.Keyword.Value != "to")
+                else if (locate.Keyword.Text != "to")
                 {
-                    Error(locate.Keyword.Span, $"A 'restrict' says where the occurrence is allowed with 'to'; '{locate.Keyword.Value}' can't come before it");
+                    Error(locate.Keyword.Span, $"A 'restrict' says where the occurrence is allowed with 'to'; '{locate.Keyword.Text}' can't come before it");
                     ok = false;
                 }
                 else
@@ -1503,7 +1503,7 @@ namespace Rules.Compiler.Binding
             ParametersConditionSyntax parameters => BindParameters(parameters),
             AssemblyConditionSyntax assembly => Unsupported<BoundPredicate>(assembly.Span, "'assembly'"),
             AttributeConditionSyntax attribute => BindAttributeType(attribute.Attribute) is { } type ? new BoundAttributePredicate(type) : (BoundPredicate?)null,
-            ModifierConditionSyntax modifier => new BoundModifierPredicate(modifier.Modifier.Value),
+            ModifierConditionSyntax modifier => new BoundModifierPredicate(modifier.Modifier.Text),
             NameTestSyntax test => BindNameShape(new[] { test }) is { } shape ? new BoundNamePredicate(shape) : null,
             FileConditionSyntax file => BindFileGlob(file) is { } glob ? new BoundFilePredicate(glob) : null,
             CustomConditionSyntax custom => BindCustom(custom, context),
@@ -1518,7 +1518,7 @@ namespace Rules.Compiler.Binding
         /// </summary>
         private BoundPredicate? BindLocate(LocateConditionSyntax locate, Context context)
         {
-            var keyword = locate.Keyword.Value;
+            var keyword = locate.Keyword.Text;
             if (keyword == "in")
             {
                 // The operand tests declarations, each on its own.
@@ -1548,7 +1548,7 @@ namespace Rules.Compiler.Binding
         /// </summary>
         private BoundPredicate? BindCustom(CustomConditionSyntax custom, Context context)
         {
-            var name = custom.Method.Value;
+            var name = custom.Method.Text;
             if (_customs == null)
             {
                 return new BoundCustomPredicate(name, CustomForm.Symbol, custom.Method.Span);
@@ -1595,7 +1595,7 @@ namespace Rules.Compiler.Binding
 
         private BoundPredicate? BindRelation(RelationConditionSyntax relation)
         {
-            var kind = relation.Keyword.Value switch
+            var kind = relation.Keyword.Text switch
             {
                 "derives" => BoundRelation.Derives,
                 "implements" => BoundRelation.Implements,
@@ -1614,7 +1614,7 @@ namespace Rules.Compiler.Binding
             {
                 var parts = type.Parts;
                 if (parts.Length == 1 && parts[0].OpenArity == 0 && parts[0].Arguments.IsEmpty &&
-                    CSharpTypeNames.TryGetValue(parts[0].Name.Value, out var metadataName))
+                    CSharpTypeNames.TryGetValue(parts[0].Name.Text, out var metadataName))
                 {
                     types.Add(new BoundTypeName(metadataName, ImmutableArray<string>.Empty, type.Span));
                 }
@@ -1639,21 +1639,21 @@ namespace Rules.Compiler.Binding
 
         private BoundPredicate? BindSelectorReference(SelectorReferenceSyntax reference)
         {
-            if (!_selectors.Contains(reference.Name.Value))
+            if (!_selectors.Contains(reference.Name.Text))
             {
-                Error(reference.Span, $"No selector is named '{reference.Name.Value}'; a single name must be a selector or a C# type keyword such as 'bool'");
+                Error(reference.Span, $"No selector is named '{reference.Name.Text}'; a single name must be a selector or a C# type keyword such as 'bool'");
                 return null;
             }
 
             _references?.Add(reference);
-            return new BoundSelectorPredicate(reference.Name.Value, reference.Span);
+            return new BoundSelectorPredicate(reference.Name.Text, reference.Span);
         }
 
         private BoundPredicate? BindIs(IsConditionSyntax @is)
         {
             var parts = @is.Symbol.Parts;
             if (parts.Length == 1 && parts[0].OpenArity == 0 && parts[0].Arguments.IsEmpty &&
-                CSharpTypeNames.TryGetValue(parts[0].Name.Value, out var metadataName))
+                CSharpTypeNames.TryGetValue(parts[0].Name.Text, out var metadataName))
             {
                 return new BoundSymbolPredicate(metadataName, ImmutableArray<string>.Empty, @is.Symbol.Span);
             }
@@ -1682,9 +1682,9 @@ namespace Rules.Compiler.Binding
             }
 
             var first = reference.Parts[0];
-            if (first.OpenArity == 0 && first.Arguments.IsEmpty && _aliases.TryGetValue(first.Name.Value, out var aliased))
+            if (first.OpenArity == 0 && first.Arguments.IsEmpty && _aliases.TryGetValue(first.Name.Text, out var aliased))
             {
-                return (aliased + name.Substring(first.Name.Value.Length), ImmutableArray<string>.Empty);
+                return (aliased + name.Substring(first.Name.Text.Length), ImmutableArray<string>.Empty);
             }
 
             return (name, _imports);
@@ -1701,7 +1701,7 @@ namespace Rules.Compiler.Binding
             {
                 if (part.Wildcard is { } wildcard)
                 {
-                    parts.Add(wildcard.Value);
+                    parts.Add(wildcard.Text);
                     continue;
                 }
 
@@ -1712,7 +1712,7 @@ namespace Rules.Compiler.Binding
                     return null;
                 }
 
-                parts.Add(name.OpenArity > 0 ? $"{name.Name.Value}`{name.OpenArity}" : name.Name.Value);
+                parts.Add(name.OpenArity > 0 ? $"{name.Name.Text}`{name.OpenArity}" : name.Name.Text);
             }
 
             return new BoundGlobPredicate(parts.MoveToImmutable());
@@ -1765,7 +1765,7 @@ namespace Rules.Compiler.Binding
             var ok = true;
             foreach (var test in tests)
             {
-                var kind = test.Keyword.Value;
+                var kind = test.Keyword.Text;
                 if (seen.ContainsKey(kind))
                 {
                     Error(test.Span, kind == "case"
@@ -1776,7 +1776,7 @@ namespace Rules.Compiler.Binding
                 }
 
                 seen.Add(kind, test);
-                if (kind != "case" && test.Values.FirstOrDefault(v => v.Value.Length == 0) is { } empty)
+                if (kind != "case" && test.Values.Where(v => v.Text.Length == 0).Select(v => (Token?)v).FirstOrDefault() is { } empty)
                 {
                     Error(empty.Span, kind == "word"
                         ? "A word has at least one letter or digit; give the word to look for"
@@ -1791,10 +1791,10 @@ namespace Rules.Compiler.Binding
             }
 
             ImmutableArray<string> Values(string kind) =>
-                seen.TryGetValue(kind, out var test) ? test.Values.Select(v => v.Value).ToImmutableArray() : ImmutableArray<string>.Empty;
+                seen.TryGetValue(kind, out var test) ? test.Values.Select(v => v.Text).ToImmutableArray() : ImmutableArray<string>.Empty;
 
             var @case = seen.TryGetValue("case", out var caseTest)
-                ? caseTest.Values[0].Value switch
+                ? caseTest.Values[0].Text switch
                 {
                     "pascal" => "Pascal",
                     "camel" => "Camel",
@@ -1811,7 +1811,7 @@ namespace Rules.Compiler.Binding
         /// </summary>
         private string? BindFileGlob(FileConditionSyntax file)
         {
-            var glob = file.Glob.Value;
+            var glob = file.Glob.Text;
             if (glob.Length == 0)
             {
                 Error(file.Glob.Span, "A file glob needs a file name to match, as in \"{name}.cs\"");
@@ -1839,13 +1839,13 @@ namespace Rules.Compiler.Binding
         /// <summary>A name test as written, as in `prefix ("Is" or "Has")`, for messages.</summary>
         private static string Describe(NameTestSyntax test)
         {
-            if (test.Keyword.Value == "case")
+            if (test.Keyword.Text == "case")
             {
-                return $"case {test.Values.FirstOrDefault()?.Value}";
+                return $"case {test.Values.Select(v => v.Text).FirstOrDefault()}";
             }
 
-            var values = test.Values.Select(v => $"\"{v.Value}\"").ToList();
-            return values.Count == 1 ? $"{test.Keyword.Value} {values[0]}" : $"{test.Keyword.Value} ({string.Join(" or ", values)})";
+            var values = test.Values.Select(v => $"\"{v.Text}\"").ToList();
+            return values.Count == 1 ? $"{test.Keyword.Text} {values[0]}" : $"{test.Keyword.Text} ({string.Join(" or ", values)})";
         }
 
         private T? Unsupported<T>(TextSpan span, string feature)
@@ -1867,7 +1867,7 @@ namespace Rules.Compiler.Binding
                     return null;
                 }
 
-                parts.Add(part.OpenArity > 0 ? $"{part.Name.Value}`{part.OpenArity}" : part.Name.Value);
+                parts.Add(part.OpenArity > 0 ? $"{part.Name.Text}`{part.OpenArity}" : part.Name.Text);
             }
 
             return string.Join(".", parts);
@@ -1880,7 +1880,7 @@ namespace Rules.Compiler.Binding
         /// <param name="what">What the text is, for errors: "message" or "fix title".</param>
         private string? BindMessage(Token message, string what = "message")
         {
-            var text = message.Value;
+            var text = message.Text;
             var result = new StringBuilder();
             var ok = true;
             for (var i = 0; i < text.Length; i++)
@@ -1938,7 +1938,7 @@ namespace Rules.Compiler.Binding
         /// <param name="derived">Whether the text is the title of a derived fix, whose rename gives {expected} for a 'forbid prefix' or 'forbid suffix'.</param>
         private bool CheckExpected(Token? text, BoundEffect? effect, string what, string owner, bool derived = false)
         {
-            if (text == null || effect is not { } bound || bound is BoundRequireName or BoundRequireFile || !text.Value.Contains("{expected}"))
+            if (text == null || effect is not { } bound || bound is BoundRequireName or BoundRequireFile || !text.Value.Text.Contains("{expected}"))
             {
                 return true;
             }
@@ -1949,7 +1949,7 @@ namespace Rules.Compiler.Binding
             }
 
             var forbid = what == "fix title" ? ", or the new name of a fix derived from 'forbid prefix' or 'forbid suffix'" : "";
-            Error(text.Span, $"The '{{expected}}' placeholder is the name that a 'require' with name tests or 'file' asks for{forbid}, and this {what} is for a {owner} that flags {Flags(bound)}");
+            Error(text.Value.Span, $"The '{{expected}}' placeholder is the name that a 'require' with name tests or 'file' asks for{forbid}, and this {what} is for a {owner} that flags {Flags(bound)}");
             return false;
         }
 

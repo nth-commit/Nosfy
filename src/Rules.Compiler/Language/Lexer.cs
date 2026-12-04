@@ -126,14 +126,14 @@ namespace Rules.Compiler.Language
 
                     var bad = _text.Substring(start, _pos - start);
                     Error(start, bad.Length, bad.Length == 1 ? $"Unexpected character '{bad}'" : $"Unexpected characters '{bad}'");
-                    Add(TokenKind.Bad, bad, start);
+                    Add(TokenKind.Error, bad, start);
                 }
             }
         }
 
         private string? MatchPunctuation()
         {
-            foreach (var punctuation in Keywords.Punctuation)
+            foreach (var punctuation in RulesGrammar.Punctuation)
             {
                 if (StartsWith(punctuation))
                 {
@@ -176,7 +176,7 @@ namespace Rules.Compiler.Language
                 var line = LineOf(token.Span.Start);
                 var column = token.Span.Start - lineStarts[line];
                 var at = new TextSpan(token.Span.Start, 0);
-                if (token.Kind == TokenKind.Bad && token.Span.Length == 0)
+                if (token.Kind == TokenKind.Error && token.Span.Length == 0)
                 {
                     // A marker after an unterminated string or code block belongs to that token's line.
                 }
@@ -187,7 +187,7 @@ namespace Rules.Compiler.Language
                         Error(token.Span.Start, token.Span.Length, "The first line must not be indented");
                     }
                 }
-                else if (depth == 0 && line > LineOf(Math.Max(previous.Span.Start, previous.Span.End - 1)))
+                else if (depth == 0 && previous is { } last && line > LineOf(Math.Max(last.Span.Start, last.Span.End - 1)))
                 {
                     var tabbed = _text.IndexOf('\t', lineStarts[line], column) >= 0;
                     if (tabbed)
@@ -218,14 +218,14 @@ namespace Rules.Compiler.Language
                         if (misaligned && !tabbed)
                         {
                             // The line is reported; a Bad token keeps the parser from reporting it again.
-                            result.Add(new Token(TokenKind.Bad, "", at));
+                            result.Add(new Token(TokenKind.Error, "", at));
                         }
                     }
 
                     if (tabbed)
                     {
                         // Its indentation can't be trusted, so the line is reported and skipped.
-                        result.Add(new Token(TokenKind.Bad, "", at));
+                        result.Add(new Token(TokenKind.Error, "", at));
                     }
                 }
 
@@ -265,7 +265,7 @@ namespace Rules.Compiler.Language
             if (!(Current == '_' || char.IsLetter(Current)))
             {
                 Error(start, 1, "Expected an identifier after '@'");
-                Add(TokenKind.Bad, "@", start);
+                Add(TokenKind.Error, "@", start);
                 return;
             }
 
@@ -281,7 +281,7 @@ namespace Rules.Compiler.Language
             }
             else
             {
-                Add(Keywords.All.Contains(word) ? TokenKind.Keyword : TokenKind.Identifier, word, start);
+                Add(RulesGrammar.IsKeyword(word) ? TokenKind.Keyword : TokenKind.Identifier, word, start);
             }
         }
 
@@ -298,7 +298,7 @@ namespace Rules.Compiler.Language
                     // from reporting the line again.
                     Error(start, _pos - start, "Unterminated string");
                     Add(TokenKind.String, value.ToString(), start);
-                    Add(TokenKind.Bad, "", _pos);
+                    Add(TokenKind.Error, "", _pos);
                     return;
                 }
 
@@ -358,7 +358,7 @@ namespace Rules.Compiler.Language
                 Error(start, 3, "A code block's opening ``` ends its line; the code starts on the next line");
                 _strayFenceLine = lineStart;
                 _pos += 3;
-                Add(TokenKind.Bad, "```", start);
+                Add(TokenKind.Error, "```", start);
                 return;
             }
 
@@ -367,7 +367,7 @@ namespace Rules.Compiler.Language
                 Error(start, 3, "Unterminated code block");
                 _pos = _text.Length;
                 Add(TokenKind.CodeBlock, "", start);
-                Add(TokenKind.Bad, "", _pos);
+                Add(TokenKind.Error, "", _pos);
                 return;
             }
 
@@ -386,7 +386,7 @@ namespace Rules.Compiler.Language
                     Error(start, 3, "Unterminated code block; close it with ``` on a line of its own");
                     _pos = _text.Length;
                     Add(TokenKind.CodeBlock, Dedent(lines, 0), start);
-                    Add(TokenKind.Bad, "", _pos);
+                    Add(TokenKind.Error, "", _pos);
                     return;
                 }
 

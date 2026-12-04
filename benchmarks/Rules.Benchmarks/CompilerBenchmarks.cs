@@ -8,6 +8,7 @@ using Rules.Compiler;
 using Rules.Compiler.Binding;
 using Rules.Compiler.Generation;
 using Rules.Compiler.Language;
+using Token = Rules.Compiler.Language.RulesGrammar.Token;
 
 namespace Rules.Benchmarks
 {

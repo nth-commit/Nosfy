@@ -32,8 +32,8 @@ namespace Rules.Compiler.Tests
 
             // The file may use features the binder doesn't support yet, so the setup is read from the syntax.
             var items = parse.RuleSet.Items.Select(i => i.Value).ToList();
-            var target = items.OfType<TargetSyntax>().FirstOrDefault()?.Framework.Value ?? TargetFrameworks.Default;
-            var preludes = items.OfType<PreludeSyntax>().Select(p => new BoundPrelude(p.AssemblyName?.Value, p.Code.Value, p.Code.Span));
+            var target = items.OfType<TargetSyntax>().FirstOrDefault()?.Framework.Text ?? TargetFrameworks.Default;
+            var preludes = items.OfType<PreludeSyntax>().Select(p => new BoundPrelude(p.AssemblyName?.Text, p.Code.Text, p.Code.Span));
             var setup = ExampleSetup.Create(target, preludes);
             Assert.Empty(setup.Errors.Select(e => e.Error.ToString()));
 
@@ -58,8 +58,8 @@ namespace Rules.Compiler.Tests
 
         private static IEnumerable<(string Where, string Code)> CodeBlocks(RuleSetSyntax ruleSet, string text)
         {
-            var examples = ruleSet.Selectors.SelectMany(f => f.Examples.Select(e => (Owner: $"selector {f.Name.Value}", Example: e)))
-                .Concat(ruleSet.Rules.SelectMany(r => r.Bodies.SelectMany(b => b.Examples).Select(e => (Owner: $"rule {r.Id.Value}", Example: e))));
+            var examples = ruleSet.Selectors.SelectMany(f => f.Examples.Select(e => (Owner: $"selector {f.Name.Text}", Example: e)))
+                .Concat(ruleSet.Rules.SelectMany(r => r.Bodies.SelectMany(b => b.Examples).Select(e => (Owner: $"rule {r.Id.Text}", Example: e))));
             foreach (var (owner, example) in examples)
             {
                 var line = text.Take(example.Span.Start).Count(c => c == '\n') + 1;
@@ -67,15 +67,15 @@ namespace Rules.Compiler.Tests
                 switch (example)
                 {
                     case ViolationExampleSyntax violation:
-                        yield return (where, Unmark(violation.Code.Value));
+                        yield return (where, Unmark(violation.Code.Text));
                         break;
                     case NonexampleSyntax counter:
-                        yield return (where, Unmark(counter.Code.Value));
+                        yield return (where, Unmark(counter.Code.Text));
                         break;
                 }
             }
 
-            var fixExamples = ruleSet.Rules.SelectMany(r => r.Bodies.SelectMany(b => b.Fixes).SelectMany(f => f.Examples).Select(e => (Owner: $"rule {r.Id.Value}", Example: e)));
+            var fixExamples = ruleSet.Rules.SelectMany(r => r.Bodies.SelectMany(b => b.Fixes).SelectMany(f => f.Examples).Select(e => (Owner: $"rule {r.Id.Text}", Example: e)));
             foreach (var (owner, fix) in fixExamples)
             {
                 var line = text.Take(fix.Span.Start).Count(c => c == '\n') + 1;
@@ -83,14 +83,14 @@ namespace Rules.Compiler.Tests
                 // An `example N` refers to code already listed with the rule's examples.
                 if (fix.Before is { } before)
                 {
-                    yield return (where, Unmark(before.Value));
+                    yield return (where, Unmark(before.Text));
                 }
 
 
                 // A fix that leaves a $todo produces code that compiles only once a person finishes it.
-                if (!fix.After.Value.Contains("/* TODO("))
+                if (!fix.After.Text.Contains("/* TODO("))
                 {
-                    yield return (where + " (becomes)", fix.After.Value);
+                    yield return (where + " (becomes)", fix.After.Text);
                 }
             }
         }

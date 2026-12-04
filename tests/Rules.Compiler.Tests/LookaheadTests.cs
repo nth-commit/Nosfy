@@ -1,8 +1,7 @@
 using System.Linq;
-using System.Reflection;
 using System.Threading.Tasks;
+using Rules.Compiler.Language;
 using Rules.Compiler.Tests.Grammar;
-using Rules.ParserGenerator;
 using static VerifyXunit.Verifier;
 
 namespace Rules.Compiler.Tests
@@ -17,7 +16,9 @@ namespace Rules.Compiler.Tests
         private static readonly GrammarChecker Checker = GrammarChecker.Load(Repository.Read("grammar/rules.ebnf"));
 
         /// <summary>The Lookahead the rules parser is generated with.</summary>
-        private static int K => typeof(RulesGrammar).GetCustomAttribute<GeneratedParserAttribute>()!.Lookahead;
+        private static int K => (int)typeof(RulesGrammar).GetCustomAttributesData()
+            .Single(a => a.AttributeType.Name == "GeneratedParserAttribute")
+            .NamedArguments.Single(a => a.MemberName == "Lookahead").TypedValue.Value!;
 
         [Fact]
         public void The_parser_s_lookahead_decides_every_choice() =>

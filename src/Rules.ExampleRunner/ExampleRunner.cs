@@ -15,6 +15,7 @@ using Rules.Compiler.Binding;
 using Rules.Compiler.Generation;
 using Rules.Compiler.Language;
 using Rules.Engine;
+using Token = Rules.Compiler.Language.RulesGrammar.Token;
 
 namespace Rules.ExampleRunner
 {
@@ -148,10 +149,10 @@ namespace Rules.ExampleRunner
                 {
                     switch (item.Value)
                     {
-                        case SelectorSyntax selector when resolvedSelectors.Contains(selector.Name.Value) && selectors != null:
+                        case SelectorSyntax selector when resolvedSelectors.Contains(selector.Name.Text) && selectors != null:
                             RunSelectorExamples(setup, selector, selectors);
                             break;
-                        case RuleSyntax rule when resolvedRules.Contains(rule.Id.Value):
+                        case RuleSyntax rule when resolvedRules.Contains(rule.Id.Text):
                             await RunExamplesAsync(setup, rule);
                             break;
                     }
@@ -264,7 +265,7 @@ namespace Rules.ExampleRunner
             private async Task RunExamplesAsync(ExampleSetup setup, RuleSyntax rule)
             {
                 var analyzers = _runner._analyzers
-                    .Where(a => a.SupportedDiagnostics.Any(d => d.Id == rule.Id.Value))
+                    .Where(a => a.SupportedDiagnostics.Any(d => d.Id == rule.Id.Text))
                     .ToImmutableArray();
                 if (analyzers.IsEmpty)
                 {
@@ -284,7 +285,7 @@ namespace Rules.ExampleRunner
 
                 foreach (var (caseNumber, body) in bodies)
                 {
-                    var checkedId = caseNumber is { } n ? $"{rule.Id.Value} case {n}" : rule.Id.Value;
+                    var checkedId = caseNumber is { } n ? $"{rule.Id.Text} case {n}" : rule.Id.Text;
                     // The body's examples, with whether each passed, for a fix's `example N`.
                     var violations = new List<(ViolationExampleSyntax Example, bool? Passed)>();
                     foreach (var example in body.Examples)
@@ -292,8 +293,8 @@ namespace Rules.ExampleRunner
                         var name = $"{checkedId} {Describe(example)}";
                         var passed = example switch
                         {
-                            ViolationExampleSyntax violation => await CheckAsync(setup, rule.Id.Value, caseNumber, name, analyzers, violation.Code, violation.Path?.Value, expectViolation: true, example.Span),
-                            NonexampleSyntax nonexample => await CheckAsync(setup, rule.Id.Value, caseNumber, name, analyzers, nonexample.Code, nonexample.Path?.Value, expectViolation: false, example.Span),
+                            ViolationExampleSyntax violation => await CheckAsync(setup, rule.Id.Text, caseNumber, name, analyzers, violation.Code, violation.Path?.Text, expectViolation: true, example.Span),
+                            NonexampleSyntax nonexample => await CheckAsync(setup, rule.Id.Text, caseNumber, name, analyzers, nonexample.Code, nonexample.Path?.Text, expectViolation: false, example.Span),
                         };
                         if (example.Value is ViolationExampleSyntax v)
                         {
@@ -313,17 +314,17 @@ namespace Rules.ExampleRunner
                             {
                                 // The binder checked the number. The example was checked as an
                                 // example already; when it failed, its failure stands for both.
-                                var (referenced, passed) = violations[int.Parse(reference.Value) - 1];
-                                var label = referenced.Label is { } l ? $" (\"{l.Value}\")" : "";
-                                var name = $"{checkedId} {fixName} example {reference.Value}{label}";
+                                var (referenced, passed) = violations[int.Parse(reference.Text) - 1];
+                                var label = referenced.Label is { } l ? $" (\"{l.Text}\")" : "";
+                                var name = $"{checkedId} {fixName} example {reference.Text}{label}";
                                 Count(passed == true
-                                    ? await CheckFixAsync(setup, rule.Id.Value, caseNumber, i + 1, name, analyzers, example, referenced.Code, referenced.Path?.Value, checkBefore: false)
+                                    ? await CheckFixAsync(setup, rule.Id.Text, caseNumber, i + 1, name, analyzers, example, referenced.Code, referenced.Path?.Text, checkBefore: false)
                                     : null);
                             }
                             else
                             {
                                 var name = $"{checkedId} {fixName} {Describe(example.Label)}";
-                                Count(await CheckFixAsync(setup, rule.Id.Value, caseNumber, i + 1, name, analyzers, example, example.Before!, example.Path?.Value, checkBefore: true));
+                                Count(await CheckFixAsync(setup, rule.Id.Text, caseNumber, i + 1, name, analyzers, example, example.Before!.Value, example.Path?.Text, checkBefore: true));
                             }
                         }
                     }
@@ -346,11 +347,11 @@ namespace Rules.ExampleRunner
             {
                 foreach (var example in selector.Examples)
                 {
-                    var name = $"{selector.Name.Value} {Describe(example)}";
+                    var name = $"{selector.Name.Text} {Describe(example)}";
                     Count(example switch
                     {
-                        ViolationExampleSyntax violation => CheckSelector(setup, selector.Name.Value, name, selectors, violation.Code, violation.Path?.Value, expectMatch: true, example.Span),
-                        NonexampleSyntax nonexample => CheckSelector(setup, selector.Name.Value, name, selectors, nonexample.Code, nonexample.Path?.Value, expectMatch: false, example.Span),
+                        ViolationExampleSyntax violation => CheckSelector(setup, selector.Name.Text, name, selectors, violation.Code, violation.Path?.Text, expectMatch: true, example.Span),
+                        NonexampleSyntax nonexample => CheckSelector(setup, selector.Name.Text, name, selectors, nonexample.Code, nonexample.Path?.Text, expectMatch: false, example.Span),
                     });
                 }
             }
@@ -477,7 +478,7 @@ namespace Rules.ExampleRunner
                 TextSpan exampleSpan,
                 string? todoRule = null)
             {
-                var marked = Markup.Parse(block.Value);
+                var marked = Markup.Parse(block.Text);
                 if (!canMark && !marked.Spans.IsEmpty)
                 {
                     Fail(exampleSpan, FailureId, $"{name}: a nonexample can't mark spans with [| |]");
@@ -644,7 +645,7 @@ namespace Rules.ExampleRunner
                     return false;
                 }
 
-                var marked = Markup.Parse(before.Value);
+                var marked = Markup.Parse(before.Text);
                 var (result, resultPath, offered, error) = await ApplyFixAsync(setup, id, caseNumber, fixNumber, analyzers, provider, marked.Code, path ?? "Example.cs");
                 var tree = ExampleSetup.Parse(marked.Code, path ?? "Example.cs");
                 foreach (var (span, title) in offered)
@@ -658,13 +659,13 @@ namespace Rules.ExampleRunner
                     return false;
                 }
 
-                if (Difference(example.After.Value, result!) is { } difference)
+                if (Difference(example.After.Text, result!) is { } difference)
                 {
                     Fail(example.Span, FailureId, $"{name}: the fixed code differs from the 'becomes' block at line {difference.Line}: expected {difference.Expected}, but the fix wrote {difference.Actual}");
                     return false;
                 }
 
-                var expectedPath = example.AfterPath?.Value ?? path ?? "Example.cs";
+                var expectedPath = example.AfterPath?.Text ?? path ?? "Example.cs";
                 if (resultPath != expectedPath)
                 {
                     Fail(example.Span, FailureId, example.AfterPath == null
@@ -673,7 +674,7 @@ namespace Rules.ExampleRunner
                     return false;
                 }
 
-                return await CheckAsync(setup, id, caseNumber, $"{name}, its 'becomes' block", analyzers, example.After, example.AfterPath?.Value ?? path, expectViolation: false, example.Span, allowTodoErrors: true);
+                return await CheckAsync(setup, id, caseNumber, $"{name}, its 'becomes' block", analyzers, example.After, example.AfterPath?.Text ?? path, expectViolation: false, example.Span, allowTodoErrors: true);
             }
 
             /// <summary>The code fix provider generated in the rule's analyzer class.</summary>
@@ -882,7 +883,7 @@ namespace Rules.ExampleRunner
                 }
 
                 var inMarked = marked.ToMarked(location.SourceSpan);
-                var lines = SourceText.From(block.Value).Lines.GetLinePositionSpan(inMarked);
+                var lines = SourceText.From(block.Text).Lines.GetLinePositionSpan(inMarked);
                 return CodeBlocks.ToFile(_source, block.Span, lines);
             }
 
@@ -951,13 +952,13 @@ namespace Rules.ExampleRunner
 
         private static string Describe(ExampleSyntax example) => example switch
         {
-            ViolationExampleSyntax { Label: { } label } => $"example \"{label.Value}\"",
+            ViolationExampleSyntax { Label: { } label } => $"example \"{label.Text}\"",
             ViolationExampleSyntax => "example",
-            NonexampleSyntax { Label: { } label } => $"nonexample \"{label.Value}\"",
+            NonexampleSyntax { Label: { } label } => $"nonexample \"{label.Text}\"",
             NonexampleSyntax => "nonexample",
         };
 
-        private static string Describe(Token? label) => label is { } l ? $"example \"{l.Value}\"" : "example";
+        private static string Describe(Token? label) => label is { } l ? $"example \"{l.Text}\"" : "example";
 
         private static string Format(Diagnostic diagnostic)
         {

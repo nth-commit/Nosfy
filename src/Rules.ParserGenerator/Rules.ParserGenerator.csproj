@@ -17,6 +17,28 @@
     <NoWarn>$(NoWarn);RS2008</NoWarn>
   </PropertyGroup>
 
+  <!--
+    The package: the generator as an analyzer, and nothing a consumer references at run
+    time. dotnet pack src/Rules.ParserGenerator puts it in bin/<Configuration>.
+  -->
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageId>Rules.ParserGenerator</PackageId>
+    <Version>0.1.0</Version>
+    <Description>A source generator that turns a W3C EBNF grammar into a predictive LL(k) parser with a syntax tree, typed views of it, and line-by-line error recovery. The generated code needs only the base class library.</Description>
+    <PackageTags>parser;generator;ebnf;source-generator;roslyn</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="$(OutputPath)$(AssemblyName).dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />

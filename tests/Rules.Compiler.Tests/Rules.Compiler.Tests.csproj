@@ -17,14 +17,8 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Rules.Compiler/Rules.Compiler.csproj" />
     <ProjectReference Include="../../src/Rules.ExampleRunner/Rules.ExampleRunner.csproj" />
-    <!-- Both a library (the grammar tests use its EBNF reader and analysis) and the generator of RulesGrammar. -->
-    <ProjectReference Include="../../src/Rules.ParserGenerator/Rules.ParserGenerator.csproj"
-                      OutputItemType="Analyzer"
-                      ReferenceOutputAssembly="true" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <AdditionalFiles Include="../../grammar/rules.ebnf" Link="Grammar/rules.ebnf" />
+    <!-- The grammar tests use its EBNF reader and analysis, and run it as a generator on grammars of their own. -->
+    <ProjectReference Include="../../src/Rules.ParserGenerator/Rules.ParserGenerator.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -35,6 +29,9 @@
     <!-- A feature case's .cs file belongs to the rule set it builds (FeatureTests), not to this project. -->
     <Compile Remove="Features/**/*.cs" />
     <None Include="Features/**/*.cs" />
+    <!-- Snapshots of generated code (GeneratedCodeTests) are C# for reading, not part of this project. -->
+    <Compile Remove="GeneratedCode/**/*.cs" />
+    <None Include="GeneratedCode/**/*.cs" />
   </ItemGroup>
 
 </Project>

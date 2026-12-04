@@ -40,7 +40,6 @@ namespace Rules.Compiler.Tests
         [Theory]
         [InlineData("rule BAD1 \"Title\"\n    forbid System.Console ,\n", "2:27: syntax error: got punct ','")]
         [InlineData("rule BAD1 \"Title\"\n    severity error\n", "syntax error")]
-        [InlineData("rule bad1 \"Title\"\n    forbid System.Console\n", "1:6: syntax error: got ident 'bad1'; expected one of: RuleId")]
         [InlineData("rule BAD1 \"Title\"\n    case\n        forbid System.Console\n", "syntax error")]
         public void Reports_syntax_errors(string rules, string expected)
         {

@@ -22,7 +22,8 @@ namespace Rules.ParserGenerator
     }
 
     /// <summary><c>a | b</c></summary>
-    public sealed record Alternatives(ImmutableArray<GrammarNode> Options);
+    /// <param name="Label">What a parser calls the choice in a syntax error, from a <c>/*: "label" */</c> comment after its closing parenthesis.</param>
+    public sealed record Alternatives(ImmutableArray<GrammarNode> Options, string? Label = null);
 
     /// <summary><c>a b</c></summary>
     public sealed record Sequence(ImmutableArray<GrammarNode> Items);
@@ -42,11 +43,12 @@ namespace Rules.ParserGenerator
     public sealed record Reference(string Name, string? Label = null);
 
     /// <summary>A grammar file: its productions, and the labels some of them carry.</summary>
+    /// <param name="First">The production the file defines first; null in a file with none.</param>
     /// <param name="Labels">
     /// What a parser calls a production in a syntax error, from a <c>/*: "label" */</c>
     /// comment at the start of its body: <c>Line ::= /*: "a condition" */ OrExpr Locate? | Locate</c>.
     /// </param>
-    public sealed record GrammarFile(ImmutableDictionary<string, GrammarNode> Productions, ImmutableDictionary<string, string> Labels);
+    public sealed record GrammarFile(ImmutableDictionary<string, GrammarNode> Productions, ImmutableDictionary<string, string> Labels, string? First);
 
     /// <summary><c>[a-z]</c> or <c>#x20</c>: lexical productions only.</summary>
     public sealed record CharacterClass(string Text);
@@ -73,8 +75,8 @@ namespace Rules.ParserGenerator
         /// <summary>
         /// Reads the productions and their labels. A comment that starts with a colon holds a
         /// label, a quoted string: at the start of a production's body it labels the
-        /// production, after a literal or a name it labels that occurrence. Other comments
-        /// are ignored.
+        /// production, after a literal or a name it labels that occurrence, and after a
+        /// parenthesized choice it labels the choice. Other comments are ignored.
         /// </summary>
         public static GrammarFile ReadFile(string text)
         {
@@ -106,7 +108,7 @@ namespace Rules.ParserGenerator
                 productions[name] = new ExpressionReader(tokens.GetRange(body, end - body), name).Read();
             }
 
-            return new GrammarFile(productions.ToImmutable(), labels.ToImmutable());
+            return new GrammarFile(productions.ToImmutable(), labels.ToImmutable(), starts.Count > 0 ? tokens[starts[0]].Value : null);
         }
 
         /// <summary>The productions reachable from <paramref name="start"/>, not following into <paramref name="stop"/>.</summary>
@@ -330,6 +332,13 @@ namespace Rules.ParserGenerator
                         }
 
                         _pos++;
+                        if (Label() is { } label)
+                        {
+                            node = node.Value is Alternatives a
+                                ? a with { Label = label }
+                                : throw new GrammarException($"a label after a parenthesized group labels a choice; the group in {_production} has none");
+                        }
+
                         return node;
                     case "lit":
                         return new Literal(value, Label());

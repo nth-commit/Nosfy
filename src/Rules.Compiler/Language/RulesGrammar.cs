@@ -1,0 +1,56 @@
+using Microsoft.CodeAnalysis.Text;
+using Rules.ParserGenerator;
+
+namespace Rules.Compiler.Language
+{
+    /// <summary>
+    /// The parser generated from grammar/rules.ebnf, with the Token, TokenKind, keywords and
+    /// punctuation the lexer reads.
+    /// </summary>
+    [GeneratedParser(
+        "rules.ebnf",
+        Terminals = ["Identifier", "String", "Integer", "CodeBlock", "NEWLINE", "INDENT", "DEDENT"],
+        Lookahead = 2,
+        Unions = true)]
+    public static partial class RulesGrammar
+    {
+        /// <summary>
+        /// A span of a .rules file. This part converts it to and from Roslyn's
+        /// <see cref="TextSpan"/>, which diagnostics and the syntax records use.
+        /// </summary>
+        public readonly partial struct Span
+        {
+            public static implicit operator TextSpan(Span span) => new(span.Start, span.Length);
+
+            public static implicit operator Span(TextSpan span) => new(span.Start, span.Length);
+        }
+
+        /// <summary>
+        /// A token of a .rules file. The generator writes its kind, text and span. This part adds
+        /// the words a syntax error uses for a token.
+        /// </summary>
+        /// <remarks>
+        /// Text is keyword or punctuation text; an identifier's name without '@'; a string's
+        /// decoded content; an integer's digits; a code block's content with the fence
+        /// indentation removed.
+        /// </remarks>
+        public readonly partial struct Token
+        {
+            partial void Describe(ref string description) => description = Kind switch
+            {
+                TokenKind.EndOfFile => "the end of the file",
+                TokenKind.Keyword => $"'{Text}'",
+                TokenKind.Punctuation => $"'{Text}'",
+                TokenKind.Identifier => $"identifier '{Text}'",
+                TokenKind.String => Text.Length <= 30 ? $"string \"{Text}\"" : $"string \"{Text.Substring(0, 27)}...\"",
+                TokenKind.Integer => $"number {Text}",
+                TokenKind.CodeBlock => "code block",
+                TokenKind.Newline => "the end of the line",
+                TokenKind.Indent => "an indented line",
+                TokenKind.Dedent => "the end of the line",
+                TokenKind.Error => $"'{Text}'",
+                _ => Kind.ToString(),
+            };
+        }
+    }
+}

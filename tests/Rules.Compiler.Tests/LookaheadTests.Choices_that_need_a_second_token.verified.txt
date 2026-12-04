@@ -1,10 +1,9 @@
 FileBody, at ( NEWLINE Using )*: NEWLINE Using | what follows: both start NEWLINE
 FixAction: 'add' 'attribute' Template FixTarget? | 'add' Modifier FixTarget?: both start 'add'
-FixAction: 'remove' 'attribute' TypeRef FixTarget? | 'remove' Modifier FixTarget?: both start 'remove'
 FixAction: 'remove' 'attribute' TypeRef FixTarget? | 'remove' 'statement': both start 'remove'
-FixAction: 'remove' Modifier FixTarget? | 'remove' 'statement': both start 'remove'
+FixAction: 'remove' 'attribute' TypeRef FixTarget? | 'remove' Modifier FixTarget?: both start 'remove'
+FixAction: 'remove' 'statement' | 'remove' Modifier FixTarget?: both start 'remove'
 FixBody, at ( NEWLINE FixAction )*: NEWLINE FixAction | what follows: both start NEWLINE
-FixBody: INDENT FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )* DEDENT | INDENT FixExample ( NEWLINE FixExample )* DEDENT: both start INDENT
 FixTarget, in 'symbol' | 'site' | 'site' 'type': 'site' | 'site' 'type': both start 'site'
 GenericSuffix: '<' ','* '>' | '<' TypeRef ( ',' TypeRef )* '>': both start '<'
 Primary: Identifier | Pattern: both start Identifier

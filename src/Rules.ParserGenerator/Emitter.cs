@@ -13,12 +13,11 @@ namespace Rules.ParserGenerator
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The class implements these partial methods for its token type:
-    /// <c>Matches(token, terminal)</c>, where terminal is a quoted literal such as
-    /// <c>'forbid'</c> or the name of a terminal production; <c>IsEnd(token)</c> for the
-    /// end-of-file token, which the token list ends with; <c>IsError(token)</c> for a token
-    /// the lexer couldn't read and has reported; <c>StartOf</c>, <c>EndOf</c> and
-    /// <c>Describe</c>.
+    /// The generator writes the <c>Token</c> the parser reads: a readonly struct of a
+    /// <c>TokenKind</c>, the token's text and its span. A partial part of it can add members,
+    /// and can change how a syntax error names a token. TokenKind has a member per named terminal,
+    /// and Keyword and Punctuation for the literals the grammar quotes, which the generated
+    /// <c>Keywords</c> and <c>Punctuation</c> list for the lexer.
     /// </para>
     /// <para>
     /// The parser builds a tree of <c>Node</c>s, one per production, with a <c>Leaf</c> for
@@ -39,25 +38,32 @@ namespace Rules.ParserGenerator
         private static readonly HashSet<string> LineEnds = new HashSet<string> { Newline, Dedent, GrammarAnalysis.EndOfFile };
 
         private readonly ParserGenerator.Target _target;
+        private readonly string _start;
         private readonly GrammarFile _file;
         private readonly ImmutableArray<string> _productions;
         private readonly ImmutableHashSet<string> _terminals;
+        private readonly ImmutableDictionary<string, string> _kinds;
         private readonly GrammarAnalysis _analysis;
         private readonly StringBuilder _out = new StringBuilder();
         private int _indent;
         private int _fresh;
 
+        /// <summary>The productions that stand on a line of their own somewhere: where a misplaced line may come from.</summary>
+        private readonly HashSet<string> _lineProductions = new HashSet<string>(StringComparer.Ordinal);
+
         public Emitter(
             ParserGenerator.Target target,
             GrammarFile file,
             ImmutableArray<string> productions,
-            ImmutableHashSet<string> terminals,
+            ImmutableDictionary<string, string> kinds,
             GrammarAnalysis analysis)
         {
             _target = target;
             _file = file;
+            _start = file.First!;
             _productions = productions;
-            _terminals = terminals;
+            _terminals = kinds.Keys.ToImmutableHashSet();
+            _kinds = kinds;
             _analysis = analysis;
         }
 
@@ -76,7 +82,7 @@ namespace Rules.ParserGenerator
 
             Line($"{_target.Modifiers} {_target.ClassName}");
             Open();
-            Hooks();
+            Tokens();
             Tree();
             Views();
             Runtime();
@@ -90,25 +96,237 @@ namespace Rules.ParserGenerator
             return _out.ToString();
         }
 
-        // ------------------------------------------------------------ the class's side
+        // ------------------------------------------------------------ tokens
 
-        private void Hooks()
+        /// <summary>The token kinds the generator always writes, besides one per named terminal.</summary>
+        public static readonly ImmutableArray<string> FixedKinds = ImmutableArray.Create("EndOfFile", "Error", "Keyword", "Punctuation");
+
+        /// <summary>The TokenKind member a named terminal is read as: NEWLINE, INDENT and DEDENT become Newline, Indent and Dedent.</summary>
+        public static string KindName(string terminal) => terminal switch
         {
-            Line("/// <summary>Whether <paramref name=\"token\"/> is <paramref name=\"terminal\"/>: a quoted literal such as 'x', or a terminal production's name.</summary>");
-            Line($"private static partial bool Matches({Token} token, string terminal);");
-            Line();
-            Line("/// <summary>Whether <paramref name=\"token\"/> is the end of the file. The token list ends with one.</summary>");
-            Line($"private static partial bool IsEnd({Token} token);");
-            Line();
-            Line("/// <summary>Whether <paramref name=\"token\"/> is text the lexer couldn't read and has reported. A line with one gets no syntax error.</summary>");
-            Line($"private static partial bool IsError({Token} token);");
-            Line();
-            Line($"private static partial int StartOf({Token} token);");
-            Line();
-            Line($"private static partial int EndOf({Token} token);");
-            Line();
-            Line("/// <summary>The token as a syntax error names it: \"Expected ..., found <i>this</i>\".</summary>");
-            Line($"private static partial string Describe({Token} token);");
+            Newline => "Newline",
+            Indent => "Indent",
+            Dedent => "Dedent",
+            _ => terminal,
+        };
+
+        /// <summary>Whether a quoted literal is a keyword, like <c>'forbid'</c>, or punctuation, like <c>'('</c>.</summary>
+        public static bool IsKeyword(string literal) =>
+            literal.Length > 0
+            && (char.IsLetter(literal[0]) || literal[0] == '_')
+            && literal.All(c => char.IsLetterOrDigit(c) || c == '_');
+
+        /// <summary>The literals the syntactic productions quote, in ordinal order.</summary>
+        private IEnumerable<string> Literals() => _productions
+            .SelectMany(p => LiteralsOf(_file.Productions[p]))
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(l => l, StringComparer.Ordinal);
+
+        private static IEnumerable<string> LiteralsOf(GrammarNode node) =>
+            node is Literal literal ? new[] { literal.Text } : node.Children.SelectMany(LiteralsOf);
+
+        /// <summary>
+        /// TokenKind and Token, which a lexer for the grammar produces, and the keywords and
+        /// punctuation it reads.
+        /// </summary>
+        private void Tokens()
+        {
+            var literals = Literals().ToList();
+            var keywords = literals.Where(IsKeyword).ToList();
+            var punctuation = literals.Where(l => !IsKeyword(l)).OrderByDescending(l => l.Length).ThenBy(l => l, StringComparer.Ordinal).ToList();
+            var named = _kinds.Values.Distinct(StringComparer.Ordinal).OrderBy(k => k, StringComparer.Ordinal).ToList();
+            var layout = new[] { ("Newline", "the end of the line"), ("Indent", "an indented line"), ("Dedent", "the end of the line") };
+
+            // The layout kinds' descriptions, each followed by the switch's indentation for the next arm.
+            var describeLayout = string.Concat(layout
+                .Where(l => named.Contains(l.Item1))
+                .Select(l => $"TokenKind.{l.Item1} => \"{l.Item2}\",\n" + new string(' ', 12)));
+
+            Lines($$"""
+                /// <summary>What a token is. A lexer for the grammar gives each token one of these.</summary>
+                public enum TokenKind
+                {
+                    /// <summary>The end of the input. The token list ends with one.</summary>
+                    EndOfFile,
+
+                    /// <summary>Text the lexer couldn't read and has reported. A line with one gets no syntax error.</summary>
+                    Error,
+
+                    /// <summary>A word the grammar quotes, such as 'let': one of <see cref="Keywords"/>.</summary>
+                    Keyword,
+
+                    /// <summary>Punctuation the grammar quotes, such as '(': one of <see cref="Punctuation"/>.</summary>
+                    Punctuation,
+                """);
+            _indent++;
+            foreach (var kind in named)
+            {
+                var terminals = _kinds.Where(k => k.Value == kind).Select(k => k.Key).OrderBy(k => k, StringComparer.Ordinal);
+                Line();
+                Line($"/// <summary>A token the grammar reads as {Escape(string.Join(" or ", terminals))}.</summary>");
+                Line($"{kind},");
+            }
+
+            _indent--;
+            Lines($$"""
+                }
+
+                /// <summary>A span of the input: where something starts, and how long it is.</summary>
+                public readonly partial struct Span : global::System.IEquatable<Span>
+                {
+                    public Span(int start, int length)
+                    {
+                        Start = start;
+                        Length = length;
+                    }
+
+                    /// <summary>Where the span starts in the input.</summary>
+                    public int Start { get; }
+
+                    /// <summary>How long the span is.</summary>
+                    public int Length { get; }
+
+                    /// <summary>Where the span ends in the input: the first position after it.</summary>
+                    public int End => Start + Length;
+
+                    /// <summary>The span from <paramref name="start"/> up to <paramref name="end"/>.</summary>
+                    public static Span FromBounds(int start, int end) => new Span(start, end - start);
+
+                    public bool Equals(Span other) => Start == other.Start && Length == other.Length;
+
+                    public override bool Equals(object? obj) => obj is Span other && Equals(other);
+
+                    public override int GetHashCode()
+                    {
+                        unchecked
+                        {
+                            return Start * 31 + Length;
+                        }
+                    }
+
+                    public static bool operator ==(Span left, Span right) => left.Equals(right);
+
+                    public static bool operator !=(Span left, Span right) => !left.Equals(right);
+
+                    public override string ToString() => $"[{Start}..{End})";
+                }
+
+                /// <summary>A token of the input: what it is, its text, and where it is.</summary>
+                public readonly partial struct Token : global::System.IEquatable<Token>
+                {
+                    private readonly string? _text;
+
+                    public Token(TokenKind kind, string text, Span span)
+                    {
+                        Kind = kind;
+                        _text = text;
+                        Span = span;
+                    }
+
+                    public TokenKind Kind { get; }
+
+                    /// <summary>The token's text. A keyword or punctuation token matches a quoted literal with this text. Empty in a default Token.</summary>
+                    public string Text => _text ?? "";
+
+                    /// <summary>Where the token is in the input.</summary>
+                    public Span Span { get; }
+
+                    /// <summary>Whether the token is of <paramref name="kind"/> and reads <paramref name="text"/>.</summary>
+                    public bool Is(TokenKind kind, string text) => Kind == kind && Text == text;
+
+                    /// <summary>Whether the token is the keyword <paramref name="text"/>.</summary>
+                    public bool IsKeyword(string text) => Is(TokenKind.Keyword, text);
+
+                    /// <summary>Whether the token is the punctuation <paramref name="text"/>.</summary>
+                    public bool IsPunctuation(string text) => Is(TokenKind.Punctuation, text);
+
+                    /// <summary>
+                    /// The token as a syntax error names it: "Expected ..., found <i>this</i>". A partial
+                    /// part of Token can change it with <c>partial void Describe(ref string description)</c>.
+                    /// </summary>
+                    public string Describe()
+                    {
+                        var description = Kind switch
+                        {
+                            TokenKind.EndOfFile => "the end of the input",
+                            {{describeLayout}}TokenKind.Error or TokenKind.Keyword or TokenKind.Punctuation => $"'{Text}'",
+                            _ => $"{Kind} '{Text}'",
+                        };
+                        Describe(ref description);
+                        return description;
+                    }
+
+                    partial void Describe(ref string description);
+
+                    public bool Equals(Token other) =>
+                        Kind == other.Kind && Span == other.Span && string.Equals(Text, other.Text);
+
+                    public override bool Equals(object? obj) => obj is Token other && Equals(other);
+
+                    public override int GetHashCode()
+                    {
+                        unchecked
+                        {
+                            return (((int)Kind * 31) + Span.GetHashCode()) * 31 + Text.GetHashCode();
+                        }
+                    }
+
+                    public static bool operator ==(Token left, Token right) => left.Equals(right);
+
+                    public static bool operator !=(Token left, Token right) => !left.Equals(right);
+
+                    public override string ToString() => $"{Kind} '{Text}' {Span}";
+                }
+
+                /// <summary>The words the grammar quotes, in ordinal order. A lexer reads these as keywords.</summary>
+                public static global::System.Collections.Generic.IReadOnlyList<string> Keywords { get; } = new string[] { {{string.Join(", ", keywords.Select(Quote))}} };
+
+                /// <summary>The punctuation the grammar quotes, longest first, so that a lexer that tries them in order reads the longest.</summary>
+                public static global::System.Collections.Generic.IReadOnlyList<string> Punctuation { get; } = new string[] { {{string.Join(", ", punctuation.Select(Quote))}} };
+
+                private static readonly global::System.Collections.Generic.HashSet<string> KeywordSet = new global::System.Collections.Generic.HashSet<string>(Keywords, global::System.StringComparer.Ordinal);
+
+                /// <summary>Whether <paramref name="word"/> is one of <see cref="Keywords"/>.</summary>
+                public static bool IsKeyword(string word) => KeywordSet.Contains(word);
+
+                private static TokenKind KindOf(Token token) => token.Kind;
+
+                private static string TextOf(Token token) => token.Text;
+
+                private static string Describe(Token token) => token.Describe();
+
+                private static bool IsEnd({{Token}} token) => KindOf(token) == TokenKind.EndOfFile;
+
+                private static bool IsError({{Token}} token) => KindOf(token) == TokenKind.Error;
+
+                /// <summary>Whether <paramref name="token"/> is <paramref name="terminal"/>: a quoted literal such as 'x', or a named terminal.</summary>
+                private static bool Matches({{Token}} token, string terminal)
+                {
+                    switch (terminal)
+                    {
+                """);
+            _indent += 2;
+            foreach (var pair in _kinds.OrderBy(k => k.Key, StringComparer.Ordinal))
+            {
+                Line($"case {Quote(pair.Key)}: return KindOf(token) == TokenKind.{pair.Value};");
+            }
+
+            Lines("""
+                default:
+                    if (terminal.Length < 2 || terminal[0] != '\'')
+                    {
+                        return false;
+                    }
+
+                    var text = TextOf(token);
+                    return (KindOf(token) == TokenKind.Keyword || KindOf(token) == TokenKind.Punctuation)
+                        && terminal.Length == text.Length + 2
+                        && string.CompareOrdinal(terminal, 1, text, 0, text.Length) == 0;
+                """);
+            _indent--;
+            Line("}");
+            _indent--;
+            Line("}");
             Line();
         }
 
@@ -119,7 +337,10 @@ namespace Rules.ParserGenerator
             Line("/// <summary>What a node is: a production of the grammar, or a line that failed to parse.</summary>");
             Line("public enum Kind");
             Open();
+            Line("/// <summary>A line that failed to parse; its tokens are its children.</summary>");
             Line("Error,");
+            Line("/// <summary>A line that parses as another line of the grammar, which is its child, but doesn't belong where it stands.</summary>");
+            Line("Misplaced,");
             foreach (var production in _productions)
             {
                 Line($"{production},");
@@ -132,9 +353,8 @@ namespace Rules.ParserGenerator
                 /// <summary>A node or a token of the tree. The span leaves out layout tokens.</summary>
                 public abstract class Element
                 {
-                    public abstract int Start { get; }
-
-                    public abstract int End { get; }
+                    /// <summary>Where the element is in the input.</summary>
+                    public abstract Span Span { get; }
                 }
 
                 /// <summary>A token, and the terminal it was read as; null in an error node.</summary>
@@ -150,9 +370,7 @@ namespace Rules.ParserGenerator
 
                     public string? Terminal { get; }
 
-                    public override int Start => StartOf(Token);
-
-                    public override int End => EndOf(Token);
+                    public override Span Span => Token.Span;
 
                     public override string ToString() => Describe(Token);
                 }
@@ -160,24 +378,20 @@ namespace Rules.ParserGenerator
                 /// <summary>A production, with the tokens and productions it read, in order.</summary>
                 public sealed class Node : Element
                 {
-                    private readonly int _start;
-                    private readonly int _end;
+                    private readonly Span _span;
 
-                    public Node(Kind kind, global::System.Collections.Generic.IReadOnlyList<Element> children, int start, int end)
+                    public Node(Kind kind, global::System.Collections.Generic.IReadOnlyList<Element> children, Span span)
                     {
                         Kind = kind;
                         Children = children;
-                        _start = start;
-                        _end = end;
+                        _span = span;
                     }
 
                     public Kind Kind { get; }
 
                     public global::System.Collections.Generic.IReadOnlyList<Element> Children { get; }
 
-                    public override int Start => _start;
-
-                    public override int End => _end;
+                    public override Span Span => _span;
 
                     /// <summary>The first child token read as <paramref name="terminal"/>.</summary>
                     public Leaf? Find(string terminal)
@@ -217,17 +431,61 @@ namespace Rules.ParserGenerator
                         }
                     }
 
-                    public override string ToString() => $"{Kind} [{Start}..{End})";
+                    public override string ToString() => $"{Kind} {Span}";
                 }
 
                 /// <summary>A syntax error: "Expected ..., found ...", at a span of the text.</summary>
-                public sealed record Diagnostic(int Start, int Length, string Message);
+                public sealed class Diagnostic
+                {
+                    public Diagnostic(Span span, string message, Node node, int token, string expected, Diagnostic? inner = null)
+                    {
+                        Span = span;
+                        Message = message;
+                        Node = node;
+                        Token = token;
+                        Expected = expected;
+                        Inner = inner;
+                    }
+
+                    /// <summary>Where the error is in the input.</summary>
+                    public Span Span { get; }
+
+                    public string Message { get; }
+
+                    /// <summary>The Error or Misplaced node the parser put where the parse failed.</summary>
+                    public Node Node { get; }
+
+                    /// <summary>The index of the token where the parse failed.</summary>
+                    public int Token { get; }
+
+                    /// <summary>What the parser expected at that token.</summary>
+                    public string Expected { get; }
+
+                    /// <summary>
+                    /// For a line that reads as no line of the grammar: what is wrong with it read as the
+                    /// line its first tokens start. Null when they start none.
+                    /// </summary>
+                    public Diagnostic? Inner { get; }
+
+                    public override string ToString() => $"{Span}: {Message}";
+                }
 
                 /// <summary>The tree, and the syntax errors in the order of their position.</summary>
-                public sealed record Result(Node Root, global::System.Collections.Generic.IReadOnlyList<Diagnostic> Diagnostics);
+                public sealed class Result
+                {
+                    public Result(Node root, global::System.Collections.Generic.IReadOnlyList<Diagnostic> diagnostics)
+                    {
+                        Root = root;
+                        Diagnostics = diagnostics;
+                    }
+
+                    public Node Root { get; }
+
+                    public global::System.Collections.Generic.IReadOnlyList<Diagnostic> Diagnostics { get; }
+                }
 
                 /// <summary>
-                /// Parses a whole input as {{_target.Start}}. A line that fails becomes an Error node, and
+                /// Parses a whole input as {{_start}}. A line that fails becomes an Error node, and
                 /// parsing goes on after it.
                 /// </summary>
                 public static Result Parse(global::System.Collections.Generic.IReadOnlyList<{{Token}}> tokens) => new Parser(tokens).Run();
@@ -237,9 +495,50 @@ namespace Rules.ParserGenerator
 
         // ------------------------------------------------------------ typed views
 
+        /// <summary>The name of the property that holds a production's option, with <c>Unions</c> on.</summary>
+        public const string ChoiceProperty = "Choice";
+
+        /// <summary>
+        /// The productions whose options are all productions, each named once: <c>Item ::= Rule | Selector</c>.
+        /// With <c>Unions</c> on, each gets a union type of its options' views.
+        /// </summary>
+        public static Dictionary<string, List<string>> Choices(GrammarFile file, ImmutableArray<string> productions, ImmutableHashSet<string> terminals)
+        {
+            var result = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            foreach (var production in productions)
+            {
+                if (file.Productions[production] is not Alternatives alternatives)
+                {
+                    continue;
+                }
+
+                var options = new List<string>();
+                foreach (var option in alternatives.Options)
+                {
+                    if (option is not Reference reference || terminals.Contains(reference.Name) || options.Contains(reference.Name))
+                    {
+                        options = null;
+                        break;
+                    }
+
+                    options.Add(reference.Name);
+                }
+
+                if (options != null)
+                {
+                    result[production] = options;
+                }
+            }
+
+            return result;
+        }
+
         /// <summary>A struct per production with a property for each production and named terminal it reads.</summary>
         private void Views()
         {
+            var choices = _target.Unions
+                ? Choices(_file, _productions, _terminals).Where(c => !c.Value.Contains(ChoiceProperty)).ToDictionary(c => c.Key, c => c.Value)
+                : new Dictionary<string, List<string>>();
             foreach (var production in _productions)
             {
                 var counts = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -278,9 +577,113 @@ namespace Rules.ParserGenerator
                     }
                 }
 
+                if (choices.TryGetValue(production, out var options))
+                {
+                    Choice(production, options);
+                }
+
                 Close();
                 Line();
+                if (options != null)
+                {
+                    Line($"/// <summary>The option a {production} node holds: <c>{Escape(GrammarAnalysis.Render(_file.Productions[production]))}</c></summary>");
+                    Line($"public union {production}Choice({string.Join(", ", options.Select(o => o + "Syntax"))});");
+                    Line();
+                }
             }
+
+            if (_target.Unions)
+            {
+                SyntaxUnion();
+            }
+        }
+
+        /// <summary>
+        /// With Unions on: views of the Error and Misplaced nodes the parser makes, and a union
+        /// of every view, so that a switch over any node can cover every kind.
+        /// </summary>
+        private void SyntaxUnion()
+        {
+            var views = new[] { "Error", "Misplaced" }.Concat(_productions).Select(p => p + "Syntax").ToList();
+            Lines($$"""
+                /// <summary>An Error node: a line that failed to parse, with its tokens.</summary>
+                public readonly struct ErrorSyntax
+                {
+                    public ErrorSyntax(Node node) => Node = node;
+
+                    public Node Node { get; }
+
+                    public static ErrorSyntax? From(Element? element) => element is Node { Kind: Kind.Error } node ? new ErrorSyntax(node) : null;
+
+                    public global::System.Collections.Generic.IEnumerable<Leaf> Tokens => global::System.Linq.Enumerable.OfType<Leaf>(Node.Children);
+                }
+
+                /// <summary>A Misplaced node: a line that reads as another line of the grammar, which doesn't belong where it stands.</summary>
+                public readonly struct MisplacedSyntax
+                {
+                    public MisplacedSyntax(Node node) => Node = node;
+
+                    public Node Node { get; }
+
+                    public static MisplacedSyntax? From(Element? element) => element is Node { Kind: Kind.Misplaced } node ? new MisplacedSyntax(node) : null;
+
+                    /// <summary>The line, read as the line of the grammar it is.</summary>
+                    public Syntax Line => Syntax.From(global::System.Linq.Enumerable.First(global::System.Linq.Enumerable.OfType<Node>(Node.Children)));
+                }
+
+                /// <summary>The view of any node: one per production, and Error and Misplaced.</summary>
+                public union Syntax({{string.Join(", ", views)}})
+                {
+                    /// <summary>The view of <paramref name="node"/>, by its kind.</summary>
+                    public static Syntax From(Node node)
+                    {
+                        switch (node.Kind)
+                        {
+                """);
+            _indent += 3;
+            foreach (var view in views)
+            {
+                var kind = view.Substring(0, view.Length - "Syntax".Length);
+                Line($"case Kind.{kind}: return new Syntax(new {view}(node));");
+            }
+
+            Line("default: throw new global::System.ArgumentOutOfRangeException(nameof(node), node.Kind, null);");
+            _indent--;
+            Line("}");
+            _indent--;
+            Line("}");
+            _indent--;
+            Line("}");
+            Line();
+        }
+
+        /// <summary>The view's property for the option its node holds.</summary>
+        private void Choice(string production, List<string> options)
+        {
+            Line();
+            Line($"/// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>");
+            Line($"public {production}Choice? {ChoiceProperty}");
+            Open();
+            Line("get");
+            Open();
+            Line("foreach (var child in Node.Children)");
+            Open();
+            Line("if (child is Node node)");
+            Open();
+            Line("switch (node.Kind)");
+            Open();
+            foreach (var option in options)
+            {
+                Line($"case Kind.{option}: return new {production}Choice(new {option}Syntax(node));");
+            }
+
+            Close();
+            Close();
+            Close();
+            Line();
+            Line("return null;");
+            Close();
+            Close();
         }
 
         /// <summary>How many times each name can occur in one match of the node: 2 stands for more than one.</summary>
@@ -391,26 +794,63 @@ namespace Rules.ParserGenerator
                     public Result Run()
                     {
                         var children = new global::System.Collections.Generic.List<Element>();
+                        Start(children);
+
+                        // A line the input can't go on with is reported and skipped, and the input is
+                        // read on after it, from the start: before anything is read, a line that can't
+                        // start it; after, a line it can't take.
+                        while (!IsEnd(Peek(0)))
+                        {
+                            var at = _pos;
+                            Recover(new Failure(_pos, at == 0 ? {{Quote(StartExpected())}} : "the end of the file"), children, _pos, children.Count, 0);
+                            if (!At(0, "{{Newline}}"))
+                            {
+                                if (_pos == at)
+                                {
+                                    Skip(-1);
+                                    children.Add(Make(Kind.Error, Tokens(at), at));
+                                }
+
+                                continue;
+                            }
+
+                            children.Add(new Leaf(Advance(), "{{Newline}}"));
+                            Start(children);
+                        }
+
+                        // The input's parts, and the lines between them, are one node.
+                        var parts = new global::System.Collections.Generic.List<Element>();
+                        foreach (var child in children)
+                        {
+                            if (child is Node { Kind: Kind.{{_start}} } part)
+                            {
+                                parts.AddRange(part.Children);
+                            }
+                            else
+                            {
+                                parts.Add(child);
+                            }
+                        }
+
+                        var root = Make(Kind.{{_start}}, parts, 0);
+                        var diagnostics = new global::System.Collections.Generic.List<Diagnostic>(_diagnostics);
+                        diagnostics.Sort((a, b) => a.Span.Start.CompareTo(b.Span.Start));
+                        return new Result(root, diagnostics);
+                    }
+
+                    /// <summary>Parses {{_start}} from the current token; a line that fails is recovered at the top level.</summary>
+                    private void Start(global::System.Collections.Generic.List<Element> children)
+                    {
+                        var from = _pos;
+                        var mark = children.Count;
                         try
                         {
-                            Parse_{{_target.Start}}(children);
+                            Parse_{{_start}}(children);
                         }
                         catch (Failure failure)
                         {
-                            Recover(failure, children, 0, 0, -1);
+                            Recover(failure, children, from, mark, 0);
                         }
-
-                        if (!IsEnd(Peek(0)))
-                        {
-                            Recover(new Failure(_pos, "the end of the file"), children, _pos, children.Count, -1);
-                        }
-
-                        var root = children.Count == 1 && children[0] is Node { Kind: Kind.{{_target.Start}} } node && IsEnd(Peek(0))
-                            ? node
-                            : Make(Kind.Error, children, 0);
-                        var diagnostics = new global::System.Collections.Generic.List<Diagnostic>(_diagnostics);
-                        diagnostics.Sort((a, b) => a.Start.CompareTo(b.Start));
-                        return new Result(root, diagnostics);
                     }
 
                     private {{Token}} Peek(int k) => _tokens[global::System.Math.Min(_pos + k, _tokens.Count - 1)];
@@ -475,7 +915,7 @@ namespace Rules.ParserGenerator
                         {
                             if (!IsLayout(_tokens[i]))
                             {
-                                return EndOf(_tokens[i]);
+                                return _tokens[i].Span.End;
                             }
                         }
 
@@ -491,12 +931,12 @@ namespace Rules.ParserGenerator
                         {
                             if (!IsLayout(_tokens[i]))
                             {
-                                start ??= StartOf(_tokens[i]);
-                                end = EndOf(_tokens[i]);
+                                start ??= _tokens[i].Span.Start;
+                                end = _tokens[i].Span.End;
                             }
                         }
 
-                        return start is { } s ? new Node(kind, children, s, end) : new Node(kind, children, EndOfPrevious(from), EndOfPrevious(from));
+                        return new Node(kind, children, start is { } s ? Span.FromBounds(s, end) : new Span(EndOfPrevious(from), 0));
                     }
 
                     /// <summary>
@@ -516,27 +956,127 @@ namespace Rules.ParserGenerator
                         }
                     }
 
-                    /// <summary>
-                    /// Reports a failed line, skips the rest of it, and puts an Error node of its tokens in
-                    /// place of what the line had read.
-                    /// </summary>
-                    private void Recover(Failure failure, global::System.Collections.Generic.List<Element> into, int from, int mark, int depth)
+                    /// <summary>Leaves for the tokens from <paramref name="from"/> to the current one.</summary>
+                    private global::System.Collections.Generic.List<Element> Tokens(int from)
                     {
-                        Skip(depth);
-                        if (failure.Index != _quiet)
-                        {
-                            Report(failure, from);
-                        }
-
-                        _quiet = _pos;
-                        into.RemoveRange(mark, into.Count - mark);
                         var tokens = new global::System.Collections.Generic.List<Element>();
                         for (var i = from; i < _pos; i++)
                         {
                             tokens.Add(new Leaf(_tokens[i], null));
                         }
 
-                        into.Add(Make(Kind.Error, tokens, from));
+                        return tokens;
+                    }
+
+                    private static int CountTokens(Element element)
+                    {
+                        if (element is Node node)
+                        {
+                            var count = 0;
+                            foreach (var child in node.Children)
+                            {
+                                count += CountTokens(child);
+                            }
+
+                            return count;
+                        }
+
+                        return 1;
+                    }
+
+                    /// <summary>
+                    /// Reports a failed line and puts a node in place of what it had read: a Misplaced
+                    /// node when the line reads as another line of the grammar, or else an Error node
+                    /// of its tokens, to the end of the line and the lines indented under it.
+                    /// </summary>
+                    /// <returns>Whether the line was misplaced.</returns>
+                    private bool Recover(Failure failure, global::System.Collections.Generic.List<Element> into, int from, int mark, int depth)
+                    {
+                        if (_trying > 0)
+                        {
+                            // A line tried in another place reads cleanly or not at all.
+                            throw failure;
+                        }
+
+                        var quiet = _quiet;
+                        var read = into.GetRange(mark, into.Count - mark);
+                        into.RemoveRange(mark, into.Count - mark);
+
+                        // The errors reported while the line was read: everything after its start is in it.
+                        var reported = 0;
+                        while (reported < _diagnostics.Count && _diagnostics[_diagnostics.Count - 1 - reported].Token >= from)
+                        {
+                            reported++;
+                        }
+
+                        _attempt = null;
+                        var node = Misplaced(from, depth < 0 ? 0 : depth);
+                        var misplaced = node != null;
+                        var attempt = _attempt;
+                        if (node == null)
+                        {
+                            // What the line read stays, with what its errors are about; one error is enough for it.
+                            var start = from;
+                            foreach (var element in read)
+                            {
+                                start += CountTokens(element);
+                            }
+
+                            Skip(depth);
+                            read.AddRange(Tokens(start));
+                            node = Make(Kind.Error, read, from);
+                            if (reported > 0)
+                            {
+                                quiet = failure.Index;
+                            }
+                        }
+                        else
+                        {
+                            // The line reads as another: what reading it as this one reported doesn't hold.
+                            _diagnostics.RemoveRange(_diagnostics.Count - reported, reported);
+                        }
+
+                        into.Add(node);
+                        var inner = !misplaced && attempt != null ? Diagnose(attempt, from, node, -1, null) : null;
+                        Report(failure, from, node, quiet, inner);
+                        _quiet = _pos;
+                        return misplaced;
+                    }
+
+                    /// <summary>
+                    /// Reports a failure in the first part of a line, or in an indented block, and skips
+                    /// the rest of it: to the block indented under the line, or to the block's end.
+                    /// What the part had read stays; an Error node holds the tokens skipped.
+                    /// </summary>
+                    private void RecoverPart(Failure failure, global::System.Collections.Generic.List<Element> into, int from, int mark, int depth, bool block)
+                    {
+                        // A line that fails at its first token isn't this line: the line's own recovery reads it.
+                        if (_trying > 0 || (!block && failure.Index == from && (from == 0 || IsLayout(_tokens[from - 1]))))
+                        {
+                            throw failure;
+                        }
+
+                        var quiet = _quiet;
+                        while (!IsEnd(Peek(0)) && _depth >= depth)
+                        {
+                            if (_depth == depth && (block ? At(0, "{{Dedent}}") : At(0, "{{Newline}}") || At(0, "{{Dedent}}") || At(0, "{{Indent}}")))
+                            {
+                                break;
+                            }
+
+                            Advance();
+                        }
+
+                        var start = from;
+                        for (var i = mark; i < into.Count; i++)
+                        {
+                            start += CountTokens(into[i]);
+                        }
+
+                        var node = Make(Kind.Error, Tokens(start), start);
+                        into.Add(node);
+                        Report(failure, from, node, quiet);
+                        _quiet = _pos;
                     }
 
                     /// <summary>
@@ -549,37 +1089,92 @@ namespace Rules.ParserGenerator
                         Recover(new Failure(_pos, expected), into, _pos, into.Count, _depth);
                     }
 
-                    /// <summary>Reports a failure, unless the lexer has already reported a token on its line.</summary>
-                    private void Report(Failure failure, int from)
+                    /// <summary>
+                    /// Reports a failure, unless it is where the last recovery stopped, or the lexer has
+                    /// already reported a token on its line.
+                    /// </summary>
+                    private void Report(Failure failure, int from, Node node, int quiet, Diagnostic? inner = null)
                     {
+                        if (Diagnose(failure, from, node, quiet, inner) is { } diagnostic)
+                        {
+                            _diagnostics.Add(diagnostic);
+                        }
+                    }
+
+                    private Diagnostic? Diagnose(Failure failure, int from, Node node, int quiet, Diagnostic? inner)
+                    {
+                        if (failure.Index == quiet)
+                        {
+                            return null;
+                        }
+
                         for (var i = from; i < global::System.Math.Max(_pos, failure.Index + 1) && i < _tokens.Count; i++)
                         {
                             if (IsError(_tokens[i]))
                             {
-                                return;
+                                return null;
                             }
                         }
 
                         var token = _tokens[failure.Index];
+                        Span span;
+                        string found;
                         if (Matches(token, "{{Indent}}") && failure.Expected != EndOfLine)
                         {
                             // The line ended before what was expected; the indented line after it isn't the mistake.
-                            _diagnostics.Add(new Diagnostic(EndOfPrevious(failure.Index), 0, $"Expected {failure.Expected}, found {EndOfLine}"));
+                            (span, found) = (new Span(EndOfPrevious(failure.Index), 0), EndOfLine);
                         }
                         else if (Matches(token, "{{Indent}}"))
                         {
                             // An indented line where none belongs is reported at its first token.
                             var first = _tokens[global::System.Math.Min(failure.Index + 1, _tokens.Count - 1)];
-                            _diagnostics.Add(new Diagnostic(StartOf(first), EndOf(first) - StartOf(first), $"Expected {failure.Expected}, found {Describe(token)}"));
+                            (span, found) = (first.Span, Describe(token));
                         }
                         else if (IsLayout(token))
                         {
-                            _diagnostics.Add(new Diagnostic(EndOfPrevious(failure.Index), 0, $"Expected {failure.Expected}, found {Describe(token)}"));
+                            (span, found) = (new Span(EndOfPrevious(failure.Index), 0), Describe(token));
                         }
                         else
                         {
-                            _diagnostics.Add(new Diagnostic(StartOf(token), EndOf(token) - StartOf(token), $"Expected {failure.Expected}, found {Describe(token)}"));
+                            (span, found) = (token.Span, Describe(token));
                         }
+
+                        return new Diagnostic(span, $"Expected {failure.Expected}, found {found}", node, failure.Index, failure.Expected, inner);
+                    }
+
+                    /// <summary>
+                    /// Ends a line that read in full: anything after it is reported and skipped, with
+                    /// the lines indented under it, and kept in an Error node at the end of the line's node.
+                    /// </summary>
+                    private void EndLine(global::System.Collections.Generic.List<Element> into, int from, int mark, int depth)
+                    {
+                        if (At(0, "{{Newline}}") || At(0, "{{Dedent}}") || IsEnd(Peek(0)))
+                        {
+                            return;
+                        }
+
+                        var failure = new Failure(_pos, EndOfLine);
+                        if (_trying > 0)
+                        {
+                            throw failure;
+                        }
+
+                        var quiet = _quiet;
+                        var start = _pos;
+                        Skip(depth);
+                        var node = Make(Kind.Error, Tokens(start), start);
+                        if (into.Count == mark + 1 && into[mark] is Node line)
+                        {
+                            var children = new global::System.Collections.Generic.List<Element>(line.Children) { node };
+                            into[mark] = new Node(line.Kind, children, Span.FromBounds(line.Span.Start, global::System.Math.Max(line.Span.End, node.Span.End)));
+                        }
+                        else
+                        {
+                            into.Add(node);
+                        }
+
+                        Report(failure, from, node, quiet);
+                        _quiet = _pos;
                     }
 
                 """);
@@ -589,13 +1184,161 @@ namespace Rules.ParserGenerator
                 Production(production);
             }
 
+            MisplacedLines();
             _indent--;
             Line("}");
         }
 
+        /// <summary>
+        /// Tries a failed line as each production that stands on a line of its own somewhere in
+        /// the grammar, the ones another starts with first.
+        /// </summary>
+        private void MisplacedLines()
+        {
+            var leading = _lineProductions.ToDictionary(p => p, p => Leading(p), StringComparer.Ordinal);
+            var order = _lineProductions
+                .OrderBy(p => leading[p].Count(q => q != p && _lineProductions.Contains(q)))
+                .ThenBy(p => p, StringComparer.Ordinal)
+                .ToList();
+            Lines("""
+                /// <summary>How deep misplaced-line attempts are nested.</summary>
+                private int _trying;
+
+                /// <summary>The failure of the misplaced-line attempt that read furthest.</summary>
+                private Failure? _attempt;
+
+                /// <summary>
+                /// Reads the line at <paramref name="from"/> as another line of the grammar: the node
+                /// for it, or null when it reads as none, with the position where it was.
+                /// </summary>
+                private Node? Misplaced(int from, int depth)
+                {
+                    if (_trying > 0)
+                    {
+                        return null;
+                    }
+
+                    var pos = _pos;
+                    var d = _depth;
+                    _trying++;
+                    try
+                    {
+                """);
+            _indent += 2;
+            foreach (var (production, i) in order.Select((p, i) => (p, i)))
+            {
+                var first = _analysis.FirstOf(new[] { production }).Select(GrammarAnalysis.Split).Where(x => x.Length > 0).ToList();
+                Line("_pos = from;");
+                Line("_depth = depth;");
+                Line($"if (({Predict(first, new List<ImmutableArray<string>>(), 0)}) && TryLine(from, depth, Parse_{production}) is {{ }} line{i})");
+                Open();
+                Line($"return line{i};");
+                Close();
+            }
+
+            _indent -= 2;
+            Lines($$"""
+                    }
+                    finally
+                    {
+                        _trying--;
+                    }
+
+                    _pos = pos;
+                    _depth = d;
+                    return null;
+                }
+
+                private Node? TryLine(int from, int depth, global::System.Action<global::System.Collections.Generic.List<Element>> parse)
+                {
+                    var children = new global::System.Collections.Generic.List<Element>();
+                    try
+                    {
+                        parse(children);
+                        ExpectEndOfLine();
+                        return Make(Kind.Misplaced, children, from);
+                    }
+                    catch (Failure failure)
+                    {
+                        // The attempt that read furthest; of two that read as far, the later, which starts with the other.
+                        if (_attempt == null || failure.Index >= _attempt.Index)
+                        {
+                            _attempt = failure;
+                        }
+
+                        _pos = from;
+                        _depth = depth;
+                        return null;
+                    }
+                }
+                """);
+        }
+
+        /// <summary>The productions <paramref name="production"/> can start with, itself included.</summary>
+        private HashSet<string> Leading(string production)
+        {
+            var result = new HashSet<string>(StringComparer.Ordinal);
+            var todo = new Stack<string>(new[] { production });
+            while (todo.Count > 0)
+            {
+                var name = todo.Pop();
+                if (IsTerminal(name) || !result.Add(name))
+                {
+                    continue;
+                }
+
+                foreach (var next in LeadingNames(_file.Productions[name]))
+                {
+                    todo.Push(next);
+                }
+            }
+
+            return result;
+        }
+
+        private IEnumerable<string> LeadingNames(GrammarNode node)
+        {
+            switch (node)
+            {
+                case Reference r:
+                    return new[] { r.Name };
+                case Sequence s:
+                {
+                    var result = new List<string>();
+                    foreach (var item in s.Items)
+                    {
+                        result.AddRange(LeadingNames(item));
+                        if (!IsNullable(item))
+                        {
+                            break;
+                        }
+                    }
+
+                    return result;
+                }
+
+                case Alternatives a:
+                    return a.Options.SelectMany(LeadingNames).ToList();
+                case Optional o:
+                    return LeadingNames(o.Item);
+                case Repeat r:
+                    return LeadingNames(r.Item);
+                default:
+                    return Array.Empty<string>();
+            }
+        }
+
         /// <summary>What can come right before and right after a part of a production, one token each.</summary>
         /// <param name="After">What a syntax error says is expected after the part.</param>
-        private sealed record Context(string Production, HashSet<string> Precede, HashSet<string> Follow, IReadOnlyList<string> After);
+        /// <param name="Rule">The BNF rule the part is in.</param>
+        /// <param name="Tail">The symbols after the part in that rule.</param>
+        private sealed record Context(
+            string Production,
+            HashSet<string> Precede,
+            HashSet<string> Follow,
+            IReadOnlyList<string> After,
+            string Rule,
+            ImmutableArray<string> Tail);
 
         private void Production(string production)
         {
@@ -610,7 +1353,9 @@ namespace Rules.ParserGenerator
                 production,
                 new HashSet<string>(_analysis.PrecedeOf(production), StringComparer.Ordinal),
                 follow,
-                follow.OrderBy(t => t, StringComparer.Ordinal).Select(TokenLabel).ToList());
+                follow.OrderBy(t => t, StringComparer.Ordinal).Select(TokenLabel).ToList(),
+                production,
+                ImmutableArray<string>.Empty);
             if (_file.Labels.TryGetValue(production, out var label))
             {
                 Line("try");
@@ -645,25 +1390,67 @@ namespace Rules.ParserGenerator
                 return;
             }
 
-            // A line: recover from a failure in it by skipping to its end.
+            // A line: recover from a failure in it by skipping to its end. A misplaced line may
+            // stand before the line that belongs here: then try that on the next line, unless
+            // the next line starts what follows.
+            if (node.Value is Reference reference)
+            {
+                _lineProductions.Add(reference.Name);
+            }
+
+            var follows = Matching(_analysis.FollowOf(context.Tail, context.Rule)
+                .Select(GrammarAnalysis.Split)
+                .Where(x => x.Length > 0 && x[0] == Newline)
+                .ToList(), 0);
             var n = ++_fresh;
             Line("{");
             _indent++;
             Line($"var from{n} = _pos;");
             Line($"var mark{n} = children.Count;");
             Line($"var depth{n} = _depth;");
+            Line("while (true)");
+            Open();
             Line("try");
             Open();
             Read(node, context, top);
-            Line("ExpectEndOfLine();");
-
             Close();
             Line("catch (Failure failure)");
             Open();
-            Line($"Recover(failure, children, from{n}, mark{n}, depth{n});");
+            // The line is still to be read after a misplaced one: the next line at its indentation
+            // may be it, unless that line starts what follows. After a line that didn't read, the
+            // lines that follow read the next line, if any lines follow.
+            Line(follows == "false"
+                ? $"Recover(failure, children, from{n}, mark{n}, depth{n});"
+                : $"var misplaced{n} = Recover(failure, children, from{n}, mark{n}, depth{n});");
+            Line(follows == "false"
+                ? $"if (!At(0, {Quote(Newline)}) || _depth != depth{n})"
+                : $"if (!misplaced{n} || !At(0, {Quote(Newline)}) || _depth != depth{n} || {follows})");
+            Open();
+            Line("break;");
+            Close();
+            Line($"children.Add(new Leaf(Advance(), {Quote(Newline)}));");
+            Line($"from{n} = _pos;");
+            Line($"mark{n} = children.Count;");
+            Line("continue;");
+            Close();
+            Line($"EndLine(children, from{n}, mark{n}, depth{n});");
+            Line("break;");
             Close();
             _indent--;
             Line("}");
+        }
+
+        /// <summary>A test that the input starts with one of <paramref name="sequences"/>.</summary>
+        private static string Matching(List<ImmutableArray<string>> sequences, int depth)
+        {
+            var tests = new List<string>();
+            foreach (var group in sequences.Where(x => x.Length > depth).GroupBy(x => x[depth], StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.Ordinal))
+            {
+                var test = $"At({depth}, {Quote(group.Key)})";
+                tests.Add(group.Any(x => x.Length == depth + 1) ? test : $"({test} && ({Matching(group.ToList(), depth + 1)}))");
+            }
+
+            return tests.Count == 0 ? "false" : string.Join(" || ", tests);
         }
 
         private void Read(GrammarNode node, Context context, bool top)
@@ -714,30 +1501,34 @@ namespace Rules.ParserGenerator
                     break;
 
                 case Sequence s:
-                    for (var i = 0; i < s.Items.Length; i++)
+                {
+                    var items = s.Items;
+                    var contexts = Enumerable.Range(0, items.Length).Select(i => ItemContext(s, i, context)).ToList();
+                    var i = 0;
+                    var header = HeaderEnd(s);
+                    if (header > 0)
                     {
-                        var before = s.Items.Take(i).SelectMany(x => Symbols(x)).ToList();
-                        var after = s.Items.Skip(i + 1).SelectMany(x => Symbols(x)).ToList();
-                        var (last, nullableBefore) = _analysis.LastOf(before);
-                        if (nullableBefore)
-                        {
-                            last.UnionWith(context.Precede);
-                        }
+                        Header(s, header, contexts);
+                        i = header;
+                    }
 
-                        var follow = FirstTokens(_analysis.FirstOf(after));
-                        var labels = s.Items.Skip(i + 1).Aggregate(
-                            (List: new List<string>(), Open: true),
-                            (a, item) => a.Open ? (a.List.Concat(Expected(item)).ToList(), IsNullable(item)) : a);
-                        if (follow.Remove(""))
+                    while (i < items.Length)
+                    {
+                        var dedent = IsToken(items[i], Indent) ? Enumerable.Range(i + 1, items.Length - i - 1).FirstOrDefault(m => IsToken(items[m], Dedent)) : 0;
+                        Code(items[i], contexts[i]);
+                        if (dedent > i + 1)
                         {
-                            follow.UnionWith(context.Follow);
-                            labels.List.AddRange(context.After);
+                            Block(s, i + 1, dedent, contexts);
+                            i = dedent;
                         }
-
-                        Code(s.Items[i], context with { Precede = last, Follow = follow, After = labels.List });
+                        else
+                        {
+                            i++;
+                        }
                     }
 
                     break;
+                }
 
                 case Alternatives a:
                 {
@@ -753,7 +1544,7 @@ namespace Rules.ParserGenerator
 
                         Line($"{keyword} ({Predict(rule, i)})");
                         Open();
-                        Code(a.Options[i], context);
+                        Code(a.Options[i], context with { Rule = rule, Tail = ImmutableArray<string>.Empty });
                         Close();
                         keyword = "else if";
                     }
@@ -762,11 +1553,60 @@ namespace Rules.ParserGenerator
                     Open();
                     if (nullable.Value != null)
                     {
-                        Code(nullable, context);
+                        Code(nullable, context with { Rule = rule, Tail = ImmutableArray<string>.Empty });
                     }
                     else
                     {
-                        Line($"throw new Failure(_pos, {Quote(Join(a.Options.SelectMany(o => Expected(o))))});");
+                        // An option that is one token reads it when the token after it fits no
+                        // option: the line goes wrong after that token, and says so there.
+                        var single = a.Options
+                            .Select((o, i) => (Option: o, Token: SingleToken(o), Index: i))
+                            .Where(x => x.Token != null && Predict(rule, x.Index) != $"At(0, {Quote(x.Token)})")
+                            .GroupBy(x => x.Token!, StringComparer.Ordinal)
+                            .Select(g => (g.First().Option, g.First().Token))
+                            .ToList();
+                        foreach (var (option, token) in single)
+                        {
+                            Line($"if (At(0, {Quote(token!)}))");
+                            Open();
+                            Code(option, context with { Rule = rule, Tail = ImmutableArray<string>.Empty });
+                            Close();
+                            Line("else");
+                            Open();
+                        }
+
+                        // A token on the line that no option starts with: when one option is a line
+                        // and a block under it, its line is wrong and its block is still read.
+                        var headed = a.Options.Where(o => o.Value is Sequence s && HeaderEnd(s) > 0 && !IsNullable(o)).ToList();
+                        if (headed.Count == 1)
+                        {
+                            Line($"if (!(At(0, {Quote(Newline)}) || At(0, {Quote(Indent)}) || At(0, {Quote(Dedent)}) || IsEnd(Peek(0))))");
+                            Open();
+                            Code(headed[0], context with { Rule = rule, Tail = ImmutableArray<string>.Empty });
+                            Close();
+                            Line("else");
+                            Open();
+                        }
+
+                        // When options share a first token and it is here, the mistake is the token after it.
+                        foreach (var (token, next) in SecondTokens(a).Where(x => single.All(y => y.Token != x.Token)))
+                        {
+                            Line($"if (At(0, {Quote(token)}))");
+                            Open();
+                            Line($"throw new Failure(_pos + 1, {Quote(next)});");
+                            Close();
+                        }
+
+                        Line($"throw new Failure(_pos, {Quote(a.Label ?? Join(a.Options.SelectMany(o => Expected(o))))});");
+                        if (headed.Count == 1)
+                        {
+                            Close();
+                        }
+
+                        foreach (var _ in single)
+                        {
+                            Close();
+                        }
                     }
 
                     Close();
@@ -776,7 +1616,7 @@ namespace Rules.ParserGenerator
                 case Optional o:
                     Line($"if ({Predict(_analysis.RuleOf(node), 0)})");
                     Open();
-                    Code(o.Item, context);
+                    Code(o.Item, context with { Rule = _analysis.RuleOf(node), Tail = ImmutableArray<string>.Empty });
                     Close();
                     break;
 
@@ -791,10 +1631,12 @@ namespace Rules.ParserGenerator
                         Precede = new HashSet<string>(context.Precede.Concat(last), StringComparer.Ordinal),
                         Follow = new HashSet<string>(context.Follow.Concat(follow), StringComparer.Ordinal),
                         After = Expected(r.Item).Concat(context.After).ToList(),
+                        Rule = rule,
+                        Tail = ImmutableArray.Create(rule),
                     };
                     if (r.AtLeastOnce)
                     {
-                        Code(r.Item, item);
+                        Code(r.Item, item with { Rule = context.Rule, Tail = context.Tail.Insert(0, rule) });
                     }
 
                     var n = ++_fresh;
@@ -838,6 +1680,111 @@ namespace Rules.ParserGenerator
                 case CharacterClass c:
                     throw new GrammarException($"character class {c.Text} in a syntactic production");
             }
+        }
+
+        /// <summary>What comes before and after item <paramref name="i"/> of <paramref name="sequence"/>.</summary>
+        private Context ItemContext(Sequence sequence, int i, Context context)
+        {
+            var before = sequence.Items.Take(i).SelectMany(x => Symbols(x)).ToList();
+            var after = sequence.Items.Skip(i + 1).SelectMany(x => Symbols(x)).ToImmutableArray();
+            var (last, nullableBefore) = _analysis.LastOf(before);
+            if (nullableBefore)
+            {
+                last.UnionWith(context.Precede);
+            }
+
+            var follow = FirstTokens(_analysis.FirstOf(after));
+            var labels = ExpectedItems(sequence.Items.Skip(i + 1));
+            if (follow.Remove(""))
+            {
+                follow.UnionWith(context.Follow);
+                labels.AddRange(context.After);
+            }
+
+            return context with { Precede = last, Follow = follow, After = labels, Tail = after.AddRange(context.Tail) };
+        }
+
+        private bool IsToken(GrammarNode node, string terminal) => node.Value is Reference r && r.Name == terminal && IsTerminal(terminal);
+
+        /// <summary>
+        /// Where the first part of a line ends: at the first item after the first that can start
+        /// with INDENT, the block indented under the line. 0 when there is none.
+        /// </summary>
+        private int HeaderEnd(Sequence sequence)
+        {
+            for (var j = 1; j < sequence.Items.Length; j++)
+            {
+                if (FirstTokens(_analysis.FirstOf(Symbols(sequence.Items[j]))).Contains(Indent))
+                {
+                    return j;
+                }
+            }
+
+            return 0;
+        }
+
+        /// <summary>
+        /// The first part of a line, up to the block under it: a failure in it skips to the
+        /// block, which is still read.
+        /// </summary>
+        private void Header(Sequence sequence, int end, List<Context> contexts)
+        {
+            var n = ++_fresh;
+            Line("{");
+            _indent++;
+            Line($"var from{n} = _pos;");
+            Line($"var mark{n} = children.Count;");
+            Line($"var depth{n} = _depth;");
+            Line("try");
+            Open();
+            for (var i = 0; i < end; i++)
+            {
+                Code(sequence.Items[i], contexts[i]);
+            }
+
+            // When only the block or the end of the line can come next, anything else ends the part.
+            var next = contexts[end - 1].Follow;
+            if (next.All(t => t == Indent || LineEnds.Contains(t)))
+            {
+                var expected = sequence.Items[end].Value is Reference { Label: { } label } r && !IsTerminal(r.Name) ? label : EndOfLine;
+                Line($"if (!(At(0, {Quote(Indent)}) || At(0, {Quote(Newline)}) || At(0, {Quote(Dedent)}) || IsEnd(Peek(0))))");
+                Open();
+                Line($"throw new Failure(_pos, {Quote(expected)});");
+                Close();
+            }
+
+            Close();
+            Line("catch (Failure failure)");
+            Open();
+            Line($"RecoverPart(failure, children, from{n}, mark{n}, depth{n}, block: false);");
+            Close();
+            _indent--;
+            Line("}");
+        }
+
+        /// <summary>The lines of an indented block: a failure no line recovered from skips to the block's end.</summary>
+        private void Block(Sequence sequence, int start, int end, List<Context> contexts)
+        {
+            var n = ++_fresh;
+            Line("{");
+            _indent++;
+            Line($"var from{n} = _pos;");
+            Line($"var mark{n} = children.Count;");
+            Line($"var depth{n} = _depth;");
+            Line("try");
+            Open();
+            for (var i = start; i < end; i++)
+            {
+                Code(sequence.Items[i], contexts[i]);
+            }
+
+            Close();
+            Line("catch (Failure failure)");
+            Open();
+            Line($"RecoverPart(failure, children, from{n}, mark{n}, depth{n}, block: true);");
+            Close();
+            _indent--;
+            Line("}");
         }
 
         // ------------------------------------------------------------ lookahead
@@ -902,20 +1849,9 @@ namespace Rules.ParserGenerator
                     visiting ??= new HashSet<string>(StringComparer.Ordinal);
                     return visiting.Add(r.Name) ? Expected(_file.Productions[r.Name], visiting) : Array.Empty<string>();
                 case Sequence s:
-                {
-                    var result = new List<string>();
-                    foreach (var item in s.Items)
-                    {
-                        result.AddRange(Expected(item, visiting));
-                        if (!IsNullable(item))
-                        {
-                            break;
-                        }
-                    }
-
-                    return result;
-                }
-
+                    return ExpectedItems(s.Items, visiting);
+                case Alternatives { Label: { } group }:
+                    return new[] { group };
                 case Alternatives a:
                     return a.Options.SelectMany(o => Expected(o, visiting)).ToList();
                 case Optional o:
@@ -926,6 +1862,60 @@ namespace Rules.ParserGenerator
                     return Array.Empty<string>();
             }
         }
+
+        private List<string> ExpectedItems(IEnumerable<GrammarNode> items, HashSet<string>? visiting = null)
+        {
+            var result = new List<string>();
+            foreach (var item in items)
+            {
+                result.AddRange(Expected(item, visiting));
+                if (!IsNullable(item))
+                {
+                    break;
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>The token an option is, when it is one token and nothing else.</summary>
+        private string? SingleToken(GrammarNode option) => option.Value switch
+        {
+            Literal l => Symbol(l),
+            Reference r when IsTerminal(r.Name) && r.Name != Newline => r.Name,
+            Sequence { Items.Length: 1 } s => SingleToken(s.Items[0]),
+            _ => null,
+        };
+
+        /// <summary>
+        /// For each first token that two or more options start with as a token of their own:
+        /// what the options expect after it.
+        /// </summary>
+        private IEnumerable<(string Token, string Next)> SecondTokens(Alternatives choice)
+        {
+            var leads = choice.Options
+                .Select(o => (Option: o, Items: o.Value is Sequence s ? s.Items : ImmutableArray.Create(o)))
+                .Select(x => (x.Items, Token: x.Items[0].Value switch
+                {
+                    Literal l => Symbol(l),
+                    Reference r when IsTerminal(r.Name) => r.Name,
+                    _ => null,
+                }, First: FirstTokens(_analysis.FirstOf(Symbols(x.Option)))))
+                .ToList();
+            foreach (var group in leads.Where(x => x.Token != null).GroupBy(x => x.Token!, StringComparer.Ordinal))
+            {
+                if (group.Count() < 2 || leads.Any(x => x.Token != group.Key && x.First.Contains(group.Key)))
+                {
+                    continue;
+                }
+
+                yield return (group.Key, Join(group.SelectMany(x => ExpectedItems(x.Items.Skip(1)))));
+            }
+        }
+
+        /// <summary>What a syntax error says the input starts with: the start production's label, or what can start it.</summary>
+        private string StartExpected() =>
+            _file.Labels.TryGetValue(_start, out var label) ? label : Join(Expected(_file.Productions[_start]).Distinct());
 
         private static string Join(IEnumerable<string> labels)
         {

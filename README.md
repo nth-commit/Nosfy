@@ -63,10 +63,15 @@ project's `RootNamespace`, which `build/Rules.targets` passes to the generator
 and the example runner.
 
 - `Lexer` turns indentation into `INDENT`/`DEDENT`/`NEWLINE` tokens and reads
-  fenced code blocks.
-- `Parser` is hand-written recursive descent over the full grammar. It
+  fenced code blocks. Its token kinds, keywords and punctuation are the ones
+  `RulesGrammar` generates from the grammar.
+- `Parser` runs `RulesGrammar`, the parser that `Rules.ParserGenerator`
+  generates from [grammar/rules.ebnf](grammar/rules.ebnf) at build time. It
   recovers line by line, so a file reports every syntax error at once, one
-  per broken line (RULES001).
+  per broken line (RULES001). `SyntaxBuilder` turns its tree into the syntax
+  records and makes the checks the grammar doesn't express: a rule ID's
+  format, a rule without an effect, a rule with one case, `using` after an
+  item, and a lone wildcard.
 - `Binder` checks the semantics and lowers the syntax tree to `BoundModel`,
   which holds only what the emitter can generate. Anything the grammar
   allows but the compiler can't generate yet is reported as RULES002 at that
@@ -238,29 +243,22 @@ syntactic productions of [grammar/rules.ebnf](grammar/rules.ebnf) directly.
 `ParserConformanceTests` runs it and `Parser` over every `.rules` file in the
 repository. Both must accept the same files, and reject each invalid file on
 the same line. The lexer's keywords and punctuation must be exactly the words
-and symbols the grammar quotes. `LookaheadTests` checks that the next two
-tokens decide every choice in the grammar. A snapshot lists the choices that
-need the second token. A change to the grammar that fails these tests needs a
-matching change to the parser, and the reverse.
+and symbols the grammar quotes. `LookaheadTests` checks that the `Lookahead`
+that `RulesGrammar` sets decides every choice in the grammar. A snapshot lists
+the choices that need a second token. `RobustnessTests` compiles thousands of
+broken copies of the samples: truncated, with a line removed, duplicated or
+re-indented, and with a token removed or replaced. Each copy must end in
+diagnostics that point into the file, never in an exception. A copy that still
+compiles must produce C# that parses.
 
-`Rules.ParserGenerator` generates a parser from the same grammar, to replace
-the hand-written one. A class marked
-`[GeneratedParser("rules.ebnf", typeof(Token), Terminals = ...)]` gets a
-predictive parser, a syntax tree with a typed view per production, and
-line-by-line error recovery. The parser looks `Lookahead` tokens ahead, 2 by
-default, and never backtracks. A choice that many tokens don't decide fails the
-build with PG003, which names the production and the options that start alike.
-`LookaheadTests` checks the grammar at the `Lookahead` that `RulesGrammar`
-sets. A production that fills whole
-lines is where the parser recovers. When one fails, the parser reports
-"Expected ..., found ...", skips the line and the lines indented under it, and
-goes on. A comment such as `/*: "a condition" */` in the grammar names what a
-syntax error expects. `GeneratedParserTests` runs `RulesGrammar`, the parser
-generated for `.rules` files, beside `Parser` on every `.rules` file. Both must
-reject the same files on the same first line. A snapshot lists both parsers'
-errors side by side. The two differ where `Parser` makes checks the grammar
-doesn't: a rule ID's format, a rule without an effect, a rule with one case,
-`using` after an item, and a lone wildcard.
+`Rules.ParserGenerator` is a source generator of its own, packaged apart from
+the compiler: `dotnet pack src/Rules.ParserGenerator`. It writes a predictive
+parser, a syntax tree with a typed view per production, and line-by-line error
+recovery from any W3C EBNF grammar. A comment such as `/*: "a condition" */` in
+the grammar names what a syntax error expects. Its
+[README](src/Rules.ParserGenerator/README.md) describes the attribute, the
+grammar notation, recovery and its build errors. `ParserGeneratorTests` runs it
+on small grammars of their own.
 
 ```bash
 dotnet build samples/Minimal/Consumer

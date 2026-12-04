@@ -8,7 +8,7 @@ using Rules.Compiler.Tests.Grammar;
 namespace Rules.Compiler.Tests
 {
     /// <summary>
-    /// The compiler's hand-written parser and lexer against grammar/rules.ebnf, as the
+    /// The compiler's parser and lexer against grammar/rules.ebnf, as the
     /// <see cref="GrammarChecker"/> interprets it. A failure means the two have drifted
     /// apart: change the grammar, the parser, or both.
     /// </summary>
@@ -17,8 +17,8 @@ namespace Rules.Compiler.Tests
         private static readonly GrammarChecker Checker = GrammarChecker.Load(Repository.Read("grammar/rules.ebnf"));
 
         /// <summary>
-        /// Words the language dropped. The lexer still reserves them so the parser can report
-        /// them and read on; the grammar reads them as names.
+        /// Words the language dropped. The grammar reads them as names; the compiler reports
+        /// them and reads on, so its error on one doesn't count.
         /// </summary>
         private static readonly string[] DroppedWords = { "at" };
 
@@ -71,13 +71,13 @@ namespace Rules.Compiler.Tests
                 $"  parser:  {string.Join("\n           ", parserErrors.Select(d => $"{Position(text, d.Span.Start).Line}:{Position(text, d.Span.Start).Column}: {d.Message}"))}");
         }
 
-        /// <summary>The compiler reserves exactly the words the grammar quotes, and the dropped words.</summary>
+        /// <summary>The compiler reserves exactly the words the grammar quotes.</summary>
         [Fact]
         public void Keywords_are_the_words_the_grammar_quotes()
         {
             Assert.Equal(
-                Checker.Keywords.Concat(DroppedWords).OrderBy(k => k, StringComparer.Ordinal),
-                Keywords.All.OrderBy(k => k, StringComparer.Ordinal));
+                Checker.Keywords.OrderBy(k => k, StringComparer.Ordinal),
+                RulesGrammar.Keywords.OrderBy(k => k, StringComparer.Ordinal));
         }
 
         /// <summary>The compiler's lexer reads exactly the punctuation the grammar quotes.</summary>
@@ -86,7 +86,7 @@ namespace Rules.Compiler.Tests
         {
             Assert.Equal(
                 Checker.Punctuation.OrderBy(p => p, StringComparer.Ordinal),
-                Keywords.Punctuation.OrderBy(p => p, StringComparer.Ordinal));
+                RulesGrammar.Punctuation.OrderBy(p => p, StringComparer.Ordinal));
         }
 
         /// <summary>The "line:column:" a checker error starts with.</summary>

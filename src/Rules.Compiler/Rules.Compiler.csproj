@@ -15,11 +15,25 @@
     <LangVersion>preview</LangVersion>
     <!-- RULES diagnostics are reported by the generator, not an analyzer; no release tracking. -->
     <NoWarn>$(NoWarn);RS2008</NoWarn>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Rules.Compiler.Tests" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Generates RulesGrammar, the parser for grammar/rules.ebnf, at build time only. -->
+    <ProjectReference Include="../Rules.ParserGenerator/Rules.ParserGenerator.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all" />
+    <AdditionalFiles Include="../../grammar/rules.ebnf" Link="Language/rules.ebnf" />
   </ItemGroup>
 
 </Project>

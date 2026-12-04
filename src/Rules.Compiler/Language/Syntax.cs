@@ -29,7 +29,7 @@ namespace Rules.Compiler.Language
 
     public sealed record QualifiedNameSyntax(ImmutableArray<Token> Parts, TextSpan Span)
     {
-        public override string ToString() => string.Join(".", Parts.Select(p => p.Value));
+        public override string ToString() => string.Join(".", Parts.Select(p => p.Text));
     }
 
     public sealed record UsingSyntax(Token? Alias, QualifiedNameSyntax Name, TextSpan Span);
@@ -321,7 +321,7 @@ namespace Rules.Compiler.Language
     /// <summary>Exactly one of Name and Wildcard (`*` or `**`) is set.</summary>
     public sealed record PatternPartSyntax(NamePartSyntax? Name, Token? Wildcard, TextSpan Span)
     {
-        public override string ToString() => Wildcard?.Value ?? Name!.ToString();
+        public override string ToString() => Wildcard?.Text ?? Name!.ToString();
     }
 
     public sealed record TypeRefSyntax(ImmutableArray<NamePartSyntax> Parts, TextSpan Span)
@@ -338,8 +338,8 @@ namespace Rules.Compiler.Language
         TextSpan Span)
     {
         public override string ToString() =>
-            OpenArity > 0 ? $"{Name.Value}<{new string(',', OpenArity - 1)}>"
-            : Arguments.Length > 0 ? $"{Name.Value}<{string.Join(", ", Arguments)}>"
-            : Name.Value;
+            OpenArity > 0 ? $"{Name.Text}<{new string(',', OpenArity - 1)}>"
+            : Arguments.Length > 0 ? $"{Name.Text}<{string.Join(", ", Arguments)}>"
+            : Name.Text;
     }
 }

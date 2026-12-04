@@ -7,11 +7,12 @@
  *   'x'            literal keyword or punctuation
  *   [abc] [^abc]   character class, negated character class
  * A comment that starts with a colon holds a label, a quoted string: what a
- * syntax error calls the production, at the start of its body, or the literal
- * or name right before the comment.
+ * syntax error calls the production, at the start of its body, or the literal,
+ * name or group right before the comment.
  *
- * The tests interpret this file and hold the compiler's parser to it: see
- * ParserConformanceTests and LookaheadTests in tests/Rules.Compiler.Tests.
+ * The compiler's parser is generated from this file at build time, by
+ * src/Rules.ParserGenerator. The tests also interpret it and hold the parser to
+ * it: see ParserConformanceTests and LookaheadTests in tests/Rules.Compiler.Tests.
  *
  * Layout: indentation is part of the grammar. The lexer turns line structure
  * into NEWLINE, INDENT and DEDENT tokens (see Layout, under Lexical grammar).
@@ -43,7 +44,8 @@
 /* File structure                                                      */
 /* ------------------------------------------------------------------ */
 
-File            ::= ( Header ( NEWLINE FileBody )? | FileBody )?
+File            ::= /*: "'namespace', 'using', 'rule', 'selector', 'prelude' or 'target'" */
+                    ( Header ( NEWLINE FileBody )? | FileBody )?
 
 FileBody        ::= Using ( NEWLINE Using )* ( NEWLINE Item )*
                   | Item ( NEWLINE Item )*
@@ -64,12 +66,13 @@ Using           ::= 'using' ( Identifier '=' )? QualifiedName
                     /* Namespace import or alias, resolved like a C# using directive;
                        see Names under Static semantics. */
 
-Item            ::= Selector
+Item            ::= /*: "'rule', 'selector', 'prelude' or 'target'" */
+                    Selector
                   | Prelude
                   | Target
                   | Rule
 
-Selector        ::= 'selector' Identifier ( Line SelectorBlock? | SelectorBlock )
+Selector        ::= 'selector' Identifier /*: "a selector name" */ ( Line SelectorBlock? | SelectorBlock ) /*: "a condition" */
                     /* Named condition. Order-independent; cycles are an error.
                          selector Handler
                              implements MediatR.IRequestHandler<,>
@@ -83,7 +86,7 @@ Selector        ::= 'selector' Identifier ( Line SelectorBlock? | SelectorBlock 
 
 SelectorBlock   ::= INDENT SelectorItem ( NEWLINE SelectorItem )* DEDENT
 
-SelectorItem    ::= Line
+SelectorItem    ::= /*: "a condition" */ Line
                   | Example
 
 Prelude         ::= 'prelude' String? CodeBlock
@@ -109,15 +112,18 @@ Target          ::= 'target' String /*: "a target framework" */
 /* Rules                                                               */
 /* ------------------------------------------------------------------ */
 
-Rule            ::= 'rule' RuleId String /*: "a rule title" */
-                    INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT
-                    /* String is the rule title (DiagnosticDescriptor.Title).
+Rule            ::= 'rule' Identifier /*: "a rule ID" */ String /*: "a rule title" */
+                    INDENT /*: "the rule's settings and effect, indented on the lines below" */
+                    ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT
+                    /* Identifier is the rule ID, of the form [A-Z] [A-Z0-9]* [0-9];
+                       SyntaxBuilder checks it, so a malformed ID gets its own message.
+                       String is the rule title (DiagnosticDescriptor.Title).
                        A rule has one RuleBody, or two or more RuleCases; never both. */
 
 RuleBody        ::= Effect ( NEWLINE Example )* ( NEWLINE Fix )*
                     /* Exactly one Effect; zero or more Fixes. */
 
-RuleCase        ::= 'case' INDENT ( 'message' String NEWLINE )? RuleBody DEDENT
+RuleCase        ::= 'case' INDENT /*: "the case's effect, indented on the lines below" */ ( 'message' String NEWLINE )? RuleBody DEDENT
                     /* Several checks sharing one diagnostic ID. A case's `message`
                        replaces the rule's; no other setting is allowed in a case.
                        A case's fixes and examples belong to that case alone. */
@@ -175,11 +181,11 @@ OrExpr          ::= Term ( 'or' Term )*
 
 Term            ::= Factor+                  /* juxtaposition = AND */
 
-Factor          ::= 'not' Factor
+Factor          ::= /*: "a condition" */ 'not' Factor
                   | Primary
 
-Locate          ::= 'in' Line                /* inside, or attached to, a matching declaration */
-                  | 'to' Line                /* `restrict` only: where the occurrence is allowed */
+Locate          ::= 'in' OrExpr Locate?      /* inside, or attached to, a matching declaration */
+                  | 'to' OrExpr Locate?      /* `restrict` only: where the occurrence is allowed */
 
 
 /* ------------------------------------------------------------------ */
@@ -205,28 +211,30 @@ Fix             ::= 'fix' String /*: "a fix title" */ FixBody?
                        Other effects have no derived fix and need a FixAction.
                        See the notes under Fixes for how each one writes code. */
 
-FixBody         ::= INDENT FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )* DEDENT
-                  | INDENT FixExample ( NEWLINE FixExample )* DEDENT
+FixBody         ::= INDENT ( FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )*
+                           | FixExample ( NEWLINE FixExample )* ) DEDENT
                     /* Actions apply in order and produce one code action. The
                        examples after them show what the fix writes. */
 
-FixAction       ::= /* One verb each: add, remove, substitute, plus todo and custom. */
+FixAction       ::= /*: "a fix action ('add', 'remove', 'substitute', 'todo' or 'custom')" */
+                    /* One verb each: add, remove, substitute, plus todo and custom. */
                     'add' 'attribute' Template FixTarget?
                   | 'remove' 'attribute' TypeRef FixTarget?
                   | 'add' Modifier FixTarget?
+                  | 'remove' 'statement'     /* the statement containing the reference */
                   | 'remove' Modifier FixTarget?
                   | 'substitute' Template    /* the flagged reference, with the template; or
                                                 the flagged declaration's name: a rename */
-                  | 'remove' 'statement'     /* the statement containing the reference */
-                  | 'todo' String FixTarget? /* TODO comment above the target; see $todo */
-                  | 'custom' Identifier
+                  | 'todo' String /*: "a note" */ FixTarget?
+                                             /* TODO comment above the target; see $todo */
+                  | 'custom' Identifier /*: "a method name" */
 
-FixTarget       ::= 'on' ( 'symbol' | 'site' | 'site' 'type' )
+FixTarget       ::= 'on' ( 'symbol' | 'site' | 'site' 'type' ) /*: "'symbol', 'site' or 'site type'" */
                     /* Default: `site` for references, `symbol` otherwise. `site` is
                        the member containing the reference; `site type` is the type
                        containing it. */
 
-Template        ::= String
+Template        ::= /*: "a string or code block template" */ String
                   | CodeBlock
                     /* C# with placeholders in braces, as in messages, titles and
                        file globs:
@@ -249,7 +257,7 @@ Template        ::= String
 /* Conditions                                                          */
 /* ------------------------------------------------------------------ */
 
-Primary         ::= '(' Line ')'
+Primary         ::= /*: "a condition" */ '(' Line ')'
                   | Identifier               /* a Selector, or a C# type keyword; see
                                                 Static semantics */
                   | Pattern                  /* a dotted name, maybe with wildcards */
@@ -291,12 +299,16 @@ Primary         ::= '(' Line ')'
                   | 'modifier' Modifier      /* the keyword, as written in the
                                                 declaration */
                   | NameTest                 /* the declaration's name; see Names */
-                  | 'file' String            /* glob over the name of a document that
+                  | 'file' String /*: "a file name glob" */
+                                             /* glob over the name of a document that
                                                 declares the symbol; {name}: the
                                                 symbol's simple name */
-                  | 'either' Block           /* at least one line holds */
-                  | 'neither' Block          /* no line holds */
-                  | 'custom' Identifier      /* escape hatch, see Static semantics */
+                  | 'either' Block           /*: "the conditions of 'either', one per line, indented on the lines below" */
+                                             /* at least one line holds */
+                  | 'neither' Block          /*: "the conditions of 'neither', one per line, indented on the lines below" */
+                                             /* no line holds */
+                  | 'custom' Identifier /*: "a method name" */
+                                             /* escape hatch, see Static semantics */
                   | 'any'
 
 SymbolKind      ::= 'namespace'
@@ -325,7 +337,7 @@ SymbolKind      ::= 'namespace'
                          member    a method, constructor, property, field or event
                        `nested` is a type declared inside another type. */
 
-Modifier        ::= Accessibility
+Modifier        ::= /*: "a modifier" */ Accessibility
                   | 'static' | 'abstract' | 'sealed' | 'virtual' | 'override'
                   | 'async' | 'readonly' | 'partial' | 'const'
                     /* A bare modifier tests what the symbol is, not which keywords
@@ -378,7 +390,7 @@ NameTest        ::= 'prefix' StringSet
 StringSet       ::= String
                   | '(' String ( 'or' String )* ')'
 
-Case            ::= 'pascal' | 'camel' | 'upper_snake' | 'lower_snake'
+Case            ::= /*: "pascal, camel, upper_snake or lower_snake" */ 'pascal' | 'camel' | 'upper_snake' | 'lower_snake'
 
 
 /* ------------------------------------------------------------------ */
@@ -395,7 +407,7 @@ Pattern         ::= PatternPart ( '.' PatternPart )+
                        A single identifier is always a Selector or a C# type keyword,
                        so a type imported with `using` needs `is`: `is DbContext`. */
 
-PatternPart     ::= NamePart
+PatternPart     ::= /*: "a name" */ NamePart
                   | '*'                      /* exactly one segment */
                   | '**'                     /* zero or more segments */
 
@@ -440,8 +452,9 @@ Example         ::= 'example' String? FileName? CodeBlock
                        An `example` without markup expects at least one diagnostic of
                        this rule anywhere. A `nonexample` expects none. */
 
-FixExample      ::= 'example' ( String? FileName? CodeBlock | Integer )
-                    NEWLINE 'becomes' FileName? CodeBlock
+FixExample      ::= 'example' ( String? FileName? CodeBlock | Integer ) /*: "a code block, or the number of one of the rule's examples, as in 'example 1'" */
+                    NEWLINE /*: "'becomes' on the next line, at the same indentation as 'example', with the code once the fix has run" */
+                    'becomes' /*: "'becomes' on the next line, at the same indentation as 'example', with the code once the fix has run" */ FileName? CodeBlock
                     /* An example inside a fix. Its first block is checked as an
                        `example` is. `example N` takes as its first block, with its
                        file name, the Nth `example` of the rule (in a case, of the
@@ -455,7 +468,7 @@ FixExample      ::= 'example' ( String? FileName? CodeBlock | Integer )
                        first. Only a FixExample has a `becomes` block, and a fix has
                        no nonexamples. */
 
-FileName        ::= 'in' String
+FileName        ::= 'in' String /*: "a file path" */
                     /* Path of the example's document, relative to the project.
                        Defaults to "Example.cs". After `becomes`, the document's
                        path once the fix has run; it defaults to the first path.
@@ -471,8 +484,6 @@ Identifier      ::= /*: "a name" */ '@'? IdentStart IdentPart*
 IdentStart      ::= [A-Za-z_] | UnicodeLetter
 IdentPart       ::= IdentStart | [0-9]
 
-RuleId          ::= /*: "a rule ID" */ [A-Z] [A-Z0-9]* [0-9]
-                    /* Lexed as an Identifier; validated in the Rule position. */
 
 String          ::= /*: "a string" */ '"' ( [^"\\#xA] | Escape )* '"'
 Escape          ::= '\\' ( '"' | '\\' | 'n' | 't' )

@@ -37,7 +37,7 @@ namespace Rules.Compiler.Tests.Grammar
     {
         /// <summary>Productions implemented by the hand-written lexer, not interpreted.</summary>
         private static readonly ImmutableHashSet<string> Lexical = ImmutableHashSet.Create(
-            "Identifier", "IdentStart", "IdentPart", "RuleId", "String", "Escape",
+            "Identifier", "IdentStart", "IdentPart", "String", "Escape",
             "Integer", "CodeBlock", "Comment", "TemplateText", "TemplateChar", "Placeholder",
             "Todo", "NEWLINE", "INDENT", "DEDENT");
 
@@ -45,7 +45,6 @@ namespace Rules.Compiler.Tests.Grammar
         private static readonly ImmutableDictionary<string, string> Terminals = new Dictionary<string, string>
         {
             ["Identifier"] = "ident",
-            ["RuleId"] = "ident",
             ["String"] = "string",
             ["Integer"] = "int",
             ["CodeBlock"] = "code",
@@ -54,7 +53,6 @@ namespace Rules.Compiler.Tests.Grammar
             ["DEDENT"] = "dedent",
         }.ToImmutableDictionary();
 
-        private static readonly Regex RuleId = new Regex("^[A-Z][A-Z0-9]*[0-9]$");
         private static readonly Regex Word = new Regex("^[A-Za-z_][A-Za-z0-9_]*$");
 
         /// <summary>Derivation counts stop here; any count above one is an ambiguity.</summary>
@@ -93,14 +91,14 @@ namespace Rules.Compiler.Tests.Grammar
 
         /// <summary>
         /// The choices in the syntactic productions whose options the next <paramref name="k"/>
-        /// tokens can't tell apart. RuleId counts as an Identifier, since one is lexed as the other.
+        /// tokens can't tell apart.
         /// </summary>
         public ImmutableArray<LookaheadConflict> LookaheadConflicts(int k) =>
             GrammarAnalysis.Analyze(
                 _productions,
                 Start,
                 _syntactic,
-                Terminals.ToDictionary(t => t.Key, t => t.Key == "RuleId" ? "Identifier" : t.Key),
+                Terminals.ToDictionary(t => t.Key, t => t.Key),
                 k).Conflicts();
 
         /// <summary>Productions neither reachable from File nor implemented by the lexer.</summary>
@@ -470,7 +468,7 @@ namespace Rules.Compiler.Tests.Grammar
                         return new Dictionary<int, int>();
 
                     case Reference { Name: var name } when Terminals.TryGetValue(name, out var kind):
-                        if (token != null && token.Kind == kind && (name != "RuleId" || RuleId.IsMatch(token.Value)))
+                        if (token != null && token.Kind == kind)
                         {
                             return new Dictionary<int, int> { [pos + 1] = 1 };
                         }
