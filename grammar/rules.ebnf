@@ -7,6 +7,9 @@
  *   'x'            literal keyword or punctuation
  *   [abc] [^abc]   character class, negated character class
  *
+ * The tests interpret this file and hold the compiler's parser to it: see
+ * ParserConformanceTests and LookaheadTests in tests/Rules.Compiler.Tests.
+ *
  * Layout: indentation is part of the grammar. The lexer turns line structure
  * into NEWLINE, INDENT and DEDENT tokens (see Layout, under Lexical grammar).
  * Elsewhere, whitespace and comments may appear between any two tokens.

@@ -62,6 +62,7 @@ namespace Rules.Compiler.Tests.Grammar
         private const string Start = "File";
 
         private readonly ImmutableDictionary<string, GrammarNode> _productions;
+        private readonly ImmutableHashSet<string> _syntactic;
         private readonly ImmutableHashSet<string> _keywords;
 
         /// <summary>Longest first, so `**` lexes as one token.</summary>
@@ -70,6 +71,7 @@ namespace Rules.Compiler.Tests.Grammar
         private GrammarChecker(ImmutableDictionary<string, GrammarNode> productions, ImmutableHashSet<string> syntactic)
         {
             _productions = productions;
+            _syntactic = syntactic;
             var literals = Ebnf.Literals(productions, syntactic);
             _keywords = literals.Where(l => Word.IsMatch(l)).ToImmutableHashSet();
             _punctuation = literals.Where(l => !Word.IsMatch(l))
@@ -81,6 +83,24 @@ namespace Rules.Compiler.Tests.Grammar
                 .OrderBy(n => n, StringComparer.Ordinal)
                 .ToImmutableArray();
         }
+
+        /// <summary>The words the syntactic productions quote: the reserved keywords.</summary>
+        public ImmutableHashSet<string> Keywords => _keywords;
+
+        /// <summary>Everything else the syntactic productions quote, longest first.</summary>
+        public ImmutableArray<string> Punctuation => _punctuation;
+
+        /// <summary>
+        /// The choices in the syntactic productions whose options the next <paramref name="k"/>
+        /// tokens can't tell apart. RuleId counts as an Identifier, since one is lexed as the other.
+        /// </summary>
+        public ImmutableArray<LookaheadConflict> LookaheadConflicts(int k) =>
+            Lookahead.Conflicts(
+                _productions,
+                Start,
+                _syntactic,
+                Terminals.ToDictionary(t => t.Key, t => t.Key == "RuleId" ? "Identifier" : t.Key),
+                k);
 
         /// <summary>Productions neither reachable from File nor implemented by the lexer.</summary>
         public ImmutableArray<string> UnreachableProductions { get; }
@@ -118,7 +138,7 @@ namespace Rules.Compiler.Tests.Grammar
                 var far = Math.Max(parser.Farthest, 0);
                 var (got, line, column) = far < tokens.Count
                     ? (tokens[far].Kind == "code" ? "code block" : $"{tokens[far].Kind} '{tokens[far].Value}'", tokens[far].Line, tokens[far].Column)
-                    : ("end of file", text.Count(c => c == '\n') + 1, 1);
+                    : tokens.Count > 0 ? ("end of file", tokens[^1].EndLine, tokens[^1].EndColumn) : ("end of file", 1, 1);
                 var expected = string.Join(", ", parser.Expected.OrderBy(e => e, StringComparer.Ordinal));
                 return new CheckResult(CheckOutcome.SyntaxError, $"{line}:{column}: syntax error: got {got}; expected one of: {expected}", ImmutableArray<string>.Empty);
             }
@@ -142,7 +162,11 @@ namespace Rules.Compiler.Tests.Grammar
 
         // ------------------------------------------------------------ lexer
 
-        private sealed record Token(string Kind, string Value, int Line, int Column, int EndLine);
+        /// <summary>A token. A layout token sits where the token before it ends, as the compiler reports it.</summary>
+        private sealed record Token(string Kind, string Value, int Line, int Column, int EndLine, int EndColumn)
+        {
+            public Token Layout(string kind, string value) => new Token(kind, value, EndLine, EndColumn, EndLine, EndColumn);
+        }
 
         private sealed class LexError : Exception
         {
@@ -176,10 +200,11 @@ namespace Rules.Compiler.Tests.Grammar
                 return (line + 1, offset - lineStarts[line] + 1);
             }
 
-            Token Make(string kind, string value, int start, int? end = null)
+            Token Make(string kind, string value, int start, int end)
             {
                 var (line, column) = Where(start);
-                return new Token(kind, value, line, column, end is { } e ? Where(e).Line : line);
+                var (endLine, endColumn) = Where(end);
+                return new Token(kind, value, line, column, endLine, endColumn);
             }
 
             bool At(int offset, string s) => string.CompareOrdinal(text, offset, s, 0, s.Length) == 0;
@@ -274,7 +299,7 @@ namespace Rules.Compiler.Tests.Grammar
                         j++;
                     }
 
-                    tokens.Add(Make("string", text.Substring(i + 1, j - i - 1), i));
+                    tokens.Add(Make("string", text.Substring(i + 1, j - i - 1), i, j + 1));
                     i = j + 1;
                 }
                 else if (char.IsAsciiDigit(c))
@@ -285,7 +310,7 @@ namespace Rules.Compiler.Tests.Grammar
                         j++;
                     }
 
-                    tokens.Add(Make("int", text.Substring(i, j - i), i));
+                    tokens.Add(Make("int", text.Substring(i, j - i), i, j));
                     i = j;
                 }
                 else if (c == '@' || c == '_' || char.IsLetter(c))
@@ -302,16 +327,16 @@ namespace Rules.Compiler.Tests.Grammar
                     }
 
                     var word = text.Substring(i, j - i);
-                    tokens.Add(c == '@' ? Make("ident", word.Substring(1), i)
-                        : _keywords.Contains(word) ? Make("kw", word, i)
-                        : Make("ident", word, i));
+                    tokens.Add(c == '@' ? Make("ident", word.Substring(1), i, j)
+                        : _keywords.Contains(word) ? Make("kw", word, i, j)
+                        : Make("ident", word, i, j));
                     i = j;
                 }
                 else
                 {
                     var punctuation = _punctuation.FirstOrDefault(p => At(i, p))
                         ?? throw new LexError($"unexpected character '{c}'", Where(i));
-                    tokens.Add(Make("punct", punctuation, i));
+                    tokens.Add(Make("punct", punctuation, i, i + punctuation.Length));
                     i += punctuation.Length;
                 }
             }
@@ -340,14 +365,14 @@ namespace Rules.Compiler.Tests.Grammar
                     if (indent > indents.Peek())
                     {
                         indents.Push(indent);
-                        result.Add(token with { Kind = "indent", Value = "INDENT" });
+                        result.Add(previous.Layout("indent", "INDENT"));
                     }
                     else
                     {
                         while (indent < indents.Peek())
                         {
                             indents.Pop();
-                            result.Add(token with { Kind = "dedent", Value = "DEDENT" });
+                            result.Add(previous.Layout("dedent", "DEDENT"));
                         }
 
                         if (indent != indents.Peek())
@@ -355,7 +380,7 @@ namespace Rules.Compiler.Tests.Grammar
                             throw new LexError("indentation matches no enclosing line", (token.Line, token.Column));
                         }
 
-                        result.Add(token with { Kind = "newline", Value = "NEWLINE" });
+                        result.Add(previous.Layout("newline", "NEWLINE"));
                     }
                 }
                 else if (previous == null && token.Column != 1)
@@ -376,11 +401,10 @@ namespace Rules.Compiler.Tests.Grammar
                 previous = token;
             }
 
-            var endLine = text.Count(c => c == '\n') + 1;
             while (indents.Count > 1)
             {
                 indents.Pop();
-                result.Add(new Token("dedent", "DEDENT", endLine, 1, endLine));
+                result.Add(previous!.Layout("dedent", "DEDENT"));
             }
 
             return result;

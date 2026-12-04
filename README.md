@@ -33,7 +33,7 @@ rule MIN002 "Write output through a logger"
 | [src/Rules.Engine](src/Rules.Engine) | Runtime base class and symbol matching, compiled into each rule set |
 | [src/Rules.ExampleRunner](src/Rules.ExampleRunner) | Runs a rules file's examples against the built analyzer |
 | [build/Rules.targets](build/Rules.targets) | MSBuild import that turns a class library into a rule set |
-| [tests/Rules.Compiler.Tests](tests/Rules.Compiler.Tests) | Parser, generator, error and robustness tests, plus a checker that keeps the samples in line with the EBNF |
+| [tests/Rules.Compiler.Tests](tests/Rules.Compiler.Tests) | Parser, generator, error and robustness tests, plus a grammar checker that keeps the parser and every `.rules` file in line with the EBNF |
 | [tests/Rules.Compiler.Tests/Features](tests/Rules.Compiler.Tests/Features) | End-to-end snapshot cases, one folder per DSL feature; a case's `.cs` file is its rules project's code |
 | [benchmarks/Rules.Benchmarks](benchmarks/Rules.Benchmarks) | BenchmarkDotNet benchmarks: the compiler's stages, the incremental generator, and the generated analyzers over C# corpora |
 
@@ -231,6 +231,16 @@ to accept it. To accept every change at once:
 ```bash
 UPDATE_SNAPSHOTS=1 dotnet test
 ```
+
+The tests also hold the parser to the grammar. `GrammarChecker` interprets the
+syntactic productions of [grammar/rules.ebnf](grammar/rules.ebnf) directly.
+`ParserConformanceTests` runs it and `Parser` over every `.rules` file in the
+repository. Both must accept the same files, and reject each invalid file on
+the same line. The lexer's keywords and punctuation must be exactly the words
+and symbols the grammar quotes. `LookaheadTests` checks that the next two
+tokens decide every choice in the grammar. A snapshot lists the choices that
+need the second token. A change to the grammar that fails these tests needs a
+matching change to the parser, and the reverse.
 
 ```bash
 dotnet build samples/Minimal/Consumer
