@@ -43,7 +43,7 @@ selector Controller
         public class OrdersController : Microsoft.AspNetCore.Mvc.ControllerBase { }
         ```
 
-    counterexample "the name alone doesn't make a controller" ```
+    nonexample "the name alone doesn't make a controller" ```
         public class OrdersController { }
         ```
 
@@ -86,7 +86,7 @@ rule FLT001 "Controllers must not use data access directly"
         }
         ```
 
-    counterexample "data access outside of a controller" ```
+    nonexample "data access outside of a controller" ```
         using Microsoft.EntityFrameworkCore;
 
         public class AppDbContext : DbContext { }

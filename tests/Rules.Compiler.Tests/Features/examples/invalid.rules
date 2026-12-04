@@ -9,4 +9,4 @@ rule EXM001 "Code block syntax"
 
     example "no code block"
 
-    counterexample ``` class C { } ```
+    nonexample ``` class C { } ```

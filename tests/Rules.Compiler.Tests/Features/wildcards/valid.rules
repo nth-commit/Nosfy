@@ -188,7 +188,7 @@ rule WLD001 "Types directly in System.IO"
         }
         ```
 
-    counterexample "members, and types in namespaces below, have more segments" ```
+    nonexample "members, and types in namespaces below, have more segments" ```
         public class Archiver
         {
             public System.IO.Compression.CompressionLevel Level = System.IO.Compression.CompressionLevel.Fastest;

@@ -6,13 +6,13 @@ error RULES010 (13,5): EXM001 example "nothing reported": expected EXM001, but i
   13 |     example "nothing reported" ```
      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error RULES010 (20,5): EXM001 counterexample "reported in a counterexample": expected no EXM001, but it was reported: (3,35) EXM001 No Console
-  20 |     counterexample "reported in a counterexample" ```
-     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+error RULES010 (20,5): EXM001 nonexample "reported in a nonexample": expected no EXM001, but it was reported: (3,35) EXM001 No Console
+  20 |     nonexample "reported in a nonexample" ```
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error RULES010 (27,5): EXM001 counterexample "marks in a counterexample": a counterexample can't mark spans with [| |]
-  27 |     counterexample "marks in a counterexample" ```
-     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+error RULES010 (27,5): EXM001 nonexample "marks in a nonexample": a nonexample can't mark spans with [| |]
+  27 |     nonexample "marks in a nonexample" ```
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 reported EXM001 (warning) (9,47): No Console
    9 |             public void Greet() => [|System|].Console.WriteLine();

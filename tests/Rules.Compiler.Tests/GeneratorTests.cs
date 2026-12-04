@@ -67,7 +67,7 @@ namespace Rules.Compiler.Tests
         }
 
         [Fact]
-        public async Task A_counterexample_that_violates_the_rule_fails()
+        public async Task A_nonexample_that_violates_the_rule_fails()
         {
             var analyzer = BuildAnalyzer("samples/Minimal/Rules/minimal.rules");
             var runner = new ExampleRunner.ExampleRunner(ImmutableArray.Create(analyzer));
@@ -77,7 +77,7 @@ namespace Rules.Compiler.Tests
             var result = await runner.RunFileAsync("minimal.rules", text);
 
             var failure = Assert.Single(result.Failures).ToString();
-            Assert.Contains("error RULES010: MIN001 counterexample \"TimeProvider is the replacement\": expected no MIN001", failure);
+            Assert.Contains("error RULES010: MIN001 nonexample \"TimeProvider is the replacement\": expected no MIN001", failure);
         }
 
         [Fact]

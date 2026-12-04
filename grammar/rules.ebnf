@@ -394,12 +394,12 @@ Example         ::= ExampleCase
                   | 'example' 'fix' Identifier? String? FileName? CodeBlock
                     NEWLINE 'becomes' FileName? CodeBlock
                     /* `example`: code that violates the rule.
-                       `counterexample`: code that looks similar but complies.
+                       `nonexample`: code that looks similar but complies.
                        String is an optional label shown when the check fails.
                        Markup inside an `example` block or a fix's first block:
                          [| ... |]   span where a diagnostic of this rule is expected.
                        An `example` without markup expects at least one diagnostic of
-                       this rule anywhere. A `counterexample` expects none.
+                       this rule anywhere. A `nonexample` expects none.
 
                        `example fix` applies the named fix (or the rule's or case's only fix) to
                        every diagnostic of this rule in the first block. The first block
@@ -409,7 +409,7 @@ Example         ::= ExampleCase
                        alternative, the example applies the first. */
 
 ExampleCase     ::= 'example' String? FileName? CodeBlock
-                  | 'counterexample' String? FileName? CodeBlock
+                  | 'nonexample' String? FileName? CodeBlock
 
 FileName        ::= 'in' String
                     /* Path of the example's document, relative to the project.
@@ -636,7 +636,7 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *     reference checks that one reference; unmarked references are not
  *     checked.
  *   - `example` without spans: the selector matches at least one declared symbol.
- *   - `counterexample`: the selector matches no declared symbol.
+ *   - `nonexample`: the selector matches no declared symbol.
  *   - Selector examples come after the selector's conditions.
  * - Diagnostic location:
  *     reference          the name syntax that references the symbol; for a call,
@@ -748,7 +748,7 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *   included), RULES002 feature not supported yet, RULES003 invalid rule
  *   definition, RULES004 compiler failure (a bug in the compiler).
  * - After a rule set builds, the example runner reports, at their place in
- *   the rules file: RULES010 an example or counterexample that fails its
+ *   the rules file: RULES010 an example or nonexample that fails its
  *   check, RULES011 a `using` or name that doesn't resolve in the examples'
  *   compilation, and C# compiler errors (CS....) in preludes and examples
  *   under their own IDs.

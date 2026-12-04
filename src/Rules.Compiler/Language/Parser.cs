@@ -696,7 +696,7 @@ namespace Rules.Compiler.Language
                 return true;
             }
 
-            if (AtKeyword("example") || AtKeyword("counterexample"))
+            if (AtKeyword("example") || AtKeyword("nonexample"))
             {
                 body.Start = body.Started ? body.Start : lineStart;
                 var keyword = Current.Span;
@@ -844,7 +844,7 @@ namespace Rules.Compiler.Language
                     {
                         mark = segments.Count;
                         conditionLine = false;
-                        if (examples != null && (AtKeyword("example") || AtKeyword("counterexample")))
+                        if (examples != null && (AtKeyword("example") || AtKeyword("nonexample")))
                         {
                             examples.Add(ParseExampleCase());
                             return;
@@ -1335,13 +1335,13 @@ namespace Rules.Compiler.Language
             return new FixExampleSyntax(fixName, label, path, before, afterPath, after, SpanFrom(start));
         }
 
-        // ExampleCase ::= 'example' String? FileName? CodeBlock | 'counterexample' String? FileName? CodeBlock
+        // ExampleCase ::= 'example' String? FileName? CodeBlock | 'nonexample' String? FileName? CodeBlock
         private ExampleSyntax ParseExampleCase()
         {
             var start = StartOf;
-            var counter = AtKeyword("counterexample");
+            var nonexample = AtKeyword("nonexample");
             Advance();
-            if (!counter && AtKeyword("fix"))
+            if (!nonexample && AtKeyword("fix"))
             {
                 throw Error(Current.Span, "'example fix' belongs to a rule; a selector has no fixes");
             }
@@ -1349,8 +1349,8 @@ namespace Rules.Compiler.Language
             var label = Optional(TokenKind.String);
             var path = ParseFileName();
             var code = Expect(TokenKind.CodeBlock, "a code block");
-            return counter
-                ? new CounterexampleSyntax(label, path, code, SpanFrom(start))
+            return nonexample
+                ? new NonexampleSyntax(label, path, code, SpanFrom(start))
                 : new ViolationExampleSyntax(label, path, code, SpanFrom(start));
         }
 

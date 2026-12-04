@@ -14,13 +14,13 @@ error RULES010 (23,5): Classes example "without spans, nothing matches": expecte
   23 |     example "without spans, nothing matches" ```
      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error RULES010 (27,5): Classes counterexample "something matches": expected Classes to match no declaration, but it matches class Order at 'Order' (1,14)
-  27 |     counterexample "something matches" ```
-     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+error RULES010 (27,5): Classes nonexample "something matches": expected Classes to match no declaration, but it matches class Order at 'Order' (1,14)
+  27 |     nonexample "something matches" ```
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error RULES010 (32,5): Classes counterexample "spans": a counterexample can't mark spans with [| |]
-  32 |     counterexample "spans" ```
-     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+error RULES010 (32,5): Classes nonexample "spans": a nonexample can't mark spans with [| |]
+  32 |     nonexample "spans" ```
+     |     ^^^^^^^^^^^^^^^^^^^^^^
 
 error CS0246 (37,34): Classes example "a compile error": The type or namespace name 'Missing' could not be found (are you missing a using directive or an assembly reference?)
   37 |         public class [|Order|] : Missing { }

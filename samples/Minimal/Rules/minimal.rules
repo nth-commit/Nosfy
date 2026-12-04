@@ -8,7 +8,7 @@
 //   - `forbid` with symbol references, joined by `or`
 //   - a selector, with symbol kinds and modifiers, used after `in`
 //   - indentation for rule bodies
-//   - example and counterexample, checked when this project builds, for
+//   - example and nonexample, checked when this project builds, for
 //     rules and for selectors
 
 ruleset Contoso.Minimal
@@ -28,7 +28,7 @@ rule MIN001 "Read the time through TimeProvider"
         }
         ```
 
-    counterexample "TimeProvider is the replacement" ```
+    nonexample "TimeProvider is the replacement" ```
         public class Clock
         {
             public System.DateTimeOffset Read(System.TimeProvider time) => time.GetUtcNow();
@@ -50,7 +50,7 @@ rule MIN002 "Write output through a logger"
         }
         ```
 
-    counterexample "other System types are fine" ```
+    nonexample "other System types are fine" ```
         using System;
 
         public class Greeter
@@ -82,7 +82,7 @@ rule MIN003 "Read environment variables at startup"
         }
         ```
 
-    counterexample "the entry point reads them" ```
+    nonexample "the entry point reads them" ```
         public static class Program
         {
             public static void Main() => System.Environment.GetEnvironmentVariable("NAME");

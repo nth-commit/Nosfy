@@ -47,7 +47,7 @@ rule PRE001 "Inject IClock instead of creating a SystemClock"
         }
         ```
 
-    counterexample "test doubles are fine" ```
+    nonexample "test doubles are fine" ```
         public class OrdersTests
         {
             private readonly Contoso.Abstractions.IClock _clock = new Contoso.Testing.FixedClock();

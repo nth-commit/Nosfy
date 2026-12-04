@@ -23,11 +23,11 @@ namespace Rules.Compiler.Tests
         [InlineData(
             "public System.DateTimeOffset Read(System.TimeProvider time) => time.GetUtcNow();",
             "public System.DateTimeOffset Read(System.TimeProvider time) => [|time|].GetUtcNow();",
-            "minimal.rules(31,5): error RULES010: MIN001 counterexample \"TimeProvider is the replacement\": a counterexample can't mark spans with [| |]")]
+            "minimal.rules(31,5): error RULES010: MIN001 nonexample \"TimeProvider is the replacement\": a nonexample can't mark spans with [| |]")]
         [InlineData(
             "public System.DateTimeOffset Read(System.TimeProvider time) => time.GetUtcNow();",
             "public System.DateTimeOffset Read(System.TimeProvider time) => tme.GetUtcNow();",
-            "minimal.rules(34,76): error CS0103: MIN001 counterexample \"TimeProvider is the replacement\": The name 'tme' does not exist in the current context")]
+            "minimal.rules(34,76): error CS0103: MIN001 nonexample \"TimeProvider is the replacement\": The name 'tme' does not exist in the current context")]
         public async Task A_failing_example_names_the_rule_the_example_and_the_reason(string original, string replacement, string expected)
         {
             var text = Minimal.Replace(original, replacement);

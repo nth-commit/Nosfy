@@ -97,7 +97,7 @@ stages, and each stage runs only when the one before it passed:
    compilation (RULES011). The runner resolves names with the engine's own
    `SymbolResolver`, so it matches what the analyzer will do.
 3. Each `example` raises its rule at exactly the `[| |]` spans. Each
-   `counterexample` doesn't raise it at all (RULES010). A selector's examples
+   `nonexample` doesn't raise it at all (RULES010). A selector's examples
    check which declarations it matches: exactly the marked ones. The runner
    gets the selector from the built analyzer, so it tests the generated code.
 
@@ -237,7 +237,7 @@ uses:
 - references without a name in source: `var`, constructors, operators,
   indexers, `foreach`, `await`, deconstruction, collection initializers and
   query clauses
-- `example` and `counterexample`
+- `example` and `nonexample`
 
 The goal is to compile [samples/architecture.rules](samples/architecture.rules)
 and [samples/style.rules](samples/style.rules) and pass all their examples.
@@ -308,7 +308,7 @@ lands a slice of the language and turns on rules in the samples.
      `example fix … becomes` block. The runner could also write a page per
      rule for `help` to link to.
    - Run `example fix … becomes` blocks in the runner. A manual fix can't be
-     applied, so its pair is checked as an example and a counterexample: the
+     applied, so its pair is checked as an example and a nonexample: the
      code before raises the rule at its spans, and the code after compiles
      and doesn't raise it.
 

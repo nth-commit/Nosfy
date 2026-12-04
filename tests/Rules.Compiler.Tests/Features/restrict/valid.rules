@@ -43,7 +43,7 @@ rule RST001 "Infrastructure is used by infrastructure and composition code"
         }
         ```
 
-    counterexample "the composition root wires infrastructure" ```
+    nonexample "the composition root wires infrastructure" ```
         namespace Contoso.Orders.Infrastructure
         {
             public class SqlOrderStore { }
@@ -58,7 +58,7 @@ rule RST001 "Infrastructure is used by infrastructure and composition code"
         }
         ```
 
-    counterexample "infrastructure uses other infrastructure" ```
+    nonexample "infrastructure uses other infrastructure" ```
         namespace Contoso.Orders.Infrastructure
         {
             public class SqlConnectionFactory { }
@@ -116,7 +116,7 @@ rule RST002 "Only the system clock reads the time"
         }
         ```
 
-    counterexample "inside the clock and its members" ```
+    nonexample "inside the clock and its members" ```
         using System;
 
         namespace Contoso.Time
@@ -148,7 +148,7 @@ rule RST003 "Console belongs to entry points and the CLI"
         }
         ```
 
-    counterexample ```
+    nonexample ```
         namespace Contoso
         {
             public static class Program
@@ -187,7 +187,7 @@ rule RST004 "Internal types stay with internal code and the composition root"
         }
         ```
 
-    counterexample "any internal type may use another, even in a different namespace" ```
+    nonexample "any internal type may use another, even in a different namespace" ```
         namespace Contoso.Orders.Internal
         {
             public class PriceRules { }
@@ -222,7 +222,7 @@ rule RST005 "Connections are used by repositories"
         }
         ```
 
-    counterexample "repositories, and connection types themselves" ```
+    nonexample "repositories, and connection types themselves" ```
         namespace Contoso.Orders.Repositories
         {
             public class OrderRepository

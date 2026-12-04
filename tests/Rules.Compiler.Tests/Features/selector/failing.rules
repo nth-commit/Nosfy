@@ -24,12 +24,12 @@ selector Classes
         public interface IOrder { }
         ```
 
-    counterexample "something matches" ```
+    nonexample "something matches" ```
         public class Order { }
         public struct Point { }
         ```
 
-    counterexample "spans" ```
+    nonexample "spans" ```
         public class [|Order|] { }
         ```
 

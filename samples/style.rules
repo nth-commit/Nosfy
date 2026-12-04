@@ -35,7 +35,7 @@ rule STYLE001 "Interfaces start with I"
 
     fix "Rename to {expected}"
 
-    counterexample ```
+    nonexample ```
         public interface IOrderRepository { }
         ```
 
@@ -55,7 +55,7 @@ rule STYLE002 "Type parameters start with T"
 
     fix "Rename to {expected}"
 
-    counterexample ```
+    nonexample ```
         public class Cache<T> { }
         public class Lookup<TKey, TValue> { }
         ```
@@ -79,7 +79,7 @@ rule STYLE003 "Awaitable methods end with Async"
 
     fix "Rename to {expected}"
 
-    counterexample "test methods are exempt" ```
+    nonexample "test methods are exempt" ```
         using System.Threading.Tasks;
 
         public class OrderTests
@@ -134,7 +134,7 @@ rule STYLE005 "Private instance fields are _camelCase"
 
     fix "Rename to {expected}"
 
-    counterexample "static and const fields are covered by other rules" ```
+    nonexample "static and const fields are covered by other rules" ```
         public class Counter
         {
             private static int Instances;
@@ -228,7 +228,7 @@ rule STYLE008 "Boolean properties read as questions"
     // Derived, with one code action per prefix: IsActive, HasActive, CanActive.
     fix "Rename to {expected}"
 
-    counterexample ```
+    nonexample ```
         public class Order
         {
             public bool IsPaid { get; set; }
@@ -264,7 +264,7 @@ rule STYLE009 "Type names avoid vague words"
         public static class [|StringUtils|] { }
         ```
 
-    counterexample "word matching ignores substrings" ```
+    nonexample "word matching ignores substrings" ```
         public class OrderScheduler { }
         public class Managerial { }
         ```
@@ -279,7 +279,7 @@ rule STYLE010 "Top-level types live in a file named after them"
 
     fix "Rename file to {expected}"
 
-    counterexample "nested types are exempt" in "Orders/OrderService.cs" ```
+    nonexample "nested types are exempt" in "Orders/OrderService.cs" ```
         namespace Contoso.Orders;
 
         public class OrderService
@@ -288,7 +288,7 @@ rule STYLE010 "Top-level types live in a file named after them"
         }
         ```
 
-    counterexample "generic arity is not part of the file name" in "Cache.cs" ```
+    nonexample "generic arity is not part of the file name" in "Cache.cs" ```
         public class Cache<T> { }
         ```
 

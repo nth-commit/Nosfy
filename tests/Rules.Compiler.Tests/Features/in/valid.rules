@@ -206,7 +206,7 @@ rule IN009 "In a selector, and in conditions"
         }
         ```
 
-    counterexample "the namespace alone isn't a class" ```
+    nonexample "the namespace alone isn't a class" ```
         namespace Contoso.Orders
         {
             public delegate void Handler(System.IO.TextWriter writer);

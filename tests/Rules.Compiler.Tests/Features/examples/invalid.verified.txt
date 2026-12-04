@@ -6,8 +6,8 @@ error RULES001 (10,28): Expected a code block, found the end of the line
   10 |     example "no code block"
      |                            ^
 
-error RULES001 (12,20): A code block's opening ``` ends its line; the code starts on the next line
-  12 |     counterexample ``` class C { } ```
-     |                    ^^^
+error RULES001 (12,16): A code block's opening ``` ends its line; the code starts on the next line
+  12 |     nonexample ``` class C { } ```
+     |                ^^^
 
 No analyzer generated.

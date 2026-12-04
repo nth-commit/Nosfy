@@ -135,7 +135,7 @@ rule REF001 "The app doesn't use infrastructure"
         }
         ```
 
-    counterexample "dynamic binds at run time, so no symbol is known" ```
+    nonexample "dynamic binds at run time, so no symbol is known" ```
         using Contoso.Composition;
 
         namespace Contoso.App
@@ -206,7 +206,7 @@ rule REF002 "The app doesn't use infrastructure types"
         }
         ```
 
-    counterexample "a member's use is not its type's use" ```
+    nonexample "a member's use is not its type's use" ```
         using Contoso.Composition;
 
         namespace Contoso.App
@@ -251,7 +251,7 @@ rule REF003 "The app doesn't construct stores"
         }
         ```
 
-    counterexample "a type name doesn't call a constructor" ```
+    nonexample "a type name doesn't call a constructor" ```
         using Contoso.Composition;
         using Contoso.Infra;
 
@@ -277,7 +277,7 @@ rule REF004 "Nothing calls int's members"
         }
         ```
 
-    counterexample "a built-in operator calls no method" ```
+    nonexample "a built-in operator calls no method" ```
         namespace Contoso.App
         {
             public class Totals

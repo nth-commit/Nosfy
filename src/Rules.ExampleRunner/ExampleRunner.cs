@@ -29,8 +29,8 @@ namespace Rules.ExampleRunner
     /// <param name="Symbol">The symbol's kind and name, e.g. "class Contoso.Orders.OrdersController".</param>
     public sealed record SelectorMatch(TextSpan Span, string Selector, string Symbol);
 
-    /// <param name="Passed">Examples and counterexamples that passed.</param>
-    /// <param name="Failed">Examples and counterexamples that ran and failed, by compile error or by the check.</param>
+    /// <param name="Passed">Examples and nonexamples that passed.</param>
+    /// <param name="Failed">Examples and nonexamples that ran and failed, by compile error or by the check.</param>
     /// <param name="Failures">Every problem found, in the examples or before them.</param>
     /// <param name="Reports">Everything the analyzers reported in rule examples, passing or not.</param>
     /// <param name="Matches">Everything the selectors matched in selector examples, passing or not.</param>
@@ -48,7 +48,7 @@ namespace Rules.ExampleRunner
     /// <item>The preludes compile against the examples target.</item>
     /// <item>Each `using` names a namespace (or, for an alias, a namespace or type), and each
     /// name in a selector or rule resolves to one namespace, type or member.</item>
-    /// <item>Each example compiles and raises its rule where marked; each counterexample
+    /// <item>Each example compiles and raises its rule where marked; each nonexample
     /// doesn't. A selector's examples check which declarations it matches. A selector or rule
     /// with a name that didn't resolve, or that uses such a selector, skips this stage.</item>
     /// </list>
@@ -257,7 +257,7 @@ namespace Rules.ExampleRunner
                     bool? passed = example switch
                     {
                         ViolationExampleSyntax violation => await CheckAsync(setup, rule.Id.Value, name, analyzers, violation.Code, violation.Path?.Value, expectViolation: true, example.Span),
-                        CounterexampleSyntax counter => await CheckAsync(setup, rule.Id.Value, name, analyzers, counter.Code, counter.Path?.Value, expectViolation: false, example.Span),
+                        NonexampleSyntax nonexample => await CheckAsync(setup, rule.Id.Value, name, analyzers, nonexample.Code, nonexample.Path?.Value, expectViolation: false, example.Span),
                         FixExampleSyntax => null, // Fix examples need fixes, which the compiler doesn't generate yet.
                     };
 
@@ -280,7 +280,7 @@ namespace Rules.ExampleRunner
                     bool? passed = example switch
                     {
                         ViolationExampleSyntax violation => CheckSelector(setup, selector.Name.Value, name, selectors, violation.Code, violation.Path?.Value, expectMatch: true, example.Span),
-                        CounterexampleSyntax counter => CheckSelector(setup, selector.Name.Value, name, selectors, counter.Code, counter.Path?.Value, expectMatch: false, example.Span),
+                        NonexampleSyntax nonexample => CheckSelector(setup, selector.Name.Value, name, selectors, nonexample.Code, nonexample.Path?.Value, expectMatch: false, example.Span),
                         FixExampleSyntax => null, // The parser doesn't put these in selectors.
                     };
 
@@ -298,7 +298,7 @@ namespace Rules.ExampleRunner
             /// <summary>
             /// Checks which declarations a selector matches. With [| |] spans, the selector must match
             /// each marked name, and exactly the marked ones of the declarations. Without spans, it
-            /// must match at least one declaration; in a counterexample, none.
+            /// must match at least one declaration; in a nonexample, none.
             /// </summary>
             /// <returns>Whether the example passed.</returns>
             private bool CheckSelector(
@@ -419,7 +419,7 @@ namespace Rules.ExampleRunner
                 var marked = Markup.Parse(block.Value);
                 if (!canMark && !marked.Spans.IsEmpty)
                 {
-                    Fail(exampleSpan, FailureId, $"{name}: a counterexample can't mark spans with [| |]");
+                    Fail(exampleSpan, FailureId, $"{name}: a nonexample can't mark spans with [| |]");
                     return null;
                 }
 
@@ -574,8 +574,8 @@ namespace Rules.ExampleRunner
         {
             ViolationExampleSyntax { Label: { } label } => $"example \"{label.Value}\"",
             ViolationExampleSyntax => "example",
-            CounterexampleSyntax { Label: { } label } => $"counterexample \"{label.Value}\"",
-            CounterexampleSyntax => "counterexample",
+            NonexampleSyntax { Label: { } label } => $"nonexample \"{label.Value}\"",
+            NonexampleSyntax => "nonexample",
             FixExampleSyntax => "example fix",
         };
 

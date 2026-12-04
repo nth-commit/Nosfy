@@ -26,7 +26,7 @@ rule EXM001 "No Console"
         }
         ```
 
-    counterexample "other System types are fine" ```
+    nonexample "other System types are fine" ```
         public class Greeter
         {
             public string Greet() => System.String.Concat("a", "b");

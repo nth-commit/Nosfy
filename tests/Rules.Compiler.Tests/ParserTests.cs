@@ -93,7 +93,7 @@ namespace Rules.Compiler.Tests
                 "    example ```\n" +
                 "        class [|H|] { }\n" +
                 "        ```\n" +
-                "    counterexample \"abstract\" ```\n" +
+                "    nonexample \"abstract\" ```\n" +
                 "        abstract class H { }\n" +
                 "        ```\n";
 
@@ -179,8 +179,8 @@ namespace Rules.Compiler.Tests
             "    case\n        forbid System.Console\n    case\n        forbid System.IO.File\n    severity error\n",
             "severity", "Settings come before the cases")]
         [InlineData(
-            "    case\n        forbid System.Console\n    case\n        forbid System.IO.File\n    counterexample ```\n        class C { }\n        ```\n",
-            "counterexample", "In a rule with cases, effects, fixes and examples go inside a case")]
+            "    case\n        forbid System.Console\n    case\n        forbid System.IO.File\n    nonexample ```\n        class C { }\n        ```\n",
+            "nonexample", "In a rule with cases, effects, fixes and examples go inside a case")]
         [InlineData(
             "    case\n        severity error\n        forbid System.Console\n    case\n        forbid System.IO.File\n",
             "severity", "A case may set only 'message'")]

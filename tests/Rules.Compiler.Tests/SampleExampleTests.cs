@@ -69,7 +69,7 @@ namespace Rules.Compiler.Tests
                     case ViolationExampleSyntax violation:
                         yield return (where, Unmark(violation.Code.Value));
                         break;
-                    case CounterexampleSyntax counter:
+                    case NonexampleSyntax counter:
                         yield return (where, Unmark(counter.Code.Value));
                         break;
                     case FixExampleSyntax fix:

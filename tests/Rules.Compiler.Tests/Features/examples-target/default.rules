@@ -4,7 +4,7 @@ ruleset Contoso.Targets
 rule TGT001 "Read the clock through TimeProvider"
     forbid System.DateTime.UtcNow
 
-    counterexample ```
+    nonexample ```
         public class Clock
         {
             public System.DateTimeOffset Read(System.TimeProvider time) => time.GetUtcNow();

@@ -11,7 +11,7 @@ rule EXM001 "No Console"
         }
         ```
 
-    counterexample ```
+    nonexample ```
         public class Greeter
         {
             public string Greet() => missing;

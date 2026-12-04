@@ -17,14 +17,14 @@ rule EXM001 "No Console"
         }
         ```
 
-    counterexample "reported in a counterexample" ```
+    nonexample "reported in a nonexample" ```
         public class Greeter
         {
             public void Greet() => System.Console.WriteLine();
         }
         ```
 
-    counterexample "marks in a counterexample" ```
+    nonexample "marks in a nonexample" ```
         public class Greeter
         {
             public void Greet() => [|Greet|]();

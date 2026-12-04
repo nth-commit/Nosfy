@@ -109,7 +109,7 @@ rule ATT002 "With the suffix written"
         public class Invoice { }
         ```
 
-    counterexample ```
+    nonexample ```
         using Contoso.Annotations;
 
         [Reviewed]
@@ -191,7 +191,7 @@ rule ATT006 "Audits belong on services"
         }
         ```
 
-    counterexample ```
+    nonexample ```
         using Contoso.Annotations;
         using Contoso.Services;
 

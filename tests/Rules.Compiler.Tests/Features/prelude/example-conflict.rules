@@ -11,7 +11,7 @@ rule PRE001 "No Console"
     forbid System.Console
 
     // The unnamed prelude's source is part of the example, so this declares Clock twice.
-    counterexample ```
+    nonexample ```
         namespace Contoso.Stubs
         {
             public class Clock { }

@@ -55,7 +55,7 @@ selector Controller
         public class [|AdminOrdersController|] : OrdersController { }
         ```
 
-    counterexample "the name alone doesn't make a controller" ```
+    nonexample "the name alone doesn't make a controller" ```
         public class OrdersController { }
         ```
 
@@ -85,7 +85,7 @@ selector Handler
         public sealed class [|GetOrderHandler|] : MediatR.IRequestHandler<int, string> { }
         ```
 
-    counterexample "abstract base handlers are not handlers" ```
+    nonexample "abstract base handlers are not handlers" ```
         public abstract class HandlerBase<TRequest> : MediatR.IRequestHandler<TRequest, string> { }
         ```
 
@@ -102,7 +102,7 @@ selector Infrastructure
         }
         ```
 
-    counterexample "globs match whole segments" ```
+    nonexample "globs match whole segments" ```
         namespace Contoso.Orders.InfrastructureTests
         {
             public class SqlOrderStoreTests { }
@@ -148,7 +148,7 @@ rule ARCH001 "Controllers must not use data access directly"
         }
         ```
 
-    counterexample "Data access outside of a controller" ```
+    nonexample "Data access outside of a controller" ```
         using System.Data;
         using Microsoft.EntityFrameworkCore;
 
@@ -179,7 +179,7 @@ rule ARCH002 "Request handlers must be sealed"
         public class [|GetOrderHandler|] : MediatR.IRequestHandler<int, string> { }
         ```
 
-    counterexample ```
+    nonexample ```
         public sealed class GetOrderHandler : MediatR.IRequestHandler<int, string> { }
         ```
 
@@ -210,7 +210,7 @@ rule ARCH003 "[ApiController] belongs on controllers only"
         public class OrderService { }
         ```
 
-    counterexample ```
+    nonexample ```
         using Microsoft.AspNetCore.Mvc;
 
         [ApiController]
@@ -254,7 +254,7 @@ rule ARCH004 "Infrastructure is used only by infrastructure and composition code
         }
         ```
 
-    counterexample "composition root wires infrastructure" ```
+    nonexample "composition root wires infrastructure" ```
         namespace Contoso.Orders.Infrastructure
         {
             public class SqlOrderStore { }
@@ -269,7 +269,7 @@ rule ARCH004 "Infrastructure is used only by infrastructure and composition code
         }
         ```
 
-    counterexample "infrastructure uses other infrastructure" ```
+    nonexample "infrastructure uses other infrastructure" ```
         namespace Contoso.Orders.Infrastructure
         {
             public class SqlConnectionFactory { }

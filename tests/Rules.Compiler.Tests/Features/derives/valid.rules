@@ -177,7 +177,7 @@ selector ValueTypes
 
     // Structs derive from System.ValueType in metadata, but only classes and
     // records match `derives`.
-    counterexample ```
+    nonexample ```
         using Contoso.Zoo;
 
         public class Dog : Animal { }

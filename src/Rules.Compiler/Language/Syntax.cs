@@ -46,7 +46,7 @@ namespace Rules.Compiler.Language
     }
 
     /// <param name="Condition">Every line of the selector's conditions, joined by AND.</param>
-    /// <param name="Examples">Only `example` and `counterexample`; never `example fix`.</param>
+    /// <param name="Examples">Only `example` and `nonexample`; never `example fix`.</param>
     public sealed record SelectorSyntax(Token Name, ConditionSyntax Condition, ImmutableArray<ExampleSyntax> Examples, TextSpan Span);
 
     public sealed record PreludeSyntax(Token? AssemblyName, Token Code, TextSpan Span);
@@ -172,14 +172,14 @@ namespace Rules.Compiler.Language
     // ---------------------------------------------------------------- examples
 
     // Example ::= 'example' String? FileName? CodeBlock
-    //           | 'counterexample' String? FileName? CodeBlock
+    //           | 'nonexample' String? FileName? CodeBlock
     //           | 'example' 'fix' Identifier? String? FileName? CodeBlock 'becomes' FileName? CodeBlock
-    public union ExampleSyntax(ViolationExampleSyntax, CounterexampleSyntax, FixExampleSyntax)
+    public union ExampleSyntax(ViolationExampleSyntax, NonexampleSyntax, FixExampleSyntax)
     {
         public TextSpan Span => this switch
         {
             ViolationExampleSyntax example => example.Span,
-            CounterexampleSyntax counterexample => counterexample.Span,
+            NonexampleSyntax nonexample => nonexample.Span,
             FixExampleSyntax fix => fix.Span,
         };
     }
@@ -187,8 +187,8 @@ namespace Rules.Compiler.Language
     /// <summary>`example`: code that violates the rule.</summary>
     public sealed record ViolationExampleSyntax(Token? Label, Token? Path, Token Code, TextSpan Span);
 
-    /// <summary>`counterexample`: code that complies.</summary>
-    public sealed record CounterexampleSyntax(Token? Label, Token? Path, Token Code, TextSpan Span);
+    /// <summary>`nonexample`: code that complies.</summary>
+    public sealed record NonexampleSyntax(Token? Label, Token? Path, Token Code, TextSpan Span);
 
     /// <summary>`example fix … becomes …`.</summary>
     public sealed record FixExampleSyntax(

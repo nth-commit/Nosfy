@@ -12,7 +12,7 @@ rule TGT001 "Read the clock through TimeProvider"
         }
         ```
 
-    counterexample "TimeProvider is in .NET 8" ```
+    nonexample "TimeProvider is in .NET 8" ```
         public class Clock
         {
             public System.DateTimeOffset Read(System.TimeProvider time) => time.GetUtcNow();

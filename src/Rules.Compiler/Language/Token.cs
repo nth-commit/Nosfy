@@ -70,17 +70,17 @@ namespace Rules.Compiler.Language
         public static readonly HashSet<string> All = new HashSet<string>
         {
             "abstract", "add", "any", "assembly", "async", "at", "attribute", "because", "becomes",
-            "camel", "case", "category", "class", "const", "constructor", "contains",
-            "counterexample", "custom", "delegate", "derives", "either", "enum", "error", "event",
-            "example", "examples", "field", "file", "selector", "fix", "forbid", "function", "help",
-            "hidden", "implements", "in", "info", "interface", "internal", "is", "local",
-            "lower_snake", "member", "message", "method", "modifier", "namespace", "neither",
-            "nested", "not", "on", "or", "override", "parameter", "parameters", "partial", "pascal",
-            "prefix", "prelude", "private", "property", "protected", "public", "readonly", "record",
-            "remove", "rename", "replace", "require", "restrict", "returns", "rule", "ruleset",
-            "sealed", "selector", "severity", "site", "statement", "static", "struct", "suffix", "symbol",
-            "target", "to", "todo", "type", "typeparam", "upper_snake", "using", "version",
-            "virtual", "warning", "with", "word",
+            "camel", "case", "category", "class", "const", "constructor", "contains", "custom",
+            "delegate", "derives", "either", "enum", "error", "event", "example", "examples",
+            "field", "file", "fix", "forbid", "function", "help", "hidden", "implements", "in",
+            "info", "interface", "internal", "is", "local", "lower_snake", "member", "message",
+            "method", "modifier", "namespace", "neither", "nested", "nonexample", "not", "on", "or",
+            "override", "parameter", "parameters", "partial", "pascal", "prefix", "prelude",
+            "private", "property", "protected", "public", "readonly", "record", "remove", "rename",
+            "replace", "require", "restrict", "returns", "rule", "ruleset", "sealed", "selector",
+            "severity", "site", "statement", "static", "struct", "suffix", "symbol", "target", "to",
+            "todo", "type", "typeparam", "upper_snake", "using", "version", "virtual", "warning",
+            "with", "word",
         };
 
         /// <summary>Punctuation, longest first so `**` lexes as one token.</summary>
