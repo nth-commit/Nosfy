@@ -58,7 +58,7 @@ namespace Rules.Compiler.Tests
 
         private static IEnumerable<(string Where, string Code)> CodeBlocks(RuleSetSyntax ruleSet, string text)
         {
-            var examples = ruleSet.Filters.SelectMany(f => f.Examples.Select(e => (Owner: $"filter {f.Name.Value}", Example: e)))
+            var examples = ruleSet.Selectors.SelectMany(f => f.Examples.Select(e => (Owner: $"selector {f.Name.Value}", Example: e)))
                 .Concat(ruleSet.Rules.SelectMany(r => r.Bodies.SelectMany(b => b.Examples).Select(e => (Owner: $"rule {r.Id.Value}", Example: e))));
             foreach (var (owner, example) in examples)
             {

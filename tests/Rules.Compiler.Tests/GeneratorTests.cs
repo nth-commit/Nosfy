@@ -157,9 +157,9 @@ namespace Rules.Compiler.Tests
         }
 
         [Theory]
-        [InlineData("    forbid Unknown\n", "RULES003", "No filter is named 'Unknown'")]
+        [InlineData("    forbid Unknown\n", "RULES003", "No selector is named 'Unknown'")]
         [InlineData("    require modifier sealed\n        at class\n", "RULES002", "'require' is not supported")]
-        [InlineData("    forbid Contoso.**.Infrastructure\n", "RULES002", "A wildcard pattern is not supported")]
+        [InlineData("    restrict System.Console\n", "RULES003", "A 'restrict' needs 'to'")]
         [InlineData("    forbid System.Collections.Generic.List<int>\n", "RULES002", "A closed generic type reference is not supported")]
         [InlineData("    case\n        forbid System.Console\n    case \"files\"\n        message \"{nope}\"\n        forbid System.IO.File\n", "RULES002", "'case' is not supported")]
         [InlineData("    case\n        forbid System.Console\n    case \"files\"\n        message \"{nope}\"\n        forbid System.IO.File\n", "RULES003", "Unknown placeholder '{nope}'")]

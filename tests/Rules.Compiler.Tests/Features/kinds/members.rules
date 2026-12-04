@@ -5,7 +5,7 @@ examples target "net8.0"
 
 // Symbol kinds that name members, each tested against the same declarations.
 
-filter Members
+selector Members
     member
 
     // Methods, constructors, properties, fields and events.
@@ -31,7 +31,7 @@ filter Members
         }
         ```
 
-filter Methods
+selector Methods
     method
 
     // Operators, conversions and destructors are methods; constructors are not.
@@ -57,7 +57,7 @@ filter Methods
         }
         ```
 
-filter Constructors
+selector Constructors
     constructor
 
     // Instance and static constructors.
@@ -83,7 +83,7 @@ filter Constructors
         }
         ```
 
-filter Properties
+selector Properties
     property
 
     // An indexer is a property.
@@ -109,7 +109,7 @@ filter Properties
         }
         ```
 
-filter Fields
+selector Fields
     field
 
     // A const is a field.
@@ -135,7 +135,7 @@ filter Fields
         }
         ```
 
-filter Events
+selector Events
     event
 
     // Field-like events and events with accessors.

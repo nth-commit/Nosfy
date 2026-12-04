@@ -26,11 +26,11 @@ namespace Rules.Compiler.Generation
             source.AppendLine($"    public sealed class {Identifier(ruleSet.ClassName)} : {Engine}.RuleSetAnalyzer");
             source.AppendLine("    {");
 
-            // Filters come first, each after the filters it refers to, since static fields initialize in order.
-            foreach (var filter in ruleSet.Filters)
+            // Selectors come first, each after the selectors it refers to, since static fields initialize in order.
+            foreach (var selector in ruleSet.Selectors)
             {
-                source.AppendLine($"        private static readonly {Engine}.SymbolPredicate {FilterField(filter.Name)} =");
-                source.AppendLine($"            {Engine}.SymbolPredicate.Filter({Literal(filter.Name)}, {Predicate(filter.Condition)});");
+                source.AppendLine($"        private static readonly {Engine}.SymbolPredicate {SelectorField(selector.Name)} =");
+                source.AppendLine($"            {Engine}.SymbolPredicate.Selector({Literal(selector.Name)}, {Predicate(selector.Condition)});");
                 source.AppendLine();
             }
 
@@ -59,7 +59,7 @@ namespace Rules.Compiler.Generation
 
             source.Append("            ), ");
             source.Append($"global::System.Collections.Immutable.ImmutableArray.Create<{Engine}.SymbolPredicate>(");
-            source.Append(string.Join(", ", ruleSet.Filters.Select(f => FilterField(f.Name))));
+            source.Append(string.Join(", ", ruleSet.Selectors.Select(f => SelectorField(f.Name))));
             source.AppendLine("))");
             source.AppendLine("        {");
             source.AppendLine("        }");
@@ -71,25 +71,32 @@ namespace Rules.Compiler.Generation
         private static string Effect(BoundEffect effect) => effect switch
         {
             BoundForbidUse forbid => $"new {Engine}.ForbidUse({Predicate(forbid.Target)})",
+            BoundForbidAttribute forbid => $"new {Engine}.ForbidAttribute({Predicate(forbid.Declaration)}, {Names(forbid.Attribute.Reference, forbid.Attribute.Imports)})",
         };
 
         private static string Predicate(BoundPredicate predicate) => predicate switch
         {
-            BoundSymbolPredicate symbol => $"{Engine}.SymbolPredicate.Symbol({string.Join(", ", new[] { symbol.Reference }.Concat(symbol.Imports).Select(Literal))})",
+            BoundSymbolPredicate symbol => $"{Engine}.SymbolPredicate.Symbol({Names(symbol.Reference, symbol.Imports)})",
             BoundOrPredicate or => $"{Engine}.SymbolPredicate.Or({string.Join(", ", or.Operands.Select(Predicate))})",
             BoundAndPredicate and => $"{Engine}.SymbolPredicate.And({string.Join(", ", and.Operands.Select(Predicate))})",
             BoundNotPredicate not => $"{Engine}.SymbolPredicate.Not({Predicate(not.Operand)})",
             BoundKeywordPredicate keyword => $"{Engine}.SymbolPredicate.Keyword({Literal(keyword.Keyword)})",
-            BoundFilterPredicate filter => FilterField(filter.Name),
+            BoundSelectorPredicate selector => SelectorField(selector.Name),
             BoundRelationPredicate relation => $"{Engine}.SymbolPredicate.{relation.Relation}({Predicate(relation.Operand)})",
             BoundInPredicate @in => $"{Engine}.SymbolPredicate.In({Predicate(@in.Operand)})",
+            BoundGlobPredicate glob => $"{Engine}.SymbolPredicate.Glob({string.Join(", ", glob.Parts.Select(Literal))})",
+            BoundAttributePredicate attribute => $"{Engine}.SymbolPredicate.Attribute({Names(attribute.Attribute.Reference, attribute.Attribute.Imports)})",
         };
 
+        /// <summary>A name and the imports searched for it, as literal arguments.</summary>
+        private static string Names(string reference, System.Collections.Immutable.ImmutableArray<string> imports) =>
+            string.Join(", ", new[] { reference }.Concat(imports).Select(Literal));
+
         /// <summary>
-        /// The field holding a filter. The prefix keeps it apart from the rule descriptors, whose
+        /// The field holding a selector. The prefix keeps it apart from the rule descriptors, whose
         /// IDs have no underscore, and from C# keywords.
         /// </summary>
-        private static string FilterField(string name) => "Filter_" + name;
+        private static string SelectorField(string name) => "Selector_" + name;
 
         /// <summary>The grammar limits rule IDs to capital letters and digits, so each is an identifier.</summary>
         private static string FieldName(BoundRule rule) => Identifier(rule.Id);

@@ -8,16 +8,16 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace Rules.Compiler.Binding
 {
-    /// <param name="Filters">Every filter, each after the filters it refers to.</param>
+    /// <param name="Selectors">Every selector, each after the selectors it refers to.</param>
     public sealed record BoundRuleSet(
         string Namespace,
         string ClassName,
-        ImmutableArray<BoundFilter> Filters,
+        ImmutableArray<BoundSelector> Selectors,
         ImmutableArray<BoundRule> Rules,
         BoundExamples Examples);
 
-    /// <summary>`filter Name`: a named condition that rules and other filters share.</summary>
-    public sealed record BoundFilter(string Name, BoundPredicate Condition);
+    /// <summary>`selector Name`: a named condition that rules and other selectors share.</summary>
+    public sealed record BoundSelector(string Name, BoundPredicate Condition);
 
     /// <summary>How the examples compile. The emitter ignores it; the example runner uses it.</summary>
     /// <param name="Target">A member of <see cref="ExampleTargets.Supported"/>.</param>
@@ -46,14 +46,28 @@ namespace Rules.Compiler.Binding
         string? HelpLink,
         BoundEffect Effect);
 
-    public union BoundEffect(BoundForbidUse);
+    public union BoundEffect(BoundForbidUse, BoundForbidAttribute);
 
-    /// <summary>`forbid Target`.</summary>
+    /// <summary>
+    /// `forbid Target`, where the occurrence is a reference. A `restrict` lowers to this too:
+    /// `restrict X to P` is `forbid X` where neither P nor X holds around the reference.
+    /// </summary>
     public sealed record BoundForbidUse(BoundPredicate Target);
 
     /// <summary>
+    /// `forbid attribute T`, where the occurrence is the attribute. <paramref name="Declaration"/>
+    /// tests the declaration the attribute is attached to, and its `in` starts at that declaration.
+    /// </summary>
+    public sealed record BoundForbidAttribute(BoundAttributeType Attribute, BoundPredicate Declaration);
+
+    /// <summary>An attribute type's name, which may leave out the "Attribute" suffix.</summary>
+    /// <param name="Reference">As for <see cref="BoundSymbolPredicate.Reference"/>.</param>
+    /// <param name="Imports">As for <see cref="BoundSymbolPredicate.Imports"/>.</param>
+    public sealed record BoundAttributeType(string Reference, ImmutableArray<string> Imports, TextSpan Span);
+
+    /// <summary>
     /// A test over a symbol. Effect conditions test the referenced symbol, except under `in`,
-    /// which tests the declarations around the reference. Filters and the operands of
+    /// which tests the declarations around the reference. Selectors and the operands of
     /// relations test a symbol on its own, so `in` there tests the declarations around it.
     /// </summary>
     public union BoundPredicate(
@@ -62,9 +76,11 @@ namespace Rules.Compiler.Binding
         BoundAndPredicate,
         BoundNotPredicate,
         BoundKeywordPredicate,
-        BoundFilterPredicate,
+        BoundSelectorPredicate,
         BoundRelationPredicate,
-        BoundInPredicate);
+        BoundInPredicate,
+        BoundGlobPredicate,
+        BoundAttributePredicate);
 
     /// <summary>A name: a namespace, a type and the types deriving from it, or a member and its overrides.</summary>
     /// <param name="Reference">
@@ -87,8 +103,8 @@ namespace Rules.Compiler.Binding
     /// <summary>A symbol kind (`class`, `local function`), a bare modifier (`static`), `nested` or `any`.</summary>
     public sealed record BoundKeywordPredicate(string Keyword);
 
-    /// <summary>A reference to a filter, by name.</summary>
-    public sealed record BoundFilterPredicate(string Name);
+    /// <summary>A reference to a selector, by name.</summary>
+    public sealed record BoundSelectorPredicate(string Name);
 
     public enum BoundRelation
     {
@@ -106,4 +122,11 @@ namespace Rules.Compiler.Binding
 
     /// <summary>`in P`: a declaration around the symbol or reference matches the operand.</summary>
     public sealed record BoundInPredicate(BoundPredicate Operand);
+
+    /// <summary>A dotted pattern with wildcards, matched against fully qualified names.</summary>
+    /// <param name="Parts">Each a name ("IHandler`2" for an open generic), "*" or "**".</param>
+    public sealed record BoundGlobPredicate(ImmutableArray<string> Parts);
+
+    /// <summary>`attribute T`: the declaration has an attribute of type T, or of a type deriving from it.</summary>
+    public sealed record BoundAttributePredicate(BoundAttributeType Attribute);
 }

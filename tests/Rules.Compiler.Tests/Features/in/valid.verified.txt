@@ -78,7 +78,7 @@ reported IN008 (warning) (181,45): Not in a method
  181 |             private readonly int _width = [|Console|].WindowWidth;
      |                                             ^^^^^^^
 
-reported IN009 (warning) (199,47): In a filter, and in conditions
+reported IN009 (warning) (199,47): In a selector, and in conditions
  199 |                 public void Get() => System.[|Console|].WriteLine("get");
      |                                               ^^^^^^^
 

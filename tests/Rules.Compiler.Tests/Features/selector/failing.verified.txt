@@ -1,10 +1,10 @@
-error RULES010 (6,5): Classes example "a marked name the filter doesn't match": expected Classes to match method Order.Ship() at 'Ship' (3,17), but it doesn't
-   6 |     example "a marked name the filter doesn't match" ```
-     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+error RULES010 (6,5): Classes example "a marked name the selector doesn't match": expected Classes to match method Order.Ship() at 'Ship' (3,17), but it doesn't
+   6 |     example "a marked name the selector doesn't match" ```
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error RULES010 (13,5): Classes example "a declaration the filter matches but that isn't marked": Classes also matches class Invoice at 'Invoice' (2,14), class Receipt at 'Receipt' (3,14), which aren't marked
-  13 |     example "a declaration the filter matches but that isn't marked" ```
-     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+error RULES010 (13,5): Classes example "a declaration the selector matches but that isn't marked": Classes also matches class Invoice at 'Invoice' (2,14), class Receipt at 'Receipt' (3,14), which aren't marked
+  13 |     example "a declaration the selector matches but that isn't marked" ```
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error RULES010 (19,5): Classes example "a span that isn't a name": 'public' (1,22) isn't the name of a declaration or a reference
   19 |     example "a span that isn't a name" ```

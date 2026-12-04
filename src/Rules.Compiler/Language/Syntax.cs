@@ -22,8 +22,8 @@ namespace Rules.Compiler.Language
         public ImmutableArray<RuleSyntax> Rules =>
             Items.Select(i => i.Value).OfType<RuleSyntax>().ToImmutableArray();
 
-        public ImmutableArray<FilterSyntax> Filters =>
-            Items.Select(i => i.Value).OfType<FilterSyntax>().ToImmutableArray();
+        public ImmutableArray<SelectorSyntax> Selectors =>
+            Items.Select(i => i.Value).OfType<SelectorSyntax>().ToImmutableArray();
     }
 
     public sealed record QualifiedNameSyntax(ImmutableArray<Token> Parts, TextSpan Span)
@@ -33,21 +33,21 @@ namespace Rules.Compiler.Language
 
     public sealed record UsingSyntax(Token? Alias, QualifiedNameSyntax Name, TextSpan Span);
 
-    // Item ::= Filter | Prelude | ExampleTarget | Rule
-    public union ItemSyntax(FilterSyntax, PreludeSyntax, ExampleTargetSyntax, RuleSyntax)
+    // Item ::= Selector | Prelude | ExampleTarget | Rule
+    public union ItemSyntax(SelectorSyntax, PreludeSyntax, ExampleTargetSyntax, RuleSyntax)
     {
         public TextSpan Span => this switch
         {
-            FilterSyntax filter => filter.Span,
+            SelectorSyntax selector => selector.Span,
             PreludeSyntax prelude => prelude.Span,
             ExampleTargetSyntax target => target.Span,
             RuleSyntax rule => rule.Span,
         };
     }
 
-    /// <param name="Condition">Every line of the filter's conditions, joined by AND.</param>
+    /// <param name="Condition">Every line of the selector's conditions, joined by AND.</param>
     /// <param name="Examples">Only `example` and `counterexample`; never `example fix`.</param>
-    public sealed record FilterSyntax(Token Name, ConditionSyntax Condition, ImmutableArray<ExampleSyntax> Examples, TextSpan Span);
+    public sealed record SelectorSyntax(Token Name, ConditionSyntax Condition, ImmutableArray<ExampleSyntax> Examples, TextSpan Span);
 
     public sealed record PreludeSyntax(Token? AssemblyName, Token Code, TextSpan Span);
 
@@ -209,7 +209,7 @@ namespace Rules.Compiler.Language
         NeitherConditionSyntax,
         NotConditionSyntax,
         LocateConditionSyntax,
-        FilterReferenceSyntax,
+        SelectorReferenceSyntax,
         PatternConditionSyntax,
         IsConditionSyntax,
         KeywordConditionSyntax,
@@ -230,7 +230,7 @@ namespace Rules.Compiler.Language
             NeitherConditionSyntax c => c.Span,
             NotConditionSyntax c => c.Span,
             LocateConditionSyntax c => c.Span,
-            FilterReferenceSyntax c => c.Span,
+            SelectorReferenceSyntax c => c.Span,
             PatternConditionSyntax c => c.Span,
             IsConditionSyntax c => c.Span,
             KeywordConditionSyntax c => c.Span,
@@ -261,7 +261,7 @@ namespace Rules.Compiler.Language
     /// <param name="Operand">Everything after the keyword in its line and body.</param>
     public sealed record LocateConditionSyntax(Token Keyword, ConditionSyntax Operand, TextSpan Span);
 
-    public sealed record FilterReferenceSyntax(Token Name, TextSpan Span);
+    public sealed record SelectorReferenceSyntax(Token Name, TextSpan Span);
 
     /// <summary>A dotted name, maybe with wildcards.</summary>
     public sealed record PatternConditionSyntax(PatternSyntax Pattern, TextSpan Span);

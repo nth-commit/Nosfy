@@ -6,10 +6,10 @@
 //   - examples target: the framework the examples compile against
 //   - rule with title, severity and message ({target}, {site} placeholders)
 //   - `forbid` with symbol references, joined by `or`
-//   - a filter, with symbol kinds and modifiers, used after `in`
+//   - a selector, with symbol kinds and modifiers, used after `in`
 //   - indentation for rule bodies
 //   - example and counterexample, checked when this project builds, for
-//     rules and for filters
+//     rules and for selectors
 
 ruleset Contoso.Minimal
 
@@ -60,7 +60,7 @@ rule MIN002 "Write output through a logger"
         ```
 
 // The entry point: a static class, such as Program.
-filter EntryPoint
+selector EntryPoint
     class static
 
     example ```

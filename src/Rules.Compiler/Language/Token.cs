@@ -72,13 +72,13 @@ namespace Rules.Compiler.Language
             "abstract", "add", "any", "assembly", "async", "at", "attribute", "because", "becomes",
             "camel", "case", "category", "class", "const", "constructor", "contains",
             "counterexample", "custom", "delegate", "derives", "either", "enum", "error", "event",
-            "example", "examples", "field", "file", "filter", "fix", "forbid", "function", "help",
+            "example", "examples", "field", "file", "selector", "fix", "forbid", "function", "help",
             "hidden", "implements", "in", "info", "interface", "internal", "is", "local",
             "lower_snake", "member", "message", "method", "modifier", "namespace", "neither",
             "nested", "not", "on", "or", "override", "parameter", "parameters", "partial", "pascal",
             "prefix", "prelude", "private", "property", "protected", "public", "readonly", "record",
             "remove", "rename", "replace", "require", "restrict", "returns", "rule", "ruleset",
-            "sealed", "severity", "site", "statement", "static", "struct", "suffix", "symbol",
+            "sealed", "selector", "severity", "site", "statement", "static", "struct", "suffix", "symbol",
             "target", "to", "todo", "type", "typeparam", "upper_snake", "using", "version",
             "virtual", "warning", "with", "word",
         };
@@ -87,7 +87,7 @@ namespace Rules.Compiler.Language
         public static readonly string[] Punctuation = { "**", "(", ")", "*", ",", ".", "<", "=", ">" };
 
         /// <summary>
-        /// C# type keywords. As a condition, one of these names a type, never a filter.
+        /// C# type keywords. As a condition, one of these names a type, never a selector.
         /// </summary>
         public static readonly HashSet<string> CSharpTypes = new HashSet<string>
         {

@@ -83,11 +83,11 @@ namespace Rules.Compiler.Tests
         }
 
         [Fact]
-        public void Reads_filters_with_examples()
+        public void Reads_selectors_with_examples()
         {
             const string text =
-                "ruleset Contoso.Filters\n" +
-                "filter Handler\n" +
+                "ruleset Contoso.Selectors\n" +
+                "selector Handler\n" +
                 "    implements MediatR.IRequestHandler<,>\n" +
                 "    not abstract\n" +
                 "    example ```\n" +
@@ -100,10 +100,10 @@ namespace Rules.Compiler.Tests
             var result = Parser.Parse(text);
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
-            var filter = Assert.Single(result.RuleSet!.Filters);
-            Assert.Equal("Handler", filter.Name.Value);
-            Assert.Equal("all(implements(MediatR.IRequestHandler<,>), not(abstract))", Show(filter.Condition));
-            Assert.Equal(2, filter.Examples.Length);
+            var selector = Assert.Single(result.RuleSet!.Selectors);
+            Assert.Equal("Handler", selector.Name.Value);
+            Assert.Equal("all(implements(MediatR.IRequestHandler<,>), not(abstract))", Show(selector.Condition));
+            Assert.Equal(2, selector.Examples.Length);
         }
 
         [Theory]
@@ -119,11 +119,11 @@ namespace Rules.Compiler.Tests
         }
 
         [Fact]
-        public void Reports_conditions_after_a_filters_examples()
+        public void Reports_conditions_after_a_selectors_examples()
         {
             const string text =
-                "ruleset Contoso.Filters\n" +
-                "filter Handler\n" +
+                "ruleset Contoso.Selectors\n" +
+                "selector Handler\n" +
                 "    class\n" +
                 "    example ```\n" +
                 "        class [|H|] { }\n" +
@@ -132,7 +132,7 @@ namespace Rules.Compiler.Tests
 
             var diagnostic = Assert.Single(Parser.Parse(text).Diagnostics);
 
-            Assert.Equal("A filter's conditions come before its examples", diagnostic.Message);
+            Assert.Equal("A selector's conditions come before its examples", diagnostic.Message);
             Assert.Equal("sealed", text.Substring(diagnostic.Span.Start, diagnostic.Span.Length));
         }
 
@@ -302,7 +302,7 @@ namespace Rules.Compiler.Tests
             NeitherConditionSyntax neither => $"neither({string.Join(", ", neither.Operands.Select(Show))})",
             NotConditionSyntax not => $"not({Show(not.Operand)})",
             LocateConditionSyntax locate => $"{locate.Keyword.Value}({Show(locate.Operand)})",
-            FilterReferenceSyntax filter => filter.Name.Value,
+            SelectorReferenceSyntax selector => selector.Name.Value,
             PatternConditionSyntax pattern => pattern.Pattern.ToString(),
             IsConditionSyntax @is => $"is {@is.Symbol}",
             KeywordConditionSyntax keyword => keyword.Keyword,

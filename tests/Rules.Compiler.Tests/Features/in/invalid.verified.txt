@@ -6,7 +6,7 @@ error RULES001 (9,11): Expected a condition, found the end of the line
    9 |         in
      |           ^
 
-error RULES003 (13,12): No filter is named 'Controller'; a single name must be a filter or a C# type keyword such as 'bool'
+error RULES003 (13,12): No selector is named 'Controller'; a single name must be a selector or a C# type keyword such as 'bool'
   13 |         in Controller
      |            ^^^^^^^^^^
 

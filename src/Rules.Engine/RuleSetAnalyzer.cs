@@ -6,6 +6,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Operations;
 
 namespace Rules.Engine
 {
@@ -21,30 +22,30 @@ namespace Rules.Engine
     public abstract class RuleSetAnalyzer : DiagnosticAnalyzer
     {
         private readonly ImmutableArray<RuleDefinition> _rules;
-        private readonly ImmutableArray<SymbolPredicate> _filters;
+        private readonly ImmutableArray<SymbolPredicate> _selectors;
 
         protected RuleSetAnalyzer(ImmutableArray<RuleDefinition> rules)
             : this(rules, ImmutableArray<SymbolPredicate>.Empty)
         {
         }
 
-        /// <param name="filters">The rule set's filters, made with <see cref="SymbolPredicate.Filter"/>.</param>
-        protected RuleSetAnalyzer(ImmutableArray<RuleDefinition> rules, ImmutableArray<SymbolPredicate> filters)
+        /// <param name="selectors">The rule set's selectors, made with <see cref="SymbolPredicate.Selector"/>.</param>
+        protected RuleSetAnalyzer(ImmutableArray<RuleDefinition> rules, ImmutableArray<SymbolPredicate> selectors)
         {
             _rules = rules;
-            _filters = filters;
+            _selectors = selectors;
             SupportedDiagnostics = rules.Select(r => r.Descriptor).ToImmutableArray();
         }
 
         public sealed override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; }
 
         /// <summary>
-        /// The filter named <paramref name="name"/>, bound to <paramref name="compilation"/>, as a
-        /// test of a symbol on its own; null when the rule set has no such filter. The example
-        /// runner checks filter examples with it.
+        /// The selector named <paramref name="name"/>, bound to <paramref name="compilation"/>, as a
+        /// test of a symbol on its own; null when the rule set has no such selector. The example
+        /// runner checks selector examples with it.
         /// </summary>
-        public Func<ISymbol, bool>? GetFilter(string name, Compilation compilation) =>
-            _filters.OfType<SymbolPredicate.FilterPredicate>().FirstOrDefault(f => f.Name == name)?.Bind(compilation);
+        public Func<ISymbol, bool>? GetSelector(string name, Compilation compilation) =>
+            _selectors.OfType<SymbolPredicate.SelectorPredicate>().FirstOrDefault(f => f.Name == name)?.Bind(compilation);
 
         public sealed override void Initialize(AnalysisContext context)
         {
@@ -55,14 +56,25 @@ namespace Rules.Engine
 
         private void OnCompilationStart(CompilationStartAnalysisContext context)
         {
-            // One binding for every rule, so each filter resolves its names once.
+            // One binding for every rule, so each selector resolves its names once.
             var binding = new SymbolPredicate.Binding(context.Compilation);
             var useRules = new List<UseRule>();
+            var attributeRules = new List<AttributeRule>();
             foreach (var rule in _rules)
             {
-                if (rule.Effect is ForbidUse forbidUse)
+                switch (rule.Effect)
                 {
-                    useRules.Add(new UseRule(rule, forbidUse.Target.Bind(binding), forbidUse.Target.UsesScope));
+                    case ForbidUse forbidUse:
+                        useRules.Add(new UseRule(rule, forbidUse.Target.Bind(binding), forbidUse.Target.UsesScope));
+                        break;
+                    case ForbidAttribute forbidAttribute:
+                        var types = SymbolResolver.ResolveAttribute(context.Compilation, forbidAttribute.Attribute, forbidAttribute.Imports);
+                        if (!types.IsEmpty)
+                        {
+                            attributeRules.Add(new AttributeRule(rule, types, forbidAttribute.Declaration.Bind(binding)));
+                        }
+
+                        break;
                 }
             }
 
@@ -73,24 +85,483 @@ namespace Rules.Engine
                     c => AnalyzeName(c, bound),
                     SyntaxKind.IdentifierName,
                     SyntaxKind.GenericName);
+                context.RegisterSyntaxNodeAction(
+                    c => AnalyzeImplicitSyntax(c, bound),
+                    SyntaxKind.ForEachStatement,
+                    SyntaxKind.ForEachVariableStatement,
+                    SyntaxKind.AwaitExpression,
+                    SyntaxKind.SimpleAssignmentExpression);
+                context.RegisterOperationAction(
+                    c => AnalyzeImplicitOperation(c, bound),
+                    OperationKind.Invocation,
+                    OperationKind.BinaryOperator,
+                    OperationKind.UnaryOperator,
+                    OperationKind.CompoundAssignment,
+                    OperationKind.Increment,
+                    OperationKind.Decrement,
+                    OperationKind.Conversion,
+                    OperationKind.PropertyReference,
+                    OperationKind.ImplicitIndexerReference,
+                    OperationKind.RecursivePattern,
+                    OperationKind.CollectionExpression,
+                    OperationKind.ObjectCreation,
+                    OperationKind.ArrayCreation);
+            }
+
+            if (attributeRules.Count > 0)
+            {
+                var bound = attributeRules.ToArray();
+                context.RegisterSyntaxNodeAction(c => AnalyzeAttribute(c, bound), SyntaxKind.Attribute);
+            }
+        }
+
+        /// <summary>
+        /// `forbid attribute T`: every attribute in source whose class matches, on a declaration that
+        /// matches the rule's other conditions. The diagnostic goes on the attribute.
+        /// </summary>
+        private static void AnalyzeAttribute(SyntaxNodeAnalysisContext context, AttributeRule[] rules)
+        {
+            var attribute = (AttributeSyntax)context.Node;
+            if (!(context.SemanticModel.GetTypeInfo(attribute, context.CancellationToken).Type is INamedTypeSymbol { TypeKind: not TypeKind.Error } type))
+            {
+                return;
+            }
+
+            var declaration = AttachedTo(context.SemanticModel, attribute, context.CancellationToken);
+            if (declaration == null)
+            {
+                return;
+            }
+
+            foreach (var rule in rules)
+            {
+                // The declaration's `in` starts at the declaration itself.
+                if (!rule.Types.Any(t => SymbolPredicate.IsOrInherits(type, t)) || !rule.Declaration(declaration, declaration))
+                {
+                    continue;
+                }
+
+                // An assembly's display string carries its version and key; its name is enough.
+                var display = declaration is IAssemblySymbol assembly
+                    ? assembly.Name
+                    : declaration.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+                context.ReportDiagnostic(Diagnostic.Create(
+                    rule.Rule.Descriptor,
+                    attribute.GetLocation(),
+                    display,
+                    type.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat),
+                    declaration is IAssemblySymbol ? display : DescribeSite(declaration),
+                    rule.Rule.Title));
+            }
+        }
+
+        /// <summary>
+        /// The declaration an attribute is attached to: a field declaration's first variable, an
+        /// accessor's property or event, the assembly for `[assembly: …]`. A lambda is not a
+        /// declaration, so its attributes belong to the declaration around it.
+        /// </summary>
+        private static ISymbol? AttachedTo(SemanticModel model, AttributeSyntax attribute, System.Threading.CancellationToken cancellationToken)
+        {
+            var owner = attribute.Parent?.Parent;
+            switch (owner)
+            {
+                case null:
+                    return null;
+                case CompilationUnitSyntax:
+                    return model.Compilation.Assembly;
+                case BaseFieldDeclarationSyntax { Declaration.Variables.Count: > 0 } field:
+                    return model.GetDeclaredSymbol(field.Declaration.Variables[0], cancellationToken);
+                case AccessorDeclarationSyntax accessor:
+                    var method = model.GetDeclaredSymbol(accessor, cancellationToken);
+                    return method?.AssociatedSymbol ?? method;
+                case AnonymousFunctionExpressionSyntax lambda:
+                    return DeclarationAround(model, lambda, cancellationToken);
+                default:
+                    return model.GetDeclaredSymbol(owner, cancellationToken) ?? DeclarationAround(model, owner, cancellationToken);
             }
         }
 
         /// <summary>
         /// `forbid Target`: every simple name in source that binds to a matching symbol. The
-        /// diagnostic goes on the name, so `System.DateTime.Now` reports at `Now`.
+        /// diagnostic goes on the name, so `System.DateTime.Now` reports at `Now`. A name also
+        /// stands for what it uses without naming: the constructor behind `new T()` or an
+        /// attribute name, and the type arguments a generic method call infers. `var` stands for
+        /// its inferred type.
         /// </summary>
         private static void AnalyzeName(SyntaxNodeAnalysisContext context, UseRule[] rules)
         {
+            var model = context.SemanticModel;
+            var cancellationToken = context.CancellationToken;
             var name = (SimpleNameSyntax)context.Node;
-            if (name is IdentifierNameSyntax { IsVar: true })
+            if (name is IdentifierNameSyntax { IsVar: true } var)
             {
-                // `var` names the inferred type; the code doesn't spell it out.
+                AnalyzeVar(context, var, rules);
                 return;
             }
 
-            var symbol = context.SemanticModel.GetSymbolInfo(name, context.CancellationToken).Symbol;
+            var symbol = model.GetSymbolInfo(name, cancellationToken).Symbol;
             if (symbol == null || symbol.Kind == SymbolKind.Namespace)
+            {
+                return;
+            }
+
+            var candidates = new List<ISymbol> { symbol };
+            if (symbol is IMethodSymbol { MethodKind: MethodKind.Constructor } constructor)
+            {
+                // An attribute name binds to the attribute's constructor; it also names the class.
+                candidates.Add(constructor.ContainingType);
+            }
+
+            var outermost = OutermostName(name);
+            var created = outermost.Parent switch
+            {
+                ObjectCreationExpressionSyntax creation when creation.Type == outermost => model.GetSymbolInfo(creation, cancellationToken).Symbol,
+                AttributeSyntax attribute when attribute.Name == outermost => model.GetSymbolInfo(attribute, cancellationToken).Symbol,
+                _ => null,
+            };
+            if (created != null && !candidates.Contains(created, SymbolEqualityComparer.Default))
+            {
+                candidates.Add(created);
+            }
+
+            if (symbol is IMethodSymbol { IsGenericMethod: true } method && name is IdentifierNameSyntax)
+            {
+                // `Use(store)`: the call infers `Use<Store>` without naming Store.
+                var invocation = outermost.Parent is MemberAccessExpressionSyntax access && access.Name == outermost
+                    ? access.Parent as InvocationExpressionSyntax
+                    : outermost.Parent as InvocationExpressionSyntax;
+                candidates.AddRange(Unnamed(model, method.TypeArguments.SelectMany(Components), invocation?.ArgumentList, cancellationToken));
+            }
+
+            Report(context.ReportDiagnostic, model, name, name.GetLocation(), candidates, rules, cancellationToken);
+        }
+
+        /// <summary>
+        /// `var` stands for the type the compiler infers for it. A type that the initializer
+        /// names is reported there, so `var` reports only the types the code doesn't name.
+        /// </summary>
+        private static void AnalyzeVar(SyntaxNodeAnalysisContext context, IdentifierNameSyntax var, UseRule[] rules)
+        {
+            var model = context.SemanticModel;
+            var cancellationToken = context.CancellationToken;
+            IEnumerable<ITypeSymbol> types;
+            SyntaxNode? source;
+            switch (var.Parent)
+            {
+                case VariableDeclarationSyntax declaration when declaration.Type == var:
+                    types = new[] { model.GetTypeInfo(var, cancellationToken).Type! };
+                    source = declaration.Variables.FirstOrDefault()?.Initializer?.Value;
+                    break;
+                case ForEachStatementSyntax forEach when forEach.Type == var:
+                    types = new[] { model.GetTypeInfo(var, cancellationToken).Type! };
+                    source = forEach.Expression;
+                    break;
+                case DeclarationExpressionSyntax declaration when declaration.Type == var:
+                    // `var (a, b) = …`: the types of the variables the deconstruction declares.
+                    types = Designated(model, declaration.Designation, cancellationToken);
+                    source = declaration.Parent switch
+                    {
+                        ForEachVariableStatementSyntax forEach => forEach.Expression,
+                        AssignmentExpressionSyntax assignment when assignment.Left == declaration => assignment.Right,
+                        _ => null,
+                    };
+                    break;
+                default:
+                    return;
+            }
+
+            var candidates = Unnamed(model, types.SelectMany(Components), source, cancellationToken).ToList();
+            Report(context.ReportDiagnostic, model, var, var.GetLocation(), candidates, rules, cancellationToken);
+        }
+
+        private static IEnumerable<ITypeSymbol> Designated(SemanticModel model, VariableDesignationSyntax designation, System.Threading.CancellationToken cancellationToken)
+        {
+            switch (designation)
+            {
+                case SingleVariableDesignationSyntax single:
+                    if (model.GetDeclaredSymbol(single, cancellationToken) is ILocalSymbol local)
+                    {
+                        yield return local.Type;
+                    }
+
+                    break;
+                case ParenthesizedVariableDesignationSyntax parenthesized:
+                    foreach (var variable in parenthesized.Variables)
+                    {
+                        foreach (var type in Designated(model, variable, cancellationToken))
+                        {
+                            yield return type;
+                        }
+                    }
+
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Members that C# calls for a statement or expression with no name in source: the
+        /// enumerator pattern behind `foreach`, the awaiter pattern behind `await`, and
+        /// `Deconstruct` behind a deconstruction.
+        /// </summary>
+        private static void AnalyzeImplicitSyntax(SyntaxNodeAnalysisContext context, UseRule[] rules)
+        {
+            var model = context.SemanticModel;
+            var cancellationToken = context.CancellationToken;
+            var candidates = new List<ISymbol?>();
+            SyntaxToken at;
+            switch (context.Node)
+            {
+                case CommonForEachStatementSyntax forEach:
+                    var info = model.GetForEachStatementInfo(forEach);
+                    candidates.Add(info.GetEnumeratorMethod);
+                    candidates.Add(info.MoveNextMethod);
+                    candidates.Add(info.CurrentProperty);
+                    candidates.Add(info.DisposeMethod);
+                    candidates.Add(UserDefined(info.ElementConversion));
+                    if (forEach is ForEachVariableStatementSyntax variable)
+                    {
+                        candidates.AddRange(Deconstructed(model.GetDeconstructionInfo(variable)));
+                    }
+
+                    at = forEach.ForEachKeyword;
+                    break;
+                case AwaitExpressionSyntax await:
+                    var awaitInfo = model.GetAwaitExpressionInfo(await);
+                    candidates.Add(awaitInfo.GetAwaiterMethod);
+                    candidates.Add(awaitInfo.IsCompletedProperty);
+                    candidates.Add(awaitInfo.GetResultMethod);
+                    at = await.AwaitKeyword;
+                    break;
+                case AssignmentExpressionSyntax { Left: TupleExpressionSyntax or DeclarationExpressionSyntax } assignment:
+                    candidates.AddRange(Deconstructed(model.GetDeconstructionInfo(assignment)));
+                    at = assignment.OperatorToken;
+                    break;
+                default:
+                    return;
+            }
+
+            Report(context.ReportDiagnostic, model, context.Node, at.GetLocation(), candidates.OfType<ISymbol>().ToList(), rules, cancellationToken);
+        }
+
+        private static IEnumerable<ISymbol?> Deconstructed(DeconstructionInfo info)
+        {
+            yield return info.Method;
+            if (info.Conversion is { } conversion)
+            {
+                yield return UserDefined(conversion);
+            }
+
+            foreach (var nested in info.Nested)
+            {
+                foreach (var symbol in Deconstructed(nested))
+                {
+                    yield return symbol;
+                }
+            }
+        }
+
+        private static IMethodSymbol? UserDefined(Conversion conversion) =>
+            conversion.IsUserDefined ? conversion.MethodSymbol : null;
+
+        /// <summary>
+        /// Members that an operation calls with no name in source: user-defined operators and
+        /// conversions, indexers, the methods behind query clauses and collection initializers,
+        /// `Deconstruct` behind a positional pattern, the constructor behind `new()`, `base(…)`
+        /// and a collection expression, and the types `new()` and `new[]` infer.
+        /// </summary>
+        private static void AnalyzeImplicitOperation(OperationAnalysisContext context, UseRule[] rules)
+        {
+            var operation = context.Operation;
+            var model = operation.SemanticModel;
+            if (model == null)
+            {
+                return;
+            }
+
+            var cancellationToken = context.CancellationToken;
+            var syntax = operation.Syntax;
+            IEnumerable<ISymbol?> candidates;
+            Location location;
+            switch (operation)
+            {
+                case IInvocationOperation { Syntax: ConstructorInitializerSyntax initializer } invocation:
+                    candidates = new[] { invocation.TargetMethod };
+                    location = initializer.ThisOrBaseKeyword.GetLocation();
+                    break;
+                case IInvocationOperation { IsImplicit: true } invocation
+                    when invocation.TargetMethod.MethodKind != MethodKind.Constructor:
+                    // A query clause, or an element of a collection initializer. An implicit
+                    // constructor call is a base type's, which the type's base list names.
+                    candidates = new[] { invocation.TargetMethod };
+                    location = syntax is QueryClauseSyntax or SelectOrGroupClauseSyntax or OrderingSyntax or QueryContinuationSyntax
+                        ? syntax.GetFirstToken().GetLocation()
+                        : syntax.GetLocation();
+                    break;
+                case IBinaryOperation { OperatorMethod: { } method, Syntax: BinaryExpressionSyntax binary }:
+                    candidates = new[] { method };
+                    location = binary.OperatorToken.GetLocation();
+                    break;
+                case IUnaryOperation { OperatorMethod: { } method }:
+                    candidates = new[] { method };
+                    location = OperatorToken(syntax)?.GetLocation() ?? syntax.GetLocation();
+                    break;
+                case ICompoundAssignmentOperation { OperatorMethod: { } method, Syntax: AssignmentExpressionSyntax assignment }:
+                    candidates = new[] { method };
+                    location = assignment.OperatorToken.GetLocation();
+                    break;
+                case IIncrementOrDecrementOperation { OperatorMethod: { } method }:
+                    candidates = new[] { method };
+                    location = OperatorToken(syntax)?.GetLocation() ?? syntax.GetLocation();
+                    break;
+                case IConversionOperation { OperatorMethod: { } method }:
+                    candidates = new[] { method };
+                    location = syntax.GetLocation();
+                    break;
+                case IPropertyReferenceOperation { Property.IsIndexer: true } indexer when Brackets(syntax) is { } brackets:
+                    candidates = new[] { indexer.Property };
+                    location = brackets.GetLocation();
+                    break;
+                case IImplicitIndexerReferenceOperation indexer when Brackets(syntax) is { } brackets:
+                    // `store[^1]`: the int indexer, and Length or Count to count from the end.
+                    candidates = new[] { indexer.IndexerSymbol, indexer.LengthSymbol };
+                    location = brackets.GetLocation();
+                    break;
+                case IRecursivePatternOperation { DeconstructSymbol: { } deconstruct, Syntax: RecursivePatternSyntax { PositionalPatternClause: { } positional } }:
+                    candidates = new[] { deconstruct };
+                    location = positional.GetLocation();
+                    break;
+                case ICollectionExpressionOperation { ConstructMethod: { } construct }:
+                    candidates = new[] { construct };
+                    location = syntax.GetLocation();
+                    break;
+                case IObjectCreationOperation creation when syntax is ImplicitObjectCreationExpressionSyntax implicitCreation:
+                    candidates = new ISymbol?[] { creation.Constructor }.Concat(Components(creation.Type));
+                    location = implicitCreation.NewKeyword.GetLocation();
+                    break;
+                case IArrayCreationOperation { Type: IArrayTypeSymbol array } when syntax is ImplicitArrayCreationExpressionSyntax implicitArray:
+                    candidates = Unnamed(model, Components(array.ElementType), implicitArray.Initializer, cancellationToken);
+                    location = implicitArray.NewKeyword.GetLocation();
+                    break;
+                default:
+                    return;
+            }
+
+            Report(context.ReportDiagnostic, model, syntax, location, candidates.OfType<ISymbol>().ToList(), rules, cancellationToken);
+        }
+
+        private static SyntaxToken? OperatorToken(SyntaxNode syntax) => syntax switch
+        {
+            PrefixUnaryExpressionSyntax prefix => prefix.OperatorToken,
+            PostfixUnaryExpressionSyntax postfix => postfix.OperatorToken,
+            _ => null,
+        };
+
+        /// <summary>The brackets of an element access, as in `store[0]`, `store?[0]` or `{ [0] = x }`.</summary>
+        private static SyntaxNode? Brackets(SyntaxNode syntax) => syntax switch
+        {
+            ElementAccessExpressionSyntax access => access.ArgumentList,
+            ElementBindingExpressionSyntax binding => binding.ArgumentList,
+            ImplicitElementAccessSyntax implicitAccess => implicitAccess.ArgumentList,
+            _ => null,
+        };
+
+        /// <summary>
+        /// A name with the qualifiers that come before it: `B` in `A.B` gives `A.B`, so a
+        /// creation's or attribute's type is found from its last name.
+        /// </summary>
+        private static SyntaxNode OutermostName(SimpleNameSyntax name)
+        {
+            SyntaxNode current = name;
+            while (current.Parent is QualifiedNameSyntax qualified && qualified.Right == current
+                || current.Parent is AliasQualifiedNameSyntax alias && alias.Name == current)
+            {
+                current = current.Parent;
+            }
+
+            return current;
+        }
+
+        /// <summary>
+        /// The types a type is made of: itself, its type arguments, an array's element type. A
+        /// type parameter, `dynamic` and an anonymous type have no symbol a rule could name.
+        /// </summary>
+        private static IEnumerable<ITypeSymbol> Components(ITypeSymbol? type)
+        {
+            switch (type)
+            {
+                case IArrayTypeSymbol array:
+                    foreach (var component in Components(array.ElementType))
+                    {
+                        yield return component;
+                    }
+
+                    break;
+                case IPointerTypeSymbol pointer:
+                    foreach (var component in Components(pointer.PointedAtType))
+                    {
+                        yield return component;
+                    }
+
+                    break;
+                case INamedTypeSymbol named when named.TypeKind != TypeKind.Error && !named.IsAnonymousType:
+                    yield return named;
+                    foreach (var argument in named.TypeArguments)
+                    {
+                        foreach (var component in Components(argument))
+                        {
+                            yield return component;
+                        }
+                    }
+
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// The <paramref name="types"/> that <paramref name="source"/> doesn't name. A name in
+        /// source is reported where it's written, so an inferred type is reported only when no
+        /// name in the expression it came from stands for it.
+        /// </summary>
+        private static IEnumerable<ITypeSymbol> Unnamed(SemanticModel model, IEnumerable<ITypeSymbol> types, SyntaxNode? source, System.Threading.CancellationToken cancellationToken)
+        {
+            var list = types.ToList();
+            if (list.Count == 0 || source == null)
+            {
+                return list;
+            }
+
+            var named = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
+            foreach (var node in source.DescendantNodesAndSelf())
+            {
+                if (node is SimpleNameSyntax or PredefinedTypeSyntax
+                    && model.GetSymbolInfo(node, cancellationToken).Symbol is { } symbol)
+                {
+                    named.Add(symbol.OriginalDefinition);
+                    if (symbol is IMethodSymbol { MethodKind: MethodKind.Constructor } constructor)
+                    {
+                        named.Add(constructor.ContainingType.OriginalDefinition);
+                    }
+                }
+            }
+
+            return list.Where(t => !named.Contains(t.OriginalDefinition));
+        }
+
+        /// <summary>
+        /// Reports a reference at <paramref name="location"/> once for each rule that matches one
+        /// of <paramref name="candidates"/>, the symbols the code at <paramref name="at"/> uses.
+        /// The first matching candidate is the one the message names.
+        /// </summary>
+        private static void Report(
+            Action<Diagnostic> report,
+            SemanticModel model,
+            SyntaxNode at,
+            Location location,
+            IReadOnlyList<ISymbol> candidates,
+            UseRule[] rules,
+            System.Threading.CancellationToken cancellationToken)
+        {
+            if (candidates.Count == 0)
             {
                 return;
             }
@@ -102,19 +573,19 @@ namespace Rules.Engine
             {
                 if (usesScope && !scopeFound)
                 {
-                    scope = DeclarationAround(context.SemanticModel, name, context.CancellationToken);
+                    scope = DeclarationAround(model, at, cancellationToken);
                     scopeFound = true;
                 }
 
-                if (!target(symbol, scope))
+                var match = candidates.FirstOrDefault(c => target(c, scope));
+                if (match == null)
                 {
                     continue;
                 }
 
-                site ??= DescribeSite(context.SemanticModel.GetEnclosingSymbol(name.SpanStart, context.CancellationToken));
-                var display = symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
-                context.ReportDiagnostic(Diagnostic.Create(
-                    rule.Descriptor, name.GetLocation(), display, display, site, rule.Title));
+                site ??= DescribeSite(model.GetEnclosingSymbol(at.SpanStart, cancellationToken));
+                var display = match.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+                report(Diagnostic.Create(rule.Descriptor, location, display, display, site, rule.Title));
             }
         }
 
@@ -162,7 +633,24 @@ namespace Rules.Engine
 
             return symbol?.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat) ?? "<unknown>";
         }
-    
+
+        /// <summary>A `forbid attribute` rule bound to a compilation.</summary>
+        private sealed class AttributeRule
+        {
+            public AttributeRule(RuleDefinition rule, ImmutableArray<INamedTypeSymbol> types, SymbolTest declaration)
+            {
+                Rule = rule;
+                Types = types;
+                Declaration = declaration;
+            }
+
+            public RuleDefinition Rule { get; }
+
+            public ImmutableArray<INamedTypeSymbol> Types { get; }
+
+            public SymbolTest Declaration { get; }
+        }
+
         /// <summary>A `forbid` rule bound to a compilation. A plain class, since netstandard2.0 lacks what records need.</summary>
         private sealed class UseRule
         {

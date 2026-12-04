@@ -65,8 +65,8 @@ generator). `RulesGenerator` picks up every `.rules` file in `AdditionalFiles`.
   allows but the compiler can't generate yet is reported as RULES002 at that
   construct. Semantic errors are RULES003.
 - `Emitter` writes one sealed analyzer class with a `DiagnosticDescriptor` per
-  rule and a field per filter, and passes the rules' effects to the engine as
-  data. Rules and filters share each filter's field.
+  rule and a field per selector, and passes the rules' effects to the engine as
+  data. Rules and selectors share each selector's field.
 
 Errors in a rules file are reported at their place in that file, so they show
 up in the IDE and the build like C# errors. The generator emits nothing for a
@@ -77,8 +77,15 @@ set assembly, so the analyzer ships as one DLL. `RuleSetAnalyzer` registers
 only the Roslyn callbacks its rules need. `SymbolPredicate` and
 `SymbolResolver` resolve the names a rule mentions once per compilation, then
 test each symbol against them. `SymbolKeywords` defines the symbol kinds and
-modifiers. For `in`, the analyzer finds the declaration each reference is
-written in, and tests it and the declarations around it.
+modifiers. The analyzer reports each reference where it is written: each
+name, and each use that C# makes without one, such as the type `var` infers, a
+user-defined operator, an indexer, or the enumerator behind `foreach`. The
+grammar's Occurrences notes list them. For `in`, the analyzer finds the
+declaration each reference is written in, and tests it and the declarations
+around it. A rule that flags an
+attribute reports each matching attribute in source, and tests the
+declaration it is attached to. The binder lowers `restrict X to P` to a
+`forbid`, so the engine has no separate effect for it.
 
 **Example runner** (`net10.0`). After the rule set builds, `Rules.targets` runs
 it over every `.rules` file in the project. It checks each file in three
@@ -86,13 +93,13 @@ stages, and each stage runs only when the one before it passed:
 
 1. The preludes compile against the reference assemblies of the
    `examples target` (from the Basic.Reference.Assemblies packages).
-2. Every `using`, and every name a filter or rule mentions, resolves in that
+2. Every `using`, and every name a selector or rule mentions, resolves in that
    compilation (RULES011). The runner resolves names with the engine's own
    `SymbolResolver`, so it matches what the analyzer will do.
 3. Each `example` raises its rule at exactly the `[| |]` spans. Each
-   `counterexample` doesn't raise it at all (RULES010). A filter's examples
+   `counterexample` doesn't raise it at all (RULES010). A selector's examples
    check which declarations it matches: exactly the marked ones. The runner
-   gets the filter from the built analyzer, so it tests the generated code.
+   gets the selector from the built analyzer, so it tests the generated code.
 
 Problems print in MSBuild's error format at their exact place in the rules
 file. That includes C# errors in preludes and examples, which keep their own
@@ -190,7 +197,7 @@ through the generator, builds the analyzer, and runs the example runner.
 [Verify](https://github.com/VerifyTests/Verify) compares the outcome with the
 `.verified.txt` file beside the case. A snapshot shows each diagnostic under
 the line it points at, what the analyzer reported in rule examples, which
-symbols each filter matched in its examples, and the example counts. Every feature folder has a `valid.rules` that passes, plus a
+symbols each selector matched in its examples, and the example counts. Every feature folder has a `valid.rules` that passes, plus a
 case for each way the feature can fail. `unsupported/` records the RULES002
 errors for features that aren't built yet.
 
@@ -216,41 +223,54 @@ uses:
 - `ruleset`, `rule`, `severity`, `message`, `category`, `because`, `help`
 - `using` imports and aliases, `prelude` (named and unnamed), and
   `examples target`
-- `filter`, with its examples
-- `forbid` with symbol names (`System.Console`, `is DateTime` under
-  `using System`, `Contoso.Orders` for a namespace), combined with `or`,
-  `and`, `not`, `either` and `neither`
+- `selector`, with its examples
+- `forbid` and `restrict … to`, with symbol names (`System.Console`,
+  `is DateTime` under `using System`, `Contoso.Orders` for a namespace) and
+  wildcard patterns (`Contoso.**.Infrastructure`), combined with `or`, `and`,
+  `not`, `either` and `neither`
+- `attribute`, as an occurrence (`forbid attribute Audit`) and as a test of a
+  declaration
 - symbol kinds (`class`, `local function`, ...), bare modifiers (`static`,
   `protected internal`, ...), `nested` and `any`
 - `derives`, `implements` and `returns`
-- `in`, on an effect and in a filter
+- `in`, on an effect and in a selector
+- references without a name in source: `var`, constructors, operators,
+  indexers, `foreach`, `await`, deconstruction, collection initializers and
+  query clauses
 - `example` and `counterexample`
 
 The goal is to compile [samples/architecture.rules](samples/architecture.rules)
 and [samples/style.rules](samples/style.rules) and pass all their examples.
 `SampleExampleTests` already checks that every code block in those samples
-compiles. `SampleRuleTests` cuts the supported filters and rules out of the
-samples and checks that they pass their examples. Each step below lands a slice of the language and turns on rules
-in the samples.
+compiles. `SampleRuleTests` cuts the supported selectors and rules out of the
+samples and checks that they pass their examples. It leaves out fixes and fix
+examples until step 6, so a rule's detection is checked first. Each step below
+lands a slice of the language and turns on rules in the samples.
 
 1. **File-level declarations** (done)
    - `prelude`, `using` and `examples target`, with prelude C# errors and
      unresolved names reported in the rules file.
 
-2. **Filters and `in`** → ARCH001 (done)
-   - Filters, shared by the generated code, with their examples checked by
+2. **Selectors and `in`** → ARCH001 (done)
+   - Selectors, shared by the generated code, with their examples checked by
      the runner.
    - `derives`, `implements` and `returns`, including open generics such as
      `IRequestHandler<,>`.
    - Symbol kinds, bare modifiers, `nested` and `any`.
-   - `in`, on an effect and in a filter.
+   - `in`, on an effect and in a selector.
 
-3. **`restrict … to`, wildcard patterns and attributes** → ARCH004, then
-   detection for ARCH003
-   - Add `type` and `*`/`**` namespace patterns (`Contoso.**.Infrastructure`).
-   - Add `restrict X to P`, including the rule that a usage is allowed when
-     the code using it also matches X.
-   - Add `attribute` as something a rule can flag.
+3. **`restrict … to`, wildcard patterns and attributes** → ARCH004, and
+   detection for ARCH003 (done)
+   - `*` and `**` patterns over fully qualified names
+     (`Contoso.**.Infrastructure`, `**.Main`).
+   - `restrict X to P`, including the rule that a usage is allowed when the
+     code using it also matches X.
+   - `attribute` as something a rule can flag, and as a test of a
+     declaration.
+   - References without a name in source: the types that `var`, `new()`,
+     `new[]` and generic method calls infer, constructors, user-defined
+     operators and conversions, indexers, `foreach`, `await`, deconstruction,
+     collection initializers and query clauses.
 
 4. **`custom` conditions** → the boundary described under Scope
    - `custom Name` binds to a static method on the generated analyzer's

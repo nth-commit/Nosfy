@@ -1,0 +1,23 @@
+ruleset Contoso.Restrict
+
+// The allowance tests a restrict's occurrence conditions a second time, but
+// each unresolved name is reported once. The rule's examples are skipped.
+
+rule RST001 "Unresolved names"
+    restrict Contoso.Missing.Thing
+        to Contoso.Absent.Place
+
+    example ```
+        public class Service { }
+        ```
+
+rule RST002 "Resolves"
+    restrict System.Console
+        to **.Main
+
+    example ```
+        public class Service
+        {
+            public void Run() => System.[|Console|].WriteLine();
+        }
+        ```

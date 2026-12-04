@@ -5,7 +5,7 @@ examples target "net8.0"
 
 // Modifiers about storage test what a symbol is, not the keywords it spells out.
 
-filter Static
+selector Static
     static
 
     // Static classes, members, constructors and local functions. A const is
@@ -52,7 +52,7 @@ filter Static
         }
         ```
 
-filter ReadOnly
+selector ReadOnly
     readonly
 
     // Readonly fields, readonly structs and their members, readonly members of
@@ -100,7 +100,7 @@ filter ReadOnly
         }
         ```
 
-filter Const
+selector Const
     const
 
     // Const fields and const locals.
@@ -146,7 +146,7 @@ filter Const
         }
         ```
 
-filter StaticFields
+selector StaticFields
     field static not const
 
     example ```

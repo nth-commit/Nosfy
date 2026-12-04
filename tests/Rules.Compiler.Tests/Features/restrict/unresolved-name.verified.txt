@@ -1,0 +1,13 @@
+error RULES011 (7,14): 'Contoso.Missing.Thing' doesn't name a namespace, type or member in the examples' references (netstandard2.0)
+   7 |     restrict Contoso.Missing.Thing
+     |              ^^^^^^^^^^^^^^^^^^^^^
+
+error RULES011 (8,12): 'Contoso.Absent.Place' doesn't name a namespace, type or member in the examples' references (netstandard2.0)
+   8 |         to Contoso.Absent.Place
+     |            ^^^^^^^^^^^^^^^^^^^^
+
+reported RST002 (warning) (21,43): Resolves
+  21 |             public void Run() => System.[|Console|].WriteLine();
+     |                                           ^^^^^^^
+
+Examples: 1 passed, 0 failed.

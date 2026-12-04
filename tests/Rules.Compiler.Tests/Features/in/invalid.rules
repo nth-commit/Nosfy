@@ -8,6 +8,6 @@ rule IN002 "Nothing after in"
     forbid System.Console
         in
 
-rule IN003 "An unknown filter after in"
+rule IN003 "An unknown selector after in"
     forbid System.Console
         in Controller

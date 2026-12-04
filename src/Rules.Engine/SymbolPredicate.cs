@@ -49,8 +49,23 @@ namespace Rules.Engine
         /// <summary>`in P`: a declaration around the scope, the scope itself included, matches <paramref name="operand"/>.</summary>
         public static SymbolPredicate In(SymbolPredicate operand) => new InPredicate(operand);
 
-        /// <summary>`filter Name`: a named condition. It tests a symbol on its own wherever it is used.</summary>
-        public static SymbolPredicate Filter(string name, SymbolPredicate condition) => new FilterPredicate(name, condition);
+        /// <summary>`selector Name`: a named condition. It tests a symbol on its own wherever it is used.</summary>
+        public static SymbolPredicate Selector(string name, SymbolPredicate condition) => new SelectorPredicate(name, condition);
+
+        /// <summary>
+        /// A dotted pattern with wildcards, matched against a symbol's fully qualified name. Each
+        /// part is a name ("Contoso", or "IHandler`2" for an open generic), "*" for exactly one
+        /// segment, or "**" for zero or more. Only namespaces, types and members have a fully
+        /// qualified name; other symbols never match.
+        /// </summary>
+        public static SymbolPredicate Glob(params string[] parts) => new GlobPredicate(parts);
+
+        /// <summary>
+        /// `attribute T`: a declaration with an attribute whose class is, or derives from, the
+        /// attribute type <paramref name="reference"/> names. The name may leave out the
+        /// "Attribute" suffix, as in C#. <paramref name="imports"/> work as for <see cref="Symbol"/>.
+        /// </summary>
+        public static SymbolPredicate Attribute(string reference, params string[] imports) => new AttributePredicate(reference, imports);
 
         /// <summary>Whether the test reads its scope argument; when it doesn't, callers can skip computing it.</summary>
         public virtual bool UsesScope => false;
@@ -85,6 +100,21 @@ namespace Rules.Engine
 
                 yield return current;
             }
+        }
+
+        /// <summary>Whether <paramref name="type"/> is <paramref name="target"/>, a construction of it, or derives from or implements it.</summary>
+        internal static bool IsOrInherits(ITypeSymbol type, INamedTypeSymbol target)
+        {
+            for (var current = type; current != null; current = current.BaseType)
+            {
+                if (SymbolEqualityComparer.Default.Equals(current.OriginalDefinition, target))
+                {
+                    return true;
+                }
+            }
+
+            return target.TypeKind == TypeKind.Interface
+                && type.AllInterfaces.Any(i => SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, target));
         }
 
         private static IEnumerable<ITypeSymbol> DerivesFrom(ISymbol symbol)
@@ -142,25 +172,25 @@ namespace Rules.Engine
             return type == null ? Enumerable.Empty<ITypeSymbol>() : new[] { type };
         }
 
-        /// <summary>What one compilation's binding shares: each filter binds once, however many conditions use it.</summary>
+        /// <summary>What one compilation's binding shares: each selector binds once, however many conditions use it.</summary>
         internal sealed class Binding
         {
-            private readonly Dictionary<FilterPredicate, SymbolTest> _filters = new Dictionary<FilterPredicate, SymbolTest>();
+            private readonly Dictionary<SelectorPredicate, SymbolTest> _selectors = new Dictionary<SelectorPredicate, SymbolTest>();
 
             public Binding(Compilation compilation) => Compilation = compilation;
 
             public Compilation Compilation { get; }
 
-            public SymbolTest Filter(FilterPredicate filter)
+            public SymbolTest Selector(SelectorPredicate selector)
             {
-                if (!_filters.TryGetValue(filter, out var test))
+                if (!_selectors.TryGetValue(selector, out var test))
                 {
-                    // Bound through a forwarder, so a filter that refers to itself can't recurse forever here.
+                    // Bound through a forwarder, so a selector that refers to itself can't recurse forever here.
                     SymbolTest? bound = null;
-                    _filters[filter] = (symbol, scope) => bound!(symbol, scope);
-                    var condition = filter.Condition.Bind(this);
+                    _selectors[selector] = (symbol, scope) => bound!(symbol, scope);
+                    var condition = selector.Condition.Bind(this);
                     bound = (symbol, scope) => condition(symbol, symbol.ContainingSymbol);
-                    test = _filters[filter] = bound;
+                    test = _selectors[selector] = bound;
                 }
 
                 return test;
@@ -247,9 +277,9 @@ namespace Rules.Engine
             }
         }
 
-        internal sealed class FilterPredicate : SymbolPredicate
+        internal sealed class SelectorPredicate : SymbolPredicate
         {
-            public FilterPredicate(string name, SymbolPredicate condition)
+            public SelectorPredicate(string name, SymbolPredicate condition)
             {
                 Name = name;
                 Condition = condition;
@@ -259,7 +289,7 @@ namespace Rules.Engine
 
             public SymbolPredicate Condition { get; }
 
-            internal override SymbolTest Bind(Binding binding) => binding.Filter(this);
+            internal override SymbolTest Bind(Binding binding) => binding.Selector(this);
         }
 
         private sealed class SymbolReferencePredicate : SymbolPredicate
@@ -302,20 +332,6 @@ namespace Rules.Engine
                 }
             }
 
-            private static bool IsOrInherits(ITypeSymbol type, INamedTypeSymbol target)
-            {
-                for (var current = type; current != null; current = current.BaseType)
-                {
-                    if (SymbolEqualityComparer.Default.Equals(current.OriginalDefinition, target))
-                    {
-                        return true;
-                    }
-                }
-
-                return target.TypeKind == TypeKind.Interface
-                    && type.AllInterfaces.Any(i => SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, target));
-            }
-
             private static bool IsOrOverrides(ISymbol symbol, ISymbol target)
             {
                 if (symbol is IMethodSymbol { ReducedFrom: { } unreduced })
@@ -341,6 +357,107 @@ namespace Rules.Engine
                 IEventSymbol @event => @event.OverriddenEvent,
                 _ => null,
             };
+        }
+
+        private sealed class GlobPredicate : SymbolPredicate
+        {
+            private readonly (string Name, int Arity)[] _parts;
+
+            public GlobPredicate(string[] parts) =>
+                _parts = parts.Select(p => p == "*" || p == "**" ? (p, -1) : SymbolResolver.SplitArity(p)).ToArray();
+
+            internal override SymbolTest Bind(Binding binding) =>
+                (symbol, _) => QualifiedName(symbol) is { } name && Matches(0, name, 0);
+
+            private bool Matches(int part, List<(string Name, int Arity)> name, int segment)
+            {
+                if (part == _parts.Length)
+                {
+                    return segment == name.Count;
+                }
+
+                var (pattern, arity) = _parts[part];
+                if (pattern == "**")
+                {
+                    for (var next = segment; next <= name.Count; next++)
+                    {
+                        if (Matches(part + 1, name, next))
+                        {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                }
+
+                if (segment == name.Count)
+                {
+                    return false;
+                }
+
+                // A part without a generic suffix matches the name at any arity.
+                var matches = pattern == "*" ||
+                    (pattern == name[segment].Name && (arity == 0 || arity == name[segment].Arity));
+                return matches && Matches(part + 1, name, segment + 1);
+            }
+
+            /// <summary>The segments of a namespace's, type's or member's fully qualified name, outermost first; null for any other symbol.</summary>
+            private static List<(string Name, int Arity)>? QualifiedName(ISymbol symbol)
+            {
+                var segments = new List<(string, int)>();
+                for (var current = symbol; !(current is INamespaceSymbol { IsGlobalNamespace: true }); current = current.ContainingSymbol)
+                {
+                    if (current == null || Segment(current) is not { } segment)
+                    {
+                        return null;
+                    }
+
+                    segments.Add(segment);
+                }
+
+                segments.Reverse();
+                return segments.Count == 0 ? null : segments;
+            }
+
+            private static (string, int)? Segment(ISymbol symbol) => symbol switch
+            {
+                INamespaceSymbol ns => (ns.Name, 0),
+                INamedTypeSymbol type => (type.Name, type.Arity),
+
+                // As in C#, a constructor is named after its type.
+                IMethodSymbol { MethodKind: MethodKind.Constructor or MethodKind.StaticConstructor } constructor => (constructor.ContainingType.Name, 0),
+                IMethodSymbol { MethodKind: MethodKind.LocalFunction or MethodKind.AnonymousFunction } => null,
+                IMethodSymbol { AssociatedSymbol: not null } => null,
+                IMethodSymbol { ExplicitInterfaceImplementations: { Length: > 0 } implemented } => (implemented[0].Name, implemented[0].Arity),
+                IMethodSymbol method => (method.Name, method.Arity),
+                IPropertySymbol { ExplicitInterfaceImplementations: { Length: > 0 } implemented } => (implemented[0].Name, 0),
+                IEventSymbol { ExplicitInterfaceImplementations: { Length: > 0 } implemented } => (implemented[0].Name, 0),
+                IPropertySymbol or IFieldSymbol or IEventSymbol => (symbol.Name, 0),
+                _ => null,
+            };
+        }
+
+        private sealed class AttributePredicate : SymbolPredicate
+        {
+            private readonly string _reference;
+            private readonly string[] _imports;
+
+            public AttributePredicate(string reference, string[] imports)
+            {
+                _reference = reference;
+                _imports = imports;
+            }
+
+            internal override SymbolTest Bind(Binding binding)
+            {
+                var types = SymbolResolver.ResolveAttribute(binding.Compilation, _reference, _imports);
+                if (types.IsEmpty)
+                {
+                    return (_, _) => false;
+                }
+
+                return (symbol, _) => symbol.GetAttributes().Any(a => a.AttributeClass is { } type && types.Any(t => IsOrInherits(type, t)));
+            }
         }
     }
 }

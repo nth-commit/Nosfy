@@ -184,10 +184,10 @@ rule IN008 "Not in a method"
         }
         ```
 
-filter OrdersApi
+selector OrdersApi
     class in Contoso.Orders
 
-rule IN009 "In a filter, and in conditions"
+rule IN009 "In a selector, and in conditions"
     forbid System.Console
         in OrdersApi
 

@@ -1,9 +1,0 @@
-error RULES002 (4,5): 'restrict' is not supported by this version of the rules compiler
-   4 |     restrict System.Console
-     |     ^^^^^^^^
-
-error RULES002 (5,9): 'to' is not supported by this version of the rules compiler
-   5 |         to Contoso.Cli.Program
-     |         ^^
-
-No analyzer generated.

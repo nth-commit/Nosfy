@@ -2,7 +2,7 @@ ruleset Contoso.In
 
 examples target "net8.0"
 
-// In a filter, `in` tests the declarations around a symbol: the symbols that
+// In a selector, `in` tests the declarations around a symbol: the symbols that
 // contain it, up to the namespaces, but not the symbol itself.
 
 prelude ```
@@ -12,7 +12,7 @@ prelude ```
     }
     ```
 
-filter InOrders
+selector InOrders
     in Contoso.Orders
 
     example "every declaration inside the namespace, at any depth" ```
@@ -38,7 +38,7 @@ filter InOrders
         }
         ```
 
-filter InMethods
+selector InMethods
     in method
 
     example "local functions and lambdas are inside the method; accessors and constructors aren't methods" ```
@@ -63,7 +63,7 @@ filter InMethods
         }
         ```
 
-filter InProperties
+selector InProperties
     in property
 
     example "a local in an accessor, and an indexer's parameters" ```
@@ -80,7 +80,7 @@ filter InProperties
         }
         ```
 
-filter NestedTypes
+selector NestedTypes
     type in type
 
     example "the same types as `nested`" ```
@@ -95,7 +95,7 @@ filter NestedTypes
         }
         ```
 
-filter OrderParameters
+selector OrderParameters
     parameter in (constructor in Contoso.Orders)
 
     example "conditions in the operand test each declaration around the symbol" ```
@@ -115,7 +115,7 @@ filter OrderParameters
         }
         ```
 
-filter TopLevelTypes
+selector TopLevelTypes
     type
     not (in any)
 

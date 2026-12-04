@@ -41,14 +41,14 @@ namespace Rules.Compiler.Binding
 
         private readonly List<RulesDiagnostic> _diagnostics = new List<RulesDiagnostic>();
 
-        private readonly HashSet<string> _filters = new HashSet<string>();
+        private readonly HashSet<string> _selectors = new HashSet<string>();
 
-        /// <summary>Each bound filter, by name, with the filters its condition refers to.</summary>
-        private readonly Dictionary<string, (BoundPredicate? Condition, List<FilterReferenceSyntax> References)> _boundFilters =
-            new Dictionary<string, (BoundPredicate?, List<FilterReferenceSyntax>)>();
+        /// <summary>Each bound selector, by name, with the selectors its condition refers to.</summary>
+        private readonly Dictionary<string, (BoundPredicate? Condition, List<SelectorReferenceSyntax> References)> _boundSelectors =
+            new Dictionary<string, (BoundPredicate?, List<SelectorReferenceSyntax>)>();
 
-        /// <summary>While a filter binds: the filters it refers to.</summary>
-        private List<FilterReferenceSyntax>? _references;
+        /// <summary>While a selector binds: the selectors it refers to.</summary>
+        private List<SelectorReferenceSyntax>? _references;
 
         /// <summary>`using Alias = Name`: alias to the namespace or type it names.</summary>
         private readonly Dictionary<string, string> _aliases = new Dictionary<string, string>();
@@ -79,12 +79,12 @@ namespace Rules.Compiler.Binding
 
             var usings = BindUsings(syntax.Usings);
 
-            foreach (var filter in syntax.Filters)
+            foreach (var selector in syntax.Selectors)
             {
-                // A filter whose name is missing was reported by the parser.
-                if (filter.Name.Value.Length > 0 && !_filters.Add(filter.Name.Value))
+                // A selector whose name is missing was reported by the parser.
+                if (selector.Name.Value.Length > 0 && !_selectors.Add(selector.Name.Value))
                 {
-                    Error(filter.Name.Span, $"A filter named '{filter.Name.Value}' is already defined");
+                    Error(selector.Name.Span, $"A selector named '{selector.Name.Value}' is already defined");
                 }
             }
 
@@ -97,8 +97,8 @@ namespace Rules.Compiler.Binding
             {
                 switch (item.Value)
                 {
-                    case FilterSyntax filter:
-                        BindFilter(filter);
+                    case SelectorSyntax selector:
+                        BindSelector(selector);
                         break;
                     case PreludeSyntax prelude:
                         preludes.Add(BindPrelude(prelude, preludeNames));
@@ -134,50 +134,50 @@ namespace Rules.Compiler.Binding
             return new BoundRuleSet(
                 syntax.Name.ToString(),
                 parts[parts.Length - 1].Value + "RuleSetAnalyzer",
-                OrderFilters(syntax.Filters),
+                OrderSelectors(syntax.Selectors),
                 rules.ToImmutable(),
                 new BoundExamples(target?.Framework.Value ?? ExampleTargets.Default, preludes.ToImmutable(), usings));
         }
 
-        private void BindFilter(FilterSyntax filter)
+        private void BindSelector(SelectorSyntax selector)
         {
-            _references = new List<FilterReferenceSyntax>();
-            var condition = BindCondition(filter.Condition, Context.Symbol);
-            if (filter.Name.Value.Length > 0 && !_boundFilters.ContainsKey(filter.Name.Value))
+            _references = new List<SelectorReferenceSyntax>();
+            var condition = BindCondition(selector.Condition, Context.Symbol);
+            if (selector.Name.Value.Length > 0 && !_boundSelectors.ContainsKey(selector.Name.Value))
             {
-                _boundFilters.Add(filter.Name.Value, (condition, _references));
+                _boundSelectors.Add(selector.Name.Value, (condition, _references));
             }
 
             _references = null;
         }
 
         /// <summary>
-        /// Puts each filter after the filters it refers to, so generated code can initialize
-        /// them in order. A filter that refers to itself, directly or through others, is an
+        /// Puts each selector after the selectors it refers to, so generated code can initialize
+        /// them in order. A selector that refers to itself, directly or through others, is an
         /// error at the reference that closes the loop.
         /// </summary>
-        private ImmutableArray<BoundFilter> OrderFilters(ImmutableArray<FilterSyntax> filters)
+        private ImmutableArray<BoundSelector> OrderSelectors(ImmutableArray<SelectorSyntax> selectors)
         {
-            var ordered = ImmutableArray.CreateBuilder<BoundFilter>();
+            var ordered = ImmutableArray.CreateBuilder<BoundSelector>();
             var done = new HashSet<string>();
             var path = new List<string>();
 
             void Visit(string name)
             {
-                if (done.Contains(name) || !_boundFilters.TryGetValue(name, out var filter))
+                if (done.Contains(name) || !_boundSelectors.TryGetValue(name, out var selector))
                 {
                     return;
                 }
 
                 path.Add(name);
-                foreach (var reference in filter.References)
+                foreach (var reference in selector.References)
                 {
                     var target = reference.Name.Value;
                     var loop = path.IndexOf(target);
                     if (loop >= 0)
                     {
                         var cycle = path.Skip(loop).Append(target);
-                        Error(reference.Span, $"Filter '{target}' refers to itself: {string.Join(" -> ", cycle)}");
+                        Error(reference.Span, $"Selector '{target}' refers to itself: {string.Join(" -> ", cycle)}");
                     }
                     else
                     {
@@ -187,15 +187,15 @@ namespace Rules.Compiler.Binding
 
                 path.RemoveAt(path.Count - 1);
                 done.Add(name);
-                if (filter.Condition is { } condition)
+                if (selector.Condition is { } condition)
                 {
-                    ordered.Add(new BoundFilter(name, condition));
+                    ordered.Add(new BoundSelector(name, condition));
                 }
             }
 
-            foreach (var filter in filters)
+            foreach (var selector in selectors)
             {
-                Visit(filter.Name.Value);
+                Visit(selector.Name.Value);
             }
 
             return ordered.ToImmutable();
@@ -371,18 +371,111 @@ namespace Rules.Compiler.Binding
             return effect;
         }
 
+        /// <summary>
+        /// Splits an effect's top-level conditions into the occurrence's and the `in`, `at` or `to`
+        /// after them, which the parser puts last. An `attribute T` among the occurrence's
+        /// conditions makes the occurrence that attribute; the other conditions then test the
+        /// declaration it is attached to.
+        /// </summary>
         private BoundEffect? BindEffect(EffectSyntax effect)
         {
             var verb = effect.Verb.Value;
-            if (verb != "forbid")
+            if (verb == "require")
             {
-                // Walk the conditions anyway, so unknown filters and the like are reported too.
-                BindCondition(effect.Condition, verb == "restrict" ? Context.Restrict : Context.Effect);
-                NotSupported(effect.Verb.Span, $"'{verb}'");
+                // Walk the conditions anyway, so unknown selectors and the like are reported too.
+                BindCondition(effect.Condition, Context.Effect);
+                NotSupported(effect.Verb.Span, "'require'");
                 return null;
             }
 
-            return BindCondition(effect.Condition, Context.Effect) is { } predicate ? (BoundEffect?)new BoundForbidUse(predicate) : null;
+            var restrict = verb == "restrict";
+            var context = restrict ? Context.Restrict : Context.Effect;
+            var operands = effect.Condition is AllConditionSyntax all ? all.Operands : ImmutableArray.Create(effect.Condition);
+            var locate = operands[operands.Length - 1] is LocateConditionSyntax last ? last : null;
+            var occurrence = locate == null ? operands : operands.RemoveAt(operands.Length - 1);
+
+            var attributes = occurrence.Where(o => o is AttributeConditionSyntax).ToList();
+            var attribute = attributes.Count > 0 && attributes[0] is AttributeConditionSyntax first ? first : null;
+            foreach (var extra in attributes.Skip(1))
+            {
+                Error(extra.Span, $"An occurrence is one attribute, and this effect's is 'attribute {attribute!.Attribute}'");
+            }
+
+            var conditions = attribute == null ? occurrence : occurrence.Where(o => !(o is AttributeConditionSyntax)).ToImmutableArray();
+            var bound = BindOperands(conditions, context);
+            var attributeType = attribute == null ? null : BindAttributeType(attribute.Attribute);
+            var ok = bound != null && (attribute == null || attributeType != null);
+
+            BoundPredicate? where = null;
+            BoundPredicate? allowed = null;
+            if (restrict)
+            {
+                if (locate == null)
+                {
+                    Error(effect.Verb.Span, "A 'restrict' needs 'to' and where the occurrence is allowed, as in 'restrict Infrastructure to Contoso.**.Composition'");
+                    ok = false;
+                }
+                else if (locate.Keyword.Value != "to")
+                {
+                    Error(locate.Keyword.Span, $"A 'restrict' says where the occurrence is allowed with 'to'; '{locate.Keyword.Value}' can't come before it");
+                    ok = false;
+                }
+                else
+                {
+                    // Like `in`'s operand, `to`'s tests declarations, each on its own.
+                    allowed = BindCondition(locate.Operand, Context.Symbol);
+                    ok &= allowed != null;
+                }
+
+                if (conditions.IsEmpty && attribute == null)
+                {
+                    Error(effect.Verb.Span, "A 'restrict' needs an occurrence before 'to', such as a name or a selector");
+                    ok = false;
+                }
+            }
+            else if (locate != null)
+            {
+                where = BindLocate(locate, context);
+                ok &= where != null;
+            }
+
+            if (!ok)
+            {
+                return null;
+            }
+
+            var tested = All(bound!.Value.Select(b => (BoundPredicate?)b).ToArray());
+            if (attributeType != null)
+            {
+                // An attached occurrence gets no allowance for matching its own conditions: the
+                // declaration carrying it always does.
+                var declaration = restrict
+                    ? All(tested, new BoundNotPredicate(new BoundInPredicate(allowed!.Value)))
+                    : All(tested, where);
+                return new BoundForbidAttribute(attributeType, declaration);
+            }
+
+            // A reference is allowed where `to` holds, and where its own conditions hold around
+            // it, so infrastructure may use infrastructure.
+            var target = restrict
+                ? All(tested, new BoundNotPredicate(new BoundInPredicate(new BoundOrPredicate(ImmutableArray.Create(allowed!.Value, tested)))))
+                : All(tested, where);
+            return new BoundForbidUse(target);
+        }
+
+        /// <summary>The conditions that are there, joined by AND: `any` for none, the condition itself for one.</summary>
+        private static BoundPredicate All(params BoundPredicate?[] conditions)
+        {
+            var present = conditions
+                .Where(c => c.HasValue)
+                .SelectMany(c => c!.Value is BoundAndPredicate and ? and.Operands : ImmutableArray.Create(c.Value))
+                .ToImmutableArray();
+            return present.Length switch
+            {
+                0 => new BoundKeywordPredicate("any"),
+                1 => present[0],
+                _ => new BoundAndPredicate(present),
+            };
         }
 
         /// <summary>Where a condition is, which decides what `in`, `at` and `to` may do there.</summary>
@@ -394,7 +487,7 @@ namespace Rules.Compiler.Binding
             /// <summary>A `restrict`'s conditions, where `to` belongs.</summary>
             Restrict,
 
-            /// <summary>A filter, or the operand of a relation: a symbol on its own, where `at` and `to` mean nothing.</summary>
+            /// <summary>A selector, or the operand of a relation: a symbol on its own, where `at` and `to` mean nothing.</summary>
             Symbol,
         }
 
@@ -408,15 +501,15 @@ namespace Rules.Compiler.Binding
                 : null,
             NotConditionSyntax not => BindCondition(not.Operand, context) is { } operand ? new BoundNotPredicate(operand) : null,
             LocateConditionSyntax locate => BindLocate(locate, context),
-            FilterReferenceSyntax filter => BindFilterReference(filter),
-            PatternConditionSyntax { Pattern.HasWildcards: true } pattern => Unsupported<BoundPredicate>(pattern.Span, "A wildcard pattern"),
+            SelectorReferenceSyntax selector => BindSelectorReference(selector),
+            PatternConditionSyntax { Pattern.HasWildcards: true } pattern => BindGlob(pattern.Pattern),
             PatternConditionSyntax pattern => BindSymbol(pattern.Pattern.AsTypeRef()!),
             IsConditionSyntax @is => BindIs(@is),
             KeywordConditionSyntax keyword => new BoundKeywordPredicate(keyword.Keyword),
             RelationConditionSyntax relation => BindRelation(relation),
             ParametersConditionSyntax parameters => Unsupported<BoundPredicate>(parameters.Span, parameters.Contains ? "'parameters contains'" : "'parameters'"),
             AssemblyConditionSyntax assembly => Unsupported<BoundPredicate>(assembly.Span, "'assembly'"),
-            AttributeConditionSyntax attribute => Unsupported<BoundPredicate>(attribute.Span, "'attribute'"),
+            AttributeConditionSyntax attribute => BindAttributeType(attribute.Attribute) is { } type ? new BoundAttributePredicate(type) : (BoundPredicate?)null,
             ModifierConditionSyntax modifier => Unsupported<BoundPredicate>(modifier.Span, "'modifier'"),
             NameTestSyntax test => Unsupported<BoundPredicate>(test.Span, $"'{test.Keyword.Value}'"),
             FileConditionSyntax file => Unsupported<BoundPredicate>(file.Span, "'file'"),
@@ -427,8 +520,8 @@ namespace Rules.Compiler.Binding
         };
 
         /// <summary>
-        /// `in` tests the declarations around a symbol or reference. `at` waits for `require`,
-        /// and `to` for `restrict`. Neither means anything for a symbol on its own.
+        /// `in` tests the declarations around a symbol or reference. `at` waits for `require`.
+        /// A `restrict`'s top-level `to` is bound with its effect, so any `to` here is misplaced.
         /// </summary>
         private BoundPredicate? BindLocate(LocateConditionSyntax locate, Context context)
         {
@@ -441,11 +534,13 @@ namespace Rules.Compiler.Binding
 
             if (context == Context.Symbol)
             {
-                Error(locate.Keyword.Span, $"'{keyword}' can't be used here: a filter, and the operand of 'derives', 'implements' or 'returns', test a symbol on its own; use 'in' for the declarations around it");
+                Error(locate.Keyword.Span, $"'{keyword}' can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements' and 'returns', test a symbol on its own; use 'in' for the declarations around it");
             }
-            else if (keyword == "to" && context != Context.Restrict)
+            else if (keyword == "to")
             {
-                Error(locate.Keyword.Span, "'to' belongs to 'restrict'; use 'in' to say where an occurrence is");
+                Error(locate.Keyword.Span, context == Context.Restrict
+                    ? "'to' goes at the top level of a 'restrict', after the occurrence, as in 'restrict Infrastructure to Contoso.**.Composition'"
+                    : "'to' belongs to 'restrict'; use 'in' to say where an occurrence is");
             }
             else
             {
@@ -469,16 +564,16 @@ namespace Rules.Compiler.Binding
             return BindCondition(relation.Operand, Context.Symbol) is { } operand ? (BoundPredicate?)new BoundRelationPredicate(kind, operand) : null;
         }
 
-        private BoundPredicate? BindFilterReference(FilterReferenceSyntax reference)
+        private BoundPredicate? BindSelectorReference(SelectorReferenceSyntax reference)
         {
-            if (!_filters.Contains(reference.Name.Value))
+            if (!_selectors.Contains(reference.Name.Value))
             {
-                Error(reference.Span, $"No filter is named '{reference.Name.Value}'; a single name must be a filter or a C# type keyword such as 'bool'");
+                Error(reference.Span, $"No selector is named '{reference.Name.Value}'; a single name must be a selector or a C# type keyword such as 'bool'");
                 return null;
             }
 
             _references?.Add(reference);
-            return new BoundFilterPredicate(reference.Name.Value);
+            return new BoundSelectorPredicate(reference.Name.Value);
         }
 
         private BoundPredicate? BindIs(IsConditionSyntax @is)
@@ -498,7 +593,15 @@ namespace Rules.Compiler.Binding
         /// the file's imports, searched when it doesn't resolve as written (see Names in
         /// the grammar's static semantics).
         /// </summary>
-        private BoundPredicate? BindSymbol(TypeRefSyntax reference)
+        private BoundPredicate? BindSymbol(TypeRefSyntax reference) =>
+            BindName(reference) is { } name ? new BoundSymbolPredicate(name.Reference, name.Imports, reference.Span) : (BoundPredicate?)null;
+
+        /// <summary>`attribute T`'s name, resolved like any other, with the "Attribute" suffix optional.</summary>
+        private BoundAttributeType? BindAttributeType(TypeRefSyntax reference) =>
+            BindName(reference) is { } name ? new BoundAttributeType(name.Reference, name.Imports, reference.Span) : null;
+
+        /// <summary>A name in metadata form, with a leading alias expanded, and the imports to search when it has none.</summary>
+        private (string Reference, ImmutableArray<string> Imports)? BindName(TypeRefSyntax reference)
         {
             if (BindSymbolReference(reference) is not { } name)
             {
@@ -508,11 +611,38 @@ namespace Rules.Compiler.Binding
             var first = reference.Parts[0];
             if (first.OpenArity == 0 && first.Arguments.IsEmpty && _aliases.TryGetValue(first.Name.Value, out var aliased))
             {
-                var rest = name.Substring(first.Name.Value.Length);
-                return new BoundSymbolPredicate(aliased + rest, ImmutableArray<string>.Empty, reference.Span);
+                return (aliased + name.Substring(first.Name.Value.Length), ImmutableArray<string>.Empty);
             }
 
-            return new BoundSymbolPredicate(name, _imports, reference.Span);
+            return (name, _imports);
+        }
+
+        /// <summary>
+        /// A pattern with wildcards. It matches fully qualified names as written, so `using`
+        /// doesn't apply.
+        /// </summary>
+        private BoundPredicate? BindGlob(PatternSyntax pattern)
+        {
+            var parts = ImmutableArray.CreateBuilder<string>(pattern.Parts.Length);
+            foreach (var part in pattern.Parts)
+            {
+                if (part.Wildcard is { } wildcard)
+                {
+                    parts.Add(wildcard.Value);
+                    continue;
+                }
+
+                var name = part.Name!;
+                if (!name.Arguments.IsEmpty)
+                {
+                    NotSupported(name.Span, "A closed generic type reference");
+                    return null;
+                }
+
+                parts.Add(name.OpenArity > 0 ? $"{name.Name.Value}`{name.OpenArity}" : name.Name.Value);
+            }
+
+            return new BoundGlobPredicate(parts.MoveToImmutable());
         }
 
         /// <returns>The bound operands, or null when any operand failed to bind.</returns>

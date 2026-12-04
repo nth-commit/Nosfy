@@ -54,7 +54,7 @@ namespace Rules.Compiler.Tests
         {
             const string text =
                 Header +
-                "filter Data\n" +
+                "selector Data\n" +
                 "    either\n" +
                 "        is DbContext\n" +
                 "        is ,\n" +
@@ -63,7 +63,7 @@ namespace Rules.Compiler.Tests
             var result = Parser.Parse(text);
 
             Assert.Single(result.Diagnostics);
-            Assert.Equal("either(is DbContext, error, is System.Data.IDbConnection)", ParserTests.Show(result.RuleSet.Filters[0].Condition));
+            Assert.Equal("either(is DbContext, error, is System.Data.IDbConnection)", ParserTests.Show(result.RuleSet.Selectors[0].Condition));
         }
 
         [Theory]

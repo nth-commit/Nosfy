@@ -10,7 +10,7 @@ namespace Rules.ExampleRunner
     /// <summary>A symbol declared in an example, with the name that declares it.</summary>
     public sealed record Declaration(ISymbol Symbol, TextSpan Name);
 
-    /// <summary>The symbols an example declares, which a filter example checks.</summary>
+    /// <summary>The symbols an example declares, which a selector example checks.</summary>
     public static class Declarations
     {
         /// <summary>
@@ -99,7 +99,7 @@ namespace Rules.ExampleRunner
         /// <summary>Equality for declared symbols: by symbol, except namespaces, which compare by name.</summary>
         public static readonly IEqualityComparer<ISymbol> Comparer = new SymbolComparer();
 
-        /// <summary>How a filter example names a symbol: its kind, then its name and where it is.</summary>
+        /// <summary>How a selector example names a symbol: its kind, then its name and where it is.</summary>
         public static string Describe(ISymbol symbol)
         {
             var kind = Kind(symbol);

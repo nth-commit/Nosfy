@@ -2,7 +2,7 @@ ruleset Contoso.Modifiers
 
 // Accessibility keywords test the declared accessibility, each keyword one part of it.
 
-filter Public
+selector Public
     public
 
     // Interface members are public without saying so.
@@ -30,7 +30,7 @@ filter Public
         class Hidden { }
         ```
 
-filter Internal
+selector Internal
     internal
 
     // `internal` includes protected internal. A top-level type is internal
@@ -59,7 +59,7 @@ filter Internal
         class [|Hidden|] { }
         ```
 
-filter Protected
+selector Protected
     protected
 
     // `protected` includes protected internal and private protected.
@@ -87,7 +87,7 @@ filter Protected
         class Hidden { }
         ```
 
-filter Private
+selector Private
     private
 
     // `private` includes private protected. A member is private without saying so.
@@ -115,7 +115,7 @@ filter Private
         class Hidden { }
         ```
 
-filter ProtectedInternal
+selector ProtectedInternal
     protected internal
 
     // Juxtaposed keywords combine as in C#.
@@ -143,7 +143,7 @@ filter ProtectedInternal
         class Hidden { }
         ```
 
-filter PrivateProtected
+selector PrivateProtected
     private protected
 
     example ```
@@ -170,7 +170,7 @@ filter PrivateProtected
         class Hidden { }
         ```
 
-filter NotPublic
+selector NotPublic
     not public
 
     // Parameters, locals and namespaces have no accessibility at all.

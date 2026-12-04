@@ -1,24 +1,24 @@
-ruleset Contoso.Filters
+ruleset Contoso.Selectors
 
-// A filter's names must resolve when the examples compile. Its examples are
-// skipped, and so are the examples of every filter and rule that uses it. The
-// error is reported once, in the filter.
+// A selector's names must resolve when the examples compile. Its examples are
+// skipped, and so are the examples of every selector and rule that uses it. The
+// error is reported once, in the selector.
 
-filter Controller
+selector Controller
     derives Microsoft.AspNetCore.Mvc.ControllerBase
 
     example ```
         public class [|OrdersController|] { }
         ```
 
-filter ApiController
+selector ApiController
     Controller public
 
     example ```
         public class [|OrdersController|] { }
         ```
 
-rule FLT001 "Uses the filter"
+rule FLT001 "Uses the selector"
     forbid System.Console
         in Controller
 
@@ -29,7 +29,7 @@ rule FLT001 "Uses the filter"
         }
         ```
 
-filter Fine
+selector Fine
     class
 
     example ```

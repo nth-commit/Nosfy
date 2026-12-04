@@ -15,11 +15,11 @@ prelude ```
     }
     ```
 
-filter TestMethod
+selector TestMethod
     method
     attribute Xunit.Fact
 
-filter Awaitable
+selector Awaitable
     method
     returns either
         System.Threading.Tasks.Task

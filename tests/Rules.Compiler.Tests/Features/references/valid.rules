@@ -1,0 +1,294 @@
+ruleset Contoso.References
+
+examples target "net8.0"
+
+// A reference is a use of a symbol in source. Most references are names. C#
+// also uses symbols that the code doesn't name: the constructor behind `new` or
+// an attribute name, user-defined operators and conversions, indexers, the
+// enumerator behind `foreach`, the awaiter behind `await`, `Deconstruct`, the
+// methods behind query clauses and collection initializers, and the types that
+// `var`, `new()`, `new[]` and generic method calls infer. Each is reported at
+// the syntax that causes it.
+
+prelude ```
+    using System;
+    using System.Collections;
+    using System.Collections.Generic;
+    using System.Runtime.CompilerServices;
+
+    namespace Contoso.Infra
+    {
+        public class Store : IEnumerable<int>
+        {
+            public int this[int index] => index;
+            public int Length => 0;
+
+            public static Store operator +(Store left, Store right) => left;
+            public static Store operator -(Store store) => store;
+            public static implicit operator int(Store store) => 0;
+            public static explicit operator string(Store store) => "";
+
+            public void Save() { }
+            public void Add(int item) { }
+            public void Deconstruct(out int first, out int second) => (first, second) = (0, 0);
+            public StoreAwaiter GetAwaiter() => new StoreAwaiter();
+            public IEnumerator<int> GetEnumerator() { yield break; }
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        }
+
+        public class StoreAwaiter : INotifyCompletion
+        {
+            public bool IsCompleted => true;
+            public int GetResult() => 0;
+            public void OnCompleted(Action continuation) { }
+        }
+
+        public static class StoreQueries
+        {
+            public static Store Where(this Store store, Func<int, bool> predicate) => store;
+            public static Store Select(this Store store, Func<int, int> selector) => store;
+        }
+
+        public class AuditAttribute : Attribute { }
+    }
+
+    namespace Contoso.Composition
+    {
+        public static class Stores
+        {
+            public static Contoso.Infra.Store Create() => new Contoso.Infra.Store();
+            public static T Pass<T>(T value) => value;
+        }
+    }
+    ```
+
+selector Infra
+    Contoso.Infra.**
+
+rule REF001 "The app doesn't use infrastructure"
+    message "{site} uses {target}"
+
+    forbid Infra
+        in Contoso.App.**
+
+    example "operators, conversions and indexers" ```
+        using Contoso.Infra;
+
+        namespace Contoso.App
+        {
+            public class Checkout
+            {
+                public int Total([|Store|] store)
+                {
+                    int first = store[|[0]|];
+                    int last = store[|[^1]|];
+                    [|Store|] sum = store [|+|] store;
+                    sum [|+=|] store;
+                    [|Store|] negated = [|-|]store;
+                    int count = [|store|];
+                    string text = [|(string)store|];
+                    return first + last + count + text.Length;
+                }
+            }
+        }
+        ```
+
+    example "foreach, deconstruction and await" ```
+        using System.Threading.Tasks;
+        using Contoso.Infra;
+
+        namespace Contoso.App
+        {
+            public class Checkout
+            {
+                public async Task<int> Run([|Store|] store)
+                {
+                    int total = 0;
+                    [|foreach|] (int item in store)
+                    {
+                        total += item;
+                    }
+
+                    var (first, second) [|=|] store;
+                    int result = [|await|] store;
+                    return total + first + second + result;
+                }
+            }
+        }
+        ```
+
+    example "query clauses, collection initializers, collection expressions and positional patterns" ```
+        using Contoso.Infra;
+
+        namespace Contoso.App
+        {
+            public class Checkout
+            {
+                public bool Fill()
+                {
+                    [|Store|] filled = new [|Store|] { [|1|], [|2|] };
+                    [|Store|] query = from item in filled [|where|] item > 0 [|select|] item + 1;
+                    [|Store|] collected = [|[1, 2]|];
+                    return collected is [|(0, 0)|];
+                }
+            }
+        }
+        ```
+
+    counterexample "dynamic binds at run time, so no symbol is known" ```
+        using Contoso.Composition;
+
+        namespace Contoso.App
+        {
+            public class Checkout
+            {
+                public void Save()
+                {
+                    dynamic store = Stores.Create();
+                    store.Save();
+                    store[0].ToString();
+                }
+            }
+        }
+        ```
+
+rule REF002 "The app doesn't use infrastructure types"
+    message "{site} uses {target}"
+
+    forbid type Infra
+        in Contoso.App.**
+
+    example "var, new(), new[] and generic method calls infer a type" ```
+        using Contoso.Composition;
+        using Contoso.Infra;
+
+        namespace Contoso.App
+        {
+            public class Checkout
+            {
+                public void Run()
+                {
+                    [|var|] store = Stores.Create();
+                    [|var|] passed = Stores.[|Pass|](store);
+                    [|var|] stores = [|new|][] { store, passed };
+                    [|Store|] made = [|new|]();
+                    foreach ([|var|] each in stores) { }
+                }
+            }
+        }
+        ```
+
+    example "a type the expression names is reported where it is written" ```
+        using Contoso.Composition;
+        using Contoso.Infra;
+
+        namespace Contoso.App
+        {
+            public class Checkout
+            {
+                public void Run()
+                {
+                    var store = new [|Store|]();
+                    var passed = Stores.Pass<[|Store|]>(store);
+                    var stores = new[] { new [|Store|]() };
+                }
+            }
+        }
+        ```
+
+    example "an attribute name names its class" ```
+        using Contoso.Infra;
+
+        namespace Contoso.App
+        {
+            [[|Audit|]]
+            public class Checkout { }
+        }
+        ```
+
+    counterexample "a member's use is not its type's use" ```
+        using Contoso.Composition;
+
+        namespace Contoso.App
+        {
+            public class Checkout
+            {
+                public int Run()
+                {
+                    int first = Stores.Create()[0];
+                    Stores.Create().Save();
+                    return first;
+                }
+            }
+        }
+        ```
+
+rule REF003 "The app doesn't construct stores"
+    message "{site} uses {target}"
+
+    forbid **.Store.Store
+        in Contoso.App.**
+
+    example "new, new(), base(…) and a collection expression call a constructor" ```
+        using Contoso.Infra;
+
+        namespace Contoso.App
+        {
+            public class AuditedStore : Store
+            {
+                public AuditedStore() : [|base|]() { }
+            }
+
+            public class Checkout
+            {
+                public void Run()
+                {
+                    Store store = new [|Store|]();
+                    Store made = [|new|]();
+                    Store collected = [|[1, 2]|];
+                }
+            }
+        }
+        ```
+
+    counterexample "a type name doesn't call a constructor" ```
+        using Contoso.Composition;
+        using Contoso.Infra;
+
+        namespace Contoso.App
+        {
+            public class Checkout
+            {
+                public Store Run() => Stores.Create();
+            }
+        }
+        ```
+
+rule REF004 "Nothing calls int's members"
+    forbid System.Int32.*
+
+    example "a method call" ```
+        namespace Contoso.App
+        {
+            public class Totals
+            {
+                public int Compare(int a, int b) => a.[|CompareTo|](b);
+            }
+        }
+        ```
+
+    counterexample "a built-in operator calls no method" ```
+        namespace Contoso.App
+        {
+            public class Totals
+            {
+                public int Sum(int a, int b)
+                {
+                    int sum = a + b;
+                    sum += a;
+                    sum++;
+                    return -sum;
+                }
+            }
+        }
+        ```

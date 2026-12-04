@@ -4,22 +4,15 @@ rule UNS001 "Parameters"
     forbid System.Console.WriteLine
         parameters (string)
 
-rule UNS002 "Attributes"
-    forbid attribute System.ObsoleteAttribute
-
-rule UNS003 "Modifiers as written"
+rule UNS002 "Modifiers as written"
     forbid modifier sealed
 
-rule UNS004 "Name tests"
+rule UNS003 "Name tests"
     forbid prefix "Get"
 
-rule UNS005 "Assembly, file and custom"
+rule UNS004 "Assembly, file and custom"
     forbid
         either
             assembly Contoso.*
             file "*.g.cs"
             custom IsGenerated
-
-rule UNS006 "Wildcards"
-    forbid System.Console
-        in Contoso.**.Infrastructure

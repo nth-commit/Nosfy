@@ -23,7 +23,7 @@ prelude ```
 
 // `derives`: a strict base class matches the operand.
 
-filter Mammals
+selector Mammals
     derives is Animal
 
     // A base class however far up. The base class itself doesn't derive from
@@ -45,7 +45,7 @@ filter Mammals
         public class Plain { }
         ```
 
-filter Classes
+selector Classes
     derives object
 
     // Every class and record class derives from object. Structs, enums,
@@ -67,7 +67,7 @@ filter Classes
         public class [|Plain|] { }
         ```
 
-filter Boxes
+selector Boxes
     derives is Box<>
 
     // An open generic matches every construction of it.
@@ -88,7 +88,7 @@ filter Boxes
         public class Plain { }
         ```
 
-filter Pets
+selector Pets
     derives is Pet
 
     // Records derive from records.
@@ -109,7 +109,7 @@ filter Pets
         public class Plain { }
         ```
 
-filter ShapeLike
+selector ShapeLike
     derives (abstract class)
 
     // The operand is any condition, tested on each base class on its own.
@@ -130,7 +130,7 @@ filter ShapeLike
         public class Plain { }
         ```
 
-filter FromZoo
+selector FromZoo
     derives (in Contoso.Zoo)
 
     // `in` in the operand tests the declarations around the base class.
@@ -151,10 +151,10 @@ filter FromZoo
         public class Plain { }
         ```
 
-filter Puppies
+selector Puppies
     derives Mammals
 
-    // A filter as the operand.
+    // A selector as the operand.
     example ```
         using Contoso.Zoo;
 
@@ -172,7 +172,7 @@ filter Puppies
         public class Plain { }
         ```
 
-filter ValueTypes
+selector ValueTypes
     derives System.ValueType
 
     // Structs derive from System.ValueType in metadata, but only classes and

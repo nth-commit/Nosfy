@@ -1,16 +1,16 @@
-ruleset Contoso.Filters
+ruleset Contoso.Selectors
 
-filter Classes
+selector Classes
     class
 
-    example "a marked name the filter doesn't match" ```
+    example "a marked name the selector doesn't match" ```
         public class [|Order|]
         {
             public void [|Ship|]() { }
         }
         ```
 
-    example "a declaration the filter matches but that isn't marked" ```
+    example "a declaration the selector matches but that isn't marked" ```
         public class [|Order|] { }
         public class Invoice { }
         public class Receipt { }

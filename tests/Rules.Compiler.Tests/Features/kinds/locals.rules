@@ -5,7 +5,7 @@ examples target "net8.0"
 
 // Symbol kinds declared inside members, each tested against the same declarations.
 
-filter Parameters
+selector Parameters
     parameter
 
     // Method, local function and lambda parameters.
@@ -38,7 +38,7 @@ filter Parameters
         }
         ```
 
-filter TypeParameters
+selector TypeParameters
     typeparam
 
     // Type parameters of types and of methods.
@@ -71,7 +71,7 @@ filter TypeParameters
         }
         ```
 
-filter Locals
+selector Locals
     local
 
     // Variables, constants, foreach and catch variables, and pattern variables.
@@ -104,7 +104,7 @@ filter Locals
         }
         ```
 
-filter LocalFunctions
+selector LocalFunctions
     local function
 
     example ```
@@ -136,7 +136,7 @@ filter LocalFunctions
         }
         ```
 
-filter LocalConstants
+selector LocalConstants
     local const
 
     // `const` matches constant locals as well as const fields.

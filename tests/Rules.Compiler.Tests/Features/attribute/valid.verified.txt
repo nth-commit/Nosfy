@@ -1,0 +1,145 @@
+reported ATT001 (warning) (43,22): [Contoso.Annotations.AuditAttribute] on Example
+  43 |         [assembly: [|Audit|]]
+     |                      ^^^^^
+
+reported ATT001 (warning) (47,16): [Contoso.Annotations.AuditAttribute] on Contoso.Orders.Order<T>
+  47 |             [[|Audit|]]
+     |                ^^^^^
+
+reported ATT001 (warning) (48,35): [Contoso.Annotations.AuditAttribute] on T
+  48 |             public class Order<[[|Audit|]] T>
+     |                                   ^^^^^
+
+reported ATT001 (warning) (50,20): [Contoso.Annotations.AuditAttribute] on Contoso.Orders.Order<T>._lines
+  50 |                 [[|Audit|]]
+     |                    ^^^^^
+
+reported ATT001 (warning) (53,20): [Contoso.Annotations.AuditAttribute] on Contoso.Orders.Order<T>.Shipped
+  53 |                 [[|Audit|]]
+     |                    ^^^^^
+
+reported ATT001 (warning) (56,20): [Contoso.Annotations.AuditAttribute] on Contoso.Orders.Order<T>.Order()
+  56 |                 [[|Audit|]]
+     |                    ^^^^^
+
+reported ATT001 (warning) (59,20): [Contoso.Annotations.AuditAttribute] on Contoso.Orders.Order<T>.Name
+  59 |                 [[|Audit|]]
+     |                    ^^^^^
+
+reported ATT001 (warning) (62,24): [Contoso.Annotations.AuditAttribute] on Contoso.Orders.Order<T>.Name
+  62 |                     [[|Audit|]]
+     |                        ^^^^^
+
+reported ATT001 (warning) (66,20): [Contoso.Annotations.AuditAttribute] on Contoso.Orders.Order<T>.this[int]
+  66 |                 [[|Audit|]]
+     |                    ^^^^^
+
+reported ATT001 (warning) (69,20): [Contoso.Annotations.AuditAttribute] on Contoso.Orders.Order<T>.Ship(int)
+  69 |                 [[|Audit|]]
+     |                    ^^^^^
+
+reported ATT001 (warning) (70,28): [Contoso.Annotations.AuditAttribute] on Contoso.Orders.Order<T>.Ship(int)
+  70 |                 [return: [|Audit|]]
+     |                            ^^^^^
+
+reported ATT001 (warning) (71,36): [Contoso.Annotations.AuditAttribute] on int count
+  71 |                 public int Ship([[|Audit|]] int count)
+     |                                    ^^^^^
+
+reported ATT001 (warning) (73,24): [Contoso.Annotations.AuditAttribute] on Local()
+  73 |                     [[|Audit|]]
+     |                        ^^^^^
+
+reported ATT001 (warning) (76,43): [Contoso.Annotations.AuditAttribute] on lambda
+  76 |                     Func<int> lambda = [[|Audit|]] () => count;
+     |                                           ^^^^^
+
+reported ATT001 (warning) (81,16): [Contoso.Annotations.SecurityAuditAttribute] on Contoso.Orders.Money
+  81 |             [[|SecurityAudit|]]
+     |                ^^^^^^^^^^^^^
+
+reported ATT001 (warning) (84,16): [Contoso.Annotations.AuditAttribute] on Contoso.Orders.IPriced
+  84 |             [[|Audit|]]
+     |                ^^^^^
+
+reported ATT001 (warning) (87,16): [Contoso.Annotations.AuditAttribute] on Contoso.Orders.Status
+  87 |             [[|Audit|]]
+     |                ^^^^^
+
+reported ATT001 (warning) (90,20): [Contoso.Annotations.AuditAttribute] on Contoso.Orders.Status.Open
+  90 |                 [[|Audit|]]
+     |                    ^^^^^
+
+reported ATT001 (warning) (94,16): [Contoso.Annotations.AuditAttribute] on Contoso.Orders.Changed
+  94 |             [[|Audit|]]
+     |                ^^^^^
+
+reported ATT002 (warning) (105,12): With the suffix written
+ 105 |         [[|Audit|]]
+     |            ^^^^^
+
+reported ATT002 (warning) (108,12): With the suffix written
+ 108 |         [[|AuditAttribute()|]]
+     |            ^^^^^^^^^^^^^^^^
+
+reported ATT003 (warning) (125,12): An attribute class without the suffix
+ 125 |         [[|Contoso.Annotations.Generated|]]
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+reported ATT003 (warning) (128,12): An attribute class without the suffix
+ 128 |         [[|Generated|]]
+     |            ^^^^^^^^^
+
+reported ATT004 (warning) (143,16): Order.Ship() is audited but not reviewed
+ 143 |             [[|Audit|]]
+     |                ^^^^^
+
+reported ATT005 (warning) (161,12): Audits inside classes
+ 161 |         [[|Audit|]]
+     |            ^^^^^
+
+reported ATT005 (warning) (164,16): Audits inside classes
+ 164 |             [[|Audit|]]
+     |                ^^^^^
+
+reported ATT005 (warning) (165,33): Audits inside classes
+ 165 |             public void Ship([[|Audit|]] int count) { }
+     |                                 ^^^^^
+
+reported ATT006 (warning) (186,12): Audits belong on services
+ 186 |         [[|Audit|]]
+     |            ^^^^^
+
+reported ATT006 (warning) (189,16): Audits belong on services
+ 189 |             [[|Audit|]]
+     |                ^^^^^
+
+reported ATT007 (warning) (241,36): Billing.Run() uses Ledger
+ 241 |                 var ledger = new [|Ledger|]();
+     |                                    ^^^^^^
+
+reported ATT007 (warning) (242,19): Billing.Run() uses Ledger
+ 242 |                 [|Ledger|].[|Post|]();
+     |                   ^^^^^^
+
+reported ATT007 (warning) (242,30): Billing.Run() uses Ledger.Post()
+ 242 |                 [|Ledger|].[|Post|]();
+     |                              ^^^^
+
+reported ATT008 (warning) (257,44): Console inside audited code
+ 257 |             public void Ship() => System.[|Console|].WriteLine("ship");
+     |                                            ^^^^^^^
+
+matched Audited (213,24): class Order
+ 213 |         public class [|Order|]
+     |                        ^^^^^
+
+matched Audited (216,27): method Order.Ship(int)
+ 216 |             public void [|Ship|]([Audit] int [|count|]) { }
+     |                           ^^^^
+
+matched Audited (216,48): parameter count in Order.Ship(int)
+ 216 |             public void [|Ship|]([Audit] int [|count|]) { }
+     |                                                ^^^^^
+
+Examples: 11 passed, 0 failed.

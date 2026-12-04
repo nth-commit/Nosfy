@@ -1,4 +1,4 @@
-error RULES003 (4,12): No filter is named 'Unknown'; a single name must be a filter or a C# type keyword such as 'bool'
+error RULES003 (4,12): No selector is named 'Unknown'; a single name must be a selector or a C# type keyword such as 'bool'
    4 |     forbid Unknown
      |            ^^^^^^^
 
@@ -6,16 +6,12 @@ error RULES002 (7,39): A closed generic type reference is not supported by this 
    7 |     forbid System.Collections.Generic.List<int>
      |                                       ^^^^^^^^^
 
-error RULES002 (10,12): A wildcard pattern is not supported by this version of the rules compiler
-  10 |     forbid System.**.Console
-     |            ^^^^^^^^^^^^^^^^^
-
-error RULES001 (13,11): Expected a condition, found the end of the line
-  13 |     forbid
+error RULES001 (10,11): Expected a condition, found the end of the line
+  10 |     forbid
      |           ^
 
-error RULES001 (16,27): Expected the end of the line, found ','
-  16 |     forbid System.Console ,
+error RULES001 (13,27): Expected the end of the line, found ','
+  13 |     forbid System.Console ,
      |                           ^
 
 No analyzer generated.

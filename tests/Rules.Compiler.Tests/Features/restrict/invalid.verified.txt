@@ -1,0 +1,29 @@
+error RULES003 (4,5): A 'restrict' needs 'to' and where the occurrence is allowed, as in 'restrict Infrastructure to Contoso.**.Composition'
+   4 |     restrict System.Console
+     |     ^^^^^^^^
+
+error RULES003 (8,9): A 'restrict' says where the occurrence is allowed with 'to'; 'in' can't come before it
+   8 |         in Contoso.Orders
+     |         ^^
+
+error RULES003 (13,9): A 'restrict' says where the occurrence is allowed with 'to'; 'at' can't come before it
+  13 |         at class
+     |         ^^
+
+error RULES003 (17,5): A 'restrict' needs 'to' and where the occurrence is allowed, as in 'restrict Infrastructure to Contoso.**.Composition'
+  17 |     restrict System.Console
+     |     ^^^^^^^^
+
+error RULES003 (18,14): 'to' goes at the top level of a 'restrict', after the occurrence, as in 'restrict Infrastructure to Contoso.**.Composition'
+  18 |         not (to Contoso.Cli)
+     |              ^^
+
+error RULES003 (22,24): 'to' can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements' and 'returns', test a symbol on its own; use 'in' for the declarations around it
+  22 |         to Contoso.Cli to Contoso.Web
+     |                        ^^
+
+error RULES003 (25,5): A 'restrict' needs an occurrence before 'to', such as a name or a selector
+  25 |     restrict
+     |     ^^^^^^^^
+
+No analyzer generated.

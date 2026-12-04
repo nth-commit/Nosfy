@@ -23,7 +23,7 @@ prelude ```
 
 // `implements`: an interface the type implements, directly or not, matches the operand.
 
-filter Walkers
+selector Walkers
     implements is IWalker
 
     // Directly, through another interface, or through a base class. An
@@ -47,12 +47,12 @@ filter Walkers
         public class Plain { }
         ```
 
-filter Handlers
+selector Handlers
     implements is IHandler<,>
     not abstract
 
     // An open generic matches every construction. This is the sample's Handler
-    // filter.
+    // selector.
     example ```
         using Contoso.Zoo;
 
@@ -71,7 +71,7 @@ filter Handlers
         public class Plain { }
         ```
 
-filter AnyHandler
+selector AnyHandler
     implements is IHandler<,>
 
     example ```
@@ -92,7 +92,7 @@ filter AnyHandler
         public class Plain { }
         ```
 
-filter Disposable
+selector Disposable
     implements System.IDisposable
 
     example ```
@@ -113,7 +113,7 @@ filter Disposable
         public class Plain { }
         ```
 
-filter Enumerable
+selector Enumerable
     implements System.Collections.IEnumerable
 
     // Interfaces of base classes in the framework count. Enums implement
@@ -136,7 +136,7 @@ filter Enumerable
         public class Plain { }
         ```
 
-filter ImplementsAnything
+selector ImplementsAnything
     implements any
 
     // Enums implement IComparable, IConvertible and more through System.Enum.
@@ -159,7 +159,7 @@ filter ImplementsAnything
         public class Plain { }
         ```
 
-filter Constrained
+selector Constrained
     typeparam implements any
 
     // A type parameter implements the interfaces of its constraints.

@@ -5,7 +5,7 @@ examples target "net8.0"
 // `returns`: the return type, or the type of a property, field, parameter or
 // local, matches the operand.
 
-filter Ints
+selector Ints
     returns int
 
     // Methods, fields, parameters and locals of exactly int: int? and int[]
@@ -37,7 +37,7 @@ filter Ints
         }
         ```
 
-filter Void
+selector Void
     returns void
 
     // Constructors don't count, though they return nothing.
@@ -68,7 +68,7 @@ filter Void
         }
         ```
 
-filter Arrays
+selector Arrays
     returns System.Array
 
     // Array types derive from System.Array.
@@ -99,7 +99,7 @@ filter Arrays
         }
         ```
 
-filter Sequences
+selector Sequences
     returns System.Collections.IEnumerable
 
     // string, arrays and lists all implement IEnumerable.
@@ -130,7 +130,7 @@ filter Sequences
         }
         ```
 
-filter Nullables
+selector Nullables
     returns System.Nullable<>
 
     example ```
@@ -160,7 +160,7 @@ filter Nullables
         }
         ```
 
-filter Generic
+selector Generic
     returns typeparam
 
     example ```
@@ -190,7 +190,7 @@ filter Generic
         }
         ```
 
-filter Tasks
+selector Tasks
     returns System.Threading.Tasks.Task<>
 
     // An async method returns its declared Task type.
@@ -221,7 +221,7 @@ filter Tasks
         }
         ```
 
-filter ValueTypes
+selector ValueTypes
     returns struct
 
     // int, int?, tuples: the operand tests the type itself.
@@ -252,7 +252,7 @@ filter ValueTypes
         }
         ```
 
-filter ReturnsAnything
+selector ReturnsAnything
     returns any
 
     // Events, types and constructors have no type to test.

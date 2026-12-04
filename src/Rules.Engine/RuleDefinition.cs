@@ -31,4 +31,26 @@ namespace Rules.Engine
 
         public SymbolPredicate Target { get; }
     }
+
+    /// <summary>
+    /// `forbid attribute T`: any attribute whose class is, or derives from, the attribute type
+    /// <see cref="Attribute"/> names, on a declaration that matches <see cref="Declaration"/>.
+    /// </summary>
+    public sealed class ForbidAttribute : RuleEffect
+    {
+        /// <param name="declaration">Tests the declaration the attribute is attached to; its `in` starts at that declaration.</param>
+        /// <param name="attribute">The attribute type's name, as for <see cref="SymbolPredicate.Attribute"/>.</param>
+        public ForbidAttribute(SymbolPredicate declaration, string attribute, params string[] imports)
+        {
+            Declaration = declaration;
+            Attribute = attribute;
+            Imports = imports;
+        }
+
+        public SymbolPredicate Declaration { get; }
+
+        public string Attribute { get; }
+
+        public string[] Imports { get; }
+    }
 }

@@ -1,0 +1,26 @@
+ruleset Contoso.Restrict
+
+rule RST001 "Without to"
+    restrict System.Console
+
+rule RST002 "in before to"
+    restrict System.Console
+        in Contoso.Orders
+        to Contoso.Cli
+
+rule RST003 "at before to"
+    restrict System.Console
+        at class
+        to Contoso.Cli
+
+rule RST004 "to under not"
+    restrict System.Console
+        not (to Contoso.Cli)
+
+rule RST005 "to inside to"
+    restrict System.Console
+        to Contoso.Cli to Contoso.Web
+
+rule RST006 "Nothing before to"
+    restrict
+        to Contoso.Cli

@@ -242,7 +242,7 @@ namespace Rules.Compiler.Language
         private Token? Optional(TokenKind kind) => At(kind) ? Advance() : null;
 
         /// <summary>
-        /// A part of a header line (a rule's ID, a filter's name). When it's missing, reports
+        /// A part of a header line (a rule's ID, a selector's name). When it's missing, reports
         /// that once per header and returns an empty token in its place, so the item keeps
         /// its other parts and its body.
         /// </summary>
@@ -411,7 +411,7 @@ namespace Rules.Compiler.Language
                 // that starts no item is taken for a broken header, and skipped.
                 var lineStart = _pos;
                 var error = Unexpected("'ruleset' and the rule set's name on the first line");
-                if (!(AtKeyword("rule") || AtKeyword("filter") || AtKeyword("prelude") || AtKeyword("examples") || AtKeyword("using")))
+                if (!(AtKeyword("rule") || AtKeyword("selector") || AtKeyword("prelude") || AtKeyword("examples") || AtKeyword("using")))
                 {
                     SkipRestOfLine(0, stopAtIndent: false);
                 }
@@ -509,15 +509,15 @@ namespace Rules.Compiler.Language
             return new UsingSyntax(alias, ParseQualifiedName(), SpanFrom(start));
         }
 
-        // Item ::= Filter | Prelude | ExampleTarget | Rule
+        // Item ::= Selector | Prelude | ExampleTarget | Rule
         private ItemSyntax ParseItem()
         {
             var start = StartOf;
-            if (TryKeyword("filter"))
+            if (TryKeyword("selector"))
             {
-                // Filter ::= 'filter' Identifier ( Line FilterBlock? | FilterBlock )
+                // Selector ::= 'selector' Identifier ( Line SelectorBlock? | SelectorBlock )
                 var failed = false;
-                var name = HeaderPart(TokenKind.Identifier, "a filter name", ref failed);
+                var name = HeaderPart(TokenKind.Identifier, "a selector name", ref failed);
                 if (failed)
                 {
                     SkipRestOfLine(_depth, stopAtIndent: true);
@@ -525,7 +525,7 @@ namespace Rules.Compiler.Language
 
                 var examples = ImmutableArray.CreateBuilder<ExampleSyntax>();
                 var condition = ParseBody(examples, headerFailed: failed);
-                return new FilterSyntax(name, condition, examples.ToImmutable(), SpanFrom(start));
+                return new SelectorSyntax(name, condition, examples.ToImmutable(), SpanFrom(start));
             }
 
             if (TryKeyword("prelude"))
@@ -548,7 +548,7 @@ namespace Rules.Compiler.Language
                 return ParseRule();
             }
 
-            throw Unexpected("'rule', 'filter', 'prelude' or 'examples'");
+            throw Unexpected("'rule', 'selector', 'prelude' or 'examples'");
         }
 
         // ------------------------------------------------------------ rules
@@ -796,11 +796,11 @@ namespace Rules.Compiler.Language
         // ------------------------------------------------------------ conditions
 
         /// <summary>
-        /// Body ::= Line Block? | Block, and for a filter, Line FilterBlock? | FilterBlock.
+        /// Body ::= Line Block? | Block, and for a selector, Line SelectorBlock? | SelectorBlock.
         /// The lines are joined by AND; an `in`, `at` or `to` takes the rest of the body.
         /// A line that fails becomes an ErrorConditionSyntax.
         /// </summary>
-        /// <param name="examples">Where a filter's examples go; null where examples aren't allowed.</param>
+        /// <param name="examples">Where a selector's examples go; null where examples aren't allowed.</param>
         /// <param name="headerFailed">The line holding the body already reported an error; don't report a missing first line.</param>
         private ConditionSyntax ParseBody(ImmutableArray<ExampleSyntax>.Builder? examples, bool headerFailed = false)
         {
@@ -855,7 +855,7 @@ namespace Rules.Compiler.Language
                         ParseLine(segments);
                         if (examples != null && examples.Count > 0)
                         {
-                            Misplaced(lineSpan, "A filter's conditions come before its examples");
+                            Misplaced(lineSpan, "A selector's conditions come before its examples");
                         }
                     },
                     span =>
@@ -1024,7 +1024,7 @@ namespace Rules.Compiler.Language
                     throw Error(Current.Span, $"'{Current.Value}' is not qualified; write its full name, or 'is {Current.Value}<…>'");
                 }
 
-                return new FilterReferenceSyntax(Advance(), SpanFrom(start));
+                return new SelectorReferenceSyntax(Advance(), SpanFrom(start));
             }
 
             if (!At(TokenKind.Keyword))
@@ -1128,7 +1128,7 @@ namespace Rules.Compiler.Language
             var pattern = ParsePattern();
             if (pattern.Parts.Length < 2)
             {
-                throw Error(pattern.Span, $"'{pattern}' needs a dotted name, as in '**.Main'");
+                throw Error(pattern.Span, $"'{pattern}' needs a dotted name, as in '**.Main'; use 'any' to match every symbol");
             }
 
             return new PatternConditionSyntax(pattern, SpanFrom(start));
@@ -1343,7 +1343,7 @@ namespace Rules.Compiler.Language
             Advance();
             if (!counter && AtKeyword("fix"))
             {
-                throw Error(Current.Span, "'example fix' belongs to a rule; a filter has no fixes");
+                throw Error(Current.Span, "'example fix' belongs to a rule; a selector has no fixes");
             }
 
             var label = Optional(TokenKind.String);

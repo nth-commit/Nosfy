@@ -19,7 +19,7 @@ namespace Rules.Compiler.Tests
     /// file goes through the pipeline a rule-set build runs: the generator compiles it, the
     /// generated analyzer is built with the engine, and the example runner checks the file.
     /// Verify keeps the outcome in X.verified.txt beside X.rules: every diagnostic drawn under
-    /// the line it points at, what the analyzer reported in rule examples, what each filter
+    /// the line it points at, what the analyzer reported in rule examples, what each selector
     /// matched in its examples, and how many examples passed.
     ///
     /// A changed outcome fails the test and writes X.received.txt, which Verify opens in a
@@ -103,7 +103,7 @@ namespace Rules.Compiler.Tests
 
                 foreach (var match in result.Matches.OrderBy(m => m.Span.Start))
                 {
-                    entries.Add(Entry(source, match.Span, $"matched {match.Filter}", match.Symbol));
+                    entries.Add(Entry(source, match.Span, $"matched {match.Selector}", match.Symbol));
                 }
 
                 summary = $"Examples: {result.Passed} passed, {result.Failed} failed.";

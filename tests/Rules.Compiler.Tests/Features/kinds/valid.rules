@@ -6,7 +6,7 @@ examples target "net8.0"
 // Symbol kinds that name types, and `nested` and `any`, each tested against the
 // same declarations.
 
-filter Namespaces
+selector Namespaces
     namespace
 
     // Each part of a dotted namespace name declares a namespace.
@@ -27,7 +27,7 @@ filter Namespaces
         }
         ```
 
-filter Types
+selector Types
     type
 
     // Every named type, nested ones included.
@@ -48,7 +48,7 @@ filter Types
         }
         ```
 
-filter Classes
+selector Classes
     class
 
     // A record class is a class.
@@ -69,7 +69,7 @@ filter Classes
         }
         ```
 
-filter Structs
+selector Structs
     struct
 
     // A record struct is a struct; an enum is not.
@@ -90,7 +90,7 @@ filter Structs
         }
         ```
 
-filter Interfaces
+selector Interfaces
     interface
 
     example ```
@@ -110,7 +110,7 @@ filter Interfaces
         }
         ```
 
-filter Records
+selector Records
     record
 
     // Record classes and record structs.
@@ -131,7 +131,7 @@ filter Records
         }
         ```
 
-filter Enums
+selector Enums
     enum
 
     example ```
@@ -151,7 +151,7 @@ filter Enums
         }
         ```
 
-filter Delegates
+selector Delegates
     delegate
 
     example ```
@@ -171,7 +171,7 @@ filter Delegates
         }
         ```
 
-filter NestedTypes
+selector NestedTypes
     nested
 
     // A type declared inside another type.
@@ -192,7 +192,7 @@ filter NestedTypes
         }
         ```
 
-filter Everything
+selector Everything
     any
 
     // Every declared symbol. The properties a positional record declares
@@ -214,7 +214,7 @@ filter Everything
         }
         ```
 
-filter NotTypes
+selector NotTypes
     not type
 
     // Namespaces, parameters and enum members.

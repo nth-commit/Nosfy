@@ -47,14 +47,14 @@ Using           ::= 'using' ( Identifier '=' )? QualifiedName
                     /* Namespace import or alias, resolved like a C# using directive;
                        see Names under Static semantics. */
 
-Item            ::= Filter
+Item            ::= Selector
                   | Prelude
                   | ExampleTarget
                   | Rule
 
-Filter          ::= 'filter' Identifier ( Line FilterBlock? | FilterBlock )
+Selector        ::= 'selector' Identifier ( Line SelectorBlock? | SelectorBlock )
                     /* Named condition. Order-independent; cycles are an error.
-                         filter Handler
+                         selector Handler
                              implements MediatR.IRequestHandler<,>
                              not abstract
 
@@ -64,9 +64,9 @@ Filter          ::= 'filter' Identifier ( Line FilterBlock? | FilterBlock )
                        Every line holds (AND). Examples follow the conditions; see
                        Static semantics for how they are checked. */
 
-FilterBlock     ::= INDENT FilterItem ( NEWLINE FilterItem )* DEDENT
+SelectorBlock   ::= INDENT SelectorItem ( NEWLINE SelectorItem )* DEDENT
 
-FilterItem      ::= Line
+SelectorItem    ::= Line
                   | ExampleCase
 
 Prelude         ::= 'prelude' String? CodeBlock
@@ -110,8 +110,10 @@ Setting         ::= 'severity' Severity
                     /* message: format string with placeholders
                          {symbol}   the symbol the diagnostic is about: the referenced
                                     symbol for a reference, otherwise the declaration
-                         {target}   references: the referenced symbol
-                         {site}     references: the member containing the reference
+                         {target}   references: the referenced symbol; attributes:
+                                    the attribute type
+                         {site}     references: the member containing the reference;
+                                    attributes: the declaration carrying it
                          {rule}     the rule title
                          {expected} `require` with name tests or `file`: the name or
                                     file name that would satisfy the rule
@@ -134,7 +136,7 @@ Effect          ::= ( 'forbid' | 'require' | 'restrict' ) Body
                              in Controller
                          require modifier sealed
                              at Handler
-                         restrict type Infrastructure
+                         restrict Infrastructure
                              to Contoso.**.Composition */
 
 Body            ::= Line Block?
@@ -222,7 +224,7 @@ Template        ::= String
 /* ------------------------------------------------------------------ */
 
 Primary         ::= '(' Line ')'
-                  | Identifier               /* a Filter, or a C# type keyword; see
+                  | Identifier               /* a Selector, or a C# type keyword; see
                                                 Static semantics */
                   | Pattern                  /* a dotted name, maybe with wildcards */
                   | SymbolKind
@@ -348,9 +350,9 @@ Pattern         ::= PatternPart ( '.' PatternPart )+
                        types that derive from or implement it; a member matches
                        itself and its overrides; a namespace matches itself, not
                        the namespaces inside it (`in Contoso.Orders` covers those). With
-                       wildcards, a glob over the fully qualified name of any symbol,
-                       namespaces included: `**.Main`, `Contoso.**.Infrastructure`.
-                       A single identifier is always a Filter or a C# type keyword,
+                       wildcards, a glob over the fully qualified name of a namespace,
+                       type or member: `**.Main`, `Contoso.**.Infrastructure`.
+                       A single identifier is always a Selector or a C# type keyword,
                        so a type imported with `using` needs `is`: `is DbContext`. */
 
 PatternPart     ::= NamePart
@@ -478,15 +480,16 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
 
 /*
  * - Rule IDs are unique within a rule set.
- * - Filter names are unique and do not form cycles: a filter that refers to
- *   itself, directly or through other filters, is an error at the reference
- *   that closes the loop. A reference to an undefined Filter is an error. These identifiers are C# type keywords, never Filters:
+ * - Selector names are unique and do not form cycles: a selector that refers to
+ *   itself, directly or through other selectors, is an error at the reference
+ *   that closes the loop. A reference to an undefined Selector is an error. These identifiers are C# type keywords, never Selectors:
  *   bool byte sbyte char decimal double float int uint nint nuint long ulong
  *   short ushort object string void. A parenthesized condition right after a
  *   Pattern, as in `System.Console.WriteLine(string)`, is an error that suggests
  *   `parameters (string)`.
  * - Usings and name resolution. Names in conditions (a Pattern without
- *   wildcards, and the operand of `is`) resolve like this:
+ *   wildcards, the operand of `is`, and the TypeRef after `attribute`) resolve
+ *   like this:
  *   - A name whose first part is an alias stands for the alias's namespace or
  *     type followed by the rest of the name. Aliases are unique, and a C# type
  *     keyword can't be one.
@@ -500,17 +503,74 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *     resolve to exactly one namespace, type or member. A name found through two imports
  *     is ambiguous. A generated analyzer matches every candidate, since the
  *     code it analyzes may differ from the examples.
- * - Globs: `*` matches within one dotted segment; `**` matches zero or more
- *   segments. "Contoso.**" matches Contoso and every namespace below it.
+ *   - After `attribute`, the name may also resolve with "Attribute" appended
+ *     to its last part, and only types deriving from System.Attribute count.
+ *     As in C#, `attribute Flag` is ambiguous when both Flag and FlagAttribute
+ *     are attribute types. The runner requires exactly one attribute type.
+ * - Globs: `*` matches exactly one dotted segment; `**` matches zero or more
+ *   segments. "Contoso.**" matches Contoso and every namespace below it. A
+ *   glob matches the fully qualified name as written, so `using` doesn't apply,
+ *   and a type doesn't match through its base types. Only namespaces, types
+ *   and members have a fully qualified name; parameters, locals, type
+ *   parameters, local functions, lambdas and accessors never match. A
+ *   constructor is named after its type (`**.Order.Order`), and an explicit
+ *   interface implementation after the member it implements. A part with a
+ *   generic suffix (`IHandler<,>`) matches that arity only; a part without one
+ *   matches the name at any arity. The runner doesn't check globs, since a
+ *   glob that matches nothing in the examples may match the analyzed code.
  * - Occurrences. An Effect's conditions before its first `in`, `at` or `to`
  *   describe an occurrence:
  *   - With `attribute`, `modifier`, a NameTest or `file`, the occurrence is
  *     that attribute, keyword, name or document on a declaration. Every other
- *     condition there tests that declaration.
+ *     condition there tests that declaration, and `in` starts at that
+ *     declaration.
+ *   - `attribute T` makes the occurrence an attribute only as one of the
+ *     occurrence's top-level conditions; an occurrence is one attribute, so a
+ *     second top-level `attribute` is an error. Under `not`, `or`, `either` or
+ *     `neither`, and everywhere outside an occurrence, `attribute T` tests
+ *     whether a declaration has an attribute of type T, or of a type deriving
+ *     from it: `forbid attribute Audit method not attribute Reviewed`. To flag
+ *     references to symbols that carry an attribute, name it in a selector:
+ *     `selector Audited attribute Audit`, then `forbid Audited`.
+ *   - An attribute is attached to the declaration whose attribute list holds
+ *     it: a field declaration's first variable, a property or event for an
+ *     accessor's attributes, the method for `[return: ...]`, the assembly for
+ *     `[assembly: ...]`. A lambda is not a declaration, so a lambda's
+ *     attributes belong to the declaration around it.
  *   - Otherwise the occurrence is a reference, and the conditions test the
  *     referenced symbol: `forbid System.Console`, `forbid type Infrastructure`.
- *     A reference to a method that is called, or to a type that is constructed,
- *     is that call or object creation.
+ *     A reference is a use of a symbol in source, with or without a name:
+ *       a name             the symbol it binds to: `Console.WriteLine` is a
+ *                          reference to Console and one to WriteLine, and
+ *                          `nameof(T)` is a reference to T
+ *       new T(…)           the type and its constructor, at T; likewise an
+ *                          attribute name, as in `[Audit]`
+ *       new(), base(…),    the constructor; `new()` also the type it infers
+ *       [a, b]
+ *       var                the type it infers and that type's type arguments,
+ *                          except those the initializer names
+ *       new[] { … }        the element type it infers, with the same exception
+ *       M(x)               a generic method's type arguments that the call
+ *                          infers, at M, with the same exception
+ *       operators and      a user-defined operator or conversion, at the
+ *       conversions        operator or the converted expression; a built-in
+ *                          operator is a reference to nothing
+ *       x[i]               the indexer, at the brackets; `x[^i]` also the
+ *                          Length or Count it counts back from
+ *       foreach            GetEnumerator, MoveNext, Current, Dispose and a
+ *                          user-defined element conversion, at `foreach`
+ *       await              GetAwaiter, IsCompleted and GetResult, at `await`
+ *       (a, b) = x         Deconstruct, at `=`; also in `foreach (var (a, b)
+ *                          in xs)` and in a positional pattern, `x is (1, 2)`
+ *       new C { a, b }     each collection initializer element's Add
+ *       query clauses      the method each clause calls (Where, Select, …),
+ *                          at the clause's keyword
+ *     One place is reported once per rule, naming the first symbol there that
+ *     matches. A member's reference is not a reference to its type:
+ *     `store.Save()` is a reference to Save, so `forbid type Store` doesn't
+ *     report it. Out of reach: `dynamic`, which binds at run time; reflection;
+ *     the types of implicitly typed lambda parameters; the Dispose behind
+ *     `using`; and generated code, which the analyzer skips.
  * - Subjects. `in`, `at` and `to` take the rest of their line and the lines
  *   after it in their Body; those conditions test declarations, each on its
  *   own.
@@ -526,7 +586,10 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *            for anything inside a type or a named namespace.
  *     at P   the occurrence is attached to a declaration that matches P
  *     to P   `restrict X to P` means `forbid X` where the occurrence is not
- *            `in P`. A `restrict` needs a `to`; no other effect may have one.
+ *            `in P`. A `restrict` needs a `to`, after its occurrence and at
+ *            the top level of its conditions; no other effect may have one,
+ *            and an `in` or `at` can't come before it. Like `in`'s operand,
+ *            `to`'s tests declarations, each on its own.
  *            A reference is also allowed when its site, or a declaration
  *            containing it, matches X's own conditions (so infrastructure
  *            may use infrastructure); attached occurrences get no such
@@ -539,10 +602,10 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *               matching occurrence. It needs exactly one top-level `in` or
  *               `at`, which names the subject. With `at`, the occurrence must be
  *               attached to the declaration itself.
- * - Inside a Filter, and inside the operand of `derives`, `implements` and
+ * - Inside a Selector, and inside the operand of `derives`, `implements` and
  *   `returns`, conditions test a symbol: `in P` means one of its containing
  *   declarations matches P, not the symbol itself. `at` and `to` are errors
- *   there. A Filter tests the symbol in the position where it is used: in an
+ *   there. A Selector tests the symbol in the position where it is used: in an
  *   effect, the referenced symbol, and its `in` tests the declarations around
  *   that symbol, not around the reference.
  * - `custom Name` binds to `static bool Name(ISymbol symbol)` on a partial class
@@ -555,26 +618,26 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  * - The example runner compiles the preludes before any example, and reports
  *   their C# errors at their place in the rules file. Examples run only once
  *   the preludes compile, the usings and names resolve, and (for each rule) the
- *   rule's own names resolve. A filter's examples, and those of every filter
- *   and rule that uses it, run only once the filter's names resolve.
+ *   rule's own names resolve. A selector's examples, and those of every selector
+ *   and rule that uses it, run only once the selector's names resolve.
  * - Each Example is compiled with the file's Preludes and checked against this
  *   rule only. Diagnostics from other rules and from the compiler are ignored,
  *   except compiler errors, which fail the example.
- * - Filter examples compile like rule examples, with the file's Preludes. The
+ * - Selector examples compile like rule examples, with the file's Preludes. The
  *   checked symbols are those declared in the example's source (namespaces,
  *   each part of a dotted name declaring one; types, members, enum members,
  *   parameters, type parameters, locals, local functions), not implicit ones
  *   such as default constructors or a positional record's properties. A symbol
  *   declared in several places, such as a partial type, counts as marked when
  *   any of its names is marked.
- *   - `example` with [| |] spans: each span covers a name, and the filter must
+ *   - `example` with [| |] spans: each span covers a name, and the selector must
  *     match the symbol that name declares or references. Of the declared
- *     symbols, the filter must match exactly the marked ones. Marking a
+ *     symbols, the selector must match exactly the marked ones. Marking a
  *     reference checks that one reference; unmarked references are not
  *     checked.
- *   - `example` without spans: the filter matches at least one declared symbol.
- *   - `counterexample`: the filter matches no declared symbol.
- *   - Filter examples come after the filter's conditions.
+ *   - `example` without spans: the selector matches at least one declared symbol.
+ *   - `counterexample`: the selector matches no declared symbol.
+ *   - Selector examples come after the selector's conditions.
  * - Diagnostic location:
  *     reference          the name syntax that references the symbol; for a call,
  *                        the invocation expression; for an object creation, the
@@ -670,8 +733,8 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *   missing tokens without reporting them again. Only generating the
  *   analyzer needs a file without errors.
  * - Recovery by line: a line that doesn't parse costs that line, with the
- *   lines indented under it. The rule, filter, case or list holding it keeps
- *   its other lines. A broken header line (`rule`, `filter`, `prelude`)
+ *   lines indented under it. The rule, selector, case or list holding it keeps
+ *   its other lines. A broken header line (`rule`, `selector`, `prelude`)
  *   costs its whole item only when the item can't be named.
  * - One error per mistake: a line reports at most one syntax error. A
  *   character the lexer can't read is reported by the lexer alone; the

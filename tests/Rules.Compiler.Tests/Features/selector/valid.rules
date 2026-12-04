@@ -1,4 +1,4 @@
-ruleset Contoso.Filters
+ruleset Contoso.Selectors
 
 using Microsoft.AspNetCore.Mvc
 using Microsoft.EntityFrameworkCore
@@ -17,8 +17,8 @@ prelude ```
     }
     ```
 
-// Filters may refer to filters declared after them.
-filter ApiController
+// Selectors may refer to selectors declared after them.
+selector ApiController
     Controller
     public
 
@@ -29,7 +29,7 @@ filter ApiController
         internal class AdminController : ControllerBase { }
         ```
 
-filter Controller
+selector Controller
     derives is ControllerBase
 
     example "direct and indirect controllers" ```
@@ -47,7 +47,7 @@ filter Controller
         public class OrdersController { }
         ```
 
-filter DataAccess
+selector DataAccess
     either
         is DbContext
         is System.Data.IDbConnection
