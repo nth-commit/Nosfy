@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Generates a parser and syntax tree from a W3C EBNF grammar, as a source generator.
+    A class marked [GeneratedParser("x.ebnf", typeof(Token))] gets the parser for the
+    grammar in AdditionalFiles named x.ebnf. The generated code depends on nothing but
+    the base class library. Like the rules compiler, it runs inside the C# compiler, so
+    it targets netstandard2.0 and carries no dependencies beyond Roslyn.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <RootNamespace>Rules.ParserGenerator</RootNamespace>
+    <!-- Grammar diagnostics are reported by the generator, not an analyzer; no release tracking. -->
+    <NoWarn>$(NoWarn);RS2008</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

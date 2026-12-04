@@ -17,6 +17,14 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Rules.Compiler/Rules.Compiler.csproj" />
     <ProjectReference Include="../../src/Rules.ExampleRunner/Rules.ExampleRunner.csproj" />
+    <!-- Both a library (the grammar tests use its EBNF reader and analysis) and the generator of RulesGrammar. -->
+    <ProjectReference Include="../../src/Rules.ParserGenerator/Rules.ParserGenerator.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AdditionalFiles Include="../../grammar/rules.ebnf" Link="Grammar/rules.ebnf" />
   </ItemGroup>
 
   <ItemGroup>

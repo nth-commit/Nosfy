@@ -3,6 +3,7 @@
     <Project Path="src/Rules.Compiler/Rules.Compiler.csproj" />
     <Project Path="src/Rules.Engine/Rules.Engine.csproj" />
     <Project Path="src/Rules.ExampleRunner/Rules.ExampleRunner.csproj" />
+    <Project Path="src/Rules.ParserGenerator/Rules.ParserGenerator.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Rules.Compiler.Tests/Rules.Compiler.Tests.csproj" />

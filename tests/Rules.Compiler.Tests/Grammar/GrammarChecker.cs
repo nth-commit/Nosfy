@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Rules.ParserGenerator;
 
 namespace Rules.Compiler.Tests.Grammar
 {
@@ -95,12 +96,12 @@ namespace Rules.Compiler.Tests.Grammar
         /// tokens can't tell apart. RuleId counts as an Identifier, since one is lexed as the other.
         /// </summary>
         public ImmutableArray<LookaheadConflict> LookaheadConflicts(int k) =>
-            Lookahead.Conflicts(
+            GrammarAnalysis.Analyze(
                 _productions,
                 Start,
                 _syntactic,
                 Terminals.ToDictionary(t => t.Key, t => t.Key == "RuleId" ? "Identifier" : t.Key),
-                k);
+                k).Conflicts();
 
         /// <summary>Productions neither reachable from File nor implemented by the lexer.</summary>
         public ImmutableArray<string> UnreachableProductions { get; }

@@ -6,6 +6,9 @@
  *   A? A* A+       optional, zero or more, one or more
  *   'x'            literal keyword or punctuation
  *   [abc] [^abc]   character class, negated character class
+ * A comment that starts with a colon holds a label, a quoted string: what a
+ * syntax error calls the production, at the start of its body, or the literal
+ * or name right before the comment.
  *
  * The tests interpret this file and hold the compiler's parser to it: see
  * ParserConformanceTests and LookaheadTests in tests/Rules.Compiler.Tests.
@@ -45,8 +48,8 @@ File            ::= ( Header ( NEWLINE FileBody )? | FileBody )?
 FileBody        ::= Using ( NEWLINE Using )* ( NEWLINE Item )*
                   | Item ( NEWLINE Item )*
 
-Header          ::= 'namespace' QualifiedName ( 'version' Integer )?
-                  | 'version' Integer
+Header          ::= 'namespace' QualifiedName /*: "the rule set's namespace" */ ( 'version' Integer /*: "a version number" */ )?
+                  | 'version' Integer /*: "a version number" */
                     /* QualifiedName is the generated analyzer's namespace. Without
                        it, the analyzer takes the rules project's RootNamespace
                        (build/Rules.targets makes it visible to the compiler); a
@@ -92,7 +95,7 @@ Prelude         ::= 'prelude' String? CodeBlock
                        that name, which every example references. Use it when a rule
                        tests `assembly`, or depends on `internal` visibility. */
 
-Target          ::= 'target' String
+Target          ::= 'target' String /*: "a target framework" */
                     /* Target framework whose reference assemblies the preludes and
                        examples compile against, e.g. "net8.0": named preludes
                        compile to assemblies against it, and unnamed preludes join
@@ -106,7 +109,7 @@ Target          ::= 'target' String
 /* Rules                                                               */
 /* ------------------------------------------------------------------ */
 
-Rule            ::= 'rule' RuleId String
+Rule            ::= 'rule' RuleId String /*: "a rule title" */
                     INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT
                     /* String is the rule title (DiagnosticDescriptor.Title).
                        A rule has one RuleBody, or two or more RuleCases; never both. */
@@ -119,7 +122,8 @@ RuleCase        ::= 'case' INDENT ( 'message' String NEWLINE )? RuleBody DEDENT
                        replaces the rule's; no other setting is allowed in a case.
                        A case's fixes and examples belong to that case alone. */
 
-Setting         ::= 'severity' Severity
+Setting         ::= /*: "a setting" */
+                    'severity' Severity
                   | 'category' String
                   | 'message' String
                   | 'because' String
@@ -139,7 +143,7 @@ Setting         ::= 'severity' Severity
                        because: long description (DiagnosticDescriptor.Description).
                        help:    help link URI. */
 
-Severity        ::= 'error' | 'warning' | 'info' | 'hidden'
+Severity        ::= /*: "error, warning, info or hidden" */ 'error' | 'warning' | 'info' | 'hidden'
 
 
 /* ------------------------------------------------------------------ */
@@ -158,13 +162,13 @@ Effect          ::= ( 'forbid' | 'require' | 'restrict' ) Body
                          restrict Infrastructure
                              to Contoso.**.Composition */
 
-Body            ::= Line Block?
+Body            ::= /*: "a condition" */ Line Block?
                   | Block
                     /* Every line holds (AND). */
 
 Block           ::= INDENT Line ( NEWLINE Line )* DEDENT
 
-Line            ::= OrExpr Locate?
+Line            ::= /*: "a condition" */ OrExpr Locate?
                   | Locate
 
 OrExpr          ::= Term ( 'or' Term )*
@@ -182,7 +186,7 @@ Locate          ::= 'in' Line                /* inside, or attached to, a matchi
 /* Fixes                                                               */
 /* ------------------------------------------------------------------ */
 
-Fix             ::= 'fix' String FixBody?
+Fix             ::= 'fix' String /*: "a fix title" */ FixBody?
                     /* String is the code action title; it accepts the message
                        placeholders.
 
@@ -463,19 +467,19 @@ FileName        ::= 'in' String
 /* Lexical grammar                                                     */
 /* ------------------------------------------------------------------ */
 
-Identifier      ::= '@'? IdentStart IdentPart*
+Identifier      ::= /*: "a name" */ '@'? IdentStart IdentPart*
 IdentStart      ::= [A-Za-z_] | UnicodeLetter
 IdentPart       ::= IdentStart | [0-9]
 
-RuleId          ::= [A-Z] [A-Z0-9]* [0-9]
+RuleId          ::= /*: "a rule ID" */ [A-Z] [A-Z0-9]* [0-9]
                     /* Lexed as an Identifier; validated in the Rule position. */
 
-String          ::= '"' ( [^"\\#xA] | Escape )* '"'
+String          ::= /*: "a string" */ '"' ( [^"\\#xA] | Escape )* '"'
 Escape          ::= '\\' ( '"' | '\\' | 'n' | 't' )
 
-Integer         ::= [0-9]+
+Integer         ::= /*: "a number" */ [0-9]+
 
-CodeBlock       ::= '```' ( 'csharp' | 'cs' )? Newline CodeLine* FenceIndent '```'
+CodeBlock       ::= /*: "a code block" */ '```' ( 'csharp' | 'cs' )? Newline CodeLine* FenceIndent '```'
                     /* One token. Content runs until the first line whose only
                        non-whitespace text is ```. The closing fence's indentation
                        (FenceIndent) is stripped from every content line, like a

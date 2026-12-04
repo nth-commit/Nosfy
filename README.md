@@ -32,6 +32,7 @@ rule MIN002 "Write output through a logger"
 | [src/Rules.Compiler](src/Rules.Compiler) | Source generator: lexer, parser, binder, emitter |
 | [src/Rules.Engine](src/Rules.Engine) | Runtime base class and symbol matching, compiled into each rule set |
 | [src/Rules.ExampleRunner](src/Rules.ExampleRunner) | Runs a rules file's examples against the built analyzer |
+| [src/Rules.ParserGenerator](src/Rules.ParserGenerator) | Source generator that writes a recovering LL(2) parser from an EBNF grammar; the tests use it on `grammar/rules.ebnf` |
 | [build/Rules.targets](build/Rules.targets) | MSBuild import that turns a class library into a rule set |
 | [tests/Rules.Compiler.Tests](tests/Rules.Compiler.Tests) | Parser, generator, error and robustness tests, plus a grammar checker that keeps the parser and every `.rules` file in line with the EBNF |
 | [tests/Rules.Compiler.Tests/Features](tests/Rules.Compiler.Tests/Features) | End-to-end snapshot cases, one folder per DSL feature; a case's `.cs` file is its rules project's code |
@@ -241,6 +242,25 @@ and symbols the grammar quotes. `LookaheadTests` checks that the next two
 tokens decide every choice in the grammar. A snapshot lists the choices that
 need the second token. A change to the grammar that fails these tests needs a
 matching change to the parser, and the reverse.
+
+`Rules.ParserGenerator` generates a parser from the same grammar, to replace
+the hand-written one. A class marked
+`[GeneratedParser("rules.ebnf", typeof(Token), Terminals = ...)]` gets a
+predictive parser, a syntax tree with a typed view per production, and
+line-by-line error recovery. The parser looks `Lookahead` tokens ahead, 2 by
+default, and never backtracks. A choice that many tokens don't decide fails the
+build with PG003, which names the production and the options that start alike.
+`LookaheadTests` checks the grammar at the `Lookahead` that `RulesGrammar`
+sets. A production that fills whole
+lines is where the parser recovers. When one fails, the parser reports
+"Expected ..., found ...", skips the line and the lines indented under it, and
+goes on. A comment such as `/*: "a condition" */` in the grammar names what a
+syntax error expects. `GeneratedParserTests` runs `RulesGrammar`, the parser
+generated for `.rules` files, beside `Parser` on every `.rules` file. Both must
+reject the same files on the same first line. A snapshot lists both parsers'
+errors side by side. The two differ where `Parser` makes checks the grammar
+doesn't: a rule ID's format, a rule without an effect, a rule with one case,
+`using` after an item, and a lone wildcard.
 
 ```bash
 dotnet build samples/Minimal/Consumer

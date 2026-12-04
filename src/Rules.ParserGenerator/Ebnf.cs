@@ -4,7 +4,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Text.RegularExpressions;
 
-namespace Rules.Compiler.Tests.Grammar
+namespace Rules.ParserGenerator
 {
     /// <summary>A grammar expression, as read from grammar/rules.ebnf.</summary>
     public union GrammarNode(Alternatives, Sequence, Optional, Repeat, Literal, Reference, CharacterClass)
@@ -34,10 +34,19 @@ namespace Rules.Compiler.Tests.Grammar
     public sealed record Repeat(GrammarNode Item, bool AtLeastOnce);
 
     /// <summary><c>'text'</c>: a keyword or punctuation.</summary>
-    public sealed record Literal(string Text);
+    /// <param name="Label">What a parser calls it in a syntax error, from a <c>/*: "label" */</c> comment after it.</param>
+    public sealed record Literal(string Text, string? Label = null);
 
     /// <summary>A production's name.</summary>
-    public sealed record Reference(string Name);
+    /// <param name="Label">What a parser calls it here in a syntax error, from a <c>/*: "label" */</c> comment after it.</param>
+    public sealed record Reference(string Name, string? Label = null);
+
+    /// <summary>A grammar file: its productions, and the labels some of them carry.</summary>
+    /// <param name="Labels">
+    /// What a parser calls a production in a syntax error, from a <c>/*: "label" */</c>
+    /// comment at the start of its body: <c>Line ::= /*: "a condition" */ OrExpr Locate? | Locate</c>.
+    /// </param>
+    public sealed record GrammarFile(ImmutableDictionary<string, GrammarNode> Productions, ImmutableDictionary<string, string> Labels);
 
     /// <summary><c>[a-z]</c> or <c>#x20</c>: lexical productions only.</summary>
     public sealed record CharacterClass(string Text);
@@ -56,9 +65,18 @@ namespace Rules.Compiler.Tests.Grammar
     {
         private static readonly Regex Name = new Regex(@"\G[A-Za-z][A-Za-z0-9_]*");
         private static readonly Regex HexChar = new Regex(@"\G#x[0-9A-Fa-f]+");
+        private static readonly Regex LabelText = new Regex(@"^\s*""([^""]*)""\s*$");
 
         /// <returns>Each production's expression, by name.</returns>
-        public static ImmutableDictionary<string, GrammarNode> Read(string text)
+        public static ImmutableDictionary<string, GrammarNode> Read(string text) => ReadFile(text).Productions;
+
+        /// <summary>
+        /// Reads the productions and their labels. A comment that starts with a colon holds a
+        /// label, a quoted string: at the start of a production's body it labels the
+        /// production, after a literal or a name it labels that occurrence. Other comments
+        /// are ignored.
+        /// </summary>
+        public static GrammarFile ReadFile(string text)
         {
             var tokens = Tokenize(text);
 
@@ -67,6 +85,7 @@ namespace Rules.Compiler.Tests.Grammar
                 .Where(k => tokens[k].Kind == "name" && tokens[k + 1].Kind == "::=")
                 .ToList();
             var productions = ImmutableDictionary.CreateBuilder<string, GrammarNode>();
+            var labels = ImmutableDictionary.CreateBuilder<string, string>();
             for (var i = 0; i < starts.Count; i++)
             {
                 var k = starts[i];
@@ -77,10 +96,17 @@ namespace Rules.Compiler.Tests.Grammar
                     throw new GrammarException($"{name} defined twice");
                 }
 
-                productions[name] = new ExpressionReader(tokens.GetRange(k + 2, end - k - 2), name).Read();
+                var body = k + 2;
+                if (body < end && tokens[body].Kind == "label")
+                {
+                    labels[name] = tokens[body].Value;
+                    body++;
+                }
+
+                productions[name] = new ExpressionReader(tokens.GetRange(body, end - body), name).Read();
             }
 
-            return productions.ToImmutable();
+            return new GrammarFile(productions.ToImmutable(), labels.ToImmutable());
         }
 
         /// <summary>The productions reachable from <paramref name="start"/>, not following into <paramref name="stop"/>.</summary>
@@ -148,6 +174,17 @@ namespace Rules.Compiler.Tests.Grammar
                     if (end < 0)
                     {
                         throw new GrammarException("unterminated comment");
+                    }
+
+                    if (i + 2 < end && text[i + 2] == ':')
+                    {
+                        var label = LabelText.Match(text.Substring(i + 3, end - i - 3));
+                        if (!label.Success)
+                        {
+                            throw new GrammarException($"a label comment holds one quoted string: {text.Substring(i, end + 2 - i)}");
+                        }
+
+                        tokens.Add(("label", label.Groups[1].Value));
                     }
 
                     i = end + 2;
@@ -218,6 +255,17 @@ namespace Rules.Compiler.Tests.Grammar
 
             private string? Kind => _pos < _tokens.Count ? _tokens[_pos].Kind : null;
 
+            /// <summary>The label comment right after a literal or name, if there is one.</summary>
+            private string? Label()
+            {
+                if (Kind != "label")
+                {
+                    return null;
+                }
+
+                return _tokens[_pos++].Value;
+            }
+
             public GrammarNode Read()
             {
                 var node = Alternatives();
@@ -284,9 +332,9 @@ namespace Rules.Compiler.Tests.Grammar
                         _pos++;
                         return node;
                     case "lit":
-                        return new Literal(value);
+                        return new Literal(value, Label());
                     case "name":
-                        return new Reference(value);
+                        return new Reference(value, Label());
                     case "cls":
                         return new CharacterClass(value);
                     default:

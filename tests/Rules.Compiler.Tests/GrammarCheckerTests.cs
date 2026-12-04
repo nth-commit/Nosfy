@@ -1,4 +1,5 @@
 using Rules.Compiler.Tests.Grammar;
+using Rules.ParserGenerator;
 
 namespace Rules.Compiler.Tests
 {

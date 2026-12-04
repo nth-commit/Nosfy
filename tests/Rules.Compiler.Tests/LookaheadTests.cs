@@ -1,21 +1,27 @@
 using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
 using Rules.Compiler.Tests.Grammar;
+using Rules.ParserGenerator;
 using static VerifyXunit.Verifier;
 
 namespace Rules.Compiler.Tests
 {
     /// <summary>
-    /// How far ahead a parser of grammar/rules.ebnf has to look. Two tokens decide every
-    /// choice, so a generated parser can be predictive and never backtrack.
+    /// How far ahead a parser of grammar/rules.ebnf has to look. The generated parser
+    /// (<see cref="RulesGrammar"/>) is predictive and never backtracks, so the tokens it looks
+    /// ahead must decide every choice.
     /// </summary>
     public class LookaheadTests
     {
         private static readonly GrammarChecker Checker = GrammarChecker.Load(Repository.Read("grammar/rules.ebnf"));
 
+        /// <summary>The Lookahead the rules parser is generated with.</summary>
+        private static int K => typeof(RulesGrammar).GetCustomAttribute<GeneratedParserAttribute>()!.Lookahead;
+
         [Fact]
-        public void Two_tokens_decide_every_choice() =>
-            Assert.Empty(Checker.LookaheadConflicts(2).Select(c => c.ToString()));
+        public void The_parser_s_lookahead_decides_every_choice() =>
+            Assert.Empty(Checker.LookaheadConflicts(K).Select(c => c.ToString()));
 
         /// <summary>
         /// The choices one token doesn't decide. A new line here is a new place where the
