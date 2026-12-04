@@ -409,29 +409,48 @@ namespace Rules.Compiler.Binding
         private BoundRule? BindRule(RuleSyntax rule, string defaultCategory)
         {
             _ruleId = rule.Id.Text;
-            var settings = new Dictionary<string, SettingSyntax>();
+            RulesGrammar.Severity? severity = null;
+            Token? messageText = null;
+            string? category = null, because = null, help = null;
+            var set = new HashSet<string>();
             foreach (var setting in rule.Settings)
             {
-                if (settings.ContainsKey(setting.Keyword.Text))
+                var keyword = setting.Node.Children[0] is RulesGrammar.Leaf leaf ? leaf.Token.Text : "";
+                if (!set.Add(keyword))
                 {
-                    Error(setting.Span, $"'{setting.Keyword.Text}' is set more than once");
+                    Error(setting.Node.Span, $"'{keyword}' is set more than once");
+                    continue;
                 }
-                else
+
+                switch (setting.Choice)
                 {
-                    settings.Add(setting.Keyword.Text, setting);
+                    case RulesGrammar.SeveritySettingSyntax s:
+                        severity = s.Severity;
+                        break;
+                    case RulesGrammar.CategorySettingSyntax c:
+                        category = c.String?.Text;
+                        break;
+                    case RulesGrammar.MessageSettingSyntax m:
+                        messageText = m.String?.Token;
+                        break;
+                    case RulesGrammar.BecauseSettingSyntax b:
+                        because = b.String?.Text;
+                        break;
+                    case RulesGrammar.HelpSettingSyntax h:
+                        help = h.String?.Text;
+                        break;
                 }
             }
 
-            var severity = settings.TryGetValue("severity", out var s) ? s.Value.Text : "warning";
-            var message = settings.TryGetValue("message", out var m)
-                ? BindMessage(m.Value)
+            var message = messageText is { } text
+                ? BindMessage(text)
                 : EscapeFormat(rule.Title.Text);
             var cases = rule.Content switch
             {
-                RuleBodySyntax body => BindBody(body, "rule") is ({ } effect, { } fixes) && message != null && CheckExpected(m?.Value, effect, "message", "rule")
+                RuleBodySyntax body => BindBody(body, "rule") is ({ } effect, { } fixes) && message != null && CheckExpected(messageText, effect, "message", "rule")
                     ? ImmutableArray.Create(new BoundCase(message, effect, fixes))
                     : (ImmutableArray<BoundCase>?)null,
-                RuleCasesSyntax ruleCases => BindCases(ruleCases, message, m?.Value),
+                RuleCasesSyntax ruleCases => BindCases(ruleCases, message, messageText),
             };
 
             if (cases is not { } boundCases || message == null)
@@ -444,14 +463,14 @@ namespace Rules.Compiler.Binding
                 rule.Title.Text,
                 severity switch
                 {
-                    "error" => "Error",
-                    "info" => "Info",
-                    "hidden" => "Hidden",
+                    RulesGrammar.Severity.Error => "Error",
+                    RulesGrammar.Severity.Info => "Info",
+                    RulesGrammar.Severity.Hidden => "Hidden",
                     _ => "Warning",
                 },
-                settings.TryGetValue("category", out var category) ? category.Value.Text : defaultCategory,
-                settings.TryGetValue("because", out var because) ? because.Value.Text : null,
-                settings.TryGetValue("help", out var help) ? help.Value.Text : null,
+                category ?? defaultCategory,
+                because,
+                help,
                 boundCases);
         }
 
@@ -470,7 +489,7 @@ namespace Rules.Compiler.Binding
             string? flags = null;
             foreach (var @case in cases.Cases)
             {
-                var message = @case.Message is { } caseMessage ? BindMessage(caseMessage.Value) : ruleMessage;
+                var message = @case.Message is { } caseMessage ? BindMessage(caseMessage) : ruleMessage;
                 var (effect, fixes) = BindBody(@case.Body, "case");
                 if (effect is { } boundEffect)
                 {
@@ -484,7 +503,7 @@ namespace Rules.Compiler.Binding
                     flags ??= kind;
                 }
 
-                if (effect is { } e && fixes is { } f && message != null && CheckExpected(@case.Message?.Value ?? ruleMessageText, e, "message", "case"))
+                if (effect is { } e && fixes is { } f && message != null && CheckExpected(@case.Message ?? ruleMessageText, e, "message", "case"))
                 {
                     bound.Add(new BoundCase(message, e, f));
                 }
@@ -576,7 +595,7 @@ namespace Rules.Compiler.Binding
         /// </summary>
         private BoundFixAction? BindFixAction(FixSyntax fix, BoundEffect? effect)
         {
-            if (fix.Actions is not { } actions)
+            if (fix.Derived)
             {
                 switch (effect)
                 {
@@ -597,7 +616,8 @@ namespace Rules.Compiler.Binding
                 }
             }
 
-            if (actions.IsEmpty)
+            var actions = fix.View.FixBody?.FixActions ?? Array.Empty<RulesGrammar.FixActionSyntax>();
+            if (actions.Count == 0)
             {
                 // The parser reported the body's errors.
                 return null;
@@ -613,39 +633,55 @@ namespace Rules.Compiler.Binding
             return bound.Count == 1 ? bound[0] : new BoundSequenceFix(bound.Select(b => b!.Value).ToImmutableArray());
         }
 
-        private BoundFixAction? BindAction(FixActionSyntax action, BoundEffect? effect)
+        /// <summary>One action of a fix. An action whose parts are missing has a syntax error, and binds to nothing.</summary>
+        private BoundFixAction? BindAction(RulesGrammar.FixActionSyntax action, BoundEffect? effect)
         {
-            switch (action)
+            switch (action.Choice)
             {
-                case CustomActionSyntax custom:
-                    return BindCustomFix(custom);
-                case SubstituteActionSyntax substitute:
-                    return BindSubstitute(substitute, effect);
-                case AddAttributeActionSyntax addAttribute:
-                    return BindAddAttribute(addAttribute, effect);
-                case RemoveAttributeActionSyntax removeAttribute:
-                    return BindAttributeType(removeAttribute.Attribute) is { } attribute
-                        && BindPlace(removeAttribute.Target, effect, removeAttribute.Span, "remove attribute") is { } attributePlace
+                case RulesGrammar.CustomFixActionSyntax custom:
+                    return custom.Identifier is { } method ? BindCustomFix(method.Token) : null;
+                case RulesGrammar.SubstituteFixActionSyntax substitute:
+                    return TemplateToken(substitute.Template) is { } substituteTemplate ? BindSubstitute(substituteTemplate, action.Node.Span, effect) : null;
+                case RulesGrammar.AddAttributeFixActionSyntax addAttribute:
+                    return TemplateToken(addAttribute.Template) is { } addTemplate ? BindAddAttribute(addTemplate, addAttribute.FixTarget?.Kind, action.Node.Span, effect) : null;
+                case RulesGrammar.RemoveAttributeFixActionSyntax removeAttribute:
+                    return removeAttribute.TypeRef is { } typeRef
+                        && BindAttributeType(SyntaxBuilder.TypeRef(typeRef.Node)) is { } attribute
+                        && BindPlace(removeAttribute.FixTarget?.Kind, effect, action.Node.Span, "remove attribute") is { } attributePlace
                         ? new BoundRemoveAttributeFix(attribute, attributePlace)
                         : null;
-                case AddModifierActionSyntax addModifier:
-                    return BindPlace(addModifier.Target, effect, addModifier.Span, $"add {addModifier.Modifier.Text}") is { } addPlace
-                        ? new BoundModifierFix(addModifier.Modifier.Text, Add: true, addPlace)
+                case RulesGrammar.AddModifierFixActionSyntax addModifier:
+                    return ModifierText(action) is { } added
+                        && BindPlace(addModifier.FixTarget?.Kind, effect, action.Node.Span, $"add {added}") is { } addPlace
+                        ? new BoundModifierFix(added, Add: true, addPlace)
                         : null;
-                case RemoveModifierActionSyntax removeModifier:
-                    return BindPlace(removeModifier.Target, effect, removeModifier.Span, $"remove {removeModifier.Modifier.Text}") is { } removePlace
-                        ? new BoundModifierFix(removeModifier.Modifier.Text, Add: false, removePlace)
+                case RulesGrammar.RemoveModifierFixActionSyntax removeModifier:
+                    return ModifierText(action) is { } removed
+                        && BindPlace(removeModifier.FixTarget?.Kind, effect, action.Node.Span, $"remove {removed}") is { } removePlace
+                        ? new BoundModifierFix(removed, Add: false, removePlace)
                         : null;
+                case RulesGrammar.RemoveStatementFixActionSyntax:
+                    NotSupported(action.Node.Span, "'remove statement'");
+                    return null;
+                case RulesGrammar.TodoFixActionSyntax:
+                    NotSupported(action.Node.Span, "'todo'");
+                    return null;
                 default:
-                    NotSupported(action.Span, action switch
-                    {
-                        RemoveStatementActionSyntax => "'remove statement'",
-                        TodoActionSyntax => "'todo'",
-                        _ => "This fix action",
-                    });
                     return null;
             }
         }
+
+        /// <summary>The string or code block of a template; null when the parser found neither.</summary>
+        private static Token? TemplateToken(RulesGrammar.TemplateSyntax? template) => template?.Choice switch
+        {
+            RulesGrammar.StringToken text => text.Token,
+            RulesGrammar.CodeBlockToken code => code.Token,
+            _ => null,
+        };
+
+        /// <summary>The modifier keyword of an 'add' or 'remove' action, as written.</summary>
+        private static string? ModifierText(RulesGrammar.FixActionSyntax action) =>
+            action.Node.First(RulesGrammar.Kind.Modifier) is { } modifier ? modifier.Words() : null;
 
         /// <summary>
         /// `add attribute "T"` adds the attributes the template writes, one or several separated
@@ -653,9 +689,8 @@ namespace Rules.Compiler.Binding
         /// references it goes on the member around the reference (`on site`, the default) or its
         /// type (`on site type`); otherwise on the flagged declaration (`on symbol`).
         /// </summary>
-        private BoundFixAction? BindAddAttribute(AddAttributeActionSyntax add, BoundEffect? effect)
+        private BoundFixAction? BindAddAttribute(Token template, RulesGrammar.FixTargetKind? target, TextSpan span, BoundEffect? effect)
         {
-            var template = add.Template;
             var code = new TemplateCode();
             if (!ExpandTemplate(template, template.Text, 0, code, nested: false, out _))
             {
@@ -709,7 +744,7 @@ namespace Rules.Compiler.Binding
                 return null;
             }
 
-            return BindPlace(add.Target, effect, add.Span, "add attribute") is { } place
+            return BindPlace(target, effect, span, "add attribute") is { } place
                 ? new BoundAddAttributeFix(ToFormat(attributes), place)
                 : null;
         }
@@ -720,7 +755,8 @@ namespace Rules.Compiler.Binding
         /// reference, the member (`on site`, the default there) or its type (`on site type`).
         /// Null after an error, or without an effect.
         /// </summary>
-        private string? BindPlace(FixTarget target, BoundEffect? effect, TextSpan span, string action)
+        /// <param name="target">The action's 'on' target; null without one.</param>
+        private string? BindPlace(RulesGrammar.FixTargetKind? target, BoundEffect? effect, TextSpan span, string action)
         {
             if (effect is not { } bound)
             {
@@ -730,19 +766,19 @@ namespace Rules.Compiler.Binding
             var references = bound.Value is BoundForbidUse;
             switch (target)
             {
-                case FixTarget.Symbol when references:
+                case RulesGrammar.FixTargetKind.Symbol when references:
                     NotSupported(span, $"'{action} … on symbol' for a rule that flags references");
                     return null;
-                case FixTarget.Site or FixTarget.SiteType when !references:
+                case RulesGrammar.FixTargetKind.Site or RulesGrammar.FixTargetKind.SiteType when !references:
                     Error(span, $"'on site' and 'on site type' are for a rule that flags references, and this rule flags {Flags(bound)}; leave the target out to change the flagged declaration");
                     return null;
             }
 
             return target switch
             {
-                FixTarget.SiteType => "SiteType",
-                FixTarget.Site => "Site",
-                FixTarget.Default when references => "Site",
+                RulesGrammar.FixTargetKind.SiteType => "SiteType",
+                RulesGrammar.FixTargetKind.Site => "Site",
+                null when references => "Site",
                 _ => "Declaration",
             };
         }
@@ -769,13 +805,13 @@ namespace Rules.Compiler.Binding
         /// arguments, a member access with its receiver, or a name. Each `$todo` becomes a TODO
         /// marker comment. Placeholders such as `{name}` aren't built yet.
         /// </summary>
-        private BoundFixAction? BindSubstitute(SubstituteActionSyntax substitute, BoundEffect? effect)
+        /// <param name="span">The action's line, for errors about the action as a whole.</param>
+        private BoundFixAction? BindSubstitute(Token template, TextSpan span, BoundEffect? effect)
         {
-            var template = substitute.Template;
             switch (effect)
             {
                 case BoundForbidAttribute or BoundForbidModifier:
-                    Error(substitute.Span, $"'substitute' replaces a flagged reference or renames a flagged declaration, and this rule flags {Flags(effect.Value)}");
+                    Error(span, $"'substitute' replaces a flagged reference or renames a flagged declaration, and this rule flags {Flags(effect.Value)}");
                     return null;
                 case { } bound when bound.Value is not BoundForbidUse:
                     return BindRename(template, bound);
@@ -1204,9 +1240,9 @@ namespace Rules.Compiler.Binding
         }
 
         /// <summary>`custom Name` as a fix action binds to a static method on the analyzer's partial class.</summary>
-        private BoundFixAction? BindCustomFix(CustomActionSyntax custom)
+        private BoundFixAction? BindCustomFix(Token method)
         {
-            var name = custom.Method.Text;
+            var name = method.Text;
             var signature = $"static Task<Document> {name}(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)";
             if (_customs == null)
             {
@@ -1216,13 +1252,13 @@ namespace Rules.Compiler.Binding
             var overloads = _customs.Find(_analyzerType, name);
             if (overloads.IsEmpty)
             {
-                Error(custom.Method.Span, $"'custom {name}' calls a static method {name} on the partial class {_analyzerType}, and it has none; add '{signature}'");
+                Error(method.Span, $"'custom {name}' calls a static method {name} on the partial class {_analyzerType}, and it has none; add '{signature}'");
                 return null;
             }
 
             if (!overloads.Any(o => o.Form == CustomForm.Fix))
             {
-                Error(custom.Method.Span, $"A fix's 'custom {name}' can't call {overloads[0].Signature}; it calls '{signature}'");
+                Error(method.Span, $"A fix's 'custom {name}' can't call {overloads[0].Signature}; it calls '{signature}'");
                 return null;
             }
 

@@ -58,7 +58,7 @@ namespace Rules.Compiler.Language
     public sealed record RuleSyntax(
         Token Id,
         Token Title,
-        ImmutableArray<SettingSyntax> Settings,
+        ImmutableArray<RulesGrammar.SettingSyntax> Settings,
         RuleContentSyntax Content,
         TextSpan Span)
     {
@@ -90,12 +90,8 @@ namespace Rules.Compiler.Language
         ImmutableArray<ExampleSyntax> Examples,
         TextSpan Span);
 
-    /// <param name="Message">A `message` setting replacing the rule's.</param>
-    public sealed record CaseSyntax(Token Keyword, SettingSyntax? Message, RuleBodySyntax Body, TextSpan Span);
-
-    /// <param name="Keyword">severity, category, message, because or help.</param>
-    /// <param name="Value">A string, or for severity the severity keyword.</param>
-    public sealed record SettingSyntax(Token Keyword, Token Value, TextSpan Span);
+    /// <param name="Message">The string of a `message` setting replacing the rule's.</param>
+    public sealed record CaseSyntax(Token Keyword, Token? Message, RuleBodySyntax Body, TextSpan Span);
 
     // ---------------------------------------------------------------- effects
 
@@ -109,63 +105,17 @@ namespace Rules.Compiler.Language
 
     // ---------------------------------------------------------------- fixes
 
-    // Fix ::= 'fix' String ( INDENT FixLine ( NEWLINE FixLine )* DEDENT )?
-    /// <param name="Actions">Null when the fix has no action lines, so it is derived from the effect.</param>
+    // Fix ::= 'fix' String FixBody?
+    /// <param name="View">The fix's node in the generated tree. The Binder reads its title and actions from it.</param>
+    /// <param name="Derived">True when the fix has no action lines, so it is derived from the effect.</param>
     /// <param name="Examples">The examples of what the fix writes, after its actions.</param>
-    public sealed record FixSyntax(Token Title, ImmutableArray<FixActionSyntax>? Actions, ImmutableArray<FixExampleSyntax> Examples, TextSpan Span);
-
-    // FixAction ::= 'add' 'attribute' Template FixTarget? | 'remove' 'attribute' TypeRef FixTarget?
-    //             | 'add' Modifier FixTarget? | 'remove' Modifier FixTarget?
-    //             | 'substitute' Template | 'remove' 'statement' | 'todo' String FixTarget?
-    //             | 'custom' Identifier
-    public union FixActionSyntax(
-        AddAttributeActionSyntax,
-        RemoveAttributeActionSyntax,
-        AddModifierActionSyntax,
-        RemoveModifierActionSyntax,
-        SubstituteActionSyntax,
-        RemoveStatementActionSyntax,
-        TodoActionSyntax,
-        CustomActionSyntax)
+    public sealed record FixSyntax(RulesGrammar.FixSyntax View, bool Derived, ImmutableArray<FixExampleSyntax> Examples)
     {
-        public TextSpan Span => this switch
-        {
-            AddAttributeActionSyntax a => a.Span,
-            RemoveAttributeActionSyntax a => a.Span,
-            AddModifierActionSyntax a => a.Span,
-            RemoveModifierActionSyntax a => a.Span,
-            SubstituteActionSyntax a => a.Span,
-            RemoveStatementActionSyntax a => a.Span,
-            TodoActionSyntax a => a.Span,
-            CustomActionSyntax a => a.Span,
-        };
+        /// <summary>The fix's title. A fix whose first line didn't parse has no FixSyntax, so the title is there.</summary>
+        public Token Title => View.String!.Token;
+
+        public TextSpan Span => View.Node.Span;
     }
-
-    public enum FixTarget
-    {
-        Default,
-        Symbol,
-        Site,
-        SiteType,
-    }
-
-    /// <param name="Template">A string or code block.</param>
-    public sealed record AddAttributeActionSyntax(Token Template, FixTarget Target, TextSpan Span);
-
-    public sealed record RemoveAttributeActionSyntax(TypeRefSyntax Attribute, FixTarget Target, TextSpan Span);
-
-    public sealed record AddModifierActionSyntax(Token Modifier, FixTarget Target, TextSpan Span);
-
-    public sealed record RemoveModifierActionSyntax(Token Modifier, FixTarget Target, TextSpan Span);
-
-    /// <param name="Template">A string or code block.</param>
-    public sealed record SubstituteActionSyntax(Token Template, TextSpan Span);
-
-    public sealed record RemoveStatementActionSyntax(TextSpan Span);
-
-    public sealed record TodoActionSyntax(Token Note, FixTarget Target, TextSpan Span);
-
-    public sealed record CustomActionSyntax(Token Method, TextSpan Span);
 
     // ---------------------------------------------------------------- examples
 

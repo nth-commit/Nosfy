@@ -456,7 +456,7 @@ namespace Rules.Compiler.Language
 
             var title = leaves.Count > 2 && leaves[2].Kind == TokenKind.String ? leaves[2] : Missing(TokenKind.String, name.Span.End);
             var body = new RuleBodySyntax(null, ImmutableArray<FixSyntax>.Empty, ImmutableArray<ExampleSyntax>.Empty, new TextSpan(node.Span.End, 0));
-            return new RuleSyntax(name, title, ImmutableArray<SettingSyntax>.Empty, body, node.Span);
+            return new RuleSyntax(name, title, ImmutableArray<RulesGrammar.SettingSyntax>.Empty, body, node.Span);
         }
 
         // Selector ::= 'selector' Identifier ( Line SelectorBlock? | SelectorBlock )
@@ -482,7 +482,7 @@ namespace Rules.Compiler.Language
             var title = TokenOf(node, "String") ?? Missing(TokenKind.String, id.Span.End);
             var failed = header != null;
 
-            var settings = ImmutableArray.CreateBuilder<SettingSyntax>();
+            var settings = ImmutableArray.CreateBuilder<RulesGrammar.SettingSyntax>();
             var body = new BodyState("A rule");
             var cases = ImmutableArray.CreateBuilder<CaseSyntax>();
 
@@ -507,11 +507,10 @@ namespace Rules.Compiler.Language
                     if (inner.Kind == Kind.Setting)
                     {
                         DropMisplaced(misplaced);
-                        var setting = Setting(inner);
-                        settings.Add(setting);
+                        settings.Add(new RulesGrammar.SettingSyntax(inner));
                         if ((body.Started || withCases) && !lineFailed)
                         {
-                            Report(setting.Keyword.Span, withCases ? "Settings come before the cases" : "Settings come before the effect");
+                            Report(FirstToken(inner).Span, withCases ? "Settings come before the cases" : "Settings come before the effect");
                         }
                     }
                 }
@@ -756,14 +755,14 @@ namespace Rules.Compiler.Language
         {
             var reports = _reports;
             var keyword = FirstToken(node);
-            SettingSyntax? message = null;
+            Token? message = null;
             var body = new BodyState("A case");
 
             // The message the grammar allows is part of the case's node; it is read as a setting line.
             var messageKeyword = node.Find("'message'");
-            if (messageKeyword != null && TokenOf(node, "String") is { } value)
+            if (messageKeyword != null)
             {
-                message = new SettingSyntax(messageKeyword.Token, value, TextSpan.FromBounds(messageKeyword.Span.Start, value.Span.End));
+                message = TokenOf(node, "String");
             }
 
             // Without its string, what follows 'message' is the error for the message line.
@@ -797,12 +796,11 @@ namespace Rules.Compiler.Language
                     if (inner.Kind == Kind.Setting)
                     {
                         DropMisplaced(misplaced);
-                        var setting = Setting(inner);
                         var again = message != null || body.Started;
-                        message ??= setting;
+                        message ??= RequiredToken(inner, "String");
                         if (again && !lineFailed)
                         {
-                            Report(setting.Keyword.Span, "A case's 'message' comes once, before its effect");
+                            Report(FirstToken(inner).Span, "A case's 'message' comes once, before its effect");
                         }
                     }
                 }
@@ -830,14 +828,6 @@ namespace Rules.Compiler.Language
             }
 
             return new CaseSyntax(keyword, message, body.Build(node.Span.End), node.Span);
-        }
-
-        // Setting ::= 'severity' Severity | 'category' String | 'message' String | 'because' String | 'help' String
-        private static SettingSyntax Setting(Node node)
-        {
-            var keyword = FirstToken(node);
-            var value = keyword.Text == "severity" ? FirstToken(Child(node, Kind.Severity)!) : RequiredToken(node, "String");
-            return new SettingSyntax(keyword, value, TextSpan.FromBounds(keyword.Span.Start, value.Span.End));
         }
 
         // Effect ::= ( 'forbid' | 'require' | 'restrict' ) Body
@@ -1152,7 +1142,7 @@ namespace Rules.Compiler.Language
                 node.Span);
 
         // TypeRef ::= NamePart ( '.' NamePart )*
-        private static TypeRefSyntax TypeRef(Node node) =>
+        internal static TypeRefSyntax TypeRef(Node node) =>
             new TypeRefSyntax(node.Nodes(Kind.NamePart).Select(NamePart).ToImmutableArray(), node.Span);
 
         // NamePart ::= Identifier GenericSuffix?
@@ -1183,7 +1173,7 @@ namespace Rules.Compiler.Language
                 return null;
             }
 
-            ImmutableArray<FixActionSyntax>.Builder? actions = null;
+            var hasActions = false;
             var examples = ImmutableArray.CreateBuilder<FixExampleSyntax>();
             var exampleFailed = false;
             foreach (var line in FixLines(node))
@@ -1226,14 +1216,13 @@ namespace Rules.Compiler.Language
                 }
 
                 // A line that isn't an example is an action, even when it fails, so the fix isn't derived.
-                actions ??= ImmutableArray.CreateBuilder<FixActionSyntax>();
+                hasActions = true;
                 if (inner.Kind != Kind.FixAction && ErrorOf(at) is { } error && error.Span.Start == first.Span.Start)
                 {
                     Reword(at, "a fix action ('add', 'remove', 'substitute', 'todo' or 'custom')");
                 }
                 else if (inner.Kind == Kind.FixAction)
                 {
-                    actions.Add(FixAction(inner));
                     if (examples.Count > 0)
                     {
                         Replace(at, first.Span, "A fix's actions come before its examples");
@@ -1245,7 +1234,7 @@ namespace Rules.Compiler.Language
                 }
             }
 
-            return new FixSyntax(RequiredToken(node, "String"), actions?.ToImmutable(), examples.ToImmutable(), node.Span);
+            return new FixSyntax(new RulesGrammar.FixSyntax(node), Derived: !hasActions, examples.ToImmutable());
         }
 
         /// <summary>The lines of a fix's block: actions, examples, and the lines the parser couldn't read or read out of place.</summary>
@@ -1266,42 +1255,6 @@ namespace Rules.Compiler.Language
                 }
             }
         }
-
-        private static FixActionSyntax FixAction(Node node)
-        {
-            var span = node.Span;
-            var verb = FirstToken(node).Text;
-            var second = node.Children[1];
-            var target = Child(node, Kind.FixTarget) is { } on ? FixTarget(on) : Language.FixTarget.Default;
-            switch (verb)
-            {
-                case "add" when second is Leaf { Terminal: "'attribute'" }:
-                    return new AddAttributeActionSyntax(Template(Child(node, Kind.Template)!), target, span);
-                case "add":
-                    return new AddModifierActionSyntax(FirstToken(Child(node, Kind.Modifier)!), target, span);
-                case "remove" when second is Leaf { Terminal: "'attribute'" }:
-                    return new RemoveAttributeActionSyntax(TypeRef(Child(node, Kind.TypeRef)!), target, span);
-                case "remove" when second is Leaf { Terminal: "'statement'" }:
-                    return new RemoveStatementActionSyntax(span);
-                case "remove":
-                    return new RemoveModifierActionSyntax(FirstToken(Child(node, Kind.Modifier)!), target, span);
-                case "substitute":
-                    return new SubstituteActionSyntax(Template(Child(node, Kind.Template)!), span);
-                case "todo":
-                    return new TodoActionSyntax(RequiredToken(node, "String"), target, span);
-                default:
-                    return new CustomActionSyntax(RequiredToken(node, "Identifier"), span);
-            }
-        }
-
-        // Template ::= String | CodeBlock
-        private static Token Template(Node node) => FirstToken(node);
-
-        // FixTarget ::= 'on' ( 'symbol' | 'site' | 'site' 'type' )
-        private static FixTarget FixTarget(Node node) =>
-            node.Find("'symbol'") != null ? Language.FixTarget.Symbol
-            : node.Find("'type'") != null ? Language.FixTarget.SiteType
-            : Language.FixTarget.Site;
 
         // ------------------------------------------------------------ examples
 

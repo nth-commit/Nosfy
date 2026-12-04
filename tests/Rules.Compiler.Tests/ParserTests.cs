@@ -27,7 +27,7 @@ namespace Rules.Compiler.Tests
             Assert.Equal("Contoso", ruleSet.Name?.ToString());
             Assert.Equal("MIN001", rule.Id.Text);
             Assert.Equal("Read the time through TimeProvider", rule.Title.Text);
-            Assert.Equal(new[] { "severity", "message" }, rule.Settings.Select(s => s.Keyword.Text));
+            Assert.Equal(new[] { "severity", "message" }, rule.Settings.Select(s => s.Node.Words().Split(' ')[0]));
             var body = Assert.IsType<RuleBodySyntax>(rule.Content.Value);
             Assert.Equal("forbid", body.Effect!.Verb.Text);
             Assert.IsType<EitherConditionSyntax>(body.Effect.Condition.Value);
@@ -227,7 +227,7 @@ namespace Rules.Compiler.Tests
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
             var fix = Assert.Single(Assert.IsType<RuleBodySyntax>(result.RuleSet.Rules.Single().Content.Value).Fixes);
-            Assert.Equal(expected, ShowAction(Assert.Single(fix.Actions!.Value)));
+            Assert.Equal(expected, ShowAction(Assert.Single(fix.View.FixBody!.FixActions)));
         }
 
         [Fact]
@@ -244,12 +244,13 @@ namespace Rules.Compiler.Tests
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
             var fixes = Assert.IsType<RuleBodySyntax>(result.RuleSet.Rules.Single().Content.Value).Fixes;
             Assert.Equal(new[] { "Seal it", "Other" }, fixes.Select(f => f.Title.Text));
-            Assert.Null(fixes[0].Actions);
+            Assert.True(fixes[0].Derived);
             var example = Assert.Single(fixes[0].Examples);
             Assert.Equal("open", example.Label!.Value.Text);
             Assert.Equal("sealed class C { }\n", example.After.Text);
             Assert.Null(example.Reference);
-            Assert.Single(fixes[1].Actions!.Value);
+            Assert.False(fixes[1].Derived);
+            Assert.Single(fixes[1].View.FixBody!.FixActions);
             var reference = Assert.Single(fixes[1].Examples);
             Assert.Equal("1", reference.Reference!.Value.Text);
             Assert.Null(reference.Before);
@@ -321,17 +322,28 @@ namespace Rules.Compiler.Tests
             return Assert.IsType<RuleBodySyntax>(result.RuleSet.Rules.Single().Content.Value).Effect!;
         }
 
-        private static string ShowAction(FixActionSyntax action) => action switch
+        private static string ShowAction(RulesGrammar.FixActionSyntax action) => action.Choice switch
         {
-            AddAttributeActionSyntax a => $"add attribute {a.Template.Text} {a.Target}",
-            RemoveAttributeActionSyntax a => $"remove attribute {a.Attribute} {a.Target}",
-            AddModifierActionSyntax a => $"add {a.Modifier.Text} {a.Target}",
-            RemoveModifierActionSyntax a => $"remove {a.Modifier.Text} {a.Target}",
-            SubstituteActionSyntax a => $"substitute {a.Template.Text}",
-            RemoveStatementActionSyntax => "remove statement",
-            TodoActionSyntax a => $"todo {a.Note.Text} {a.Target}",
-            CustomActionSyntax a => $"custom {a.Method.Text}",
+            RulesGrammar.AddAttributeFixActionSyntax a => $"add attribute {Text(a.Template!)} {Target(a.FixTarget)}",
+            RulesGrammar.RemoveAttributeFixActionSyntax a => $"remove attribute {a.TypeRef!.Node.Words().Replace(" ", "")} {Target(a.FixTarget)}",
+            RulesGrammar.AddModifierFixActionSyntax a => $"add {a.Modifier.ToString()!.ToLowerInvariant()} {Target(a.FixTarget)}",
+            RulesGrammar.RemoveModifierFixActionSyntax a => $"remove {a.Modifier.ToString()!.ToLowerInvariant()} {Target(a.FixTarget)}",
+            RulesGrammar.SubstituteFixActionSyntax a => $"substitute {Text(a.Template!)}",
+            RulesGrammar.RemoveStatementFixActionSyntax => "remove statement",
+            RulesGrammar.TodoFixActionSyntax a => $"todo {a.String!.Text} {Target(a.FixTarget)}",
+            RulesGrammar.CustomFixActionSyntax a => $"custom {a.Identifier!.Text}",
+            null => "(error)",
         };
+
+        private static string Text(RulesGrammar.TemplateSyntax template) => template.Choice switch
+        {
+            RulesGrammar.StringToken s => s.Text,
+            RulesGrammar.CodeBlockToken c => c.Text,
+            null => "(error)",
+        };
+
+        /// <summary>A fix target, or Default without one.</summary>
+        private static string Target(RulesGrammar.FixTargetSyntax? target) => target?.Kind?.ToString() ?? "Default";
 
         /// <summary>A compact rendering of a condition tree, for assertions.</summary>
         internal static string Show(ConditionSyntax condition) => condition switch
