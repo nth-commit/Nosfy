@@ -74,8 +74,50 @@ namespace Rules.Engine
         /// </summary>
         public string Expected(string name)
         {
-            var prefix = Prefixes.Where(p => Strips(name, p, atStart: true)).OrderByDescending(p => p.Length).FirstOrDefault();
-            var suffix = Suffixes.Where(s => Strips(name, s, atStart: false)).OrderByDescending(s => s.Length).FirstOrDefault();
+            var (prefix, rest, suffix) = Parts(name, Prefixes, Suffixes);
+            prefix ??= Prefixes.Length > 0 ? Prefixes[0] : "";
+            suffix ??= Suffixes.Length > 0 ? Suffixes[0] : "";
+            return prefix + Recase(rest, Case, keepAcronyms: rest.Any(char.IsLower)) + suffix;
+        }
+
+        /// <summary>
+        /// The names that would pass the prefix, suffix and case tests: <see cref="Expected"/>
+        /// first, then the name with each other alternative of the prefix and suffix.
+        /// </summary>
+        public IEnumerable<string> Alternatives(string name)
+        {
+            yield return Expected(name);
+            var (_, rest, _) = Parts(name, Prefixes, Suffixes);
+            var recased = Recase(rest, Case, keepAcronyms: rest.Any(char.IsLower));
+            foreach (var prefix in Prefixes.Length > 0 ? Prefixes : new[] { "" })
+            {
+                foreach (var suffix in Suffixes.Length > 0 ? Suffixes : new[] { "" })
+                {
+                    yield return prefix + recased + suffix;
+                }
+            }
+        }
+
+        /// <summary>The name without the prefix and suffix it holds, for `forbid prefix` and `forbid suffix`: IRepository gives Repository under `prefix "I"`.</summary>
+        public string WithoutAffixes(string name)
+        {
+            var (_, rest, _) = Parts(name, Prefixes, Suffixes, held: false);
+            return rest;
+        }
+
+        /// <summary>
+        /// The prefix and suffix the name holds, the longest of each, and what lies between; null
+        /// for a test the name doesn't pass. <paramref name="held"/> asks that an affix be a part
+        /// of the name's own (see <see cref="Strips"/>); otherwise it only has to start or end it.
+        /// </summary>
+        private static (string? Prefix, string Middle, string? Suffix) Parts(string name, string[] prefixes, string[] suffixes, bool held = true)
+        {
+            bool Has(string affix, bool atStart) => held
+                ? Strips(name, affix, atStart)
+                : affix.Length > 0 && (atStart ? name.StartsWith(affix, System.StringComparison.Ordinal) : name.EndsWith(affix, System.StringComparison.Ordinal));
+
+            var prefix = prefixes.Where(p => Has(p, atStart: true)).OrderByDescending(p => p.Length).FirstOrDefault();
+            var suffix = suffixes.Where(s => Has(s, atStart: false)).OrderByDescending(s => s.Length).FirstOrDefault();
             if (prefix != null && suffix != null && prefix.Length + suffix.Length > name.Length)
             {
                 suffix = null;
@@ -83,10 +125,7 @@ namespace Rules.Engine
 
             var start = prefix?.Length ?? 0;
             var end = suffix?.Length ?? 0;
-            var rest = name.Substring(start, name.Length - start - end);
-            prefix ??= Prefixes.Length > 0 ? Prefixes[0] : "";
-            suffix ??= Suffixes.Length > 0 ? Suffixes[0] : "";
-            return prefix + Recase(rest, Case, keepAcronyms: rest.Any(char.IsLower)) + suffix;
+            return (prefix, name.Substring(start, name.Length - start - end), suffix);
         }
 
         /// <summary>

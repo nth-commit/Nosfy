@@ -24,6 +24,10 @@ namespace Rules.Engine
                 .Add(PlaceholderKeys[3], rule)
                 .Add(PlaceholderKeys[4], expected);
 
+        /// <summary>A placeholder's value: "symbol", "target", "site", "rule" or "expected"; null when the diagnostic has none.</summary>
+        public static string? Value(Diagnostic diagnostic, string placeholder) =>
+            diagnostic.Properties.TryGetValue("Rules." + char.ToUpperInvariant(placeholder[0]) + placeholder.Substring(1), out var value) ? value : null;
+
         /// <summary>The case that reported <paramref name="diagnostic"/>, from 1.</summary>
         public static int Case(Diagnostic diagnostic) =>
             diagnostic.Properties.TryGetValue(CaseKey, out var value) && int.TryParse(value, out var number) ? number : 1;
@@ -32,12 +36,18 @@ namespace Rules.Engine
         /// Fills a format whose {0} to {4} stand for {symbol}, {target}, {site}, {rule} and
         /// {expected}, as the rules compiler numbers message placeholders.
         /// </summary>
-        public static string Format(string format, Diagnostic diagnostic)
+        /// <param name="expected">Replaces the diagnostic's {expected}, as a code action's own alternative does; null keeps it.</param>
+        public static string Format(string format, Diagnostic diagnostic, string? expected = null)
         {
             var values = new object[PlaceholderKeys.Length];
             for (var i = 0; i < values.Length; i++)
             {
                 values[i] = diagnostic.Properties.TryGetValue(PlaceholderKeys[i], out var value) ? value ?? "" : "";
+            }
+
+            if (expected != null)
+            {
+                values[4] = expected;
             }
 
             return string.Format(System.Globalization.CultureInfo.InvariantCulture, format, values);

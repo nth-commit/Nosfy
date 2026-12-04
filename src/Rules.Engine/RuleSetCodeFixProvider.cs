@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
@@ -29,9 +30,12 @@ namespace Rules.Engine
 
         public sealed override ImmutableArray<string> FixableDiagnosticIds { get; }
 
-        public sealed override FixAllProvider GetFixAllProvider() => WellKnownFixAllProviders.BatchFixer;
+        public sealed override FixAllProvider GetFixAllProvider() => new FixAll(this);
 
-        /// <summary>Offers the fixes of the case that reported each diagnostic.</summary>
+        /// <summary>
+        /// Offers the fixes of the case that reported each diagnostic: one code action for each of
+        /// a fix's variants, such as each name a rename could give.
+        /// </summary>
         public sealed override Task RegisterCodeFixesAsync(CodeFixContext context)
         {
             foreach (var diagnostic in context.Diagnostics)
@@ -40,16 +44,41 @@ namespace Rules.Engine
                 foreach (var fix in _fixes.Where(f => f.RuleId == diagnostic.Id && f.Case == caseNumber))
                 {
                     var document = context.Document;
-                    context.RegisterCodeFix(
-                        CodeAction.Create(
-                            DiagnosticArguments.Format(fix.Title, diagnostic),
-                            cancellationToken => fix.Action.ApplyAsync(document, diagnostic, cancellationToken),
-                            fix.EquivalenceKey),
-                        diagnostic);
+                    var index = 0;
+                    foreach (var variant in fix.Action.Variants(diagnostic))
+                    {
+                        index++;
+                        context.RegisterCodeFix(
+                            CodeAction.Create(
+                                DiagnosticArguments.Format(fix.Title, diagnostic, variant),
+                                cancellationToken => fix.Action.ApplyAsync(document, diagnostic, variant, cancellationToken),
+                                RuleFix.KeyFor(fix.EquivalenceKey, index)),
+                            diagnostic);
+                    }
                 }
             }
 
             return Task.CompletedTask;
+        }
+
+        /// <summary>Roslyn's batch fixer, except for fixes that change more than one document's text, such as a rename.</summary>
+        private sealed class FixAll : FixAllProvider
+        {
+            private readonly RuleSetCodeFixProvider _provider;
+
+            public FixAll(RuleSetCodeFixProvider provider) => _provider = provider;
+
+            public override IEnumerable<FixAllScope> GetSupportedFixAllScopes() =>
+                WellKnownFixAllProviders.BatchFixer.GetSupportedFixAllScopes();
+
+            public override Task<CodeAction?> GetFixAsync(FixAllContext fixAllContext)
+            {
+                var fix = _provider._fixes.FirstOrDefault(f => fixAllContext.CodeActionEquivalenceKey is { } key
+                    && (key == f.EquivalenceKey || key.StartsWith(f.EquivalenceKey + "/", StringComparison.Ordinal)));
+                return fix == null || !fix.Action.InFixAll
+                    ? Task.FromResult<CodeAction?>(null)
+                    : WellKnownFixAllProviders.BatchFixer.GetFixAsync(fixAllContext);
+            }
         }
     }
 
@@ -82,12 +111,34 @@ namespace Rules.Engine
         public string EquivalenceKey => KeyFor(RuleId, Case, Number);
 
         public static string KeyFor(string ruleId, int caseNumber, int fixNumber) => $"{ruleId}.{caseNumber}.{fixNumber}";
+
+        /// <summary>A variant's code action: the fix's own key for the first, then the key with "/2", "/3" and so on.</summary>
+        public static string KeyFor(string fixKey, int variant) => variant <= 1 ? fixKey : $"{fixKey}/{variant}";
     }
 
     /// <summary>What a fix does to the document holding a diagnostic. Mirrors FixAction in grammar/rules.ebnf.</summary>
     public abstract class FixAction
     {
-        public abstract Task<Document> ApplyAsync(Document document, Diagnostic diagnostic, CancellationToken cancellationToken);
+        /// <summary>
+        /// The code actions the fix offers at a diagnostic, one per variant. A variant fills the
+        /// title's {expected}, as with each name a rename could give; null keeps the diagnostic's.
+        /// None means the fix doesn't apply there.
+        /// </summary>
+        public virtual IEnumerable<string?> Variants(Diagnostic diagnostic)
+        {
+            yield return null;
+        }
+
+        /// <summary>Whether fix-all may apply the fix: not when it changes other documents, as a rename does.</summary>
+        public virtual bool InFixAll => true;
+
+        /// <param name="variant">One of <see cref="Variants"/>.</param>
+        public virtual async Task<Solution> ApplyAsync(Document document, Diagnostic diagnostic, string? variant, CancellationToken cancellationToken) =>
+            (await ApplyAsync(document, diagnostic, cancellationToken).ConfigureAwait(false)).Project.Solution;
+
+        /// <summary>A fix that changes only the diagnostic's document.</summary>
+        public virtual Task<Document> ApplyAsync(Document document, Diagnostic diagnostic, CancellationToken cancellationToken) =>
+            Task.FromResult(document);
     }
 
     /// <summary>

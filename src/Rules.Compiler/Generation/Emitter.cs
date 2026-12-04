@@ -117,7 +117,17 @@ namespace Rules.Compiler.Generation
         /// <summary>A fix action; a `custom` method is on the enclosing partial class, so its name is enough.</summary>
         private static string FixAction(BoundFixAction action) => action switch
         {
-            BoundRemoveAttributeFix => $"new {Engine}.RemoveAttributeFix()",
+            BoundDerivedFix derived => derived.Effect switch
+            {
+                BoundForbidAttribute => $"new {Engine}.RemoveAttributeFix()",
+                BoundForbidModifier => $"new {Engine}.RemoveModifierFix()",
+                BoundRequireModifier require => $"new {Engine}.AddModifierFix({Literal(require.Keyword)})",
+                BoundRequireAttribute require => $"new {Engine}.AddAttributeFix({Names(require.Attribute.Reference, require.Attribute.Imports)})",
+                BoundRequireName require => $"new {Engine}.RenameToExpectedFix({Shape(require.Name)})",
+                BoundForbidName forbid => $"new {Engine}.RemoveAffixFix({Shape(forbid.Name)})",
+                BoundRequireFile => $"new {Engine}.RenameDocumentFix()",
+                _ => throw new System.InvalidOperationException("The binder derives no fix from this effect."),
+            },
             BoundCustomFix custom => $"new {Engine}.CustomFix({Identifier(custom.Method)})",
         };
 

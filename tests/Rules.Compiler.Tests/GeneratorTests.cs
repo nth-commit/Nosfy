@@ -144,7 +144,7 @@ namespace Rules.Compiler.Tests
             Assert.Empty(generated);
             Assert.NotEmpty(diagnostics);
             Assert.All(diagnostics, d => Assert.Equal("RULES002", d.Id));
-            Assert.Contains(diagnostics, d => d.GetMessage() == "A fix derived from 'require' is not supported by this version of the rules compiler");
+            Assert.Contains(diagnostics, d => d.GetMessage() == "'replace with' is not supported by this version of the rules compiler");
             Assert.All(diagnostics, d => Assert.EndsWith("Architecture.rules", d.Location.GetLineSpan().Path));
         }
 

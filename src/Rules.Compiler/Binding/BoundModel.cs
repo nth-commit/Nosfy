@@ -64,10 +64,14 @@ namespace Rules.Compiler.Binding
     /// <param name="TitleFormat">The code action's title, with placeholders numbered as in MessageFormat.</param>
     public sealed record BoundFix(string TitleFormat, BoundFixAction Action);
 
-    public union BoundFixAction(BoundRemoveAttributeFix, BoundCustomFix);
+    public union BoundFixAction(BoundDerivedFix, BoundCustomFix);
 
-    /// <summary>The fix derived from `forbid attribute A`: remove the attribute.</summary>
-    public sealed record BoundRemoveAttributeFix();
+    /// <summary>
+    /// A fix without actions, derived from the effect: remove a forbidden attribute or modifier,
+    /// add a required one, rename to the required name or without a forbidden prefix or suffix,
+    /// or rename the document to the required file name.
+    /// </summary>
+    public sealed record BoundDerivedFix(BoundEffect Effect);
 
     /// <summary>`custom Name`: a static method on the analyzer's partial class.</summary>
     public sealed record BoundCustomFix(string Method);

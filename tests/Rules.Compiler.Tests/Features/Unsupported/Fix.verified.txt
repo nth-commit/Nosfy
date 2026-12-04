@@ -34,12 +34,4 @@ error RULES002 (38,9): A fix with more than one action is not supported by this 
   38 |         todo "Check the callers"
      |         ^^^^^^^^^^^^^^^^^^^^^^^^
 
-error RULES002 (44,9): A fix derived from 'require' is not supported by this version of the rules compiler
-  44 |     fix "Seal {symbol}"
-     |         ^^^^^^^^^^^^^^^
-
-error RULES002 (49,9): A fix derived from 'forbid modifier' is not supported by this version of the rules compiler
-  49 |     fix "Unseal {symbol}"
-     |         ^^^^^^^^^^^^^^^^^
-
 No analyzer generated.

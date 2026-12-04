@@ -580,7 +580,7 @@ namespace Rules.ExampleRunner
                 }
 
                 var marked = Markup.Parse(before.Value);
-                var (result, offered, error) = await ApplyFixAsync(setup, id, caseNumber, fixNumber, analyzers, provider, marked.Code, path ?? "Example.cs");
+                var (result, resultPath, offered, error) = await ApplyFixAsync(setup, id, caseNumber, fixNumber, analyzers, provider, marked.Code, path ?? "Example.cs");
                 var tree = ExampleSetup.Parse(marked.Code, path ?? "Example.cs");
                 foreach (var (span, title) in offered)
                 {
@@ -596,6 +596,15 @@ namespace Rules.ExampleRunner
                 if (Difference(example.After.Value, result!) is { } difference)
                 {
                     Fail(example.Span, FailureId, $"{name}: the fixed code differs from the 'becomes' block at line {difference.Line}: expected {difference.Expected}, but the fix wrote {difference.Actual}");
+                    return false;
+                }
+
+                var expectedPath = example.AfterPath?.Value ?? path ?? "Example.cs";
+                if (resultPath != expectedPath)
+                {
+                    Fail(example.Span, FailureId, example.AfterPath == null
+                        ? $"{name}: the fix renamed the document to \"{resultPath}\"; say so with 'becomes in \"{resultPath}\"'"
+                        : $"{name}: the 'becomes' block is in \"{expectedPath}\", but the fix left the document in \"{resultPath}\"");
                     return false;
                 }
 
@@ -617,10 +626,10 @@ namespace Rules.ExampleRunner
             /// </summary>
             /// <param name="fixNumber">The fix to apply: its place among the case's fixes, from 1.</param>
             /// <returns>
-            /// The fixed code, or why the fix couldn't be applied; and the fix's title at each
-            /// diagnostic in the unchanged code.
+            /// The fixed code and the document's path, which a fix may rename; or why the fix
+            /// couldn't be applied; and the fix's title at each diagnostic in the unchanged code.
             /// </returns>
-            private static async Task<(string? Code, List<(TextSpan Span, string Title)> Offered, string? Error)> ApplyFixAsync(
+            private static async Task<(string? Code, string? Path, List<(TextSpan Span, string Title)> Offered, string? Error)> ApplyFixAsync(
                 ExampleSetup setup,
                 string id,
                 int? caseNumber,
@@ -683,19 +692,20 @@ namespace Rules.ExampleRunner
 
                     if (await FixFor(document, diagnostics[0]) is not { } fix)
                     {
-                        return (null, offered, $"the fix wasn't offered for {Format(diagnostics[0])}");
+                        return (null, null, offered, $"the fix wasn't offered for {Format(diagnostics[0])}");
                     }
 
                     var change = (await fix.GetOperationsAsync(CancellationToken.None)).OfType<ApplyChangesOperation>().FirstOrDefault();
                     if (change == null)
                     {
-                        return (null, offered, $"the fix changed nothing at {Format(diagnostics[0])}");
+                        return (null, null, offered, $"the fix changed nothing at {Format(diagnostics[0])}");
                     }
 
                     solution = change.ChangedSolution;
                 }
 
-                return ((await solution.GetDocument(documentId)!.GetTextAsync()).ToString(), offered, null);
+                var fixedDocument = solution.GetDocument(documentId)!;
+                return ((await fixedDocument.GetTextAsync()).ToString(), fixedDocument.Name, offered, null);
             }
 
             /// <summary>The rule's diagnostics in one document, or for a case, that case's.</summary>

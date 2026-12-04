@@ -14,6 +14,14 @@ error RULES010 (51,9): FIX003 fix example 1 ("on a field"): the fixed code diffe
   51 |         example 1
      |         ^^^^^^^^^
 
+error RULES010 (66,9): FIX004 fix example: the fix renamed the document to "OrderService.cs"; say so with 'becomes in "OrderService.cs"'
+  66 |         example in "Service.cs" ```
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error RULES010 (73,9): FIX004 fix example: the 'becomes' block is in "Orders.cs", but the fix left the document in "OrderService.cs"
+  73 |         example in "Service.cs" ```
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
 reported FIX001 (warning) (6,16): No Obsolete
    6 |             [[|System.Obsolete|]]
      |                ^^^^^^^^^^^^^^^
@@ -26,6 +34,14 @@ reported FIX003 (warning) (45,16): No NonSerialized
   45 |             [[|System.NonSerialized|]]
      |                ^^^^^^^^^^^^^^^^^^^^
 
+reported FIX004 (warning) (67,28): One type per file
+  67 |             public class [|OrderService|] { }
+     |                            ^^^^^^^^^^^^
+
+reported FIX004 (warning) (74,28): One type per file
+  74 |             public class [|OrderService|] { }
+     |                            ^^^^^^^^^^^^
+
 fixed FIX001 (6,16): Remove [Obsolete]
    6 |             [[|System.Obsolete|]]
      |                ^^^^^^^^^^^^^^^
@@ -34,4 +50,12 @@ fixed FIX003 (45,16): Remove [NonSerialized]
   45 |             [[|System.NonSerialized|]]
      |                ^^^^^^^^^^^^^^^^^^^^
 
-Examples: 1 passed, 4 failed.
+fixed FIX004 (67,28): Rename file to OrderService.cs
+  67 |             public class [|OrderService|] { }
+     |                            ^^^^^^^^^^^^
+
+fixed FIX004 (74,28): Rename file to OrderService.cs
+  74 |             public class [|OrderService|] { }
+     |                            ^^^^^^^^^^^^
+
+Examples: 1 passed, 6 failed.

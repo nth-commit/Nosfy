@@ -519,7 +519,7 @@ namespace Rules.Compiler.Binding
             {
                 var title = BindMessage(fix.Title, "fix title");
                 var action = BindFixAction(fix, effect);
-                if (title != null && action is { } boundAction && CheckExpected(fix.Title, effect, "fix title", owner))
+                if (title != null && action is { } boundAction && CheckExpected(fix.Title, effect, "fix title", owner, boundAction.Value is BoundDerivedFix))
                 {
                     bound.Add(new BoundFix(title, boundAction));
                 }
@@ -533,9 +533,9 @@ namespace Rules.Compiler.Binding
         }
 
         /// <summary>
-        /// What a fix does. A fix without actions is derived from the effect; so far only
-        /// `forbid attribute` has a derived fix. Of the actions, only `custom` is built: other
-        /// changes are written in C# until the language earns them.
+        /// What a fix does. A fix without actions is derived from the effect, when the effect says
+        /// what the code should be. Of the actions, only `custom` is built: other changes are
+        /// written in C# until the language earns them.
         /// </summary>
         private BoundFixAction? BindFixAction(FixSyntax fix, BoundEffect? effect)
         {
@@ -545,17 +545,9 @@ namespace Rules.Compiler.Binding
                 {
                     case null:
                         return null;
-                    case BoundForbidAttribute:
-                        return new BoundRemoveAttributeFix();
-                    case BoundForbidModifier:
-                        NotSupported(fix.Title.Span, "A fix derived from 'forbid modifier'");
-                        return null;
-                    case BoundRequireModifier or BoundRequireAttribute or BoundRequireName or BoundRequireFile:
-                        NotSupported(fix.Title.Span, "A fix derived from 'require'");
-                        return null;
+                    case BoundForbidAttribute or BoundForbidModifier or BoundRequireModifier or BoundRequireAttribute or BoundRequireName or BoundRequireFile:
                     case BoundForbidName { Name: var shape } when !shape.Prefixes.IsEmpty || !shape.Suffixes.IsEmpty:
-                        NotSupported(fix.Title.Span, $"A fix derived from 'forbid {(shape.Prefixes.IsEmpty ? "suffix" : "prefix")}'");
-                        return null;
+                        return new BoundDerivedFix(effect.Value);
                     case BoundForbidFile:
                         Error(fix.Title.Span, "This fix has no actions, so it is derived from the effect, and a 'forbid file' has no fix to derive, since the file's right name is up to a person; give the fix a 'custom' action that calls a C# method in the rules project");
                         return null;
@@ -1290,14 +1282,21 @@ namespace Rules.Compiler.Binding
         /// </summary>
         /// <param name="text">The message or fix title; null for none.</param>
         /// <param name="effect">The effect it reports for; null when it has errors.</param>
-        private bool CheckExpected(Token? text, BoundEffect? effect, string what, string owner)
+        /// <param name="derived">Whether the text is the title of a derived fix, whose rename gives {expected} for a 'forbid prefix' or 'forbid suffix'.</param>
+        private bool CheckExpected(Token? text, BoundEffect? effect, string what, string owner, bool derived = false)
         {
             if (text == null || effect is not { } bound || bound is BoundRequireName or BoundRequireFile || !text.Value.Contains("{expected}"))
             {
                 return true;
             }
 
-            Error(text.Span, $"The '{{expected}}' placeholder is the name that a 'require' with name tests or 'file' asks for, and this {what} is for a {owner} that flags {Flags(bound)}");
+            if (derived && bound is BoundForbidName)
+            {
+                return true;
+            }
+
+            var forbid = what == "fix title" ? ", or the new name of a fix derived from 'forbid prefix' or 'forbid suffix'" : "";
+            Error(text.Span, $"The '{{expected}}' placeholder is the name that a 'require' with name tests or 'file' asks for{forbid}, and this {what} is for a {owner} that flags {Flags(bound)}");
             return false;
         }
 

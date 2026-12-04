@@ -36,14 +36,3 @@ rule UNS003 "More than one action"
     fix "Remove [Obsolete] and note it"
         custom RemoveIt
         todo "Check the callers"
-
-rule UNS004 "Derived from require"
-    require modifier sealed
-        class
-
-    fix "Seal {symbol}"
-
-rule UNS005 "Derived from forbid modifier"
-    forbid modifier sealed
-
-    fix "Unseal {symbol}"

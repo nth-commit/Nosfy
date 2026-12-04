@@ -195,7 +195,8 @@ Fix             ::= 'fix' String FixBody?
                          forbid prefix P       ->  rename without the prefix
                          forbid suffix S       ->  rename without the suffix
                          require file F        ->  rename the document to {expected}
-                       Other effects have no derived fix and need a FixAction. */
+                       Other effects have no derived fix and need a FixAction.
+                       See the notes under Fixes for how each one writes code. */
 
 FixBody         ::= INDENT FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )* DEDENT
                   | INDENT FixExample ( NEWLINE FixExample )* DEDENT
@@ -448,7 +449,9 @@ FixExample      ::= 'example' ( String? FileName? CodeBlock | Integer )
 FileName        ::= 'in' String
                     /* Path of the example's document, relative to the project.
                        Defaults to "Example.cs". After `becomes`, the document's
-                       path once the fix has run; it defaults to the first path. */
+                       path once the fix has run; it defaults to the first path.
+                       The fixed document's path must equal it, so a fix that
+                       renames the document needs it. */
 
 
 /* ------------------------------------------------------------------ */
@@ -730,7 +733,31 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *   - After holes are substituted, a `replace` template parses as an expression,
  *     or as a type when the reference is a type name. An `add attribute` template
  *     parses as an attribute, without brackets.
- *   - `rename` uses solution-wide rename; it is not offered in fix-all.
+ *   - `rename`, and the renames derived from name tests, use solution-wide
+ *     rename. The fix derived from `require file` renames the document. Fix-all
+ *     leaves these out.
+ *   - Derived fixes:
+ *     - `require modifier M` adds M in the usual order of C# modifiers
+ *       (access, static, extern, new, virtual, abstract, sealed, override,
+ *       readonly, unsafe, required, volatile, async, ref, partial). An access
+ *       keyword replaces the declaration's own: internal -> public.
+ *     - `forbid modifier M` removes the keyword and the space after it. The
+ *       result may not compile, as when `abstract` comes off a member
+ *       without a body.
+ *     - `require attribute A` adds `[A]` after the declaration's other
+ *       attributes, on a line of its own when the declaration starts its
+ *       line. It writes the short name when the document's usings reach the
+ *       type, and the full name otherwise, without "Attribute" either way. It
+ *       adds no using.
+ *     - `forbid prefix P` and `forbid suffix S` rename to the name without
+ *       the prefix and suffix it holds. {expected} in the fix's title is that
+ *       name. When the result still matches, or isn't an identifier, the fix
+ *       isn't offered.
+ *     - A rename whose new name isn't an identifier, or is a keyword, isn't
+ *       offered.
+ *   - A fix with several code actions, one per alternative, gives the first
+ *     the fix's equivalence key (`<RuleId>.<case>.<fix>`) and the others that
+ *     key with `/2`, `/3` and so on.
  *   - `custom Name` binds to a static method on the analyzer's partial class,
  *     the class `custom` conditions use:
  *       static Task<Document> Name(Document document, Diagnostic diagnostic,
@@ -742,7 +769,7 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *     its case's number and the placeholders' values in its properties, so the
  *     code fix offers the reporting case's fixes and fills in their titles.
  *   - Fix-all applies a fix to every diagnostic it covers, through Roslyn's
- *     batch fixer.
+ *     batch fixer, except a rename or a document rename.
  * - Cases:
  *   - The descriptor settings (ID, title, severity, category, because, help)
  *     belong to the rule; a case may only replace `message`, as a whole. There
@@ -797,7 +824,8 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *     else the first: Has_lines -> HasLines, Paid -> IsPaid under `prefix ("Is"
  *     or "Has")`. A derived fix's code actions each take their own
  *     alternative. {expected} in any other effect's message or fix title is
- *     an error.
+ *     an error, except in the title of a fix derived from `forbid prefix` or
+ *     `forbid suffix`.
  *   - Name tests, in `require` and `forbid`, skip names the author doesn't
  *     choose: an override's, an interface member implementation's (explicit
  *     or not), and the parameters and type parameters of those; constructors,

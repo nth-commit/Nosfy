@@ -1,0 +1,210 @@
+// A fix without actions is derived from the effect, when the effect says what
+// the code should be. `forbid modifier M` removes the keyword, and `require
+// modifier M` adds it in the usual order; an access keyword replaces the
+// declaration's own. `require attribute A` adds the attribute in brackets of
+// its own. A rename covers the whole solution: `require` with name tests
+// renames to {expected}, and `forbid prefix P` or `forbid suffix S` renames
+// without them. `require file F` renames the document.
+
+rule DER001 "No virtual members"
+    forbid modifier virtual
+
+    fix "Remove 'virtual' from {symbol}"
+        example ```
+            public class Order
+            {
+                public [|virtual|] void Save() { }
+
+                [|virtual|] protected internal int Count { get; set; }
+            }
+            ```
+        becomes ```
+            public class Order
+            {
+                public void Save() { }
+
+                protected internal int Count { get; set; }
+            }
+            ```
+
+rule DER002 "Classes are sealed"
+    require modifier sealed
+        class
+
+    fix "Seal {symbol}"
+        example ```
+            public partial class [|Order|] { }
+
+            public class [|Shipment|] { }
+
+            [System.Serializable]
+            class [|Line|] { }
+
+            public static class Names { }
+            ```
+        becomes ```
+            public sealed partial class Order { }
+
+            public sealed class Shipment { }
+
+            [System.Serializable]
+            sealed class Line { }
+
+            public static class Names { }
+            ```
+
+rule DER003 "Services are public"
+    require modifier public
+        class
+        in Contoso.Services.**
+
+    fix "Make {symbol} public"
+        example ```
+            namespace Contoso.Services;
+
+            internal sealed class [|OrderService|] { }
+
+            static class [|LineService|] { }
+            ```
+        becomes ```
+            namespace Contoso.Services;
+
+            public sealed class OrderService { }
+
+            public static class LineService { }
+            ```
+
+rule DER004 "DTOs are serializable"
+    require attribute System.Serializable
+        class
+        in Contoso.Dtos.**
+
+    fix "Mark {symbol} [Serializable]"
+        example "written in full where no using reaches it" ```
+            namespace Contoso.Dtos
+            {
+                public class [|OrderDto|] { }
+
+                [System.Obsolete]
+                public class [|LineDto|] { }
+            }
+            ```
+        becomes ```
+            namespace Contoso.Dtos
+            {
+                [System.Serializable]
+                public class OrderDto { }
+
+                [System.Obsolete]
+                [System.Serializable]
+                public class LineDto { }
+            }
+            ```
+
+        example "by its short name where a using reaches it" ```
+            using System;
+
+            namespace Contoso.Dtos;
+
+            public class [|OrderDto|] { }
+            ```
+        becomes ```
+            using System;
+
+            namespace Contoso.Dtos;
+
+            [Serializable]
+            public class OrderDto { }
+            ```
+
+rule DER005 "Interfaces start with I"
+    require prefix "I" case pascal
+        interface
+
+    fix "Rename to {expected}"
+        example "the references are renamed too" ```
+            public interface [|Repository|] { }
+
+            public class OrderStore : Repository
+            {
+                public Repository Inner { get; set; }
+            }
+            ```
+        becomes ```
+            public interface IRepository { }
+
+            public class OrderStore : IRepository
+            {
+                public IRepository Inner { get; set; }
+            }
+            ```
+
+rule DER006 "Flags read as questions"
+    require prefix ("Is" or "Has" or "Can") case pascal
+        property
+        returns bool
+
+    fix "Rename to {expected}"
+        example "the first alternative's action, when the name holds none" ```
+            public class Order
+            {
+                public bool [|Shipped|] { get; set; }
+            }
+            ```
+        becomes ```
+            public class Order
+            {
+                public bool IsShipped { get; set; }
+            }
+            ```
+
+rule DER007 "No I on classes"
+    forbid prefix "I"
+        class
+
+    fix "Rename to {expected}"
+        example ```
+            public class [|IOrder|] { }
+
+            public class Shipment
+            {
+                public IOrder Current { get; } = new IOrder();
+            }
+            ```
+        becomes ```
+            public class Order { }
+
+            public class Shipment
+            {
+                public Order Current { get; } = new Order();
+            }
+            ```
+
+rule DER008 "No Impl"
+    forbid suffix "Impl"
+        class
+
+    fix "Rename to {expected}"
+        example ```
+            public class [|OrderStoreImpl|] { }
+            ```
+        becomes ```
+            public class OrderStore { }
+            ```
+
+rule DER009 "One type per file"
+    require file "{name}.cs"
+        type
+        not nested
+
+    fix "Rename file to {expected}"
+        example in "Orders/Service.cs" ```
+            namespace Contoso.Orders;
+
+            public class [|OrderService|] { }
+            ```
+        becomes in "Orders/OrderService.cs" ```
+            namespace Contoso.Orders;
+
+            public class OrderService { }
+            ```

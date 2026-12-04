@@ -267,9 +267,11 @@ uses:
   query clauses
 - `custom`, calling a static method in the rules project, on a symbol or on
   a reference
-- `fix`: the fix derived from `forbid attribute`, which removes the
-  attribute, and `custom` fixes in C#, each with examples inside it that
-  end in a `becomes` block
+- `fix`: fixes derived from the effect, and `custom` fixes in C#, each with
+  examples inside it that end in a `becomes` block. A derived fix adds or
+  removes an attribute or modifier, renames across the solution to
+  `{expected}` or without a forbidden prefix or suffix, or renames the
+  document
 - `case`, for several checks under one ID, and `parameters (…)` and
   `parameters contains (…)` for picking overloads
 - `example` and `nonexample`
@@ -358,15 +360,12 @@ lands a slice of the language and turns on rules in the samples.
      takes `example`s only, from 1. The referenced example is checked once;
      when it fails, the fix's example isn't run.
    - Not built yet, each waiting for a case that it belongs in the language:
-     fixes derived from `require` (with step 7), `add attribute`,
-     `remove attribute`, the modifier actions, `rename`, `replace with`
-     templates and `$todo`, `remove statement`, `todo`, `fix manual`, a fix
-     with more than one action, and one code action per alternative.
+     `add attribute`, `remove attribute`, the modifier actions, `rename`,
+     `replace with` templates and `$todo`, `remove statement`, `todo`,
+     `fix manual`, and a fix with more than one action. Step 7 built the
+     fixes derived from `require` and one code action per alternative.
 
-7. **`require`** → ARCH002, and STYLE001–STYLE010 (in progress)
-   - Done so far: modifiers and attributes (ARCH002), name tests with
-     `{expected}`, and `file` (STYLE001–STYLE010, without their fixes).
-     Still to do: the derived fixes.
+7. **`require`** → ARCH002, and STYLE001–STYLE010 with their fixes (done)
    - Report declarations that lack something: a modifier, an attribute, a
      name shape, a file name. `forbid` takes the same occurrences.
    - Add name tests (`prefix`, `suffix`, `case`, `word`), `file`, and the
@@ -386,6 +385,14 @@ lands a slice of the language and turns on rules in the samples.
      occurrence, as in `require modifier sealed` on namespaces, when it can
      tell their kinds from kind keywords, `derives`, `implements` and
      selectors.
-   - Fixes derived from `require` and from `forbid` of these occurrences
-     come after detection: add a modifier or attribute, remove a modifier,
-     rename to `{expected}`, rename the document.
+   - Fixes derived from `require` and from `forbid` of these occurrences:
+     add a modifier in the usual order (an access keyword replaces the
+     declaration's own), remove a modifier, add an attribute in brackets of
+     its own, rename to `{expected}`, rename without a forbidden prefix or
+     suffix, and rename the document.
+   - A rename uses solution-wide rename. A test with several alternatives,
+     as in `prefix ("Is" or "Has")`, gives one code action per alternative,
+     and an example applies the first. Fix-all leaves renames out.
+   - The document rename is offered only when the document declares no
+     other top-level type. Its example says the new path with `becomes in`,
+     and the runner checks the fixed document's path against it.
