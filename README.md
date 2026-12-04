@@ -345,6 +345,10 @@ lands a slice of the language and turns on rules in the samples.
    - The runner applies a fix to its examples' first-block diagnostics, one
      at a time, and compares the result with the `becomes` block. Then it
      checks that the `becomes` block doesn't raise the rule.
+   - A fix's example may refer to one of the rule's or case's examples by
+     its place, as in `example 2`, in place of repeating its code. The count
+     takes `example`s only, from 1. The referenced example is checked once;
+     when it fails, the fix's example isn't run.
    - Not built yet, each waiting for a case that it belongs in the language:
      fixes derived from `require` (with step 7), `add attribute`,
      `remove attribute`, the modifier actions, `rename`, `replace with`

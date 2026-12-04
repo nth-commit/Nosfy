@@ -182,9 +182,7 @@ rule ARCH002 "Request handlers must be sealed"
 
     // No body: derived from the effect (require modifier sealed -> add sealed).
     fix "Seal {symbol}"
-        example ```
-            public class [|GetOrderHandler|] : MediatR.IRequestHandler<int, string> { }
-            ```
+        example 1
         becomes ```
             public sealed class GetOrderHandler : MediatR.IRequestHandler<int, string> { }
             ```
@@ -211,12 +209,7 @@ rule ARCH003 "[ApiController] belongs on controllers only"
 
     // Two fixes, each with its own examples.
     fix "Remove [ApiController]"
-        example ```
-            using Microsoft.AspNetCore.Mvc;
-
-            [[|ApiController|]]
-            public class OrderService { }
-            ```
+        example 1
         becomes ```
             using Microsoft.AspNetCore.Mvc;
 

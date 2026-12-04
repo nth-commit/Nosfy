@@ -80,7 +80,12 @@ namespace Rules.Compiler.Tests
             {
                 var line = text.Take(fix.Span.Start).Count(c => c == '\n') + 1;
                 var where = $"{owner}, line {line}";
-                yield return (where, Unmark(fix.Before.Value));
+                // An `example N` refers to code already listed with the rule's examples.
+                if (fix.Before is { } before)
+                {
+                    yield return (where, Unmark(before.Value));
+                }
+
 
                 // A fix that leaves a $todo produces code that compiles only once a person finishes it.
                 if (!fix.After.Value.Contains("/* TODO("))

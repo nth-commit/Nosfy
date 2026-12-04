@@ -282,14 +282,22 @@ namespace Rules.ExampleRunner
                 foreach (var (caseNumber, body) in bodies)
                 {
                     var checkedId = caseNumber is { } n ? $"{rule.Id.Value} case {n}" : rule.Id.Value;
+                    // The body's examples, with whether each passed, for a fix's `example N`.
+                    var violations = new List<(ViolationExampleSyntax Example, bool? Passed)>();
                     foreach (var example in body.Examples)
                     {
                         var name = $"{checkedId} {Describe(example)}";
-                        Count(example switch
+                        var passed = example switch
                         {
                             ViolationExampleSyntax violation => await CheckAsync(setup, rule.Id.Value, caseNumber, name, analyzers, violation.Code, violation.Path?.Value, expectViolation: true, example.Span),
                             NonexampleSyntax nonexample => await CheckAsync(setup, rule.Id.Value, caseNumber, name, analyzers, nonexample.Code, nonexample.Path?.Value, expectViolation: false, example.Span),
-                        });
+                        };
+                        if (example.Value is ViolationExampleSyntax v)
+                        {
+                            violations.Add((v, passed));
+                        }
+
+                        Count(passed);
                     }
 
                     for (var i = 0; i < body.Fixes.Length; i++)
@@ -298,8 +306,22 @@ namespace Rules.ExampleRunner
                         var fixName = body.Fixes.Length > 1 ? $"fix {i + 1}" : "fix";
                         foreach (var example in body.Fixes[i].Examples)
                         {
-                            var name = $"{checkedId} {fixName} {Describe(example.Label)}";
-                            Count(await CheckFixAsync(setup, rule.Id.Value, caseNumber, i + 1, name, analyzers, example));
+                            if (example.Reference is { } reference)
+                            {
+                                // The binder checked the number. The example was checked as an
+                                // example already; when it failed, its failure stands for both.
+                                var (referenced, passed) = violations[int.Parse(reference.Value) - 1];
+                                var label = referenced.Label is { } l ? $" (\"{l.Value}\")" : "";
+                                var name = $"{checkedId} {fixName} example {reference.Value}{label}";
+                                Count(passed == true
+                                    ? await CheckFixAsync(setup, rule.Id.Value, caseNumber, i + 1, name, analyzers, example, referenced.Code, referenced.Path?.Value, checkBefore: false)
+                                    : null);
+                            }
+                            else
+                            {
+                                var name = $"{checkedId} {fixName} {Describe(example.Label)}";
+                                Count(await CheckFixAsync(setup, rule.Id.Value, caseNumber, i + 1, name, analyzers, example, example.Before!, example.Path?.Value, checkBefore: true));
+                            }
                         }
                     }
                 }
@@ -530,6 +552,8 @@ namespace Rules.ExampleRunner
             /// example does. The fix, applied to each of those diagnostics in turn, turns the first
             /// block into the second. The second block compiles and doesn't raise the rule.
             /// </summary>
+            /// <param name="before">The first block: the example's own, or the one `example N` refers to.</param>
+            /// <param name="checkBefore">False when the first block was already checked as an example.</param>
             /// <returns>Whether the example passed.</returns>
             private async Task<bool> CheckFixAsync(
                 ExampleSetup setup,
@@ -538,10 +562,12 @@ namespace Rules.ExampleRunner
                 int fixNumber,
                 string name,
                 ImmutableArray<DiagnosticAnalyzer> analyzers,
-                FixExampleSyntax example)
+                FixExampleSyntax example,
+                Token before,
+                string? path,
+                bool checkBefore)
             {
-                var path = example.Path?.Value;
-                if (!await CheckAsync(setup, id, caseNumber, name, analyzers, example.Before, path, expectViolation: true, example.Span))
+                if (checkBefore && !await CheckAsync(setup, id, caseNumber, name, analyzers, before, path, expectViolation: true, example.Span))
                 {
                     return false;
                 }
@@ -552,12 +578,12 @@ namespace Rules.ExampleRunner
                     return false;
                 }
 
-                var marked = Markup.Parse(example.Before.Value);
+                var marked = Markup.Parse(before.Value);
                 var (result, offered, error) = await ApplyFixAsync(setup, id, caseNumber, fixNumber, analyzers, provider, marked.Code, path ?? "Example.cs");
                 var tree = ExampleSetup.Parse(marked.Code, path ?? "Example.cs");
                 foreach (var (span, title) in offered)
                 {
-                    _fixes.Add(new ExampleFix(MapToExample(Location.Create(tree, span), tree, marked, example.Before), id, title));
+                    _fixes.Add(new ExampleFix(MapToExample(Location.Create(tree, span), tree, marked, before), id, title));
                 }
 
                 if (error != null)

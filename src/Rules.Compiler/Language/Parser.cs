@@ -1338,14 +1338,38 @@ namespace Rules.Compiler.Language
 
         // ------------------------------------------------------------ examples
 
-        // FixExample ::= 'example' String? FileName? CodeBlock NEWLINE 'becomes' FileName? CodeBlock
+        // FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock
         private FixExampleSyntax ParseFixExample()
         {
             var start = StartOf;
             ExpectKeyword("example");
-            var label = Optional(TokenKind.String);
-            var path = ParseFileName();
-            var before = Expect(TokenKind.CodeBlock, "a code block");
+            var reference = Optional(TokenKind.Integer);
+            Token? label = null, path = null, before = null;
+            if (reference == null)
+            {
+                label = Optional(TokenKind.String);
+                path = ParseFileName();
+                if (label == null && path == null && !At(TokenKind.CodeBlock))
+                {
+                    var missing = Unexpected("a code block, or the number of one of the rule's examples, as in 'example 1'");
+                    if (!At(TokenKind.Newline) || !PeekToken(1).IsKeyword("becomes"))
+                    {
+                        throw missing;
+                    }
+
+                    // Report and read on, so the 'becomes' block below doesn't read as an action.
+                    _failures++;
+                    if (missing.Diagnostic is { } diagnostic)
+                    {
+                        _diagnostics.Add(diagnostic);
+                    }
+                }
+                else
+                {
+                    before = Expect(TokenKind.CodeBlock, "a code block");
+                }
+            }
+
             if (!At(TokenKind.Newline) || !PeekToken(1).IsKeyword("becomes"))
             {
                 throw Unexpected("'becomes' on the next line, at the same indentation as 'example', with the code once the fix has run");
@@ -1355,7 +1379,7 @@ namespace Rules.Compiler.Language
             Advance();
             var afterPath = ParseFileName();
             var after = Expect(TokenKind.CodeBlock, "a code block");
-            return new FixExampleSyntax(label, path, before, afterPath, after, SpanFrom(start));
+            return new FixExampleSyntax(reference, label, path, before, afterPath, after, SpanFrom(start));
         }
 
         // Example ::= 'example' String? FileName? CodeBlock | 'nonexample' String? FileName? CodeBlock

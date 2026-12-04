@@ -18,3 +18,40 @@ rule FIX001 "No Obsolete"
         becomes ```
             public class Order { }
             ```
+
+// When the example a fix refers to fails, its failure stands for the fix's
+// example too.
+rule FIX002 "No Serializable"
+    forbid attribute System.Serializable
+
+    example "marked in the wrong place" ```
+        [System.Serializable]
+        public class [|Order|] { }
+        ```
+
+    fix "Remove [Serializable]"
+        example 1
+        becomes ```
+            public class Order { }
+            ```
+
+// A failure names the example a fix refers to by its place and its label.
+rule FIX003 "No NonSerialized"
+    forbid attribute System.NonSerialized
+
+    example "on a field" ```
+        public class Order
+        {
+            [[|System.NonSerialized|]]
+            private int _count;
+        }
+        ```
+
+    fix "Remove [NonSerialized]"
+        example 1
+        becomes ```
+            public class Order
+            {
+                private int count;
+            }
+            ```

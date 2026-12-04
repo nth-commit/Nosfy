@@ -428,10 +428,14 @@ Example         ::= 'example' String? FileName? CodeBlock
                        An `example` without markup expects at least one diagnostic of
                        this rule anywhere. A `nonexample` expects none. */
 
-FixExample      ::= 'example' String? FileName? CodeBlock
+FixExample      ::= 'example' ( String? FileName? CodeBlock | Integer )
                     NEWLINE 'becomes' FileName? CodeBlock
                     /* An example inside a fix. Its first block is checked as an
-                       `example` is. The fix is applied to every diagnostic of this
+                       `example` is. `example N` takes as its first block, with its
+                       file name, the Nth `example` of the rule (in a case, of the
+                       case), counting from 1 and skipping nonexamples. That example
+                       is checked once, as an example; when it fails, the fix's
+                       example isn't run. The fix is applied to every diagnostic of this
                        rule (in a case, of this case) in the first block, one at a
                        time. The result must equal the second block, and the second
                        block must produce no diagnostic of this rule. When the fix has

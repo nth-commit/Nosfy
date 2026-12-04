@@ -378,7 +378,7 @@ namespace Rules.Compiler.Binding
                 : EscapeFormat(rule.Title.Value);
             var cases = rule.Content switch
             {
-                RuleBodySyntax body => BindBody(body) is ({ } effect, { } fixes) && message != null
+                RuleBodySyntax body => BindBody(body, "rule") is ({ } effect, { } fixes) && message != null
                     ? ImmutableArray.Create(new BoundCase(message, effect, fixes))
                     : (ImmutableArray<BoundCase>?)null,
                 RuleCasesSyntax ruleCases => BindCases(ruleCases, message),
@@ -419,7 +419,7 @@ namespace Rules.Compiler.Binding
             foreach (var @case in cases.Cases)
             {
                 var message = @case.Message is { } caseMessage ? BindMessage(caseMessage.Value) : ruleMessage;
-                var (effect, fixes) = BindBody(@case.Body);
+                var (effect, fixes) = BindBody(@case.Body, "case");
                 if (effect is { } boundEffect)
                 {
                     var isAttribute = boundEffect is BoundForbidAttribute;
@@ -447,11 +447,41 @@ namespace Rules.Compiler.Binding
             return ok ? bound.MoveToImmutable() : null;
         }
 
-        private (BoundEffect? Effect, ImmutableArray<BoundFix>? Fixes) BindBody(RuleBodySyntax body)
+        /// <param name="owner">"rule" or "case", for errors.</param>
+        private (BoundEffect? Effect, ImmutableArray<BoundFix>? Fixes) BindBody(RuleBodySyntax body, string owner)
         {
             // A missing effect was reported by the parser.
             var effect = body.Effect is { } syntax ? BindEffect(syntax) : null;
-            return (effect, BindFixes(body, effect));
+            var fixes = BindFixes(body, effect);
+            return CheckExampleReferences(body, owner) ? (effect, fixes) : (effect, null);
+        }
+
+        /// <summary>
+        /// Each `example N` in a fix names one of the body's `example`s, counted from 1. Nonexamples
+        /// aren't counted, since a fix needs code that raises the rule.
+        /// </summary>
+        private bool CheckExampleReferences(RuleBodySyntax body, string owner)
+        {
+            var ok = true;
+            var count = body.Examples.Count(e => e.Value is ViolationExampleSyntax);
+            foreach (var reference in body.Fixes.SelectMany(f => f.Examples).Select(e => e.Reference).OfType<Token>())
+            {
+                var valid = int.TryParse(reference.Value, out var n) && n >= 1 && n <= count;
+                if (valid)
+                {
+                    continue;
+                }
+
+                Error(reference.Span, count switch
+                {
+                    0 => $"This {owner} has no examples for 'example {reference.Value}' to refer to; give the fix's example a code block of its own",
+                    1 => $"This {owner} has one example, so a fix refers to it as 'example 1'; nonexamples aren't counted",
+                    _ => $"This {owner} has {count} examples, so 'example {reference.Value}' refers to none; a fix refers to them as 'example 1' to 'example {count}', counting the {owner}'s examples but not its nonexamples",
+                });
+                ok = false;
+            }
+
+            return ok;
         }
 
         /// <summary>A body's fixes, in order. A fix's examples are checked by the example runner.</summary>

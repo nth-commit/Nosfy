@@ -33,17 +33,28 @@ rule FIX001 "Write to the debugger"
             }
             ```
 
+// Fixes that resolve the same code differently can each refer to one of the
+// rule's examples by its place. The count skips nonexamples.
 rule FIX002 "No Obsolete"
     forbid attribute System.Obsolete
 
+    nonexample ```
+        public class Order
+        {
+            public void Save() { }
+        }
+        ```
+
+    example ```
+        public class Order
+        {
+            [[|System.Obsolete|]]
+            public void Save() { }
+        }
+        ```
+
     fix "Remove [Obsolete]"
-        example ```
-            public class Order
-            {
-                [[|System.Obsolete|]]
-                public void Save() { }
-            }
-            ```
+        example 1
         becomes ```
             public class Order
             {
@@ -54,13 +65,7 @@ rule FIX002 "No Obsolete"
     fix "Hide {symbol} from IntelliSense"
         custom HideFromEditor
 
-        example ```
-            public class Order
-            {
-                [[|System.Obsolete|]]
-                public void Save() { }
-            }
-            ```
+        example 1
         becomes ```
             public class Order
             {

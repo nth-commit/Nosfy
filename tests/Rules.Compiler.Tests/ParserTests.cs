@@ -238,7 +238,8 @@ namespace Rules.Compiler.Tests
                 "    fix \"Seal it\"\n" +
                 "        example \"open\" ```\n            class C { }\n            ```\n" +
                 "        becomes ```\n            sealed class C { }\n            ```\n" +
-                "    fix \"Other\"\n        remove statement\n");
+                "    fix \"Other\"\n        remove statement\n" +
+                "        example 1\n        becomes ```\n            sealed class C { }\n            ```\n");
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
             var fixes = Assert.IsType<RuleBodySyntax>(result.RuleSet.Rules.Single().Content.Value).Fixes;
@@ -247,14 +248,20 @@ namespace Rules.Compiler.Tests
             var example = Assert.Single(fixes[0].Examples);
             Assert.Equal("open", example.Label!.Value);
             Assert.Equal("sealed class C { }\n", example.After.Value);
+            Assert.Null(example.Reference);
             Assert.Single(fixes[1].Actions!.Value);
-            Assert.Empty(fixes[1].Examples);
+            var reference = Assert.Single(fixes[1].Examples);
+            Assert.Equal("1", reference.Reference!.Value);
+            Assert.Null(reference.Before);
         }
 
         [Theory]
         [InlineData(
             "    fix \"Title\"\n        example ```\n            class C { }\n            ```\n",
             "", "Expected 'becomes' on the next line")]
+        [InlineData(
+            "    fix \"Title\"\n        example\n        becomes ```\n            class C { }\n            ```\n",
+            "", "Expected a code block, or the number of one of the rule's examples")]
         [InlineData(
             "    fix \"Title\"\n        nonexample ```\n            class C { }\n            ```\n",
             "nonexample", "A fix's examples show what it writes, so a fix has no nonexamples")]

@@ -18,4 +18,16 @@ error RULES001 (37,9): A fix's examples show what it writes, so a fix has no non
   37 |         nonexample ```
      |         ^^^^^^^^^^
 
+error RULES003 (54,17): This rule has one example, so a fix refers to it as 'example 1'; nonexamples aren't counted
+  54 |         example 2
+     |                 ^
+
+error RULES003 (63,17): This rule has no examples for 'example 1' to refer to; give the fix's example a code block of its own
+  63 |         example 1
+     |                 ^
+
+error RULES003 (84,21): This case has 2 examples, so 'example 3' refers to none; a fix refers to them as 'example 1' to 'example 2', counting the case's examples but not its nonexamples
+  84 |             example 3
+     |                     ^
+
 No analyzer generated.

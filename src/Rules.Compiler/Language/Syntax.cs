@@ -190,12 +190,18 @@ namespace Rules.Compiler.Language
     /// <summary>`nonexample`: code that complies.</summary>
     public sealed record NonexampleSyntax(Token? Label, Token? Path, Token Code, TextSpan Span);
 
-    // FixExample ::= 'example' String? FileName? CodeBlock NEWLINE 'becomes' FileName? CodeBlock
+    // FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock
     /// <summary>`example … becomes …` inside a fix: the fix applied to the first block gives the second.</summary>
+    /// <param name="Reference">
+    /// For `example 2`, the place of one of the body's `example`s, from 1, whose code is the first
+    /// block; null when the example has its own. Then Label, Path and Before are null.
+    /// </param>
+    /// <param name="Before">The first block; null for a reference.</param>
     public sealed record FixExampleSyntax(
+        Token? Reference,
         Token? Label,
         Token? Path,
-        Token Before,
+        Token? Before,
         Token? AfterPath,
         Token After,
         TextSpan Span);

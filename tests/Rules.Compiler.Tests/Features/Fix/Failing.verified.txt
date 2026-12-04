@@ -6,12 +6,32 @@ error RULES010 (15,9): FIX001 fix example "the first block raises nothing": expe
   15 |         example "the first block raises nothing" ```
      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+error RULES010 (27,5): FIX002 example "marked in the wrong place": expected FIX002 at 'Order' (2,14), but it was reported at 'System.Serializable' (1,2)
+  27 |     example "marked in the wrong place" ```
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error RULES010 (51,9): FIX003 fix example 1 ("on a field"): the fixed code differs from the 'becomes' block at line 3: expected '    private int count;', but the fix wrote '    private int _count;'
+  51 |         example 1
+     |         ^^^^^^^^^
+
 reported FIX001 (warning) (6,16): No Obsolete
    6 |             [[|System.Obsolete|]]
      |                ^^^^^^^^^^^^^^^
+
+reported FIX002 (warning) (28,10): No Serializable
+  28 |         [System.Serializable]
+     |          ^^^^^^^^^^^^^^^^^^^
+
+reported FIX003 (warning) (45,16): No NonSerialized
+  45 |             [[|System.NonSerialized|]]
+     |                ^^^^^^^^^^^^^^^^^^^^
 
 fixed FIX001 (6,16): Remove [Obsolete]
    6 |             [[|System.Obsolete|]]
      |                ^^^^^^^^^^^^^^^
 
-Examples: 0 passed, 2 failed.
+fixed FIX003 (45,16): Remove [NonSerialized]
+  45 |             [[|System.NonSerialized|]]
+     |                ^^^^^^^^^^^^^^^^^^^^
+
+Examples: 1 passed, 4 failed.

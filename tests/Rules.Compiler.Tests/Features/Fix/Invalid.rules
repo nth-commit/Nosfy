@@ -37,3 +37,54 @@ rule FIX005 "A nonexample inside a fix"
         nonexample ```
             public class C { }
             ```
+
+rule FIX006 "A reference past the rule's examples"
+    forbid attribute System.Obsolete
+
+    example ```
+        [[|System.Obsolete|]]
+        public class C { }
+        ```
+
+    nonexample ```
+        public class C { }
+        ```
+
+    fix "Remove [Obsolete]"
+        example 2
+        becomes ```
+            public class C { }
+            ```
+
+rule FIX007 "A reference with no examples"
+    forbid attribute System.Obsolete
+
+    fix "Remove [Obsolete]"
+        example 1
+        becomes ```
+            public class C { }
+            ```
+
+rule FIX008 "A reference past a case's examples"
+    case
+        forbid attribute System.Obsolete
+            class
+
+        example ```
+            [[|System.Obsolete|]]
+            public class C { }
+            ```
+
+        example ```
+            [[|System.Obsolete|]]
+            public class D { }
+            ```
+
+        fix "Remove [Obsolete]"
+            example 3
+            becomes ```
+                public class C { }
+                ```
+
+    case
+        forbid attribute System.Obsolete
