@@ -13,14 +13,16 @@ namespace Rules.Compiler.Language
 {
     /// <summary>
     /// Turns the tree <see cref="RulesGrammar"/> reads into the syntax records, and makes the
-    /// checks the grammar can't express: a rule ID's form, the order of a rule's lines, a
-    /// rule or case without an effect, a dotted name where a pattern needs one.
+    /// checks the grammar can't express: the order of a rule's lines, a rule or case without
+    /// an effect, a rule with one case, <c>using</c> after an item, and a dotted name where a
+    /// pattern needs one.
     /// </summary>
     /// <remarks>
     /// The generated parser reads a line that stands in the wrong place as the line it is
-    /// (a Misplaced node), and a line it can't read as an Error node. The lines of a rule
-    /// or case are read here in the order they stand, and a misplaced line gets a message
-    /// that says where it belongs in place of the parser's.
+    /// (a Misplaced node), and a line it can't read as an Error node. It doesn't report a
+    /// rule's or case's line out of order (<see cref="RulesGrammar"/>'s <c>ReportMisplaced</c>).
+    /// The lines of a rule or case are read here in the order they stand, and such a line
+    /// gets a message that says where it belongs.
     /// </remarks>
     internal sealed class SyntaxBuilder
     {
@@ -35,9 +37,6 @@ namespace Rules.Compiler.Language
 
         /// <summary>Error nodes the builder reports in its own words, so they don't count as failed lines.</summary>
         private readonly HashSet<Node> _structural = new HashSet<Node>();
-
-        /// <summary>Misplaced lines the builder took as lines in their place.</summary>
-        private readonly HashSet<Node> _accepted = new HashSet<Node>();
 
         /// <summary>Errors the builder has reported; a rule or case that adds one has failed.</summary>
         private int _reports;
@@ -156,15 +155,6 @@ namespace Rules.Compiler.Language
             Report(span, message);
         }
 
-        /// <summary>Drops the parser's error for a misplaced line, which the builder reports in its own words if at all.</summary>
-        private void DropMisplaced(Node? misplaced)
-        {
-            if (misplaced != null)
-            {
-                Drop(misplaced);
-            }
-        }
-
         /// <summary>Drops the parser's error for <paramref name="node"/>.</summary>
         private void Drop(Node node)
         {
@@ -199,14 +189,17 @@ namespace Rules.Compiler.Language
             }
         }
 
-        /// <summary>Whether a line or block failed: it holds a line the parser couldn't read or read out of place.</summary>
+        /// <summary>
+        /// Whether a line or block failed: it holds a line the parser couldn't read, or one it
+        /// read out of place and reported. A rule's lines out of order are the builder's to report.
+        /// </summary>
         private bool Failed(Node node)
         {
             foreach (var child in node.Children)
             {
                 if (child is Node inner
                     && ((inner.Kind == Kind.Error && !_structural.Contains(inner))
-                        || (inner.Kind == Kind.Misplaced && !_accepted.Contains(inner))
+                        || (inner.Kind == Kind.Misplaced && !(inner.Children.FirstOrDefault() is Node line && RulesGrammar.IsRuleLine(node.Kind, line.Kind)))
                         || Failed(inner)))
                 {
                     return true;
@@ -498,7 +491,6 @@ namespace Rules.Compiler.Language
 
                 // The node that holds the parser's error for the line, if it has one.
                 var at = misplaced ?? inner;
-                var before = _reports;
                 var lineFailed = inner.Kind == Kind.Error || Failed(line);
                 inner = Partial(inner);
                 if (IsSetting(first))
@@ -506,7 +498,6 @@ namespace Rules.Compiler.Language
                     ReadByFirstToken(at);
                     if (inner.Kind == Kind.Setting)
                     {
-                        DropMisplaced(misplaced);
                         settings.Add(new RulesGrammar.SettingSyntax(inner));
                         if ((body.Started || withCases) && !lineFailed)
                         {
@@ -525,7 +516,6 @@ namespace Rules.Compiler.Language
                         withCases = true;
                         if (inner.Kind == Kind.RuleCase)
                         {
-                            DropMisplaced(misplaced);
                             cases.Add(Case(inner));
                         }
                         else
@@ -544,7 +534,6 @@ namespace Rules.Compiler.Language
                 }
                 else if (StartsBodyLine(first))
                 {
-                    DropMisplaced(misplaced);
                     ReadByFirstToken(at);
                     BodyLine(body, inner, lineFailed);
                 }
@@ -552,8 +541,6 @@ namespace Rules.Compiler.Language
                 {
                     Reword(at, "a setting, an effect ('forbid', 'require' or 'restrict'), 'case', 'fix' or an example");
                 }
-
-                Settle(misplaced, before);
             }
 
             failed = failed || _reports != reports || Failed(node);
@@ -608,18 +595,6 @@ namespace Rules.Compiler.Language
             _structural.Add(node);
             Drop(node);
             return true;
-        }
-
-        /// <summary>
-        /// A misplaced line the builder took without a message of its own is a line in its
-        /// place, and doesn't count as a failure.
-        /// </summary>
-        private void Settle(Node? misplaced, int reports)
-        {
-            if (misplaced != null && _reports == reports && !(_byNode.TryGetValue(misplaced, out var entry) && entry.Diagnostic != null))
-            {
-                _accepted.Add(misplaced);
-            }
         }
 
         private const string BecomesOutsideFix = "Only an example inside a 'fix' has a 'becomes' block; indent the example under the fix it shows";
@@ -783,7 +758,6 @@ namespace Rules.Compiler.Language
                 }
 
                 var at = misplaced ?? inner;
-                var before = _reports;
                 var lineFailed = inner.Kind == Kind.Error || Failed(line);
                 inner = Partial(inner);
                 if (IsSetting(first) && first.Text != "message")
@@ -795,7 +769,6 @@ namespace Rules.Compiler.Language
                     ReadByFirstToken(at);
                     if (inner.Kind == Kind.Setting)
                     {
-                        DropMisplaced(misplaced);
                         var again = message != null || body.Started;
                         message ??= RequiredToken(inner, "String");
                         if (again && !lineFailed)
@@ -806,7 +779,6 @@ namespace Rules.Compiler.Language
                 }
                 else if (StartsBodyLine(first))
                 {
-                    DropMisplaced(misplaced);
                     ReadByFirstToken(at);
                     BodyLine(body, inner, lineFailed);
                 }
@@ -818,8 +790,6 @@ namespace Rules.Compiler.Language
                 {
                     Reword(at, "an effect ('forbid', 'require' or 'restrict'), 'fix' or an example");
                 }
-
-                Settle(misplaced, before);
             }
 
             if (body.Effect == null && _reports == reports && !Failed(node))
@@ -1029,7 +999,6 @@ namespace Rules.Compiler.Language
                 {
                     if (inner.Kind == Kind.FixExample)
                     {
-                        DropMisplaced(misplaced);
                         examples.Add(FixExample(inner));
                     }
                     else
@@ -1051,10 +1020,6 @@ namespace Rules.Compiler.Language
                     if (examples.Count > 0)
                     {
                         Replace(at, first.Span, "A fix's actions come before its examples");
-                    }
-                    else
-                    {
-                        DropMisplaced(misplaced);
                     }
                 }
             }

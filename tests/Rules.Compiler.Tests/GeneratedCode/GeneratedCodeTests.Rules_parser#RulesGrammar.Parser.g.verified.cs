@@ -460,6 +460,14 @@ namespace Rules.Compiler.Language
         public static Result Parse(global::System.Collections.Generic.IReadOnlyList<Token> tokens) => new Parser(tokens).Run();
 
         /// <summary>
+        /// Decides whether the parser reports a misplaced line: one that reads as
+        /// <paramref name="line"/> where <paramref name="within"/> doesn't allow it. The parser
+        /// reports it unless this sets <paramref name="report"/> to false. The Misplaced node
+        /// stays in the tree either way, for a later pass to read and report in its own words.
+        /// </summary>
+        static partial void ReportMisplaced(Kind within, Kind line, ref bool report);
+
+        /// <summary>
         /// A token read as CodeBlock. The class is partial, so that a language can add to it,
         /// such as the value its text stands for.
         /// </summary>
@@ -2275,7 +2283,7 @@ namespace Rules.Compiler.Language
                 while (!IsEnd(Peek(0)))
                 {
                     var at = _pos;
-                    Recover(new Failure(_pos, at == 0 ? "'namespace', 'using', 'rule', 'selector', 'prelude' or 'target'" : "the end of the file"), children, _pos, children.Count, 0);
+                    Recover(new Failure(_pos, at == 0 ? "'namespace', 'using', 'rule', 'selector', 'prelude' or 'target'" : "the end of the file"), children, _pos, children.Count, 0, Kind.File);
                     if (!At(0, "NEWLINE"))
                     {
                         if (_pos == at)
@@ -2322,7 +2330,7 @@ namespace Rules.Compiler.Language
                 }
                 catch (Failure failure)
                 {
-                    Recover(failure, children, from, mark, 0);
+                    Recover(failure, children, from, mark, 0, Kind.File);
                 }
             }
 
@@ -2462,8 +2470,9 @@ namespace Rules.Compiler.Language
             /// node when the line reads as another line of the grammar, or else an Error node
             /// of its tokens, to the end of the line and the lines indented under it.
             /// </summary>
+            /// <param name="within">The production whose line failed.</param>
             /// <returns>Whether the line was misplaced.</returns>
-            private bool Recover(Failure failure, global::System.Collections.Generic.List<Element> into, int from, int mark, int depth)
+            private bool Recover(Failure failure, global::System.Collections.Generic.List<Element> into, int from, int mark, int depth, Kind within)
             {
                 if (_trying > 0)
                 {
@@ -2510,8 +2519,18 @@ namespace Rules.Compiler.Language
                 }
 
                 into.Add(node);
+                var report = true;
+                if (misplaced && node.Children.Count > 0 && node.Children[0] is Node line)
+                {
+                    ReportMisplaced(within, line.Kind, ref report);
+                }
+
                 var inner = !misplaced && attempt != null ? Diagnose(attempt, from, node, -1, null) : null;
-                Report(failure, from, node, quiet, inner);
+                if (report)
+                {
+                    Report(failure, from, node, quiet, inner);
+                }
+
                 _quiet = _pos;
                 return misplaced;
             }
@@ -2556,10 +2575,10 @@ namespace Rules.Compiler.Language
             /// A NEWLINE followed by a line that neither the list nor what follows it can start:
             /// reports it and skips it.
             /// </summary>
-            private void BadLine(global::System.Collections.Generic.List<Element> into, string expected)
+            private void BadLine(global::System.Collections.Generic.List<Element> into, string expected, Kind within)
             {
                 into.Add(new Leaf(Advance(), "NEWLINE"));
-                Recover(new Failure(_pos, expected), into, _pos, into.Count, _depth);
+                Recover(new Failure(_pos, expected), into, _pos, into.Count, _depth, within);
             }
 
             /// <summary>
@@ -2728,7 +2747,7 @@ namespace Rules.Compiler.Language
                                 }
                                 catch (Failure failure)
                                 {
-                                    var misplaced3 = Recover(failure, children, from3, mark3, depth3);
+                                    var misplaced3 = Recover(failure, children, from3, mark3, depth3, Kind.Block);
                                     if (!misplaced3 || !At(0, "NEWLINE") || _depth != depth3 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
                                     {
                                         break;
@@ -2760,7 +2779,7 @@ namespace Rules.Compiler.Language
                                         }
                                         catch (Failure failure)
                                         {
-                                            var misplaced5 = Recover(failure, children, from5, mark5, depth5);
+                                            var misplaced5 = Recover(failure, children, from5, mark5, depth5, Kind.Block);
                                             if (!misplaced5 || !At(0, "NEWLINE") || _depth != depth5 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
                                             {
                                                 break;
@@ -2777,7 +2796,7 @@ namespace Rules.Compiler.Language
                             }
                             else if (At(0, "NEWLINE") && !(At(0, "DEDENT")))
                             {
-                                BadLine(children, "a condition");
+                                BadLine(children, "a condition", Kind.Block);
                             }
                             else
                             {
@@ -3041,7 +3060,7 @@ namespace Rules.Compiler.Language
                                                 }
                                                 catch (Failure failure)
                                                 {
-                                                    var misplaced10 = Recover(failure, children, from10, mark10, depth10);
+                                                    var misplaced10 = Recover(failure, children, from10, mark10, depth10, Kind.File);
                                                     if (!misplaced10 || !At(0, "NEWLINE") || _depth != depth10 || (At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'") || At(1, "'using'"))))
                                                     {
                                                         break;
@@ -3070,7 +3089,7 @@ namespace Rules.Compiler.Language
                                                     }
                                                     catch (Failure failure)
                                                     {
-                                                        Recover(failure, children, from11, mark11, depth11);
+                                                        Recover(failure, children, from11, mark11, depth11, Kind.File);
                                                         if (!At(0, "NEWLINE") || _depth != depth11)
                                                         {
                                                             break;
@@ -3100,7 +3119,7 @@ namespace Rules.Compiler.Language
                                                 }
                                                 catch (Failure failure)
                                                 {
-                                                    Recover(failure, children, from12, mark12, depth12);
+                                                    Recover(failure, children, from12, mark12, depth12, Kind.File);
                                                     if (!At(0, "NEWLINE") || _depth != depth12)
                                                     {
                                                         break;
@@ -3122,7 +3141,7 @@ namespace Rules.Compiler.Language
                                 }
                                 catch (Failure failure)
                                 {
-                                    Recover(failure, children, from9, mark9, depth9);
+                                    Recover(failure, children, from9, mark9, depth9, Kind.File);
                                     if (!At(0, "NEWLINE") || _depth != depth9)
                                     {
                                         break;
@@ -3164,7 +3183,7 @@ namespace Rules.Compiler.Language
                             }
                             catch (Failure failure)
                             {
-                                var misplaced13 = Recover(failure, children, from13, mark13, depth13);
+                                var misplaced13 = Recover(failure, children, from13, mark13, depth13, Kind.FileBody);
                                 if (!misplaced13 || !At(0, "NEWLINE") || _depth != depth13 || (At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'") || At(1, "'using'"))))
                                 {
                                     break;
@@ -3196,7 +3215,7 @@ namespace Rules.Compiler.Language
                                     }
                                     catch (Failure failure)
                                     {
-                                        var misplaced15 = Recover(failure, children, from15, mark15, depth15);
+                                        var misplaced15 = Recover(failure, children, from15, mark15, depth15, Kind.FileBody);
                                         if (!misplaced15 || !At(0, "NEWLINE") || _depth != depth15 || (At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'") || At(1, "'using'"))))
                                         {
                                             break;
@@ -3213,7 +3232,7 @@ namespace Rules.Compiler.Language
                         }
                         else if (At(0, "NEWLINE") && !((At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))) || At(0, "end of file")))
                         {
-                            BadLine(children, "'using', 'prelude', 'rule', 'selector' or 'target'");
+                            BadLine(children, "'using', 'prelude', 'rule', 'selector' or 'target'", Kind.FileBody);
                         }
                         else
                         {
@@ -3242,7 +3261,7 @@ namespace Rules.Compiler.Language
                                     }
                                     catch (Failure failure)
                                     {
-                                        var misplaced17 = Recover(failure, children, from17, mark17, depth17);
+                                        var misplaced17 = Recover(failure, children, from17, mark17, depth17, Kind.FileBody);
                                         if (!misplaced17 || !At(0, "NEWLINE") || _depth != depth17 || (At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
                                         {
                                             break;
@@ -3259,7 +3278,7 @@ namespace Rules.Compiler.Language
                         }
                         else if (At(0, "NEWLINE") && !(At(0, "end of file")))
                         {
-                            BadLine(children, "'rule', 'selector', 'prelude' or 'target'");
+                            BadLine(children, "'rule', 'selector', 'prelude' or 'target'", Kind.FileBody);
                         }
                         else
                         {
@@ -3285,7 +3304,7 @@ namespace Rules.Compiler.Language
                             }
                             catch (Failure failure)
                             {
-                                var misplaced18 = Recover(failure, children, from18, mark18, depth18);
+                                var misplaced18 = Recover(failure, children, from18, mark18, depth18, Kind.FileBody);
                                 if (!misplaced18 || !At(0, "NEWLINE") || _depth != depth18 || (At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
                                 {
                                     break;
@@ -3317,7 +3336,7 @@ namespace Rules.Compiler.Language
                                     }
                                     catch (Failure failure)
                                     {
-                                        var misplaced20 = Recover(failure, children, from20, mark20, depth20);
+                                        var misplaced20 = Recover(failure, children, from20, mark20, depth20, Kind.FileBody);
                                         if (!misplaced20 || !At(0, "NEWLINE") || _depth != depth20 || (At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
                                         {
                                             break;
@@ -3334,7 +3353,7 @@ namespace Rules.Compiler.Language
                         }
                         else if (At(0, "NEWLINE") && !(At(0, "end of file")))
                         {
-                            BadLine(children, "'rule', 'selector', 'prelude' or 'target'");
+                            BadLine(children, "'rule', 'selector', 'prelude' or 'target'", Kind.FileBody);
                         }
                         else
                         {
@@ -3516,7 +3535,7 @@ namespace Rules.Compiler.Language
                                                 }
                                                 catch (Failure failure)
                                                 {
-                                                    var misplaced24 = Recover(failure, children, from24, mark24, depth24);
+                                                    var misplaced24 = Recover(failure, children, from24, mark24, depth24, Kind.FixBody);
                                                     if (!misplaced24 || !At(0, "NEWLINE") || _depth != depth24 || (At(0, "NEWLINE") && (At(1, "'add'") || At(1, "'custom'") || At(1, "'example'") || At(1, "'remove'") || At(1, "'substitute'") || At(1, "'todo'"))))
                                                     {
                                                         break;
@@ -3548,7 +3567,7 @@ namespace Rules.Compiler.Language
                                                         }
                                                         catch (Failure failure)
                                                         {
-                                                            var misplaced26 = Recover(failure, children, from26, mark26, depth26);
+                                                            var misplaced26 = Recover(failure, children, from26, mark26, depth26, Kind.FixBody);
                                                             if (!misplaced26 || !At(0, "NEWLINE") || _depth != depth26 || (At(0, "NEWLINE") && (At(1, "'add'") || At(1, "'custom'") || At(1, "'example'") || At(1, "'remove'") || At(1, "'substitute'") || At(1, "'todo'"))))
                                                             {
                                                                 break;
@@ -3565,7 +3584,7 @@ namespace Rules.Compiler.Language
                                             }
                                             else if (At(0, "NEWLINE") && !(At(0, "DEDENT") || (At(0, "NEWLINE") && (At(1, "'example'")))))
                                             {
-                                                BadLine(children, "a fix action ('add', 'remove', 'substitute', 'todo' or 'custom') or 'example'");
+                                                BadLine(children, "a fix action ('add', 'remove', 'substitute', 'todo' or 'custom') or 'example'", Kind.FixBody);
                                             }
                                             else
                                             {
@@ -3594,7 +3613,7 @@ namespace Rules.Compiler.Language
                                                         }
                                                         catch (Failure failure)
                                                         {
-                                                            var misplaced28 = Recover(failure, children, from28, mark28, depth28);
+                                                            var misplaced28 = Recover(failure, children, from28, mark28, depth28, Kind.FixBody);
                                                             if (!misplaced28 || !At(0, "NEWLINE") || _depth != depth28 || (At(0, "NEWLINE") && (At(1, "'example'"))))
                                                             {
                                                                 break;
@@ -3611,7 +3630,7 @@ namespace Rules.Compiler.Language
                                             }
                                             else if (At(0, "NEWLINE") && !(At(0, "DEDENT")))
                                             {
-                                                BadLine(children, "'example'");
+                                                BadLine(children, "'example'", Kind.FixBody);
                                             }
                                             else
                                             {
@@ -3637,7 +3656,7 @@ namespace Rules.Compiler.Language
                                                 }
                                                 catch (Failure failure)
                                                 {
-                                                    var misplaced29 = Recover(failure, children, from29, mark29, depth29);
+                                                    var misplaced29 = Recover(failure, children, from29, mark29, depth29, Kind.FixBody);
                                                     if (!misplaced29 || !At(0, "NEWLINE") || _depth != depth29 || (At(0, "NEWLINE") && (At(1, "'example'"))))
                                                     {
                                                         break;
@@ -3669,7 +3688,7 @@ namespace Rules.Compiler.Language
                                                         }
                                                         catch (Failure failure)
                                                         {
-                                                            var misplaced31 = Recover(failure, children, from31, mark31, depth31);
+                                                            var misplaced31 = Recover(failure, children, from31, mark31, depth31, Kind.FixBody);
                                                             if (!misplaced31 || !At(0, "NEWLINE") || _depth != depth31 || (At(0, "NEWLINE") && (At(1, "'example'"))))
                                                             {
                                                                 break;
@@ -3686,7 +3705,7 @@ namespace Rules.Compiler.Language
                                             }
                                             else if (At(0, "NEWLINE") && !(At(0, "DEDENT")))
                                             {
-                                                BadLine(children, "'example'");
+                                                BadLine(children, "'example'", Kind.FixBody);
                                             }
                                             else
                                             {
@@ -3705,7 +3724,7 @@ namespace Rules.Compiler.Language
                                 }
                                 catch (Failure failure)
                                 {
-                                    Recover(failure, children, from23, mark23, depth23);
+                                    Recover(failure, children, from23, mark23, depth23, Kind.FixBody);
                                     if (!At(0, "NEWLINE") || _depth != depth23)
                                     {
                                         break;
@@ -3916,7 +3935,7 @@ namespace Rules.Compiler.Language
                                 }
                                 catch (Failure failure)
                                 {
-                                    var misplaced35 = Recover(failure, children, from35, mark35, depth35);
+                                    var misplaced35 = Recover(failure, children, from35, mark35, depth35, Kind.Item);
                                     if (!misplaced35 || !At(0, "NEWLINE") || _depth != depth35 || (At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
                                     {
                                         break;
@@ -3945,7 +3964,7 @@ namespace Rules.Compiler.Language
                                 }
                                 catch (Failure failure)
                                 {
-                                    var misplaced36 = Recover(failure, children, from36, mark36, depth36);
+                                    var misplaced36 = Recover(failure, children, from36, mark36, depth36, Kind.Item);
                                     if (!misplaced36 || !At(0, "NEWLINE") || _depth != depth36 || (At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
                                     {
                                         break;
@@ -3974,7 +3993,7 @@ namespace Rules.Compiler.Language
                                 }
                                 catch (Failure failure)
                                 {
-                                    var misplaced37 = Recover(failure, children, from37, mark37, depth37);
+                                    var misplaced37 = Recover(failure, children, from37, mark37, depth37, Kind.Item);
                                     if (!misplaced37 || !At(0, "NEWLINE") || _depth != depth37 || (At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
                                     {
                                         break;
@@ -4003,7 +4022,7 @@ namespace Rules.Compiler.Language
                                 }
                                 catch (Failure failure)
                                 {
-                                    var misplaced38 = Recover(failure, children, from38, mark38, depth38);
+                                    var misplaced38 = Recover(failure, children, from38, mark38, depth38, Kind.Item);
                                     if (!misplaced38 || !At(0, "NEWLINE") || _depth != depth38 || (At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
                                     {
                                         break;
@@ -4575,7 +4594,7 @@ namespace Rules.Compiler.Language
                                         }
                                         catch (Failure failure)
                                         {
-                                            var misplaced50 = Recover(failure, children, from50, mark50, depth50);
+                                            var misplaced50 = Recover(failure, children, from50, mark50, depth50, Kind.Rule);
                                             if (!misplaced50 || !At(0, "NEWLINE") || _depth != depth50 || (At(0, "NEWLINE") && (At(1, "'because'") || At(1, "'case'") || At(1, "'category'") || At(1, "'forbid'") || At(1, "'help'") || At(1, "'message'") || At(1, "'require'") || At(1, "'restrict'") || At(1, "'severity'"))))
                                             {
                                                 break;
@@ -4622,7 +4641,7 @@ namespace Rules.Compiler.Language
                                                 }
                                                 catch (Failure failure)
                                                 {
-                                                    Recover(failure, children, from52, mark52, depth52);
+                                                    Recover(failure, children, from52, mark52, depth52, Kind.Rule);
                                                     if (!At(0, "NEWLINE") || _depth != depth52)
                                                     {
                                                         break;
@@ -4651,7 +4670,7 @@ namespace Rules.Compiler.Language
                                                 }
                                                 catch (Failure failure)
                                                 {
-                                                    var misplaced53 = Recover(failure, children, from53, mark53, depth53);
+                                                    var misplaced53 = Recover(failure, children, from53, mark53, depth53, Kind.Rule);
                                                     if (!misplaced53 || !At(0, "NEWLINE") || _depth != depth53 || (At(0, "NEWLINE") && (At(1, "'case'"))))
                                                     {
                                                         break;
@@ -4678,7 +4697,7 @@ namespace Rules.Compiler.Language
                                                 }
                                                 catch (Failure failure)
                                                 {
-                                                    var misplaced54 = Recover(failure, children, from54, mark54, depth54);
+                                                    var misplaced54 = Recover(failure, children, from54, mark54, depth54, Kind.Rule);
                                                     if (!misplaced54 || !At(0, "NEWLINE") || _depth != depth54 || (At(0, "NEWLINE") && (At(1, "'case'"))))
                                                     {
                                                         break;
@@ -4710,7 +4729,7 @@ namespace Rules.Compiler.Language
                                                         }
                                                         catch (Failure failure)
                                                         {
-                                                            var misplaced56 = Recover(failure, children, from56, mark56, depth56);
+                                                            var misplaced56 = Recover(failure, children, from56, mark56, depth56, Kind.Rule);
                                                             if (!misplaced56 || !At(0, "NEWLINE") || _depth != depth56 || (At(0, "NEWLINE") && (At(1, "'case'"))))
                                                             {
                                                                 break;
@@ -4727,7 +4746,7 @@ namespace Rules.Compiler.Language
                                             }
                                             else if (At(0, "NEWLINE") && !(At(0, "DEDENT")))
                                             {
-                                                BadLine(children, "'case'");
+                                                BadLine(children, "'case'", Kind.Rule);
                                             }
                                             else
                                             {
@@ -4746,7 +4765,7 @@ namespace Rules.Compiler.Language
                                 }
                                 catch (Failure failure)
                                 {
-                                    Recover(failure, children, from51, mark51, depth51);
+                                    Recover(failure, children, from51, mark51, depth51, Kind.Rule);
                                     if (!At(0, "NEWLINE") || _depth != depth51)
                                     {
                                         break;
@@ -4787,7 +4806,7 @@ namespace Rules.Compiler.Language
                         }
                         catch (Failure failure)
                         {
-                            var misplaced57 = Recover(failure, children, from57, mark57, depth57);
+                            var misplaced57 = Recover(failure, children, from57, mark57, depth57, Kind.RuleBody);
                             if (!misplaced57 || !At(0, "NEWLINE") || _depth != depth57 || (At(0, "NEWLINE") && (At(1, "'example'") || At(1, "'fix'") || At(1, "'nonexample'"))))
                             {
                                 break;
@@ -4819,7 +4838,7 @@ namespace Rules.Compiler.Language
                                 }
                                 catch (Failure failure)
                                 {
-                                    var misplaced59 = Recover(failure, children, from59, mark59, depth59);
+                                    var misplaced59 = Recover(failure, children, from59, mark59, depth59, Kind.RuleBody);
                                     if (!misplaced59 || !At(0, "NEWLINE") || _depth != depth59 || (At(0, "NEWLINE") && (At(1, "'example'") || At(1, "'fix'") || At(1, "'nonexample'"))))
                                     {
                                         break;
@@ -4836,7 +4855,7 @@ namespace Rules.Compiler.Language
                     }
                     else if (At(0, "NEWLINE") && !(At(0, "DEDENT") || (At(0, "NEWLINE") && (At(1, "'fix'")))))
                     {
-                        BadLine(children, "'example', 'nonexample' or 'fix'");
+                        BadLine(children, "'example', 'nonexample' or 'fix'", Kind.RuleBody);
                     }
                     else
                     {
@@ -4865,7 +4884,7 @@ namespace Rules.Compiler.Language
                                 }
                                 catch (Failure failure)
                                 {
-                                    var misplaced61 = Recover(failure, children, from61, mark61, depth61);
+                                    var misplaced61 = Recover(failure, children, from61, mark61, depth61, Kind.RuleBody);
                                     if (!misplaced61 || !At(0, "NEWLINE") || _depth != depth61 || (At(0, "NEWLINE") && (At(1, "'fix'"))))
                                     {
                                         break;
@@ -4882,7 +4901,7 @@ namespace Rules.Compiler.Language
                     }
                     else if (At(0, "NEWLINE") && !(At(0, "DEDENT")))
                     {
-                        BadLine(children, "'fix'");
+                        BadLine(children, "'fix'", Kind.RuleBody);
                     }
                     else
                     {
@@ -4943,7 +4962,7 @@ namespace Rules.Compiler.Language
                                 }
                                 catch (Failure failure)
                                 {
-                                    Recover(failure, children, from64, mark64, depth64);
+                                    Recover(failure, children, from64, mark64, depth64, Kind.RuleCase);
                                     if (!At(0, "NEWLINE") || _depth != depth64)
                                     {
                                         break;
@@ -5072,7 +5091,7 @@ namespace Rules.Compiler.Language
                                 }
                                 catch (Failure failure)
                                 {
-                                    var misplaced69 = Recover(failure, children, from69, mark69, depth69);
+                                    var misplaced69 = Recover(failure, children, from69, mark69, depth69, Kind.SelectorBlock);
                                     if (!misplaced69 || !At(0, "NEWLINE") || _depth != depth69 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
                                     {
                                         break;
@@ -5104,7 +5123,7 @@ namespace Rules.Compiler.Language
                                         }
                                         catch (Failure failure)
                                         {
-                                            var misplaced71 = Recover(failure, children, from71, mark71, depth71);
+                                            var misplaced71 = Recover(failure, children, from71, mark71, depth71, Kind.SelectorBlock);
                                             if (!misplaced71 || !At(0, "NEWLINE") || _depth != depth71 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
                                             {
                                                 break;
@@ -5121,7 +5140,7 @@ namespace Rules.Compiler.Language
                             }
                             else if (At(0, "NEWLINE") && !(At(0, "DEDENT")))
                             {
-                                BadLine(children, "a condition");
+                                BadLine(children, "a condition", Kind.SelectorBlock);
                             }
                             else
                             {
@@ -5163,7 +5182,7 @@ namespace Rules.Compiler.Language
                                 }
                                 catch (Failure failure)
                                 {
-                                    var misplaced72 = Recover(failure, children, from72, mark72, depth72);
+                                    var misplaced72 = Recover(failure, children, from72, mark72, depth72, Kind.SelectorItem);
                                     if (!misplaced72 || !At(0, "NEWLINE") || _depth != depth72 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
                                     {
                                         break;
@@ -5192,7 +5211,7 @@ namespace Rules.Compiler.Language
                                 }
                                 catch (Failure failure)
                                 {
-                                    var misplaced73 = Recover(failure, children, from73, mark73, depth73);
+                                    var misplaced73 = Recover(failure, children, from73, mark73, depth73, Kind.SelectorItem);
                                     if (!misplaced73 || !At(0, "NEWLINE") || _depth != depth73 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
                                     {
                                         break;

@@ -53,6 +53,23 @@ namespace Rules.Compiler.Language
             };
         }
 
+        /// <summary>
+        /// A rule's, a case's or a fix's lines out of order. The grammar gives their order, and the
+        /// parser keeps such a line as a Misplaced node without reporting it: SyntaxBuilder reads
+        /// it where it stands and says where it belongs.
+        /// </summary>
+        static partial void ReportMisplaced(Kind within, Kind line, ref bool report) =>
+            report = !IsRuleLine(within, line);
+
+        /// <summary>Whether <paramref name="line"/> is a line of a rule, case or fix, read out of order in <paramref name="within"/>.</summary>
+        internal static bool IsRuleLine(Kind within, Kind line) => within switch
+        {
+            Kind.Rule or Kind.RuleBody => line is Kind.Setting or Kind.RuleCase or Kind.Effect or Kind.Fix or Kind.Example,
+            Kind.RuleCase => line is Kind.Setting or Kind.Effect or Kind.Fix or Kind.Example,
+            Kind.FixBody => line is Kind.FixAction or Kind.FixExample,
+            _ => false,
+        };
+
         /// <summary>GenericSuffix ::= '&lt;' ','* '&gt;' | '&lt;' TypeRef ( ',' TypeRef )* '&gt;'</summary>
         public sealed partial class GenericSuffixSyntax
         {

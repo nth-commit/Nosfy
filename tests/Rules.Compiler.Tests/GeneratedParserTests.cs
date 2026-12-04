@@ -45,6 +45,26 @@ namespace Rules.Compiler.Tests
                 rules[0].RuleBody!.Examples.Select(e => e.Kind!.Value));
         }
 
+        /// <summary>
+        /// A rule's line out of order is a Misplaced node the parser doesn't report
+        /// (<c>ReportMisplaced</c>). SyntaxBuilder reports it once, in its own words. A misplaced
+        /// line anywhere else is the parser's to report.
+        /// </summary>
+        [Fact]
+        public void Leaves_a_rules_lines_out_of_order_to_the_builder()
+        {
+            var inRule = "namespace Contoso.X\nrule X1 \"T\"\n    forbid System.Console\n    severity error\n";
+            var result = RulesGrammar.Parse(Lexer.Lex(inRule, new List<RulesDiagnostic>()));
+
+            Assert.Empty(result.Diagnostics);
+            var misplaced = Assert.Single(Nodes(result.Root), n => n.Kind == RulesGrammar.Kind.Misplaced);
+            Assert.IsType<RulesGrammar.SettingSyntax>(RulesGrammar.MisplacedSyntax.From(misplaced)!.Line.Value);
+            Assert.Equal(new[] { "Settings come before the effect" }, Parser.Parse(inRule).Diagnostics.Select(d => d.Message));
+
+            var atTop = "namespace Contoso.X\nselector S\n    is System.Object\nseverity error\n";
+            Assert.Single(RulesGrammar.Parse(Lexer.Lex(atTop, new List<RulesDiagnostic>())).Diagnostics);
+        }
+
         /// <summary>A switch over a setting's option needs an arm for each option, and one for null.</summary>
         [Fact]
         public void Unions_hold_each_option()

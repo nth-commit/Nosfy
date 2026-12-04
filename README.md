@@ -69,10 +69,13 @@ and the example runner.
   generates from [grammar/rules.ebnf](grammar/rules.ebnf) at build time. It
   recovers line by line, so a file reports every syntax error at once, one
   per broken line (RULES001). `SyntaxBuilder` turns its tree into the syntax
-  records and makes the checks the grammar doesn't express: a rule ID's
-  format, a rule without an effect, a rule with one case, `using` after an
-  item, and a lone wildcard. Settings, a fix's title and actions, and the
-  lines of conditions stay the typed views the generator writes.
+  records and makes the checks the grammar doesn't express: the order of a
+  rule's lines, a rule or case without an effect, a rule with one case,
+  `using` after an item, and a lone wildcard. The parser keeps a rule's line
+  out of order as a Misplaced node without reporting it (`ReportMisplaced` in
+  `RulesGrammar.cs`), and `SyntaxBuilder` says where the line belongs.
+  Settings, a fix's title and actions, and the lines of conditions stay the
+  typed views the generator writes.
 - `Binder` checks the semantics and lowers the syntax tree to `BoundModel`,
   which holds only what the emitter can generate. Anything the grammar
   allows but the compiler can't generate yet is reported as RULES002 at that

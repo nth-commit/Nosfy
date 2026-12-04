@@ -577,6 +577,14 @@ namespace Rules.ParserGenerator
                 /// </summary>
                 public static Result Parse(global::System.Collections.Generic.IReadOnlyList<{{Token}}> tokens) => new Parser(tokens).Run();
 
+                /// <summary>
+                /// Decides whether the parser reports a misplaced line: one that reads as
+                /// <paramref name="line"/> where <paramref name="within"/> doesn't allow it. The parser
+                /// reports it unless this sets <paramref name="report"/> to false. The Misplaced node
+                /// stays in the tree either way, for a later pass to read and report in its own words.
+                /// </summary>
+                static partial void ReportMisplaced(Kind within, Kind line, ref bool report);
+
                 """);
         }
 
@@ -916,7 +924,7 @@ namespace Rules.ParserGenerator
                         while (!IsEnd(Peek(0)))
                         {
                             var at = _pos;
-                            Recover(new Failure(_pos, at == 0 ? {{Quote(StartExpected())}} : "the end of the file"), children, _pos, children.Count, 0);
+                            Recover(new Failure(_pos, at == 0 ? {{Quote(StartExpected())}} : "the end of the file"), children, _pos, children.Count, 0, Kind.{{_start}});
                             if (!At(0, "{{Newline}}"))
                             {
                                 if (_pos == at)
@@ -963,7 +971,7 @@ namespace Rules.ParserGenerator
                         }
                         catch (Failure failure)
                         {
-                            Recover(failure, children, from, mark, 0);
+                            Recover(failure, children, from, mark, 0, Kind.{{_start}});
                         }
                     }
 
@@ -1103,8 +1111,9 @@ namespace Rules.ParserGenerator
                     /// node when the line reads as another line of the grammar, or else an Error node
                     /// of its tokens, to the end of the line and the lines indented under it.
                     /// </summary>
+                    /// <param name="within">The production whose line failed.</param>
                     /// <returns>Whether the line was misplaced.</returns>
-                    private bool Recover(Failure failure, global::System.Collections.Generic.List<Element> into, int from, int mark, int depth)
+                    private bool Recover(Failure failure, global::System.Collections.Generic.List<Element> into, int from, int mark, int depth, Kind within)
                     {
                         if (_trying > 0)
                         {
@@ -1151,8 +1160,18 @@ namespace Rules.ParserGenerator
                         }
 
                         into.Add(node);
+                        var report = true;
+                        if (misplaced && node.Children.Count > 0 && node.Children[0] is Node line)
+                        {
+                            ReportMisplaced(within, line.Kind, ref report);
+                        }
+
                         var inner = !misplaced && attempt != null ? Diagnose(attempt, from, node, -1, null) : null;
-                        Report(failure, from, node, quiet, inner);
+                        if (report)
+                        {
+                            Report(failure, from, node, quiet, inner);
+                        }
+
                         _quiet = _pos;
                         return misplaced;
                     }
@@ -1197,10 +1216,10 @@ namespace Rules.ParserGenerator
                     /// A NEWLINE followed by a line that neither the list nor what follows it can start:
                     /// reports it and skips it.
                     /// </summary>
-                    private void BadLine(global::System.Collections.Generic.List<Element> into, string expected)
+                    private void BadLine(global::System.Collections.Generic.List<Element> into, string expected, Kind within)
                     {
                         into.Add(new Leaf(Advance(), "{{Newline}}"));
-                        Recover(new Failure(_pos, expected), into, _pos, into.Count, _depth);
+                        Recover(new Failure(_pos, expected), into, _pos, into.Count, _depth, within);
                     }
 
                     /// <summary>
@@ -1534,8 +1553,8 @@ namespace Rules.ParserGenerator
             // may be it, unless that line starts what follows. After a line that didn't read, the
             // lines that follow read the next line, if any lines follow.
             Line(follows == "false"
-                ? $"Recover(failure, children, from{n}, mark{n}, depth{n});"
-                : $"var misplaced{n} = Recover(failure, children, from{n}, mark{n}, depth{n});");
+                ? $"Recover(failure, children, from{n}, mark{n}, depth{n}, Kind.{context.Production});"
+                : $"var misplaced{n} = Recover(failure, children, from{n}, mark{n}, depth{n}, Kind.{context.Production});");
             Line(follows == "false"
                 ? $"if (!At(0, {Quote(Newline)}) || _depth != depth{n})"
                 : $"if (!misplaced{n} || !At(0, {Quote(Newline)}) || _depth != depth{n} || {follows})");
@@ -1775,7 +1794,7 @@ namespace Rules.ParserGenerator
                                 .OrderBy(s => s, StringComparer.Ordinal)));
                         Line($"else if (At(0, {Quote(Newline)}) && !({Predict(rule, 1)}))");
                         Open();
-                        Line($"BadLine(children, {Quote(expected)});");
+                        Line($"BadLine(children, {Quote(expected)}, Kind.{context.Production});");
                         Close();
                     }
 

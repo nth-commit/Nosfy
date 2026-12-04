@@ -238,6 +238,25 @@ recovers from an error by lines:
 Each error reads "Expected ..., found ...". A token of kind `Error` is one the lexer has
 reported, so the parser reports no error after it on the same line.
 
+A grammar can give an order that a later pass checks with a message of its own. The class
+can implement `ReportMisplaced` to keep such lines from being reported. The parser calls it
+for each misplaced line, with the production the line stands in and the production it reads
+as. The `Misplaced` node stays in the tree either way. With this grammar, a `let` after a
+`print` is a misplaced `Let` in a `Block`:
+
+```ebnf
+Block  ::= 'block' INDENT Let ( NEWLINE Let )* ( NEWLINE Print )* DEDENT
+```
+
+```csharp
+internal static partial class Calc
+{
+    // A checker of its own reports a 'let' after a 'print'.
+    static partial void ReportMisplaced(Kind within, Kind line, ref bool report) =>
+        report = !(within == Kind.Block && line == Kind.Let);
+}
+```
+
 ## Build errors
 
 | ID    | Meaning |

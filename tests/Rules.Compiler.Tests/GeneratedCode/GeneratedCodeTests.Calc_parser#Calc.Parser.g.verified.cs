@@ -399,6 +399,14 @@ namespace Demo
         public static Result Parse(global::System.Collections.Generic.IReadOnlyList<Token> tokens) => new Parser(tokens).Run();
 
         /// <summary>
+        /// Decides whether the parser reports a misplaced line: one that reads as
+        /// <paramref name="line"/> where <paramref name="within"/> doesn't allow it. The parser
+        /// reports it unless this sets <paramref name="report"/> to false. The Misplaced node
+        /// stays in the tree either way, for a later pass to read and report in its own words.
+        /// </summary>
+        static partial void ReportMisplaced(Kind within, Kind line, ref bool report);
+
+        /// <summary>
         /// A token read as Name. The class is partial, so that a language can add to it,
         /// such as the value its text stands for.
         /// </summary>
@@ -588,7 +596,7 @@ namespace Demo
                 while (!IsEnd(Peek(0)))
                 {
                     var at = _pos;
-                    Recover(new Failure(_pos, at == 0 ? "a statement" : "the end of the file"), children, _pos, children.Count, 0);
+                    Recover(new Failure(_pos, at == 0 ? "a statement" : "the end of the file"), children, _pos, children.Count, 0, Kind.File);
                     if (!At(0, "NEWLINE"))
                     {
                         if (_pos == at)
@@ -635,7 +643,7 @@ namespace Demo
                 }
                 catch (Failure failure)
                 {
-                    Recover(failure, children, from, mark, 0);
+                    Recover(failure, children, from, mark, 0, Kind.File);
                 }
             }
 
@@ -775,8 +783,9 @@ namespace Demo
             /// node when the line reads as another line of the grammar, or else an Error node
             /// of its tokens, to the end of the line and the lines indented under it.
             /// </summary>
+            /// <param name="within">The production whose line failed.</param>
             /// <returns>Whether the line was misplaced.</returns>
-            private bool Recover(Failure failure, global::System.Collections.Generic.List<Element> into, int from, int mark, int depth)
+            private bool Recover(Failure failure, global::System.Collections.Generic.List<Element> into, int from, int mark, int depth, Kind within)
             {
                 if (_trying > 0)
                 {
@@ -823,8 +832,18 @@ namespace Demo
                 }
 
                 into.Add(node);
+                var report = true;
+                if (misplaced && node.Children.Count > 0 && node.Children[0] is Node line)
+                {
+                    ReportMisplaced(within, line.Kind, ref report);
+                }
+
                 var inner = !misplaced && attempt != null ? Diagnose(attempt, from, node, -1, null) : null;
-                Report(failure, from, node, quiet, inner);
+                if (report)
+                {
+                    Report(failure, from, node, quiet, inner);
+                }
+
                 _quiet = _pos;
                 return misplaced;
             }
@@ -869,10 +888,10 @@ namespace Demo
             /// A NEWLINE followed by a line that neither the list nor what follows it can start:
             /// reports it and skips it.
             /// </summary>
-            private void BadLine(global::System.Collections.Generic.List<Element> into, string expected)
+            private void BadLine(global::System.Collections.Generic.List<Element> into, string expected, Kind within)
             {
                 into.Add(new Leaf(Advance(), "NEWLINE"));
-                Recover(new Failure(_pos, expected), into, _pos, into.Count, _depth);
+                Recover(new Failure(_pos, expected), into, _pos, into.Count, _depth, within);
             }
 
             /// <summary>
@@ -980,7 +999,7 @@ namespace Demo
                         }
                         catch (Failure failure)
                         {
-                            var misplaced1 = Recover(failure, children, from1, mark1, depth1);
+                            var misplaced1 = Recover(failure, children, from1, mark1, depth1, Kind.File);
                             if (!misplaced1 || !At(0, "NEWLINE") || _depth != depth1 || (At(0, "NEWLINE") && (At(1, "'let'") || At(1, "'print'"))))
                             {
                                 break;
@@ -1012,7 +1031,7 @@ namespace Demo
                                 }
                                 catch (Failure failure)
                                 {
-                                    var misplaced3 = Recover(failure, children, from3, mark3, depth3);
+                                    var misplaced3 = Recover(failure, children, from3, mark3, depth3, Kind.File);
                                     if (!misplaced3 || !At(0, "NEWLINE") || _depth != depth3 || (At(0, "NEWLINE") && (At(1, "'let'") || At(1, "'print'"))))
                                     {
                                         break;
@@ -1029,7 +1048,7 @@ namespace Demo
                     }
                     else if (At(0, "NEWLINE") && !(At(0, "end of file")))
                     {
-                        BadLine(children, "a statement");
+                        BadLine(children, "a statement", Kind.File);
                     }
                     else
                     {
@@ -1076,7 +1095,7 @@ namespace Demo
                                 }
                                 catch (Failure failure)
                                 {
-                                    var misplaced4 = Recover(failure, children, from4, mark4, depth4);
+                                    var misplaced4 = Recover(failure, children, from4, mark4, depth4, Kind.Line);
                                     if (!misplaced4 || !At(0, "NEWLINE") || _depth != depth4 || (At(0, "NEWLINE") && (At(1, "'let'") || At(1, "'print'"))))
                                     {
                                         break;
@@ -1105,7 +1124,7 @@ namespace Demo
                                 }
                                 catch (Failure failure)
                                 {
-                                    var misplaced5 = Recover(failure, children, from5, mark5, depth5);
+                                    var misplaced5 = Recover(failure, children, from5, mark5, depth5, Kind.Line);
                                     if (!misplaced5 || !At(0, "NEWLINE") || _depth != depth5 || (At(0, "NEWLINE") && (At(1, "'let'") || At(1, "'print'"))))
                                     {
                                         break;
