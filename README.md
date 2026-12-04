@@ -102,6 +102,79 @@ file. That includes C# errors in preludes and examples, which keep their own
 `OutputItemType="Analyzer" ReferenceOutputAssembly="false"`. Each rule is a
 normal diagnostic ID, so `.editorconfig` can change its severity.
 
+## Scope
+
+The language describes the symbol graph:
+
+- what a declaration is: its kind, modifiers, name, attributes and signature
+- what it derives from, implements or returns
+- which declarations contain it
+- which symbol a reference points at, and which declaration the reference
+  is written in
+
+Roslyn's symbol model has about fifteen kinds of symbol and changes little
+between C# versions, so the language can cover all of it. The language does
+not describe statements, expressions, control flow or data flow. Rules that
+need those use `custom`, which calls C# in the rules project. A rule that uses
+`custom` still has its examples, its generated analyzer and its fixes.
+
+A feature belongs in the language when all three hold:
+
+1. It talks about symbols, references or declaration shape.
+2. [grammar/rules.ebnf](grammar/rules.ebnf) can define it without naming a
+   syntax node kind.
+3. More than one rule in the samples uses it.
+
+Fixes follow the same line. In scope:
+
+- fixes derived from the effect, such as adding `sealed`, adding an attribute
+  or renaming
+- a `replace with` template that substitutes at the reference
+
+A template never matches on what its holes contain. A larger change is a
+`custom` fix, or a `fix manual` that describes the change with a tested
+before/after example.
+
+The samples have two constructs at the edge. `modifier X` tests the keyword as
+written; it is the one condition that reads syntax, and a bare modifier may
+replace it. `remove statement` is the one fix action that needs to know what a
+statement is.
+
+## Compared with other tools
+
+| | This library | ArchUnit / ArchUnitNET | NetArchTest | Semgrep |
+|---|---|---|---|---|
+| Languages | C# | Java; ArchUnitNET for .NET | .NET | Many, including C# |
+| Reads | Source, through a Roslyn compilation | Compiled bytecode or assemblies | Compiled assemblies | Source, as a generic syntax tree |
+| Rules | A DSL file, compiled into an analyzer | Fluent code in a unit test | Fluent code in a unit test | YAML with code patterns |
+| Runs | In the compiler: live in the IDE and on every build | With the tests | With the tests | CLI, CI or editor extension |
+| Reports | IDE squiggles and build errors at the exact reference | A failing test | A failing test | Findings |
+| Fixes | Code fixes in the light bulb (step 6) | None | None | `fix:` templates |
+| Rule tests | Examples in the rule, run on every build | Unit tests | Unit tests | Annotated test files |
+| Level | Symbols and references | Types, members, dependencies, layers | Types and dependencies | Expressions, statements, taint |
+
+**ArchUnit and NetArchTest** express the same kind of rule: layering,
+inheritance, naming and dependencies. They read compiled code, which loses
+source detail. Inlined constants, `nameof`, `partial` and file names are gone,
+and a dependency is known per method. A violation fails a test and names a
+type. This library reports the violation as the code is typed, at the
+reference, and can offer a fix. ArchUnit also checks the whole graph (cycles
+between slices, layer declarations) and can freeze existing violations as a
+baseline. An analyzer looks at one symbol or reference at a time, so this
+library has neither.
+
+**Semgrep** matches code shapes, such as `$X.Result` inside an async method.
+That level is outside this library's scope and belongs to `custom`. Semgrep's
+model is shared across languages, so it resolves less of C# than Roslyn does:
+overloads, overrides, `using` aliases, and inheritance through referenced
+assemblies. It runs outside the compiler, so it produces no build errors,
+`#pragma` suppressions or `.editorconfig` severities. It covers many languages
+and has a large shared rule registry.
+
+**Hand-written Roslyn analyzers** can express anything. This library generates
+their descriptors, callback registration, symbol matching and fix plumbing,
+and adds examples that run on every build.
+
 ## Building
 
 The code uses C# preview features (union types), so it needs the .NET SDK
@@ -179,21 +252,47 @@ in the samples.
      the code using it also matches X.
    - Add `attribute` as something a rule can flag.
 
-4. **`case` and `parameters`** → detection for ARCH005
+4. **`custom` conditions** → the boundary described under Scope
+   - `custom Name` binds to a static method on the generated analyzer's
+     class, which becomes `partial` so the rules project can add to it. Two
+     signatures: `static bool Name(ISymbol symbol)`, and
+     `static Func<ISymbol, bool> Name(Compilation compilation)` for setup that
+     runs once per compilation, such as looking up a type.
+   - A form for references that also gets the reference's operation and
+     semantic model, for rules below the symbol level, such as `Task.Result`
+     inside an async method.
+   - Custom methods compile into the analyzer, so examples run against them
+     like any other condition.
+   - No sample rule needs it yet. It comes before the larger steps so that
+     each of them can leave out what `custom` covers.
+
+5. **`case` and `parameters`** → detection for ARCH005
    - Several checks under one ID. The first matching case reports, with that
      case's message.
    - Add `parameters (…)` and `parameters contains (…)` for picking overloads.
 
-5. **Fixes** → ARCH002, ARCH003 and ARCH005 fixes, and the fixes in
+6. **Fixes** → ARCH002, ARCH003 and ARCH005 fixes, and the fixes in
    `style.rules`
    - Generate a `CodeFixProvider` next to the analyzer.
    - Fixes derived from the effect (`fix "Seal {symbol}"` adds `sealed`).
-   - `strip`, `add attribute`, `custom`, and named fixes when a rule has
-     more than one.
-   - `replace with` templates with holes (`$arg0`) and `$todo` markers.
-   - Run `example fix … becomes` blocks in the runner.
+   - `strip`, `add attribute`, and named fixes when a rule has more than one.
+   - `replace with` templates with holes (`$arg0`) and `$todo` markers. A
+     template substitutes at the reference and never matches on what its
+     holes contain.
+   - `custom` fix actions: a static method in the rules project. This step
+     fixes its signature, and decides whether fixes stay in the rule set's
+     DLL or move to a separate code-fix assembly.
+   - `fix manual "title"`: a fix with no code action, for changes too large
+     to generate. A `{fix}` placeholder puts its title in the message. The
+     generated description holds `because`, the title and the code of its
+     `example fix … becomes` block. The runner could also write a page per
+     rule for `help` to link to.
+   - Run `example fix … becomes` blocks in the runner. A manual fix can't be
+     applied, so its pair is checked as an example and a counterexample: the
+     code before raises the rule at its spans, and the code after compiles
+     and doesn't raise it.
 
-6. **`require`** → ARCH002, and STYLE001–STYLE010
+7. **`require`** → ARCH002, and STYLE001–STYLE010
    - Report declarations that lack something: a modifier, an attribute, a
      name shape, a file name.
    - Add `at`, name tests (`prefix`, `suffix`, `case`, `word`), `file`, and
