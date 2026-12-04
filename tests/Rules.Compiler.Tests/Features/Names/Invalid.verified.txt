@@ -18,15 +18,15 @@ error RULES003 (18,31): A word has at least one letter or digit; give the word t
   18 |     forbid word ("Manager" or "")
      |                               ^^
 
-error RULES003 (22,13): The '{expected}' placeholder is the name that a 'require' with name tests asks for, and this message is for a rule that flags names
+error RULES003 (22,13): The '{expected}' placeholder is the name that a 'require' with name tests or 'file' asks for, and this message is for a rule that flags names
   22 |     message "{symbol} should be {expected}"
      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error RULES003 (27,13): The '{expected}' placeholder is the name that a 'require' with name tests asks for, and this message is for a rule that flags declarations that lack something
+error RULES003 (27,13): The '{expected}' placeholder is the name that a 'require' with name tests or 'file' asks for, and this message is for a rule that flags declarations that lack something
   27 |     message "{symbol} should be {expected}"
      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error RULES003 (32,24): An occurrence is one attribute, modifier or name, and this effect's is 'prefix "I"'
+error RULES003 (32,24): An occurrence is one attribute, modifier, name or file, and this effect's is 'prefix "I"'
   32 |     require prefix "I" modifier sealed
      |                        ^^^^^^^^^^^^^^^
 

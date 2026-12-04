@@ -165,4 +165,39 @@ namespace Rules.Engine
 
         public NameShape Name { get; }
     }
+
+    /// <summary>
+    /// `forbid file "G"`: each declaration of a top-level type that matches
+    /// <see cref="Declaration"/>, in a document whose name matches <see cref="File"/>.
+    /// </summary>
+    public sealed class ForbidFile : RuleEffect
+    {
+        /// <param name="declaration">Tests the type; its `in` starts at the type.</param>
+        public ForbidFile(SymbolPredicate declaration, FileGlob file)
+        {
+            Declaration = declaration;
+            File = file;
+        }
+
+        public SymbolPredicate Declaration { get; }
+
+        public FileGlob File { get; }
+    }
+
+    /// <summary>
+    /// `require file "G"`: each top-level type that matches <see cref="Declaration"/> has a
+    /// declaration in a document whose name matches <see cref="File"/>.
+    /// </summary>
+    public sealed class RequireFile : RuleEffect
+    {
+        public RequireFile(SymbolPredicate declaration, FileGlob file)
+        {
+            Declaration = declaration;
+            File = file;
+        }
+
+        public SymbolPredicate Declaration { get; }
+
+        public FileGlob File { get; }
+    }
 }

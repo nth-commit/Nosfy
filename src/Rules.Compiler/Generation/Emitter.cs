@@ -130,6 +130,8 @@ namespace Rules.Compiler.Generation
             BoundRequireAttribute require => $"new {Engine}.RequireAttribute({Predicate(require.Declaration)}, {Names(require.Attribute.Reference, require.Attribute.Imports)})",
             BoundForbidName forbid => $"new {Engine}.ForbidName({Predicate(forbid.Declaration)}, {Shape(forbid.Name)})",
             BoundRequireName require => $"new {Engine}.RequireName({Predicate(require.Declaration)}, {Shape(require.Name)})",
+            BoundForbidFile forbid => $"new {Engine}.ForbidFile({Predicate(forbid.Declaration)}, new {Engine}.FileGlob({Literal(forbid.Glob)}))",
+            BoundRequireFile require => $"new {Engine}.RequireFile({Predicate(require.Declaration)}, new {Engine}.FileGlob({Literal(require.Glob)}))",
         };
 
         private static string Shape(BoundNameShape shape) =>
@@ -153,6 +155,7 @@ namespace Rules.Compiler.Generation
             BoundCustomPredicate custom => $"{Engine}.SymbolPredicate.{CustomFactory(custom.Form)}({Identifier(custom.Method)})",
             BoundModifierPredicate modifier => $"{Engine}.SymbolPredicate.Modifier({Literal(modifier.Keyword)})",
             BoundNamePredicate name => $"{Engine}.SymbolPredicate.Named({Shape(name.Shape)})",
+            BoundFilePredicate file => $"{Engine}.SymbolPredicate.File({Literal(file.Glob)})",
             BoundParametersPredicate parameters => $"{Engine}.SymbolPredicate.Parameters({(parameters.Contains ? "true" : "false")}{string.Concat(parameters.Types.Select(t => $", new {Engine}.TypeName({Names(t.Reference, t.Imports)})"))})",
         };
 

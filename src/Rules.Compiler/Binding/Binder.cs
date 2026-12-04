@@ -69,8 +69,8 @@ namespace Rules.Compiler.Binding
         private string? _attachedOccurrence;
 
         /// <summary>Each modifier occurrence's declarations, checked once every selector is bound.</summary>
-        private readonly List<(BoundPredicate Declaration, string Keyword, TextSpan Span)> _kindChecks =
-            new List<(BoundPredicate, string, TextSpan)>();
+        private readonly List<(BoundPredicate Declaration, string? Keyword, TextSpan Span)> _kindChecks =
+            new List<(BoundPredicate, string?, TextSpan)>();
 
         private Binder(CustomMethods? customs) => _customs = customs;
 
@@ -468,6 +468,7 @@ namespace Rules.Compiler.Binding
             BoundForbidModifier => "modifiers",
             BoundRequireModifier or BoundRequireAttribute => "declarations that lack something",
             BoundForbidName or BoundRequireName => "names",
+            BoundForbidFile or BoundRequireFile => "files",
         };
 
         /// <param name="owner">"rule" or "case", for errors.</param>
@@ -549,11 +550,14 @@ namespace Rules.Compiler.Binding
                     case BoundForbidModifier:
                         NotSupported(fix.Title.Span, "A fix derived from 'forbid modifier'");
                         return null;
-                    case BoundRequireModifier or BoundRequireAttribute or BoundRequireName:
+                    case BoundRequireModifier or BoundRequireAttribute or BoundRequireName or BoundRequireFile:
                         NotSupported(fix.Title.Span, "A fix derived from 'require'");
                         return null;
                     case BoundForbidName { Name: var shape } when !shape.Prefixes.IsEmpty || !shape.Suffixes.IsEmpty:
                         NotSupported(fix.Title.Span, $"A fix derived from 'forbid {(shape.Prefixes.IsEmpty ? "suffix" : "prefix")}'");
+                        return null;
+                    case BoundForbidFile:
+                        Error(fix.Title.Span, "This fix has no actions, so it is derived from the effect, and a 'forbid file' has no fix to derive, since the file's right name is up to a person; give the fix a 'custom' action that calls a C# method in the rules project");
                         return null;
                     case BoundForbidName:
                         Error(fix.Title.Span, "This fix has no actions, so it is derived from the effect, and a 'forbid' of a name without a prefix or suffix has no fix to derive, since a better name needs a person; give the fix a 'custom' action that calls a C# method in the rules project");
@@ -641,44 +645,48 @@ namespace Rules.Compiler.Binding
             var locate = operands[operands.Length - 1] is LocateConditionSyntax last ? last : null;
             var occurrence = locate == null ? operands : operands.RemoveAt(operands.Length - 1);
 
-            // The first attribute, modifier or name test decides what the occurrence is. Name
-            // tests side by side make up one name.
+            // The first attribute, modifier, name test or file decides what the occurrence is.
+            // Name tests side by side make up one name.
             var attachedIndexes = Enumerable.Range(0, occurrence.Length)
-                .Where(i => occurrence[i] is AttributeConditionSyntax or ModifierConditionSyntax or NameTestSyntax)
+                .Where(i => occurrence[i] is AttributeConditionSyntax or ModifierConditionSyntax or NameTestSyntax or FileConditionSyntax)
                 .ToList();
             var first = attachedIndexes.Count > 0 ? (ConditionSyntax?)occurrence[attachedIndexes[0]] : null;
             var attribute = first is AttributeConditionSyntax a ? a : null;
             var modifier = first is ModifierConditionSyntax m ? m : null;
+            var file = first is FileConditionSyntax f ? f : null;
             var nameIndexes = first is NameTestSyntax ? attachedIndexes.Where(i => occurrence[i] is NameTestSyntax).ToList() : new List<int>();
             var nameTests = nameIndexes.Select(i => occurrence[i] is NameTestSyntax t ? t : null!).ToList();
             var attached = attribute != null ? $"attribute {attribute.Attribute}"
                 : modifier != null ? $"modifier {modifier.Modifier.Value}"
                 : nameTests.Count > 0 ? string.Join(" ", nameTests.Select(Describe))
+                : file != null ? $"file \"{file.Glob.Value}\""
                 : null;
-            var attachedSpan = attribute?.Span ?? modifier?.Span ?? (nameTests.Count > 0 ? TextSpan.FromBounds(nameTests[0].Span.Start, nameTests[nameTests.Count - 1].Span.End) : default);
+            var attachedSpan = attribute?.Span ?? modifier?.Span ?? file?.Span ?? (nameTests.Count > 0 ? TextSpan.FromBounds(nameTests[0].Span.Start, nameTests[nameTests.Count - 1].Span.End) : default);
             foreach (var extra in attachedIndexes.Skip(1).Except(nameIndexes))
             {
-                Error(occurrence[extra].Span, $"An occurrence is one attribute, modifier or name, and this effect's is '{attached}'");
+                Error(occurrence[extra].Span, $"An occurrence is one attribute, modifier, name or file, and this effect's is '{attached}'");
             }
 
-            var occurrenceIndexes = attribute != null || modifier != null ? new List<int> { attachedIndexes[0] } : nameIndexes;
+            var occurrenceIndexes = attribute != null || modifier != null || file != null ? new List<int> { attachedIndexes[0] } : nameIndexes;
             var conditions = occurrence.Where((_, i) => !occurrenceIndexes.Contains(i)).ToImmutableArray();
-            _attachedOccurrence = attribute != null ? "an attribute" : modifier != null ? "a modifier" : nameTests.Count > 0 ? "a name" : null;
+            _attachedOccurrence = attribute != null ? "an attribute" : modifier != null ? "a modifier" : nameTests.Count > 0 ? "a name" : file != null ? "a file" : null;
             var bound = BindOperands(conditions, context);
             _attachedOccurrence = null;
             var attributeType = attribute == null ? null : BindAttributeType(attribute.Attribute);
             var keyword = modifier?.Modifier.Value;
             var shape = nameTests.Count > 0 ? BindNameShape(nameTests) : null;
-            var ok = bound != null && (attribute == null || attributeType != null) && (nameTests.Count == 0 || shape != null);
+            var glob = file != null ? BindFileGlob(file) : null;
+            var ok = bound != null && (attribute == null || attributeType != null) && (nameTests.Count == 0 || shape != null) && (file == null || glob != null);
 
             if (require && attached == null)
             {
-                // `file` among the conditions was reported as unsupported.
-                if (!conditions.Any(c => c is FileConditionSyntax))
-                {
-                    Error(effect.Verb.Span, "A 'require' needs what each declaration must have, such as 'modifier sealed', 'attribute Serializable' or 'suffix \"Async\"'");
-                }
+                Error(effect.Verb.Span, "A 'require' needs what each declaration must have, such as 'modifier sealed', 'attribute Serializable', 'suffix \"Async\"' or 'file \"{name}.cs\"'");
+                ok = false;
+            }
 
+            if (require && glob != null && glob.IndexOfAny(new[] { '*', '?' }) >= 0)
+            {
+                Error(file!.Glob.Span, "A 'require file' with a wildcard can't say which file name would satisfy it; give the whole name, as in 'file \"{name}.cs\"'");
                 ok = false;
             }
 
@@ -746,7 +754,7 @@ namespace Rules.Compiler.Binding
                 var declaration = restrict
                     ? All(tested, new BoundNotPredicate(new BoundInPredicate(allowed!.Value)))
                     : All(tested, where);
-                if (keyword != null)
+                if (keyword != null || glob != null)
                 {
                     _kindChecks.Add((declaration, keyword, attachedSpan));
                 }
@@ -754,6 +762,11 @@ namespace Rules.Compiler.Binding
                 if (shape != null)
                 {
                     return require ? new BoundRequireName(shape, declaration) : new BoundForbidName(shape, declaration);
+                }
+
+                if (glob != null)
+                {
+                    return require ? new BoundRequireFile(glob, declaration) : new BoundForbidFile(glob, declaration);
                 }
 
                 return (require, keyword) switch
@@ -777,9 +790,20 @@ namespace Rules.Compiler.Binding
         /// Reports a modifier occurrence whose declarations can't spell the keyword, as far as
         /// their kinds tell: `require modifier sealed` on namespaces could never report.
         /// </summary>
-        private void CheckCanCarry(BoundPredicate declaration, string keyword, TextSpan span)
+        /// <param name="keyword">The modifier; null for a `file` occurrence, which only types carry.</param>
+        private void CheckCanCarry(BoundPredicate declaration, string? keyword, TextSpan span)
         {
             var kinds = DeclarationKindsOf.Of(declaration, name => _boundSelectors.TryGetValue(name, out var s) ? s.Condition : null);
+            if (keyword == null)
+            {
+                if ((kinds & DeclarationKinds.Type) == 0)
+                {
+                    Error(span, $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, and 'file' checks the documents that top-level types are declared in, so it would never report");
+                }
+
+                return;
+            }
+
             var spelling = DeclarationKindsOf.Spelling(keyword);
             if ((kinds & spelling) == 0)
             {
@@ -836,7 +860,7 @@ namespace Rules.Compiler.Binding
             AttributeConditionSyntax attribute => BindAttributeType(attribute.Attribute) is { } type ? new BoundAttributePredicate(type) : (BoundPredicate?)null,
             ModifierConditionSyntax modifier => new BoundModifierPredicate(modifier.Modifier.Value),
             NameTestSyntax test => BindNameShape(new[] { test }) is { } shape ? new BoundNamePredicate(shape) : null,
-            FileConditionSyntax file => Unsupported<BoundPredicate>(file.Span, "'file'"),
+            FileConditionSyntax file => BindFileGlob(file) is { } glob ? new BoundFilePredicate(glob) : null,
             CustomConditionSyntax custom => BindCustom(custom, context),
 
             // The parser reported why the line is broken; nothing more to say about it.
@@ -1136,6 +1160,37 @@ namespace Rules.Compiler.Binding
             return new BoundNameShape(Values("prefix"), Values("suffix"), @case, Values("word"));
         }
 
+        /// <summary>
+        /// A file glob matches a document's name without its directories, and holds no
+        /// placeholder but {name}.
+        /// </summary>
+        private string? BindFileGlob(FileConditionSyntax file)
+        {
+            var glob = file.Glob.Value;
+            if (glob.Length == 0)
+            {
+                Error(file.Glob.Span, "A file glob needs a file name to match, as in \"{name}.cs\"");
+                return null;
+            }
+
+            if (glob.IndexOfAny(new[] { '/', '\\' }) >= 0)
+            {
+                Error(file.Glob.Span, "A file glob matches a document's file name, and directories aren't compared; leave out the directories");
+                return null;
+            }
+
+            var unknown = System.Text.RegularExpressions.Regex.Matches(glob, @"\{([^}]*)\}")
+                .Cast<System.Text.RegularExpressions.Match>()
+                .FirstOrDefault(match => match.Groups[1].Value != "name");
+            if (unknown != null)
+            {
+                Error(file.Glob.Span, $"Unknown placeholder '{unknown.Value}' in a file glob; use {{name}}, the symbol's simple name");
+                return null;
+            }
+
+            return glob;
+        }
+
         /// <summary>A name test as written, as in `prefix ("Is" or "Has")`, for messages.</summary>
         private static string Describe(NameTestSyntax test)
         {
@@ -1237,12 +1292,12 @@ namespace Rules.Compiler.Binding
         /// <param name="effect">The effect it reports for; null when it has errors.</param>
         private bool CheckExpected(Token? text, BoundEffect? effect, string what, string owner)
         {
-            if (text == null || effect is not { } bound || bound is BoundRequireName || !text.Value.Contains("{expected}"))
+            if (text == null || effect is not { } bound || bound is BoundRequireName or BoundRequireFile || !text.Value.Contains("{expected}"))
             {
                 return true;
             }
 
-            Error(text.Span, $"The '{{expected}}' placeholder is the name that a 'require' with name tests asks for, and this {what} is for a {owner} that flags {Flags(bound)}");
+            Error(text.Span, $"The '{{expected}}' placeholder is the name that a 'require' with name tests or 'file' asks for, and this {what} is for a {owner} that flags {Flags(bound)}");
             return false;
         }
 

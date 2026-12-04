@@ -2,8 +2,4 @@ error RULES002 (4,13): 'assembly' is not supported by this version of the rules 
    4 |             assembly Contoso.*
      |             ^^^^^^^^^^^^^^^^^^
 
-error RULES002 (5,13): 'file' is not supported by this version of the rules compiler
-   5 |             file "*.g.cs"
-     |             ^^^^^^^^^^^^^
-
 No analyzer generated.

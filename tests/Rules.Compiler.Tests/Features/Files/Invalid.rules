@@ -1,0 +1,37 @@
+rule FIN001 "A wildcard in a require"
+    require file "*.cs"
+        type
+
+rule FIN002 "Directories"
+    forbid file "Orders/*.cs"
+        class
+
+rule FIN003 "An unknown placeholder"
+    forbid file "{type}.cs"
+        class
+
+rule FIN004 "Declarations that can't be in a file of their own"
+    require file "{name}.cs"
+        method
+
+rule FIN005 "Which declarations"
+    require file "{name}.cs"
+
+rule FIN006 "No fix to derive"
+    forbid file "*.g.cs"
+        class
+
+    fix "Rename"
+
+rule FIN007 "Expected in a forbid"
+    message "{symbol} should be in {expected}"
+    forbid file "*.g.cs"
+        class
+
+rule FIN008 "A file and a modifier"
+    forbid file "*.g.cs" modifier partial
+        class
+
+rule FIN009 "An empty glob"
+    forbid file ""
+        class

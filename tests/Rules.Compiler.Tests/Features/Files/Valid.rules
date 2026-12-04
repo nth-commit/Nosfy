@@ -1,0 +1,100 @@
+// `file "G"` matches the name of a document, without its directories. `*`
+// stands for any run of characters, `?` for one, and {name} for the symbol's
+// simple name without generic arity. As an effect's occurrence it tests the
+// documents a top-level type is declared in. An example's document is
+// Example.cs unless the example names one with `in`.
+
+rule FIL001 "Top-level types live in a file named after them"
+    message "{symbol} is in {target}; declare it in {expected}"
+
+    require file "{name}.cs"
+        type
+
+    example "directories aren't compared" in "Orders/Service.cs" ```
+        namespace Contoso.Orders;
+
+        public class [|OrderService|] { }
+        ```
+
+    example "an example without a file name is in Example.cs" ```
+        public enum [|Status|] { Open, Closed }
+        ```
+
+    nonexample "generic arity is not part of the file name" in "Cache.cs" ```
+        public class Cache<T> { }
+        ```
+
+    nonexample "nested types are exempt" in "Orders/OrderService.cs" ```
+        public class OrderService
+        {
+            private sealed class Cache { }
+        }
+        ```
+
+    nonexample "a type in a file named after it" in "Ledger.cs" ```
+        public class Ledger { }
+        ```
+
+rule FIL002 "No grab-bag files"
+    message "{symbol} is declared in {target}"
+
+    forbid file "*Utils.cs"
+        class
+
+    example in "StringUtils.cs" ```
+        public static class [|StringUtils|] { }
+        ```
+
+    nonexample in "Strings.cs" ```
+        public static class Strings { }
+        ```
+
+rule FIL003 "Wrong case"
+    require file "{name}.cs"
+        class
+
+    example "file names compare with their case" in "ledger.cs" ```
+        public class [|Ledger|] { }
+        ```
+
+selector Generated
+    file "*.g.cs"
+
+    example in "Orders.g.cs" ```
+        namespace [|Contoso|]
+        {
+            public class [|Order|] { }
+        }
+        ```
+
+    nonexample in "Order.cs" ```
+        public class Order { }
+        ```
+
+selector InOwnFile
+    type
+    file "{name}.cs"
+
+    example "{name} is each symbol's own name" in "Order.cs" ```
+        public class [|Order|] { }
+        public class Line { }
+        ```
+
+selector Legacy
+    type
+    file "Legacy*.cs"
+
+rule FIL004 "Methods don't use legacy types"
+    message "{symbol} is declared in a legacy file"
+
+    forbid Legacy
+        in method
+
+    example "'file' tests where a symbol in the compilation's source is declared" in "LegacyOrders.cs" ```
+        public class OldOrder { }
+
+        public class Shop
+        {
+            public object Load() => new [|OldOrder|]();
+        }
+        ```

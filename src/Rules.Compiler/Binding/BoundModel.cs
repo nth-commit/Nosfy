@@ -72,7 +72,7 @@ namespace Rules.Compiler.Binding
     /// <summary>`custom Name`: a static method on the analyzer's partial class.</summary>
     public sealed record BoundCustomFix(string Method);
 
-    public union BoundEffect(BoundForbidUse, BoundForbidAttribute, BoundForbidModifier, BoundRequireModifier, BoundRequireAttribute, BoundForbidName, BoundRequireName);
+    public union BoundEffect(BoundForbidUse, BoundForbidAttribute, BoundForbidModifier, BoundRequireModifier, BoundRequireAttribute, BoundForbidName, BoundRequireName, BoundForbidFile, BoundRequireFile);
 
     /// <summary>
     /// `forbid Target`, where the occurrence is a reference. A `restrict` lowers to this too:
@@ -110,6 +110,18 @@ namespace Rules.Compiler.Binding
     /// </summary>
     public sealed record BoundRequireName(BoundNameShape Name, BoundPredicate Declaration);
 
+    /// <summary>
+    /// `forbid file "G"`: each declaration of a top-level type that matches, in a document whose
+    /// name matches the glob.
+    /// </summary>
+    public sealed record BoundForbidFile(string Glob, BoundPredicate Declaration);
+
+    /// <summary>
+    /// `require file "G"`: each top-level type that matches has a declaration in a document whose
+    /// name matches the glob, which has no wildcards.
+    /// </summary>
+    public sealed record BoundRequireFile(string Glob, BoundPredicate Declaration);
+
     /// <summary>Name tests side by side, joined: each kind at most once.</summary>
     /// <param name="Prefixes">The prefix's alternatives; empty for no `prefix`.</param>
     /// <param name="Suffixes">The suffix's alternatives; empty for no `suffix`.</param>
@@ -141,7 +153,8 @@ namespace Rules.Compiler.Binding
         BoundCustomPredicate,
         BoundParametersPredicate,
         BoundModifierPredicate,
-        BoundNamePredicate);
+        BoundNamePredicate,
+        BoundFilePredicate);
 
     /// <summary>A name: a namespace, a type and the types deriving from it, or a member and its overrides.</summary>
     /// <param name="Reference">
@@ -212,4 +225,8 @@ namespace Rules.Compiler.Binding
 
     /// <summary>Name tests as a test: the symbol's simple name passes them.</summary>
     public sealed record BoundNamePredicate(BoundNameShape Shape);
+
+    /// <summary>`file "G"` as a test: a declaration of the symbol is in a document whose name matches.</summary>
+    /// <param name="Glob">`*` and `?` wildcards, and {name} for the symbol's simple name.</param>
+    public sealed record BoundFilePredicate(string Glob);
 }

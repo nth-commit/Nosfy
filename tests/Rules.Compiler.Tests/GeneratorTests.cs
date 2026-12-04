@@ -278,17 +278,21 @@ namespace Rules.Compiler.Tests
             return (DiagnosticAnalyzer)Activator.CreateInstance(type)!;
         }
 
-        internal static async Task<ImmutableArray<Diagnostic>> Analyze(DiagnosticAnalyzer analyzer, string code)
+        internal static Task<ImmutableArray<Diagnostic>> Analyze(DiagnosticAnalyzer analyzer, string code) =>
+            Analyze(analyzer, ("", code));
+
+        /// <summary>Analyzes a compilation of several documents, each with its file path.</summary>
+        internal static async Task<ImmutableArray<Diagnostic>> Analyze(DiagnosticAnalyzer analyzer, params (string Path, string Code)[] documents)
         {
             var compilation = CSharpCompilation.Create(
                 "Consumer",
-                new[] { CSharpSyntaxTree.ParseText(code) },
+                documents.Select(d => CSharpSyntaxTree.ParseText(d.Code, path: d.Path)),
                 PlatformReferences,
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
             Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
 
             var diagnostics = await compilation.WithAnalyzers(ImmutableArray.Create(analyzer)).GetAnalyzerDiagnosticsAsync();
-            return diagnostics.OrderBy(d => d.Location.SourceSpan.Start).ToImmutableArray();
+            return diagnostics.OrderBy(d => d.Location.SourceTree?.FilePath).ThenBy(d => d.Location.SourceSpan.Start).ToImmutableArray();
         }
 
         /// <summary>The build properties the generator sees: only RootNamespace, when given.</summary>

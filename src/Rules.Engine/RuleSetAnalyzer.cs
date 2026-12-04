@@ -63,6 +63,7 @@ namespace Rules.Engine
             var modifierRules = new List<ModifierRule>();
             var requireRules = new List<RequireRule>();
             var nameRules = new List<NameRule>();
+            var fileRules = new List<FileRule>();
             foreach (var rule in _rules)
             {
                 // A rule's cases are all of one kind; the rules compiler sees to that.
@@ -71,6 +72,7 @@ namespace Rules.Engine
                 var modifierCases = new List<ModifierCase>();
                 var requireCases = new List<RequireCase>();
                 var nameCases = new List<NameRuleCase>();
+                var fileCases = new List<FileRuleCase>();
                 for (var i = 0; i < rule.Cases.Length; i++)
                 {
                     var @case = rule.Cases[i];
@@ -107,7 +109,18 @@ namespace Rules.Engine
                         case RequireName requireName:
                             nameCases.Add(new NameRuleCase(i + 1, @case.Descriptor, requireName.Declaration.Bind(binding), requireName.Name, require: true));
                             break;
+                        case ForbidFile forbidFile:
+                            fileCases.Add(new FileRuleCase(i + 1, @case.Descriptor, forbidFile.Declaration.Bind(binding), forbidFile.File, require: false));
+                            break;
+                        case RequireFile requireFile:
+                            fileCases.Add(new FileRuleCase(i + 1, @case.Descriptor, requireFile.Declaration.Bind(binding), requireFile.File, require: true));
+                            break;
                     }
+                }
+
+                if (fileCases.Count > 0)
+                {
+                    fileRules.Add(new FileRule(rule, fileCases.ToArray()));
                 }
 
                 if (nameCases.Count > 0)
@@ -172,6 +185,12 @@ namespace Rules.Engine
                 context.RegisterSyntaxNodeAction(c => AnalyzeAttribute(c, bound), SyntaxKind.Attribute);
             }
 
+            if (fileRules.Count > 0)
+            {
+                var bound = fileRules.ToArray();
+                context.RegisterSymbolAction(c => AnalyzeFiles(c, bound), SymbolKind.NamedType);
+            }
+
             if (nameRules.Count > 0)
             {
                 var bound = nameRules.ToArray();
@@ -215,7 +234,7 @@ namespace Rules.Engine
                     foreach (var token in list)
                     {
                         // The first case that matches reports. The declaration's `in` starts at the declaration itself.
-                        var match = rule.Cases.FirstOrDefault(c => token.IsKind(c.Kind) && c.Declaration(symbol, symbol, null));
+                        var match = rule.Cases.FirstOrDefault(c => token.IsKind(c.Kind) && c.Declaration(symbol, symbol, null, Place.Of(token.SyntaxTree)));
                         if (match != null)
                         {
                             context.ReportDiagnostic(Diagnostic.Create(
@@ -233,7 +252,7 @@ namespace Rules.Engine
 
             foreach (var rule in requireRules)
             {
-                var match = rule.Cases.FirstOrDefault(c => c.IsMissing(symbol) && c.Declaration(symbol, symbol, null));
+                var match = rule.Cases.FirstOrDefault(c => c.IsMissing(symbol) && c.Declaration(symbol, symbol, null, Place.Of(symbol.Locations.FirstOrDefault()?.SourceTree)));
                 if (match == null || symbol.Locations.IsEmpty)
                 {
                     continue;
@@ -271,7 +290,7 @@ namespace Rules.Engine
                 foreach (var rule in rules)
                 {
                     // The first case that matches reports. The declaration's `in` starts at the declaration itself.
-                    var match = rule.Cases.FirstOrDefault(c => c.Name.Matches(name) != c.Require && c.Declaration(symbol, symbol, null));
+                    var match = rule.Cases.FirstOrDefault(c => c.Name.Matches(name) != c.Require && c.Declaration(symbol, symbol, null, Place.Of(identifier.SyntaxTree)));
                     if (match == null)
                     {
                         continue;
@@ -290,6 +309,75 @@ namespace Rules.Engine
                         rule.Rule.Title,
                         expected));
                 }
+            }
+        }
+
+        /// <summary>
+        /// `file`: the documents a top-level type is declared in. A `forbid` reports each
+        /// declaration in a document whose name matches; a `require` reports the type when none
+        /// of its declarations is, with the file name that would match. The diagnostic goes on
+        /// the type's name.
+        /// </summary>
+        private static void AnalyzeFiles(SymbolAnalysisContext context, FileRule[] rules)
+        {
+            var type = context.Symbol;
+            if (type.ContainingType != null || type.IsImplicitlyDeclared || type.Locations.IsEmpty)
+            {
+                return;
+            }
+
+            var display = DescribeDeclaration(type);
+            var site = DescribeSite(type);
+            foreach (var rule in rules)
+            {
+                foreach (var @case in rule.Cases)
+                {
+                    if (!@case.Declaration(type, type, null, Place.Of(type.Locations[0].SourceTree)))
+                    {
+                        continue;
+                    }
+
+                    if (@case.Require)
+                    {
+                        if (@case.File.AnyDeclarationMatches(type))
+                        {
+                            continue;
+                        }
+
+                        var expected = @case.File.Expected(type.Name);
+                        var file = FileGlob.FileName(type.Locations[0].SourceTree!) ?? "";
+                        Report(@case, type.Locations[0], file, expected);
+                    }
+                    else
+                    {
+                        var matching = type.Locations
+                            .Where(l => l.SourceTree != null && FileGlob.FileName(l.SourceTree) is { } file && @case.File.Matches(file, type.Name))
+                            .ToList();
+                        if (matching.Count == 0)
+                        {
+                            continue;
+                        }
+
+                        foreach (var location in matching)
+                        {
+                            Report(@case, location, FileGlob.FileName(location.SourceTree!)!, "");
+                        }
+                    }
+
+                    // The first case that matches reports.
+                    break;
+                }
+
+                void Report(FileRuleCase @case, Location location, string file, string expected) =>
+                    context.ReportDiagnostic(Diagnostic.Create(
+                        @case.Descriptor,
+                        location,
+                        DiagnosticArguments.Properties(@case.Number, display, file, site, rule.Rule.Title, expected),
+                        display,
+                        file,
+                        site,
+                        rule.Rule.Title,
+                        expected));
             }
         }
 
@@ -376,7 +464,7 @@ namespace Rules.Engine
             foreach (var rule in rules)
             {
                 // The first case that matches reports. The declaration's `in` starts at the declaration itself.
-                var match = rule.Cases.FirstOrDefault(c => c.Types.Any(t => SymbolPredicate.IsOrInherits(type, t)) && c.Declaration(declaration, declaration, null));
+                var match = rule.Cases.FirstOrDefault(c => c.Types.Any(t => SymbolPredicate.IsOrInherits(type, t)) && c.Declaration(declaration, declaration, null, Place.Of(attribute.SyntaxTree)));
                 if (match == null)
                 {
                     continue;
@@ -814,6 +902,7 @@ namespace Rules.Engine
             ISymbol? scope = null;
             var scopeFound = false;
             ReferenceContext? reference = null;
+            var place = Place.Of(at.SyntaxTree);
             foreach (var rule in rules)
             {
                 // The first case with a matching candidate reports, with that case's message.
@@ -830,7 +919,7 @@ namespace Rules.Engine
                         reference ??= new ReferenceContext(at, model, cancellationToken);
                     }
 
-                    var match = candidates.FirstOrDefault(c => @case.Target(c, scope, reference));
+                    var match = candidates.FirstOrDefault(c => @case.Target(c, scope, reference, place));
                     if (match == null)
                     {
                         continue;
@@ -964,6 +1053,44 @@ namespace Rules.Engine
             public SyntaxKind Kind { get; }
 
             public SymbolTest Declaration { get; }
+        }
+
+        /// <summary>A rule's `file` cases, bound to a compilation.</summary>
+        private sealed class FileRule
+        {
+            public FileRule(RuleDefinition rule, FileRuleCase[] cases)
+            {
+                Rule = rule;
+                Cases = cases;
+            }
+
+            public RuleDefinition Rule { get; }
+
+            public FileRuleCase[] Cases { get; }
+        }
+
+        /// <summary>`forbid file` or `require file`.</summary>
+        private sealed class FileRuleCase
+        {
+            public FileRuleCase(int number, DiagnosticDescriptor descriptor, SymbolTest declaration, FileGlob file, bool require)
+            {
+                Number = number;
+                Descriptor = descriptor;
+                Declaration = declaration;
+                File = file;
+                Require = require;
+            }
+
+            public int Number { get; }
+
+            public DiagnosticDescriptor Descriptor { get; }
+
+            public SymbolTest Declaration { get; }
+
+            public FileGlob File { get; }
+
+            /// <summary>Whether the case reports types in no matching document; otherwise it reports declarations in one.</summary>
+            public bool Require { get; }
         }
 
         /// <summary>A rule's name test cases, bound to a compilation.</summary>

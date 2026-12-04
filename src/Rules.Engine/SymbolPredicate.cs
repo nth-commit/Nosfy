@@ -12,8 +12,36 @@ namespace Rules.Engine
     /// the reference is written in; for a symbol on its own, the symbol's containing symbol.
     /// <paramref name="reference"/> is where the reference is, for a `custom` condition that
     /// takes a <see cref="Reference"/>; null when a symbol is tested on its own.
+    /// <paramref name="place"/> is the document the occurrence is written in, for `file` under
+    /// `in`; null when a symbol is tested on its own.
     /// </summary>
-    internal delegate bool SymbolTest(ISymbol symbol, ISymbol? scope, ReferenceContext? reference);
+    internal delegate bool SymbolTest(ISymbol symbol, ISymbol? scope, ReferenceContext? reference, Place? place);
+
+    /// <summary>
+    /// Where an occurrence is written. `in` tests the declarations around the occurrence, and
+    /// `file` there tests the document of the part of each declaration that holds it: a namespace
+    /// or partial type declared in other documents too doesn't bring them along.
+    /// </summary>
+    internal sealed class Place
+    {
+        private Place(SyntaxTree tree, bool isAround)
+        {
+            Tree = tree;
+            IsAround = isAround;
+        }
+
+        public SyntaxTree Tree { get; }
+
+        /// <summary>Whether the symbol under test is a declaration around the occurrence.</summary>
+        public bool IsAround { get; }
+
+        public static Place? Of(SyntaxTree? tree) => tree == null ? null : new Place(tree, isAround: false);
+
+        /// <summary>The same place, while `in` tests the declarations around it.</summary>
+        public Place Around() => IsAround ? this : new Place(Tree, isAround: true);
+    }
+
+    /// <summary>
 
     /// <summary>
     /// A test over symbols, built by generated code and bound to a compilation once per
@@ -44,6 +72,9 @@ namespace Rules.Engine
 
         /// <summary>Name tests: the symbol's simple name passes <paramref name="shape"/>.</summary>
         public static SymbolPredicate Named(NameShape shape) => new KeywordPredicate(symbol => shape.Matches(symbol.Name));
+
+        /// <summary>`file "G"`: a declaration of the symbol is in a document whose name matches.</summary>
+        public static SymbolPredicate File(string glob) => new FilePredicate(new FileGlob(glob));
 
         /// <summary>`derives P`: a class or record with a base class, however far up, that matches <paramref name="operand"/>.</summary>
         public static SymbolPredicate Derives(SymbolPredicate operand) => new RelationPredicate(operand, DerivesFrom);
@@ -116,7 +147,7 @@ namespace Rules.Engine
         public Func<ISymbol, bool> Bind(Compilation compilation)
         {
             var test = BindTest(compilation);
-            return symbol => test(symbol, symbol.ContainingSymbol, null);
+            return symbol => test(symbol, symbol.ContainingSymbol, null, null);
         }
 
         /// <summary>Resolves names against <paramref name="compilation"/> and returns the test.</summary>
@@ -229,9 +260,11 @@ namespace Rules.Engine
                 {
                     // Bound through a forwarder, so a selector that refers to itself can't recurse forever here.
                     SymbolTest? bound = null;
-                    _selectors[selector] = (symbol, scope, reference) => bound!(symbol, scope, reference);
+                    _selectors[selector] = (symbol, scope, reference, place) => bound!(symbol, scope, reference, place);
                     var condition = selector.Condition.Bind(this);
-                    bound = (symbol, _, _) => condition(symbol, symbol.ContainingSymbol, null);
+                    // A selector tests a symbol on its own; under `in`, a declaration around the
+                    // occurrence, so its own `in` still tests declarations around the occurrence.
+                    bound = (symbol, _, _, place) => condition(symbol, symbol.ContainingSymbol, null, place is { IsAround: true } ? place : null);
                     test = _selectors[selector] = bound;
                 }
 
@@ -258,8 +291,8 @@ namespace Rules.Engine
             {
                 var bound = _operands.Select(o => o.Bind(binding)).ToArray();
                 return _any
-                    ? (symbol, scope, reference) => bound.Any(test => test(symbol, scope, reference))
-                    : (symbol, scope, reference) => bound.All(test => test(symbol, scope, reference));
+                    ? (symbol, scope, reference, place) => bound.Any(test => test(symbol, scope, reference, place))
+                    : (symbol, scope, reference, place) => bound.All(test => test(symbol, scope, reference, place));
             }
         }
 
@@ -276,8 +309,24 @@ namespace Rules.Engine
             internal override SymbolTest Bind(Binding binding)
             {
                 var bound = _operand.Bind(binding);
-                return (symbol, scope, reference) => !bound(symbol, scope, reference);
+                return (symbol, scope, reference, place) => !bound(symbol, scope, reference, place);
             }
+        }
+
+        /// <summary>
+        /// `file "G"`. Under `in`, the declaration around the occurrence is in the occurrence's
+        /// document; anywhere else, any declaration of the symbol counts.
+        /// </summary>
+        private sealed class FilePredicate : SymbolPredicate
+        {
+            private readonly FileGlob _file;
+
+            public FilePredicate(FileGlob file) => _file = file;
+
+            internal override SymbolTest Bind(Binding binding) => (symbol, _, _, place) =>
+                place is { IsAround: true }
+                    ? FileGlob.FileName(place.Tree) is { } name && _file.Matches(name, symbol.Name)
+                    : _file.AnyDeclarationMatches(symbol);
         }
 
         private sealed class KeywordPredicate : SymbolPredicate
@@ -286,7 +335,7 @@ namespace Rules.Engine
 
             public KeywordPredicate(Func<ISymbol, bool> test) => _test = test;
 
-            internal override SymbolTest Bind(Binding binding) => (symbol, _, _) => _test(symbol);
+            internal override SymbolTest Bind(Binding binding) => (symbol, _, _, _) => _test(symbol);
         }
 
         private sealed class CustomPredicate : SymbolPredicate
@@ -298,7 +347,7 @@ namespace Rules.Engine
             internal override SymbolTest Bind(Binding binding)
             {
                 var test = _setup(binding.Compilation);
-                return (symbol, _, _) => test(symbol);
+                return (symbol, _, _, _) => test(symbol);
             }
         }
 
@@ -317,7 +366,7 @@ namespace Rules.Engine
             internal override SymbolTest Bind(Binding binding)
             {
                 var test = _setup(binding.Compilation);
-                return (symbol, _, reference) => reference != null && test(new Reference(symbol, reference));
+                return (symbol, _, reference, _) => reference != null && test(new Reference(symbol, reference));
             }
         }
 
@@ -336,7 +385,7 @@ namespace Rules.Engine
             internal override SymbolTest Bind(Binding binding)
             {
                 var operand = _operand.Bind(binding);
-                return (symbol, _, _) => _related(symbol).Any(type => operand(type, type.ContainingSymbol, null));
+                return (symbol, _, _, _) => _related(symbol).Any(type => operand(type, type.ContainingSymbol, null, null));
             }
         }
 
@@ -351,7 +400,7 @@ namespace Rules.Engine
             internal override SymbolTest Bind(Binding binding)
             {
                 var operand = _operand.Bind(binding);
-                return (_, scope, _) => Around(scope).Any(declaration => operand(declaration, declaration.ContainingSymbol, null));
+                return (_, scope, _, place) => Around(scope).Any(declaration => operand(declaration, declaration.ContainingSymbol, null, place?.Around()));
             }
         }
 
@@ -387,13 +436,13 @@ namespace Rules.Engine
                 if (targets.IsEmpty)
                 {
                     // The referenced library isn't part of this compilation: nothing can use it.
-                    return (_, _, _) => false;
+                    return (_, _, _, _) => false;
                 }
 
                 var namespaces = targets.OfType<INamespaceSymbol>().Select(n => n.ToDisplayString()).ToImmutableArray();
                 var types = targets.OfType<INamedTypeSymbol>().ToImmutableArray();
                 var members = targets.Where(t => !(t is INamedTypeSymbol) && !(t is INamespaceSymbol)).ToImmutableArray();
-                return (symbol, _, _) => Matches(symbol, namespaces, types, members);
+                return (symbol, _, _, _) => Matches(symbol, namespaces, types, members);
             }
 
             private static bool Matches(ISymbol symbol, ImmutableArray<string> namespaces, ImmutableArray<INamedTypeSymbol> types, ImmutableArray<ISymbol> members)
@@ -445,7 +494,7 @@ namespace Rules.Engine
                 _parts = parts.Select(p => p == "*" || p == "**" ? (p, -1) : SymbolResolver.SplitArity(p)).ToArray();
 
             internal override SymbolTest Bind(Binding binding) =>
-                (symbol, _, _) => QualifiedName(symbol) is { } name && Matches(0, name, 0);
+                (symbol, _, _, _) => QualifiedName(symbol) is { } name && Matches(0, name, 0);
 
             private bool Matches(int part, List<(string Name, int Arity)> name, int segment)
             {
@@ -534,10 +583,10 @@ namespace Rules.Engine
                 if (types.Any(t => t.IsEmpty))
                 {
                     // A type isn't part of this compilation, so no parameter has it.
-                    return (_, _, _) => false;
+                    return (_, _, _, _) => false;
                 }
 
-                return (symbol, _, _) => Signature(symbol) is { } signature && (_contains ? Contains(signature, types) : Exactly(signature, types));
+                return (symbol, _, _, _) => Signature(symbol) is { } signature && (_contains ? Contains(signature, types) : Exactly(signature, types));
             }
 
             /// <summary>Each parameter's type as used and as declared; null for a symbol without a parameter list.</summary>
@@ -605,10 +654,10 @@ namespace Rules.Engine
                 var types = SymbolResolver.ResolveAttribute(binding.Compilation, _reference, _imports);
                 if (types.IsEmpty)
                 {
-                    return (_, _, _) => false;
+                    return (_, _, _, _) => false;
                 }
 
-                return (symbol, _, _) => symbol.GetAttributes().Any(a => a.AttributeClass is { } type && types.Any(t => IsOrInherits(type, t)));
+                return (symbol, _, _, _) => symbol.GetAttributes().Any(a => a.AttributeClass is { } type && types.Any(t => IsOrInherits(type, t)));
             }
         }
     }
