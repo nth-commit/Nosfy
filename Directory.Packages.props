@@ -12,6 +12,8 @@
     <PackageVersion Include="Basic.Reference.Assemblies.Net80" Version="1.8.15" />
     <PackageVersion Include="Basic.Reference.Assemblies.Net90" Version="1.8.15" />
     <PackageVersion Include="Basic.Reference.Assemblies.Net100" Version="1.8.15" />
+    <!-- Restores `package` items in the example runner, without MSBuild. -->
+    <PackageVersion Include="NuGet.Commands" Version="7.0.1" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />

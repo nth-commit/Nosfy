@@ -15,6 +15,7 @@ Using           ::= 'using' ( Identifier '=' )? QualifiedName
 Item            ::= Selector
                   | Prelude
                   | Target
+                  | Package
                   | Rule
 
 Selector        ::= 'selector' Identifier ( Line SelectorBlock? | SelectorBlock )
@@ -27,6 +28,8 @@ SelectorItem    ::= Line
 Prelude         ::= 'prelude' String? CodeBlock
 
 Target          ::= 'target' String
+
+Package         ::= 'package' String String
 
 
 /* ------------------------------------------------------------------ */

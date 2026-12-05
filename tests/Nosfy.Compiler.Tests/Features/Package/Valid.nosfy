@@ -1,0 +1,35 @@
+// `package` adds a NuGet package to the references the preludes and examples
+// compile against, with its dependencies, so the rules need no stubs for its
+// types. The tests restore from a local feed (see TestPackages.cs).
+// Contoso.Clocks depends on Contoso.Clocks.Abstractions, which declares IClock.
+using Contoso.Clocks
+
+package "Contoso.Clocks" "1.0.0"
+
+// A prelude sees the package's types too.
+prelude ```
+    public static class Clocks
+    {
+        public static Contoso.Clocks.IClock Default => Contoso.Clocks.SystemClock.Instance;
+    }
+    ```
+
+rule PKG001 "Take the clock as an IClock"
+    forbid is SystemClock
+        in method
+
+    example "a type from the package" ```
+        public class Orders
+        {
+            public System.DateTime Placed() => Contoso.Clocks.[|SystemClock|].Instance.Now;
+        }
+        ```
+
+    nonexample "a type from the package's dependency" ```
+        public class Orders
+        {
+            private readonly Contoso.Clocks.IClock _clock = Clocks.Default;
+
+            public System.DateTime Placed() => _clock.Now;
+        }
+        ```

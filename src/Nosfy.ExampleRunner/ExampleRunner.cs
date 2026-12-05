@@ -20,7 +20,10 @@ using Token = Nosfy.Compiler.Language.NosfyGrammar.Token;
 namespace Nosfy.ExampleRunner
 {
     /// <summary>A problem the runner found, placed in the rules file.</summary>
-    /// <param name="Id">NOSFY010 for a failed example, NOSFY011 for a name that doesn't resolve, or a C# compiler error ID.</param>
+    /// <param name="Id">
+    /// NOSFY010 for a failed example, NOSFY011 for a name that doesn't resolve, NOSFY012 or a NuGet
+    /// error ID for a package that doesn't restore, or a C# compiler error ID.
+    /// </param>
     public sealed record RunnerDiagnostic(string Path, TextSpan Span, LinePosition Start, string Id, string Message)
     {
         /// <summary>MSBuild's canonical error format, so a build shows it at its place in the rules file.</summary>
@@ -56,7 +59,7 @@ namespace Nosfy.ExampleRunner
     /// Checks a rules file against the analyzer built from it, in three stages. Each stage
     /// runs only when the one before it passed, since its errors would only repeat them:
     /// <list type="number">
-    /// <item>The preludes compile against the target.</item>
+    /// <item>The packages restore for the target, and the preludes compile against both.</item>
     /// <item>Each `using` names a namespace (or, for an alias, a namespace or type), and each
     /// name in a selector or rule resolves to one namespace, type or member.</item>
     /// <item>Each example compiles and raises its rule where marked; each nonexample
@@ -75,15 +78,42 @@ namespace Nosfy.ExampleRunner
 
         private readonly ImmutableArray<DiagnosticAnalyzer> _analyzers;
         private readonly string? _rootNamespace;
+        private readonly PackageRestore _packages;
 
         /// <param name="rootNamespace">The rules project's RootNamespace, which a file without a `namespace` line takes.</param>
-        public ExampleRunner(ImmutableArray<DiagnosticAnalyzer> analyzers, string? rootNamespace = null)
+        /// <param name="packages">Restores the files' `package` items; by default into <see cref="PackageRestore.DefaultCacheDirectory"/>.</param>
+        public ExampleRunner(ImmutableArray<DiagnosticAnalyzer> analyzers, string? rootNamespace = null, PackageRestore? packages = null)
         {
             _analyzers = analyzers;
             _rootNamespace = rootNamespace;
+            _packages = packages ?? new PackageRestore(PackageRestore.DefaultCacheDirectory);
         }
 
-        public Task<FileResult> RunFileAsync(string path, string text) => new FileRun(this, path, SourceText.From(text)).RunAsync();
+        public async Task<FileResult> RunFileAsync(string path, string text) => (await RunFilesAsync(new[] { (path, text) }))[0];
+
+        /// <summary>
+        /// Checks several rules files, in order. Every file's packages start restoring before the
+        /// first file runs, so a file's restore overlaps the files before it, and restores of
+        /// different packages overlap each other.
+        /// </summary>
+        public async Task<ImmutableArray<FileResult>> RunFilesAsync(IReadOnlyList<(string Path, string Text)> files)
+        {
+            var compiled = files
+                .Select(f => (f.Path, Source: SourceText.From(f.Text), Compiled: NosfyGenerator.Compile(f.Path, f.Text, rootNamespace: _rootNamespace)))
+                .ToList();
+            var restores = compiled
+                .Select(f => f.Compiled.RuleSet is { } ruleSet ? _packages.ResolveAsync(ruleSet.Examples.Target, ruleSet.Examples.Packages) : null)
+                .ToList();
+
+            var results = ImmutableArray.CreateBuilder<FileResult>(files.Count);
+            for (var i = 0; i < compiled.Count; i++)
+            {
+                var (path, source, result) = compiled[i];
+                results.Add(await new FileRun(this, path, source).RunAsync(result, restores[i]));
+            }
+
+            return results.MoveToImmutable();
+        }
 
         /// <summary>The state of one file's run.</summary>
         private sealed class FileRun
@@ -105,20 +135,30 @@ namespace Nosfy.ExampleRunner
                 _source = source;
             }
 
-            public async Task<FileResult> RunAsync()
+            /// <param name="restore">The file's package restore, started with every other file's; null for a file with compile errors.</param>
+            public async Task<FileResult> RunAsync(CompileResult compiled, Task<PackageResolution>? restore)
             {
-                var compiled = NosfyGenerator.Compile(_path, _source.ToString(), rootNamespace: _runner._rootNamespace);
-                if (compiled.RuleSet is { } ruleSet)
+                if (compiled.RuleSet is { } ruleSet && restore != null)
                 {
-                    await RunAsync(compiled.Syntax, ruleSet);
+                    await RunAsync(compiled.Syntax, ruleSet, await restore);
                 }
 
                 return new FileResult(_passed, _failed, _failures.ToImmutable(), _reports.ToImmutable(), _matches.ToImmutable(), _fixes.ToImmutable());
             }
 
-            private async Task RunAsync(NosfyGrammar.FileSyntax syntax, BoundRuleSet ruleSet)
+            private async Task RunAsync(NosfyGrammar.FileSyntax syntax, BoundRuleSet ruleSet, PackageResolution packages)
             {
-                var setup = ExampleSetup.Create(ruleSet.Examples.Target, ruleSet.Examples.Preludes);
+                foreach (var error in packages.Errors)
+                {
+                    Fail(PackageSpan(ruleSet.Examples.Packages, error), error.Id, error.Message);
+                }
+
+                if (!packages.Errors.IsEmpty)
+                {
+                    return;
+                }
+
+                var setup = ExampleSetup.Create(ruleSet.Examples.Target, ruleSet.Examples.Preludes, packages.Paths);
                 foreach (var (prelude, error) in setup.Errors)
                 {
                     var name = prelude.AssemblyName is { } assembly ? $"prelude \"{assembly}\"" : "prelude";
@@ -862,6 +902,14 @@ namespace Nosfy.ExampleRunner
                 return $". {string.Join(". ", parts)}. An occurrence goes to the first case that matches it. Move case {caseNumber} above {above}, or narrow {cases}.";
             }
 
+            /// <summary>The `package` line an error names, or the first one when it names none.</summary>
+            private static TextSpan PackageSpan(ImmutableArray<BoundPackage> packages, PackageError error) =>
+                packages
+                    .Where(p => System.Text.RegularExpressions.Regex.IsMatch(error.Message, $@"(?<![\w.-]){System.Text.RegularExpressions.Regex.Escape(p.Id)}(?![\w-]|\.\w)", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                    .DefaultIfEmpty(packages[0])
+                    .First()
+                    .Span;
+
             private void Fail(TextSpan span, string id, string message) =>
                 _failures.Add(new RunnerDiagnostic(_path, span, _source.Lines.GetLinePosition(span.Start), id, message));
 
@@ -885,9 +933,8 @@ namespace Nosfy.ExampleRunner
             }
 
             private static string Where(BoundExamples examples) =>
-                examples.Preludes.IsEmpty
-                    ? $"the examples' references ({examples.Target})"
-                    : $"the examples' references ({examples.Target}) or preludes";
+                (examples.Packages.IsEmpty ? $"the examples' references ({examples.Target})" : $"the examples' references ({examples.Target}) or packages")
+                + (examples.Preludes.IsEmpty ? "" : " or preludes");
         }
 
         /// <summary>Everything an effect tests, as one condition: an attribute effect's attribute joins its declaration's conditions.</summary>

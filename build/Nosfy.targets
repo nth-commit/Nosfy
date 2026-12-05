@@ -83,11 +83,13 @@
     <PropertyGroup>
       <_NosfyDotnet>$(DOTNET_HOST_PATH)</_NosfyDotnet>
       <_NosfyDotnet Condition="'$(_NosfyDotnet)' == ''">dotnet</_NosfyDotnet>
+      <!-- Restored `package` items are remembered here, so a later build starts no restore. -->
+      <_NosfyPackages>$([System.IO.Path]::Combine($(MSBuildProjectDirectory), $(BaseIntermediateOutputPath), 'nosfy', 'packages'))</_NosfyPackages>
       <_NosfyFiles>@(AdditionalFiles->WithMetadataValue('Extension', '.nosfy')->'&quot;%(FullPath)&quot;', ' ')</_NosfyFiles>
     </PropertyGroup>
 
     <!-- The runner prints failures as canonical errors, which fail this task on their own. -->
-    <Exec Command="&quot;$(_NosfyDotnet)&quot; exec &quot;@(_NosfyExampleRunner)&quot; --analyzer &quot;$(TargetPath)&quot; --root-namespace &quot;$(RootNamespace)&quot; $(_NosfyFiles)"
+    <Exec Command="&quot;$(_NosfyDotnet)&quot; exec &quot;@(_NosfyExampleRunner)&quot; --analyzer &quot;$(TargetPath)&quot; --root-namespace &quot;$(RootNamespace)&quot; --packages &quot;$(_NosfyPackages)&quot; $(_NosfyFiles)"
           IgnoreExitCode="true">
       <Output TaskParameter="ExitCode" PropertyName="_NosfyExampleExitCode" />
     </Exec>

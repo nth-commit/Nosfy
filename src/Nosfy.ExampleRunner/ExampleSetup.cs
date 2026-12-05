@@ -9,7 +9,8 @@ namespace Nosfy.ExampleRunner
 {
     /// <summary>
     /// What every example in a rules file compiles with: the target's reference
-    /// assemblies, an assembly per named prelude, and the source of the unnamed preludes.
+    /// assemblies, the packages' assemblies, an assembly per named prelude, and the source of
+    /// the unnamed preludes.
     /// </summary>
     public sealed class ExampleSetup
     {
@@ -44,10 +45,18 @@ namespace Nosfy.ExampleRunner
         /// preludes before it; the unnamed preludes then compile together, seeing all of them.
         /// The first named prelude with errors stops the rest, which would only report it again.
         /// </summary>
-        public static ExampleSetup Create(string target, IEnumerable<BoundPrelude> preludes)
+        /// <param name="packages">
+        /// The packages' compile assemblies. One with the name of an assembly of the target is left
+        /// out, as the SDK's conflict resolution leaves out a package that the framework has.
+        /// </param>
+        public static ExampleSetup Create(string target, IEnumerable<BoundPrelude> preludes, IEnumerable<string>? packages = null)
         {
             var all = preludes.ToList();
             var references = ReferenceAssemblies.For(target).ToList();
+            var framework = new HashSet<string>(references.Select(AssemblyName), System.StringComparer.OrdinalIgnoreCase);
+            references.AddRange((packages ?? Enumerable.Empty<string>())
+                .Where(path => !framework.Contains(System.IO.Path.GetFileNameWithoutExtension(path)))
+                .Select(PackageReference));
             var trees = new Dictionary<SyntaxTree, BoundPrelude>();
             var errors = ImmutableArray.CreateBuilder<(BoundPrelude, Diagnostic)>();
 
@@ -84,6 +93,16 @@ namespace Nosfy.ExampleRunner
 
             return new ExampleSetup(target, compilation, trees, errors.ToImmutable());
         }
+
+        private static string AssemblyName(MetadataReference reference) =>
+            System.IO.Path.GetFileNameWithoutExtension((reference as PortableExecutableReference)?.FilePath ?? reference.Display ?? "");
+
+        /// <summary>A package assembly's reference, shared by every file that uses it.</summary>
+        private static MetadataReference PackageReference(string path) =>
+            PackageReferences.GetOrAdd(path, p => MetadataReference.CreateFromFile(p));
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, MetadataReference> PackageReferences =
+            new System.Collections.Concurrent.ConcurrentDictionary<string, MetadataReference>(System.StringComparer.Ordinal);
 
         public static SyntaxTree Parse(string code, string path) => CSharpSyntaxTree.ParseText(code, ParseOptions, path);
 

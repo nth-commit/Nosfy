@@ -103,6 +103,7 @@ namespace Nosfy.Compiler.Tests
                 NosfyGrammar.SelectorSyntax s => "selector " + s.Identifier!.Text,
                 NosfyGrammar.PreludeSyntax => "prelude",
                 NosfyGrammar.TargetSyntax => "target",
+                NosfyGrammar.PackageSyntax => "package",
                 NosfyGrammar.RuleSyntax r => "rule " + r.Identifier!.Text + ": " + string.Join(", ", r.Settings.Select(Show)),
                 null => "none",
             });

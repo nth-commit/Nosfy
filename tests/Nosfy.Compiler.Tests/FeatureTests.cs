@@ -97,7 +97,7 @@ namespace Nosfy.Compiler.Tests
             else
             {
                 var analyzer = GeneratorTests.BuildAnalyzerFromText(fileName, text, code, RootNamespace);
-                var result = await new ExampleRunner.ExampleRunner(ImmutableArray.Create(analyzer), RootNamespace).RunFileAsync(fileName, text);
+                var result = await new ExampleRunner.ExampleRunner(ImmutableArray.Create(analyzer), RootNamespace, TestPackages.Restore).RunFileAsync(fileName, text);
                 foreach (var failure in result.Failures.OrderBy(f => f.Span.Start))
                 {
                     entries.Add(Entry(source, failure.Span, $"error {failure.Id}", failure.Message));

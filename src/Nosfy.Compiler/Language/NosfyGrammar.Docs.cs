@@ -576,6 +576,18 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
+        /// A NuGet package the preludes and examples compile against, by
+        /// ID and one exact version, e.g. "Microsoft.EntityFrameworkCore"
+        /// "8.0.0". The example runner restores it for the file's target
+        /// and adds its compile assemblies, and its dependencies', to the
+        /// references. It doesn't change the analyzer. Any number per
+        /// file, each ID once.
+        /// </remarks>
+        public sealed partial class PackageSyntax
+        {
+        }
+
+        /// <remarks>
         /// C# with placeholders in braces, as in messages, titles and
         /// file globs:
         /// <code>

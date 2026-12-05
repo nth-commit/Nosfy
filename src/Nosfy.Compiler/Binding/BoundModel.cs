@@ -21,8 +21,13 @@ namespace Nosfy.Compiler.Binding
 
     /// <summary>How the examples compile. The emitter ignores it; the example runner uses it.</summary>
     /// <param name="Target">A member of <see cref="TargetFrameworks.Supported"/>.</param>
+    /// <param name="Packages">In file order, each ID once.</param>
     /// <param name="Preludes">In file order.</param>
-    public sealed record BoundExamples(string Target, ImmutableArray<BoundPrelude> Preludes, ImmutableArray<BoundUsing> Usings);
+    public sealed record BoundExamples(string Target, ImmutableArray<BoundPackage> Packages, ImmutableArray<BoundPrelude> Preludes, ImmutableArray<BoundUsing> Usings);
+
+    /// <summary>`package "Id" "Version"`: a NuGet package the examples compile against.</summary>
+    /// <param name="Span">The `package` line in the rules file.</param>
+    public sealed record BoundPackage(string Id, string Version, TextSpan Span);
 
     /// <param name="AssemblyName">Null for a prelude compiled into every example.</param>
     /// <param name="Code">The code block's content.</param>

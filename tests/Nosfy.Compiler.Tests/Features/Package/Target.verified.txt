@@ -1,0 +1,5 @@
+reported PKG001 (warning) (9,74): Read the time through the clock
+   9 |         public class C { public System.DateTime M() => System.DateTime.[|Now|]; }
+     |                                                                          ^^^
+
+Examples: 2 passed, 0 failed.

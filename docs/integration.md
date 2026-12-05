@@ -37,7 +37,7 @@ Put `.nosfy` files anywhere in the project. The package:
 - brings in `Microsoft.CodeAnalysis.CSharp` and `Microsoft.CodeAnalysis.CSharp.Workspaces` 4.14.0, private to the library;
 - runs the [examples](examples.md) after each build.
 
-The package is about 28 MB. Most of it is the reference assemblies that the example runner compiles examples against.
+The package is about 30 MB. Most of it is the reference assemblies that the example runner compiles examples against. NuGet's libraries, which restore [`package`](files.md#packages) items, are about 2 MB of it.
 
 ### From a checkout
 

@@ -13,6 +13,8 @@ The compiler reports problems in a `.nosfy` file as build diagnostics, at their 
 | NOSFY005 | Warning | Compiler | A `custom` condition that no name narrows. See [Narrowing](custom.md#narrowing) |
 | NOSFY010 | Error | Example runner | An example or nonexample failed its check, or its code made the analyzer throw |
 | NOSFY011 | Error | Example runner | A `using` or name that doesn't resolve in the examples' compilation |
+| NOSFY012 | Error | Example runner | A [`package`](files.md#packages) restore that failed without a NuGet error, for example because `dotnet` couldn't start |
+| `NU....` | Error | Example runner | A [`package`](files.md#packages) that doesn't restore, under NuGet's own ID |
 | `CS....` | Error | Both | A C# error in a fix template (compiler), or in a prelude, example or `becomes` block (runner), under its own ID |
 
 The IDs are stable. The compiler generates no analyzer for a file with errors. Other `.nosfy` files in the project still compile.

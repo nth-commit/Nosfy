@@ -59,8 +59,8 @@ namespace Nosfy.Compiler.Language
             TokenKind.CodeBlock => "a code block",
 
             Kind.Line or Kind.Body or Kind.Factor or Kind.Primary or Kind.SelectorItem => "a condition",
-            Kind.File => "'namespace', 'using', 'rule', 'selector', 'prelude' or 'target'",
-            Kind.Item => "'rule', 'selector', 'prelude' or 'target'",
+            Kind.File => "'namespace', 'using', 'rule', 'selector', 'prelude', 'target' or 'package'",
+            Kind.Item => "'rule', 'selector', 'prelude', 'target' or 'package'",
             Kind.Setting => "a setting",
             Kind.Severity => "error, warning, info or hidden",
             Kind.FixAction => "a fix action ('add', 'remove', 'substitute', 'todo' or 'custom')",
@@ -74,6 +74,8 @@ namespace Nosfy.Compiler.Language
             Position.Selector_Identifier => "a selector name",
             Position.Selector_Choice => "a condition",
             Position.Target_String => "a target framework",
+            Position.Package_Package_String => "a package ID, as in \"Microsoft.EntityFrameworkCore\"",
+            Position.Package_String_String => "the package's version, as in \"8.0.0\"",
             Position.Rule_Identifier => "a rule ID",
             Position.Rule_String => "a rule title",
             Position.Rule_Indent => "the rule's settings and effect, indented on the lines below",
@@ -333,7 +335,7 @@ namespace Nosfy.Compiler.Language
 
             return error.Node.Children.OfType<Node>().FirstOrDefault() switch
             {
-                { Kind: Kind.Header } => error.With(first.Span, $"Expected 'rule', 'selector', 'prelude' or 'target', found '{first.Text}'"),
+                { Kind: Kind.Header } => error.With(first.Span, $"Expected 'rule', 'selector', 'prelude', 'target' or 'package', found '{first.Text}'"),
                 { Kind: Kind.Using } directive when directive.ErrorAtEnd() == null => error.With(first.Span, "'using' directives must come before other items"),
                 _ => error,
             };

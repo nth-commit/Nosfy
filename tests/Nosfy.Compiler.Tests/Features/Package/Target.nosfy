@@ -1,0 +1,14 @@
+// The package restores for the file's target.
+target "net8.0"
+package "Contoso.Modern" "1.0.0"
+
+rule PKG001 "Read the time through the clock"
+    forbid System.DateTime.Now
+
+    example ```
+        public class C { public System.DateTime M() => System.DateTime.[|Now|]; }
+        ```
+
+    nonexample ```
+        public class C { public System.DateTimeOffset M() => Contoso.Modern.Clock.Time.GetLocalNow(); }
+        ```

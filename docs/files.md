@@ -8,7 +8,8 @@ namespace Contoso version 1        header (optional)
 using Microsoft.EntityFrameworkCore     usings
 using Mvc = Microsoft.AspNetCore.Mvc
 
-target "net8.0"                    items: target, preludes, selectors, rules
+target "net8.0"                    items: target, packages, preludes, selectors, rules
+package "Microsoft.EntityFrameworkCore" "8.0.0"
 prelude ``` ... ```
 selector Handler ...
 rule ARCH001 "..." ...
@@ -45,6 +46,27 @@ target "net8.0"
 ```
 
 The framework whose reference assemblies the preludes and examples compile against. It doesn't change the analyzer, which always targets `netstandard2.0`. One of `netstandard2.0` (the default), `netstandard2.1`, `net472`, `net8.0`, `net9.0` and `net10.0`. At most one per file.
+
+## Packages
+
+```text
+package "Microsoft.EntityFrameworkCore" "8.0.0"
+package "Microsoft.AspNetCore.Mvc.Core" "2.3.0"
+```
+
+A NuGet package that the preludes and examples compile against, so its types need no stubs. It doesn't change the analyzer.
+
+- The first string is the package's ID. The second is one exact version. Ranges (`[8.0.0,9.0.0)`) and floating versions (`8.*`) are errors, so every build compiles the examples against the same assemblies.
+- A file has any number of packages. Each ID appears once, compared without case.
+- The example runner restores the packages for the file's `target`, with NuGet's own restore in the runner's process. The packages' compile assemblies join the target's reference assemblies, with those of their dependencies. An assembly the target already has, such as a `System.*` package on `net8.0`, is left out.
+- Restore reads `nuget.config` from the rules project's folder up, so private feeds and their credentials work as they do for the project. A feed that needs a credential provider, such as Azure Artifacts, uses it without prompting, as in a non-interactive build. Packages download to the global packages folder.
+- Restore runs once per target and set of packages. The runner remembers the restored assemblies under `obj/nosfy/packages/`, and later builds read that list without restoring. `dotnet clean` doesn't remove it. Delete the folder to restore again.
+- NuGet's vulnerability audit doesn't run for these packages. They are only compiled against, never shipped.
+- A package that doesn't restore is reported at its `package` line under NuGet's own ID, such as `NU1101` for an unknown package or `NU1202` for one without assemblies for the target. The file's examples don't run.
+
+The first build after adding a package needs the package's feed, unless the package is already in the global packages folder. With the packages already downloaded, a restore adds about 0.2 s to that build. Builds after it take no longer than without packages, and don't load NuGet.
+
+A package and a prelude can be used together: the preludes see the packages' types.
 
 ## Preludes
 

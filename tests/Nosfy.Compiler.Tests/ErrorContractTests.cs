@@ -131,7 +131,7 @@ namespace Nosfy.Compiler.Tests
 
             var result = Parser.Parse(text);
 
-            Assert.Equal(new[] { "NOSFY001 1:1 'ruleset' Expected 'namespace', 'using', 'rule', 'selector', 'prelude' or 'target', found identifier 'ruleset'" }, Describe(text, result));
+            Assert.Equal(new[] { "NOSFY001 1:1 'ruleset' Expected 'namespace', 'using', 'rule', 'selector', 'prelude', 'target' or 'package', found identifier 'ruleset'" }, Describe(text, result));
             Assert.Equal("BAD1", Assert.Single(result.File.Rules).Identifier!.Text);
         }
 

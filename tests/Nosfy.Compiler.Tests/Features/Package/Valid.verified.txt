@@ -1,0 +1,5 @@
+reported PKG001 (warning) (24,65): Take the clock as an IClock
+  24 |             public System.DateTime Placed() => Contoso.Clocks.[|SystemClock|].Instance.Now;
+     |                                                                 ^^^^^^^^^^^
+
+Examples: 2 passed, 0 failed.

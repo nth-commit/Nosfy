@@ -97,7 +97,7 @@ The generator writes nothing for a file with errors. See [Errors](errors.md) for
 
 ### Example runner
 
-`Nosfy.ExampleRunner` is a `net10.0` console app. `build/Nosfy.targets` runs it after each build of a rule set, from the package's `tools/runner` or built from a checkout, on every `.nosfy` file, and skips it when no `.nosfy` file or the assembly changed. It compiles the examples against reference assemblies from the Basic.Reference.Assemblies packages and loads the built analyzer. See [When examples run](examples.md#when-examples-run).
+`Nosfy.ExampleRunner` is a `net10.0` console app. `build/Nosfy.targets` runs it after each build of a rule set, from the package's `tools/runner` or built from a checkout, on every `.nosfy` file, and skips it when no `.nosfy` file or the assembly changed. It compiles the examples against reference assemblies from the Basic.Reference.Assemblies packages, adds the assemblies of the file's `package` items, and loads the built analyzer. It restores packages in its own process with NuGet's libraries (NuGet.Commands), without MSBuild, and remembers the assemblies it found under `obj/nosfy/packages/`. A run that only reads remembered lists doesn't load NuGet. Every file's restore starts before the first file runs, so restores overlap each other and the files before them. See [When examples run](examples.md#when-examples-run).
 
 ### Parser generator
 
@@ -194,6 +194,7 @@ Dates are in 2026. Each entry gives the decision, the reason, and the alternativ
 | L23 | 12-05 | Braces for every placeholder, in messages and templates. `$todo(...)` stays | One placeholder syntax | `$receiver`, `$arguments` |
 | L24 | 12-05 | A TODO marker raises its own rule, with the rule's ID and severity | Work a fix leaves stays visible until done | A separate marker ID |
 | L25 | 12-05 | A `custom` condition runs after the others, whatever the written order | Authors don't need to know the order | Written order |
+| L26 | 12-05 | `package "Id" "Version"` beside `target`, one exact version, restored in the runner's process with NuGet's libraries and remembered under `obj/` | Real types replace stubs. nuget.config, feeds and credential providers work as in a build. A first restore takes about 0.2 s, against about 1 s for `dotnet msbuild -restore`, which mostly spends its time starting MSBuild | The analyzers project's `PackageReference`s, which restore for `netstandard2.0`; running `dotnet msbuild -restore`; reading nuspecs from the global packages folder; version ranges |
 
 ### Diagnostics
 
@@ -216,7 +217,7 @@ Dates are in 2026. Each entry gives the decision, the reason, and the alternativ
 
 ## Open questions
 
-- Examples that need framework packages, such as ASP.NET Core, use preludes of stub types. Referencing real packages is undecided.
+- Examples that need NuGet packages reference them with `package` (L26). Shared frameworks that ship as framework references rather than packages, such as ASP.NET Core 3.0 and later, still need preludes of stub types.
 - Two `.nosfy` files with the same namespace and file name in one project aren't reported.
 - Whether Rider's light bulb shows the nested code fix provider, and places the caret where a fix asks, is unverified.
 - Whether the parser generator's `TokenKind` should be an enum or a union.

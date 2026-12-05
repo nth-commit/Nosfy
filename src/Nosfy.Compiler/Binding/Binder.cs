@@ -181,7 +181,7 @@ namespace Nosfy.Compiler.Binding
                     case Kind.Header when misplaced == null:
                         // Only the first line can be a header. The parser reported one it read out of place.
                         var keyword = FirstToken(node);
-                        SyntaxError(keyword.Span, $"Expected 'rule', 'selector', 'prelude' or 'target', found '{keyword.Text}'");
+                        SyntaxError(keyword.Span, $"Expected 'rule', 'selector', 'prelude', 'target' or 'package', found '{keyword.Text}'");
                         break;
 
                     // A directive the parser stopped in has its error.
@@ -197,7 +197,7 @@ namespace Nosfy.Compiler.Binding
             // Errors about the file as a whole point at its namespace, or, without one, at its first using or item.
             var headerSpan = header.Span ?? new TextSpan(
                 usingLines.Select(u => u.Node.Span.Start)
-                    .Concat(items.Where(i => i.Kind is Kind.Selector or Kind.Rule || (i.Kind is Kind.Prelude or Kind.Target && i.ErrorAtEnd() == null)).Select(i => i.Span.Start))
+                    .Concat(items.Where(i => i.Kind is Kind.Selector or Kind.Rule || (i.Kind is Kind.Prelude or Kind.Target or Kind.Package && i.ErrorAtEnd() == null)).Select(i => i.Span.Start))
                     .DefaultIfEmpty(0)
                     .Min(),
                 0);
@@ -256,6 +256,7 @@ namespace Nosfy.Compiler.Binding
             var preludes = ImmutableArray.CreateBuilder<BoundPrelude>();
             var preludeNames = new HashSet<string>();
             NosfyGrammar.TargetSyntax? target = null;
+            var packages = ImmutableArray.CreateBuilder<BoundPackage>();
             foreach (var item in items)
             {
                 switch (item.Kind)
@@ -264,7 +265,7 @@ namespace Nosfy.Compiler.Binding
                         BindSelector(new NosfyGrammar.SelectorSyntax(item));
                         break;
 
-                    // A prelude or target the parser stopped in has its error.
+                    // A prelude, target or package the parser stopped in has its error.
                     case Kind.Prelude when item.ErrorAtEnd() == null:
                         preludes.Add(BindPrelude(new NosfyGrammar.PreludeSyntax(item), preludeNames));
                         break;
@@ -277,6 +278,13 @@ namespace Nosfy.Compiler.Binding
                         {
                             target = new NosfyGrammar.TargetSyntax(item);
                             BindTarget(target);
+                        }
+
+                        break;
+                    case Kind.Package when item.ErrorAtEnd() == null:
+                        if (BindPackage(new NosfyGrammar.PackageSyntax(item), packages) is { } package)
+                        {
+                            packages.Add(package);
                         }
 
                         break;
@@ -309,7 +317,7 @@ namespace Nosfy.Compiler.Binding
                 className,
                 OrderSelectors(selectorNames),
                 rules.ToImmutable(),
-                new BoundExamples(target?.String!.Text ?? TargetFrameworks.Default, preludes.ToImmutable(), usings));
+                new BoundExamples(target?.String!.Text ?? TargetFrameworks.Default, packages.ToImmutable(), preludes.ToImmutable(), usings));
         }
 
         /// <summary>A rule ID's form, and that no other rule has it. A missing ID was reported by the parser.</summary>
@@ -509,6 +517,42 @@ namespace Nosfy.Compiler.Binding
             {
                 Error(target.String.Token.Span, $"Unknown target '{framework}'; use one of {string.Join(", ", TargetFrameworks.Supported)}");
             }
+        }
+
+        /// <summary>A NuGet package ID: letters, digits and '_', in parts joined by '.' or '-'.</summary>
+        private static readonly Regex PackageIdPattern = new Regex(@"^\w+([.-]\w+)*$", RegexOptions.CultureInvariant);
+
+        /// <summary>One exact NuGet version: two to four numbers, then an optional SemVer prerelease and build.</summary>
+        private static readonly Regex PackageVersionPattern = new Regex(
+            @"^\d+(\.\d+){1,3}(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$",
+            RegexOptions.CultureInvariant);
+
+        /// <returns>The package, or null when its ID is already referenced.</returns>
+        private BoundPackage? BindPackage(NosfyGrammar.PackageSyntax package, IEnumerable<BoundPackage> earlier)
+        {
+            var id = package.Strings[0];
+            var version = package.Strings[1];
+            if (!PackageIdPattern.IsMatch(id.Text) || id.Text.Length > 100)
+            {
+                Error(id.Token.Span, $"'{id.Text}' isn't a package ID; an ID is letters, digits, '.', '-' and '_', as in 'Microsoft.EntityFrameworkCore'");
+            }
+            else if (earlier.Any(p => string.Equals(p.Id, id.Text, StringComparison.OrdinalIgnoreCase)))
+            {
+                Error(package.Node.Span, $"The package '{id.Text}' is already referenced");
+                return null;
+            }
+
+            if (version.Text.IndexOfAny(new[] { '[', '(', ',', '*' }) >= 0)
+            {
+                var what = version.Text.Contains('*') ? "floats" : "is a range";
+                Error(version.Token.Span, $"A package's version is one exact version, as in '8.0.0', so every build compiles the examples against the same assemblies; '{version.Text}' {what}");
+            }
+            else if (!PackageVersionPattern.IsMatch(version.Text))
+            {
+                Error(version.Token.Span, $"'{version.Text}' isn't a package version; give one exact version, as in '8.0.0' or '9.0.0-preview.1'");
+            }
+
+            return new BoundPackage(id.Text, version.Text, package.Node.Span);
         }
 
         /// <summary>Identifiers joined by dots, as in Contoso.Stubs.</summary>

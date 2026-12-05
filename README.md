@@ -180,7 +180,7 @@ The examples run every time the analyzers project builds, against the analyzer t
 Minimal.nosfy(33,5): error NOSFY010: MIN001 nonexample "TimeProvider is the replacement": expected no MIN001, but it was reported: (3,54) MIN001 System.DateTime.UtcNow reads the system clock; inject a TimeProvider instead
 ```
 
-Examples compile against the reference assemblies of the file's `target`, with stub types from its preludes. C# errors in them are reported at their place in the `.nosfy` file under their own `CS` IDs. A name in a rule that doesn't resolve in the examples is an error too (NOSFY011).
+Examples compile against the reference assemblies of the file's `target`, with the NuGet packages it names (`package "Microsoft.EntityFrameworkCore" "8.0.0"`) and stub types from its preludes. C# errors in them are reported at their place in the `.nosfy` file under their own `CS` IDs. A name in a rule that doesn't resolve in the examples is an error too (NOSFY011).
 
 See [Examples](docs/examples.md).
 
@@ -330,7 +330,7 @@ dotnet_diagnostic.ARCH001.severity = warning
 
 | Doc | Covers |
 |---|---|
-| [Files and layout](docs/files.md) | Header, usings, target, preludes, indentation |
+| [Files and layout](docs/files.md) | Header, usings, target, packages, preludes, indentation |
 | [Rules](docs/rules.md) | Settings, placeholders, effects, occurrences, cases |
 | [Conditions](docs/conditions.md) | Symbol names, patterns, kinds, modifiers, `in`, selectors |
 | [Names and files](docs/names-and-files.md) | `prefix`, `suffix`, `case`, `word`, `file` |
