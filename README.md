@@ -416,6 +416,10 @@ lands a slice of the language and turns on rules in the samples.
      marker's code, and a call's complaints about its arguments when a
      marker is among them. A misspelled name in a template still fails.
    - ARCH005's fixes write a `$todo` where the arguments go.
+   - A `TODO(<RuleId>): note` comment raises its rule, with the message
+     "Left to finish: note", until someone deletes it. It has the rule's ID
+     and severity, and no fix is offered on it. A `becomes` block's markers
+     don't count as raising the rule.
    - `add attribute "T"` adds the attributes the template writes, one or
      several separated by commas, in brackets of their own: on the flagged declaration, or for a rule that flags
      references, on the member around the reference (`on site`) or its type
@@ -424,6 +428,5 @@ lands a slice of the language and turns on rules in the samples.
    - A fix's actions apply in order, as one code action. ARCH003's fix adds
      `[Route]` and then calls `custom AddControllerBase`, C# in
      samples/Architecture.cs.
-   - Still to do: the `{name}` placeholder, the
-     diagnostic each analyzer reports on its markers, and the code action's
-     warning and caret on the first marker.
+   - Still to do: the `{name}` placeholder, and the code action's warning
+     and caret on the first marker.

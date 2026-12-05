@@ -12,8 +12,8 @@ using Rules.Compiler.Generation;
 namespace Rules.Compiler.Tests
 {
     /// <summary>
-    /// What a derived fix offers beyond what an example shows: an example applies only a fix's
-    /// first code action, and never runs fix-all.
+    /// What a fix offers beyond what an example shows: an example applies only a fix's first
+    /// code action, never runs fix-all, and never tries a fix on a TODO marker.
     /// </summary>
     public class DerivedFixTests
     {
@@ -71,6 +71,27 @@ rule TST004 ""No virtual members""
             var code = "public class IOrder { public virtual void Save() { } }";
             Assert.Null(await FixAllAsync(rules, code, "TST003.1.1"));
             Assert.NotNull(await FixAllAsync(rules, code, "TST004.1.1"));
+        }
+
+        [Fact]
+        public async Task A_marker_raises_its_rule_and_is_offered_no_fix()
+        {
+            const string rules = @"namespace Contoso.Checks
+
+rule TST005 ""Read the clock in UTC""
+    forbid System.DateTime.Now
+
+    fix ""Use UtcNow""
+        substitute ""$todo(\""Check the time zone\"", global::System.DateTime.UtcNow)""
+";
+            const string code = "public class Clock { public System.DateTime Read() => System.DateTime.Now; public System.DateTime Day() => /* TODO(TST005): Check the time zone */ System.DateTime.UtcNow; }";
+            var (analyzer, _, doc) = Setup(rules, "Clock.cs", code);
+            var diagnostics = await DiagnosticsAsync(analyzer, doc);
+
+            Assert.Equal(
+                new[] { ("TST005", "Read the clock in UTC"), ("TST005", "Left to finish: Check the time zone") },
+                diagnostics.Select(d => (d.Id, d.GetMessage(System.Globalization.CultureInfo.InvariantCulture))));
+            Assert.Equal(new[] { ("Use UtcNow", "TST005.1.1") }, await OfferedAsync(rules, ("Clock.cs", code)));
         }
 
         /// <summary>Each code action offered at the rule's diagnostics: its title and equivalence key.</summary>

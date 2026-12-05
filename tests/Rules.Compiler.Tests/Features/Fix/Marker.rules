@@ -1,0 +1,50 @@
+// A comment `TODO(RuleId): note` that names one of the rule set's rules
+// raises that rule, with the message "Left to finish: note", until someone
+// deletes it. A fix leaves one for each $todo. No fix is offered on it, and
+// the markers in a 'becomes' block don't count as raising the rule.
+
+rule MRK001 "Read the clock in UTC"
+    forbid System.DateTime.Now
+
+    example "a marker a fix left" ```
+        public class Clock
+        {
+            public System.DateTime Read() => [|/* TODO(MRK001): Check the time zone */|] System.DateTime.UtcNow;
+        }
+        ```
+
+    example "a marker a person wrote as a line comment" ```
+        public class Clock
+        {
+            [|// TODO(MRK001): Use TimeProvider|]
+            public System.DateTime Read() => System.DateTime.UtcNow;
+        }
+        ```
+
+    nonexample "TODO comments for no rule of this set, or for none" ```
+        public class Clock
+        {
+            // TODO(MRK002): Another rule set's
+            // TODO: Use TimeProvider
+            /* TODO(MRK001) without a colon */
+            public System.DateTime Read() => System.DateTime.UtcNow;
+        }
+        ```
+
+    fix "Use UtcNow"
+        substitute "$todo(\"Check the time zone\", global::System.DateTime.UtcNow)"
+
+        example "the marker in the result is expected" ```
+            public class Clock
+            {
+                public System.DateTime Read() => System.DateTime.[|Now|];
+            }
+            ```
+        becomes ```
+            using System;
+
+            public class Clock
+            {
+                public System.DateTime Read() => /* TODO(MRK001): Check the time zone */ DateTime.UtcNow;
+            }
+            ```

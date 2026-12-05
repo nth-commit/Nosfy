@@ -890,9 +890,12 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  * - TODO markers ($todo and the `todo` action):
  *   - The fix writes a comment of the form `TODO(<RuleId>): <note>`. IDE task
  *     lists (Visual Studio, Rider) pick these up.
- *   - Each generated analyzer reports a diagnostic, with its own ID, on every
- *     marker naming one of its rules. Default severity: warning. Deleting the
- *     marker clears it, so fix-all turns a migration into a worklist.
+ *   - A comment of that form naming one of the rule set's rules, written by a
+ *     fix or by a person, as a line or block comment, raises that rule on the
+ *     whole comment, with the message "Left to finish: <note>". It takes the
+ *     rule's ID and severity: the rule isn't satisfied while work its fix left
+ *     remains. Deleting the marker clears it, so fix-all turns a migration
+ *     into a worklist. No fix is offered on a marker.
  *   - A code action whose result contains a marker carries a WarningAnnotation
  *     ("leaves N items to translate") in its preview, and places the caret on
  *     the first marker.
@@ -902,8 +905,9 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *     required parameter, no overload or constructor that takes that many,
  *     a wrong argument type, type arguments it can't infer) when a marker is
  *     among them. Any other error, such as a misspelled name in the
- *     template, fails the example. The result must contain the markers the
- *     fix emits.
+ *     template, fails the example. The markers in a `becomes` block don't
+ *     count as raising the rule. An example may mark a marker with [| |] to
+ *     show that it raises the rule.
  */
 
 

@@ -11,6 +11,14 @@ namespace Rules.Engine
     public static class DiagnosticArguments
     {
         private const string CaseKey = "Rules.Case";
+        private const string MarkerKey = "Rules.Marker";
+
+        /// <summary>The properties of a diagnostic on a TODO marker: it has no case, and no fix applies to it.</summary>
+        public static readonly ImmutableDictionary<string, string?> MarkerProperties =
+            ImmutableDictionary<string, string?>.Empty.Add(MarkerKey, "true");
+
+        /// <summary>Whether <paramref name="diagnostic"/> is on a TODO marker a fix left, not on a violation.</summary>
+        public static bool IsMarker(Diagnostic diagnostic) => diagnostic.Properties.ContainsKey(MarkerKey);
         private static readonly string[] PlaceholderKeys = { "Rules.Symbol", "Rules.Target", "Rules.Site", "Rules.Rule", "Rules.Expected" };
 
         /// <param name="caseNumber">The case's number in its rule, from 1; a rule without cases has one.</param>

@@ -34,11 +34,12 @@ namespace Rules.Engine
 
         /// <summary>
         /// Offers the fixes of the case that reported each diagnostic: one code action for each of
-        /// a fix's variants, such as each name a rename could give.
+        /// a fix's variants, such as each name a rename could give. A TODO marker's diagnostic
+        /// shares its rule's ID, and gets none.
         /// </summary>
         public sealed override Task RegisterCodeFixesAsync(CodeFixContext context)
         {
-            foreach (var diagnostic in context.Diagnostics)
+            foreach (var diagnostic in context.Diagnostics.Where(d => !DiagnosticArguments.IsMarker(d)))
             {
                 var caseNumber = DiagnosticArguments.Case(diagnostic);
                 foreach (var fix in _fixes.Where(f => f.RuleId == diagnostic.Id && f.Case == caseNumber))

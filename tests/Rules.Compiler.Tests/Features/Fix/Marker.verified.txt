@@ -1,0 +1,17 @@
+reported MRK001 (warning) (12,48): Left to finish: Check the time zone
+  12 |             public System.DateTime Read() => [|/* TODO(MRK001): Check the time zone */|] System.DateTime.UtcNow;
+     |                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+reported MRK001 (warning) (19,15): Left to finish: Use TimeProvider
+  19 |             [|// TODO(MRK001): Use TimeProvider|]
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+reported MRK001 (warning) (40,68): Read the clock in UTC
+  40 |                 public System.DateTime Read() => System.DateTime.[|Now|];
+     |                                                                    ^^^
+
+fixed MRK001 (40,68): Use UtcNow
+  40 |                 public System.DateTime Read() => System.DateTime.[|Now|];
+     |                                                                    ^^^
+
+Examples: 4 passed, 0 failed.

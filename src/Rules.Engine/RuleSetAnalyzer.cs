@@ -24,6 +24,14 @@ namespace Rules.Engine
         private readonly ImmutableArray<RuleDefinition> _rules;
         private readonly ImmutableArray<SymbolPredicate> _selectors;
 
+        /// <summary>For each rule's ID, the descriptor its TODO markers report with.</summary>
+        private readonly ImmutableDictionary<string, DiagnosticDescriptor> _markers;
+
+        /// <summary>A TODO marker comment, as a fix writes it or a person copies it: `TODO(RuleId): note`.</summary>
+        private static readonly System.Text.RegularExpressions.Regex Marker = new System.Text.RegularExpressions.Regex(
+            @"^(?://|/\*)\s*TODO\((?<id>[A-Z][A-Z0-9]*[0-9])\):\s*(?<note>.*?)\s*(?:\*/)?$",
+            System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
         protected RuleSetAnalyzer(ImmutableArray<RuleDefinition> rules)
             : this(rules, ImmutableArray<SymbolPredicate>.Empty)
         {
@@ -34,7 +42,25 @@ namespace Rules.Engine
         {
             _rules = rules;
             _selectors = selectors;
-            SupportedDiagnostics = rules.SelectMany(r => r.Cases).Select(c => c.Descriptor).ToImmutableArray();
+            _markers = rules.ToImmutableDictionary(r => r.Cases[0].Descriptor.Id, MarkerDescriptor);
+            SupportedDiagnostics = rules.SelectMany(r => r.Cases).Select(c => c.Descriptor).Concat(_markers.Values).ToImmutableArray();
+        }
+
+        /// <summary>
+        /// A rule's markers report under the rule's own ID and severity: the rule isn't satisfied
+        /// while work its fix left remains.
+        /// </summary>
+        private static DiagnosticDescriptor MarkerDescriptor(RuleDefinition rule)
+        {
+            var descriptor = rule.Cases[0].Descriptor;
+            return new DiagnosticDescriptor(
+                descriptor.Id,
+                rule.Title,
+                "Left to finish: {0}",
+                descriptor.Category,
+                descriptor.DefaultSeverity,
+                descriptor.IsEnabledByDefault,
+                helpLinkUri: descriptor.HelpLinkUri);
         }
 
         public sealed override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; }
@@ -56,6 +82,11 @@ namespace Rules.Engine
 
         private void OnCompilationStart(CompilationStartAnalysisContext context)
         {
+            if (!_markers.IsEmpty)
+            {
+                context.RegisterSyntaxTreeAction(AnalyzeMarkers);
+            }
+
             // One binding for every rule, so each selector resolves its names once.
             var binding = new SymbolPredicate.Binding(context.Compilation);
             var useRules = new List<UseRule>();
@@ -209,6 +240,32 @@ namespace Rules.Engine
                     SymbolKind.Property,
                     SymbolKind.Field,
                     SymbolKind.Event);
+            }
+        }
+
+        /// <summary>
+        /// Reports each comment of the form `TODO(RuleId): note` that names one of the rule set's
+        /// rules, on the whole comment. Deleting the comment clears it.
+        /// </summary>
+        private void AnalyzeMarkers(SyntaxTreeAnalysisContext context)
+        {
+            var root = context.Tree.GetRoot(context.CancellationToken);
+            foreach (var trivia in root.DescendantTrivia(descendIntoTrivia: true))
+            {
+                if (!trivia.IsKind(SyntaxKind.SingleLineCommentTrivia) && !trivia.IsKind(SyntaxKind.MultiLineCommentTrivia))
+                {
+                    continue;
+                }
+
+                var match = Marker.Match(trivia.ToString());
+                if (match.Success && _markers.TryGetValue(match.Groups["id"].Value, out var descriptor))
+                {
+                    context.ReportDiagnostic(Diagnostic.Create(
+                        descriptor,
+                        Location.Create(context.Tree, trivia.Span),
+                        DiagnosticArguments.MarkerProperties,
+                        match.Groups["note"].Value));
+                }
             }
         }
 

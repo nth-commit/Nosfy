@@ -566,9 +566,11 @@ namespace Rules.ExampleRunner
                 var compilation = exampleCompilation.WithOptions(exampleCompilation.Options.WithSpecificDiagnosticOptions(
                     new Dictionary<string, ReportDiagnostic> { [id] = ReportDiagnostic.Warn }));
 
-                // A prelude may raise the rule too; only the example's own code is checked.
+                // A prelude may raise the rule too; only the example's own code is checked. In a
+                // 'becomes' block, the markers the fix left report too, and are expected.
                 var reported = (await compilation.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync())
                     .Where(d => d.Id == id && d.Location.SourceTree == tree)
+                    .Where(d => !(allowTodoErrors && DiagnosticArguments.IsMarker(d)))
                     .OrderBy(d => d.Location.SourceSpan.Start)
                     .ToList();
                 foreach (var diagnostic in reported)
