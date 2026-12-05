@@ -100,23 +100,15 @@ namespace Demo
             public bool IsPunctuation(string text) => Is(TokenKind.Punctuation, text);
 
             /// <summary>
-            /// The token as a syntax error names it: "Expected ..., found <i>this</i>". A partial
-            /// part of Token can change it with <c>partial void Describe(ref string description)</c>.
+            /// The token as a syntax error names it: "Expected ..., found <i>this</i>".
             /// </summary>
-            public string Describe()
+            public string Describe() => Kind switch
             {
-                var description = Kind switch
-                {
-                    TokenKind.EndOfFile => "the end of the input",
-                    TokenKind.Newline => "the end of the line",
-                    TokenKind.Error or TokenKind.Keyword or TokenKind.Punctuation => $"'{Text}'",
-                    _ => $"{Kind} '{Text}'",
-                };
-                Describe(ref description);
-                return description;
-            }
-
-            partial void Describe(ref string description);
+                TokenKind.EndOfFile => "the end of the input",
+                TokenKind.Newline => "the end of the line",
+                TokenKind.Error or TokenKind.Keyword or TokenKind.Punctuation => $"'{Text}'",
+                _ => $"{Kind} '{Text}'",
+            };
 
             public bool Equals(Token other) =>
                 Kind == other.Kind && Span == other.Span && string.Equals(Text, other.Text);

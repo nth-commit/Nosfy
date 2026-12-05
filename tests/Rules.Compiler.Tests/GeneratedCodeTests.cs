@@ -21,7 +21,7 @@ namespace Rules.Compiler.Tests
     {
         private const string Calc = """
             File   ::= Line ( NEWLINE Line )*
-            Line   ::= /*: "a statement" */ Let | Print
+            Line   ::= Let | Print
             Let    ::= 'let' Name '=' Number
             Print  ::= 'print' Name
             """;
@@ -34,6 +34,26 @@ namespace Rules.Compiler.Tests
                 [GeneratedParser("calc.ebnf", Terminals = new[] { "Name", "Number", "NEWLINE" })]
                 internal static partial class Calc
                 {
+                    private static partial string? ExpectedLabel(Expectation at) => at switch
+                    {
+                        Kind.Line => "a statement",
+                        _ => null,
+                    };
+
+                    private static partial string? FoundLabel(Token token) => null;
+                }
+            }
+            """;
+
+        /// <summary>The class with the token types alone.</summary>
+        private const string CalcTokensClass = """
+            using Rules.ParserGenerator;
+
+            namespace Demo
+            {
+                [GeneratedLexer("calc.ebnf", Terminals = new[] { "Name", "Number", "NEWLINE" })]
+                internal static partial class Calc
+                {
                 }
             }
             """;
@@ -41,7 +61,7 @@ namespace Rules.Compiler.Tests
         /// <summary>The token types alone, for a class that has its own lexer and parser.</summary>
         [Fact]
         public Task Calc_lexer() =>
-            VerifyGenerated(CalcClass.Replace("GeneratedParser(", "GeneratedLexer("), "calc.ebnf", Calc);
+            VerifyGenerated(CalcTokensClass, "calc.ebnf", Calc, compiles: true);
 
         /// <summary>
         /// A small grammar, with a choice of productions, recovery by lines, a union for Line,
@@ -49,7 +69,7 @@ namespace Rules.Compiler.Tests
         /// </summary>
         [Fact]
         public Task Calc_parser() =>
-            VerifyGenerated(CalcClass, "calc.ebnf", Calc);
+            VerifyGenerated(CalcClass, "calc.ebnf", Calc, compiles: true);
 
         /// <summary>
         /// The parser Rules.Compiler builds from grammar/rules.ebnf. Rules.Compiler has the union
@@ -61,9 +81,11 @@ namespace Rules.Compiler.Tests
                 Repository.Read("src/Rules.Compiler/Language/RulesGrammar.cs"),
                 "rules.ebnf",
                 Repository.Read("grammar/rules.ebnf"),
+                compiles: false,
                 Repository.Read("src/Rules.Compiler/Polyfills.cs"));
 
-        private static Task VerifyGenerated(string source, string grammarName, string grammar, params string[] more)
+        /// <param name="compiles">Whether the source and the generated code compile on their own, which the test checks.</param>
+        private static Task VerifyGenerated(string source, string grammarName, string grammar, bool compiles, params string[] more)
         {
             var parse = new CSharpParseOptions(LanguageVersion.Preview);
             var compilation = CSharpCompilation.Create(
@@ -75,9 +97,14 @@ namespace Rules.Compiler.Tests
                 new[] { new Rules.ParserGenerator.ParserGenerator().AsSourceGenerator() },
                 ImmutableArray.Create<AdditionalText>(new Text("/repo/" + grammarName, grammar)),
                 parse);
-            var result = driver.RunGenerators(compilation).GetRunResult().Results.Single();
+            var run = driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);
+            var result = run.GetRunResult().Results.Single();
 
             Assert.Empty(result.Diagnostics.Select(d => d.ToString()));
+            if (compiles)
+            {
+                Assert.Empty(output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString()));
+            }
 
             // The attributes' source is the same for every grammar.
             var targets = result.GeneratedSources

@@ -241,7 +241,8 @@ namespace Rules.ParserGenerator
                 return;
             }
 
-            var views = Views.Build(file, syntactic, terminals, target.ClassName);
+            var lines = new Emitter(target, file, syntactic, kinds, analysis, null).Lines();
+            var views = Views.Build(file, syntactic, terminals, target.ClassName, lines);
             if (views.Clashes.Length > 0)
             {
                 context.ReportDiagnostic(Diagnostic.Create(TypeClash, location, target.Grammar, string.Join(", ", views.Clashes)));

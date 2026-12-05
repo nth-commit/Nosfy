@@ -22,15 +22,6 @@ namespace Rules.Compiler.Language
         }
 
         /// <summary>
-        /// For a line that failed after it read a part of the grammar, as a setting with more
-        /// after it: that part, which the line is read as. Otherwise the line itself.
-        /// </summary>
-        public static Node Partial(Node line) =>
-            line.Kind == Kind.Error && line.Children.Count > 0 && line.Children[0] is Node { Kind: not (Kind.Error or Kind.Misplaced) } read
-                ? read
-                : line;
-
-        /// <summary>
         /// The Error or Misplaced node a line's node holds when the line was recovered inside
         /// it, as a SelectorItem holding the Example that failed.
         /// </summary>

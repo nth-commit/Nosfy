@@ -22,12 +22,15 @@ namespace Rules.ParserGenerator
     }
 
     /// <summary><c>a | b</c></summary>
-    /// <param name="Label">What a parser calls the choice in a syntax error, from a <c>/*: "label" */</c> comment after its closing parenthesis.</param>
     /// <param name="Names">
     /// The options' names, from a <c>/*= Name */</c> comment after an option; null for an option
     /// without one. Default when no option has one.
     /// </param>
-    public sealed record Alternatives(ImmutableArray<GrammarNode> Options, string? Label = null, ImmutableArray<string?> Names = default);
+    /// <param name="Comments">
+    /// For a production's own choice, the comment after each option; null for an option without
+    /// one. Default when no option has one, and for a choice inside a production.
+    /// </param>
+    public sealed record Alternatives(ImmutableArray<GrammarNode> Options, ImmutableArray<string?> Names = default, ImmutableArray<string?> Comments = default);
 
     /// <summary><c>a b</c></summary>
     public sealed record Sequence(ImmutableArray<GrammarNode> Items);
@@ -39,20 +42,15 @@ namespace Rules.ParserGenerator
     public sealed record Repeat(GrammarNode Item, bool AtLeastOnce);
 
     /// <summary><c>'text'</c>: a keyword or punctuation.</summary>
-    /// <param name="Label">What a parser calls it in a syntax error, from a <c>/*: "label" */</c> comment after it.</param>
-    public sealed record Literal(string Text, string? Label = null);
+    public sealed record Literal(string Text);
 
     /// <summary>A production's name.</summary>
-    /// <param name="Label">What a parser calls it here in a syntax error, from a <c>/*: "label" */</c> comment after it.</param>
-    public sealed record Reference(string Name, string? Label = null);
+    public sealed record Reference(string Name);
 
-    /// <summary>A grammar file: its productions, and the labels some of them carry.</summary>
+    /// <summary>A grammar file: its productions.</summary>
     /// <param name="First">The production the file defines first; null in a file with none.</param>
-    /// <param name="Labels">
-    /// What a parser calls a production in a syntax error, from a <c>/*: "label" */</c>
-    /// comment at the start of its body: <c>Line ::= /*: "a condition" */ OrExpr Locate? | Locate</c>.
-    /// </param>
-    public sealed record GrammarFile(ImmutableDictionary<string, GrammarNode> Productions, ImmutableDictionary<string, string> Labels, string? First);
+    /// <param name="Comments">The comment after each production that has one, by name.</param>
+    public sealed record GrammarFile(ImmutableDictionary<string, GrammarNode> Productions, string? First, ImmutableDictionary<string, string>? Comments = null);
 
     /// <summary><c>[a-z]</c> or <c>#x20</c>: lexical productions only.</summary>
     public sealed record CharacterClass(string Text);
@@ -71,30 +69,47 @@ namespace Rules.ParserGenerator
     {
         private static readonly Regex Name = new Regex(@"\G[A-Za-z][A-Za-z0-9_]*");
         private static readonly Regex HexChar = new Regex(@"\G#x[0-9A-Fa-f]+");
-        private static readonly Regex LabelText = new Regex(@"^\s*""([^""]*)""\s*$");
         private static readonly Regex OptionNameText = new Regex(@"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*$");
 
         /// <returns>Each production's expression, by name.</returns>
         public static ImmutableDictionary<string, GrammarNode> Read(string text) => ReadFile(text).Productions;
 
         /// <summary>
-        /// Reads the productions and their labels. A comment that starts with a colon holds a
-        /// label, a quoted string: at the start of a production's body it labels the
-        /// production, after a literal or a name it labels that occurrence, and after a
-        /// parenthesized choice it labels the choice. A comment that starts with an equals sign
-        /// names the option of a choice it follows: <c>'(' Line ')' /*= Parenthesized */</c>.
-        /// Other comments are ignored.
+        /// Reads the productions. A comment that starts with an equals sign names the option of a
+        /// choice it follows: <c>'(' Line ')' /*= Parenthesized */</c>.
         /// </summary>
+        /// <remarks>
+        /// Other comments are documentation, and change nothing the parser does. The comments
+        /// after a production, up to a blank line, are the production's. In a production that is
+        /// a choice, the comments after an option, before the next <c>|</c>, are the option's, and
+        /// so are those on the same line as the last option.
+        /// </remarks>
         public static GrammarFile ReadFile(string text)
         {
-            var tokens = Tokenize(text);
+            var all = Tokenize(text);
+            var tokens = all.Where(t => t.Kind != "comment").ToList();
+
+            // The comments after each token, before the next one.
+            var following = new List<(int Start, int End, string Text)>[tokens.Count];
+            var at = -1;
+            foreach (var token in all)
+            {
+                if (token.Kind != "comment")
+                {
+                    following[++at] = new List<(int Start, int End, string Text)>();
+                }
+                else if (at >= 0)
+                {
+                    following[at].Add((token.Start, token.End, token.Value));
+                }
+            }
 
             // A production is NAME '::=' body, up to the next NAME '::='.
             var starts = Enumerable.Range(0, Math.Max(0, tokens.Count - 1))
                 .Where(k => tokens[k].Kind == "name" && tokens[k + 1].Kind == "::=")
                 .ToList();
             var productions = ImmutableDictionary.CreateBuilder<string, GrammarNode>();
-            var labels = ImmutableDictionary.CreateBuilder<string, string>();
+            var comments = ImmutableDictionary.CreateBuilder<string, string>();
             for (var i = 0; i < starts.Count; i++)
             {
                 var k = starts[i];
@@ -106,16 +121,69 @@ namespace Rules.ParserGenerator
                 }
 
                 var body = k + 2;
-                if (body < end && tokens[body].Kind == "label")
+                var node = new ExpressionReader(tokens.GetRange(body, end - body), name, i => following[body + i]).Read();
+
+                // After the last token: the comments on its line, then those on the lines after it, up to a blank line.
+                var last = tokens[end - 1];
+                var sameLine = new List<string>();
+                var below = new List<string>();
+                var previous = last.End;
+                foreach (var comment in end - 1 >= body ? following[end - 1] : new List<(int Start, int End, string Text)>())
                 {
-                    labels[name] = tokens[body].Value;
-                    body++;
+                    var gap = text.Substring(previous, comment.Start - previous);
+                    if (BlankLine.IsMatch(gap))
+                    {
+                        break;
+                    }
+
+                    (gap.Contains("\n") || below.Count > 0 ? below : sameLine).Add(Clean(comment.Text));
+                    previous = comment.End;
                 }
 
-                productions[name] = new ExpressionReader(tokens.GetRange(body, end - body), name).Read();
+                if (node.Value is Alternatives alternatives)
+                {
+                    if (sameLine.Count > 0)
+                    {
+                        var options = alternatives.Comments.IsDefault ? new string?[alternatives.Options.Length] : alternatives.Comments.ToArray();
+                        options[options.Length - 1] = Join(sameLine);
+                        node = alternatives with { Comments = options.ToImmutableArray() };
+                    }
+                }
+                else
+                {
+                    below.InsertRange(0, sameLine);
+                }
+
+                productions[name] = node;
+                if (below.Count > 0)
+                {
+                    comments[name] = Join(below);
+                }
             }
 
-            return new GrammarFile(productions.ToImmutable(), labels.ToImmutable(), starts.Count > 0 ? tokens[starts[0]].Value : null);
+            return new GrammarFile(productions.ToImmutable(), starts.Count > 0 ? tokens[starts[0]].Value : null, comments.ToImmutable());
+        }
+
+        private static readonly Regex BlankLine = new Regex(@"\n[ \t\r]*\n");
+
+        private static string Join(IEnumerable<string> comments) => string.Join("\n\n", comments);
+
+        /// <summary>
+        /// A comment's text without its delimiters: its first line, and the lines after it without
+        /// the indentation they share.
+        /// </summary>
+        private static string Clean(string comment)
+        {
+            var lines = comment.Replace("\r", "").Split('\n').Select(l => l.TrimEnd()).ToList();
+            lines[0] = lines[0].Trim();
+            var rest = lines.Skip(1).Where(l => l.Length > 0).ToList();
+            var indent = rest.Count == 0 ? 0 : rest.Min(l => l.Length - l.TrimStart().Length);
+            for (var i = 1; i < lines.Count; i++)
+            {
+                lines[i] = lines[i].Length >= indent ? lines[i].Substring(indent) : "";
+            }
+
+            return string.Join("\n", lines).Trim('\n');
         }
 
         /// <summary>The productions reachable from <paramref name="start"/>, not following into <paramref name="stop"/>.</summary>
@@ -166,9 +234,10 @@ namespace Rules.ParserGenerator
             }
         }
 
-        private static List<(string Kind, string Value)> Tokenize(string text)
+        /// <summary>The tokens, each with where it starts and ends; a plain comment is a token of kind "comment".</summary>
+        private static List<(string Kind, string Value, int Start, int End)> Tokenize(string text)
         {
-            var tokens = new List<(string Kind, string Value)>();
+            var tokens = new List<(string Kind, string Value, int Start, int End)>();
             var i = 0;
             while (i < text.Length)
             {
@@ -185,17 +254,7 @@ namespace Rules.ParserGenerator
                         throw new GrammarException("unterminated comment");
                     }
 
-                    if (i + 2 < end && text[i + 2] == ':')
-                    {
-                        var label = LabelText.Match(text.Substring(i + 3, end - i - 3));
-                        if (!label.Success)
-                        {
-                            throw new GrammarException($"a label comment holds one quoted string: {text.Substring(i, end + 2 - i)}");
-                        }
-
-                        tokens.Add(("label", label.Groups[1].Value));
-                    }
-                    else if (i + 2 < end && text[i + 2] == '=')
+                    if (i + 2 < end && text[i + 2] == '=')
                     {
                         var option = OptionNameText.Match(text.Substring(i + 3, end - i - 3));
                         if (!option.Success)
@@ -203,14 +262,18 @@ namespace Rules.ParserGenerator
                             throw new GrammarException($"an option name comment holds one C# name: {text.Substring(i, end + 2 - i)}");
                         }
 
-                        tokens.Add(("option", option.Groups[1].Value));
+                        tokens.Add(("option", option.Groups[1].Value, i, end + 2));
+                    }
+                    else
+                    {
+                        tokens.Add(("comment", text.Substring(i + 2, end - i - 2), i, end + 2));
                     }
 
                     i = end + 2;
                 }
                 else if (string.CompareOrdinal(text, i, "::=", 0, 3) == 0)
                 {
-                    tokens.Add(("::=", "::="));
+                    tokens.Add(("::=", "::=", i, i + 3));
                     i += 3;
                 }
                 else if (c == '\'' || c == '"')
@@ -221,7 +284,7 @@ namespace Rules.ParserGenerator
                         throw new GrammarException($"unterminated literal at offset {i}");
                     }
 
-                    tokens.Add(("lit", text.Substring(i + 1, end - i - 1)));
+                    tokens.Add(("lit", text.Substring(i + 1, end - i - 1), i, end + 1));
                     i = end + 1;
                 }
                 else if (c == '[')
@@ -232,22 +295,22 @@ namespace Rules.ParserGenerator
                         throw new GrammarException($"unterminated character class at offset {i}");
                     }
 
-                    tokens.Add(("cls", text.Substring(i, end - i + 1)));
+                    tokens.Add(("cls", text.Substring(i, end - i + 1), i, end + 1));
                     i = end + 1;
                 }
                 else if (HexChar.Match(text, i) is { Success: true } hex)
                 {
-                    tokens.Add(("cls", hex.Value));
+                    tokens.Add(("cls", hex.Value, i, i + hex.Length));
                     i += hex.Length;
                 }
                 else if ("|()?*+".IndexOf(c) >= 0)
                 {
-                    tokens.Add((c.ToString(), c.ToString()));
+                    tokens.Add((c.ToString(), c.ToString(), i, i + 1));
                     i++;
                 }
                 else if (Name.Match(text, i) is { Success: true } name)
                 {
-                    tokens.Add(("name", name.Value));
+                    tokens.Add(("name", name.Value, i, i + name.Length));
                     i += name.Length;
                 }
                 else
@@ -262,28 +325,21 @@ namespace Rules.ParserGenerator
         /// <summary>Alt ::= Seq ('|' Seq)*, Seq ::= Postfix*, Postfix ::= Atom ('?' | '*' | '+')*.</summary>
         private sealed class ExpressionReader
         {
-            private readonly List<(string Kind, string Value)> _tokens;
+            private readonly List<(string Kind, string Value, int Start, int End)> _tokens;
             private readonly string _production;
+            private readonly Func<int, List<(int Start, int End, string Text)>> _following;
             private int _pos;
+            private int _depth;
 
-            public ExpressionReader(List<(string Kind, string Value)> tokens, string production)
+            /// <param name="following">The comments after the token at an index.</param>
+            public ExpressionReader(List<(string Kind, string Value, int Start, int End)> tokens, string production, Func<int, List<(int Start, int End, string Text)>> following)
             {
                 _tokens = tokens;
                 _production = production;
+                _following = following;
             }
 
             private string? Kind => _pos < _tokens.Count ? _tokens[_pos].Kind : null;
-
-            /// <summary>The label comment right after a literal or name, if there is one.</summary>
-            private string? Label()
-            {
-                if (Kind != "label")
-                {
-                    return null;
-                }
-
-                return _tokens[_pos++].Value;
-            }
 
             public GrammarNode Read()
             {
@@ -298,14 +354,21 @@ namespace Rules.ParserGenerator
 
             private GrammarNode Alternatives()
             {
+                var top = _depth++ == 0;
                 var options = new List<GrammarNode> { Sequence() };
                 var names = new List<string?> { OptionName() };
+                var comments = new List<string?>();
                 while (Kind == "|")
                 {
+                    // The comments before the bar are the option's; the last option's are read with the production's.
+                    comments.Add(top ? OptionComment() : null);
                     _pos++;
                     options.Add(Sequence());
                     names.Add(OptionName());
                 }
+
+                comments.Add(null);
+                _depth--;
 
                 if (options.Count == 1)
                 {
@@ -314,7 +377,17 @@ namespace Rules.ParserGenerator
                         : options[0];
                 }
 
-                return new Alternatives(options.ToImmutableArray(), Names: names.Any(n => n != null) ? names.ToImmutableArray() : default);
+                return new Alternatives(
+                    options.ToImmutableArray(),
+                    Names: names.Any(n => n != null) ? names.ToImmutableArray() : default,
+                    Comments: comments.Any(c => c != null) ? comments.ToImmutableArray() : default);
+            }
+
+            /// <summary>The comments between the option just read and the bar after it.</summary>
+            private string? OptionComment()
+            {
+                var comments = _following(_pos - 1).Select(c => Clean(c.Text)).ToList();
+                return comments.Count > 0 ? Join(comments) : null;
             }
 
             /// <summary>The option name comment right after an option, if there is one.</summary>
@@ -350,7 +423,7 @@ namespace Rules.ParserGenerator
 
             private GrammarNode Atom()
             {
-                var (kind, value) = _tokens[_pos++];
+                var (kind, value, _, _) = _tokens[_pos++];
                 switch (kind)
                 {
                     case "(":
@@ -361,18 +434,11 @@ namespace Rules.ParserGenerator
                         }
 
                         _pos++;
-                        if (Label() is { } label)
-                        {
-                            node = node.Value is Alternatives a
-                                ? a with { Label = label }
-                                : throw new GrammarException($"a label after a parenthesized group labels a choice; the group in {_production} has none");
-                        }
-
                         return node;
                     case "lit":
-                        return new Literal(value, Label());
+                        return new Literal(value);
                     case "name":
-                        return new Reference(value, Label());
+                        return new Reference(value);
                     case "cls":
                         return new CharacterClass(value);
                     default:

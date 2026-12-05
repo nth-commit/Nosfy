@@ -23,7 +23,7 @@ top-level partial class:
 
 ```ebnf
 File   ::= Line ( NEWLINE Line )*
-Line   ::= /*: "a statement" */ 'let' Name '=' Number
+Line   ::= 'let' Name '=' Number
          | 'print' Name
 ```
 
@@ -33,8 +33,18 @@ using Rules.ParserGenerator;
 [GeneratedParser("calc.ebnf", Terminals = new[] { "Name", "Number", "NEWLINE" })]
 internal static partial class Calc
 {
+    private static partial string? ExpectedLabel(Expectation at) => at switch
+    {
+        Kind.Line => "a statement",
+        _ => null,
+    };
+
+    private static partial string? FoundLabel(Token token) => null;
 }
 ```
+
+The class implements the two methods that word a syntax error (see
+[Wording errors](#wording-errors)). A grammar with nothing to say returns null from both.
 
 The lexer is yours. It produces `Calc.Token`s, which the generator writes, and ends the
 list with an `EndOfFile` token: `new Calc.Token(Calc.TokenKind.Name, "x", new Calc.Span(start, length))`.
@@ -74,7 +84,8 @@ The generator writes these into the class, from the grammar:
 - `Token`, a readonly struct: its `Kind`, its `Text`, and its `Span`. Tokens compare by
   value. `Is(kind, text)`, `IsKeyword(text)` and
   `IsPunctuation(text)` test a token's kind and text together. `Describe()` gives the
-  words a syntax error uses for a token ("Expected ..., found *this*").
+  words a syntax error uses for a token ("Expected ..., found *this*"): the parser
+  class's `FoundLabel`, or the generator's words when that gives null.
 - `Keywords`, the words the grammar quotes, and `Punctuation`, the other literals,
   longest first. `IsKeyword(word)` tests a word. A lexer reads a quoted word as a
   `Keyword` token and other quoted text as a `Punctuation` token.
@@ -98,26 +109,6 @@ internal static partial class Calc
 }
 ```
 
-A partial part of `Token` can change how
-errors name a token, with `partial void Describe(ref string description)`. The generator
-writes a default description, and this method gets it and can replace it:
-
-```csharp
-internal static partial class Calc
-{
-    public readonly partial struct Token
-    {
-        partial void Describe(ref string description)
-        {
-            if (Kind == TokenKind.Name)
-            {
-                description = $"name '{Text}'";
-            }
-        }
-    }
-}
-```
-
 `Span`, `Token` and `TokenKind` are nested in the class, so they are as visible as the class.
 
 ## The grammar
@@ -127,15 +118,21 @@ comments. Character classes (`[a-z]`, `#x20`) may appear in lexical productions 
 The production the grammar defines first is the start production: a whole input is one
 of it. The generator ignores a production that the start production doesn't reach.
 
-A comment of the form `/*: "a statement" */` names what a syntax error expects:
-
-- at the start of a production's body, for the production;
-- after a literal, a reference or a closing parenthesis, for that item.
-
-Without one, the error lists the tokens: `Expected 'let' or 'print', found ...`.
-
 A comment of the form `/*= Name */` after an option of a choice names the option in the
 typed tree (see [Options](#options)): `'(' Line ')' /*= Parenthesized */`.
+
+Other comments are documentation. They change nothing the parser does, and land only in
+the generated code's doc comments:
+
+- The comments after a production, up to a blank line, are the `<remarks>` of its view.
+  A lexical production's go on its `TokenKind` member and its typed token.
+- In a production that is a choice, the comments after an option, before the next `|`,
+  are the option's, and so are those on the same line as the last option. An option with
+  a view of its own gets them as its `<remarks>`; the production's view lists the others
+  after the option they follow.
+
+The words a syntax error uses are in C#, in the class (see [Wording errors](#wording-errors)).
+An older grammar's `/*: "label" */` comment is an ordinary comment now.
 
 ## The tree
 
@@ -160,7 +157,7 @@ A view's properties:
 - A named terminal is a typed token, such as `NameToken`, with `Text`, `Span` and its
   `Leaf`. The class is partial, so a language can add the value the text stands for.
 - A production is its view, or its enum if it is a choice of keywords.
-- What can occur more than once is an `IReadOnlyList`, named in the plural: `Lines`.
+- What can occur more than once is an `IReadOnlyList`, named in the plural: `Lets`.
   Separators such as `','` get no property.
 - A choice of keywords inside a production, `( 'forbid' | 'require' ) Body`, is a `Kind`
   of `enum EffectKind`.
@@ -168,7 +165,11 @@ A view's properties:
 - `NEWLINE`, `INDENT` and `DEDENT` get no property.
 
 A single production or token is null when the node lacks it. The parser leaves a node
-without a part it needs only when it recovered from an error in it.
+without a part it needs only when it stopped reading the node (see
+[Errors and recovery](#errors-and-recovery)).
+
+Every public member has a doc comment. A property's quotes the production with a `^`
+after each place the property reads: `The String at the ^ in Rule ::= 'rule' Identifier String ^ INDENT ...`.
 
 ### Options
 
@@ -216,7 +217,7 @@ string Name(Calc.Node node) => Calc.Syntax.From(node) switch
 };
 ```
 
-`ErrorSyntax.Tokens` holds the broken line's tokens. `MisplacedSyntax.Line` is the line's
+`ErrorSyntax.Tokens` holds the tokens the parser skipped. `MisplacedSyntax.Line` is the line's
 view, read as the line of the grammar it is.
 
 ## Errors and recovery
@@ -225,8 +226,12 @@ view, read as the line of the grammar it is.
 recovers from an error by lines:
 
 - A production that only stands on a line of its own is a line. When one fails, the
-  parser reports the error, keeps an `Error` node of the line's tokens, and skips to
-  the line's end and the lines indented under it.
+  parser reports the error and skips to the line's end and the lines indented under it.
+  A line that fails at its first token is an `Error` node of the line's tokens. A line
+  that fails partway keeps the nodes it read, with an `Error` node of the skipped tokens
+  at the end of the innermost one: `let x = ;` is a `Let` node holding `'let'`, `x`, `'='`
+  and the `Error`. `node.ErrorAtEnd()` finds that `Error` node, or gives null for a node
+  the parser read to its end.
 - A line that reads as a line of the grammar from somewhere else becomes a `Misplaced`
   node, with that line's tree inside it.
 - A line followed by an indented block fails in its first part without losing the block.
@@ -236,7 +241,10 @@ recovers from an error by lines:
   error names what the start production starts with: its label, or else its first tokens.
 
 Each error reads "Expected ..., found ...". A token of kind `Error` is one the lexer has
-reported, so the parser reports no error after it on the same line.
+reported, so the parser reports no error after it on the same line. A `Diagnostic` holds the
+error's `Span` and `Message`, the `Error` or `Misplaced` `Node` the parser put in the tree,
+the `Position` where the parse failed (`At`), what it `Expected` and what it `Found`, and
+the `Path` of nodes from the root to the one that holds the node.
 
 A grammar can give an order that a later pass checks with a message of its own. The class
 can implement `ReportMisplaced` to keep such lines from being reported. The parser calls it
@@ -254,6 +262,99 @@ internal static partial class Calc
     // A checker of its own reports a 'let' after a 'print'.
     static partial void ReportMisplaced(Kind within, Kind line, ref bool report) =>
         report = !(within == Kind.Block && line == Kind.Let);
+}
+```
+
+### Lines
+
+A production whose body holds lines gets `Lines`: each line in order, with the `Error` and
+`Misplaced` nodes in their place. Its type is a union of the line productions and the two
+error views. `Block` above gets:
+
+```csharp
+public union BlockLine(LetSyntax, PrintSyntax, ErrorSyntax, MisplacedSyntax);
+public IReadOnlyList<BlockLine> Lines { get; }
+```
+
+A switch over a line must handle each case:
+
+```csharp
+string Show(Calc.BlockLine line) => line switch
+{
+    Calc.LetSyntax let => "let " + let.Name!.Text,
+    Calc.PrintSyntax print => "print " + print.Name!.Text,
+    Calc.ErrorSyntax => "a broken line",
+    Calc.MisplacedSyntax => "a line out of place",
+};
+```
+
+`Lets` and `Prints` still hold the lines that parsed in place. A production's own field
+named `Lines` gives way to the union list. `Lines` reads only the production's own lines:
+a line inside a nested production is in that production's `Lines`.
+
+## Wording errors
+
+A syntax error reads "Expected {what}, found {token}". The class words both halves with two
+methods it implements:
+
+```csharp
+private static partial string? ExpectedLabel(Expectation at);
+private static partial string? FoundLabel(Token token);
+```
+
+Null keeps the generator's words: it lists the tokens (`Expected 'let' or 'print'`), and
+names a token by its text or kind.
+
+`Expectation` is a union of three keys, which the generator writes from the grammar:
+
+```csharp
+public union Expectation(Position, Kind, TokenKind);
+```
+
+- `Position` has a member for each place in a syntactic production where the parser can
+  expect something: each literal, each reference and each parenthesized choice. A member is
+  named `{Production}_{Item}`: `Line_Equals`, `Line_Number`. A keyword is its words in Pascal
+  case, punctuation its name (`Dot`, `OpenParen`), a terminal its `TokenKind` name, and a
+  choice `Choice`. When that name isn't unique in the production, the token before the item
+  joins it: `Line_Let_Name` and `Line_Print_Name`. Choices are numbered instead (`_Choice2`), and a name
+  still not unique gets a number. Each member's doc comment quotes the production with a
+  `^` after the place.
+- `Kind` is the production the parser expected.
+- `TokenKind` is the kind of token it expected.
+
+The parser asks for the place first. When it expected a production or a kind of token
+there, it asks for that next. It asks only when it reports an error. A renamed production
+or place breaks the build at the label that names it.
+
+```csharp
+private static partial string? ExpectedLabel(Expectation at) => at switch
+{
+    TokenKind.Name => "a name",
+    Kind.Line => "a statement",
+    Position.Line_Equals => "'=' and the value",
+    _ => null,
+};
+```
+
+The class can also implement `Reword`, which gets each error once the tree is built and can
+reword it or drop it:
+
+```csharp
+static partial void Reword(Diagnostic error, ref Diagnostic? report);
+```
+
+`report` starts as `error`. Setting it to null drops the error. `error.Expecting(words)` is
+the error with what it expected in other words, and `error.With(span, message)` is the
+error with another message. `error.Path` holds the nodes from the root to the one that holds
+the error's node, so a reword can depend on where the error stands.
+
+```csharp
+static partial void Reword(Diagnostic error, ref Diagnostic? report)
+{
+    if (error.At == Position.Line_Number)
+    {
+        report = error.Expecting("the value, a number");
+    }
 }
 ```
 

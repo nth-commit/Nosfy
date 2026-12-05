@@ -86,7 +86,8 @@ namespace Rules.Compiler.Language
                     first = false;
                     if (node.Kind == Kind.Header && misplaced == null)
                     {
-                        (name, version) = Header(node);
+                        // A header the parser stopped in keeps what it read, and ends with the Error node.
+                        (name, version) = node.ErrorAtEnd() == null ? Header(node) : BrokenHeader(node);
                         continue;
                     }
 
@@ -113,7 +114,7 @@ namespace Rules.Compiler.Language
                         }
 
                         break;
-                    case Kind.Using:
+                    case Kind.Using when node.ErrorAtEnd() == null:
                         usings.Add(Using(node));
                         if (misplaced != null && items.Count > 0)
                         {
@@ -374,6 +375,9 @@ namespace Rules.Compiler.Language
             return inner.Kind switch
             {
                 Kind.Selector => Selector(inner),
+
+                // A prelude or target the parser stopped in has its error.
+                Kind.Prelude or Kind.Target when inner.ErrorAtEnd() != null => null,
                 Kind.Prelude => new PreludeSyntax(TokenOf(inner, "String"), RequiredToken(inner, "CodeBlock"), inner.Span),
                 Kind.Target => new TargetSyntax(RequiredToken(inner, "String"), inner.Span),
                 Kind.Rule => RuleItem(inner),
@@ -453,7 +457,7 @@ namespace Rules.Compiler.Language
                 if (IsSetting(first) || first.IsKeyword("case") || StartsBodyLine(first))
                 {
                     ReadByFirstToken(at);
-                    LineErrors(Partial(inner));
+                    LineErrors(inner);
                 }
                 else if (first.IsKeyword("becomes"))
                 {
@@ -482,7 +486,7 @@ namespace Rules.Compiler.Language
                 if (IsSetting(first) || StartsBodyLine(first))
                 {
                     ReadByFirstToken(at);
-                    LineErrors(Partial(inner));
+                    LineErrors(inner);
                 }
                 else if (first.IsKeyword("becomes"))
                 {
@@ -543,7 +547,7 @@ namespace Rules.Compiler.Language
             var line = Child(body, Kind.Line);
             var block = Child(body, Kind.Block);
             var broken = body.Children.OfType<Node>().Any(c => c.Kind == Kind.Error && (block == null || c.Span.Start < block.Span.Start));
-            if (line != null && !broken)
+            if (line != null && !broken && line.ErrorAtEnd() == null)
             {
                 ReportDroppedAt(line);
             }
@@ -576,6 +580,10 @@ namespace Rules.Compiler.Language
             {
                 switch (child.Kind)
                 {
+                    case Kind.Line when child.ErrorAtEnd() != null:
+                        // A line the parser stopped in keeps what it read, and ends with the Error node.
+                        broken = child;
+                        break;
                     case Kind.Line:
                         line = child;
                         break;
@@ -612,7 +620,7 @@ namespace Rules.Compiler.Language
 
                     switch (inner.Kind)
                     {
-                        case Kind.Line when misplaced == null && Child(inner, Kind.Error) == null:
+                        case Kind.Line when misplaced == null && inner.ErrorAtEnd() == null:
                             lines.Add(new RulesGrammar.LineSyntax(inner));
                             ReportDroppedAt(inner);
                             if (examples != null && examples.Count > 0 && !Failed(inner))
@@ -660,7 +668,7 @@ namespace Rules.Compiler.Language
         /// </summary>
         private void ReportDroppedAt(Node node)
         {
-            if (node.Kind is Kind.Error or Kind.Misplaced || (node.Kind == Kind.Line && Child(node, Kind.Error) != null))
+            if (node.Kind is Kind.Error or Kind.Misplaced || (node.Kind == Kind.Line && node.ErrorAtEnd() != null))
             {
                 return;
             }
@@ -737,7 +745,7 @@ namespace Rules.Compiler.Language
                 exampleFailed = false;
                 if (first.IsKeyword("example"))
                 {
-                    exampleFailed = inner.Kind != Kind.FixExample;
+                    exampleFailed = inner.Kind != Kind.FixExample || inner.ErrorAtEnd() != null;
                     continue;
                 }
 

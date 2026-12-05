@@ -487,7 +487,6 @@ namespace Rules.Compiler.Binding
 
                 var broken = ReportedByParser(inner, misplaced, Kind.Rule);
                 var lineFailed = inner.Kind == Kind.Error || Failed(line);
-                inner = Partial(inner);
                 if (IsSetting(first))
                 {
                     if (inner.Kind == Kind.Setting)
@@ -626,7 +625,6 @@ namespace Rules.Compiler.Binding
 
                 var broken = ReportedByParser(inner, misplaced, Kind.RuleCase);
                 var lineFailed = inner.Kind == Kind.Error || Failed(line);
-                inner = Partial(inner);
                 if (IsSetting(first) && first.Text != "message")
                 {
                     if (!broken)
@@ -753,7 +751,7 @@ namespace Rules.Compiler.Binding
         /// </summary>
         private static bool Failed(Node node) =>
             node.Children.Any(c => c is Node inner
-                && ((inner.Kind == Kind.Error && !(inner.Children.Count == 0 && node.Kind is Kind.Rule or Kind.RuleBody or Kind.RuleCase))
+                && ((inner.Kind == Kind.Error && !(inner.Children.Count == 0 && RulesGrammar.EndsBlock(node, inner)))
                     || (inner.Kind == Kind.Misplaced && !(inner.Children.FirstOrDefault() is Node line && RulesGrammar.IsRuleLine(node.Kind, line.Kind)))
                     || Failed(inner)));
 
@@ -2029,7 +2027,7 @@ namespace Rules.Compiler.Binding
         {
             // A line the parser couldn't read, or read out of place, is reported already.
             var lines = block.Node.Children.OfType<RulesGrammar.Node>()
-                .Select(child => RulesGrammar.LineSyntax.From(child) is { } line && line.Node.First(RulesGrammar.Kind.Error) == null ? Segments(line) : null)
+                .Select(child => RulesGrammar.LineSyntax.From(child) is { } line && line.Node.ErrorAtEnd() == null ? Segments(line) : null)
                 .ToList();
             return BindJoined(
                 lines,

@@ -439,7 +439,7 @@ namespace Rules.ParserGenerator
             return strength < context ? $"( {text} )" : text;
         }
 
-        private sealed class ReferenceComparer : IEqualityComparer<object>
+        internal sealed class ReferenceComparer : IEqualityComparer<object>
         {
             public static readonly ReferenceComparer Instance = new ReferenceComparer();
 

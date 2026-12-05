@@ -1,0 +1,626 @@
+namespace Rules.Compiler.Language
+{
+    /// <summary>
+    /// What each part of the syntax tree means in the language: remarks on the views
+    /// <see cref="RulesGrammar"/>'s generator writes. The compiler joins them to the summary
+    /// the generator writes, which quotes the production. The grammar itself is in
+    /// grammar/rules.ebnf.
+    /// </summary>
+    public static partial class RulesGrammar
+    {
+        /// <remarks>
+        /// One token. Content runs until the first line whose only
+        /// non-whitespace text is ```. The closing fence's indentation
+        /// (FenceIndent) is stripped from every content line, like a
+        /// C# raw string literal.
+        /// </remarks>
+        public sealed partial class CodeBlockToken
+        {
+        }
+
+        /// <remarks>
+        /// Each keyword tests one part of the declared accessibility:
+        /// <code>
+        /// public     public
+        /// internal   internal, protected internal
+        /// protected  protected, protected internal, private protected
+        /// private    private, private protected
+        /// </code>
+        /// Combinations follow from juxtaposition, as in C#:
+        /// <c>protected internal</c> and <c>private protected</c> match exactly
+        /// those accessibilities. To test both keywords as written, repeat
+        /// <c>modifier</c>: <c>modifier protected modifier internal</c>.
+        /// </remarks>
+        public sealed partial class AccessibilitySyntax
+        {
+        }
+
+        /// <remarks>
+        /// Glob over the assembly name: <c>Contoso.Orders.*</c>.
+        /// </remarks>
+        public sealed partial class AssemblyNameSyntax
+        {
+        }
+
+        /// <remarks>
+        /// Every line holds (AND).
+        /// </remarks>
+        public sealed partial class BodySyntax
+        {
+        }
+
+        /// <remarks>
+        /// The conditions before the first <c>in</c> or <c>to</c> describe an
+        /// occurrence; that keyword and everything after it describe
+        /// where (the subject). See Static semantics in grammar/rules.ebnf.
+        /// <code>
+        /// forbid System.Console
+        /// forbid DataAccess
+        ///     in Controller
+        /// require modifier sealed
+        ///     Handler
+        /// restrict Infrastructure
+        ///     to Contoso.**.Composition
+        /// </code>
+        /// </remarks>
+        public sealed partial class EffectSyntax
+        {
+        }
+
+        /// <remarks>
+        /// <c>example</c>: code that violates the rule.
+        /// <c>nonexample</c>: code that looks similar but complies.
+        /// String is an optional label shown when the check fails.
+        /// Markup inside an <c>example</c> block or a FixExample's first block:
+        /// <code>
+        /// [| ... |]   span where a diagnostic of this rule is expected.
+        /// </code>
+        /// An <c>example</c> without markup expects at least one diagnostic of
+        /// this rule anywhere. A <c>nonexample</c> expects none.
+        /// </remarks>
+        public sealed partial class ExampleSyntax
+        {
+        }
+
+        /// <remarks>
+        /// Path of the example's document, relative to the project.
+        /// Defaults to "Example.cs". After <c>becomes</c>, the document's
+        /// path once the fix has run; it defaults to the first path.
+        /// The fixed document's path must equal it, so a fix that
+        /// renames the document needs it.
+        /// </remarks>
+        public sealed partial class FileNameSyntax
+        {
+        }
+
+        /// <remarks>
+        /// <para>
+        /// String is the code action title; it accepts the message
+        /// placeholders.
+        /// </para>
+        /// <para>
+        /// Without a FixAction the fix is derived from the effect
+        /// (<c>restrict</c> counts as <c>forbid</c>):
+        /// <code>
+        /// require attribute A   -&gt;  add attribute A
+        /// forbid attribute A    -&gt;  remove attribute A
+        /// require modifier M    -&gt;  add M
+        /// forbid modifier M     -&gt;  remove M
+        /// require &lt;name tests&gt;  -&gt;  rename to {expected}; one code action
+        ///                           per alternative when a StringSet has
+        ///                           several
+        /// forbid prefix P       -&gt;  rename without the prefix
+        /// forbid suffix S       -&gt;  rename without the suffix
+        /// require file F        -&gt;  rename the document to {expected}
+        /// </code>
+        /// Other effects have no derived fix and need a FixAction.
+        /// See the notes under Fixes for how each one writes code.
+        /// </para>
+        /// </remarks>
+        public sealed partial class FixSyntax
+        {
+        }
+
+        /// <remarks>
+        /// One verb each: add, remove, substitute, plus todo and custom.
+        /// </remarks>
+        public sealed partial class FixActionSyntax
+        {
+        }
+
+        /// <remarks>
+        /// the statement containing the reference
+        /// </remarks>
+        public sealed partial class RemoveStatementFixActionSyntax
+        {
+        }
+
+        /// <remarks>
+        /// the flagged reference, with the template; or
+        /// the flagged declaration's name: a rename
+        /// </remarks>
+        public sealed partial class SubstituteFixActionSyntax
+        {
+        }
+
+        /// <remarks>
+        /// TODO comment above the target; see $todo
+        /// </remarks>
+        public sealed partial class TodoFixActionSyntax
+        {
+        }
+
+        /// <remarks>
+        /// Actions apply in order and produce one code action. The
+        /// examples after them show what the fix writes.
+        /// </remarks>
+        public sealed partial class FixBodySyntax
+        {
+        }
+
+        /// <remarks>
+        /// An example inside a fix. Its first block is checked as an
+        /// <c>example</c> is. <c>example N</c> takes as its first block, with its
+        /// file name, the Nth <c>example</c> of the rule (in a case, of the
+        /// case), counting from 1 and skipping nonexamples. That example
+        /// is checked once, as an example; when it fails, the fix's
+        /// example isn't run. The fix is applied to every diagnostic of this
+        /// rule (in a case, of this case) in the first block, one at a
+        /// time. The result must equal the second block, and the second
+        /// block must produce no diagnostic of this rule. When the fix has
+        /// one code action per alternative, the example applies the
+        /// first. Only a FixExample has a <c>becomes</c> block, and a fix has
+        /// no nonexamples.
+        /// </remarks>
+        public sealed partial class FixExampleSyntax
+        {
+        }
+
+        /// <remarks>
+        /// Default: <c>site</c> for references, <c>symbol</c> otherwise. <c>site</c> is
+        /// the member containing the reference; <c>site type</c> is the type
+        /// containing it.
+        /// </remarks>
+        public sealed partial class FixTargetSyntax
+        {
+        }
+
+        /// <remarks>
+        /// <para>
+        /// An open generic matches every construction of that definition.
+        /// </para>
+        /// <para>
+        /// <c>'&lt;' ','* '&gt;'</c>: open generic: IHandler&lt;,&gt;
+        /// </para>
+        /// <para>
+        /// <c>'&lt;' TypeRef ( ',' TypeRef )* '&gt;'</c>: closed generic: IHandler&lt;Foo, Bar&gt;
+        /// </para>
+        /// </remarks>
+        public sealed partial class GenericSuffixSyntax
+        {
+        }
+
+        /// <remarks>
+        /// QualifiedName is the generated analyzer's namespace. Without
+        /// it, the analyzer takes the rules project's RootNamespace
+        /// (build/Rules.targets makes it visible to the compiler); a
+        /// file without either is an error. The analyzer's class is
+        /// named after the file, without its extension: Minimal.rules
+        /// with <c>namespace Contoso</c> gives Contoso.Minimal, in
+        /// Contoso.Minimal.g.cs. So the file name must be a C#
+        /// identifier that isn't a keyword. <c>version</c> is the DSL
+        /// language version; it defaults to 1.
+        /// </remarks>
+        public sealed partial class HeaderSyntax
+        {
+        }
+
+        /// <remarks>
+        /// <para>
+        /// <c>'in' OrExpr Locate?</c>: inside, or attached to, a matching declaration
+        /// </para>
+        /// <para>
+        /// <c>'to' OrExpr Locate?</c>: <c>restrict</c> only: where the occurrence is allowed
+        /// </para>
+        /// </remarks>
+        public sealed partial class LocateSyntax
+        {
+        }
+
+        /// <remarks>
+        /// A bare modifier tests what the symbol is, not which keywords
+        /// its declaration spells out:
+        /// <code>
+        /// abstract  cannot be instantiated or called directly:
+        ///           abstract classes and members, and interfaces
+        /// sealed    cannot be derived from or overridden: sealed
+        ///           classes, structs, enums, delegates, and sealed
+        ///           overrides
+        /// virtual   declared virtual; an interface member with a
+        ///           body is virtual too
+        /// static    static classes, members, constructors and local
+        ///           functions, and consts; never a namespace
+        /// readonly  readonly fields, readonly structs and their
+        ///           members, readonly members of other structs, and
+        ///           properties without a setter (an init-only
+        ///           property has one)
+        /// async     async methods, local functions and lambdas
+        /// partial   types, methods and properties declared partial
+        /// const     consts and constant locals
+        /// </code>
+        /// So <c>not abstract</c> excludes interfaces. <c>modifier M</c> tests the
+        /// keyword as written: a struct is sealed, but doesn't spell
+        /// <c>sealed</c>. <c>require modifier M</c> tests only declarations where
+        /// C# allows M and doesn't imply it (see Effects). In fix
+        /// actions (<c>add</c> / <c>remove</c>), a modifier is the keyword.
+        /// </remarks>
+        public sealed partial class ModifierSyntax
+        {
+        }
+
+        /// <remarks>
+        /// Prefix and suffix are removed before <c>case</c> is checked, so
+        /// <c>prefix "I" case pascal</c> accepts IRepository and rejects Item.
+        /// </remarks>
+        public sealed partial class NameTestSyntax
+        {
+        }
+
+        /// <remarks>
+        /// any word of the name, see Static semantics in grammar/rules.ebnf
+        /// </remarks>
+        public sealed partial class WordNameTestSyntax
+        {
+        }
+
+        /// <remarks>
+        /// Without wildcards, a SymbolRef: a type matches itself and the
+        /// types that derive from or implement it; a member matches
+        /// itself and its overrides; a namespace matches itself, not
+        /// the namespaces inside it (<c>in Contoso.Orders</c> covers those). With
+        /// wildcards, a glob over the fully qualified name of a namespace,
+        /// type or member: <c>**.Main</c>, <c>Contoso.**.Infrastructure</c>.
+        /// A single identifier is always a Selector or a C# type keyword,
+        /// so a type imported with <c>using</c> needs <c>is</c>: <c>is DbContext</c>.
+        /// </remarks>
+        public sealed partial class PatternSyntax
+        {
+        }
+
+        /// <remarks>
+        /// exactly one segment
+        /// </remarks>
+        public sealed partial class OneSegmentPatternPartSyntax
+        {
+        }
+
+        /// <remarks>
+        /// zero or more segments
+        /// </remarks>
+        public sealed partial class AnySegmentsPatternPartSyntax
+        {
+        }
+
+        /// <remarks>
+        /// Stubs for the types the rules refer to, so examples compile
+        /// without real package references.
+        /// Without a String, the source is added to every example
+        /// compilation in this file.
+        /// With a String, the source compiles to a separate assembly of
+        /// that name, which every example references. Use it when a rule
+        /// tests <c>assembly</c>, or depends on <c>internal</c> visibility.
+        /// </remarks>
+        public sealed partial class PreludeSyntax
+        {
+        }
+
+        /// <remarks>
+        /// <para>
+        /// <c>Identifier</c>: a Selector, or a C# type keyword; see
+        /// Static semantics in grammar/rules.ebnf
+        /// </para>
+        /// <para>
+        /// <c>Pattern</c>: a dotted name, maybe with wildcards
+        /// </para>
+        /// <para>
+        /// <c>Modifier</c>: what the symbol is; see Modifier
+        /// </para>
+        /// <para>
+        /// <c>NameTest</c>: the declaration's name; see Names
+        /// </para>
+        /// </remarks>
+        public sealed partial class PrimarySyntax
+        {
+        }
+
+        /// <remarks>
+        /// for a name brought in by <c>using</c>
+        /// </remarks>
+        public sealed partial class IsPrimarySyntax
+        {
+        }
+
+        /// <remarks>
+        /// strict, transitive base class matches.
+        /// Only classes and records match, so a
+        /// kind test next to it is redundant
+        /// </remarks>
+        public sealed partial class DerivesPrimarySyntax
+        {
+        }
+
+        /// <remarks>
+        /// a transitive interface matches: one the
+        /// type, a base type or an interface it
+        /// extends declares. A type parameter has
+        /// its constraints' interfaces
+        /// </remarks>
+        public sealed partial class ImplementsPrimarySyntax
+        {
+        }
+
+        /// <remarks>
+        /// method return type, or property, field,
+        /// parameter or local type, matches.
+        /// Constructors, destructors, events and
+        /// types have no type to test
+        /// </remarks>
+        public sealed partial class ReturnsPrimarySyntax
+        {
+        }
+
+        /// <remarks>
+        /// parameter types: exactly and in order,
+        /// or with <c>contains</c>, each one present
+        /// (a type listed twice must appear
+        /// twice). Selects overloads. Holds only
+        /// for methods and indexers. A parameter
+        /// matches its type as used or as
+        /// declared, so <c>IEnumerable&lt;&gt;</c> matches
+        /// both Join(string, IEnumerable&lt;string&gt;)
+        /// and Join&lt;T&gt;(string, IEnumerable&lt;T&gt;).
+        /// A generic type definition matches each
+        /// of its constructions; a closed generic
+        /// type is not supported. An extension
+        /// method's receiver is its first
+        /// parameter, whether it is called as an
+        /// extension or as a static method.
+        /// <c>parameters contains ()</c> is an error
+        /// </remarks>
+        public sealed partial class ParametersPrimarySyntax
+        {
+        }
+
+        /// <remarks>
+        /// a type declared inside another type
+        /// </remarks>
+        public sealed partial class NestedPrimarySyntax
+        {
+        }
+
+        /// <remarks>
+        /// declared in an assembly whose name
+        /// matches
+        /// </remarks>
+        public sealed partial class AssemblyPrimarySyntax
+        {
+        }
+
+        /// <remarks>
+        /// an attribute on the declaration
+        /// </remarks>
+        public sealed partial class AttributePrimarySyntax
+        {
+        }
+
+        /// <remarks>
+        /// the keyword, as written in the
+        /// declaration
+        /// </remarks>
+        public sealed partial class ModifierPrimarySyntax
+        {
+        }
+
+        /// <remarks>
+        /// glob over the name of a document that
+        /// declares the symbol; {name}: the
+        /// symbol's simple name
+        /// </remarks>
+        public sealed partial class FilePrimarySyntax
+        {
+        }
+
+        /// <remarks>
+        /// at least one line holds
+        /// </remarks>
+        public sealed partial class EitherPrimarySyntax
+        {
+        }
+
+        /// <remarks>
+        /// no line holds
+        /// </remarks>
+        public sealed partial class NeitherPrimarySyntax
+        {
+        }
+
+        /// <remarks>
+        /// escape hatch, see Static semantics in grammar/rules.ebnf
+        /// </remarks>
+        public sealed partial class CustomPrimarySyntax
+        {
+        }
+
+        /// <remarks>
+        /// Identifier is the rule ID, of the form [A-Z] [A-Z0-9]* [0-9];
+        /// see Static semantics in grammar/rules.ebnf.
+        /// String is the rule title (DiagnosticDescriptor.Title).
+        /// A rule has one RuleBody, or two or more RuleCases; never both.
+        /// </remarks>
+        public sealed partial class RuleSyntax
+        {
+        }
+
+        /// <remarks>
+        /// Exactly one Effect; zero or more Fixes.
+        /// </remarks>
+        public sealed partial class RuleBodySyntax
+        {
+        }
+
+        /// <remarks>
+        /// Several checks sharing one diagnostic ID. A case's <c>message</c>
+        /// replaces the rule's; no other setting is allowed in a case.
+        /// A case's fixes and examples belong to that case alone.
+        /// </remarks>
+        public sealed partial class RuleCaseSyntax
+        {
+        }
+
+        /// <remarks>
+        /// <para>
+        /// Named condition. Order-independent; cycles are an error.
+        /// <code>
+        /// selector Handler
+        ///     implements MediatR.IRequestHandler&lt;,&gt;
+        ///     not abstract
+        /// </code>
+        /// </para>
+        /// <para>
+        /// <code>
+        /// example ```
+        ///     public sealed class [|GetOrder|] : MediatR.IRequestHandler&lt;int, string&gt; { }
+        ///     ```
+        /// </code>
+        /// Every line holds (AND). Examples follow the conditions; see
+        /// Static semantics in grammar/rules.ebnf for how they are checked.
+        /// </para>
+        /// </remarks>
+        public sealed partial class SelectorSyntax
+        {
+        }
+
+        /// <remarks>
+        /// message: format string with placeholders
+        /// <code>
+        /// {symbol}   the symbol the diagnostic is about: the referenced
+        ///            symbol for a reference, otherwise the declaration
+        /// {target}   references: the referenced symbol; attributes:
+        ///            the attribute type; modifiers: the keyword;
+        ///            names: the name; files: the document's
+        ///            file name
+        /// {site}     references: the member containing the reference;
+        ///            attributes: the declaration carrying it
+        /// {rule}     the rule title
+        /// {expected} `require` with name tests or `file`: the name or
+        ///            file name that would satisfy the rule
+        /// </code>
+        /// because: long description (DiagnosticDescriptor.Description).
+        /// help:    help link URI.
+        /// </remarks>
+        public sealed partial class SettingSyntax
+        {
+        }
+
+        /// <remarks>
+        /// <c>typeparam</c> is a generic type parameter, named after the XML
+        /// doc tag. <c>local</c> is a local variable or local constant:
+        /// foreach, catch and pattern variables included.
+        /// <c>local function</c> is one kind; <c>function</c> alone is not a
+        /// Primary, so it cannot parse as <c>local</c> AND something.
+        /// <code>
+        /// type      every named type, nested ones included
+        /// class     record classes too
+        /// struct    record structs too; not enums, and not
+        ///           System.Void, so `returns struct` means a value
+        /// record    record classes and record structs
+        /// method    what a type declares as a method: operators,
+        ///           conversions, destructors and explicit interface
+        ///           implementations too; not constructors,
+        ///           accessors, local functions or lambdas
+        /// constructor  instance and static constructors
+        /// property  indexers too
+        /// field     consts and enum members too
+        /// member    a method, constructor, property, field or event
+        /// </code>
+        /// <c>nested</c> is a type declared inside another type.
+        /// </remarks>
+        public sealed partial class SymbolKindSyntax
+        {
+        }
+
+        /// <remarks>
+        /// Resolved like a C# cref: the longest prefix that names a type,
+        /// then a member of that type. <c>System.DateTime.Now</c> is a property.
+        /// A name that is no type or member may name a namespace.
+        /// A method name matches every overload; narrow it with
+        /// <c>parameters</c>:
+        /// <code>
+        /// System.Console.WriteLine parameters (string)
+        /// </code>
+        /// </remarks>
+        public sealed partial class SymbolRefSyntax
+        {
+        }
+
+        /// <remarks>
+        /// Target framework whose reference assemblies the preludes and
+        /// examples compile against, e.g. "net8.0": named preludes
+        /// compile to assemblies against it, and unnamed preludes join
+        /// each example's compilation. It doesn't change the analyzer,
+        /// which targets netstandard2.0. Defaults to "netstandard2.0".
+        /// At most one per file. One of: netstandard2.0, netstandard2.1,
+        /// net472, net8.0, net9.0, net10.0.
+        /// </remarks>
+        public sealed partial class TargetSyntax
+        {
+        }
+
+        /// <remarks>
+        /// C# with placeholders in braces, as in messages, titles and
+        /// file globs:
+        /// <code>
+        /// {name}           simple name of the violating symbol
+        /// {{ }}            a literal brace
+        /// $todo("note")         a span left for a person to translate
+        /// $todo("note", code)   the same, starting from `code`
+        /// </code>
+        /// Any other <c>$</c> is C#, so <c>$"..."</c> needs no escape. An unknown
+        /// placeholder, or a brace on its own, is an error.
+        /// Write type names fully qualified (global::System.Text.Json...).
+        /// The fix shortens them and adds the using directive. In an
+        /// interpolation hole, C# reads the first ':' as the start of a
+        /// format, so a global:: name there goes in parentheses:
+        /// $"{{(global::System.DateTime.UtcNow)}}". Without them it is an
+        /// error.
+        /// Lexical form of the template text: TemplateText.
+        /// </remarks>
+        public sealed partial class TemplateSyntax
+        {
+        }
+
+        /// <remarks>
+        /// juxtaposition = AND
+        /// </remarks>
+        public sealed partial class TermSyntax
+        {
+        }
+
+        /// <remarks>
+        /// Must resolve to a type. After <c>attribute</c>, the name may omit
+        /// the "Attribute" suffix, as in C#. C# keyword aliases (void,
+        /// bool, int, string, object, ...) resolve to their System types.
+        /// </remarks>
+        public sealed partial class TypeRefSyntax
+        {
+        }
+
+        /// <remarks>
+        /// Namespace import or alias, resolved like a C# using directive;
+        /// see Names under Static semantics in grammar/rules.ebnf.
+        /// </remarks>
+        public sealed partial class UsingSyntax
+        {
+        }
+    }
+}

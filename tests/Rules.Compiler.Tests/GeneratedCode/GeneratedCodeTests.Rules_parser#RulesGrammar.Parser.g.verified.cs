@@ -20,25 +20,25 @@ namespace Rules.Compiler.Language
             /// <summary>Punctuation the grammar quotes, such as '(': one of <see cref="Punctuation"/>.</summary>
             Punctuation,
 
-            /// <summary>A token the grammar reads as CodeBlock.</summary>
+            /// <summary>A token the grammar reads as <c>CodeBlock ::= '```' ( 'csharp' | 'cs' )? Newline CodeLine* FenceIndent '```'</c>.</summary>
             CodeBlock,
 
             /// <summary>A token the grammar reads as DEDENT.</summary>
             Dedent,
 
-            /// <summary>A token the grammar reads as Identifier.</summary>
+            /// <summary>A token the grammar reads as <c>Identifier ::= '@'? IdentStart IdentPart*</c>.</summary>
             Identifier,
 
             /// <summary>A token the grammar reads as INDENT.</summary>
             Indent,
 
-            /// <summary>A token the grammar reads as Integer.</summary>
+            /// <summary>A token the grammar reads as <c>Integer ::= [0-9]+</c>.</summary>
             Integer,
 
             /// <summary>A token the grammar reads as NEWLINE.</summary>
             Newline,
 
-            /// <summary>A token the grammar reads as String.</summary>
+            /// <summary>A token the grammar reads as <c>String ::= '"' ( [^"\\#xA] | Escape )* '"'</c>.</summary>
             String,
         }
 
@@ -112,25 +112,18 @@ namespace Rules.Compiler.Language
             public bool IsPunctuation(string text) => Is(TokenKind.Punctuation, text);
 
             /// <summary>
-            /// The token as a syntax error names it: "Expected ..., found <i>this</i>". A partial
-            /// part of Token can change it with <c>partial void Describe(ref string description)</c>.
+            /// The token as a syntax error names it: "Expected ..., found <i>this</i>". The grammar's
+            /// <c>FoundLabel</c> can word it; this is the wording when that gives null.
             /// </summary>
-            public string Describe()
+            public string Describe() => FoundLabel(this) ?? Kind switch
             {
-                var description = Kind switch
-                {
-                    TokenKind.EndOfFile => "the end of the input",
-                    TokenKind.Newline => "the end of the line",
-                    TokenKind.Indent => "an indented line",
-                    TokenKind.Dedent => "the end of the line",
-                    TokenKind.Error or TokenKind.Keyword or TokenKind.Punctuation => $"'{Text}'",
-                    _ => $"{Kind} '{Text}'",
-                };
-                Describe(ref description);
-                return description;
-            }
-
-            partial void Describe(ref string description);
+                TokenKind.EndOfFile => "the end of the input",
+                TokenKind.Newline => "the end of the line",
+                TokenKind.Indent => "an indented line",
+                TokenKind.Dedent => "the end of the line",
+                TokenKind.Error or TokenKind.Keyword or TokenKind.Punctuation => $"'{Text}'",
+                _ => $"{Kind} '{Text}'",
+            };
 
             public bool Equals(Token other) =>
                 Kind == other.Kind && Span == other.Span && string.Equals(Text, other.Text);
@@ -253,6 +246,977 @@ namespace Rules.Compiler.Language
             TypeRef,
             Using,
         }
+
+        /// <summary>A place in the grammar where the parser can report what it expected.</summary>
+        public enum Position
+        {
+            /// <summary>Where Accessibility chooses one of its options.</summary>
+            Accessibility_Choice,
+
+            /// <summary>Accessibility ::= 'public' ^ | ...</summary>
+            Accessibility_Public,
+
+            /// <summary>Accessibility ::= ... | 'internal' ^ | ...</summary>
+            Accessibility_Internal,
+
+            /// <summary>Accessibility ::= ... | 'protected' ^ | ...</summary>
+            Accessibility_Protected,
+
+            /// <summary>Accessibility ::= ... | 'private' ^</summary>
+            Accessibility_Private,
+
+            /// <summary>AssemblyName ::= PatternPart ^ ( '.' PatternPart )*</summary>
+            AssemblyName_PatternPart,
+
+            /// <summary>AssemblyName ::= PatternPart ( '.' ^ PatternPart )*</summary>
+            AssemblyName_Dot,
+
+            /// <summary>AssemblyName ::= PatternPart ( '.' PatternPart ^ )*</summary>
+            AssemblyName_Dot_PatternPart,
+
+            /// <summary>Block ::= INDENT ^ Line ( NEWLINE Line )* DEDENT</summary>
+            Block_Indent,
+
+            /// <summary>Block ::= INDENT Line ^ ( NEWLINE Line )* DEDENT</summary>
+            Block_Indent_Line,
+
+            /// <summary>Block ::= INDENT Line ( NEWLINE ^ Line )* DEDENT</summary>
+            Block_Newline,
+
+            /// <summary>Block ::= INDENT Line ( NEWLINE Line ^ )* DEDENT</summary>
+            Block_Newline_Line,
+
+            /// <summary>Block ::= INDENT Line ( NEWLINE Line )* DEDENT ^</summary>
+            Block_Dedent,
+
+            /// <summary>Where Body chooses one of its options.</summary>
+            Body_Choice,
+
+            /// <summary>Body ::= Line ^ Block? | ...</summary>
+            Body_Line,
+
+            /// <summary>Body ::= Line Block? ^ | ...</summary>
+            Body_Block,
+
+            /// <summary>Body ::= ... | Block ^</summary>
+            Body_Block2,
+
+            /// <summary>Where Case chooses one of its options.</summary>
+            Case_Choice,
+
+            /// <summary>Case ::= 'pascal' ^ | ...</summary>
+            Case_Pascal,
+
+            /// <summary>Case ::= ... | 'camel' ^ | ...</summary>
+            Case_Camel,
+
+            /// <summary>Case ::= ... | 'upper_snake' ^ | ...</summary>
+            Case_UpperSnake,
+
+            /// <summary>Case ::= ... | 'lower_snake' ^</summary>
+            Case_LowerSnake,
+
+            /// <summary>Effect ::= ( 'forbid' | 'require' | 'restrict' ) ^ Body</summary>
+            Effect_Choice,
+
+            /// <summary>Effect ::= ( 'forbid' ^ | 'require' | 'restrict' ) Body</summary>
+            Effect_Forbid,
+
+            /// <summary>Effect ::= ( 'forbid' | 'require' ^ | 'restrict' ) Body</summary>
+            Effect_Require,
+
+            /// <summary>Effect ::= ( 'forbid' | 'require' | 'restrict' ^ ) Body</summary>
+            Effect_Restrict,
+
+            /// <summary>Effect ::= ( 'forbid' | 'require' | 'restrict' ) Body ^</summary>
+            Effect_Body,
+
+            /// <summary>Where Example chooses one of its options.</summary>
+            Example_Choice,
+
+            /// <summary>Example ::= 'example' ^ String? FileName? CodeBlock | ...</summary>
+            Example_Example,
+
+            /// <summary>Example ::= 'example' String? ^ FileName? CodeBlock | ...</summary>
+            Example_Example_String,
+
+            /// <summary>Example ::= 'example' String? FileName? ^ CodeBlock | ...</summary>
+            Example_FileName,
+
+            /// <summary>Example ::= 'example' String? FileName? CodeBlock ^ | ...</summary>
+            Example_CodeBlock,
+
+            /// <summary>Example ::= ... | 'nonexample' ^ String? FileName? CodeBlock</summary>
+            Example_Nonexample,
+
+            /// <summary>Example ::= ... | 'nonexample' String? ^ FileName? CodeBlock</summary>
+            Example_Nonexample_String,
+
+            /// <summary>Example ::= ... | 'nonexample' String? FileName? ^ CodeBlock</summary>
+            Example_FileName2,
+
+            /// <summary>Example ::= ... | 'nonexample' String? FileName? CodeBlock ^</summary>
+            Example_CodeBlock2,
+
+            /// <summary>Where Factor chooses one of its options.</summary>
+            Factor_Choice,
+
+            /// <summary>Factor ::= 'not' ^ Factor | ...</summary>
+            Factor_Not,
+
+            /// <summary>Factor ::= 'not' Factor ^ | ...</summary>
+            Factor_Factor,
+
+            /// <summary>Factor ::= ... | Primary ^</summary>
+            Factor_Primary,
+
+            /// <summary>File ::= ( Header ( NEWLINE FileBody )? | FileBody )? ^</summary>
+            File_Choice,
+
+            /// <summary>File ::= ( Header ^ ( NEWLINE FileBody )? | FileBody )?</summary>
+            File_Header,
+
+            /// <summary>File ::= ( Header ( NEWLINE ^ FileBody )? | FileBody )?</summary>
+            File_Newline,
+
+            /// <summary>File ::= ( Header ( NEWLINE FileBody ^ )? | FileBody )?</summary>
+            File_Newline_FileBody,
+
+            /// <summary>File ::= ( Header ( NEWLINE FileBody )? | FileBody ^ )?</summary>
+            File_FileBody,
+
+            /// <summary>Where FileBody chooses one of its options.</summary>
+            FileBody_Choice,
+
+            /// <summary>FileBody ::= Using ^ ( NEWLINE Using )* ( NEWLINE Item )* | ...</summary>
+            FileBody_Using,
+
+            /// <summary>FileBody ::= Using ( NEWLINE ^ Using )* ( NEWLINE Item )* | ...</summary>
+            FileBody_Newline,
+
+            /// <summary>FileBody ::= Using ( NEWLINE Using ^ )* ( NEWLINE Item )* | ...</summary>
+            FileBody_Newline_Using,
+
+            /// <summary>FileBody ::= Using ( NEWLINE Using )* ( NEWLINE ^ Item )* | ...</summary>
+            FileBody_Newline2,
+
+            /// <summary>FileBody ::= Using ( NEWLINE Using )* ( NEWLINE Item ^ )* | ...</summary>
+            FileBody_Newline_Item,
+
+            /// <summary>FileBody ::= ... | Item ^ ( NEWLINE Item )*</summary>
+            FileBody_Item,
+
+            /// <summary>FileBody ::= ... | Item ( NEWLINE ^ Item )*</summary>
+            FileBody_Newline3,
+
+            /// <summary>FileBody ::= ... | Item ( NEWLINE Item ^ )*</summary>
+            FileBody_Newline_Item2,
+
+            /// <summary>FileName ::= 'in' ^ String</summary>
+            FileName_In,
+
+            /// <summary>FileName ::= 'in' String ^</summary>
+            FileName_String,
+
+            /// <summary>Fix ::= 'fix' ^ String FixBody?</summary>
+            Fix_Fix,
+
+            /// <summary>Fix ::= 'fix' String ^ FixBody?</summary>
+            Fix_String,
+
+            /// <summary>Fix ::= 'fix' String FixBody? ^</summary>
+            Fix_FixBody,
+
+            /// <summary>Where FixAction chooses one of its options.</summary>
+            FixAction_Choice,
+
+            /// <summary>FixAction ::= 'add' ^ 'attribute' Template FixTarget? | ...</summary>
+            FixAction_Add,
+
+            /// <summary>FixAction ::= 'add' 'attribute' ^ Template FixTarget? | ...</summary>
+            FixAction_Add_Attribute,
+
+            /// <summary>FixAction ::= 'add' 'attribute' Template ^ FixTarget? | ...</summary>
+            FixAction_Attribute_Template,
+
+            /// <summary>FixAction ::= 'add' 'attribute' Template FixTarget? ^ | ...</summary>
+            FixAction_FixTarget,
+
+            /// <summary>FixAction ::= ... | 'remove' ^ 'attribute' TypeRef FixTarget? | ...</summary>
+            FixAction_Remove,
+
+            /// <summary>FixAction ::= ... | 'remove' 'attribute' ^ TypeRef FixTarget? | ...</summary>
+            FixAction_Remove_Attribute,
+
+            /// <summary>FixAction ::= ... | 'remove' 'attribute' TypeRef ^ FixTarget? | ...</summary>
+            FixAction_TypeRef,
+
+            /// <summary>FixAction ::= ... | 'remove' 'attribute' TypeRef FixTarget? ^ | ...</summary>
+            FixAction_FixTarget2,
+
+            /// <summary>FixAction ::= ... | 'add' ^ Modifier FixTarget? | ...</summary>
+            FixAction_Add2,
+
+            /// <summary>FixAction ::= ... | 'add' Modifier ^ FixTarget? | ...</summary>
+            FixAction_Add_Modifier,
+
+            /// <summary>FixAction ::= ... | 'add' Modifier FixTarget? ^ | ...</summary>
+            FixAction_FixTarget3,
+
+            /// <summary>FixAction ::= ... | 'remove' ^ 'statement' | ...</summary>
+            FixAction_Remove2,
+
+            /// <summary>FixAction ::= ... | 'remove' 'statement' ^ | ...</summary>
+            FixAction_Statement,
+
+            /// <summary>FixAction ::= ... | 'remove' ^ Modifier FixTarget? | ...</summary>
+            FixAction_Remove3,
+
+            /// <summary>FixAction ::= ... | 'remove' Modifier ^ FixTarget? | ...</summary>
+            FixAction_Remove_Modifier,
+
+            /// <summary>FixAction ::= ... | 'remove' Modifier FixTarget? ^ | ...</summary>
+            FixAction_FixTarget4,
+
+            /// <summary>FixAction ::= ... | 'substitute' ^ Template | ...</summary>
+            FixAction_Substitute,
+
+            /// <summary>FixAction ::= ... | 'substitute' Template ^ | ...</summary>
+            FixAction_Substitute_Template,
+
+            /// <summary>FixAction ::= ... | 'todo' ^ String FixTarget? | ...</summary>
+            FixAction_Todo,
+
+            /// <summary>FixAction ::= ... | 'todo' String ^ FixTarget? | ...</summary>
+            FixAction_String,
+
+            /// <summary>FixAction ::= ... | 'todo' String FixTarget? ^ | ...</summary>
+            FixAction_String_FixTarget,
+
+            /// <summary>FixAction ::= ... | 'custom' ^ Identifier</summary>
+            FixAction_Custom,
+
+            /// <summary>FixAction ::= ... | 'custom' Identifier ^</summary>
+            FixAction_Identifier,
+
+            /// <summary>FixBody ::= INDENT ^ ( FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )* | FixExample ( NEWLINE FixExample )* ) DEDENT</summary>
+            FixBody_Indent,
+
+            /// <summary>FixBody ::= INDENT ( FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )* | FixExample ( NEWLINE FixExample )* ) ^ DEDENT</summary>
+            FixBody_Choice,
+
+            /// <summary>FixBody ::= INDENT ( FixAction ^ ( NEWLINE FixAction )* ( NEWLINE FixExample )* | FixExample ( NEWLINE FixExample )* ) DEDENT</summary>
+            FixBody_FixAction,
+
+            /// <summary>FixBody ::= INDENT ( FixAction ( NEWLINE ^ FixAction )* ( NEWLINE FixExample )* | FixExample ( NEWLINE FixExample )* ) DEDENT</summary>
+            FixBody_Newline,
+
+            /// <summary>FixBody ::= INDENT ( FixAction ( NEWLINE FixAction ^ )* ( NEWLINE FixExample )* | FixExample ( NEWLINE FixExample )* ) DEDENT</summary>
+            FixBody_Newline_FixAction,
+
+            /// <summary>FixBody ::= INDENT ( FixAction ( NEWLINE FixAction )* ( NEWLINE ^ FixExample )* | FixExample ( NEWLINE FixExample )* ) DEDENT</summary>
+            FixBody_Newline2,
+
+            /// <summary>FixBody ::= INDENT ( FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample ^ )* | FixExample ( NEWLINE FixExample )* ) DEDENT</summary>
+            FixBody_Newline_FixExample,
+
+            /// <summary>FixBody ::= INDENT ( FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )* | FixExample ^ ( NEWLINE FixExample )* ) DEDENT</summary>
+            FixBody_FixExample,
+
+            /// <summary>FixBody ::= INDENT ( FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )* | FixExample ( NEWLINE ^ FixExample )* ) DEDENT</summary>
+            FixBody_Newline3,
+
+            /// <summary>FixBody ::= INDENT ( FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )* | FixExample ( NEWLINE FixExample ^ )* ) DEDENT</summary>
+            FixBody_Newline_FixExample2,
+
+            /// <summary>FixBody ::= INDENT ( FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )* | FixExample ( NEWLINE FixExample )* ) DEDENT ^</summary>
+            FixBody_Dedent,
+
+            /// <summary>FixExample ::= 'example' ^ ( String? FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock</summary>
+            FixExample_Example,
+
+            /// <summary>FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ) ^ NEWLINE 'becomes' FileName? CodeBlock</summary>
+            FixExample_Choice,
+
+            /// <summary>FixExample ::= 'example' ( String? ^ FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock</summary>
+            FixExample_String,
+
+            /// <summary>FixExample ::= 'example' ( String? FileName? ^ CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock</summary>
+            FixExample_FileName,
+
+            /// <summary>FixExample ::= 'example' ( String? FileName? CodeBlock ^ | Integer ) NEWLINE 'becomes' FileName? CodeBlock</summary>
+            FixExample_CodeBlock,
+
+            /// <summary>FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ^ ) NEWLINE 'becomes' FileName? CodeBlock</summary>
+            FixExample_Integer,
+
+            /// <summary>FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ) NEWLINE ^ 'becomes' FileName? CodeBlock</summary>
+            FixExample_Newline,
+
+            /// <summary>FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ) NEWLINE 'becomes' ^ FileName? CodeBlock</summary>
+            FixExample_Becomes,
+
+            /// <summary>FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? ^ CodeBlock</summary>
+            FixExample_Becomes_FileName,
+
+            /// <summary>FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock ^</summary>
+            FixExample_CodeBlock2,
+
+            /// <summary>FixTarget ::= 'on' ^ ( 'symbol' | 'site' | 'site' 'type' )</summary>
+            FixTarget_On,
+
+            /// <summary>FixTarget ::= 'on' ( 'symbol' | 'site' | 'site' 'type' ) ^</summary>
+            FixTarget_Choice,
+
+            /// <summary>FixTarget ::= 'on' ( 'symbol' ^ | 'site' | 'site' 'type' )</summary>
+            FixTarget_Symbol,
+
+            /// <summary>FixTarget ::= 'on' ( 'symbol' | 'site' ^ | 'site' 'type' )</summary>
+            FixTarget_Site,
+
+            /// <summary>FixTarget ::= 'on' ( 'symbol' | 'site' | 'site' ^ 'type' )</summary>
+            FixTarget_Site2,
+
+            /// <summary>FixTarget ::= 'on' ( 'symbol' | 'site' | 'site' 'type' ^ )</summary>
+            FixTarget_Type,
+
+            /// <summary>Where GenericSuffix chooses one of its options.</summary>
+            GenericSuffix_Choice,
+
+            /// <summary>GenericSuffix ::= '&lt;' ^ ','* '&gt;' | ...</summary>
+            GenericSuffix_LessThan,
+
+            /// <summary>GenericSuffix ::= '&lt;' ','* ^ '&gt;' | ...</summary>
+            GenericSuffix_LessThan_Comma,
+
+            /// <summary>GenericSuffix ::= '&lt;' ','* '&gt;' ^ | ...</summary>
+            GenericSuffix_GreaterThan,
+
+            /// <summary>GenericSuffix ::= ... | '&lt;' ^ TypeRef ( ',' TypeRef )* '&gt;'</summary>
+            GenericSuffix_LessThan2,
+
+            /// <summary>GenericSuffix ::= ... | '&lt;' TypeRef ^ ( ',' TypeRef )* '&gt;'</summary>
+            GenericSuffix_LessThan_TypeRef,
+
+            /// <summary>GenericSuffix ::= ... | '&lt;' TypeRef ( ',' ^ TypeRef )* '&gt;'</summary>
+            GenericSuffix_Comma,
+
+            /// <summary>GenericSuffix ::= ... | '&lt;' TypeRef ( ',' TypeRef ^ )* '&gt;'</summary>
+            GenericSuffix_Comma_TypeRef,
+
+            /// <summary>GenericSuffix ::= ... | '&lt;' TypeRef ( ',' TypeRef )* '&gt;' ^</summary>
+            GenericSuffix_GreaterThan2,
+
+            /// <summary>Where Header chooses one of its options.</summary>
+            Header_Choice,
+
+            /// <summary>Header ::= 'namespace' ^ QualifiedName ( 'version' Integer )? | ...</summary>
+            Header_Namespace,
+
+            /// <summary>Header ::= 'namespace' QualifiedName ^ ( 'version' Integer )? | ...</summary>
+            Header_QualifiedName,
+
+            /// <summary>Header ::= 'namespace' QualifiedName ( 'version' ^ Integer )? | ...</summary>
+            Header_Version,
+
+            /// <summary>Header ::= 'namespace' QualifiedName ( 'version' Integer ^ )? | ...</summary>
+            Header_Version_Integer,
+
+            /// <summary>Header ::= ... | 'version' ^ Integer</summary>
+            Header_Version2,
+
+            /// <summary>Header ::= ... | 'version' Integer ^</summary>
+            Header_Version_Integer2,
+
+            /// <summary>Where Item chooses one of its options.</summary>
+            Item_Choice,
+
+            /// <summary>Item ::= Selector ^ | ...</summary>
+            Item_Selector,
+
+            /// <summary>Item ::= ... | Prelude ^ | ...</summary>
+            Item_Prelude,
+
+            /// <summary>Item ::= ... | Target ^ | ...</summary>
+            Item_Target,
+
+            /// <summary>Item ::= ... | Rule ^</summary>
+            Item_Rule,
+
+            /// <summary>Where Line chooses one of its options.</summary>
+            Line_Choice,
+
+            /// <summary>Line ::= OrExpr ^ Locate? | ...</summary>
+            Line_OrExpr,
+
+            /// <summary>Line ::= OrExpr Locate? ^ | ...</summary>
+            Line_Locate,
+
+            /// <summary>Line ::= ... | Locate ^</summary>
+            Line_Locate2,
+
+            /// <summary>Where Locate chooses one of its options.</summary>
+            Locate_Choice,
+
+            /// <summary>Locate ::= 'in' ^ OrExpr Locate? | ...</summary>
+            Locate_In,
+
+            /// <summary>Locate ::= 'in' OrExpr ^ Locate? | ...</summary>
+            Locate_In_OrExpr,
+
+            /// <summary>Locate ::= 'in' OrExpr Locate? ^ | ...</summary>
+            Locate_Locate,
+
+            /// <summary>Locate ::= ... | 'to' ^ OrExpr Locate?</summary>
+            Locate_To,
+
+            /// <summary>Locate ::= ... | 'to' OrExpr ^ Locate?</summary>
+            Locate_To_OrExpr,
+
+            /// <summary>Locate ::= ... | 'to' OrExpr Locate? ^</summary>
+            Locate_Locate2,
+
+            /// <summary>Where Modifier chooses one of its options.</summary>
+            Modifier_Choice,
+
+            /// <summary>Modifier ::= Accessibility ^ | ...</summary>
+            Modifier_Accessibility,
+
+            /// <summary>Modifier ::= ... | 'static' ^ | ...</summary>
+            Modifier_Static,
+
+            /// <summary>Modifier ::= ... | 'abstract' ^ | ...</summary>
+            Modifier_Abstract,
+
+            /// <summary>Modifier ::= ... | 'sealed' ^ | ...</summary>
+            Modifier_Sealed,
+
+            /// <summary>Modifier ::= ... | 'virtual' ^ | ...</summary>
+            Modifier_Virtual,
+
+            /// <summary>Modifier ::= ... | 'override' ^ | ...</summary>
+            Modifier_Override,
+
+            /// <summary>Modifier ::= ... | 'async' ^ | ...</summary>
+            Modifier_Async,
+
+            /// <summary>Modifier ::= ... | 'readonly' ^ | ...</summary>
+            Modifier_Readonly,
+
+            /// <summary>Modifier ::= ... | 'partial' ^ | ...</summary>
+            Modifier_Partial,
+
+            /// <summary>Modifier ::= ... | 'const' ^</summary>
+            Modifier_Const,
+
+            /// <summary>NamePart ::= Identifier ^ GenericSuffix?</summary>
+            NamePart_Identifier,
+
+            /// <summary>NamePart ::= Identifier GenericSuffix? ^</summary>
+            NamePart_GenericSuffix,
+
+            /// <summary>Where NameTest chooses one of its options.</summary>
+            NameTest_Choice,
+
+            /// <summary>NameTest ::= 'prefix' ^ StringSet | ...</summary>
+            NameTest_Prefix,
+
+            /// <summary>NameTest ::= 'prefix' StringSet ^ | ...</summary>
+            NameTest_Prefix_StringSet,
+
+            /// <summary>NameTest ::= ... | 'suffix' ^ StringSet | ...</summary>
+            NameTest_Suffix,
+
+            /// <summary>NameTest ::= ... | 'suffix' StringSet ^ | ...</summary>
+            NameTest_Suffix_StringSet,
+
+            /// <summary>NameTest ::= ... | 'case' ^ Case | ...</summary>
+            NameTest_Case,
+
+            /// <summary>NameTest ::= ... | 'case' Case ^ | ...</summary>
+            NameTest_Case_Case,
+
+            /// <summary>NameTest ::= ... | 'word' ^ StringSet</summary>
+            NameTest_Word,
+
+            /// <summary>NameTest ::= ... | 'word' StringSet ^</summary>
+            NameTest_Word_StringSet,
+
+            /// <summary>OrExpr ::= Term ^ ( 'or' Term )*</summary>
+            OrExpr_Term,
+
+            /// <summary>OrExpr ::= Term ( 'or' ^ Term )*</summary>
+            OrExpr_Or,
+
+            /// <summary>OrExpr ::= Term ( 'or' Term ^ )*</summary>
+            OrExpr_Or_Term,
+
+            /// <summary>ParameterList ::= '(' ^ ( TypeRef ( ',' TypeRef )* )? ')'</summary>
+            ParameterList_OpenParen,
+
+            /// <summary>ParameterList ::= '(' ( TypeRef ^ ( ',' TypeRef )* )? ')'</summary>
+            ParameterList_OpenParen_TypeRef,
+
+            /// <summary>ParameterList ::= '(' ( TypeRef ( ',' ^ TypeRef )* )? ')'</summary>
+            ParameterList_Comma,
+
+            /// <summary>ParameterList ::= '(' ( TypeRef ( ',' TypeRef ^ )* )? ')'</summary>
+            ParameterList_Comma_TypeRef,
+
+            /// <summary>ParameterList ::= '(' ( TypeRef ( ',' TypeRef )* )? ')' ^</summary>
+            ParameterList_CloseParen,
+
+            /// <summary>Pattern ::= PatternPart ^ ( '.' PatternPart )+</summary>
+            Pattern_PatternPart,
+
+            /// <summary>Pattern ::= PatternPart ( '.' ^ PatternPart )+</summary>
+            Pattern_Dot,
+
+            /// <summary>Pattern ::= PatternPart ( '.' PatternPart ^ )+</summary>
+            Pattern_Dot_PatternPart,
+
+            /// <summary>Where PatternPart chooses one of its options.</summary>
+            PatternPart_Choice,
+
+            /// <summary>PatternPart ::= NamePart ^ | ...</summary>
+            PatternPart_NamePart,
+
+            /// <summary>PatternPart ::= ... | '*' ^ | ...</summary>
+            PatternPart_Star,
+
+            /// <summary>PatternPart ::= ... | '**' ^</summary>
+            PatternPart_StarStar,
+
+            /// <summary>Prelude ::= 'prelude' ^ String? CodeBlock</summary>
+            Prelude_Prelude,
+
+            /// <summary>Prelude ::= 'prelude' String? ^ CodeBlock</summary>
+            Prelude_String,
+
+            /// <summary>Prelude ::= 'prelude' String? CodeBlock ^</summary>
+            Prelude_CodeBlock,
+
+            /// <summary>Where Primary chooses one of its options.</summary>
+            Primary_Choice,
+
+            /// <summary>Primary ::= '(' ^ Line ')' | ...</summary>
+            Primary_OpenParen,
+
+            /// <summary>Primary ::= '(' Line ^ ')' | ...</summary>
+            Primary_Line,
+
+            /// <summary>Primary ::= '(' Line ')' ^ | ...</summary>
+            Primary_CloseParen,
+
+            /// <summary>Primary ::= ... | Identifier ^ | ...</summary>
+            Primary_Identifier,
+
+            /// <summary>Primary ::= ... | Pattern ^ | ...</summary>
+            Primary_Pattern,
+
+            /// <summary>Primary ::= ... | SymbolKind ^ | ...</summary>
+            Primary_SymbolKind,
+
+            /// <summary>Primary ::= ... | Modifier ^ | ...</summary>
+            Primary_Modifier,
+
+            /// <summary>Primary ::= ... | 'is' ^ SymbolRef | ...</summary>
+            Primary_Is,
+
+            /// <summary>Primary ::= ... | 'is' SymbolRef ^ | ...</summary>
+            Primary_SymbolRef,
+
+            /// <summary>Primary ::= ... | 'derives' ^ Factor | ...</summary>
+            Primary_Derives,
+
+            /// <summary>Primary ::= ... | 'derives' Factor ^ | ...</summary>
+            Primary_Derives_Factor,
+
+            /// <summary>Primary ::= ... | 'implements' ^ Factor | ...</summary>
+            Primary_Implements,
+
+            /// <summary>Primary ::= ... | 'implements' Factor ^ | ...</summary>
+            Primary_Implements_Factor,
+
+            /// <summary>Primary ::= ... | 'returns' ^ Factor | ...</summary>
+            Primary_Returns,
+
+            /// <summary>Primary ::= ... | 'returns' Factor ^ | ...</summary>
+            Primary_Returns_Factor,
+
+            /// <summary>Primary ::= ... | 'parameters' ^ 'contains'? ParameterList | ...</summary>
+            Primary_Parameters,
+
+            /// <summary>Primary ::= ... | 'parameters' 'contains'? ^ ParameterList | ...</summary>
+            Primary_Contains,
+
+            /// <summary>Primary ::= ... | 'parameters' 'contains'? ParameterList ^ | ...</summary>
+            Primary_ParameterList,
+
+            /// <summary>Primary ::= ... | 'nested' ^ | ...</summary>
+            Primary_Nested,
+
+            /// <summary>Primary ::= ... | 'assembly' ^ AssemblyName | ...</summary>
+            Primary_Assembly,
+
+            /// <summary>Primary ::= ... | 'assembly' AssemblyName ^ | ...</summary>
+            Primary_AssemblyName,
+
+            /// <summary>Primary ::= ... | 'attribute' ^ TypeRef | ...</summary>
+            Primary_Attribute,
+
+            /// <summary>Primary ::= ... | 'attribute' TypeRef ^ | ...</summary>
+            Primary_TypeRef,
+
+            /// <summary>Primary ::= ... | 'modifier' ^ Modifier | ...</summary>
+            Primary_Modifier2,
+
+            /// <summary>Primary ::= ... | 'modifier' Modifier ^ | ...</summary>
+            Primary_Modifier_Modifier,
+
+            /// <summary>Primary ::= ... | NameTest ^ | ...</summary>
+            Primary_NameTest,
+
+            /// <summary>Primary ::= ... | 'file' ^ String | ...</summary>
+            Primary_File,
+
+            /// <summary>Primary ::= ... | 'file' String ^ | ...</summary>
+            Primary_String,
+
+            /// <summary>Primary ::= ... | 'either' ^ Block | ...</summary>
+            Primary_Either,
+
+            /// <summary>Primary ::= ... | 'either' Block ^ | ...</summary>
+            Primary_Either_Block,
+
+            /// <summary>Primary ::= ... | 'neither' ^ Block | ...</summary>
+            Primary_Neither,
+
+            /// <summary>Primary ::= ... | 'neither' Block ^ | ...</summary>
+            Primary_Neither_Block,
+
+            /// <summary>Primary ::= ... | 'custom' ^ Identifier | ...</summary>
+            Primary_Custom,
+
+            /// <summary>Primary ::= ... | 'custom' Identifier ^ | ...</summary>
+            Primary_Custom_Identifier,
+
+            /// <summary>Primary ::= ... | 'any' ^</summary>
+            Primary_Any,
+
+            /// <summary>QualifiedName ::= Identifier ^ ( '.' Identifier )*</summary>
+            QualifiedName_Identifier,
+
+            /// <summary>QualifiedName ::= Identifier ( '.' ^ Identifier )*</summary>
+            QualifiedName_Dot,
+
+            /// <summary>QualifiedName ::= Identifier ( '.' Identifier ^ )*</summary>
+            QualifiedName_Dot_Identifier,
+
+            /// <summary>Rule ::= 'rule' ^ Identifier String INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT</summary>
+            Rule_Rule,
+
+            /// <summary>Rule ::= 'rule' Identifier ^ String INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT</summary>
+            Rule_Identifier,
+
+            /// <summary>Rule ::= 'rule' Identifier String ^ INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT</summary>
+            Rule_String,
+
+            /// <summary>Rule ::= 'rule' Identifier String INDENT ^ ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT</summary>
+            Rule_Indent,
+
+            /// <summary>Rule ::= 'rule' Identifier String INDENT ( Setting ^ NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT</summary>
+            Rule_Setting,
+
+            /// <summary>Rule ::= 'rule' Identifier String INDENT ( Setting NEWLINE ^ )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT</summary>
+            Rule_Newline,
+
+            /// <summary>Rule ::= 'rule' Identifier String INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) ^ DEDENT</summary>
+            Rule_Choice,
+
+            /// <summary>Rule ::= 'rule' Identifier String INDENT ( Setting NEWLINE )* ( RuleBody ^ | RuleCase ( NEWLINE RuleCase )+ ) DEDENT</summary>
+            Rule_RuleBody,
+
+            /// <summary>Rule ::= 'rule' Identifier String INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ^ ( NEWLINE RuleCase )+ ) DEDENT</summary>
+            Rule_RuleCase,
+
+            /// <summary>Rule ::= 'rule' Identifier String INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE ^ RuleCase )+ ) DEDENT</summary>
+            Rule_Newline2,
+
+            /// <summary>Rule ::= 'rule' Identifier String INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase ^ )+ ) DEDENT</summary>
+            Rule_Newline_RuleCase,
+
+            /// <summary>Rule ::= 'rule' Identifier String INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT ^</summary>
+            Rule_Dedent,
+
+            /// <summary>RuleBody ::= Effect ^ ( NEWLINE Example )* ( NEWLINE Fix )*</summary>
+            RuleBody_Effect,
+
+            /// <summary>RuleBody ::= Effect ( NEWLINE ^ Example )* ( NEWLINE Fix )*</summary>
+            RuleBody_Newline,
+
+            /// <summary>RuleBody ::= Effect ( NEWLINE Example ^ )* ( NEWLINE Fix )*</summary>
+            RuleBody_Example,
+
+            /// <summary>RuleBody ::= Effect ( NEWLINE Example )* ( NEWLINE ^ Fix )*</summary>
+            RuleBody_Newline2,
+
+            /// <summary>RuleBody ::= Effect ( NEWLINE Example )* ( NEWLINE Fix ^ )*</summary>
+            RuleBody_Fix,
+
+            /// <summary>RuleCase ::= 'case' ^ INDENT ( 'message' String NEWLINE )? RuleBody DEDENT</summary>
+            RuleCase_Case,
+
+            /// <summary>RuleCase ::= 'case' INDENT ^ ( 'message' String NEWLINE )? RuleBody DEDENT</summary>
+            RuleCase_Indent,
+
+            /// <summary>RuleCase ::= 'case' INDENT ( 'message' ^ String NEWLINE )? RuleBody DEDENT</summary>
+            RuleCase_Message,
+
+            /// <summary>RuleCase ::= 'case' INDENT ( 'message' String ^ NEWLINE )? RuleBody DEDENT</summary>
+            RuleCase_String,
+
+            /// <summary>RuleCase ::= 'case' INDENT ( 'message' String NEWLINE ^ )? RuleBody DEDENT</summary>
+            RuleCase_Newline,
+
+            /// <summary>RuleCase ::= 'case' INDENT ( 'message' String NEWLINE )? RuleBody ^ DEDENT</summary>
+            RuleCase_RuleBody,
+
+            /// <summary>RuleCase ::= 'case' INDENT ( 'message' String NEWLINE )? RuleBody DEDENT ^</summary>
+            RuleCase_Dedent,
+
+            /// <summary>Selector ::= 'selector' ^ Identifier ( Line SelectorBlock? | SelectorBlock )</summary>
+            Selector_Selector,
+
+            /// <summary>Selector ::= 'selector' Identifier ^ ( Line SelectorBlock? | SelectorBlock )</summary>
+            Selector_Identifier,
+
+            /// <summary>Selector ::= 'selector' Identifier ( Line SelectorBlock? | SelectorBlock ) ^</summary>
+            Selector_Choice,
+
+            /// <summary>Selector ::= 'selector' Identifier ( Line ^ SelectorBlock? | SelectorBlock )</summary>
+            Selector_Line,
+
+            /// <summary>Selector ::= 'selector' Identifier ( Line SelectorBlock? ^ | SelectorBlock )</summary>
+            Selector_SelectorBlock,
+
+            /// <summary>Selector ::= 'selector' Identifier ( Line SelectorBlock? | SelectorBlock ^ )</summary>
+            Selector_SelectorBlock2,
+
+            /// <summary>SelectorBlock ::= INDENT ^ SelectorItem ( NEWLINE SelectorItem )* DEDENT</summary>
+            SelectorBlock_Indent,
+
+            /// <summary>SelectorBlock ::= INDENT SelectorItem ^ ( NEWLINE SelectorItem )* DEDENT</summary>
+            SelectorBlock_Indent_SelectorItem,
+
+            /// <summary>SelectorBlock ::= INDENT SelectorItem ( NEWLINE ^ SelectorItem )* DEDENT</summary>
+            SelectorBlock_Newline,
+
+            /// <summary>SelectorBlock ::= INDENT SelectorItem ( NEWLINE SelectorItem ^ )* DEDENT</summary>
+            SelectorBlock_Newline_SelectorItem,
+
+            /// <summary>SelectorBlock ::= INDENT SelectorItem ( NEWLINE SelectorItem )* DEDENT ^</summary>
+            SelectorBlock_Dedent,
+
+            /// <summary>Where SelectorItem chooses one of its options.</summary>
+            SelectorItem_Choice,
+
+            /// <summary>SelectorItem ::= Line ^ | ...</summary>
+            SelectorItem_Line,
+
+            /// <summary>SelectorItem ::= ... | Example ^</summary>
+            SelectorItem_Example,
+
+            /// <summary>Where Setting chooses one of its options.</summary>
+            Setting_Choice,
+
+            /// <summary>Setting ::= 'severity' ^ Severity | ...</summary>
+            Setting_Severity,
+
+            /// <summary>Setting ::= 'severity' Severity ^ | ...</summary>
+            Setting_Severity_Severity,
+
+            /// <summary>Setting ::= ... | 'category' ^ String | ...</summary>
+            Setting_Category,
+
+            /// <summary>Setting ::= ... | 'category' String ^ | ...</summary>
+            Setting_Category_String,
+
+            /// <summary>Setting ::= ... | 'message' ^ String | ...</summary>
+            Setting_Message,
+
+            /// <summary>Setting ::= ... | 'message' String ^ | ...</summary>
+            Setting_Message_String,
+
+            /// <summary>Setting ::= ... | 'because' ^ String | ...</summary>
+            Setting_Because,
+
+            /// <summary>Setting ::= ... | 'because' String ^ | ...</summary>
+            Setting_Because_String,
+
+            /// <summary>Setting ::= ... | 'help' ^ String</summary>
+            Setting_Help,
+
+            /// <summary>Setting ::= ... | 'help' String ^</summary>
+            Setting_Help_String,
+
+            /// <summary>Where Severity chooses one of its options.</summary>
+            Severity_Choice,
+
+            /// <summary>Severity ::= 'error' ^ | ...</summary>
+            Severity_Error,
+
+            /// <summary>Severity ::= ... | 'warning' ^ | ...</summary>
+            Severity_Warning,
+
+            /// <summary>Severity ::= ... | 'info' ^ | ...</summary>
+            Severity_Info,
+
+            /// <summary>Severity ::= ... | 'hidden' ^</summary>
+            Severity_Hidden,
+
+            /// <summary>Where StringSet chooses one of its options.</summary>
+            StringSet_Choice,
+
+            /// <summary>StringSet ::= String ^ | ...</summary>
+            StringSet_String,
+
+            /// <summary>StringSet ::= ... | '(' ^ String ( 'or' String )* ')'</summary>
+            StringSet_OpenParen,
+
+            /// <summary>StringSet ::= ... | '(' String ^ ( 'or' String )* ')'</summary>
+            StringSet_OpenParen_String,
+
+            /// <summary>StringSet ::= ... | '(' String ( 'or' ^ String )* ')'</summary>
+            StringSet_Or,
+
+            /// <summary>StringSet ::= ... | '(' String ( 'or' String ^ )* ')'</summary>
+            StringSet_Or_String,
+
+            /// <summary>StringSet ::= ... | '(' String ( 'or' String )* ')' ^</summary>
+            StringSet_CloseParen,
+
+            /// <summary>Where SymbolKind chooses one of its options.</summary>
+            SymbolKind_Choice,
+
+            /// <summary>SymbolKind ::= 'namespace' ^ | ...</summary>
+            SymbolKind_Namespace,
+
+            /// <summary>SymbolKind ::= ... | 'type' ^ | ...</summary>
+            SymbolKind_Type,
+
+            /// <summary>SymbolKind ::= ... | 'class' ^ | ...</summary>
+            SymbolKind_Class,
+
+            /// <summary>SymbolKind ::= ... | 'struct' ^ | ...</summary>
+            SymbolKind_Struct,
+
+            /// <summary>SymbolKind ::= ... | 'interface' ^ | ...</summary>
+            SymbolKind_Interface,
+
+            /// <summary>SymbolKind ::= ... | 'record' ^ | ...</summary>
+            SymbolKind_Record,
+
+            /// <summary>SymbolKind ::= ... | 'enum' ^ | ...</summary>
+            SymbolKind_Enum,
+
+            /// <summary>SymbolKind ::= ... | 'delegate' ^ | ...</summary>
+            SymbolKind_Delegate,
+
+            /// <summary>SymbolKind ::= ... | 'member' ^ | ...</summary>
+            SymbolKind_Member,
+
+            /// <summary>SymbolKind ::= ... | 'method' ^ | ...</summary>
+            SymbolKind_Method,
+
+            /// <summary>SymbolKind ::= ... | 'constructor' ^ | ...</summary>
+            SymbolKind_Constructor,
+
+            /// <summary>SymbolKind ::= ... | 'property' ^ | ...</summary>
+            SymbolKind_Property,
+
+            /// <summary>SymbolKind ::= ... | 'field' ^ | ...</summary>
+            SymbolKind_Field,
+
+            /// <summary>SymbolKind ::= ... | 'event' ^ | ...</summary>
+            SymbolKind_Event,
+
+            /// <summary>SymbolKind ::= ... | 'parameter' ^ | ...</summary>
+            SymbolKind_Parameter,
+
+            /// <summary>SymbolKind ::= ... | 'typeparam' ^ | ...</summary>
+            SymbolKind_Typeparam,
+
+            /// <summary>SymbolKind ::= ... | 'local' ^ 'function' | ...</summary>
+            SymbolKind_Local,
+
+            /// <summary>SymbolKind ::= ... | 'local' 'function' ^ | ...</summary>
+            SymbolKind_Function,
+
+            /// <summary>SymbolKind ::= ... | 'local' ^</summary>
+            SymbolKind_Local2,
+
+            /// <summary>Where SymbolRef chooses one of its options.</summary>
+            SymbolRef_TypeRef,
+
+            /// <summary>Target ::= 'target' ^ String</summary>
+            Target_Target,
+
+            /// <summary>Target ::= 'target' String ^</summary>
+            Target_String,
+
+            /// <summary>Where Template chooses one of its options.</summary>
+            Template_Choice,
+
+            /// <summary>Template ::= String ^ | ...</summary>
+            Template_String,
+
+            /// <summary>Template ::= ... | CodeBlock ^</summary>
+            Template_CodeBlock,
+
+            /// <summary>Term ::= Factor+ ^</summary>
+            Term_Factor,
+
+            /// <summary>TypeRef ::= NamePart ^ ( '.' NamePart )*</summary>
+            TypeRef_NamePart,
+
+            /// <summary>TypeRef ::= NamePart ( '.' ^ NamePart )*</summary>
+            TypeRef_Dot,
+
+            /// <summary>TypeRef ::= NamePart ( '.' NamePart ^ )*</summary>
+            TypeRef_Dot_NamePart,
+
+            /// <summary>Using ::= 'using' ^ ( Identifier '=' )? QualifiedName</summary>
+            Using_Using,
+
+            /// <summary>Using ::= 'using' ( Identifier ^ '=' )? QualifiedName</summary>
+            Using_Identifier,
+
+            /// <summary>Using ::= 'using' ( Identifier '=' ^ )? QualifiedName</summary>
+            Using_Equals,
+
+            /// <summary>Using ::= 'using' ( Identifier '=' )? QualifiedName ^</summary>
+            Using_QualifiedName,
+        }
+
+        /// <summary>
+        /// What a syntax error expected: a place in the grammar, a production, or a kind of
+        /// token. <see cref="ExpectedLabel"/> words it.
+        /// </summary>
+        public union Expectation(Position, Kind, TokenKind);
+
+        /// <summary>
+        /// The words a syntax error uses for what it expected at <paramref name="at"/>, or null
+        /// to keep the generator's wording. The parser asks with the most specific key first: the
+        /// place, then the production or the kind of token expected there.
+        /// </summary>
+        private static partial string? ExpectedLabel(Expectation at);
+
+        /// <summary>
+        /// The words a syntax error uses for the token it found, or null to keep the generator's
+        /// wording.
+        /// </summary>
+        private static partial string? FoundLabel(Token token);
 
         /// <summary>A node or a token of the tree. The span leaves out layout tokens.</summary>
         public abstract class Element
@@ -400,19 +1364,53 @@ namespace Rules.Compiler.Language
                 }
             }
 
+            /// <summary>
+            /// The Error node where the parser stopped reading the node: its last child, or the
+            /// one the last child ends with. Null when the parser read the node to its end. An
+            /// Error in place of a line inside the node isn't where the node stopped.
+            /// </summary>
+            public Node? ErrorAtEnd() =>
+                Children.Count > 0 && Children[Children.Count - 1] is Node last
+                    ? last.Kind == Kind.Error ? last : last.ErrorAtEnd()
+                    : null;
+
+            /// <summary>
+            /// The nodes that stand on lines of their own among the children: each one after
+            /// NEWLINE or INDENT, or right after another such node, and the first child when
+            /// <paramref name="atStart"/>. A line whose node holds nothing but the Error or
+            /// Misplaced node the parser put in its place is that node.
+            /// </summary>
+            public global::System.Collections.Generic.IEnumerable<Node> Lines(bool atStart)
+            {
+                var line = atStart;
+                foreach (var child in Children)
+                {
+                    if (child is Leaf leaf)
+                    {
+                        line = leaf.Terminal is "NEWLINE" or "INDENT";
+                    }
+                    else if (line && child is Node node)
+                    {
+                        yield return node.Children.Count == 1 && node.Children[0] is Node { Kind: Kind.Error or Kind.Misplaced } inner ? inner : node;
+                    }
+                }
+            }
+
             public override string ToString() => $"{Kind} {Span}";
         }
 
         /// <summary>A syntax error: "Expected ..., found ...", at a span of the text.</summary>
         public sealed class Diagnostic
         {
-            public Diagnostic(Span span, string message, Node node, int token, string expected, Diagnostic? inner = null)
+            public Diagnostic(Span span, string message, Node node, int token, Position? at, string expected, string found, Diagnostic? inner = null)
             {
                 Span = span;
                 Message = message;
                 Node = node;
                 Token = token;
+                At = at;
                 Expected = expected;
+                Found = found;
                 Inner = inner;
             }
 
@@ -427,14 +1425,31 @@ namespace Rules.Compiler.Language
             /// <summary>The index of the token where the parse failed.</summary>
             public int Token { get; }
 
-            /// <summary>What the parser expected at that token.</summary>
+            /// <summary>The place in the grammar where the parse failed; null at the end of a line or the input.</summary>
+            public Position? At { get; }
+
+            /// <summary>What the parser expected at that token, in the words of the error's message.</summary>
             public string Expected { get; }
+
+            /// <summary>The token the parser found there, in the words of the error's message.</summary>
+            public string Found { get; }
+
+            /// <summary>The nodes from the root to the one that holds <see cref="Node"/>, outermost first.</summary>
+            public global::System.Collections.Generic.IReadOnlyList<Node> Path { get; internal set; } = global::System.Array.Empty<Node>();
 
             /// <summary>
             /// For a line that reads as no line of the grammar: what is wrong with it read as the
             /// line its first tokens start. Null when they start none.
             /// </summary>
             public Diagnostic? Inner { get; }
+
+            /// <summary>The error with what it expected in other words, and what it found.</summary>
+            public Diagnostic Expecting(string expected) =>
+                new Diagnostic(Span, $"Expected {expected}, found {Found}", Node, Token, At, expected, Found, Inner) { Path = Path };
+
+            /// <summary>The error with another message, at <paramref name="span"/>.</summary>
+            public Diagnostic With(Span span, string message) =>
+                new Diagnostic(span, message, Node, Token, At, Expected, Found, Inner) { Path = Path };
 
             public override string ToString() => $"{Span}: {Message}";
         }
@@ -468,19 +1483,31 @@ namespace Rules.Compiler.Language
         static partial void ReportMisplaced(Kind within, Kind line, ref bool report);
 
         /// <summary>
+        /// Rewords a syntax error once the tree is built, or drops it: the parser reports
+        /// <paramref name="report"/>, which starts as <paramref name="error"/>, unless this
+        /// sets it to null. <see cref="Diagnostic.Path"/> holds the nodes around the error.
+        /// </summary>
+        static partial void Reword(Diagnostic error, ref Diagnostic? report);
+
+        /// <summary>
         /// A token read as CodeBlock. The class is partial, so that a language can add to it,
         /// such as the value its text stands for.
         /// </summary>
         public sealed partial class CodeBlockToken
         {
+            /// <summary>A view of <paramref name="leaf"/>, a token read as CodeBlock.</summary>
             public CodeBlockToken(Leaf leaf) => Leaf = leaf;
 
+            /// <summary>The leaf in the tree that holds the token.</summary>
             public Leaf Leaf { get; }
 
+            /// <summary>The token.</summary>
             public Token Token => Leaf.Token;
 
+            /// <summary>The token's text.</summary>
             public string Text => Leaf.Token.Text;
 
+            /// <summary>Where the token is in the input.</summary>
             public Span Span => Leaf.Token.Span;
 
             public override string ToString() => Text;
@@ -492,14 +1519,19 @@ namespace Rules.Compiler.Language
         /// </summary>
         public sealed partial class IdentifierToken
         {
+            /// <summary>A view of <paramref name="leaf"/>, a token read as Identifier.</summary>
             public IdentifierToken(Leaf leaf) => Leaf = leaf;
 
+            /// <summary>The leaf in the tree that holds the token.</summary>
             public Leaf Leaf { get; }
 
+            /// <summary>The token.</summary>
             public Token Token => Leaf.Token;
 
+            /// <summary>The token's text.</summary>
             public string Text => Leaf.Token.Text;
 
+            /// <summary>Where the token is in the input.</summary>
             public Span Span => Leaf.Token.Span;
 
             public override string ToString() => Text;
@@ -511,14 +1543,19 @@ namespace Rules.Compiler.Language
         /// </summary>
         public sealed partial class IntegerToken
         {
+            /// <summary>A view of <paramref name="leaf"/>, a token read as Integer.</summary>
             public IntegerToken(Leaf leaf) => Leaf = leaf;
 
+            /// <summary>The leaf in the tree that holds the token.</summary>
             public Leaf Leaf { get; }
 
+            /// <summary>The token.</summary>
             public Token Token => Leaf.Token;
 
+            /// <summary>The token's text.</summary>
             public string Text => Leaf.Token.Text;
 
+            /// <summary>Where the token is in the input.</summary>
             public Span Span => Leaf.Token.Span;
 
             public override string ToString() => Text;
@@ -530,14 +1567,19 @@ namespace Rules.Compiler.Language
         /// </summary>
         public sealed partial class StringToken
         {
+            /// <summary>A view of <paramref name="leaf"/>, a token read as String.</summary>
             public StringToken(Leaf leaf) => Leaf = leaf;
 
+            /// <summary>The leaf in the tree that holds the token.</summary>
             public Leaf Leaf { get; }
 
+            /// <summary>The token.</summary>
             public Token Token => Leaf.Token;
 
+            /// <summary>The token's text.</summary>
             public string Text => Leaf.Token.Text;
 
+            /// <summary>Where the token is in the input.</summary>
             public Span Span => Leaf.Token.Span;
 
             public override string ToString() => Text;
@@ -546,10 +1588,13 @@ namespace Rules.Compiler.Language
         /// <summary>A Accessibility node: <c>'public' | 'internal' | 'protected' | 'private'</c></summary>
         public sealed partial class AccessibilitySyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Accessibility node.</summary>
             public AccessibilitySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Accessibility node; otherwise null.</summary>
             public static AccessibilitySyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Accessibility } node ? new AccessibilitySyntax(node) : null;
 
             /// <summary>The keyword the node holds.</summary>
@@ -585,48 +1630,91 @@ namespace Rules.Compiler.Language
         /// <summary>A AssemblyName node: <c>PatternPart ( '.' PatternPart )*</c></summary>
         public sealed partial class AssemblyNameSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a AssemblyName node.</summary>
             public AssemblyNameSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a AssemblyName node; otherwise null.</summary>
             public static AssemblyNameSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.AssemblyName } node ? new AssemblyNameSyntax(node) : null;
 
+            /// <summary>Each PatternPart at a ^ in <c>AssemblyName ::= PatternPart ^ ( '.' PatternPart ^ )*</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.PatternPartSyntax> PatternParts => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.PatternPart), n => new global::Rules.Compiler.Language.RulesGrammar.PatternPartSyntax(n)));
         }
 
         /// <summary>A Block node: <c>INDENT Line ( NEWLINE Line )* DEDENT</c></summary>
         public sealed partial class BlockSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Block node.</summary>
             public BlockSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Block node; otherwise null.</summary>
             public static BlockSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Block } node ? new BlockSyntax(node) : null;
 
-            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.LineSyntax> Lines => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.Line), n => new global::Rules.Compiler.Language.RulesGrammar.LineSyntax(n)));
+            /// <summary>The node's lines in order: Line, and the Error and Misplaced nodes the parser put in place of a line.</summary>
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.BlockLine> Lines => global::Rules.Compiler.Language.RulesGrammar.BlockLine.Read(Node);
+        }
+
+        /// <summary>A line of a Block node: Line, or the Error or Misplaced node the parser put in its place.</summary>
+        public union BlockLine(global::Rules.Compiler.Language.RulesGrammar.LineSyntax, global::Rules.Compiler.Language.RulesGrammar.ErrorSyntax, global::Rules.Compiler.Language.RulesGrammar.MisplacedSyntax)
+        {
+            /// <summary>The lines of a Block node, in order.</summary>
+            public static global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.BlockLine> Read(global::Rules.Compiler.Language.RulesGrammar.Node node)
+            {
+                var lines = new global::System.Collections.Generic.List<global::Rules.Compiler.Language.RulesGrammar.BlockLine>();
+                foreach (var line in node.Lines(false))
+                {
+                    switch (line.Kind)
+                    {
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Line:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.BlockLine(new global::Rules.Compiler.Language.RulesGrammar.LineSyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Error:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.BlockLine(new global::Rules.Compiler.Language.RulesGrammar.ErrorSyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Misplaced:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.BlockLine(new global::Rules.Compiler.Language.RulesGrammar.MisplacedSyntax(line)));
+                            break;
+                    }
+                }
+
+                return lines;
+            }
         }
 
         /// <summary>A Body node: <c>Line Block? | Block</c></summary>
         public sealed partial class BodySyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Body node.</summary>
             public BodySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Body node; otherwise null.</summary>
             public static BodySyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Body } node ? new BodySyntax(node) : null;
 
+            /// <summary>The Line at the ^ in <c>Body ::= Line ^ Block? | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.LineSyntax? Line => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Line) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.LineSyntax(n) : null;
 
+            /// <summary>The Block at the ^ in <c>Body ::= Line Block? ^ | Block ^</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.BlockSyntax? Block => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Block) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.BlockSyntax(n) : null;
         }
 
         /// <summary>A Case node: <c>'pascal' | 'camel' | 'upper_snake' | 'lower_snake'</c></summary>
         public sealed partial class CaseSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Case node.</summary>
             public CaseSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Case node; otherwise null.</summary>
             public static CaseSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Case } node ? new CaseSyntax(node) : null;
 
             /// <summary>The keyword the node holds.</summary>
@@ -662,12 +1750,16 @@ namespace Rules.Compiler.Language
         /// <summary>A Effect node: <c>( 'forbid' | 'require' | 'restrict' ) Body</c></summary>
         public sealed partial class EffectSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Effect node.</summary>
             public EffectSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Effect node; otherwise null.</summary>
             public static EffectSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Effect } node ? new EffectSyntax(node) : null;
 
+            /// <summary>The Body at the ^ in <c>Effect ::= ( 'forbid' | 'require' | 'restrict' ) Body ^</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.BodySyntax? Body => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Body) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.BodySyntax(n) : null;
 
             /// <summary>The keyword of the choice in the node.</summary>
@@ -692,16 +1784,22 @@ namespace Rules.Compiler.Language
         /// <summary>A Example node: <c>'example' String? FileName? CodeBlock | 'nonexample' String? FileName? CodeBlock</c></summary>
         public sealed partial class ExampleSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Example node.</summary>
             public ExampleSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Example node; otherwise null.</summary>
             public static ExampleSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Example } node ? new ExampleSyntax(node) : null;
 
+            /// <summary>The String at the ^ in <c>Example ::= 'example' String? ^ FileName? CodeBlock | 'nonexample' String? ^ FileName? CodeBlock</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
 
+            /// <summary>The FileName at the ^ in <c>Example ::= 'example' String? FileName? ^ CodeBlock | 'nonexample' String? FileName? ^ CodeBlock</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.FileNameSyntax? FileName => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.FileName) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FileNameSyntax(n) : null;
 
+            /// <summary>The CodeBlock at the ^ in <c>Example ::= 'example' String? FileName? CodeBlock ^ | 'nonexample' String? FileName? CodeBlock ^</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.CodeBlockToken? CodeBlock => Node.Find("CodeBlock") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.CodeBlockToken(leaf) : null;
 
             /// <summary>The keyword of the choice in the node.</summary>
@@ -723,10 +1821,13 @@ namespace Rules.Compiler.Language
         /// <summary>A Factor node: <c>'not' Factor | Primary</c></summary>
         public sealed partial class FactorSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Factor node.</summary>
             public FactorSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Factor node; otherwise null.</summary>
             public static FactorSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Factor } node ? new FactorSyntax(node) : null;
 
             /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
@@ -755,74 +1856,165 @@ namespace Rules.Compiler.Language
         /// <summary>A Factor node of the option <c>'not' Factor</c>.</summary>
         public sealed partial class NotFactorSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Factor node.</summary>
             public NotFactorSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The Factor at the ^ in <c>Factor ::= 'not' Factor ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.FactorSyntax? Factor => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Factor) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FactorSyntax(n) : null;
         }
 
         /// <summary>A File node: <c>( Header ( NEWLINE FileBody )? | FileBody )?</c></summary>
         public sealed partial class FileSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a File node.</summary>
             public FileSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a File node; otherwise null.</summary>
             public static FileSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.File } node ? new FileSyntax(node) : null;
 
+            /// <summary>The Header at the ^ in <c>File ::= ( Header ^ ( NEWLINE FileBody )? | FileBody )?</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.HeaderSyntax? Header => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Header) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.HeaderSyntax(n) : null;
 
+            /// <summary>The FileBody at the ^ in <c>File ::= ( Header ( NEWLINE FileBody ^ )? | FileBody ^ )?</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.FileBodySyntax? FileBody => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.FileBody) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FileBodySyntax(n) : null;
+
+            /// <summary>The node's lines in order: Header, FileBody, and the Error and Misplaced nodes the parser put in place of a line.</summary>
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.FileLine> Lines => global::Rules.Compiler.Language.RulesGrammar.FileLine.Read(Node);
+        }
+
+        /// <summary>A line of a File node: Header, FileBody, or the Error or Misplaced node the parser put in its place.</summary>
+        public union FileLine(global::Rules.Compiler.Language.RulesGrammar.HeaderSyntax, global::Rules.Compiler.Language.RulesGrammar.FileBodySyntax, global::Rules.Compiler.Language.RulesGrammar.ErrorSyntax, global::Rules.Compiler.Language.RulesGrammar.MisplacedSyntax)
+        {
+            /// <summary>The lines of a File node, in order.</summary>
+            public static global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.FileLine> Read(global::Rules.Compiler.Language.RulesGrammar.Node node)
+            {
+                var lines = new global::System.Collections.Generic.List<global::Rules.Compiler.Language.RulesGrammar.FileLine>();
+                foreach (var line in node.Lines(true))
+                {
+                    switch (line.Kind)
+                    {
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Header:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.FileLine(new global::Rules.Compiler.Language.RulesGrammar.HeaderSyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.FileBody:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.FileLine(new global::Rules.Compiler.Language.RulesGrammar.FileBodySyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Error:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.FileLine(new global::Rules.Compiler.Language.RulesGrammar.ErrorSyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Misplaced:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.FileLine(new global::Rules.Compiler.Language.RulesGrammar.MisplacedSyntax(line)));
+                            break;
+                    }
+                }
+
+                return lines;
+            }
         }
 
         /// <summary>A FileBody node: <c>Using ( NEWLINE Using )* ( NEWLINE Item )* | Item ( NEWLINE Item )*</c></summary>
         public sealed partial class FileBodySyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a FileBody node.</summary>
             public FileBodySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a FileBody node; otherwise null.</summary>
             public static FileBodySyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.FileBody } node ? new FileBodySyntax(node) : null;
 
+            /// <summary>Each Using at a ^ in <c>FileBody ::= Using ^ ( NEWLINE Using ^ )* ( NEWLINE Item )* | ...</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.UsingSyntax> Usings => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.Using), n => new global::Rules.Compiler.Language.RulesGrammar.UsingSyntax(n)));
 
+            /// <summary>Each Item at a ^ in <c>FileBody ::= Using ( NEWLINE Using )* ( NEWLINE Item ^ )* | Item ^ ( NEWLINE Item ^ )*</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.ItemSyntax> Items => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.Item), n => new global::Rules.Compiler.Language.RulesGrammar.ItemSyntax(n)));
+
+            /// <summary>The node's lines in order: Using, Item, and the Error and Misplaced nodes the parser put in place of a line.</summary>
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.FileBodyLine> Lines => global::Rules.Compiler.Language.RulesGrammar.FileBodyLine.Read(Node);
+        }
+
+        /// <summary>A line of a FileBody node: Using, Item, or the Error or Misplaced node the parser put in its place.</summary>
+        public union FileBodyLine(global::Rules.Compiler.Language.RulesGrammar.UsingSyntax, global::Rules.Compiler.Language.RulesGrammar.ItemSyntax, global::Rules.Compiler.Language.RulesGrammar.ErrorSyntax, global::Rules.Compiler.Language.RulesGrammar.MisplacedSyntax)
+        {
+            /// <summary>The lines of a FileBody node, in order.</summary>
+            public static global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.FileBodyLine> Read(global::Rules.Compiler.Language.RulesGrammar.Node node)
+            {
+                var lines = new global::System.Collections.Generic.List<global::Rules.Compiler.Language.RulesGrammar.FileBodyLine>();
+                foreach (var line in node.Lines(true))
+                {
+                    switch (line.Kind)
+                    {
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Using:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.FileBodyLine(new global::Rules.Compiler.Language.RulesGrammar.UsingSyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Item:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.FileBodyLine(new global::Rules.Compiler.Language.RulesGrammar.ItemSyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Error:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.FileBodyLine(new global::Rules.Compiler.Language.RulesGrammar.ErrorSyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Misplaced:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.FileBodyLine(new global::Rules.Compiler.Language.RulesGrammar.MisplacedSyntax(line)));
+                            break;
+                    }
+                }
+
+                return lines;
+            }
         }
 
         /// <summary>A FileName node: <c>'in' String</c></summary>
         public sealed partial class FileNameSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a FileName node.</summary>
             public FileNameSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a FileName node; otherwise null.</summary>
             public static FileNameSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.FileName } node ? new FileNameSyntax(node) : null;
 
+            /// <summary>The String at the ^ in <c>FileName ::= 'in' String ^</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
         }
 
         /// <summary>A Fix node: <c>'fix' String FixBody?</c></summary>
         public sealed partial class FixSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Fix node.</summary>
             public FixSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Fix node; otherwise null.</summary>
             public static FixSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Fix } node ? new FixSyntax(node) : null;
 
+            /// <summary>The String at the ^ in <c>Fix ::= 'fix' String ^ FixBody?</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
 
+            /// <summary>The FixBody at the ^ in <c>Fix ::= 'fix' String FixBody? ^</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.FixBodySyntax? FixBody => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.FixBody) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FixBodySyntax(n) : null;
         }
 
         /// <summary>A FixAction node: <c>'add' 'attribute' Template FixTarget? | 'remove' 'attribute' TypeRef FixTarget? | 'add' Modifier FixTarget? | 'remove' 'statement' | 'remove' Modifier FixTarget? | 'substitute' Template | 'todo' String FixTarget? | 'custom' Identifier</c></summary>
         public sealed partial class FixActionSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a FixAction node.</summary>
             public FixActionSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a FixAction node; otherwise null.</summary>
             public static FixActionSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.FixAction } node ? new FixActionSyntax(node) : null;
 
             /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
@@ -881,130 +2073,206 @@ namespace Rules.Compiler.Language
         /// <summary>A FixAction node of the option <c>'add' 'attribute' Template FixTarget?</c>.</summary>
         public sealed partial class AddAttributeFixActionSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a FixAction node.</summary>
             public AddAttributeFixActionSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The Template at the ^ in <c>FixAction ::= 'add' 'attribute' Template ^ FixTarget? | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.TemplateSyntax? Template => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Template) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.TemplateSyntax(n) : null;
 
+            /// <summary>The FixTarget at the ^ in <c>FixAction ::= 'add' 'attribute' Template FixTarget? ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.FixTargetSyntax? FixTarget => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.FixTarget) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FixTargetSyntax(n) : null;
         }
 
         /// <summary>A FixAction node of the option <c>'remove' 'attribute' TypeRef FixTarget?</c>.</summary>
         public sealed partial class RemoveAttributeFixActionSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a FixAction node.</summary>
             public RemoveAttributeFixActionSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The TypeRef at the ^ in <c>FixAction ::= ... | 'remove' 'attribute' TypeRef ^ FixTarget? | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.TypeRefSyntax? TypeRef => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.TypeRef) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.TypeRefSyntax(n) : null;
 
+            /// <summary>The FixTarget at the ^ in <c>FixAction ::= ... | 'remove' 'attribute' TypeRef FixTarget? ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.FixTargetSyntax? FixTarget => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.FixTarget) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FixTargetSyntax(n) : null;
         }
 
         /// <summary>A FixAction node of the option <c>'add' Modifier FixTarget?</c>.</summary>
         public sealed partial class AddModifierFixActionSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a FixAction node.</summary>
             public AddModifierFixActionSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The Modifier at the ^ in <c>FixAction ::= ... | 'add' Modifier ^ FixTarget? | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Modifier? Modifier => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Modifier) is { } n ? global::Rules.Compiler.Language.RulesGrammar.ModifierSyntax.Read(n) : null;
 
+            /// <summary>The FixTarget at the ^ in <c>FixAction ::= ... | 'add' Modifier FixTarget? ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.FixTargetSyntax? FixTarget => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.FixTarget) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FixTargetSyntax(n) : null;
         }
 
         /// <summary>A FixAction node of the option <c>'remove' 'statement'</c>.</summary>
         public sealed partial class RemoveStatementFixActionSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a FixAction node.</summary>
             public RemoveStatementFixActionSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
         }
 
         /// <summary>A FixAction node of the option <c>'remove' Modifier FixTarget?</c>.</summary>
         public sealed partial class RemoveModifierFixActionSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a FixAction node.</summary>
             public RemoveModifierFixActionSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The Modifier at the ^ in <c>FixAction ::= ... | 'remove' Modifier ^ FixTarget? | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Modifier? Modifier => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Modifier) is { } n ? global::Rules.Compiler.Language.RulesGrammar.ModifierSyntax.Read(n) : null;
 
+            /// <summary>The FixTarget at the ^ in <c>FixAction ::= ... | 'remove' Modifier FixTarget? ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.FixTargetSyntax? FixTarget => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.FixTarget) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FixTargetSyntax(n) : null;
         }
 
         /// <summary>A FixAction node of the option <c>'substitute' Template</c>.</summary>
         public sealed partial class SubstituteFixActionSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a FixAction node.</summary>
             public SubstituteFixActionSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The Template at the ^ in <c>FixAction ::= ... | 'substitute' Template ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.TemplateSyntax? Template => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Template) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.TemplateSyntax(n) : null;
         }
 
         /// <summary>A FixAction node of the option <c>'todo' String FixTarget?</c>.</summary>
         public sealed partial class TodoFixActionSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a FixAction node.</summary>
             public TodoFixActionSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The String at the ^ in <c>FixAction ::= ... | 'todo' String ^ FixTarget? | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
 
+            /// <summary>The FixTarget at the ^ in <c>FixAction ::= ... | 'todo' String FixTarget? ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.FixTargetSyntax? FixTarget => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.FixTarget) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FixTargetSyntax(n) : null;
         }
 
         /// <summary>A FixAction node of the option <c>'custom' Identifier</c>.</summary>
         public sealed partial class CustomFixActionSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a FixAction node.</summary>
             public CustomFixActionSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The Identifier at the ^ in <c>FixAction ::= ... | 'custom' Identifier ^</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.IdentifierToken? Identifier => Node.Find("Identifier") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.IdentifierToken(leaf) : null;
         }
 
         /// <summary>A FixBody node: <c>INDENT ( FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )* | FixExample ( NEWLINE FixExample )* ) DEDENT</c></summary>
         public sealed partial class FixBodySyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a FixBody node.</summary>
             public FixBodySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a FixBody node; otherwise null.</summary>
             public static FixBodySyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.FixBody } node ? new FixBodySyntax(node) : null;
 
+            /// <summary>Each FixAction at a ^ in <c>FixBody ::= INDENT ( FixAction ^ ( NEWLINE FixAction ^ )* ( NEWLINE FixExample )* | FixExample ( NEWLINE FixExample )* ) DEDENT</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.FixActionSyntax> FixActions => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.FixAction), n => new global::Rules.Compiler.Language.RulesGrammar.FixActionSyntax(n)));
 
+            /// <summary>Each FixExample at a ^ in <c>FixBody ::= INDENT ( FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample ^ )* | FixExample ^ ( NEWLINE FixExample ^ )* ) DEDENT</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.FixExampleSyntax> FixExamples => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.FixExample), n => new global::Rules.Compiler.Language.RulesGrammar.FixExampleSyntax(n)));
+
+            /// <summary>The node's lines in order: FixAction, FixExample, and the Error and Misplaced nodes the parser put in place of a line.</summary>
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.FixBodyLine> Lines => global::Rules.Compiler.Language.RulesGrammar.FixBodyLine.Read(Node);
+        }
+
+        /// <summary>A line of a FixBody node: FixAction, FixExample, or the Error or Misplaced node the parser put in its place.</summary>
+        public union FixBodyLine(global::Rules.Compiler.Language.RulesGrammar.FixActionSyntax, global::Rules.Compiler.Language.RulesGrammar.FixExampleSyntax, global::Rules.Compiler.Language.RulesGrammar.ErrorSyntax, global::Rules.Compiler.Language.RulesGrammar.MisplacedSyntax)
+        {
+            /// <summary>The lines of a FixBody node, in order.</summary>
+            public static global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.FixBodyLine> Read(global::Rules.Compiler.Language.RulesGrammar.Node node)
+            {
+                var lines = new global::System.Collections.Generic.List<global::Rules.Compiler.Language.RulesGrammar.FixBodyLine>();
+                foreach (var line in node.Lines(false))
+                {
+                    switch (line.Kind)
+                    {
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.FixAction:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.FixBodyLine(new global::Rules.Compiler.Language.RulesGrammar.FixActionSyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.FixExample:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.FixBodyLine(new global::Rules.Compiler.Language.RulesGrammar.FixExampleSyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Error:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.FixBodyLine(new global::Rules.Compiler.Language.RulesGrammar.ErrorSyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Misplaced:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.FixBodyLine(new global::Rules.Compiler.Language.RulesGrammar.MisplacedSyntax(line)));
+                            break;
+                    }
+                }
+
+                return lines;
+            }
         }
 
         /// <summary>A FixExample node: <c>'example' ( String? FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock</c></summary>
         public sealed partial class FixExampleSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a FixExample node.</summary>
             public FixExampleSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a FixExample node; otherwise null.</summary>
             public static FixExampleSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.FixExample } node ? new FixExampleSyntax(node) : null;
 
+            /// <summary>The String at the ^ in <c>FixExample ::= 'example' ( String? ^ FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
 
+            /// <summary>Each FileName at a ^ in <c>FixExample ::= 'example' ( String? FileName? ^ CodeBlock | Integer ) NEWLINE 'becomes' FileName? ^ CodeBlock</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.FileNameSyntax> FileNames => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.FileName), n => new global::Rules.Compiler.Language.RulesGrammar.FileNameSyntax(n)));
 
+            /// <summary>Each CodeBlock at a ^ in <c>FixExample ::= 'example' ( String? FileName? CodeBlock ^ | Integer ) NEWLINE 'becomes' FileName? CodeBlock ^</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.CodeBlockToken> CodeBlocks => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.FindAll("CodeBlock"), leaf => new global::Rules.Compiler.Language.RulesGrammar.CodeBlockToken(leaf)));
 
+            /// <summary>The Integer at the ^ in <c>FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ^ ) NEWLINE 'becomes' FileName? CodeBlock</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.IntegerToken? Integer => Node.Find("Integer") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.IntegerToken(leaf) : null;
         }
 
         /// <summary>A FixTarget node: <c>'on' ( 'symbol' | 'site' | 'site' 'type' )</c></summary>
         public sealed partial class FixTargetSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a FixTarget node.</summary>
             public FixTargetSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a FixTarget node; otherwise null.</summary>
             public static FixTargetSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.FixTarget } node ? new FixTargetSyntax(node) : null;
 
             /// <summary>The keyword of the choice in the node.</summary>
@@ -1029,22 +2297,29 @@ namespace Rules.Compiler.Language
         /// <summary>A GenericSuffix node: <c>'&lt;' ','* '&gt;' | '&lt;' TypeRef ( ',' TypeRef )* '&gt;'</c></summary>
         public sealed partial class GenericSuffixSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a GenericSuffix node.</summary>
             public GenericSuffixSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a GenericSuffix node; otherwise null.</summary>
             public static GenericSuffixSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.GenericSuffix } node ? new GenericSuffixSyntax(node) : null;
 
+            /// <summary>Each TypeRef at a ^ in <c>GenericSuffix ::= ... | '&lt;' TypeRef ^ ( ',' TypeRef ^ )* '&gt;'</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.TypeRefSyntax> TypeRefs => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.TypeRef), n => new global::Rules.Compiler.Language.RulesGrammar.TypeRefSyntax(n)));
         }
 
         /// <summary>A Header node: <c>'namespace' QualifiedName ( 'version' Integer )? | 'version' Integer</c></summary>
         public sealed partial class HeaderSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Header node.</summary>
             public HeaderSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Header node; otherwise null.</summary>
             public static HeaderSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Header } node ? new HeaderSyntax(node) : null;
 
             /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
@@ -1073,32 +2348,42 @@ namespace Rules.Compiler.Language
         /// <summary>A Header node of the option <c>'namespace' QualifiedName ( 'version' Integer )?</c>.</summary>
         public sealed partial class NamespaceHeaderSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Header node.</summary>
             public NamespaceHeaderSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The QualifiedName at the ^ in <c>Header ::= 'namespace' QualifiedName ^ ( 'version' Integer )? | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.QualifiedNameSyntax? QualifiedName => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.QualifiedName) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.QualifiedNameSyntax(n) : null;
 
+            /// <summary>The Integer at the ^ in <c>Header ::= 'namespace' QualifiedName ( 'version' Integer ^ )? | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.IntegerToken? Integer => Node.Find("Integer") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.IntegerToken(leaf) : null;
         }
 
         /// <summary>A Header node of the option <c>'version' Integer</c>.</summary>
         public sealed partial class VersionHeaderSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Header node.</summary>
             public VersionHeaderSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The Integer at the ^ in <c>Header ::= ... | 'version' Integer ^</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.IntegerToken? Integer => Node.Find("Integer") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.IntegerToken(leaf) : null;
         }
 
         /// <summary>A Item node: <c>Selector | Prelude | Target | Rule</c></summary>
         public sealed partial class ItemSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Item node.</summary>
             public ItemSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Item node; otherwise null.</summary>
             public static ItemSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Item } node ? new ItemSyntax(node) : null;
 
             /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
@@ -1137,28 +2422,38 @@ namespace Rules.Compiler.Language
         /// <summary>A Line node: <c>OrExpr Locate? | Locate</c></summary>
         public sealed partial class LineSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Line node.</summary>
             public LineSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Line node; otherwise null.</summary>
             public static LineSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Line } node ? new LineSyntax(node) : null;
 
+            /// <summary>The OrExpr at the ^ in <c>Line ::= OrExpr ^ Locate? | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.OrExprSyntax? OrExpr => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.OrExpr) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.OrExprSyntax(n) : null;
 
+            /// <summary>The Locate at the ^ in <c>Line ::= OrExpr Locate? ^ | Locate ^</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.LocateSyntax? Locate => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Locate) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.LocateSyntax(n) : null;
         }
 
         /// <summary>A Locate node: <c>'in' OrExpr Locate? | 'to' OrExpr Locate?</c></summary>
         public sealed partial class LocateSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Locate node.</summary>
             public LocateSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Locate node; otherwise null.</summary>
             public static LocateSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Locate } node ? new LocateSyntax(node) : null;
 
+            /// <summary>The OrExpr at the ^ in <c>Locate ::= 'in' OrExpr ^ Locate? | 'to' OrExpr ^ Locate?</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.OrExprSyntax? OrExpr => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.OrExpr) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.OrExprSyntax(n) : null;
 
+            /// <summary>The Locate at the ^ in <c>Locate ::= 'in' OrExpr Locate? ^ | 'to' OrExpr Locate? ^</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.LocateSyntax? Locate => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Locate) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.LocateSyntax(n) : null;
 
             /// <summary>The keyword of the choice in the node.</summary>
@@ -1180,10 +2475,13 @@ namespace Rules.Compiler.Language
         /// <summary>A Modifier node: <c>Accessibility | 'static' | 'abstract' | 'sealed' | 'virtual' | 'override' | 'async' | 'readonly' | 'partial' | 'const'</c></summary>
         public sealed partial class ModifierSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Modifier node.</summary>
             public ModifierSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Modifier node; otherwise null.</summary>
             public static ModifierSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Modifier } node ? new ModifierSyntax(node) : null;
 
             /// <summary>The keyword the node holds.</summary>
@@ -1246,24 +2544,32 @@ namespace Rules.Compiler.Language
         /// <summary>A NamePart node: <c>Identifier GenericSuffix?</c></summary>
         public sealed partial class NamePartSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a NamePart node.</summary>
             public NamePartSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a NamePart node; otherwise null.</summary>
             public static NamePartSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.NamePart } node ? new NamePartSyntax(node) : null;
 
+            /// <summary>The Identifier at the ^ in <c>NamePart ::= Identifier ^ GenericSuffix?</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.IdentifierToken? Identifier => Node.Find("Identifier") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.IdentifierToken(leaf) : null;
 
+            /// <summary>The GenericSuffix at the ^ in <c>NamePart ::= Identifier GenericSuffix? ^</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.GenericSuffixSyntax? GenericSuffix => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.GenericSuffix) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.GenericSuffixSyntax(n) : null;
         }
 
         /// <summary>A NameTest node: <c>'prefix' StringSet | 'suffix' StringSet | 'case' Case | 'word' StringSet</c></summary>
         public sealed partial class NameTestSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a NameTest node.</summary>
             public NameTestSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a NameTest node; otherwise null.</summary>
             public static NameTestSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.NameTest } node ? new NameTestSyntax(node) : null;
 
             /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
@@ -1302,86 +2608,113 @@ namespace Rules.Compiler.Language
         /// <summary>A NameTest node of the option <c>'prefix' StringSet</c>.</summary>
         public sealed partial class PrefixNameTestSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a NameTest node.</summary>
             public PrefixNameTestSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The StringSet at the ^ in <c>NameTest ::= 'prefix' StringSet ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.StringSetSyntax? StringSet => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.StringSet) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.StringSetSyntax(n) : null;
         }
 
         /// <summary>A NameTest node of the option <c>'suffix' StringSet</c>.</summary>
         public sealed partial class SuffixNameTestSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a NameTest node.</summary>
             public SuffixNameTestSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The StringSet at the ^ in <c>NameTest ::= ... | 'suffix' StringSet ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.StringSetSyntax? StringSet => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.StringSet) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.StringSetSyntax(n) : null;
         }
 
         /// <summary>A NameTest node of the option <c>'case' Case</c>.</summary>
         public sealed partial class CaseNameTestSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a NameTest node.</summary>
             public CaseNameTestSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The Case at the ^ in <c>NameTest ::= ... | 'case' Case ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Case? Case => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Case) is { } n ? global::Rules.Compiler.Language.RulesGrammar.CaseSyntax.Read(n) : null;
         }
 
         /// <summary>A NameTest node of the option <c>'word' StringSet</c>.</summary>
         public sealed partial class WordNameTestSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a NameTest node.</summary>
             public WordNameTestSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The StringSet at the ^ in <c>NameTest ::= ... | 'word' StringSet ^</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.StringSetSyntax? StringSet => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.StringSet) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.StringSetSyntax(n) : null;
         }
 
         /// <summary>A OrExpr node: <c>Term ( 'or' Term )*</c></summary>
         public sealed partial class OrExprSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a OrExpr node.</summary>
             public OrExprSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a OrExpr node; otherwise null.</summary>
             public static OrExprSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.OrExpr } node ? new OrExprSyntax(node) : null;
 
+            /// <summary>Each Term at a ^ in <c>OrExpr ::= Term ^ ( 'or' Term ^ )*</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.TermSyntax> Terms => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.Term), n => new global::Rules.Compiler.Language.RulesGrammar.TermSyntax(n)));
         }
 
         /// <summary>A ParameterList node: <c>'(' ( TypeRef ( ',' TypeRef )* )? ')'</c></summary>
         public sealed partial class ParameterListSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a ParameterList node.</summary>
             public ParameterListSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a ParameterList node; otherwise null.</summary>
             public static ParameterListSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.ParameterList } node ? new ParameterListSyntax(node) : null;
 
+            /// <summary>Each TypeRef at a ^ in <c>ParameterList ::= '(' ( TypeRef ^ ( ',' TypeRef ^ )* )? ')'</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.TypeRefSyntax> TypeRefs => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.TypeRef), n => new global::Rules.Compiler.Language.RulesGrammar.TypeRefSyntax(n)));
         }
 
         /// <summary>A Pattern node: <c>PatternPart ( '.' PatternPart )+</c></summary>
         public sealed partial class PatternSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Pattern node.</summary>
             public PatternSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Pattern node; otherwise null.</summary>
             public static PatternSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Pattern } node ? new PatternSyntax(node) : null;
 
+            /// <summary>Each PatternPart at a ^ in <c>Pattern ::= PatternPart ^ ( '.' PatternPart ^ )+</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.PatternPartSyntax> PatternParts => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.PatternPart), n => new global::Rules.Compiler.Language.RulesGrammar.PatternPartSyntax(n)));
         }
 
         /// <summary>A PatternPart node: <c>NamePart | '*' | '**'</c></summary>
         public sealed partial class PatternPartSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a PatternPart node.</summary>
             public PatternPartSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a PatternPart node; otherwise null.</summary>
             public static PatternPartSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.PatternPart } node ? new PatternPartSyntax(node) : null;
 
             /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
@@ -1415,40 +2748,52 @@ namespace Rules.Compiler.Language
         /// <summary>A PatternPart node of the option <c>'*'</c>.</summary>
         public sealed partial class OneSegmentPatternPartSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a PatternPart node.</summary>
             public OneSegmentPatternPartSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
         }
 
         /// <summary>A PatternPart node of the option <c>'**'</c>.</summary>
         public sealed partial class AnySegmentsPatternPartSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a PatternPart node.</summary>
             public AnySegmentsPatternPartSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
         }
 
         /// <summary>A Prelude node: <c>'prelude' String? CodeBlock</c></summary>
         public sealed partial class PreludeSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Prelude node.</summary>
             public PreludeSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Prelude node; otherwise null.</summary>
             public static PreludeSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Prelude } node ? new PreludeSyntax(node) : null;
 
+            /// <summary>The String at the ^ in <c>Prelude ::= 'prelude' String? ^ CodeBlock</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
 
+            /// <summary>The CodeBlock at the ^ in <c>Prelude ::= 'prelude' String? CodeBlock ^</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.CodeBlockToken? CodeBlock => Node.Find("CodeBlock") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.CodeBlockToken(leaf) : null;
         }
 
         /// <summary>A Primary node: <c>'(' Line ')' | Identifier | Pattern | SymbolKind | Modifier | 'is' SymbolRef | 'derives' Factor | 'implements' Factor | 'returns' Factor | 'parameters' 'contains'? ParameterList | 'nested' | 'assembly' AssemblyName | 'attribute' TypeRef | 'modifier' Modifier | NameTest | 'file' String | 'either' Block | 'neither' Block | 'custom' Identifier | 'any'</c></summary>
         public sealed partial class PrimarySyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Primary node.</summary>
             public PrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Primary node; otherwise null.</summary>
             public static PrimarySyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Primary } node ? new PrimarySyntax(node) : null;
 
             /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
@@ -1567,60 +2912,78 @@ namespace Rules.Compiler.Language
         /// <summary>A Primary node of the option <c>'(' Line ')'</c>.</summary>
         public sealed partial class ParenthesizedPrimarySyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Primary node.</summary>
             public ParenthesizedPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The Line at the ^ in <c>Primary ::= '(' Line ^ ')' | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.LineSyntax? Line => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Line) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.LineSyntax(n) : null;
         }
 
         /// <summary>A Primary node of the option <c>'is' SymbolRef</c>.</summary>
         public sealed partial class IsPrimarySyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Primary node.</summary>
             public IsPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The SymbolRef at the ^ in <c>Primary ::= ... | 'is' SymbolRef ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.SymbolRefSyntax? SymbolRef => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.SymbolRef) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.SymbolRefSyntax(n) : null;
         }
 
         /// <summary>A Primary node of the option <c>'derives' Factor</c>.</summary>
         public sealed partial class DerivesPrimarySyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Primary node.</summary>
             public DerivesPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The Factor at the ^ in <c>Primary ::= ... | 'derives' Factor ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.FactorSyntax? Factor => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Factor) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FactorSyntax(n) : null;
         }
 
         /// <summary>A Primary node of the option <c>'implements' Factor</c>.</summary>
         public sealed partial class ImplementsPrimarySyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Primary node.</summary>
             public ImplementsPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The Factor at the ^ in <c>Primary ::= ... | 'implements' Factor ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.FactorSyntax? Factor => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Factor) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FactorSyntax(n) : null;
         }
 
         /// <summary>A Primary node of the option <c>'returns' Factor</c>.</summary>
         public sealed partial class ReturnsPrimarySyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Primary node.</summary>
             public ReturnsPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The Factor at the ^ in <c>Primary ::= ... | 'returns' Factor ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.FactorSyntax? Factor => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Factor) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.FactorSyntax(n) : null;
         }
 
         /// <summary>A Primary node of the option <c>'parameters' 'contains'? ParameterList</c>.</summary>
         public sealed partial class ParametersPrimarySyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Primary node.</summary>
             public ParametersPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The ParameterList at the ^ in <c>Primary ::= ... | 'parameters' 'contains'? ParameterList ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.ParameterListSyntax? ParameterList => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.ParameterList) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.ParameterListSyntax(n) : null;
 
             /// <summary>Whether the node holds 'contains'.</summary>
@@ -1630,186 +2993,379 @@ namespace Rules.Compiler.Language
         /// <summary>A Primary node of the option <c>'nested'</c>.</summary>
         public sealed partial class NestedPrimarySyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Primary node.</summary>
             public NestedPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
         }
 
         /// <summary>A Primary node of the option <c>'assembly' AssemblyName</c>.</summary>
         public sealed partial class AssemblyPrimarySyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Primary node.</summary>
             public AssemblyPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The AssemblyName at the ^ in <c>Primary ::= ... | 'assembly' AssemblyName ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.AssemblyNameSyntax? AssemblyName => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.AssemblyName) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.AssemblyNameSyntax(n) : null;
         }
 
         /// <summary>A Primary node of the option <c>'attribute' TypeRef</c>.</summary>
         public sealed partial class AttributePrimarySyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Primary node.</summary>
             public AttributePrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The TypeRef at the ^ in <c>Primary ::= ... | 'attribute' TypeRef ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.TypeRefSyntax? TypeRef => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.TypeRef) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.TypeRefSyntax(n) : null;
         }
 
         /// <summary>A Primary node of the option <c>'modifier' Modifier</c>.</summary>
         public sealed partial class ModifierPrimarySyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Primary node.</summary>
             public ModifierPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The Modifier at the ^ in <c>Primary ::= ... | 'modifier' Modifier ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Modifier? Modifier => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Modifier) is { } n ? global::Rules.Compiler.Language.RulesGrammar.ModifierSyntax.Read(n) : null;
         }
 
         /// <summary>A Primary node of the option <c>'file' String</c>.</summary>
         public sealed partial class FilePrimarySyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Primary node.</summary>
             public FilePrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The String at the ^ in <c>Primary ::= ... | 'file' String ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
         }
 
         /// <summary>A Primary node of the option <c>'either' Block</c>.</summary>
         public sealed partial class EitherPrimarySyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Primary node.</summary>
             public EitherPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The Block at the ^ in <c>Primary ::= ... | 'either' Block ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.BlockSyntax? Block => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Block) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.BlockSyntax(n) : null;
         }
 
         /// <summary>A Primary node of the option <c>'neither' Block</c>.</summary>
         public sealed partial class NeitherPrimarySyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Primary node.</summary>
             public NeitherPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The Block at the ^ in <c>Primary ::= ... | 'neither' Block ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.BlockSyntax? Block => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Block) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.BlockSyntax(n) : null;
         }
 
         /// <summary>A Primary node of the option <c>'custom' Identifier</c>.</summary>
         public sealed partial class CustomPrimarySyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Primary node.</summary>
             public CustomPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The Identifier at the ^ in <c>Primary ::= ... | 'custom' Identifier ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.IdentifierToken? Identifier => Node.Find("Identifier") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.IdentifierToken(leaf) : null;
         }
 
         /// <summary>A Primary node of the option <c>'any'</c>.</summary>
         public sealed partial class AnyPrimarySyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Primary node.</summary>
             public AnyPrimarySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
         }
 
         /// <summary>A QualifiedName node: <c>Identifier ( '.' Identifier )*</c></summary>
         public sealed partial class QualifiedNameSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a QualifiedName node.</summary>
             public QualifiedNameSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a QualifiedName node; otherwise null.</summary>
             public static QualifiedNameSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.QualifiedName } node ? new QualifiedNameSyntax(node) : null;
 
+            /// <summary>Each Identifier at a ^ in <c>QualifiedName ::= Identifier ^ ( '.' Identifier ^ )*</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.IdentifierToken> Identifiers => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.FindAll("Identifier"), leaf => new global::Rules.Compiler.Language.RulesGrammar.IdentifierToken(leaf)));
         }
 
         /// <summary>A Rule node: <c>'rule' Identifier String INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT</c></summary>
         public sealed partial class RuleSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Rule node.</summary>
             public RuleSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Rule node; otherwise null.</summary>
             public static RuleSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Rule } node ? new RuleSyntax(node) : null;
 
+            /// <summary>The Identifier at the ^ in <c>Rule ::= 'rule' Identifier ^ String INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.IdentifierToken? Identifier => Node.Find("Identifier") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.IdentifierToken(leaf) : null;
 
+            /// <summary>The String at the ^ in <c>Rule ::= 'rule' Identifier String ^ INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
 
+            /// <summary>Each Setting at a ^ in <c>Rule ::= 'rule' Identifier String INDENT ( Setting ^ NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.SettingSyntax> Settings => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.Setting), n => new global::Rules.Compiler.Language.RulesGrammar.SettingSyntax(n)));
 
+            /// <summary>The RuleBody at the ^ in <c>Rule ::= 'rule' Identifier String INDENT ( Setting NEWLINE )* ( RuleBody ^ | RuleCase ( NEWLINE RuleCase )+ ) DEDENT</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.RuleBodySyntax? RuleBody => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.RuleBody) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.RuleBodySyntax(n) : null;
 
+            /// <summary>Each RuleCase at a ^ in <c>Rule ::= 'rule' Identifier String INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ^ ( NEWLINE RuleCase ^ )+ ) DEDENT</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.RuleCaseSyntax> RuleCases => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.RuleCase), n => new global::Rules.Compiler.Language.RulesGrammar.RuleCaseSyntax(n)));
+
+            /// <summary>The node's lines in order: Setting, RuleBody, RuleCase, and the Error and Misplaced nodes the parser put in place of a line.</summary>
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.RuleLine> Lines => global::Rules.Compiler.Language.RulesGrammar.RuleLine.Read(Node);
+        }
+
+        /// <summary>A line of a Rule node: Setting, RuleBody, RuleCase, or the Error or Misplaced node the parser put in its place.</summary>
+        public union RuleLine(global::Rules.Compiler.Language.RulesGrammar.SettingSyntax, global::Rules.Compiler.Language.RulesGrammar.RuleBodySyntax, global::Rules.Compiler.Language.RulesGrammar.RuleCaseSyntax, global::Rules.Compiler.Language.RulesGrammar.ErrorSyntax, global::Rules.Compiler.Language.RulesGrammar.MisplacedSyntax)
+        {
+            /// <summary>The lines of a Rule node, in order.</summary>
+            public static global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.RuleLine> Read(global::Rules.Compiler.Language.RulesGrammar.Node node)
+            {
+                var lines = new global::System.Collections.Generic.List<global::Rules.Compiler.Language.RulesGrammar.RuleLine>();
+                foreach (var line in node.Lines(false))
+                {
+                    switch (line.Kind)
+                    {
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Setting:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.RuleLine(new global::Rules.Compiler.Language.RulesGrammar.SettingSyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.RuleBody:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.RuleLine(new global::Rules.Compiler.Language.RulesGrammar.RuleBodySyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.RuleCase:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.RuleLine(new global::Rules.Compiler.Language.RulesGrammar.RuleCaseSyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Error:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.RuleLine(new global::Rules.Compiler.Language.RulesGrammar.ErrorSyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Misplaced:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.RuleLine(new global::Rules.Compiler.Language.RulesGrammar.MisplacedSyntax(line)));
+                            break;
+                    }
+                }
+
+                return lines;
+            }
         }
 
         /// <summary>A RuleBody node: <c>Effect ( NEWLINE Example )* ( NEWLINE Fix )*</c></summary>
         public sealed partial class RuleBodySyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a RuleBody node.</summary>
             public RuleBodySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a RuleBody node; otherwise null.</summary>
             public static RuleBodySyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.RuleBody } node ? new RuleBodySyntax(node) : null;
 
+            /// <summary>The Effect at the ^ in <c>RuleBody ::= Effect ^ ( NEWLINE Example )* ( NEWLINE Fix )*</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.EffectSyntax? Effect => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Effect) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.EffectSyntax(n) : null;
 
+            /// <summary>Each Example at a ^ in <c>RuleBody ::= Effect ( NEWLINE Example ^ )* ( NEWLINE Fix )*</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.ExampleSyntax> Examples => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.Example), n => new global::Rules.Compiler.Language.RulesGrammar.ExampleSyntax(n)));
 
+            /// <summary>Each Fix at a ^ in <c>RuleBody ::= Effect ( NEWLINE Example )* ( NEWLINE Fix ^ )*</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.FixSyntax> Fixes => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.Fix), n => new global::Rules.Compiler.Language.RulesGrammar.FixSyntax(n)));
+
+            /// <summary>The node's lines in order: Effect, Example, Fix, and the Error and Misplaced nodes the parser put in place of a line.</summary>
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.RuleBodyLine> Lines => global::Rules.Compiler.Language.RulesGrammar.RuleBodyLine.Read(Node);
+        }
+
+        /// <summary>A line of a RuleBody node: Effect, Example, Fix, or the Error or Misplaced node the parser put in its place.</summary>
+        public union RuleBodyLine(global::Rules.Compiler.Language.RulesGrammar.EffectSyntax, global::Rules.Compiler.Language.RulesGrammar.ExampleSyntax, global::Rules.Compiler.Language.RulesGrammar.FixSyntax, global::Rules.Compiler.Language.RulesGrammar.ErrorSyntax, global::Rules.Compiler.Language.RulesGrammar.MisplacedSyntax)
+        {
+            /// <summary>The lines of a RuleBody node, in order.</summary>
+            public static global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.RuleBodyLine> Read(global::Rules.Compiler.Language.RulesGrammar.Node node)
+            {
+                var lines = new global::System.Collections.Generic.List<global::Rules.Compiler.Language.RulesGrammar.RuleBodyLine>();
+                foreach (var line in node.Lines(true))
+                {
+                    switch (line.Kind)
+                    {
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Effect:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.RuleBodyLine(new global::Rules.Compiler.Language.RulesGrammar.EffectSyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Example:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.RuleBodyLine(new global::Rules.Compiler.Language.RulesGrammar.ExampleSyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Fix:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.RuleBodyLine(new global::Rules.Compiler.Language.RulesGrammar.FixSyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Error:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.RuleBodyLine(new global::Rules.Compiler.Language.RulesGrammar.ErrorSyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Misplaced:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.RuleBodyLine(new global::Rules.Compiler.Language.RulesGrammar.MisplacedSyntax(line)));
+                            break;
+                    }
+                }
+
+                return lines;
+            }
         }
 
         /// <summary>A RuleCase node: <c>'case' INDENT ( 'message' String NEWLINE )? RuleBody DEDENT</c></summary>
         public sealed partial class RuleCaseSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a RuleCase node.</summary>
             public RuleCaseSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a RuleCase node; otherwise null.</summary>
             public static RuleCaseSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.RuleCase } node ? new RuleCaseSyntax(node) : null;
 
+            /// <summary>The String at the ^ in <c>RuleCase ::= 'case' INDENT ( 'message' String ^ NEWLINE )? RuleBody DEDENT</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
 
+            /// <summary>The RuleBody at the ^ in <c>RuleCase ::= 'case' INDENT ( 'message' String NEWLINE )? RuleBody ^ DEDENT</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.RuleBodySyntax? RuleBody => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.RuleBody) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.RuleBodySyntax(n) : null;
+
+            /// <summary>The node's lines in order: RuleBody, and the Error and Misplaced nodes the parser put in place of a line.</summary>
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.RuleCaseLine> Lines => global::Rules.Compiler.Language.RulesGrammar.RuleCaseLine.Read(Node);
+        }
+
+        /// <summary>A line of a RuleCase node: RuleBody, or the Error or Misplaced node the parser put in its place.</summary>
+        public union RuleCaseLine(global::Rules.Compiler.Language.RulesGrammar.RuleBodySyntax, global::Rules.Compiler.Language.RulesGrammar.ErrorSyntax, global::Rules.Compiler.Language.RulesGrammar.MisplacedSyntax)
+        {
+            /// <summary>The lines of a RuleCase node, in order.</summary>
+            public static global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.RuleCaseLine> Read(global::Rules.Compiler.Language.RulesGrammar.Node node)
+            {
+                var lines = new global::System.Collections.Generic.List<global::Rules.Compiler.Language.RulesGrammar.RuleCaseLine>();
+                foreach (var line in node.Lines(false))
+                {
+                    switch (line.Kind)
+                    {
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.RuleBody:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.RuleCaseLine(new global::Rules.Compiler.Language.RulesGrammar.RuleBodySyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Error:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.RuleCaseLine(new global::Rules.Compiler.Language.RulesGrammar.ErrorSyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Misplaced:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.RuleCaseLine(new global::Rules.Compiler.Language.RulesGrammar.MisplacedSyntax(line)));
+                            break;
+                    }
+                }
+
+                return lines;
+            }
         }
 
         /// <summary>A Selector node: <c>'selector' Identifier ( Line SelectorBlock? | SelectorBlock )</c></summary>
         public sealed partial class SelectorSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Selector node.</summary>
             public SelectorSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Selector node; otherwise null.</summary>
             public static SelectorSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Selector } node ? new SelectorSyntax(node) : null;
 
+            /// <summary>The Identifier at the ^ in <c>Selector ::= 'selector' Identifier ^ ( Line SelectorBlock? | SelectorBlock )</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.IdentifierToken? Identifier => Node.Find("Identifier") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.IdentifierToken(leaf) : null;
 
+            /// <summary>The Line at the ^ in <c>Selector ::= 'selector' Identifier ( Line ^ SelectorBlock? | SelectorBlock )</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.LineSyntax? Line => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Line) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.LineSyntax(n) : null;
 
+            /// <summary>The SelectorBlock at the ^ in <c>Selector ::= 'selector' Identifier ( Line SelectorBlock? ^ | SelectorBlock ^ )</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.SelectorBlockSyntax? SelectorBlock => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.SelectorBlock) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.SelectorBlockSyntax(n) : null;
         }
 
         /// <summary>A SelectorBlock node: <c>INDENT SelectorItem ( NEWLINE SelectorItem )* DEDENT</c></summary>
         public sealed partial class SelectorBlockSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a SelectorBlock node.</summary>
             public SelectorBlockSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a SelectorBlock node; otherwise null.</summary>
             public static SelectorBlockSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.SelectorBlock } node ? new SelectorBlockSyntax(node) : null;
 
+            /// <summary>Each SelectorItem at a ^ in <c>SelectorBlock ::= INDENT SelectorItem ^ ( NEWLINE SelectorItem ^ )* DEDENT</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.SelectorItemSyntax> SelectorItems => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.SelectorItem), n => new global::Rules.Compiler.Language.RulesGrammar.SelectorItemSyntax(n)));
+
+            /// <summary>The node's lines in order: SelectorItem, and the Error and Misplaced nodes the parser put in place of a line.</summary>
+            public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.SelectorBlockLine> Lines => global::Rules.Compiler.Language.RulesGrammar.SelectorBlockLine.Read(Node);
+        }
+
+        /// <summary>A line of a SelectorBlock node: SelectorItem, or the Error or Misplaced node the parser put in its place.</summary>
+        public union SelectorBlockLine(global::Rules.Compiler.Language.RulesGrammar.SelectorItemSyntax, global::Rules.Compiler.Language.RulesGrammar.ErrorSyntax, global::Rules.Compiler.Language.RulesGrammar.MisplacedSyntax)
+        {
+            /// <summary>The lines of a SelectorBlock node, in order.</summary>
+            public static global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.SelectorBlockLine> Read(global::Rules.Compiler.Language.RulesGrammar.Node node)
+            {
+                var lines = new global::System.Collections.Generic.List<global::Rules.Compiler.Language.RulesGrammar.SelectorBlockLine>();
+                foreach (var line in node.Lines(false))
+                {
+                    switch (line.Kind)
+                    {
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.SelectorItem:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.SelectorBlockLine(new global::Rules.Compiler.Language.RulesGrammar.SelectorItemSyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Error:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.SelectorBlockLine(new global::Rules.Compiler.Language.RulesGrammar.ErrorSyntax(line)));
+                            break;
+                        case global::Rules.Compiler.Language.RulesGrammar.Kind.Misplaced:
+                            lines.Add(new global::Rules.Compiler.Language.RulesGrammar.SelectorBlockLine(new global::Rules.Compiler.Language.RulesGrammar.MisplacedSyntax(line)));
+                            break;
+                    }
+                }
+
+                return lines;
+            }
         }
 
         /// <summary>A SelectorItem node: <c>Line | Example</c></summary>
         public sealed partial class SelectorItemSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a SelectorItem node.</summary>
             public SelectorItemSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a SelectorItem node; otherwise null.</summary>
             public static SelectorItemSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.SelectorItem } node ? new SelectorItemSyntax(node) : null;
 
             /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
@@ -1838,10 +3394,13 @@ namespace Rules.Compiler.Language
         /// <summary>A Setting node: <c>'severity' Severity | 'category' String | 'message' String | 'because' String | 'help' String</c></summary>
         public sealed partial class SettingSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Setting node.</summary>
             public SettingSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Setting node; otherwise null.</summary>
             public static SettingSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Setting } node ? new SettingSyntax(node) : null;
 
             /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
@@ -1885,60 +3444,78 @@ namespace Rules.Compiler.Language
         /// <summary>A Setting node of the option <c>'severity' Severity</c>.</summary>
         public sealed partial class SeveritySettingSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Setting node.</summary>
             public SeveritySettingSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The Severity at the ^ in <c>Setting ::= 'severity' Severity ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Severity? Severity => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.Severity) is { } n ? global::Rules.Compiler.Language.RulesGrammar.SeveritySyntax.Read(n) : null;
         }
 
         /// <summary>A Setting node of the option <c>'category' String</c>.</summary>
         public sealed partial class CategorySettingSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Setting node.</summary>
             public CategorySettingSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The String at the ^ in <c>Setting ::= ... | 'category' String ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
         }
 
         /// <summary>A Setting node of the option <c>'message' String</c>.</summary>
         public sealed partial class MessageSettingSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Setting node.</summary>
             public MessageSettingSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The String at the ^ in <c>Setting ::= ... | 'message' String ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
         }
 
         /// <summary>A Setting node of the option <c>'because' String</c>.</summary>
         public sealed partial class BecauseSettingSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Setting node.</summary>
             public BecauseSettingSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The String at the ^ in <c>Setting ::= ... | 'because' String ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
         }
 
         /// <summary>A Setting node of the option <c>'help' String</c>.</summary>
         public sealed partial class HelpSettingSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Setting node.</summary>
             public HelpSettingSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The String at the ^ in <c>Setting ::= ... | 'help' String ^</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
         }
 
         /// <summary>A Severity node: <c>'error' | 'warning' | 'info' | 'hidden'</c></summary>
         public sealed partial class SeveritySyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Severity node.</summary>
             public SeveritySyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Severity node; otherwise null.</summary>
             public static SeveritySyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Severity } node ? new SeveritySyntax(node) : null;
 
             /// <summary>The keyword the node holds.</summary>
@@ -1974,22 +3551,29 @@ namespace Rules.Compiler.Language
         /// <summary>A StringSet node: <c>String | '(' String ( 'or' String )* ')'</c></summary>
         public sealed partial class StringSetSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a StringSet node.</summary>
             public StringSetSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a StringSet node; otherwise null.</summary>
             public static StringSetSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.StringSet } node ? new StringSetSyntax(node) : null;
 
+            /// <summary>Each String at a ^ in <c>StringSet ::= String ^ | '(' String ^ ( 'or' String ^ )* ')'</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.StringToken> Strings => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.FindAll("String"), leaf => new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf)));
         }
 
         /// <summary>A SymbolKind node: <c>'namespace' | 'type' | 'class' | 'struct' | 'interface' | 'record' | 'enum' | 'delegate' | 'member' | 'method' | 'constructor' | 'property' | 'field' | 'event' | 'parameter' | 'typeparam' | 'local' 'function' | 'local'</c></summary>
         public sealed partial class SymbolKindSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a SymbolKind node.</summary>
             public SymbolKindSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a SymbolKind node; otherwise null.</summary>
             public static SymbolKindSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.SymbolKind } node ? new SymbolKindSyntax(node) : null;
 
             /// <summary>The keyword the node holds.</summary>
@@ -2067,34 +3651,45 @@ namespace Rules.Compiler.Language
         /// <summary>A SymbolRef node: <c>TypeRef</c></summary>
         public sealed partial class SymbolRefSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a SymbolRef node.</summary>
             public SymbolRefSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a SymbolRef node; otherwise null.</summary>
             public static SymbolRefSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.SymbolRef } node ? new SymbolRefSyntax(node) : null;
 
+            /// <summary>The TypeRef at the ^ in <c>SymbolRef ::= TypeRef ^</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.TypeRefSyntax? TypeRef => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.TypeRef) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.TypeRefSyntax(n) : null;
         }
 
         /// <summary>A Target node: <c>'target' String</c></summary>
         public sealed partial class TargetSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Target node.</summary>
             public TargetSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Target node; otherwise null.</summary>
             public static TargetSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Target } node ? new TargetSyntax(node) : null;
 
+            /// <summary>The String at the ^ in <c>Target ::= 'target' String ^</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.StringToken(leaf) : null;
         }
 
         /// <summary>A Template node: <c>String | CodeBlock</c></summary>
         public sealed partial class TemplateSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Template node.</summary>
             public TemplateSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Template node; otherwise null.</summary>
             public static TemplateSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Template } node ? new TemplateSyntax(node) : null;
 
             /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
@@ -2123,60 +3718,83 @@ namespace Rules.Compiler.Language
         /// <summary>A Term node: <c>Factor+</c></summary>
         public sealed partial class TermSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Term node.</summary>
             public TermSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Term node; otherwise null.</summary>
             public static TermSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Term } node ? new TermSyntax(node) : null;
 
+            /// <summary>Each Factor at a ^ in <c>Term ::= Factor+ ^</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.FactorSyntax> Factors => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.Factor), n => new global::Rules.Compiler.Language.RulesGrammar.FactorSyntax(n)));
         }
 
         /// <summary>A TypeRef node: <c>NamePart ( '.' NamePart )*</c></summary>
         public sealed partial class TypeRefSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a TypeRef node.</summary>
             public TypeRefSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a TypeRef node; otherwise null.</summary>
             public static TypeRefSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.TypeRef } node ? new TypeRefSyntax(node) : null;
 
+            /// <summary>Each NamePart at a ^ in <c>TypeRef ::= NamePart ^ ( '.' NamePart ^ )*</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Rules.Compiler.Language.RulesGrammar.NamePartSyntax> NameParts => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Rules.Compiler.Language.RulesGrammar.Kind.NamePart), n => new global::Rules.Compiler.Language.RulesGrammar.NamePartSyntax(n)));
         }
 
         /// <summary>A Using node: <c>'using' ( Identifier '=' )? QualifiedName</c></summary>
         public sealed partial class UsingSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Using node.</summary>
             public UsingSyntax(global::Rules.Compiler.Language.RulesGrammar.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Using node; otherwise null.</summary>
             public static UsingSyntax? From(global::Rules.Compiler.Language.RulesGrammar.Element? element) => element is global::Rules.Compiler.Language.RulesGrammar.Node { Kind: global::Rules.Compiler.Language.RulesGrammar.Kind.Using } node ? new UsingSyntax(node) : null;
 
+            /// <summary>The Identifier at the ^ in <c>Using ::= 'using' ( Identifier ^ '=' )? QualifiedName</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.IdentifierToken? Identifier => Node.Find("Identifier") is { } leaf ? new global::Rules.Compiler.Language.RulesGrammar.IdentifierToken(leaf) : null;
 
+            /// <summary>The QualifiedName at the ^ in <c>Using ::= 'using' ( Identifier '=' )? QualifiedName ^</c>. Null when the parser stopped before it.</summary>
             public global::Rules.Compiler.Language.RulesGrammar.QualifiedNameSyntax? QualifiedName => Node.First(global::Rules.Compiler.Language.RulesGrammar.Kind.QualifiedName) is { } n ? new global::Rules.Compiler.Language.RulesGrammar.QualifiedNameSyntax(n) : null;
         }
 
-        /// <summary>An Error node: a line that failed to parse, with its tokens.</summary>
+        /// <summary>
+        /// An Error node: where the parser stopped reading a line, with the tokens it skipped.
+        /// It stands in place of the line, or at the end of the nodes the line had read.
+        /// </summary>
         public sealed class ErrorSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, an Error node.</summary>
             public ErrorSyntax(Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is an Error node; otherwise null.</summary>
             public static ErrorSyntax? From(Element? element) => element is Node { Kind: Kind.Error } node ? new ErrorSyntax(node) : null;
 
+            /// <summary>The tokens the parser skipped.</summary>
             public global::System.Collections.Generic.IEnumerable<Leaf> Tokens => global::System.Linq.Enumerable.OfType<Leaf>(Node.Children);
         }
 
         /// <summary>A Misplaced node: a line that reads as another line of the grammar, which doesn't belong where it stands.</summary>
         public sealed class MisplacedSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Misplaced node.</summary>
             public MisplacedSyntax(Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Misplaced node; otherwise null.</summary>
             public static MisplacedSyntax? From(Element? element) => element is Node { Kind: Kind.Misplaced } node ? new MisplacedSyntax(node) : null;
 
             /// <summary>The line, read as the line of the grammar it is.</summary>
@@ -2248,15 +3866,43 @@ namespace Rules.Compiler.Language
         /// <summary>A syntax error that abandons the line: what was expected at a token.</summary>
         private sealed class Failure : global::System.Exception
         {
-            public Failure(int index, string expected)
+            public Failure(int index, Position? at, string expected)
             {
                 Index = index;
+                At = at;
                 Expected = expected;
             }
 
             public int Index { get; }
 
-            public string Expected { get; }
+            /// <summary>The place in the grammar where the parse failed.</summary>
+            public Position? At { get; }
+
+            /// <summary>What was expected, in the words of the error's message.</summary>
+            public string Expected { get; set; }
+
+            /// <summary>
+            /// The productions the failure abandons, innermost first, as it passes out of them:
+            /// what each had read, which recovery keeps.
+            /// </summary>
+            public global::System.Collections.Generic.List<Frame> Frames { get; } = new global::System.Collections.Generic.List<Frame>();
+        }
+
+        /// <summary>A production a failure abandoned: its kind, what it had read, and where it started.</summary>
+        private sealed class Frame
+        {
+            public Frame(Kind kind, global::System.Collections.Generic.List<Element> children, int from)
+            {
+                Kind = kind;
+                Children = children;
+                From = from;
+            }
+
+            public Kind Kind { get; }
+
+            public global::System.Collections.Generic.List<Element> Children { get; }
+
+            public int From { get; }
         }
 
         private sealed class Parser
@@ -2283,7 +3929,7 @@ namespace Rules.Compiler.Language
                 while (!IsEnd(Peek(0)))
                 {
                     var at = _pos;
-                    Recover(new Failure(_pos, at == 0 ? "'namespace', 'using', 'rule', 'selector', 'prelude' or 'target'" : "the end of the file"), children, _pos, children.Count, 0, Kind.File);
+                    Recover(new Failure(_pos, null, at == 0 ? Join(static labels => Expected_File(labels, null)) : TokenLabel("end of file")), children, _pos, children.Count, 0, Kind.File);
                     if (!At(0, "NEWLINE"))
                     {
                         if (_pos == at)
@@ -2314,7 +3960,20 @@ namespace Rules.Compiler.Language
                 }
 
                 var root = Make(Kind.File, parts, 0);
-                var diagnostics = new global::System.Collections.Generic.List<Diagnostic>(_diagnostics);
+                var diagnostics = new global::System.Collections.Generic.List<Diagnostic>();
+                foreach (var error in _diagnostics)
+                {
+                    var path = new global::System.Collections.Generic.List<Node>();
+                    Find(root, error.Node, path);
+                    error.Path = path;
+                    var report = (Diagnostic?)error;
+                    Reword(error, ref report);
+                    if (report != null)
+                    {
+                        diagnostics.Add(report);
+                    }
+                }
+
                 diagnostics.Sort((a, b) => a.Span.Start.CompareTo(b.Span.Start));
                 return new Result(root, diagnostics);
             }
@@ -2326,12 +3985,33 @@ namespace Rules.Compiler.Language
                 var mark = children.Count;
                 try
                 {
-                    Parse_File(children);
+                    Parse_File(children, null);
                 }
                 catch (Failure failure)
                 {
                     Recover(failure, children, from, mark, 0, Kind.File);
                 }
+            }
+
+            /// <summary>Adds the nodes from <paramref name="at"/> to the one that holds <paramref name="node"/> to <paramref name="path"/>.</summary>
+            private static bool Find(Node at, Node node, global::System.Collections.Generic.List<Node> path)
+            {
+                if (at == node)
+                {
+                    return true;
+                }
+
+                path.Add(at);
+                foreach (var child in at.Children)
+                {
+                    if (child is Node inner && Find(inner, node, path))
+                    {
+                        return true;
+                    }
+                }
+
+                path.RemoveAt(path.Count - 1);
+                return false;
             }
 
             private Token Peek(int k) => _tokens[global::System.Math.Min(_pos + k, _tokens.Count - 1)];
@@ -2363,18 +4043,19 @@ namespace Rules.Compiler.Language
                 return token;
             }
 
+            /// <param name="at">The place in the grammar the token stands.</param>
             /// <param name="atEnd">What was expected instead, when a block or the file ends here.</param>
-            private void Expect(global::System.Collections.Generic.List<Element> into, string terminal, string expected, string? atEnd = null)
+            private void Expect(global::System.Collections.Generic.List<Element> into, string terminal, Position at, global::System.Action<global::System.Collections.Generic.List<string>>? atEnd = null)
             {
                 if (!At(0, terminal))
                 {
-                    if (atEnd != null && (At(0, "DEDENT") || IsEnd(Peek(0))))
+                    if (atEnd != null && (At(0, "DEDENT") || IsEnd(Peek(0))) && Join(atEnd, after: true) is { } end)
                     {
-                        throw new Failure(_pos, atEnd);
+                        throw new Failure(_pos, at, end);
                     }
 
                     // An indented line belongs after the end of this one.
-                    throw new Failure(_pos, terminal == "INDENT" && !IsLayout(Peek(0)) ? EndOfLine : expected);
+                    throw new Failure(_pos, at, terminal == "INDENT" && !IsLayout(Peek(0)) ? EndOfLine : Label(at, terminal));
                 }
 
                 into.Add(new Leaf(Advance(), terminal));
@@ -2385,7 +4066,7 @@ namespace Rules.Compiler.Language
             {
                 if (!(At(0, "NEWLINE") || At(0, "DEDENT") || IsEnd(Peek(0))))
                 {
-                    throw new Failure(_pos, EndOfLine);
+                    throw new Failure(_pos, null, EndOfLine);
                 }
             }
 
@@ -2497,16 +4178,18 @@ namespace Rules.Compiler.Language
                 var attempt = _attempt;
                 if (node == null)
                 {
-                    // What the line read stays, with what its errors are about; one error is enough for it.
-                    var start = from;
+                    // What the line read stays, in the productions it read it as, with an Error
+                    // node of the rest of the line where they stopped. One error is enough for it.
+                    var start = from + CountTokens(failure);
                     foreach (var element in read)
                     {
                         start += CountTokens(element);
                     }
 
                     Skip(depth);
-                    read.AddRange(Tokens(start));
-                    node = Make(Kind.Error, read, from);
+                    node = Make(Kind.Error, Tokens(start), start);
+                    into.AddRange(read);
+                    into.Add(Unwound(failure, node) ?? node);
                     if (reported > 0)
                     {
                         quiet = failure.Index;
@@ -2516,9 +4199,9 @@ namespace Rules.Compiler.Language
                 {
                     // The line reads as another: what reading it as this one reported doesn't hold.
                     _diagnostics.RemoveRange(_diagnostics.Count - reported, reported);
+                    into.Add(node);
                 }
 
-                into.Add(node);
                 var report = true;
                 if (misplaced && node.Children.Count > 0 && node.Children[0] is Node line)
                 {
@@ -2538,7 +4221,8 @@ namespace Rules.Compiler.Language
             /// <summary>
             /// Reports a failure in the first part of a line, or in an indented block, and skips
             /// the rest of it: to the block indented under the line, or to the block's end.
-            /// What the part had read stays; an Error node holds the tokens skipped.
+            /// What the part had read stays, in the productions it read it as; an Error node
+            /// holds the tokens skipped, where they stopped.
             /// </summary>
             private void RecoverPart(Failure failure, global::System.Collections.Generic.List<Element> into, int from, int mark, int depth, bool block)
             {
@@ -2559,26 +4243,71 @@ namespace Rules.Compiler.Language
                     Advance();
                 }
 
-                var start = from;
+                var start = from + CountTokens(failure);
                 for (var i = mark; i < into.Count; i++)
                 {
                     start += CountTokens(into[i]);
                 }
 
                 var node = Make(Kind.Error, Tokens(start), start);
-                into.Add(node);
+                into.Add(Unwound(failure, node) ?? node);
                 Report(failure, from, node, quiet);
                 _quiet = _pos;
+            }
+
+            /// <summary>
+            /// The productions <paramref name="failure"/> abandoned, rebuilt from what each had read,
+            /// with <paramref name="error"/> at the end of the innermost one that read anything.
+            /// Null when none had. Each one's span runs to where the parser is now.
+            /// </summary>
+            private Node? Unwound(Failure failure, Node error)
+            {
+                Node? node = null;
+                foreach (var frame in failure.Frames)
+                {
+                    var children = new global::System.Collections.Generic.List<Element>(frame.Children);
+                    if (node != null)
+                    {
+                        children.Add(node);
+                    }
+                    else if (children.Count > 0)
+                    {
+                        children.Add(error);
+                    }
+                    else
+                    {
+                        continue;
+                    }
+
+                    node = Make(frame.Kind, children, frame.From);
+                }
+
+                return node;
+            }
+
+            /// <summary>The tokens the productions <paramref name="failure"/> abandoned had read.</summary>
+            private static int CountTokens(Failure failure)
+            {
+                var count = 0;
+                foreach (var frame in failure.Frames)
+                {
+                    foreach (var element in frame.Children)
+                    {
+                        count += CountTokens(element);
+                    }
+                }
+
+                return count;
             }
 
             /// <summary>
             /// A NEWLINE followed by a line that neither the list nor what follows it can start:
             /// reports it and skips it.
             /// </summary>
-            private void BadLine(global::System.Collections.Generic.List<Element> into, string expected, Kind within)
+            private void BadLine(global::System.Collections.Generic.List<Element> into, Position at, global::System.Action<global::System.Collections.Generic.List<string>> expected, Kind within)
             {
                 into.Add(new Leaf(Advance(), "NEWLINE"));
-                Recover(new Failure(_pos, expected), into, _pos, into.Count, _depth, within);
+                Recover(new Failure(_pos, at, Join(expected)), into, _pos, into.Count, _depth, within);
             }
 
             /// <summary>
@@ -2631,7 +4360,7 @@ namespace Rules.Compiler.Language
                     (span, found) = (token.Span, Describe(token));
                 }
 
-                return new Diagnostic(span, $"Expected {failure.Expected}, found {found}", node, failure.Index, failure.Expected, inner);
+                return new Diagnostic(span, $"Expected {failure.Expected}, found {found}", node, failure.Index, failure.At, failure.Expected, found, inner);
             }
 
             /// <summary>
@@ -2645,7 +4374,7 @@ namespace Rules.Compiler.Language
                     return;
                 }
 
-                var failure = new Failure(_pos, EndOfLine);
+                var failure = new Failure(_pos, null, EndOfLine);
                 if (_trying > 0)
                 {
                     throw failure;
@@ -2669,156 +4398,264 @@ namespace Rules.Compiler.Language
                 _quiet = _pos;
             }
 
+            /// <summary>What a syntax error says was expected: the labels <paramref name="fill"/> adds, each once, as "a, b or c".</summary>
+            private static string Join(global::System.Action<global::System.Collections.Generic.List<string>> fill) => Join(fill, after: false) ?? "";
+
+            /// <param name="after">
+            /// Whether the labels are what may come after a line: at the end of a block, the end
+            /// of a line or of the input isn't what is missing, and null means nothing else is.
+            /// </param>
+            private static string? Join(global::System.Action<global::System.Collections.Generic.List<string>> fill, bool after)
+            {
+                var labels = new global::System.Collections.Generic.List<string>();
+                fill(labels);
+                var distinct = new global::System.Collections.Generic.List<string>();
+                foreach (var label in labels)
+                {
+                    if (!distinct.Contains(label) && !(after && (label == EndOfLine || label == TokenLabel("end of file"))))
+                    {
+                        distinct.Add(label);
+                    }
+                }
+
+                return distinct.Count switch
+                {
+                    0 => null,
+                    1 => distinct[0],
+                    _ => string.Join(", ", distinct.GetRange(0, distinct.Count - 1)) + " or " + distinct[distinct.Count - 1],
+                };
+            }
+
+            /// <summary>What a syntax error calls <paramref name="terminal"/> at <paramref name="at"/>.</summary>
+            private static string Label(Position at, string terminal) => ExpectedLabel(at) ?? TokenLabel(terminal);
+
+            /// <summary>
+            /// As a failure passes out of a production: keeps what the production had read, and
+            /// words a failure at its start as the production, then as the place it stands, where
+            /// the grammar has words for them. It never catches the failure.
+            /// </summary>
+            private static bool Unwind(Failure failure, int from, Kind kind, Position? at, global::System.Collections.Generic.List<Element> children)
+            {
+                failure.Frames.Add(new Frame(kind, new global::System.Collections.Generic.List<Element>(children), from));
+                if (failure.Index == from)
+                {
+                    if (ExpectedLabel(kind) is { } production)
+                    {
+                        failure.Expected = production;
+                    }
+
+                    if (at is { } place && ExpectedLabel(place) is { } label)
+                    {
+                        failure.Expected = label;
+                    }
+                }
+
+                return false;
+            }
+
+            /// <summary>What a syntax error calls a token: a literal as quoted, a named terminal as the grammar words its kind.</summary>
+            private static string TokenLabel(string terminal)
+            {
+                switch (terminal)
+                {
+                    case "CodeBlock": return ExpectedLabel(TokenKind.CodeBlock) ?? "CodeBlock";
+                    case "DEDENT": return ExpectedLabel(TokenKind.Dedent) ?? "the end of the line";
+                    case "INDENT": return ExpectedLabel(TokenKind.Indent) ?? "an indented line";
+                    case "Identifier": return ExpectedLabel(TokenKind.Identifier) ?? "Identifier";
+                    case "Integer": return ExpectedLabel(TokenKind.Integer) ?? "Integer";
+                    case "NEWLINE": return ExpectedLabel(TokenKind.Newline) ?? "the end of the line";
+                    case "String": return ExpectedLabel(TokenKind.String) ?? "String";
+                    case "end of file": return ExpectedLabel(TokenKind.EndOfFile) ?? "the end of the file";
+                    default: return terminal;
+                }
+            }
+
             // Accessibility ::= 'public' | 'internal' | 'protected' | 'private'
-            private void Parse_Accessibility(global::System.Collections.Generic.List<Element> into)
+            private void Parse_Accessibility(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
-                if (At(0, "'public'"))
+                try
                 {
-                    Expect(children, "'public'", "'public'");
+                    if (At(0, "'public'"))
+                    {
+                        Expect(children, "'public'", Position.Accessibility_Public);
+                    }
+                    else if (At(0, "'internal'"))
+                    {
+                        Expect(children, "'internal'", Position.Accessibility_Internal);
+                    }
+                    else if (At(0, "'protected'"))
+                    {
+                        Expect(children, "'protected'", Position.Accessibility_Protected);
+                    }
+                    else if (At(0, "'private'"))
+                    {
+                        Expect(children, "'private'", Position.Accessibility_Private);
+                    }
+                    else
+                    {
+                        throw new Failure(_pos, Position.Accessibility_Choice, ExpectedLabel(Position.Accessibility_Choice) ?? Join(static labels =>
+                        {
+                            labels.Add(Label(Position.Accessibility_Public, "'public'"));
+                            labels.Add(Label(Position.Accessibility_Internal, "'internal'"));
+                            labels.Add(Label(Position.Accessibility_Protected, "'protected'"));
+                            labels.Add(Label(Position.Accessibility_Private, "'private'"));
+                        }));
+                    }
                 }
-                else if (At(0, "'internal'"))
+                catch (Failure failure) when (Unwind(failure, from, Kind.Accessibility, at, children))
                 {
-                    Expect(children, "'internal'", "'internal'");
+                    throw;
                 }
-                else if (At(0, "'protected'"))
-                {
-                    Expect(children, "'protected'", "'protected'");
-                }
-                else if (At(0, "'private'"))
-                {
-                    Expect(children, "'private'", "'private'");
-                }
-                else
-                {
-                    throw new Failure(_pos, "'public', 'internal', 'protected' or 'private'");
-                }
+
                 into.Add(Make(Kind.Accessibility, children, from));
             }
 
             // AssemblyName ::= PatternPart ( '.' PatternPart )*
-            private void Parse_AssemblyName(global::System.Collections.Generic.List<Element> into)
+            private void Parse_AssemblyName(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
-                Parse_PatternPart(children);
-                while (true)
+                try
                 {
-                    var before1 = _pos;
-                    if (At(0, "'.'"))
+                    Parse_PatternPart(children, Position.AssemblyName_PatternPart);
+                    while (true)
                     {
-                        Expect(children, "'.'", "'.'");
-                        Parse_PatternPart(children);
-                    }
-                    else
-                    {
-                        break;
-                    }
-                    if (_pos == before1)
-                    {
-                        break;
+                        var before1 = _pos;
+                        if (At(0, "'.'"))
+                        {
+                            Expect(children, "'.'", Position.AssemblyName_Dot);
+                            Parse_PatternPart(children, Position.AssemblyName_Dot_PatternPart);
+                        }
+                        else
+                        {
+                            break;
+                        }
+                        if (_pos == before1)
+                        {
+                            break;
+                        }
                     }
                 }
+                catch (Failure failure) when (Unwind(failure, from, Kind.AssemblyName, at, children))
+                {
+                    throw;
+                }
+
                 into.Add(Make(Kind.AssemblyName, children, from));
             }
 
             // Block ::= INDENT Line ( NEWLINE Line )* DEDENT
-            private void Parse_Block(global::System.Collections.Generic.List<Element> into)
+            private void Parse_Block(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
-                Expect(children, "INDENT", "an indented line");
+                try
                 {
-                    var from2 = _pos;
-                    var mark2 = children.Count;
-                    var depth2 = _depth;
-                    try
+                    Expect(children, "INDENT", Position.Block_Indent);
                     {
+                        var from2 = _pos;
+                        var mark2 = children.Count;
+                        var depth2 = _depth;
+                        try
                         {
-                            var from3 = _pos;
-                            var mark3 = children.Count;
-                            var depth3 = _depth;
+                            {
+                                var from3 = _pos;
+                                var mark3 = children.Count;
+                                var depth3 = _depth;
+                                while (true)
+                                {
+                                    try
+                                    {
+                                        Parse_Line(children, Position.Block_Indent_Line);
+                                    }
+                                    catch (Failure failure)
+                                    {
+                                        var misplaced3 = Recover(failure, children, from3, mark3, depth3, Kind.Block);
+                                        if (!misplaced3 || !At(0, "NEWLINE") || _depth != depth3 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
+                                        {
+                                            break;
+                                        }
+                                        children.Add(new Leaf(Advance(), "NEWLINE"));
+                                        from3 = _pos;
+                                        mark3 = children.Count;
+                                        continue;
+                                    }
+                                    EndLine(children, from3, mark3, depth3);
+                                    break;
+                                }
+                            }
                             while (true)
                             {
-                                try
+                                var before4 = _pos;
+                                if (At(0, "NEWLINE"))
                                 {
-                                    Parse_Line(children);
-                                }
-                                catch (Failure failure)
-                                {
-                                    var misplaced3 = Recover(failure, children, from3, mark3, depth3, Kind.Block);
-                                    if (!misplaced3 || !At(0, "NEWLINE") || _depth != depth3 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
+                                    Expect(children, "NEWLINE", Position.Block_Newline, static labels =>
                                     {
-                                        break;
-                                    }
-                                    children.Add(new Leaf(Advance(), "NEWLINE"));
-                                    from3 = _pos;
-                                    mark3 = children.Count;
-                                    continue;
-                                }
-                                EndLine(children, from3, mark3, depth3);
-                                break;
-                            }
-                        }
-                        while (true)
-                        {
-                            var before4 = _pos;
-                            if (At(0, "NEWLINE"))
-                            {
-                                Expect(children, "NEWLINE", "the end of the line", "a condition");
-                                {
-                                    var from5 = _pos;
-                                    var mark5 = children.Count;
-                                    var depth5 = _depth;
-                                    while (true)
+                                        Expected_Line(labels, Position.Block_Newline_Line);
+                                    });
                                     {
-                                        try
+                                        var from5 = _pos;
+                                        var mark5 = children.Count;
+                                        var depth5 = _depth;
+                                        while (true)
                                         {
-                                            Parse_Line(children);
-                                        }
-                                        catch (Failure failure)
-                                        {
-                                            var misplaced5 = Recover(failure, children, from5, mark5, depth5, Kind.Block);
-                                            if (!misplaced5 || !At(0, "NEWLINE") || _depth != depth5 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
+                                            try
                                             {
-                                                break;
+                                                Parse_Line(children, Position.Block_Newline_Line);
                                             }
-                                            children.Add(new Leaf(Advance(), "NEWLINE"));
-                                            from5 = _pos;
-                                            mark5 = children.Count;
-                                            continue;
+                                            catch (Failure failure)
+                                            {
+                                                var misplaced5 = Recover(failure, children, from5, mark5, depth5, Kind.Block);
+                                                if (!misplaced5 || !At(0, "NEWLINE") || _depth != depth5 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
+                                                {
+                                                    break;
+                                                }
+                                                children.Add(new Leaf(Advance(), "NEWLINE"));
+                                                from5 = _pos;
+                                                mark5 = children.Count;
+                                                continue;
+                                            }
+                                            EndLine(children, from5, mark5, depth5);
+                                            break;
                                         }
-                                        EndLine(children, from5, mark5, depth5);
-                                        break;
                                     }
                                 }
-                            }
-                            else if (At(0, "NEWLINE") && !(At(0, "DEDENT")))
-                            {
-                                BadLine(children, "a condition", Kind.Block);
-                            }
-                            else
-                            {
-                                break;
-                            }
-                            if (_pos == before4)
-                            {
-                                break;
+                                else if (At(0, "NEWLINE") && !(At(0, "DEDENT")))
+                                {
+                                    BadLine(children, Position.Block_Newline_Line, static labels =>
+                                    {
+                                        Expected_Line(labels, Position.Block_Newline_Line);
+                                    }, Kind.Block);
+                                }
+                                else
+                                {
+                                    break;
+                                }
+                                if (_pos == before4)
+                                {
+                                    break;
+                                }
                             }
                         }
+                        catch (Failure failure)
+                        {
+                            RecoverPart(failure, children, from2, mark2, depth2, block: true);
+                        }
                     }
-                    catch (Failure failure)
-                    {
-                        RecoverPart(failure, children, from2, mark2, depth2, block: true);
-                    }
+                    Expect(children, "DEDENT", Position.Block_Dedent);
                 }
-                Expect(children, "DEDENT", "the end of the line");
+                catch (Failure failure) when (Unwind(failure, from, Kind.Block, at, children))
+                {
+                    throw;
+                }
+
                 into.Add(Make(Kind.Block, children, from));
             }
 
             // Body ::= Line Block? | Block
-            private void Parse_Body(global::System.Collections.Generic.List<Element> into)
+            private void Parse_Body(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
@@ -2832,10 +4669,10 @@ namespace Rules.Compiler.Language
                             var depth6 = _depth;
                             try
                             {
-                                Parse_Line(children);
+                                Parse_Line(children, Position.Body_Line);
                                 if (!(At(0, "INDENT") || At(0, "NEWLINE") || At(0, "DEDENT") || IsEnd(Peek(0))))
                                 {
-                                    throw new Failure(_pos, "the end of the line");
+                                    throw new Failure(_pos, null, EndOfLine);
                                 }
                             }
                             catch (Failure failure)
@@ -2845,12 +4682,12 @@ namespace Rules.Compiler.Language
                         }
                         if (At(0, "INDENT"))
                         {
-                            Parse_Block(children);
+                            Parse_Block(children, Position.Body_Block);
                         }
                     }
                     else if (At(0, "INDENT"))
                     {
-                        Parse_Block(children);
+                        Parse_Block(children, Position.Body_Block2);
                     }
                     else
                     {
@@ -2862,10 +4699,10 @@ namespace Rules.Compiler.Language
                                 var depth7 = _depth;
                                 try
                                 {
-                                    Parse_Line(children);
+                                    Parse_Line(children, Position.Body_Line);
                                     if (!(At(0, "INDENT") || At(0, "NEWLINE") || At(0, "DEDENT") || IsEnd(Peek(0))))
                                     {
-                                        throw new Failure(_pos, "the end of the line");
+                                        throw new Failure(_pos, null, EndOfLine);
                                     }
                                 }
                                 catch (Failure failure)
@@ -2875,24 +4712,29 @@ namespace Rules.Compiler.Language
                             }
                             if (At(0, "INDENT"))
                             {
-                                Parse_Block(children);
+                                Parse_Block(children, Position.Body_Block);
                             }
                         }
                         else
                         {
-                            throw new Failure(_pos, "a condition or an indented line");
+                            throw new Failure(_pos, Position.Body_Choice, ExpectedLabel(Position.Body_Choice) ?? Join(static labels =>
+                            {
+                                Expected_Line(labels, Position.Body_Line);
+                                Expected_Block(labels, Position.Body_Block2);
+                            }));
                         }
                     }
                 }
-                catch (Failure failure) when (failure.Index == from)
+                catch (Failure failure) when (Unwind(failure, from, Kind.Body, at, children))
                 {
-                    throw new Failure(from, "a condition");
+                    throw;
                 }
+
                 into.Add(Make(Kind.Body, children, from));
             }
 
             // Case ::= 'pascal' | 'camel' | 'upper_snake' | 'lower_snake'
-            private void Parse_Case(global::System.Collections.Generic.List<Element> into)
+            private void Parse_Case(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
@@ -2900,109 +4742,141 @@ namespace Rules.Compiler.Language
                 {
                     if (At(0, "'pascal'"))
                     {
-                        Expect(children, "'pascal'", "'pascal'");
+                        Expect(children, "'pascal'", Position.Case_Pascal);
                     }
                     else if (At(0, "'camel'"))
                     {
-                        Expect(children, "'camel'", "'camel'");
+                        Expect(children, "'camel'", Position.Case_Camel);
                     }
                     else if (At(0, "'upper_snake'"))
                     {
-                        Expect(children, "'upper_snake'", "'upper_snake'");
+                        Expect(children, "'upper_snake'", Position.Case_UpperSnake);
                     }
                     else if (At(0, "'lower_snake'"))
                     {
-                        Expect(children, "'lower_snake'", "'lower_snake'");
+                        Expect(children, "'lower_snake'", Position.Case_LowerSnake);
                     }
                     else
                     {
-                        throw new Failure(_pos, "'pascal', 'camel', 'upper_snake' or 'lower_snake'");
+                        throw new Failure(_pos, Position.Case_Choice, ExpectedLabel(Position.Case_Choice) ?? Join(static labels =>
+                        {
+                            labels.Add(Label(Position.Case_Pascal, "'pascal'"));
+                            labels.Add(Label(Position.Case_Camel, "'camel'"));
+                            labels.Add(Label(Position.Case_UpperSnake, "'upper_snake'"));
+                            labels.Add(Label(Position.Case_LowerSnake, "'lower_snake'"));
+                        }));
                     }
                 }
-                catch (Failure failure) when (failure.Index == from)
+                catch (Failure failure) when (Unwind(failure, from, Kind.Case, at, children))
                 {
-                    throw new Failure(from, "pascal, camel, upper_snake or lower_snake");
+                    throw;
                 }
+
                 into.Add(Make(Kind.Case, children, from));
             }
 
             // Effect ::= ( 'forbid' | 'require' | 'restrict' ) Body
-            private void Parse_Effect(global::System.Collections.Generic.List<Element> into)
+            private void Parse_Effect(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
+                try
                 {
-                    var from8 = _pos;
-                    var mark8 = children.Count;
-                    var depth8 = _depth;
-                    try
                     {
-                        if (At(0, "'forbid'"))
+                        var from8 = _pos;
+                        var mark8 = children.Count;
+                        var depth8 = _depth;
+                        try
                         {
-                            Expect(children, "'forbid'", "'forbid'");
+                            if (At(0, "'forbid'"))
+                            {
+                                Expect(children, "'forbid'", Position.Effect_Forbid);
+                            }
+                            else if (At(0, "'require'"))
+                            {
+                                Expect(children, "'require'", Position.Effect_Require);
+                            }
+                            else if (At(0, "'restrict'"))
+                            {
+                                Expect(children, "'restrict'", Position.Effect_Restrict);
+                            }
+                            else
+                            {
+                                throw new Failure(_pos, Position.Effect_Choice, ExpectedLabel(Position.Effect_Choice) ?? Join(static labels =>
+                                {
+                                    labels.Add(Label(Position.Effect_Forbid, "'forbid'"));
+                                    labels.Add(Label(Position.Effect_Require, "'require'"));
+                                    labels.Add(Label(Position.Effect_Restrict, "'restrict'"));
+                                }));
+                            }
                         }
-                        else if (At(0, "'require'"))
+                        catch (Failure failure)
                         {
-                            Expect(children, "'require'", "'require'");
-                        }
-                        else if (At(0, "'restrict'"))
-                        {
-                            Expect(children, "'restrict'", "'restrict'");
-                        }
-                        else
-                        {
-                            throw new Failure(_pos, "'forbid', 'require' or 'restrict'");
+                            RecoverPart(failure, children, from8, mark8, depth8, block: false);
                         }
                     }
-                    catch (Failure failure)
-                    {
-                        RecoverPart(failure, children, from8, mark8, depth8, block: false);
-                    }
+                    Parse_Body(children, Position.Effect_Body);
                 }
-                Parse_Body(children);
+                catch (Failure failure) when (Unwind(failure, from, Kind.Effect, at, children))
+                {
+                    throw;
+                }
+
                 into.Add(Make(Kind.Effect, children, from));
             }
 
             // Example ::= 'example' String? FileName? CodeBlock | 'nonexample' String? FileName? CodeBlock
-            private void Parse_Example(global::System.Collections.Generic.List<Element> into)
+            private void Parse_Example(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
-                if (At(0, "'example'"))
+                try
                 {
-                    Expect(children, "'example'", "'example'");
-                    if (At(0, "String"))
+                    if (At(0, "'example'"))
                     {
-                        Expect(children, "String", "a string");
+                        Expect(children, "'example'", Position.Example_Example);
+                        if (At(0, "String"))
+                        {
+                            Expect(children, "String", Position.Example_Example_String);
+                        }
+                        if (At(0, "'in'"))
+                        {
+                            Parse_FileName(children, Position.Example_FileName);
+                        }
+                        Expect(children, "CodeBlock", Position.Example_CodeBlock);
                     }
-                    if (At(0, "'in'"))
+                    else if (At(0, "'nonexample'"))
                     {
-                        Parse_FileName(children);
+                        Expect(children, "'nonexample'", Position.Example_Nonexample);
+                        if (At(0, "String"))
+                        {
+                            Expect(children, "String", Position.Example_Nonexample_String);
+                        }
+                        if (At(0, "'in'"))
+                        {
+                            Parse_FileName(children, Position.Example_FileName2);
+                        }
+                        Expect(children, "CodeBlock", Position.Example_CodeBlock2);
                     }
-                    Expect(children, "CodeBlock", "a code block");
+                    else
+                    {
+                        throw new Failure(_pos, Position.Example_Choice, ExpectedLabel(Position.Example_Choice) ?? Join(static labels =>
+                        {
+                            labels.Add(Label(Position.Example_Example, "'example'"));
+                            labels.Add(Label(Position.Example_Nonexample, "'nonexample'"));
+                        }));
+                    }
                 }
-                else if (At(0, "'nonexample'"))
+                catch (Failure failure) when (Unwind(failure, from, Kind.Example, at, children))
                 {
-                    Expect(children, "'nonexample'", "'nonexample'");
-                    if (At(0, "String"))
-                    {
-                        Expect(children, "String", "a string");
-                    }
-                    if (At(0, "'in'"))
-                    {
-                        Parse_FileName(children);
-                    }
-                    Expect(children, "CodeBlock", "a code block");
+                    throw;
                 }
-                else
-                {
-                    throw new Failure(_pos, "'example' or 'nonexample'");
-                }
+
                 into.Add(Make(Kind.Example, children, from));
             }
 
             // Factor ::= 'not' Factor | Primary
-            private void Parse_Factor(global::System.Collections.Generic.List<Element> into)
+            private void Parse_Factor(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
@@ -3010,27 +4884,32 @@ namespace Rules.Compiler.Language
                 {
                     if (At(0, "'not'"))
                     {
-                        Expect(children, "'not'", "'not'");
-                        Parse_Factor(children);
+                        Expect(children, "'not'", Position.Factor_Not);
+                        Parse_Factor(children, Position.Factor_Factor);
                     }
                     else if (At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier"))
                     {
-                        Parse_Primary(children);
+                        Parse_Primary(children, Position.Factor_Primary);
                     }
                     else
                     {
-                        throw new Failure(_pos, "'not' or a condition");
+                        throw new Failure(_pos, Position.Factor_Choice, ExpectedLabel(Position.Factor_Choice) ?? Join(static labels =>
+                        {
+                            labels.Add(Label(Position.Factor_Not, "'not'"));
+                            Expected_Primary(labels, Position.Factor_Primary);
+                        }));
                     }
                 }
-                catch (Failure failure) when (failure.Index == from)
+                catch (Failure failure) when (Unwind(failure, from, Kind.Factor, at, children))
                 {
-                    throw new Failure(from, "a condition");
+                    throw;
                 }
+
                 into.Add(Make(Kind.Factor, children, from));
             }
 
             // File ::= ( Header ( NEWLINE FileBody )? | FileBody )?
-            private void Parse_File(global::System.Collections.Generic.List<Element> into)
+            private void Parse_File(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
@@ -3056,7 +4935,7 @@ namespace Rules.Compiler.Language
                                             {
                                                 try
                                                 {
-                                                    Parse_Header(children);
+                                                    Parse_Header(children, Position.File_Header);
                                                 }
                                                 catch (Failure failure)
                                                 {
@@ -3076,7 +4955,10 @@ namespace Rules.Compiler.Language
                                         }
                                         if (At(0, "NEWLINE"))
                                         {
-                                            Expect(children, "NEWLINE", "the end of the line", "'using' or 'rule', 'selector', 'prelude' or 'target'");
+                                            Expect(children, "NEWLINE", Position.File_Newline, static labels =>
+                                            {
+                                                Expected_FileBody(labels, Position.File_Newline_FileBody);
+                                            });
                                             {
                                                 var from11 = _pos;
                                                 var mark11 = children.Count;
@@ -3085,7 +4967,7 @@ namespace Rules.Compiler.Language
                                                 {
                                                     try
                                                     {
-                                                        Parse_FileBody(children);
+                                                        Parse_FileBody(children, Position.File_Newline_FileBody);
                                                     }
                                                     catch (Failure failure)
                                                     {
@@ -3115,7 +4997,7 @@ namespace Rules.Compiler.Language
                                             {
                                                 try
                                                 {
-                                                    Parse_FileBody(children);
+                                                    Parse_FileBody(children, Position.File_FileBody);
                                                 }
                                                 catch (Failure failure)
                                                 {
@@ -3136,7 +5018,11 @@ namespace Rules.Compiler.Language
                                     }
                                     else
                                     {
-                                        throw new Failure(_pos, "'namespace', 'version', 'using' or 'rule', 'selector', 'prelude' or 'target'");
+                                        throw new Failure(_pos, Position.File_Choice, ExpectedLabel(Position.File_Choice) ?? Join(static labels =>
+                                        {
+                                            Expected_Header(labels, Position.File_Header);
+                                            Expected_FileBody(labels, Position.File_FileBody);
+                                        }));
                                     }
                                 }
                                 catch (Failure failure)
@@ -3157,263 +5043,319 @@ namespace Rules.Compiler.Language
                         }
                     }
                 }
-                catch (Failure failure) when (failure.Index == from)
+                catch (Failure failure) when (Unwind(failure, from, Kind.File, at, children))
                 {
-                    throw new Failure(from, "'namespace', 'using', 'rule', 'selector', 'prelude' or 'target'");
+                    throw;
                 }
+
                 into.Add(Make(Kind.File, children, from));
             }
 
             // FileBody ::= Using ( NEWLINE Using )* ( NEWLINE Item )* | Item ( NEWLINE Item )*
-            private void Parse_FileBody(global::System.Collections.Generic.List<Element> into)
+            private void Parse_FileBody(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
-                if (At(0, "'using'"))
+                try
                 {
+                    if (At(0, "'using'"))
                     {
-                        var from13 = _pos;
-                        var mark13 = children.Count;
-                        var depth13 = _depth;
+                        {
+                            var from13 = _pos;
+                            var mark13 = children.Count;
+                            var depth13 = _depth;
+                            while (true)
+                            {
+                                try
+                                {
+                                    Parse_Using(children, Position.FileBody_Using);
+                                }
+                                catch (Failure failure)
+                                {
+                                    var misplaced13 = Recover(failure, children, from13, mark13, depth13, Kind.FileBody);
+                                    if (!misplaced13 || !At(0, "NEWLINE") || _depth != depth13 || (At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'") || At(1, "'using'"))))
+                                    {
+                                        break;
+                                    }
+                                    children.Add(new Leaf(Advance(), "NEWLINE"));
+                                    from13 = _pos;
+                                    mark13 = children.Count;
+                                    continue;
+                                }
+                                EndLine(children, from13, mark13, depth13);
+                                break;
+                            }
+                        }
                         while (true)
                         {
-                            try
+                            var before14 = _pos;
+                            if ((At(0, "NEWLINE") && (At(1, "'using'"))))
                             {
-                                Parse_Using(children);
-                            }
-                            catch (Failure failure)
-                            {
-                                var misplaced13 = Recover(failure, children, from13, mark13, depth13, Kind.FileBody);
-                                if (!misplaced13 || !At(0, "NEWLINE") || _depth != depth13 || (At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'") || At(1, "'using'"))))
+                                Expect(children, "NEWLINE", Position.FileBody_Newline, static labels =>
                                 {
-                                    break;
-                                }
-                                children.Add(new Leaf(Advance(), "NEWLINE"));
-                                from13 = _pos;
-                                mark13 = children.Count;
-                                continue;
-                            }
-                            EndLine(children, from13, mark13, depth13);
-                            break;
-                        }
-                    }
-                    while (true)
-                    {
-                        var before14 = _pos;
-                        if ((At(0, "NEWLINE") && (At(1, "'using'"))))
-                        {
-                            Expect(children, "NEWLINE", "the end of the line", "'using'");
-                            {
-                                var from15 = _pos;
-                                var mark15 = children.Count;
-                                var depth15 = _depth;
-                                while (true)
+                                    Expected_Using(labels, Position.FileBody_Newline_Using);
+                                });
                                 {
-                                    try
+                                    var from15 = _pos;
+                                    var mark15 = children.Count;
+                                    var depth15 = _depth;
+                                    while (true)
                                     {
-                                        Parse_Using(children);
-                                    }
-                                    catch (Failure failure)
-                                    {
-                                        var misplaced15 = Recover(failure, children, from15, mark15, depth15, Kind.FileBody);
-                                        if (!misplaced15 || !At(0, "NEWLINE") || _depth != depth15 || (At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'") || At(1, "'using'"))))
+                                        try
                                         {
-                                            break;
+                                            Parse_Using(children, Position.FileBody_Newline_Using);
                                         }
-                                        children.Add(new Leaf(Advance(), "NEWLINE"));
-                                        from15 = _pos;
-                                        mark15 = children.Count;
-                                        continue;
-                                    }
-                                    EndLine(children, from15, mark15, depth15);
-                                    break;
-                                }
-                            }
-                        }
-                        else if (At(0, "NEWLINE") && !((At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))) || At(0, "end of file")))
-                        {
-                            BadLine(children, "'using', 'prelude', 'rule', 'selector' or 'target'", Kind.FileBody);
-                        }
-                        else
-                        {
-                            break;
-                        }
-                        if (_pos == before14)
-                        {
-                            break;
-                        }
-                    }
-                    while (true)
-                    {
-                        var before16 = _pos;
-                        if (At(0, "NEWLINE"))
-                        {
-                            Expect(children, "NEWLINE", "the end of the line", "'rule', 'selector', 'prelude' or 'target'");
-                            {
-                                var from17 = _pos;
-                                var mark17 = children.Count;
-                                var depth17 = _depth;
-                                while (true)
-                                {
-                                    try
-                                    {
-                                        Parse_Item(children);
-                                    }
-                                    catch (Failure failure)
-                                    {
-                                        var misplaced17 = Recover(failure, children, from17, mark17, depth17, Kind.FileBody);
-                                        if (!misplaced17 || !At(0, "NEWLINE") || _depth != depth17 || (At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
+                                        catch (Failure failure)
                                         {
-                                            break;
+                                            var misplaced15 = Recover(failure, children, from15, mark15, depth15, Kind.FileBody);
+                                            if (!misplaced15 || !At(0, "NEWLINE") || _depth != depth15 || (At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'") || At(1, "'using'"))))
+                                            {
+                                                break;
+                                            }
+                                            children.Add(new Leaf(Advance(), "NEWLINE"));
+                                            from15 = _pos;
+                                            mark15 = children.Count;
+                                            continue;
                                         }
-                                        children.Add(new Leaf(Advance(), "NEWLINE"));
-                                        from17 = _pos;
-                                        mark17 = children.Count;
-                                        continue;
+                                        EndLine(children, from15, mark15, depth15);
+                                        break;
                                     }
-                                    EndLine(children, from17, mark17, depth17);
-                                    break;
                                 }
                             }
+                            else if (At(0, "NEWLINE") && !((At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))) || At(0, "end of file")))
+                            {
+                                BadLine(children, Position.FileBody_Newline_Using, static labels =>
+                                {
+                                    Expected_Using(labels, Position.FileBody_Newline_Using);
+                                    {
+                                        var sorted = new global::System.Collections.Generic.List<string>();
+                                        sorted.Add(TokenLabel("'selector'"));
+                                        sorted.Add(TokenLabel("'prelude'"));
+                                        sorted.Add(TokenLabel("'target'"));
+                                        sorted.Add(TokenLabel("'rule'"));
+                                        sorted.Sort(string.CompareOrdinal);
+                                        labels.AddRange(sorted);
+                                    }
+                                }, Kind.FileBody);
+                            }
+                            else
+                            {
+                                break;
+                            }
+                            if (_pos == before14)
+                            {
+                                break;
+                            }
                         }
-                        else if (At(0, "NEWLINE") && !(At(0, "end of file")))
-                        {
-                            BadLine(children, "'rule', 'selector', 'prelude' or 'target'", Kind.FileBody);
-                        }
-                        else
-                        {
-                            break;
-                        }
-                        if (_pos == before16)
-                        {
-                            break;
-                        }
-                    }
-                }
-                else if (At(0, "'prelude'") || At(0, "'rule'") || At(0, "'selector'") || At(0, "'target'"))
-                {
-                    {
-                        var from18 = _pos;
-                        var mark18 = children.Count;
-                        var depth18 = _depth;
                         while (true)
                         {
-                            try
+                            var before16 = _pos;
+                            if (At(0, "NEWLINE"))
                             {
-                                Parse_Item(children);
-                            }
-                            catch (Failure failure)
-                            {
-                                var misplaced18 = Recover(failure, children, from18, mark18, depth18, Kind.FileBody);
-                                if (!misplaced18 || !At(0, "NEWLINE") || _depth != depth18 || (At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
+                                Expect(children, "NEWLINE", Position.FileBody_Newline2, static labels =>
                                 {
-                                    break;
-                                }
-                                children.Add(new Leaf(Advance(), "NEWLINE"));
-                                from18 = _pos;
-                                mark18 = children.Count;
-                                continue;
-                            }
-                            EndLine(children, from18, mark18, depth18);
-                            break;
-                        }
-                    }
-                    while (true)
-                    {
-                        var before19 = _pos;
-                        if (At(0, "NEWLINE"))
-                        {
-                            Expect(children, "NEWLINE", "the end of the line", "'rule', 'selector', 'prelude' or 'target'");
-                            {
-                                var from20 = _pos;
-                                var mark20 = children.Count;
-                                var depth20 = _depth;
-                                while (true)
+                                    Expected_Item(labels, Position.FileBody_Newline_Item);
+                                });
                                 {
-                                    try
+                                    var from17 = _pos;
+                                    var mark17 = children.Count;
+                                    var depth17 = _depth;
+                                    while (true)
                                     {
-                                        Parse_Item(children);
-                                    }
-                                    catch (Failure failure)
-                                    {
-                                        var misplaced20 = Recover(failure, children, from20, mark20, depth20, Kind.FileBody);
-                                        if (!misplaced20 || !At(0, "NEWLINE") || _depth != depth20 || (At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
+                                        try
                                         {
-                                            break;
+                                            Parse_Item(children, Position.FileBody_Newline_Item);
                                         }
-                                        children.Add(new Leaf(Advance(), "NEWLINE"));
-                                        from20 = _pos;
-                                        mark20 = children.Count;
-                                        continue;
+                                        catch (Failure failure)
+                                        {
+                                            var misplaced17 = Recover(failure, children, from17, mark17, depth17, Kind.FileBody);
+                                            if (!misplaced17 || !At(0, "NEWLINE") || _depth != depth17 || (At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
+                                            {
+                                                break;
+                                            }
+                                            children.Add(new Leaf(Advance(), "NEWLINE"));
+                                            from17 = _pos;
+                                            mark17 = children.Count;
+                                            continue;
+                                        }
+                                        EndLine(children, from17, mark17, depth17);
+                                        break;
                                     }
-                                    EndLine(children, from20, mark20, depth20);
-                                    break;
                                 }
                             }
-                        }
-                        else if (At(0, "NEWLINE") && !(At(0, "end of file")))
-                        {
-                            BadLine(children, "'rule', 'selector', 'prelude' or 'target'", Kind.FileBody);
-                        }
-                        else
-                        {
-                            break;
-                        }
-                        if (_pos == before19)
-                        {
-                            break;
+                            else if (At(0, "NEWLINE") && !(At(0, "end of file")))
+                            {
+                                BadLine(children, Position.FileBody_Newline_Item, static labels =>
+                                {
+                                    Expected_Item(labels, Position.FileBody_Newline_Item);
+                                }, Kind.FileBody);
+                            }
+                            else
+                            {
+                                break;
+                            }
+                            if (_pos == before16)
+                            {
+                                break;
+                            }
                         }
                     }
+                    else if (At(0, "'prelude'") || At(0, "'rule'") || At(0, "'selector'") || At(0, "'target'"))
+                    {
+                        {
+                            var from18 = _pos;
+                            var mark18 = children.Count;
+                            var depth18 = _depth;
+                            while (true)
+                            {
+                                try
+                                {
+                                    Parse_Item(children, Position.FileBody_Item);
+                                }
+                                catch (Failure failure)
+                                {
+                                    var misplaced18 = Recover(failure, children, from18, mark18, depth18, Kind.FileBody);
+                                    if (!misplaced18 || !At(0, "NEWLINE") || _depth != depth18 || (At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
+                                    {
+                                        break;
+                                    }
+                                    children.Add(new Leaf(Advance(), "NEWLINE"));
+                                    from18 = _pos;
+                                    mark18 = children.Count;
+                                    continue;
+                                }
+                                EndLine(children, from18, mark18, depth18);
+                                break;
+                            }
+                        }
+                        while (true)
+                        {
+                            var before19 = _pos;
+                            if (At(0, "NEWLINE"))
+                            {
+                                Expect(children, "NEWLINE", Position.FileBody_Newline3, static labels =>
+                                {
+                                    Expected_Item(labels, Position.FileBody_Newline_Item2);
+                                });
+                                {
+                                    var from20 = _pos;
+                                    var mark20 = children.Count;
+                                    var depth20 = _depth;
+                                    while (true)
+                                    {
+                                        try
+                                        {
+                                            Parse_Item(children, Position.FileBody_Newline_Item2);
+                                        }
+                                        catch (Failure failure)
+                                        {
+                                            var misplaced20 = Recover(failure, children, from20, mark20, depth20, Kind.FileBody);
+                                            if (!misplaced20 || !At(0, "NEWLINE") || _depth != depth20 || (At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
+                                            {
+                                                break;
+                                            }
+                                            children.Add(new Leaf(Advance(), "NEWLINE"));
+                                            from20 = _pos;
+                                            mark20 = children.Count;
+                                            continue;
+                                        }
+                                        EndLine(children, from20, mark20, depth20);
+                                        break;
+                                    }
+                                }
+                            }
+                            else if (At(0, "NEWLINE") && !(At(0, "end of file")))
+                            {
+                                BadLine(children, Position.FileBody_Newline_Item2, static labels =>
+                                {
+                                    Expected_Item(labels, Position.FileBody_Newline_Item2);
+                                }, Kind.FileBody);
+                            }
+                            else
+                            {
+                                break;
+                            }
+                            if (_pos == before19)
+                            {
+                                break;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        throw new Failure(_pos, Position.FileBody_Choice, ExpectedLabel(Position.FileBody_Choice) ?? Join(static labels =>
+                        {
+                            Expected_Using(labels, Position.FileBody_Using);
+                            Expected_Item(labels, Position.FileBody_Item);
+                        }));
+                    }
                 }
-                else
+                catch (Failure failure) when (Unwind(failure, from, Kind.FileBody, at, children))
                 {
-                    throw new Failure(_pos, "'using' or 'rule', 'selector', 'prelude' or 'target'");
+                    throw;
                 }
+
                 into.Add(Make(Kind.FileBody, children, from));
             }
 
             // FileName ::= 'in' String
-            private void Parse_FileName(global::System.Collections.Generic.List<Element> into)
+            private void Parse_FileName(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
-                Expect(children, "'in'", "'in'");
-                Expect(children, "String", "a file path");
+                try
+                {
+                    Expect(children, "'in'", Position.FileName_In);
+                    Expect(children, "String", Position.FileName_String);
+                }
+                catch (Failure failure) when (Unwind(failure, from, Kind.FileName, at, children))
+                {
+                    throw;
+                }
+
                 into.Add(Make(Kind.FileName, children, from));
             }
 
             // Fix ::= 'fix' String FixBody?
-            private void Parse_Fix(global::System.Collections.Generic.List<Element> into)
+            private void Parse_Fix(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
+                try
                 {
-                    var from21 = _pos;
-                    var mark21 = children.Count;
-                    var depth21 = _depth;
-                    try
                     {
-                        Expect(children, "'fix'", "'fix'");
-                        Expect(children, "String", "a fix title");
-                        if (!(At(0, "INDENT") || At(0, "NEWLINE") || At(0, "DEDENT") || IsEnd(Peek(0))))
+                        var from21 = _pos;
+                        var mark21 = children.Count;
+                        var depth21 = _depth;
+                        try
                         {
-                            throw new Failure(_pos, "the end of the line");
+                            Expect(children, "'fix'", Position.Fix_Fix);
+                            Expect(children, "String", Position.Fix_String);
+                            if (!(At(0, "INDENT") || At(0, "NEWLINE") || At(0, "DEDENT") || IsEnd(Peek(0))))
+                            {
+                                throw new Failure(_pos, null, EndOfLine);
+                            }
+                        }
+                        catch (Failure failure)
+                        {
+                            RecoverPart(failure, children, from21, mark21, depth21, block: false);
                         }
                     }
-                    catch (Failure failure)
+                    if (At(0, "INDENT"))
                     {
-                        RecoverPart(failure, children, from21, mark21, depth21, block: false);
+                        Parse_FixBody(children, Position.Fix_FixBody);
                     }
                 }
-                if (At(0, "INDENT"))
+                catch (Failure failure) when (Unwind(failure, from, Kind.Fix, at, children))
                 {
-                    Parse_FixBody(children);
+                    throw;
                 }
+
                 into.Add(Make(Kind.Fix, children, from));
             }
 
             // FixAction ::= 'add' 'attribute' Template FixTarget? | 'remove' 'attribute' TypeRef FixTarget? | 'add' Modifier FixTarget? | 'remove' 'statement' | 'remove' Modifier FixTarget? | 'substitute' Template | 'todo' String FixTarget? | 'custom' Identifier
-            private void Parse_FixAction(global::System.Collections.Generic.List<Element> into)
+            private void Parse_FixAction(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
@@ -3421,507 +5363,641 @@ namespace Rules.Compiler.Language
                 {
                     if ((At(0, "'add'") && (At(1, "'attribute'"))))
                     {
-                        Expect(children, "'add'", "'add'");
-                        Expect(children, "'attribute'", "'attribute'");
-                        Parse_Template(children);
+                        Expect(children, "'add'", Position.FixAction_Add);
+                        Expect(children, "'attribute'", Position.FixAction_Add_Attribute);
+                        Parse_Template(children, Position.FixAction_Attribute_Template);
                         if (At(0, "'on'"))
                         {
-                            Parse_FixTarget(children);
+                            Parse_FixTarget(children, Position.FixAction_FixTarget);
                         }
                     }
                     else if ((At(0, "'remove'") && (At(1, "'attribute'"))))
                     {
-                        Expect(children, "'remove'", "'remove'");
-                        Expect(children, "'attribute'", "'attribute'");
-                        Parse_TypeRef(children);
+                        Expect(children, "'remove'", Position.FixAction_Remove);
+                        Expect(children, "'attribute'", Position.FixAction_Remove_Attribute);
+                        Parse_TypeRef(children, Position.FixAction_TypeRef);
                         if (At(0, "'on'"))
                         {
-                            Parse_FixTarget(children);
+                            Parse_FixTarget(children, Position.FixAction_FixTarget2);
                         }
                     }
                     else if ((At(0, "'add'") && (At(1, "'abstract'") || At(1, "'async'") || At(1, "'const'") || At(1, "'internal'") || At(1, "'override'") || At(1, "'partial'") || At(1, "'private'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'virtual'"))))
                     {
-                        Expect(children, "'add'", "'add'");
-                        Parse_Modifier(children);
+                        Expect(children, "'add'", Position.FixAction_Add2);
+                        Parse_Modifier(children, Position.FixAction_Add_Modifier);
                         if (At(0, "'on'"))
                         {
-                            Parse_FixTarget(children);
+                            Parse_FixTarget(children, Position.FixAction_FixTarget3);
                         }
                     }
                     else if ((At(0, "'remove'") && (At(1, "'statement'"))))
                     {
-                        Expect(children, "'remove'", "'remove'");
-                        Expect(children, "'statement'", "'statement'");
+                        Expect(children, "'remove'", Position.FixAction_Remove2);
+                        Expect(children, "'statement'", Position.FixAction_Statement);
                     }
                     else if ((At(0, "'remove'") && (At(1, "'abstract'") || At(1, "'async'") || At(1, "'const'") || At(1, "'internal'") || At(1, "'override'") || At(1, "'partial'") || At(1, "'private'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'virtual'"))))
                     {
-                        Expect(children, "'remove'", "'remove'");
-                        Parse_Modifier(children);
+                        Expect(children, "'remove'", Position.FixAction_Remove3);
+                        Parse_Modifier(children, Position.FixAction_Remove_Modifier);
                         if (At(0, "'on'"))
                         {
-                            Parse_FixTarget(children);
+                            Parse_FixTarget(children, Position.FixAction_FixTarget4);
                         }
                     }
                     else if (At(0, "'substitute'"))
                     {
-                        Expect(children, "'substitute'", "'substitute'");
-                        Parse_Template(children);
+                        Expect(children, "'substitute'", Position.FixAction_Substitute);
+                        Parse_Template(children, Position.FixAction_Substitute_Template);
                     }
                     else if (At(0, "'todo'"))
                     {
-                        Expect(children, "'todo'", "'todo'");
-                        Expect(children, "String", "a note");
+                        Expect(children, "'todo'", Position.FixAction_Todo);
+                        Expect(children, "String", Position.FixAction_String);
                         if (At(0, "'on'"))
                         {
-                            Parse_FixTarget(children);
+                            Parse_FixTarget(children, Position.FixAction_String_FixTarget);
                         }
                     }
                     else if (At(0, "'custom'"))
                     {
-                        Expect(children, "'custom'", "'custom'");
-                        Expect(children, "Identifier", "a method name");
+                        Expect(children, "'custom'", Position.FixAction_Custom);
+                        Expect(children, "Identifier", Position.FixAction_Identifier);
                     }
                     else
                     {
                         if (At(0, "'add'"))
                         {
-                            throw new Failure(_pos + 1, "'attribute' or a modifier");
+                            throw new Failure(_pos + 1, Position.FixAction_Choice, Join(static labels =>
+                            {
+                                labels.Add(Label(Position.FixAction_Add_Attribute, "'attribute'"));
+                                Expected_Modifier(labels, Position.FixAction_Add_Modifier);
+                            }));
                         }
                         if (At(0, "'remove'"))
                         {
-                            throw new Failure(_pos + 1, "'attribute', 'statement' or a modifier");
+                            throw new Failure(_pos + 1, Position.FixAction_Choice, Join(static labels =>
+                            {
+                                labels.Add(Label(Position.FixAction_Remove_Attribute, "'attribute'"));
+                                labels.Add(Label(Position.FixAction_Statement, "'statement'"));
+                                Expected_Modifier(labels, Position.FixAction_Remove_Modifier);
+                            }));
                         }
-                        throw new Failure(_pos, "'add', 'remove', 'substitute', 'todo' or 'custom'");
+                        throw new Failure(_pos, Position.FixAction_Choice, ExpectedLabel(Position.FixAction_Choice) ?? Join(static labels =>
+                        {
+                            labels.Add(Label(Position.FixAction_Add, "'add'"));
+                            labels.Add(Label(Position.FixAction_Remove, "'remove'"));
+                            labels.Add(Label(Position.FixAction_Add2, "'add'"));
+                            labels.Add(Label(Position.FixAction_Remove2, "'remove'"));
+                            labels.Add(Label(Position.FixAction_Remove3, "'remove'"));
+                            labels.Add(Label(Position.FixAction_Substitute, "'substitute'"));
+                            labels.Add(Label(Position.FixAction_Todo, "'todo'"));
+                            labels.Add(Label(Position.FixAction_Custom, "'custom'"));
+                        }));
                     }
                 }
-                catch (Failure failure) when (failure.Index == from)
+                catch (Failure failure) when (Unwind(failure, from, Kind.FixAction, at, children))
                 {
-                    throw new Failure(from, "a fix action ('add', 'remove', 'substitute', 'todo' or 'custom')");
+                    throw;
                 }
+
                 into.Add(Make(Kind.FixAction, children, from));
             }
 
             // FixBody ::= INDENT ( FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )* | FixExample ( NEWLINE FixExample )* ) DEDENT
-            private void Parse_FixBody(global::System.Collections.Generic.List<Element> into)
+            private void Parse_FixBody(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
-                Expect(children, "INDENT", "an indented line");
+                try
                 {
-                    var from22 = _pos;
-                    var mark22 = children.Count;
-                    var depth22 = _depth;
-                    try
+                    Expect(children, "INDENT", Position.FixBody_Indent);
                     {
+                        var from22 = _pos;
+                        var mark22 = children.Count;
+                        var depth22 = _depth;
+                        try
                         {
-                            var from23 = _pos;
-                            var mark23 = children.Count;
-                            var depth23 = _depth;
-                            while (true)
                             {
-                                try
+                                var from23 = _pos;
+                                var mark23 = children.Count;
+                                var depth23 = _depth;
+                                while (true)
                                 {
-                                    if (At(0, "'add'") || At(0, "'custom'") || At(0, "'remove'") || At(0, "'substitute'") || At(0, "'todo'"))
+                                    try
                                     {
+                                        if (At(0, "'add'") || At(0, "'custom'") || At(0, "'remove'") || At(0, "'substitute'") || At(0, "'todo'"))
                                         {
-                                            var from24 = _pos;
-                                            var mark24 = children.Count;
-                                            var depth24 = _depth;
+                                            {
+                                                var from24 = _pos;
+                                                var mark24 = children.Count;
+                                                var depth24 = _depth;
+                                                while (true)
+                                                {
+                                                    try
+                                                    {
+                                                        Parse_FixAction(children, Position.FixBody_FixAction);
+                                                    }
+                                                    catch (Failure failure)
+                                                    {
+                                                        var misplaced24 = Recover(failure, children, from24, mark24, depth24, Kind.FixBody);
+                                                        if (!misplaced24 || !At(0, "NEWLINE") || _depth != depth24 || (At(0, "NEWLINE") && (At(1, "'add'") || At(1, "'custom'") || At(1, "'example'") || At(1, "'remove'") || At(1, "'substitute'") || At(1, "'todo'"))))
+                                                        {
+                                                            break;
+                                                        }
+                                                        children.Add(new Leaf(Advance(), "NEWLINE"));
+                                                        from24 = _pos;
+                                                        mark24 = children.Count;
+                                                        continue;
+                                                    }
+                                                    EndLine(children, from24, mark24, depth24);
+                                                    break;
+                                                }
+                                            }
                                             while (true)
                                             {
-                                                try
+                                                var before25 = _pos;
+                                                if ((At(0, "NEWLINE") && (At(1, "'add'") || At(1, "'custom'") || At(1, "'remove'") || At(1, "'substitute'") || At(1, "'todo'"))))
                                                 {
-                                                    Parse_FixAction(children);
-                                                }
-                                                catch (Failure failure)
-                                                {
-                                                    var misplaced24 = Recover(failure, children, from24, mark24, depth24, Kind.FixBody);
-                                                    if (!misplaced24 || !At(0, "NEWLINE") || _depth != depth24 || (At(0, "NEWLINE") && (At(1, "'add'") || At(1, "'custom'") || At(1, "'example'") || At(1, "'remove'") || At(1, "'substitute'") || At(1, "'todo'"))))
+                                                    Expect(children, "NEWLINE", Position.FixBody_Newline, static labels =>
                                                     {
-                                                        break;
-                                                    }
-                                                    children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                    from24 = _pos;
-                                                    mark24 = children.Count;
-                                                    continue;
-                                                }
-                                                EndLine(children, from24, mark24, depth24);
-                                                break;
-                                            }
-                                        }
-                                        while (true)
-                                        {
-                                            var before25 = _pos;
-                                            if ((At(0, "NEWLINE") && (At(1, "'add'") || At(1, "'custom'") || At(1, "'remove'") || At(1, "'substitute'") || At(1, "'todo'"))))
-                                            {
-                                                Expect(children, "NEWLINE", "the end of the line", "a fix action ('add', 'remove', 'substitute', 'todo' or 'custom')");
-                                                {
-                                                    var from26 = _pos;
-                                                    var mark26 = children.Count;
-                                                    var depth26 = _depth;
-                                                    while (true)
+                                                        Expected_FixAction(labels, Position.FixBody_Newline_FixAction);
+                                                    });
                                                     {
-                                                        try
+                                                        var from26 = _pos;
+                                                        var mark26 = children.Count;
+                                                        var depth26 = _depth;
+                                                        while (true)
                                                         {
-                                                            Parse_FixAction(children);
-                                                        }
-                                                        catch (Failure failure)
-                                                        {
-                                                            var misplaced26 = Recover(failure, children, from26, mark26, depth26, Kind.FixBody);
-                                                            if (!misplaced26 || !At(0, "NEWLINE") || _depth != depth26 || (At(0, "NEWLINE") && (At(1, "'add'") || At(1, "'custom'") || At(1, "'example'") || At(1, "'remove'") || At(1, "'substitute'") || At(1, "'todo'"))))
+                                                            try
                                                             {
-                                                                break;
+                                                                Parse_FixAction(children, Position.FixBody_Newline_FixAction);
                                                             }
-                                                            children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                            from26 = _pos;
-                                                            mark26 = children.Count;
-                                                            continue;
-                                                        }
-                                                        EndLine(children, from26, mark26, depth26);
-                                                        break;
-                                                    }
-                                                }
-                                            }
-                                            else if (At(0, "NEWLINE") && !(At(0, "DEDENT") || (At(0, "NEWLINE") && (At(1, "'example'")))))
-                                            {
-                                                BadLine(children, "a fix action ('add', 'remove', 'substitute', 'todo' or 'custom') or 'example'", Kind.FixBody);
-                                            }
-                                            else
-                                            {
-                                                break;
-                                            }
-                                            if (_pos == before25)
-                                            {
-                                                break;
-                                            }
-                                        }
-                                        while (true)
-                                        {
-                                            var before27 = _pos;
-                                            if (At(0, "NEWLINE"))
-                                            {
-                                                Expect(children, "NEWLINE", "the end of the line", "'example'");
-                                                {
-                                                    var from28 = _pos;
-                                                    var mark28 = children.Count;
-                                                    var depth28 = _depth;
-                                                    while (true)
-                                                    {
-                                                        try
-                                                        {
-                                                            Parse_FixExample(children);
-                                                        }
-                                                        catch (Failure failure)
-                                                        {
-                                                            var misplaced28 = Recover(failure, children, from28, mark28, depth28, Kind.FixBody);
-                                                            if (!misplaced28 || !At(0, "NEWLINE") || _depth != depth28 || (At(0, "NEWLINE") && (At(1, "'example'"))))
+                                                            catch (Failure failure)
                                                             {
-                                                                break;
+                                                                var misplaced26 = Recover(failure, children, from26, mark26, depth26, Kind.FixBody);
+                                                                if (!misplaced26 || !At(0, "NEWLINE") || _depth != depth26 || (At(0, "NEWLINE") && (At(1, "'add'") || At(1, "'custom'") || At(1, "'example'") || At(1, "'remove'") || At(1, "'substitute'") || At(1, "'todo'"))))
+                                                                {
+                                                                    break;
+                                                                }
+                                                                children.Add(new Leaf(Advance(), "NEWLINE"));
+                                                                from26 = _pos;
+                                                                mark26 = children.Count;
+                                                                continue;
                                                             }
-                                                            children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                            from28 = _pos;
-                                                            mark28 = children.Count;
-                                                            continue;
+                                                            EndLine(children, from26, mark26, depth26);
+                                                            break;
                                                         }
-                                                        EndLine(children, from28, mark28, depth28);
-                                                        break;
                                                     }
                                                 }
+                                                else if (At(0, "NEWLINE") && !(At(0, "DEDENT") || (At(0, "NEWLINE") && (At(1, "'example'")))))
+                                                {
+                                                    BadLine(children, Position.FixBody_Newline_FixAction, static labels =>
+                                                    {
+                                                        Expected_FixAction(labels, Position.FixBody_Newline_FixAction);
+                                                        {
+                                                            var sorted = new global::System.Collections.Generic.List<string>();
+                                                            sorted.Add(TokenLabel("'example'"));
+                                                            sorted.Sort(string.CompareOrdinal);
+                                                            labels.AddRange(sorted);
+                                                        }
+                                                    }, Kind.FixBody);
+                                                }
+                                                else
+                                                {
+                                                    break;
+                                                }
+                                                if (_pos == before25)
+                                                {
+                                                    break;
+                                                }
                                             }
-                                            else if (At(0, "NEWLINE") && !(At(0, "DEDENT")))
-                                            {
-                                                BadLine(children, "'example'", Kind.FixBody);
-                                            }
-                                            else
-                                            {
-                                                break;
-                                            }
-                                            if (_pos == before27)
-                                            {
-                                                break;
-                                            }
-                                        }
-                                    }
-                                    else if (At(0, "'example'"))
-                                    {
-                                        {
-                                            var from29 = _pos;
-                                            var mark29 = children.Count;
-                                            var depth29 = _depth;
                                             while (true)
                                             {
-                                                try
+                                                var before27 = _pos;
+                                                if (At(0, "NEWLINE"))
                                                 {
-                                                    Parse_FixExample(children);
-                                                }
-                                                catch (Failure failure)
-                                                {
-                                                    var misplaced29 = Recover(failure, children, from29, mark29, depth29, Kind.FixBody);
-                                                    if (!misplaced29 || !At(0, "NEWLINE") || _depth != depth29 || (At(0, "NEWLINE") && (At(1, "'example'"))))
+                                                    Expect(children, "NEWLINE", Position.FixBody_Newline2, static labels =>
                                                     {
-                                                        break;
-                                                    }
-                                                    children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                    from29 = _pos;
-                                                    mark29 = children.Count;
-                                                    continue;
-                                                }
-                                                EndLine(children, from29, mark29, depth29);
-                                                break;
-                                            }
-                                        }
-                                        while (true)
-                                        {
-                                            var before30 = _pos;
-                                            if (At(0, "NEWLINE"))
-                                            {
-                                                Expect(children, "NEWLINE", "the end of the line", "'example'");
-                                                {
-                                                    var from31 = _pos;
-                                                    var mark31 = children.Count;
-                                                    var depth31 = _depth;
-                                                    while (true)
+                                                        Expected_FixExample(labels, Position.FixBody_Newline_FixExample);
+                                                    });
                                                     {
-                                                        try
+                                                        var from28 = _pos;
+                                                        var mark28 = children.Count;
+                                                        var depth28 = _depth;
+                                                        while (true)
                                                         {
-                                                            Parse_FixExample(children);
-                                                        }
-                                                        catch (Failure failure)
-                                                        {
-                                                            var misplaced31 = Recover(failure, children, from31, mark31, depth31, Kind.FixBody);
-                                                            if (!misplaced31 || !At(0, "NEWLINE") || _depth != depth31 || (At(0, "NEWLINE") && (At(1, "'example'"))))
+                                                            try
                                                             {
-                                                                break;
+                                                                Parse_FixExample(children, Position.FixBody_Newline_FixExample);
                                                             }
-                                                            children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                            from31 = _pos;
-                                                            mark31 = children.Count;
-                                                            continue;
+                                                            catch (Failure failure)
+                                                            {
+                                                                var misplaced28 = Recover(failure, children, from28, mark28, depth28, Kind.FixBody);
+                                                                if (!misplaced28 || !At(0, "NEWLINE") || _depth != depth28 || (At(0, "NEWLINE") && (At(1, "'example'"))))
+                                                                {
+                                                                    break;
+                                                                }
+                                                                children.Add(new Leaf(Advance(), "NEWLINE"));
+                                                                from28 = _pos;
+                                                                mark28 = children.Count;
+                                                                continue;
+                                                            }
+                                                            EndLine(children, from28, mark28, depth28);
+                                                            break;
                                                         }
-                                                        EndLine(children, from31, mark31, depth31);
-                                                        break;
                                                     }
                                                 }
-                                            }
-                                            else if (At(0, "NEWLINE") && !(At(0, "DEDENT")))
-                                            {
-                                                BadLine(children, "'example'", Kind.FixBody);
-                                            }
-                                            else
-                                            {
-                                                break;
-                                            }
-                                            if (_pos == before30)
-                                            {
-                                                break;
+                                                else if (At(0, "NEWLINE") && !(At(0, "DEDENT")))
+                                                {
+                                                    BadLine(children, Position.FixBody_Newline_FixExample, static labels =>
+                                                    {
+                                                        Expected_FixExample(labels, Position.FixBody_Newline_FixExample);
+                                                    }, Kind.FixBody);
+                                                }
+                                                else
+                                                {
+                                                    break;
+                                                }
+                                                if (_pos == before27)
+                                                {
+                                                    break;
+                                                }
                                             }
                                         }
+                                        else if (At(0, "'example'"))
+                                        {
+                                            {
+                                                var from29 = _pos;
+                                                var mark29 = children.Count;
+                                                var depth29 = _depth;
+                                                while (true)
+                                                {
+                                                    try
+                                                    {
+                                                        Parse_FixExample(children, Position.FixBody_FixExample);
+                                                    }
+                                                    catch (Failure failure)
+                                                    {
+                                                        var misplaced29 = Recover(failure, children, from29, mark29, depth29, Kind.FixBody);
+                                                        if (!misplaced29 || !At(0, "NEWLINE") || _depth != depth29 || (At(0, "NEWLINE") && (At(1, "'example'"))))
+                                                        {
+                                                            break;
+                                                        }
+                                                        children.Add(new Leaf(Advance(), "NEWLINE"));
+                                                        from29 = _pos;
+                                                        mark29 = children.Count;
+                                                        continue;
+                                                    }
+                                                    EndLine(children, from29, mark29, depth29);
+                                                    break;
+                                                }
+                                            }
+                                            while (true)
+                                            {
+                                                var before30 = _pos;
+                                                if (At(0, "NEWLINE"))
+                                                {
+                                                    Expect(children, "NEWLINE", Position.FixBody_Newline3, static labels =>
+                                                    {
+                                                        Expected_FixExample(labels, Position.FixBody_Newline_FixExample2);
+                                                    });
+                                                    {
+                                                        var from31 = _pos;
+                                                        var mark31 = children.Count;
+                                                        var depth31 = _depth;
+                                                        while (true)
+                                                        {
+                                                            try
+                                                            {
+                                                                Parse_FixExample(children, Position.FixBody_Newline_FixExample2);
+                                                            }
+                                                            catch (Failure failure)
+                                                            {
+                                                                var misplaced31 = Recover(failure, children, from31, mark31, depth31, Kind.FixBody);
+                                                                if (!misplaced31 || !At(0, "NEWLINE") || _depth != depth31 || (At(0, "NEWLINE") && (At(1, "'example'"))))
+                                                                {
+                                                                    break;
+                                                                }
+                                                                children.Add(new Leaf(Advance(), "NEWLINE"));
+                                                                from31 = _pos;
+                                                                mark31 = children.Count;
+                                                                continue;
+                                                            }
+                                                            EndLine(children, from31, mark31, depth31);
+                                                            break;
+                                                        }
+                                                    }
+                                                }
+                                                else if (At(0, "NEWLINE") && !(At(0, "DEDENT")))
+                                                {
+                                                    BadLine(children, Position.FixBody_Newline_FixExample2, static labels =>
+                                                    {
+                                                        Expected_FixExample(labels, Position.FixBody_Newline_FixExample2);
+                                                    }, Kind.FixBody);
+                                                }
+                                                else
+                                                {
+                                                    break;
+                                                }
+                                                if (_pos == before30)
+                                                {
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                        else
+                                        {
+                                            throw new Failure(_pos, Position.FixBody_Choice, ExpectedLabel(Position.FixBody_Choice) ?? Join(static labels =>
+                                            {
+                                                Expected_FixAction(labels, Position.FixBody_FixAction);
+                                                Expected_FixExample(labels, Position.FixBody_FixExample);
+                                            }));
+                                        }
                                     }
-                                    else
+                                    catch (Failure failure)
                                     {
-                                        throw new Failure(_pos, "a fix action ('add', 'remove', 'substitute', 'todo' or 'custom') or 'example'");
+                                        Recover(failure, children, from23, mark23, depth23, Kind.FixBody);
+                                        if (!At(0, "NEWLINE") || _depth != depth23)
+                                        {
+                                            break;
+                                        }
+                                        children.Add(new Leaf(Advance(), "NEWLINE"));
+                                        from23 = _pos;
+                                        mark23 = children.Count;
+                                        continue;
                                     }
+                                    EndLine(children, from23, mark23, depth23);
+                                    break;
                                 }
-                                catch (Failure failure)
-                                {
-                                    Recover(failure, children, from23, mark23, depth23, Kind.FixBody);
-                                    if (!At(0, "NEWLINE") || _depth != depth23)
-                                    {
-                                        break;
-                                    }
-                                    children.Add(new Leaf(Advance(), "NEWLINE"));
-                                    from23 = _pos;
-                                    mark23 = children.Count;
-                                    continue;
-                                }
-                                EndLine(children, from23, mark23, depth23);
-                                break;
                             }
                         }
+                        catch (Failure failure)
+                        {
+                            RecoverPart(failure, children, from22, mark22, depth22, block: true);
+                        }
                     }
-                    catch (Failure failure)
-                    {
-                        RecoverPart(failure, children, from22, mark22, depth22, block: true);
-                    }
+                    Expect(children, "DEDENT", Position.FixBody_Dedent);
                 }
-                Expect(children, "DEDENT", "the end of the line");
+                catch (Failure failure) when (Unwind(failure, from, Kind.FixBody, at, children))
+                {
+                    throw;
+                }
+
                 into.Add(Make(Kind.FixBody, children, from));
             }
 
             // FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock
-            private void Parse_FixExample(global::System.Collections.Generic.List<Element> into)
+            private void Parse_FixExample(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
-                Expect(children, "'example'", "'example'");
-                if (At(0, "'in'") || At(0, "CodeBlock") || At(0, "String"))
+                try
                 {
-                    if (At(0, "String"))
+                    Expect(children, "'example'", Position.FixExample_Example);
+                    if (At(0, "'in'") || At(0, "CodeBlock") || At(0, "String"))
                     {
-                        Expect(children, "String", "a string");
+                        if (At(0, "String"))
+                        {
+                            Expect(children, "String", Position.FixExample_String);
+                        }
+                        if (At(0, "'in'"))
+                        {
+                            Parse_FileName(children, Position.FixExample_FileName);
+                        }
+                        Expect(children, "CodeBlock", Position.FixExample_CodeBlock);
                     }
+                    else if (At(0, "Integer"))
+                    {
+                        Expect(children, "Integer", Position.FixExample_Integer);
+                    }
+                    else
+                    {
+                        throw new Failure(_pos, Position.FixExample_Choice, ExpectedLabel(Position.FixExample_Choice) ?? Join(static labels =>
+                        {
+                            labels.Add(Label(Position.FixExample_String, "String"));
+                            Expected_FileName(labels, Position.FixExample_FileName);
+                            labels.Add(Label(Position.FixExample_CodeBlock, "CodeBlock"));
+                            labels.Add(Label(Position.FixExample_Integer, "Integer"));
+                        }));
+                    }
+                    Expect(children, "NEWLINE", Position.FixExample_Newline, static labels =>
+                    {
+                        labels.Add(Label(Position.FixExample_Becomes, "'becomes'"));
+                    });
+                    Expect(children, "'becomes'", Position.FixExample_Becomes);
                     if (At(0, "'in'"))
                     {
-                        Parse_FileName(children);
+                        Parse_FileName(children, Position.FixExample_Becomes_FileName);
                     }
-                    Expect(children, "CodeBlock", "a code block");
+                    Expect(children, "CodeBlock", Position.FixExample_CodeBlock2);
                 }
-                else if (At(0, "Integer"))
+                catch (Failure failure) when (Unwind(failure, from, Kind.FixExample, at, children))
                 {
-                    Expect(children, "Integer", "a number");
+                    throw;
                 }
-                else
-                {
-                    throw new Failure(_pos, "a code block, or the number of one of the rule's examples, as in 'example 1'");
-                }
-                Expect(children, "NEWLINE", "'becomes' on the next line, at the same indentation as 'example', with the code once the fix has run", "'becomes' on the next line, at the same indentation as 'example', with the code once the fix has run");
-                Expect(children, "'becomes'", "'becomes' on the next line, at the same indentation as 'example', with the code once the fix has run");
-                if (At(0, "'in'"))
-                {
-                    Parse_FileName(children);
-                }
-                Expect(children, "CodeBlock", "a code block");
+
                 into.Add(Make(Kind.FixExample, children, from));
             }
 
             // FixTarget ::= 'on' ( 'symbol' | 'site' | 'site' 'type' )
-            private void Parse_FixTarget(global::System.Collections.Generic.List<Element> into)
+            private void Parse_FixTarget(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
-                Expect(children, "'on'", "'on'");
-                if (At(0, "'symbol'"))
+                try
                 {
-                    Expect(children, "'symbol'", "'symbol'");
-                }
-                else if ((At(0, "'site'") && (At(1, "DEDENT") || At(1, "NEWLINE"))))
-                {
-                    Expect(children, "'site'", "'site'");
-                }
-                else if ((At(0, "'site'") && (At(1, "'type'"))))
-                {
-                    Expect(children, "'site'", "'site'");
-                    Expect(children, "'type'", "'type'");
-                }
-                else
-                {
-                    if (At(0, "'site'"))
+                    Expect(children, "'on'", Position.FixTarget_On);
+                    if (At(0, "'symbol'"))
                     {
-                        Expect(children, "'site'", "'site'");
+                        Expect(children, "'symbol'", Position.FixTarget_Symbol);
+                    }
+                    else if ((At(0, "'site'") && (At(1, "DEDENT") || At(1, "NEWLINE"))))
+                    {
+                        Expect(children, "'site'", Position.FixTarget_Site);
+                    }
+                    else if ((At(0, "'site'") && (At(1, "'type'"))))
+                    {
+                        Expect(children, "'site'", Position.FixTarget_Site2);
+                        Expect(children, "'type'", Position.FixTarget_Type);
                     }
                     else
                     {
-                        throw new Failure(_pos, "'symbol', 'site' or 'site type'");
+                        if (At(0, "'site'"))
+                        {
+                            Expect(children, "'site'", Position.FixTarget_Site);
+                        }
+                        else
+                        {
+                            throw new Failure(_pos, Position.FixTarget_Choice, ExpectedLabel(Position.FixTarget_Choice) ?? Join(static labels =>
+                            {
+                                labels.Add(Label(Position.FixTarget_Symbol, "'symbol'"));
+                                labels.Add(Label(Position.FixTarget_Site, "'site'"));
+                                labels.Add(Label(Position.FixTarget_Site2, "'site'"));
+                            }));
+                        }
                     }
                 }
+                catch (Failure failure) when (Unwind(failure, from, Kind.FixTarget, at, children))
+                {
+                    throw;
+                }
+
                 into.Add(Make(Kind.FixTarget, children, from));
             }
 
             // GenericSuffix ::= '<' ','* '>' | '<' TypeRef ( ',' TypeRef )* '>'
-            private void Parse_GenericSuffix(global::System.Collections.Generic.List<Element> into)
+            private void Parse_GenericSuffix(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
-                if ((At(0, "'<'") && (At(1, "','") || At(1, "'>'"))))
+                try
                 {
-                    Expect(children, "'<'", "'<'");
-                    while (true)
+                    if ((At(0, "'<'") && (At(1, "','") || At(1, "'>'"))))
                     {
-                        var before32 = _pos;
-                        if (At(0, "','"))
+                        Expect(children, "'<'", Position.GenericSuffix_LessThan);
+                        while (true)
                         {
-                            Expect(children, "','", "','");
+                            var before32 = _pos;
+                            if (At(0, "','"))
+                            {
+                                Expect(children, "','", Position.GenericSuffix_LessThan_Comma);
+                            }
+                            else
+                            {
+                                break;
+                            }
+                            if (_pos == before32)
+                            {
+                                break;
+                            }
                         }
-                        else
-                        {
-                            break;
-                        }
-                        if (_pos == before32)
-                        {
-                            break;
-                        }
+                        Expect(children, "'>'", Position.GenericSuffix_GreaterThan);
                     }
-                    Expect(children, "'>'", "'>'");
+                    else if ((At(0, "'<'") && (At(1, "Identifier"))))
+                    {
+                        Expect(children, "'<'", Position.GenericSuffix_LessThan2);
+                        Parse_TypeRef(children, Position.GenericSuffix_LessThan_TypeRef);
+                        while (true)
+                        {
+                            var before33 = _pos;
+                            if (At(0, "','"))
+                            {
+                                Expect(children, "','", Position.GenericSuffix_Comma);
+                                Parse_TypeRef(children, Position.GenericSuffix_Comma_TypeRef);
+                            }
+                            else
+                            {
+                                break;
+                            }
+                            if (_pos == before33)
+                            {
+                                break;
+                            }
+                        }
+                        Expect(children, "'>'", Position.GenericSuffix_GreaterThan2);
+                    }
+                    else
+                    {
+                        if (At(0, "'<'"))
+                        {
+                            throw new Failure(_pos + 1, Position.GenericSuffix_Choice, Join(static labels =>
+                            {
+                                labels.Add(Label(Position.GenericSuffix_LessThan_Comma, "','"));
+                                labels.Add(Label(Position.GenericSuffix_GreaterThan, "'>'"));
+                                Expected_TypeRef(labels, Position.GenericSuffix_LessThan_TypeRef);
+                            }));
+                        }
+                        throw new Failure(_pos, Position.GenericSuffix_Choice, ExpectedLabel(Position.GenericSuffix_Choice) ?? Join(static labels =>
+                        {
+                            labels.Add(Label(Position.GenericSuffix_LessThan, "'<'"));
+                            labels.Add(Label(Position.GenericSuffix_LessThan2, "'<'"));
+                        }));
+                    }
                 }
-                else if ((At(0, "'<'") && (At(1, "Identifier"))))
+                catch (Failure failure) when (Unwind(failure, from, Kind.GenericSuffix, at, children))
                 {
-                    Expect(children, "'<'", "'<'");
-                    Parse_TypeRef(children);
-                    while (true)
-                    {
-                        var before33 = _pos;
-                        if (At(0, "','"))
-                        {
-                            Expect(children, "','", "','");
-                            Parse_TypeRef(children);
-                        }
-                        else
-                        {
-                            break;
-                        }
-                        if (_pos == before33)
-                        {
-                            break;
-                        }
-                    }
-                    Expect(children, "'>'", "'>'");
+                    throw;
                 }
-                else
-                {
-                    if (At(0, "'<'"))
-                    {
-                        throw new Failure(_pos + 1, "',', '>' or a name");
-                    }
-                    throw new Failure(_pos, "'<'");
-                }
+
                 into.Add(Make(Kind.GenericSuffix, children, from));
             }
 
             // Header ::= 'namespace' QualifiedName ( 'version' Integer )? | 'version' Integer
-            private void Parse_Header(global::System.Collections.Generic.List<Element> into)
+            private void Parse_Header(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
-                if (At(0, "'namespace'"))
+                try
                 {
-                    Expect(children, "'namespace'", "'namespace'");
+                    if (At(0, "'namespace'"))
                     {
-                        var at34 = _pos;
-                        try
+                        Expect(children, "'namespace'", Position.Header_Namespace);
+                        Parse_QualifiedName(children, Position.Header_QualifiedName);
+                        if (At(0, "'version'"))
                         {
-                            Parse_QualifiedName(children);
-                        }
-                        catch (Failure failure) when (failure.Index == at34)
-                        {
-                            throw new Failure(at34, "the rule set's namespace");
+                            Expect(children, "'version'", Position.Header_Version);
+                            Expect(children, "Integer", Position.Header_Version_Integer);
                         }
                     }
-                    if (At(0, "'version'"))
+                    else if (At(0, "'version'"))
                     {
-                        Expect(children, "'version'", "'version'");
-                        Expect(children, "Integer", "a version number");
+                        Expect(children, "'version'", Position.Header_Version2);
+                        Expect(children, "Integer", Position.Header_Version_Integer2);
+                    }
+                    else
+                    {
+                        throw new Failure(_pos, Position.Header_Choice, ExpectedLabel(Position.Header_Choice) ?? Join(static labels =>
+                        {
+                            labels.Add(Label(Position.Header_Namespace, "'namespace'"));
+                            labels.Add(Label(Position.Header_Version2, "'version'"));
+                        }));
                     }
                 }
-                else if (At(0, "'version'"))
+                catch (Failure failure) when (Unwind(failure, from, Kind.Header, at, children))
                 {
-                    Expect(children, "'version'", "'version'");
-                    Expect(children, "Integer", "a version number");
+                    throw;
                 }
-                else
-                {
-                    throw new Failure(_pos, "'namespace' or 'version'");
-                }
+
                 into.Add(Make(Kind.Header, children, from));
             }
 
             // Item ::= Selector | Prelude | Target | Rule
-            private void Parse_Item(global::System.Collections.Generic.List<Element> into)
+            private void Parse_Item(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
                 try
                 {
                     if (At(0, "'selector'"))
+                    {
+                        {
+                            var from34 = _pos;
+                            var mark34 = children.Count;
+                            var depth34 = _depth;
+                            while (true)
+                            {
+                                try
+                                {
+                                    Parse_Selector(children, Position.Item_Selector);
+                                }
+                                catch (Failure failure)
+                                {
+                                    var misplaced34 = Recover(failure, children, from34, mark34, depth34, Kind.Item);
+                                    if (!misplaced34 || !At(0, "NEWLINE") || _depth != depth34 || (At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
+                                    {
+                                        break;
+                                    }
+                                    children.Add(new Leaf(Advance(), "NEWLINE"));
+                                    from34 = _pos;
+                                    mark34 = children.Count;
+                                    continue;
+                                }
+                                EndLine(children, from34, mark34, depth34);
+                                break;
+                            }
+                        }
+                    }
+                    else if (At(0, "'prelude'"))
                     {
                         {
                             var from35 = _pos;
@@ -3931,7 +6007,7 @@ namespace Rules.Compiler.Language
                             {
                                 try
                                 {
-                                    Parse_Selector(children);
+                                    Parse_Prelude(children, Position.Item_Prelude);
                                 }
                                 catch (Failure failure)
                                 {
@@ -3950,7 +6026,7 @@ namespace Rules.Compiler.Language
                             }
                         }
                     }
-                    else if (At(0, "'prelude'"))
+                    else if (At(0, "'target'"))
                     {
                         {
                             var from36 = _pos;
@@ -3960,7 +6036,7 @@ namespace Rules.Compiler.Language
                             {
                                 try
                                 {
-                                    Parse_Prelude(children);
+                                    Parse_Target(children, Position.Item_Target);
                                 }
                                 catch (Failure failure)
                                 {
@@ -3979,7 +6055,7 @@ namespace Rules.Compiler.Language
                             }
                         }
                     }
-                    else if (At(0, "'target'"))
+                    else if (At(0, "'rule'"))
                     {
                         {
                             var from37 = _pos;
@@ -3989,7 +6065,7 @@ namespace Rules.Compiler.Language
                             {
                                 try
                                 {
-                                    Parse_Target(children);
+                                    Parse_Rule(children, Position.Item_Rule);
                                 }
                                 catch (Failure failure)
                                 {
@@ -4008,49 +6084,27 @@ namespace Rules.Compiler.Language
                             }
                         }
                     }
-                    else if (At(0, "'rule'"))
-                    {
-                        {
-                            var from38 = _pos;
-                            var mark38 = children.Count;
-                            var depth38 = _depth;
-                            while (true)
-                            {
-                                try
-                                {
-                                    Parse_Rule(children);
-                                }
-                                catch (Failure failure)
-                                {
-                                    var misplaced38 = Recover(failure, children, from38, mark38, depth38, Kind.Item);
-                                    if (!misplaced38 || !At(0, "NEWLINE") || _depth != depth38 || (At(0, "NEWLINE") && (At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
-                                    {
-                                        break;
-                                    }
-                                    children.Add(new Leaf(Advance(), "NEWLINE"));
-                                    from38 = _pos;
-                                    mark38 = children.Count;
-                                    continue;
-                                }
-                                EndLine(children, from38, mark38, depth38);
-                                break;
-                            }
-                        }
-                    }
                     else
                     {
-                        throw new Failure(_pos, "'selector', 'prelude', 'target' or 'rule'");
+                        throw new Failure(_pos, Position.Item_Choice, ExpectedLabel(Position.Item_Choice) ?? Join(static labels =>
+                        {
+                            Expected_Selector(labels, Position.Item_Selector);
+                            Expected_Prelude(labels, Position.Item_Prelude);
+                            Expected_Target(labels, Position.Item_Target);
+                            Expected_Rule(labels, Position.Item_Rule);
+                        }));
                     }
                 }
-                catch (Failure failure) when (failure.Index == from)
+                catch (Failure failure) when (Unwind(failure, from, Kind.Item, at, children))
                 {
-                    throw new Failure(from, "'rule', 'selector', 'prelude' or 'target'");
+                    throw;
                 }
+
                 into.Add(Make(Kind.Item, children, from));
             }
 
             // Line ::= OrExpr Locate? | Locate
-            private void Parse_Line(global::System.Collections.Generic.List<Element> into)
+            private void Parse_Line(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
@@ -4058,60 +6112,77 @@ namespace Rules.Compiler.Language
                 {
                     if (At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier"))
                     {
-                        Parse_OrExpr(children);
+                        Parse_OrExpr(children, Position.Line_OrExpr);
                         if (At(0, "'in'") || At(0, "'to'"))
                         {
-                            Parse_Locate(children);
+                            Parse_Locate(children, Position.Line_Locate);
                         }
                     }
                     else if (At(0, "'in'") || At(0, "'to'"))
                     {
-                        Parse_Locate(children);
+                        Parse_Locate(children, Position.Line_Locate2);
                     }
                     else
                     {
-                        throw new Failure(_pos, "a condition, 'in' or 'to'");
+                        throw new Failure(_pos, Position.Line_Choice, ExpectedLabel(Position.Line_Choice) ?? Join(static labels =>
+                        {
+                            Expected_OrExpr(labels, Position.Line_OrExpr);
+                            Expected_Locate(labels, Position.Line_Locate2);
+                        }));
                     }
                 }
-                catch (Failure failure) when (failure.Index == from)
+                catch (Failure failure) when (Unwind(failure, from, Kind.Line, at, children))
                 {
-                    throw new Failure(from, "a condition");
+                    throw;
                 }
+
                 into.Add(Make(Kind.Line, children, from));
             }
 
             // Locate ::= 'in' OrExpr Locate? | 'to' OrExpr Locate?
-            private void Parse_Locate(global::System.Collections.Generic.List<Element> into)
+            private void Parse_Locate(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
-                if (At(0, "'in'"))
+                try
                 {
-                    Expect(children, "'in'", "'in'");
-                    Parse_OrExpr(children);
-                    if (At(0, "'in'") || At(0, "'to'"))
+                    if (At(0, "'in'"))
                     {
-                        Parse_Locate(children);
+                        Expect(children, "'in'", Position.Locate_In);
+                        Parse_OrExpr(children, Position.Locate_In_OrExpr);
+                        if (At(0, "'in'") || At(0, "'to'"))
+                        {
+                            Parse_Locate(children, Position.Locate_Locate);
+                        }
+                    }
+                    else if (At(0, "'to'"))
+                    {
+                        Expect(children, "'to'", Position.Locate_To);
+                        Parse_OrExpr(children, Position.Locate_To_OrExpr);
+                        if (At(0, "'in'") || At(0, "'to'"))
+                        {
+                            Parse_Locate(children, Position.Locate_Locate2);
+                        }
+                    }
+                    else
+                    {
+                        throw new Failure(_pos, Position.Locate_Choice, ExpectedLabel(Position.Locate_Choice) ?? Join(static labels =>
+                        {
+                            labels.Add(Label(Position.Locate_In, "'in'"));
+                            labels.Add(Label(Position.Locate_To, "'to'"));
+                        }));
                     }
                 }
-                else if (At(0, "'to'"))
+                catch (Failure failure) when (Unwind(failure, from, Kind.Locate, at, children))
                 {
-                    Expect(children, "'to'", "'to'");
-                    Parse_OrExpr(children);
-                    if (At(0, "'in'") || At(0, "'to'"))
-                    {
-                        Parse_Locate(children);
-                    }
+                    throw;
                 }
-                else
-                {
-                    throw new Failure(_pos, "'in' or 'to'");
-                }
+
                 into.Add(Make(Kind.Locate, children, from));
             }
 
             // Modifier ::= Accessibility | 'static' | 'abstract' | 'sealed' | 'virtual' | 'override' | 'async' | 'readonly' | 'partial' | 'const'
-            private void Parse_Modifier(global::System.Collections.Generic.List<Element> into)
+            private void Parse_Modifier(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
@@ -4119,143 +6190,226 @@ namespace Rules.Compiler.Language
                 {
                     if (At(0, "'internal'") || At(0, "'private'") || At(0, "'protected'") || At(0, "'public'"))
                     {
-                        Parse_Accessibility(children);
+                        Parse_Accessibility(children, Position.Modifier_Accessibility);
                     }
                     else if (At(0, "'static'"))
                     {
-                        Expect(children, "'static'", "'static'");
+                        Expect(children, "'static'", Position.Modifier_Static);
                     }
                     else if (At(0, "'abstract'"))
                     {
-                        Expect(children, "'abstract'", "'abstract'");
+                        Expect(children, "'abstract'", Position.Modifier_Abstract);
                     }
                     else if (At(0, "'sealed'"))
                     {
-                        Expect(children, "'sealed'", "'sealed'");
+                        Expect(children, "'sealed'", Position.Modifier_Sealed);
                     }
                     else if (At(0, "'virtual'"))
                     {
-                        Expect(children, "'virtual'", "'virtual'");
+                        Expect(children, "'virtual'", Position.Modifier_Virtual);
                     }
                     else if (At(0, "'override'"))
                     {
-                        Expect(children, "'override'", "'override'");
+                        Expect(children, "'override'", Position.Modifier_Override);
                     }
                     else if (At(0, "'async'"))
                     {
-                        Expect(children, "'async'", "'async'");
+                        Expect(children, "'async'", Position.Modifier_Async);
                     }
                     else if (At(0, "'readonly'"))
                     {
-                        Expect(children, "'readonly'", "'readonly'");
+                        Expect(children, "'readonly'", Position.Modifier_Readonly);
                     }
                     else if (At(0, "'partial'"))
                     {
-                        Expect(children, "'partial'", "'partial'");
+                        Expect(children, "'partial'", Position.Modifier_Partial);
                     }
                     else if (At(0, "'const'"))
                     {
-                        Expect(children, "'const'", "'const'");
+                        Expect(children, "'const'", Position.Modifier_Const);
                     }
                     else
                     {
-                        throw new Failure(_pos, "'public', 'internal', 'protected', 'private', 'static', 'abstract', 'sealed', 'virtual', 'override', 'async', 'readonly', 'partial' or 'const'");
+                        throw new Failure(_pos, Position.Modifier_Choice, ExpectedLabel(Position.Modifier_Choice) ?? Join(static labels =>
+                        {
+                            Expected_Accessibility(labels, Position.Modifier_Accessibility);
+                            labels.Add(Label(Position.Modifier_Static, "'static'"));
+                            labels.Add(Label(Position.Modifier_Abstract, "'abstract'"));
+                            labels.Add(Label(Position.Modifier_Sealed, "'sealed'"));
+                            labels.Add(Label(Position.Modifier_Virtual, "'virtual'"));
+                            labels.Add(Label(Position.Modifier_Override, "'override'"));
+                            labels.Add(Label(Position.Modifier_Async, "'async'"));
+                            labels.Add(Label(Position.Modifier_Readonly, "'readonly'"));
+                            labels.Add(Label(Position.Modifier_Partial, "'partial'"));
+                            labels.Add(Label(Position.Modifier_Const, "'const'"));
+                        }));
                     }
                 }
-                catch (Failure failure) when (failure.Index == from)
+                catch (Failure failure) when (Unwind(failure, from, Kind.Modifier, at, children))
                 {
-                    throw new Failure(from, "a modifier");
+                    throw;
                 }
+
                 into.Add(Make(Kind.Modifier, children, from));
             }
 
             // NamePart ::= Identifier GenericSuffix?
-            private void Parse_NamePart(global::System.Collections.Generic.List<Element> into)
+            private void Parse_NamePart(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
-                Expect(children, "Identifier", "a name");
-                if (At(0, "'<'"))
+                try
                 {
-                    Parse_GenericSuffix(children);
+                    Expect(children, "Identifier", Position.NamePart_Identifier);
+                    if (At(0, "'<'"))
+                    {
+                        Parse_GenericSuffix(children, Position.NamePart_GenericSuffix);
+                    }
                 }
+                catch (Failure failure) when (Unwind(failure, from, Kind.NamePart, at, children))
+                {
+                    throw;
+                }
+
                 into.Add(Make(Kind.NamePart, children, from));
             }
 
             // NameTest ::= 'prefix' StringSet | 'suffix' StringSet | 'case' Case | 'word' StringSet
-            private void Parse_NameTest(global::System.Collections.Generic.List<Element> into)
+            private void Parse_NameTest(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
-                if (At(0, "'prefix'"))
+                try
                 {
-                    Expect(children, "'prefix'", "'prefix'");
-                    Parse_StringSet(children);
+                    if (At(0, "'prefix'"))
+                    {
+                        Expect(children, "'prefix'", Position.NameTest_Prefix);
+                        Parse_StringSet(children, Position.NameTest_Prefix_StringSet);
+                    }
+                    else if (At(0, "'suffix'"))
+                    {
+                        Expect(children, "'suffix'", Position.NameTest_Suffix);
+                        Parse_StringSet(children, Position.NameTest_Suffix_StringSet);
+                    }
+                    else if (At(0, "'case'"))
+                    {
+                        Expect(children, "'case'", Position.NameTest_Case);
+                        Parse_Case(children, Position.NameTest_Case_Case);
+                    }
+                    else if (At(0, "'word'"))
+                    {
+                        Expect(children, "'word'", Position.NameTest_Word);
+                        Parse_StringSet(children, Position.NameTest_Word_StringSet);
+                    }
+                    else
+                    {
+                        throw new Failure(_pos, Position.NameTest_Choice, ExpectedLabel(Position.NameTest_Choice) ?? Join(static labels =>
+                        {
+                            labels.Add(Label(Position.NameTest_Prefix, "'prefix'"));
+                            labels.Add(Label(Position.NameTest_Suffix, "'suffix'"));
+                            labels.Add(Label(Position.NameTest_Case, "'case'"));
+                            labels.Add(Label(Position.NameTest_Word, "'word'"));
+                        }));
+                    }
                 }
-                else if (At(0, "'suffix'"))
+                catch (Failure failure) when (Unwind(failure, from, Kind.NameTest, at, children))
                 {
-                    Expect(children, "'suffix'", "'suffix'");
-                    Parse_StringSet(children);
+                    throw;
                 }
-                else if (At(0, "'case'"))
-                {
-                    Expect(children, "'case'", "'case'");
-                    Parse_Case(children);
-                }
-                else if (At(0, "'word'"))
-                {
-                    Expect(children, "'word'", "'word'");
-                    Parse_StringSet(children);
-                }
-                else
-                {
-                    throw new Failure(_pos, "'prefix', 'suffix', 'case' or 'word'");
-                }
+
                 into.Add(Make(Kind.NameTest, children, from));
             }
 
             // OrExpr ::= Term ( 'or' Term )*
-            private void Parse_OrExpr(global::System.Collections.Generic.List<Element> into)
+            private void Parse_OrExpr(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
-                Parse_Term(children);
-                while (true)
+                try
                 {
-                    var before39 = _pos;
-                    if (At(0, "'or'"))
+                    Parse_Term(children, Position.OrExpr_Term);
+                    while (true)
                     {
-                        Expect(children, "'or'", "'or'");
-                        Parse_Term(children);
-                    }
-                    else
-                    {
-                        break;
-                    }
-                    if (_pos == before39)
-                    {
-                        break;
+                        var before38 = _pos;
+                        if (At(0, "'or'"))
+                        {
+                            Expect(children, "'or'", Position.OrExpr_Or);
+                            Parse_Term(children, Position.OrExpr_Or_Term);
+                        }
+                        else
+                        {
+                            break;
+                        }
+                        if (_pos == before38)
+                        {
+                            break;
+                        }
                     }
                 }
+                catch (Failure failure) when (Unwind(failure, from, Kind.OrExpr, at, children))
+                {
+                    throw;
+                }
+
                 into.Add(Make(Kind.OrExpr, children, from));
             }
 
             // ParameterList ::= '(' ( TypeRef ( ',' TypeRef )* )? ')'
-            private void Parse_ParameterList(global::System.Collections.Generic.List<Element> into)
+            private void Parse_ParameterList(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
-                Expect(children, "'('", "'('");
-                if (At(0, "Identifier"))
+                try
                 {
-                    Parse_TypeRef(children);
+                    Expect(children, "'('", Position.ParameterList_OpenParen);
+                    if (At(0, "Identifier"))
+                    {
+                        Parse_TypeRef(children, Position.ParameterList_OpenParen_TypeRef);
+                        while (true)
+                        {
+                            var before39 = _pos;
+                            if (At(0, "','"))
+                            {
+                                Expect(children, "','", Position.ParameterList_Comma);
+                                Parse_TypeRef(children, Position.ParameterList_Comma_TypeRef);
+                            }
+                            else
+                            {
+                                break;
+                            }
+                            if (_pos == before39)
+                            {
+                                break;
+                            }
+                        }
+                    }
+                    Expect(children, "')'", Position.ParameterList_CloseParen);
+                }
+                catch (Failure failure) when (Unwind(failure, from, Kind.ParameterList, at, children))
+                {
+                    throw;
+                }
+
+                into.Add(Make(Kind.ParameterList, children, from));
+            }
+
+            // Pattern ::= PatternPart ( '.' PatternPart )+
+            private void Parse_Pattern(global::System.Collections.Generic.List<Element> into, Position? at)
+            {
+                var from = _pos;
+                var children = new global::System.Collections.Generic.List<Element>();
+                try
+                {
+                    Parse_PatternPart(children, Position.Pattern_PatternPart);
+                    Expect(children, "'.'", Position.Pattern_Dot);
+                    Parse_PatternPart(children, Position.Pattern_Dot_PatternPart);
                     while (true)
                     {
                         var before40 = _pos;
-                        if (At(0, "','"))
+                        if (At(0, "'.'"))
                         {
-                            Expect(children, "','", "','");
-                            Parse_TypeRef(children);
+                            Expect(children, "'.'", Position.Pattern_Dot);
+                            Parse_PatternPart(children, Position.Pattern_Dot_PatternPart);
                         }
                         else
                         {
@@ -4267,40 +6421,16 @@ namespace Rules.Compiler.Language
                         }
                     }
                 }
-                Expect(children, "')'", "')'");
-                into.Add(Make(Kind.ParameterList, children, from));
-            }
-
-            // Pattern ::= PatternPart ( '.' PatternPart )+
-            private void Parse_Pattern(global::System.Collections.Generic.List<Element> into)
-            {
-                var from = _pos;
-                var children = new global::System.Collections.Generic.List<Element>();
-                Parse_PatternPart(children);
-                Expect(children, "'.'", "'.'");
-                Parse_PatternPart(children);
-                while (true)
+                catch (Failure failure) when (Unwind(failure, from, Kind.Pattern, at, children))
                 {
-                    var before41 = _pos;
-                    if (At(0, "'.'"))
-                    {
-                        Expect(children, "'.'", "'.'");
-                        Parse_PatternPart(children);
-                    }
-                    else
-                    {
-                        break;
-                    }
-                    if (_pos == before41)
-                    {
-                        break;
-                    }
+                    throw;
                 }
+
                 into.Add(Make(Kind.Pattern, children, from));
             }
 
             // PatternPart ::= NamePart | '*' | '**'
-            private void Parse_PatternPart(global::System.Collections.Generic.List<Element> into)
+            private void Parse_PatternPart(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
@@ -4308,44 +6438,58 @@ namespace Rules.Compiler.Language
                 {
                     if (At(0, "Identifier"))
                     {
-                        Parse_NamePart(children);
+                        Parse_NamePart(children, Position.PatternPart_NamePart);
                     }
                     else if (At(0, "'*'"))
                     {
-                        Expect(children, "'*'", "'*'");
+                        Expect(children, "'*'", Position.PatternPart_Star);
                     }
                     else if (At(0, "'**'"))
                     {
-                        Expect(children, "'**'", "'**'");
+                        Expect(children, "'**'", Position.PatternPart_StarStar);
                     }
                     else
                     {
-                        throw new Failure(_pos, "a name, '*' or '**'");
+                        throw new Failure(_pos, Position.PatternPart_Choice, ExpectedLabel(Position.PatternPart_Choice) ?? Join(static labels =>
+                        {
+                            Expected_NamePart(labels, Position.PatternPart_NamePart);
+                            labels.Add(Label(Position.PatternPart_Star, "'*'"));
+                            labels.Add(Label(Position.PatternPart_StarStar, "'**'"));
+                        }));
                     }
                 }
-                catch (Failure failure) when (failure.Index == from)
+                catch (Failure failure) when (Unwind(failure, from, Kind.PatternPart, at, children))
                 {
-                    throw new Failure(from, "a name");
+                    throw;
                 }
+
                 into.Add(Make(Kind.PatternPart, children, from));
             }
 
             // Prelude ::= 'prelude' String? CodeBlock
-            private void Parse_Prelude(global::System.Collections.Generic.List<Element> into)
+            private void Parse_Prelude(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
-                Expect(children, "'prelude'", "'prelude'");
-                if (At(0, "String"))
+                try
                 {
-                    Expect(children, "String", "a string");
+                    Expect(children, "'prelude'", Position.Prelude_Prelude);
+                    if (At(0, "String"))
+                    {
+                        Expect(children, "String", Position.Prelude_String);
+                    }
+                    Expect(children, "CodeBlock", Position.Prelude_CodeBlock);
                 }
-                Expect(children, "CodeBlock", "a code block");
+                catch (Failure failure) when (Unwind(failure, from, Kind.Prelude, at, children))
+                {
+                    throw;
+                }
+
                 into.Add(Make(Kind.Prelude, children, from));
             }
 
             // Primary ::= '(' Line ')' | Identifier | Pattern | SymbolKind | Modifier | 'is' SymbolRef | 'derives' Factor | 'implements' Factor | 'returns' Factor | 'parameters' 'contains'? ParameterList | 'nested' | 'assembly' AssemblyName | 'attribute' TypeRef | 'modifier' Modifier | NameTest | 'file' String | 'either' Block | 'neither' Block | 'custom' Identifier | 'any'
-            private void Parse_Primary(global::System.Collections.Generic.List<Element> into)
+            private void Parse_Primary(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
@@ -4353,84 +6497,105 @@ namespace Rules.Compiler.Language
                 {
                     if (At(0, "'('"))
                     {
-                        Expect(children, "'('", "'('");
-                        Parse_Line(children);
-                        Expect(children, "')'", "')'");
+                        Expect(children, "'('", Position.Primary_OpenParen);
+                        Parse_Line(children, Position.Primary_Line);
+                        Expect(children, "')'", Position.Primary_CloseParen);
                     }
                     else if ((At(0, "Identifier") && (At(1, "'('") || At(1, "')'") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'or'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "DEDENT") || At(1, "INDENT") || At(1, "Identifier") || At(1, "NEWLINE") || At(1, "end of file"))))
                     {
-                        Expect(children, "Identifier", "a name");
+                        Expect(children, "Identifier", Position.Primary_Identifier);
                     }
                     else if (At(0, "'*'") || At(0, "'**'") || (At(0, "Identifier") && (At(1, "'.'") || At(1, "'<'"))))
                     {
-                        Parse_Pattern(children);
+                        Parse_Pattern(children, Position.Primary_Pattern);
                     }
                     else if (At(0, "'class'") || At(0, "'constructor'") || At(0, "'delegate'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'member'") || At(0, "'method'") || At(0, "'namespace'") || At(0, "'parameter'") || At(0, "'property'") || At(0, "'record'") || At(0, "'struct'") || At(0, "'type'") || At(0, "'typeparam'"))
                     {
-                        Parse_SymbolKind(children);
+                        Parse_SymbolKind(children, Position.Primary_SymbolKind);
                     }
                     else if (At(0, "'abstract'") || At(0, "'async'") || At(0, "'const'") || At(0, "'internal'") || At(0, "'override'") || At(0, "'partial'") || At(0, "'private'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'virtual'"))
                     {
-                        Parse_Modifier(children);
+                        Parse_Modifier(children, Position.Primary_Modifier);
                     }
                     else if (At(0, "'is'"))
                     {
-                        Expect(children, "'is'", "'is'");
-                        Parse_SymbolRef(children);
+                        Expect(children, "'is'", Position.Primary_Is);
+                        Parse_SymbolRef(children, Position.Primary_SymbolRef);
                     }
                     else if (At(0, "'derives'"))
                     {
-                        Expect(children, "'derives'", "'derives'");
-                        Parse_Factor(children);
+                        Expect(children, "'derives'", Position.Primary_Derives);
+                        Parse_Factor(children, Position.Primary_Derives_Factor);
                     }
                     else if (At(0, "'implements'"))
                     {
-                        Expect(children, "'implements'", "'implements'");
-                        Parse_Factor(children);
+                        Expect(children, "'implements'", Position.Primary_Implements);
+                        Parse_Factor(children, Position.Primary_Implements_Factor);
                     }
                     else if (At(0, "'returns'"))
                     {
-                        Expect(children, "'returns'", "'returns'");
-                        Parse_Factor(children);
+                        Expect(children, "'returns'", Position.Primary_Returns);
+                        Parse_Factor(children, Position.Primary_Returns_Factor);
                     }
                     else if (At(0, "'parameters'"))
                     {
-                        Expect(children, "'parameters'", "'parameters'");
+                        Expect(children, "'parameters'", Position.Primary_Parameters);
                         if (At(0, "'contains'"))
                         {
-                            Expect(children, "'contains'", "'contains'");
+                            Expect(children, "'contains'", Position.Primary_Contains);
                         }
-                        Parse_ParameterList(children);
+                        Parse_ParameterList(children, Position.Primary_ParameterList);
                     }
                     else if (At(0, "'nested'"))
                     {
-                        Expect(children, "'nested'", "'nested'");
+                        Expect(children, "'nested'", Position.Primary_Nested);
                     }
                     else if (At(0, "'assembly'"))
                     {
-                        Expect(children, "'assembly'", "'assembly'");
-                        Parse_AssemblyName(children);
+                        Expect(children, "'assembly'", Position.Primary_Assembly);
+                        Parse_AssemblyName(children, Position.Primary_AssemblyName);
                     }
                     else if (At(0, "'attribute'"))
                     {
-                        Expect(children, "'attribute'", "'attribute'");
-                        Parse_TypeRef(children);
+                        Expect(children, "'attribute'", Position.Primary_Attribute);
+                        Parse_TypeRef(children, Position.Primary_TypeRef);
                     }
                     else if (At(0, "'modifier'"))
                     {
-                        Expect(children, "'modifier'", "'modifier'");
-                        Parse_Modifier(children);
+                        Expect(children, "'modifier'", Position.Primary_Modifier2);
+                        Parse_Modifier(children, Position.Primary_Modifier_Modifier);
                     }
                     else if (At(0, "'case'") || At(0, "'prefix'") || At(0, "'suffix'") || At(0, "'word'"))
                     {
-                        Parse_NameTest(children);
+                        Parse_NameTest(children, Position.Primary_NameTest);
                     }
                     else if (At(0, "'file'"))
                     {
-                        Expect(children, "'file'", "'file'");
-                        Expect(children, "String", "a file name glob");
+                        Expect(children, "'file'", Position.Primary_File);
+                        Expect(children, "String", Position.Primary_String);
                     }
                     else if (At(0, "'either'"))
+                    {
+                        {
+                            var from41 = _pos;
+                            var mark41 = children.Count;
+                            var depth41 = _depth;
+                            try
+                            {
+                                Expect(children, "'either'", Position.Primary_Either);
+                                if (!(At(0, "INDENT") || At(0, "NEWLINE") || At(0, "DEDENT") || IsEnd(Peek(0))))
+                                {
+                                    throw new Failure(_pos, Position.Primary_Either_Block, ExpectedLabel(Position.Primary_Either_Block) ?? EndOfLine);
+                                }
+                            }
+                            catch (Failure failure)
+                            {
+                                RecoverPart(failure, children, from41, mark41, depth41, block: false);
+                            }
+                        }
+                        Parse_Block(children, Position.Primary_Either_Block);
+                    }
+                    else if (At(0, "'neither'"))
                     {
                         {
                             var from42 = _pos;
@@ -4438,10 +6603,10 @@ namespace Rules.Compiler.Language
                             var depth42 = _depth;
                             try
                             {
-                                Expect(children, "'either'", "'either'");
+                                Expect(children, "'neither'", Position.Primary_Neither);
                                 if (!(At(0, "INDENT") || At(0, "NEWLINE") || At(0, "DEDENT") || IsEnd(Peek(0))))
                                 {
-                                    throw new Failure(_pos, "the conditions of 'either', one per line, indented on the lines below");
+                                    throw new Failure(_pos, Position.Primary_Neither_Block, ExpectedLabel(Position.Primary_Neither_Block) ?? EndOfLine);
                                 }
                             }
                             catch (Failure failure)
@@ -4449,720 +6614,806 @@ namespace Rules.Compiler.Language
                                 RecoverPart(failure, children, from42, mark42, depth42, block: false);
                             }
                         }
-                        {
-                            var at43 = _pos;
-                            try
-                            {
-                                Parse_Block(children);
-                            }
-                            catch (Failure failure) when (failure.Index == at43)
-                            {
-                                throw new Failure(at43, "the conditions of 'either', one per line, indented on the lines below");
-                            }
-                        }
-                    }
-                    else if (At(0, "'neither'"))
-                    {
-                        {
-                            var from44 = _pos;
-                            var mark44 = children.Count;
-                            var depth44 = _depth;
-                            try
-                            {
-                                Expect(children, "'neither'", "'neither'");
-                                if (!(At(0, "INDENT") || At(0, "NEWLINE") || At(0, "DEDENT") || IsEnd(Peek(0))))
-                                {
-                                    throw new Failure(_pos, "the conditions of 'neither', one per line, indented on the lines below");
-                                }
-                            }
-                            catch (Failure failure)
-                            {
-                                RecoverPart(failure, children, from44, mark44, depth44, block: false);
-                            }
-                        }
-                        {
-                            var at45 = _pos;
-                            try
-                            {
-                                Parse_Block(children);
-                            }
-                            catch (Failure failure) when (failure.Index == at45)
-                            {
-                                throw new Failure(at45, "the conditions of 'neither', one per line, indented on the lines below");
-                            }
-                        }
+                        Parse_Block(children, Position.Primary_Neither_Block);
                     }
                     else if (At(0, "'custom'"))
                     {
-                        Expect(children, "'custom'", "'custom'");
-                        Expect(children, "Identifier", "a method name");
+                        Expect(children, "'custom'", Position.Primary_Custom);
+                        Expect(children, "Identifier", Position.Primary_Custom_Identifier);
                     }
                     else if (At(0, "'any'"))
                     {
-                        Expect(children, "'any'", "'any'");
+                        Expect(children, "'any'", Position.Primary_Any);
                     }
                     else
                     {
                         if (At(0, "Identifier"))
                         {
-                            Expect(children, "Identifier", "a name");
+                            Expect(children, "Identifier", Position.Primary_Identifier);
                         }
                         else
                         {
-                            throw new Failure(_pos, "'(', a name, 'namespace', 'type', 'class', 'struct', 'interface', 'record', 'enum', 'delegate', 'member', 'method', 'constructor', 'property', 'field', 'event', 'parameter', 'typeparam', 'local', a modifier, 'is', 'derives', 'implements', 'returns', 'parameters', 'nested', 'assembly', 'attribute', 'modifier', 'prefix', 'suffix', 'case', 'word', 'file', 'either', 'neither', 'custom' or 'any'");
+                            throw new Failure(_pos, Position.Primary_Choice, ExpectedLabel(Position.Primary_Choice) ?? Join(static labels =>
+                            {
+                                labels.Add(Label(Position.Primary_OpenParen, "'('"));
+                                labels.Add(Label(Position.Primary_Identifier, "Identifier"));
+                                Expected_Pattern(labels, Position.Primary_Pattern);
+                                Expected_SymbolKind(labels, Position.Primary_SymbolKind);
+                                Expected_Modifier(labels, Position.Primary_Modifier);
+                                labels.Add(Label(Position.Primary_Is, "'is'"));
+                                labels.Add(Label(Position.Primary_Derives, "'derives'"));
+                                labels.Add(Label(Position.Primary_Implements, "'implements'"));
+                                labels.Add(Label(Position.Primary_Returns, "'returns'"));
+                                labels.Add(Label(Position.Primary_Parameters, "'parameters'"));
+                                labels.Add(Label(Position.Primary_Nested, "'nested'"));
+                                labels.Add(Label(Position.Primary_Assembly, "'assembly'"));
+                                labels.Add(Label(Position.Primary_Attribute, "'attribute'"));
+                                labels.Add(Label(Position.Primary_Modifier2, "'modifier'"));
+                                Expected_NameTest(labels, Position.Primary_NameTest);
+                                labels.Add(Label(Position.Primary_File, "'file'"));
+                                labels.Add(Label(Position.Primary_Either, "'either'"));
+                                labels.Add(Label(Position.Primary_Neither, "'neither'"));
+                                labels.Add(Label(Position.Primary_Custom, "'custom'"));
+                                labels.Add(Label(Position.Primary_Any, "'any'"));
+                            }));
                         }
                     }
                 }
-                catch (Failure failure) when (failure.Index == from)
+                catch (Failure failure) when (Unwind(failure, from, Kind.Primary, at, children))
                 {
-                    throw new Failure(from, "a condition");
+                    throw;
                 }
+
                 into.Add(Make(Kind.Primary, children, from));
             }
 
             // QualifiedName ::= Identifier ( '.' Identifier )*
-            private void Parse_QualifiedName(global::System.Collections.Generic.List<Element> into)
+            private void Parse_QualifiedName(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
-                Expect(children, "Identifier", "a name");
-                while (true)
+                try
                 {
-                    var before46 = _pos;
-                    if (At(0, "'.'"))
+                    Expect(children, "Identifier", Position.QualifiedName_Identifier);
+                    while (true)
                     {
-                        Expect(children, "'.'", "'.'");
-                        Expect(children, "Identifier", "a name");
-                    }
-                    else
-                    {
-                        break;
-                    }
-                    if (_pos == before46)
-                    {
-                        break;
+                        var before43 = _pos;
+                        if (At(0, "'.'"))
+                        {
+                            Expect(children, "'.'", Position.QualifiedName_Dot);
+                            Expect(children, "Identifier", Position.QualifiedName_Dot_Identifier);
+                        }
+                        else
+                        {
+                            break;
+                        }
+                        if (_pos == before43)
+                        {
+                            break;
+                        }
                     }
                 }
+                catch (Failure failure) when (Unwind(failure, from, Kind.QualifiedName, at, children))
+                {
+                    throw;
+                }
+
                 into.Add(Make(Kind.QualifiedName, children, from));
             }
 
             // Rule ::= 'rule' Identifier String INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT
-            private void Parse_Rule(global::System.Collections.Generic.List<Element> into)
+            private void Parse_Rule(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
+                try
                 {
-                    var from47 = _pos;
-                    var mark47 = children.Count;
-                    var depth47 = _depth;
-                    try
                     {
-                        Expect(children, "'rule'", "'rule'");
-                        Expect(children, "Identifier", "a rule ID");
-                        Expect(children, "String", "a rule title");
-                        if (!(At(0, "INDENT") || At(0, "NEWLINE") || At(0, "DEDENT") || IsEnd(Peek(0))))
+                        var from44 = _pos;
+                        var mark44 = children.Count;
+                        var depth44 = _depth;
+                        try
                         {
-                            throw new Failure(_pos, "the end of the line");
-                        }
-                    }
-                    catch (Failure failure)
-                    {
-                        RecoverPart(failure, children, from47, mark47, depth47, block: false);
-                    }
-                }
-                Expect(children, "INDENT", "the rule's settings and effect, indented on the lines below");
-                {
-                    var from48 = _pos;
-                    var mark48 = children.Count;
-                    var depth48 = _depth;
-                    try
-                    {
-                        while (true)
-                        {
-                            var before49 = _pos;
-                            if (At(0, "'because'") || At(0, "'category'") || At(0, "'help'") || At(0, "'message'") || At(0, "'severity'"))
+                            Expect(children, "'rule'", Position.Rule_Rule);
+                            Expect(children, "Identifier", Position.Rule_Identifier);
+                            Expect(children, "String", Position.Rule_String);
+                            if (!(At(0, "INDENT") || At(0, "NEWLINE") || At(0, "DEDENT") || IsEnd(Peek(0))))
                             {
-                                {
-                                    var from50 = _pos;
-                                    var mark50 = children.Count;
-                                    var depth50 = _depth;
-                                    while (true)
-                                    {
-                                        try
-                                        {
-                                            Parse_Setting(children);
-                                        }
-                                        catch (Failure failure)
-                                        {
-                                            var misplaced50 = Recover(failure, children, from50, mark50, depth50, Kind.Rule);
-                                            if (!misplaced50 || !At(0, "NEWLINE") || _depth != depth50 || (At(0, "NEWLINE") && (At(1, "'because'") || At(1, "'case'") || At(1, "'category'") || At(1, "'forbid'") || At(1, "'help'") || At(1, "'message'") || At(1, "'require'") || At(1, "'restrict'") || At(1, "'severity'"))))
-                                            {
-                                                break;
-                                            }
-                                            children.Add(new Leaf(Advance(), "NEWLINE"));
-                                            from50 = _pos;
-                                            mark50 = children.Count;
-                                            continue;
-                                        }
-                                        EndLine(children, from50, mark50, depth50);
-                                        break;
-                                    }
-                                }
-                                Expect(children, "NEWLINE", "the end of the line", "a setting, 'forbid', 'require', 'restrict' or 'case'");
-                            }
-                            else
-                            {
-                                break;
-                            }
-                            if (_pos == before49)
-                            {
-                                break;
+                                throw new Failure(_pos, Position.Rule_Indent, EndOfLine);
                             }
                         }
+                        catch (Failure failure)
                         {
-                            var from51 = _pos;
-                            var mark51 = children.Count;
-                            var depth51 = _depth;
+                            RecoverPart(failure, children, from44, mark44, depth44, block: false);
+                        }
+                    }
+                    Expect(children, "INDENT", Position.Rule_Indent);
+                    {
+                        var from45 = _pos;
+                        var mark45 = children.Count;
+                        var depth45 = _depth;
+                        try
+                        {
                             while (true)
                             {
-                                try
+                                var before46 = _pos;
+                                if (At(0, "'because'") || At(0, "'category'") || At(0, "'help'") || At(0, "'message'") || At(0, "'severity'"))
                                 {
-                                    if (At(0, "'forbid'") || At(0, "'require'") || At(0, "'restrict'"))
                                     {
-                                        {
-                                            var from52 = _pos;
-                                            var mark52 = children.Count;
-                                            var depth52 = _depth;
-                                            while (true)
-                                            {
-                                                try
-                                                {
-                                                    Parse_RuleBody(children);
-                                                }
-                                                catch (Failure failure)
-                                                {
-                                                    Recover(failure, children, from52, mark52, depth52, Kind.Rule);
-                                                    if (!At(0, "NEWLINE") || _depth != depth52)
-                                                    {
-                                                        break;
-                                                    }
-                                                    children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                    from52 = _pos;
-                                                    mark52 = children.Count;
-                                                    continue;
-                                                }
-                                                EndLine(children, from52, mark52, depth52);
-                                                break;
-                                            }
-                                        }
-                                    }
-                                    else if (At(0, "'case'"))
-                                    {
-                                        {
-                                            var from53 = _pos;
-                                            var mark53 = children.Count;
-                                            var depth53 = _depth;
-                                            while (true)
-                                            {
-                                                try
-                                                {
-                                                    Parse_RuleCase(children);
-                                                }
-                                                catch (Failure failure)
-                                                {
-                                                    var misplaced53 = Recover(failure, children, from53, mark53, depth53, Kind.Rule);
-                                                    if (!misplaced53 || !At(0, "NEWLINE") || _depth != depth53 || (At(0, "NEWLINE") && (At(1, "'case'"))))
-                                                    {
-                                                        break;
-                                                    }
-                                                    children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                    from53 = _pos;
-                                                    mark53 = children.Count;
-                                                    continue;
-                                                }
-                                                EndLine(children, from53, mark53, depth53);
-                                                break;
-                                            }
-                                        }
-                                        Expect(children, "NEWLINE", "the end of the line", "'case'");
-                                        {
-                                            var from54 = _pos;
-                                            var mark54 = children.Count;
-                                            var depth54 = _depth;
-                                            while (true)
-                                            {
-                                                try
-                                                {
-                                                    Parse_RuleCase(children);
-                                                }
-                                                catch (Failure failure)
-                                                {
-                                                    var misplaced54 = Recover(failure, children, from54, mark54, depth54, Kind.Rule);
-                                                    if (!misplaced54 || !At(0, "NEWLINE") || _depth != depth54 || (At(0, "NEWLINE") && (At(1, "'case'"))))
-                                                    {
-                                                        break;
-                                                    }
-                                                    children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                    from54 = _pos;
-                                                    mark54 = children.Count;
-                                                    continue;
-                                                }
-                                                EndLine(children, from54, mark54, depth54);
-                                                break;
-                                            }
-                                        }
+                                        var from47 = _pos;
+                                        var mark47 = children.Count;
+                                        var depth47 = _depth;
                                         while (true)
                                         {
-                                            var before55 = _pos;
-                                            if (At(0, "NEWLINE"))
+                                            try
                                             {
-                                                Expect(children, "NEWLINE", "the end of the line", "'case'");
+                                                Parse_Setting(children, Position.Rule_Setting);
+                                            }
+                                            catch (Failure failure)
+                                            {
+                                                var misplaced47 = Recover(failure, children, from47, mark47, depth47, Kind.Rule);
+                                                if (!misplaced47 || !At(0, "NEWLINE") || _depth != depth47 || (At(0, "NEWLINE") && (At(1, "'because'") || At(1, "'case'") || At(1, "'category'") || At(1, "'forbid'") || At(1, "'help'") || At(1, "'message'") || At(1, "'require'") || At(1, "'restrict'") || At(1, "'severity'"))))
                                                 {
-                                                    var from56 = _pos;
-                                                    var mark56 = children.Count;
-                                                    var depth56 = _depth;
-                                                    while (true)
-                                                    {
-                                                        try
-                                                        {
-                                                            Parse_RuleCase(children);
-                                                        }
-                                                        catch (Failure failure)
-                                                        {
-                                                            var misplaced56 = Recover(failure, children, from56, mark56, depth56, Kind.Rule);
-                                                            if (!misplaced56 || !At(0, "NEWLINE") || _depth != depth56 || (At(0, "NEWLINE") && (At(1, "'case'"))))
-                                                            {
-                                                                break;
-                                                            }
-                                                            children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                            from56 = _pos;
-                                                            mark56 = children.Count;
-                                                            continue;
-                                                        }
-                                                        EndLine(children, from56, mark56, depth56);
-                                                        break;
-                                                    }
+                                                    break;
                                                 }
+                                                children.Add(new Leaf(Advance(), "NEWLINE"));
+                                                from47 = _pos;
+                                                mark47 = children.Count;
+                                                continue;
                                             }
-                                            else if (At(0, "NEWLINE") && !(At(0, "DEDENT")))
-                                            {
-                                                BadLine(children, "'case'", Kind.Rule);
-                                            }
-                                            else
-                                            {
-                                                break;
-                                            }
-                                            if (_pos == before55)
-                                            {
-                                                break;
-                                            }
+                                            EndLine(children, from47, mark47, depth47);
+                                            break;
                                         }
                                     }
-                                    else
+                                    Expect(children, "NEWLINE", Position.Rule_Newline, static labels =>
                                     {
-                                        throw new Failure(_pos, "'forbid', 'require', 'restrict' or 'case'");
-                                    }
+                                        Expected_Setting(labels, Position.Rule_Setting);
+                                        if (ExpectedLabel(Position.Rule_Choice) is { } label48)
+                                        {
+                                            labels.Add(label48);
+                                        }
+                                        else
+                                        {
+                                            Expected_RuleBody(labels, Position.Rule_RuleBody);
+                                            Expected_RuleCase(labels, Position.Rule_RuleCase);
+                                        }
+                                    });
                                 }
-                                catch (Failure failure)
+                                else
                                 {
-                                    Recover(failure, children, from51, mark51, depth51, Kind.Rule);
-                                    if (!At(0, "NEWLINE") || _depth != depth51)
-                                    {
-                                        break;
-                                    }
-                                    children.Add(new Leaf(Advance(), "NEWLINE"));
-                                    from51 = _pos;
-                                    mark51 = children.Count;
-                                    continue;
+                                    break;
                                 }
-                                EndLine(children, from51, mark51, depth51);
-                                break;
+                                if (_pos == before46)
+                                {
+                                    break;
+                                }
+                            }
+                            {
+                                var from49 = _pos;
+                                var mark49 = children.Count;
+                                var depth49 = _depth;
+                                while (true)
+                                {
+                                    try
+                                    {
+                                        if (At(0, "'forbid'") || At(0, "'require'") || At(0, "'restrict'"))
+                                        {
+                                            {
+                                                var from50 = _pos;
+                                                var mark50 = children.Count;
+                                                var depth50 = _depth;
+                                                while (true)
+                                                {
+                                                    try
+                                                    {
+                                                        Parse_RuleBody(children, Position.Rule_RuleBody);
+                                                    }
+                                                    catch (Failure failure)
+                                                    {
+                                                        Recover(failure, children, from50, mark50, depth50, Kind.Rule);
+                                                        if (!At(0, "NEWLINE") || _depth != depth50)
+                                                        {
+                                                            break;
+                                                        }
+                                                        children.Add(new Leaf(Advance(), "NEWLINE"));
+                                                        from50 = _pos;
+                                                        mark50 = children.Count;
+                                                        continue;
+                                                    }
+                                                    EndLine(children, from50, mark50, depth50);
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                        else if (At(0, "'case'"))
+                                        {
+                                            {
+                                                var from51 = _pos;
+                                                var mark51 = children.Count;
+                                                var depth51 = _depth;
+                                                while (true)
+                                                {
+                                                    try
+                                                    {
+                                                        Parse_RuleCase(children, Position.Rule_RuleCase);
+                                                    }
+                                                    catch (Failure failure)
+                                                    {
+                                                        var misplaced51 = Recover(failure, children, from51, mark51, depth51, Kind.Rule);
+                                                        if (!misplaced51 || !At(0, "NEWLINE") || _depth != depth51 || (At(0, "NEWLINE") && (At(1, "'case'"))))
+                                                        {
+                                                            break;
+                                                        }
+                                                        children.Add(new Leaf(Advance(), "NEWLINE"));
+                                                        from51 = _pos;
+                                                        mark51 = children.Count;
+                                                        continue;
+                                                    }
+                                                    EndLine(children, from51, mark51, depth51);
+                                                    break;
+                                                }
+                                            }
+                                            Expect(children, "NEWLINE", Position.Rule_Newline2, static labels =>
+                                            {
+                                                Expected_RuleCase(labels, Position.Rule_Newline_RuleCase);
+                                            });
+                                            {
+                                                var from52 = _pos;
+                                                var mark52 = children.Count;
+                                                var depth52 = _depth;
+                                                while (true)
+                                                {
+                                                    try
+                                                    {
+                                                        Parse_RuleCase(children, Position.Rule_Newline_RuleCase);
+                                                    }
+                                                    catch (Failure failure)
+                                                    {
+                                                        var misplaced52 = Recover(failure, children, from52, mark52, depth52, Kind.Rule);
+                                                        if (!misplaced52 || !At(0, "NEWLINE") || _depth != depth52 || (At(0, "NEWLINE") && (At(1, "'case'"))))
+                                                        {
+                                                            break;
+                                                        }
+                                                        children.Add(new Leaf(Advance(), "NEWLINE"));
+                                                        from52 = _pos;
+                                                        mark52 = children.Count;
+                                                        continue;
+                                                    }
+                                                    EndLine(children, from52, mark52, depth52);
+                                                    break;
+                                                }
+                                            }
+                                            while (true)
+                                            {
+                                                var before53 = _pos;
+                                                if (At(0, "NEWLINE"))
+                                                {
+                                                    Expect(children, "NEWLINE", Position.Rule_Newline2, static labels =>
+                                                    {
+                                                        Expected_RuleCase(labels, Position.Rule_Newline_RuleCase);
+                                                    });
+                                                    {
+                                                        var from54 = _pos;
+                                                        var mark54 = children.Count;
+                                                        var depth54 = _depth;
+                                                        while (true)
+                                                        {
+                                                            try
+                                                            {
+                                                                Parse_RuleCase(children, Position.Rule_Newline_RuleCase);
+                                                            }
+                                                            catch (Failure failure)
+                                                            {
+                                                                var misplaced54 = Recover(failure, children, from54, mark54, depth54, Kind.Rule);
+                                                                if (!misplaced54 || !At(0, "NEWLINE") || _depth != depth54 || (At(0, "NEWLINE") && (At(1, "'case'"))))
+                                                                {
+                                                                    break;
+                                                                }
+                                                                children.Add(new Leaf(Advance(), "NEWLINE"));
+                                                                from54 = _pos;
+                                                                mark54 = children.Count;
+                                                                continue;
+                                                            }
+                                                            EndLine(children, from54, mark54, depth54);
+                                                            break;
+                                                        }
+                                                    }
+                                                }
+                                                else if (At(0, "NEWLINE") && !(At(0, "DEDENT")))
+                                                {
+                                                    BadLine(children, Position.Rule_Newline_RuleCase, static labels =>
+                                                    {
+                                                        Expected_RuleCase(labels, Position.Rule_Newline_RuleCase);
+                                                    }, Kind.Rule);
+                                                }
+                                                else
+                                                {
+                                                    break;
+                                                }
+                                                if (_pos == before53)
+                                                {
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                        else
+                                        {
+                                            throw new Failure(_pos, Position.Rule_Choice, ExpectedLabel(Position.Rule_Choice) ?? Join(static labels =>
+                                            {
+                                                Expected_RuleBody(labels, Position.Rule_RuleBody);
+                                                Expected_RuleCase(labels, Position.Rule_RuleCase);
+                                            }));
+                                        }
+                                    }
+                                    catch (Failure failure)
+                                    {
+                                        Recover(failure, children, from49, mark49, depth49, Kind.Rule);
+                                        if (!At(0, "NEWLINE") || _depth != depth49)
+                                        {
+                                            break;
+                                        }
+                                        children.Add(new Leaf(Advance(), "NEWLINE"));
+                                        from49 = _pos;
+                                        mark49 = children.Count;
+                                        continue;
+                                    }
+                                    EndLine(children, from49, mark49, depth49);
+                                    break;
+                                }
                             }
                         }
+                        catch (Failure failure)
+                        {
+                            RecoverPart(failure, children, from45, mark45, depth45, block: true);
+                        }
                     }
-                    catch (Failure failure)
-                    {
-                        RecoverPart(failure, children, from48, mark48, depth48, block: true);
-                    }
+                    Expect(children, "DEDENT", Position.Rule_Dedent);
                 }
-                Expect(children, "DEDENT", "the end of the line");
+                catch (Failure failure) when (Unwind(failure, from, Kind.Rule, at, children))
+                {
+                    throw;
+                }
+
                 into.Add(Make(Kind.Rule, children, from));
             }
 
             // RuleBody ::= Effect ( NEWLINE Example )* ( NEWLINE Fix )*
-            private void Parse_RuleBody(global::System.Collections.Generic.List<Element> into)
+            private void Parse_RuleBody(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
+                try
                 {
-                    var from57 = _pos;
-                    var mark57 = children.Count;
-                    var depth57 = _depth;
+                    {
+                        var from55 = _pos;
+                        var mark55 = children.Count;
+                        var depth55 = _depth;
+                        while (true)
+                        {
+                            try
+                            {
+                                Parse_Effect(children, Position.RuleBody_Effect);
+                            }
+                            catch (Failure failure)
+                            {
+                                var misplaced55 = Recover(failure, children, from55, mark55, depth55, Kind.RuleBody);
+                                if (!misplaced55 || !At(0, "NEWLINE") || _depth != depth55 || (At(0, "NEWLINE") && (At(1, "'example'") || At(1, "'fix'") || At(1, "'nonexample'"))))
+                                {
+                                    break;
+                                }
+                                children.Add(new Leaf(Advance(), "NEWLINE"));
+                                from55 = _pos;
+                                mark55 = children.Count;
+                                continue;
+                            }
+                            EndLine(children, from55, mark55, depth55);
+                            break;
+                        }
+                    }
                     while (true)
                     {
-                        try
+                        var before56 = _pos;
+                        if ((At(0, "NEWLINE") && (At(1, "'example'") || At(1, "'nonexample'"))))
                         {
-                            Parse_Effect(children);
-                        }
-                        catch (Failure failure)
-                        {
-                            var misplaced57 = Recover(failure, children, from57, mark57, depth57, Kind.RuleBody);
-                            if (!misplaced57 || !At(0, "NEWLINE") || _depth != depth57 || (At(0, "NEWLINE") && (At(1, "'example'") || At(1, "'fix'") || At(1, "'nonexample'"))))
+                            Expect(children, "NEWLINE", Position.RuleBody_Newline, static labels =>
                             {
-                                break;
-                            }
-                            children.Add(new Leaf(Advance(), "NEWLINE"));
-                            from57 = _pos;
-                            mark57 = children.Count;
-                            continue;
-                        }
-                        EndLine(children, from57, mark57, depth57);
-                        break;
-                    }
-                }
-                while (true)
-                {
-                    var before58 = _pos;
-                    if ((At(0, "NEWLINE") && (At(1, "'example'") || At(1, "'nonexample'"))))
-                    {
-                        Expect(children, "NEWLINE", "the end of the line", "'example' or 'nonexample'");
-                        {
-                            var from59 = _pos;
-                            var mark59 = children.Count;
-                            var depth59 = _depth;
-                            while (true)
+                                Expected_Example(labels, Position.RuleBody_Example);
+                            });
                             {
-                                try
+                                var from57 = _pos;
+                                var mark57 = children.Count;
+                                var depth57 = _depth;
+                                while (true)
                                 {
-                                    Parse_Example(children);
-                                }
-                                catch (Failure failure)
-                                {
-                                    var misplaced59 = Recover(failure, children, from59, mark59, depth59, Kind.RuleBody);
-                                    if (!misplaced59 || !At(0, "NEWLINE") || _depth != depth59 || (At(0, "NEWLINE") && (At(1, "'example'") || At(1, "'fix'") || At(1, "'nonexample'"))))
+                                    try
                                     {
-                                        break;
+                                        Parse_Example(children, Position.RuleBody_Example);
                                     }
-                                    children.Add(new Leaf(Advance(), "NEWLINE"));
-                                    from59 = _pos;
-                                    mark59 = children.Count;
-                                    continue;
-                                }
-                                EndLine(children, from59, mark59, depth59);
-                                break;
-                            }
-                        }
-                    }
-                    else if (At(0, "NEWLINE") && !(At(0, "DEDENT") || (At(0, "NEWLINE") && (At(1, "'fix'")))))
-                    {
-                        BadLine(children, "'example', 'nonexample' or 'fix'", Kind.RuleBody);
-                    }
-                    else
-                    {
-                        break;
-                    }
-                    if (_pos == before58)
-                    {
-                        break;
-                    }
-                }
-                while (true)
-                {
-                    var before60 = _pos;
-                    if (At(0, "NEWLINE"))
-                    {
-                        Expect(children, "NEWLINE", "the end of the line", "'fix'");
-                        {
-                            var from61 = _pos;
-                            var mark61 = children.Count;
-                            var depth61 = _depth;
-                            while (true)
-                            {
-                                try
-                                {
-                                    Parse_Fix(children);
-                                }
-                                catch (Failure failure)
-                                {
-                                    var misplaced61 = Recover(failure, children, from61, mark61, depth61, Kind.RuleBody);
-                                    if (!misplaced61 || !At(0, "NEWLINE") || _depth != depth61 || (At(0, "NEWLINE") && (At(1, "'fix'"))))
+                                    catch (Failure failure)
                                     {
-                                        break;
+                                        var misplaced57 = Recover(failure, children, from57, mark57, depth57, Kind.RuleBody);
+                                        if (!misplaced57 || !At(0, "NEWLINE") || _depth != depth57 || (At(0, "NEWLINE") && (At(1, "'example'") || At(1, "'fix'") || At(1, "'nonexample'"))))
+                                        {
+                                            break;
+                                        }
+                                        children.Add(new Leaf(Advance(), "NEWLINE"));
+                                        from57 = _pos;
+                                        mark57 = children.Count;
+                                        continue;
                                     }
-                                    children.Add(new Leaf(Advance(), "NEWLINE"));
-                                    from61 = _pos;
-                                    mark61 = children.Count;
-                                    continue;
+                                    EndLine(children, from57, mark57, depth57);
+                                    break;
                                 }
-                                EndLine(children, from61, mark61, depth61);
-                                break;
                             }
                         }
+                        else if (At(0, "NEWLINE") && !(At(0, "DEDENT") || (At(0, "NEWLINE") && (At(1, "'fix'")))))
+                        {
+                            BadLine(children, Position.RuleBody_Example, static labels =>
+                            {
+                                Expected_Example(labels, Position.RuleBody_Example);
+                                {
+                                    var sorted = new global::System.Collections.Generic.List<string>();
+                                    sorted.Add(TokenLabel("'fix'"));
+                                    sorted.Sort(string.CompareOrdinal);
+                                    labels.AddRange(sorted);
+                                }
+                            }, Kind.RuleBody);
+                        }
+                        else
+                        {
+                            break;
+                        }
+                        if (_pos == before56)
+                        {
+                            break;
+                        }
                     }
-                    else if (At(0, "NEWLINE") && !(At(0, "DEDENT")))
+                    while (true)
                     {
-                        BadLine(children, "'fix'", Kind.RuleBody);
-                    }
-                    else
-                    {
-                        break;
-                    }
-                    if (_pos == before60)
-                    {
-                        break;
+                        var before58 = _pos;
+                        if (At(0, "NEWLINE"))
+                        {
+                            Expect(children, "NEWLINE", Position.RuleBody_Newline2, static labels =>
+                            {
+                                Expected_Fix(labels, Position.RuleBody_Fix);
+                            });
+                            {
+                                var from59 = _pos;
+                                var mark59 = children.Count;
+                                var depth59 = _depth;
+                                while (true)
+                                {
+                                    try
+                                    {
+                                        Parse_Fix(children, Position.RuleBody_Fix);
+                                    }
+                                    catch (Failure failure)
+                                    {
+                                        var misplaced59 = Recover(failure, children, from59, mark59, depth59, Kind.RuleBody);
+                                        if (!misplaced59 || !At(0, "NEWLINE") || _depth != depth59 || (At(0, "NEWLINE") && (At(1, "'fix'"))))
+                                        {
+                                            break;
+                                        }
+                                        children.Add(new Leaf(Advance(), "NEWLINE"));
+                                        from59 = _pos;
+                                        mark59 = children.Count;
+                                        continue;
+                                    }
+                                    EndLine(children, from59, mark59, depth59);
+                                    break;
+                                }
+                            }
+                        }
+                        else if (At(0, "NEWLINE") && !(At(0, "DEDENT")))
+                        {
+                            BadLine(children, Position.RuleBody_Fix, static labels =>
+                            {
+                                Expected_Fix(labels, Position.RuleBody_Fix);
+                            }, Kind.RuleBody);
+                        }
+                        else
+                        {
+                            break;
+                        }
+                        if (_pos == before58)
+                        {
+                            break;
+                        }
                     }
                 }
+                catch (Failure failure) when (Unwind(failure, from, Kind.RuleBody, at, children))
+                {
+                    throw;
+                }
+
                 into.Add(Make(Kind.RuleBody, children, from));
             }
 
             // RuleCase ::= 'case' INDENT ( 'message' String NEWLINE )? RuleBody DEDENT
-            private void Parse_RuleCase(global::System.Collections.Generic.List<Element> into)
+            private void Parse_RuleCase(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
+                try
                 {
-                    var from62 = _pos;
-                    var mark62 = children.Count;
-                    var depth62 = _depth;
-                    try
                     {
-                        Expect(children, "'case'", "'case'");
-                        if (!(At(0, "INDENT") || At(0, "NEWLINE") || At(0, "DEDENT") || IsEnd(Peek(0))))
+                        var from60 = _pos;
+                        var mark60 = children.Count;
+                        var depth60 = _depth;
+                        try
                         {
-                            throw new Failure(_pos, "the end of the line");
-                        }
-                    }
-                    catch (Failure failure)
-                    {
-                        RecoverPart(failure, children, from62, mark62, depth62, block: false);
-                    }
-                }
-                Expect(children, "INDENT", "the case's effect, indented on the lines below");
-                {
-                    var from63 = _pos;
-                    var mark63 = children.Count;
-                    var depth63 = _depth;
-                    try
-                    {
-                        if (At(0, "'message'"))
-                        {
-                            Expect(children, "'message'", "'message'");
-                            Expect(children, "String", "a string");
-                            Expect(children, "NEWLINE", "the end of the line", "'forbid', 'require' or 'restrict'");
-                        }
-                        {
-                            var from64 = _pos;
-                            var mark64 = children.Count;
-                            var depth64 = _depth;
-                            while (true)
+                            Expect(children, "'case'", Position.RuleCase_Case);
+                            if (!(At(0, "INDENT") || At(0, "NEWLINE") || At(0, "DEDENT") || IsEnd(Peek(0))))
                             {
-                                try
-                                {
-                                    Parse_RuleBody(children);
-                                }
-                                catch (Failure failure)
-                                {
-                                    Recover(failure, children, from64, mark64, depth64, Kind.RuleCase);
-                                    if (!At(0, "NEWLINE") || _depth != depth64)
-                                    {
-                                        break;
-                                    }
-                                    children.Add(new Leaf(Advance(), "NEWLINE"));
-                                    from64 = _pos;
-                                    mark64 = children.Count;
-                                    continue;
-                                }
-                                EndLine(children, from64, mark64, depth64);
-                                break;
+                                throw new Failure(_pos, Position.RuleCase_Indent, EndOfLine);
                             }
                         }
+                        catch (Failure failure)
+                        {
+                            RecoverPart(failure, children, from60, mark60, depth60, block: false);
+                        }
                     }
-                    catch (Failure failure)
+                    Expect(children, "INDENT", Position.RuleCase_Indent);
                     {
-                        RecoverPart(failure, children, from63, mark63, depth63, block: true);
+                        var from61 = _pos;
+                        var mark61 = children.Count;
+                        var depth61 = _depth;
+                        try
+                        {
+                            if (At(0, "'message'"))
+                            {
+                                Expect(children, "'message'", Position.RuleCase_Message);
+                                Expect(children, "String", Position.RuleCase_String);
+                                Expect(children, "NEWLINE", Position.RuleCase_Newline, static labels =>
+                                {
+                                    Expected_RuleBody(labels, Position.RuleCase_RuleBody);
+                                });
+                            }
+                            {
+                                var from62 = _pos;
+                                var mark62 = children.Count;
+                                var depth62 = _depth;
+                                while (true)
+                                {
+                                    try
+                                    {
+                                        Parse_RuleBody(children, Position.RuleCase_RuleBody);
+                                    }
+                                    catch (Failure failure)
+                                    {
+                                        Recover(failure, children, from62, mark62, depth62, Kind.RuleCase);
+                                        if (!At(0, "NEWLINE") || _depth != depth62)
+                                        {
+                                            break;
+                                        }
+                                        children.Add(new Leaf(Advance(), "NEWLINE"));
+                                        from62 = _pos;
+                                        mark62 = children.Count;
+                                        continue;
+                                    }
+                                    EndLine(children, from62, mark62, depth62);
+                                    break;
+                                }
+                            }
+                        }
+                        catch (Failure failure)
+                        {
+                            RecoverPart(failure, children, from61, mark61, depth61, block: true);
+                        }
                     }
+                    Expect(children, "DEDENT", Position.RuleCase_Dedent);
                 }
-                Expect(children, "DEDENT", "the end of the line");
+                catch (Failure failure) when (Unwind(failure, from, Kind.RuleCase, at, children))
+                {
+                    throw;
+                }
+
                 into.Add(Make(Kind.RuleCase, children, from));
             }
 
             // Selector ::= 'selector' Identifier ( Line SelectorBlock? | SelectorBlock )
-            private void Parse_Selector(global::System.Collections.Generic.List<Element> into)
+            private void Parse_Selector(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
+                try
                 {
-                    var from65 = _pos;
-                    var mark65 = children.Count;
-                    var depth65 = _depth;
-                    try
                     {
-                        Expect(children, "'selector'", "'selector'");
-                        Expect(children, "Identifier", "a selector name");
+                        var from63 = _pos;
+                        var mark63 = children.Count;
+                        var depth63 = _depth;
+                        try
+                        {
+                            Expect(children, "'selector'", Position.Selector_Selector);
+                            Expect(children, "Identifier", Position.Selector_Identifier);
+                        }
+                        catch (Failure failure)
+                        {
+                            RecoverPart(failure, children, from63, mark63, depth63, block: false);
+                        }
                     }
-                    catch (Failure failure)
+                    if (At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'in'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'to'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier"))
                     {
-                        RecoverPart(failure, children, from65, mark65, depth65, block: false);
+                        {
+                            var from64 = _pos;
+                            var mark64 = children.Count;
+                            var depth64 = _depth;
+                            try
+                            {
+                                Parse_Line(children, Position.Selector_Line);
+                                if (!(At(0, "INDENT") || At(0, "NEWLINE") || At(0, "DEDENT") || IsEnd(Peek(0))))
+                                {
+                                    throw new Failure(_pos, null, EndOfLine);
+                                }
+                            }
+                            catch (Failure failure)
+                            {
+                                RecoverPart(failure, children, from64, mark64, depth64, block: false);
+                            }
+                        }
+                        if (At(0, "INDENT"))
+                        {
+                            Parse_SelectorBlock(children, Position.Selector_SelectorBlock);
+                        }
+                    }
+                    else if (At(0, "INDENT"))
+                    {
+                        Parse_SelectorBlock(children, Position.Selector_SelectorBlock2);
+                    }
+                    else
+                    {
+                        if (!(At(0, "NEWLINE") || At(0, "INDENT") || At(0, "DEDENT") || IsEnd(Peek(0))))
+                        {
+                            {
+                                var from65 = _pos;
+                                var mark65 = children.Count;
+                                var depth65 = _depth;
+                                try
+                                {
+                                    Parse_Line(children, Position.Selector_Line);
+                                    if (!(At(0, "INDENT") || At(0, "NEWLINE") || At(0, "DEDENT") || IsEnd(Peek(0))))
+                                    {
+                                        throw new Failure(_pos, null, EndOfLine);
+                                    }
+                                }
+                                catch (Failure failure)
+                                {
+                                    RecoverPart(failure, children, from65, mark65, depth65, block: false);
+                                }
+                            }
+                            if (At(0, "INDENT"))
+                            {
+                                Parse_SelectorBlock(children, Position.Selector_SelectorBlock);
+                            }
+                        }
+                        else
+                        {
+                            throw new Failure(_pos, Position.Selector_Choice, ExpectedLabel(Position.Selector_Choice) ?? Join(static labels =>
+                            {
+                                Expected_Line(labels, Position.Selector_Line);
+                                Expected_SelectorBlock(labels, Position.Selector_SelectorBlock2);
+                            }));
+                        }
                     }
                 }
-                if (At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'in'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'to'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier"))
+                catch (Failure failure) when (Unwind(failure, from, Kind.Selector, at, children))
                 {
+                    throw;
+                }
+
+                into.Add(Make(Kind.Selector, children, from));
+            }
+
+            // SelectorBlock ::= INDENT SelectorItem ( NEWLINE SelectorItem )* DEDENT
+            private void Parse_SelectorBlock(global::System.Collections.Generic.List<Element> into, Position? at)
+            {
+                var from = _pos;
+                var children = new global::System.Collections.Generic.List<Element>();
+                try
+                {
+                    Expect(children, "INDENT", Position.SelectorBlock_Indent);
                     {
                         var from66 = _pos;
                         var mark66 = children.Count;
                         var depth66 = _depth;
                         try
                         {
-                            Parse_Line(children);
-                            if (!(At(0, "INDENT") || At(0, "NEWLINE") || At(0, "DEDENT") || IsEnd(Peek(0))))
                             {
-                                throw new Failure(_pos, "the end of the line");
+                                var from67 = _pos;
+                                var mark67 = children.Count;
+                                var depth67 = _depth;
+                                while (true)
+                                {
+                                    try
+                                    {
+                                        Parse_SelectorItem(children, Position.SelectorBlock_Indent_SelectorItem);
+                                    }
+                                    catch (Failure failure)
+                                    {
+                                        var misplaced67 = Recover(failure, children, from67, mark67, depth67, Kind.SelectorBlock);
+                                        if (!misplaced67 || !At(0, "NEWLINE") || _depth != depth67 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
+                                        {
+                                            break;
+                                        }
+                                        children.Add(new Leaf(Advance(), "NEWLINE"));
+                                        from67 = _pos;
+                                        mark67 = children.Count;
+                                        continue;
+                                    }
+                                    EndLine(children, from67, mark67, depth67);
+                                    break;
+                                }
+                            }
+                            while (true)
+                            {
+                                var before68 = _pos;
+                                if (At(0, "NEWLINE"))
+                                {
+                                    Expect(children, "NEWLINE", Position.SelectorBlock_Newline, static labels =>
+                                    {
+                                        Expected_SelectorItem(labels, Position.SelectorBlock_Newline_SelectorItem);
+                                    });
+                                    {
+                                        var from69 = _pos;
+                                        var mark69 = children.Count;
+                                        var depth69 = _depth;
+                                        while (true)
+                                        {
+                                            try
+                                            {
+                                                Parse_SelectorItem(children, Position.SelectorBlock_Newline_SelectorItem);
+                                            }
+                                            catch (Failure failure)
+                                            {
+                                                var misplaced69 = Recover(failure, children, from69, mark69, depth69, Kind.SelectorBlock);
+                                                if (!misplaced69 || !At(0, "NEWLINE") || _depth != depth69 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
+                                                {
+                                                    break;
+                                                }
+                                                children.Add(new Leaf(Advance(), "NEWLINE"));
+                                                from69 = _pos;
+                                                mark69 = children.Count;
+                                                continue;
+                                            }
+                                            EndLine(children, from69, mark69, depth69);
+                                            break;
+                                        }
+                                    }
+                                }
+                                else if (At(0, "NEWLINE") && !(At(0, "DEDENT")))
+                                {
+                                    BadLine(children, Position.SelectorBlock_Newline_SelectorItem, static labels =>
+                                    {
+                                        Expected_SelectorItem(labels, Position.SelectorBlock_Newline_SelectorItem);
+                                    }, Kind.SelectorBlock);
+                                }
+                                else
+                                {
+                                    break;
+                                }
+                                if (_pos == before68)
+                                {
+                                    break;
+                                }
                             }
                         }
                         catch (Failure failure)
                         {
-                            RecoverPart(failure, children, from66, mark66, depth66, block: false);
+                            RecoverPart(failure, children, from66, mark66, depth66, block: true);
                         }
                     }
-                    if (At(0, "INDENT"))
-                    {
-                        Parse_SelectorBlock(children);
-                    }
+                    Expect(children, "DEDENT", Position.SelectorBlock_Dedent);
                 }
-                else if (At(0, "INDENT"))
+                catch (Failure failure) when (Unwind(failure, from, Kind.SelectorBlock, at, children))
                 {
-                    Parse_SelectorBlock(children);
+                    throw;
                 }
-                else
-                {
-                    if (!(At(0, "NEWLINE") || At(0, "INDENT") || At(0, "DEDENT") || IsEnd(Peek(0))))
-                    {
-                        {
-                            var from67 = _pos;
-                            var mark67 = children.Count;
-                            var depth67 = _depth;
-                            try
-                            {
-                                Parse_Line(children);
-                                if (!(At(0, "INDENT") || At(0, "NEWLINE") || At(0, "DEDENT") || IsEnd(Peek(0))))
-                                {
-                                    throw new Failure(_pos, "the end of the line");
-                                }
-                            }
-                            catch (Failure failure)
-                            {
-                                RecoverPart(failure, children, from67, mark67, depth67, block: false);
-                            }
-                        }
-                        if (At(0, "INDENT"))
-                        {
-                            Parse_SelectorBlock(children);
-                        }
-                    }
-                    else
-                    {
-                        throw new Failure(_pos, "a condition");
-                    }
-                }
-                into.Add(Make(Kind.Selector, children, from));
-            }
 
-            // SelectorBlock ::= INDENT SelectorItem ( NEWLINE SelectorItem )* DEDENT
-            private void Parse_SelectorBlock(global::System.Collections.Generic.List<Element> into)
-            {
-                var from = _pos;
-                var children = new global::System.Collections.Generic.List<Element>();
-                Expect(children, "INDENT", "an indented line");
-                {
-                    var from68 = _pos;
-                    var mark68 = children.Count;
-                    var depth68 = _depth;
-                    try
-                    {
-                        {
-                            var from69 = _pos;
-                            var mark69 = children.Count;
-                            var depth69 = _depth;
-                            while (true)
-                            {
-                                try
-                                {
-                                    Parse_SelectorItem(children);
-                                }
-                                catch (Failure failure)
-                                {
-                                    var misplaced69 = Recover(failure, children, from69, mark69, depth69, Kind.SelectorBlock);
-                                    if (!misplaced69 || !At(0, "NEWLINE") || _depth != depth69 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
-                                    {
-                                        break;
-                                    }
-                                    children.Add(new Leaf(Advance(), "NEWLINE"));
-                                    from69 = _pos;
-                                    mark69 = children.Count;
-                                    continue;
-                                }
-                                EndLine(children, from69, mark69, depth69);
-                                break;
-                            }
-                        }
-                        while (true)
-                        {
-                            var before70 = _pos;
-                            if (At(0, "NEWLINE"))
-                            {
-                                Expect(children, "NEWLINE", "the end of the line", "a condition");
-                                {
-                                    var from71 = _pos;
-                                    var mark71 = children.Count;
-                                    var depth71 = _depth;
-                                    while (true)
-                                    {
-                                        try
-                                        {
-                                            Parse_SelectorItem(children);
-                                        }
-                                        catch (Failure failure)
-                                        {
-                                            var misplaced71 = Recover(failure, children, from71, mark71, depth71, Kind.SelectorBlock);
-                                            if (!misplaced71 || !At(0, "NEWLINE") || _depth != depth71 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
-                                            {
-                                                break;
-                                            }
-                                            children.Add(new Leaf(Advance(), "NEWLINE"));
-                                            from71 = _pos;
-                                            mark71 = children.Count;
-                                            continue;
-                                        }
-                                        EndLine(children, from71, mark71, depth71);
-                                        break;
-                                    }
-                                }
-                            }
-                            else if (At(0, "NEWLINE") && !(At(0, "DEDENT")))
-                            {
-                                BadLine(children, "a condition", Kind.SelectorBlock);
-                            }
-                            else
-                            {
-                                break;
-                            }
-                            if (_pos == before70)
-                            {
-                                break;
-                            }
-                        }
-                    }
-                    catch (Failure failure)
-                    {
-                        RecoverPart(failure, children, from68, mark68, depth68, block: true);
-                    }
-                }
-                Expect(children, "DEDENT", "the end of the line");
                 into.Add(Make(Kind.SelectorBlock, children, from));
             }
 
             // SelectorItem ::= Line | Example
-            private void Parse_SelectorItem(global::System.Collections.Generic.List<Element> into)
+            private void Parse_SelectorItem(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
@@ -5171,28 +7422,28 @@ namespace Rules.Compiler.Language
                     if (At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'in'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'to'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier"))
                     {
                         {
-                            var from72 = _pos;
-                            var mark72 = children.Count;
-                            var depth72 = _depth;
+                            var from70 = _pos;
+                            var mark70 = children.Count;
+                            var depth70 = _depth;
                             while (true)
                             {
                                 try
                                 {
-                                    Parse_Line(children);
+                                    Parse_Line(children, Position.SelectorItem_Line);
                                 }
                                 catch (Failure failure)
                                 {
-                                    var misplaced72 = Recover(failure, children, from72, mark72, depth72, Kind.SelectorItem);
-                                    if (!misplaced72 || !At(0, "NEWLINE") || _depth != depth72 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
+                                    var misplaced70 = Recover(failure, children, from70, mark70, depth70, Kind.SelectorItem);
+                                    if (!misplaced70 || !At(0, "NEWLINE") || _depth != depth70 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
                                     {
                                         break;
                                     }
                                     children.Add(new Leaf(Advance(), "NEWLINE"));
-                                    from72 = _pos;
-                                    mark72 = children.Count;
+                                    from70 = _pos;
+                                    mark70 = children.Count;
                                     continue;
                                 }
-                                EndLine(children, from72, mark72, depth72);
+                                EndLine(children, from70, mark70, depth70);
                                 break;
                             }
                         }
@@ -5200,46 +7451,51 @@ namespace Rules.Compiler.Language
                     else if (At(0, "'example'") || At(0, "'nonexample'"))
                     {
                         {
-                            var from73 = _pos;
-                            var mark73 = children.Count;
-                            var depth73 = _depth;
+                            var from71 = _pos;
+                            var mark71 = children.Count;
+                            var depth71 = _depth;
                             while (true)
                             {
                                 try
                                 {
-                                    Parse_Example(children);
+                                    Parse_Example(children, Position.SelectorItem_Example);
                                 }
                                 catch (Failure failure)
                                 {
-                                    var misplaced73 = Recover(failure, children, from73, mark73, depth73, Kind.SelectorItem);
-                                    if (!misplaced73 || !At(0, "NEWLINE") || _depth != depth73 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
+                                    var misplaced71 = Recover(failure, children, from71, mark71, depth71, Kind.SelectorItem);
+                                    if (!misplaced71 || !At(0, "NEWLINE") || _depth != depth71 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
                                     {
                                         break;
                                     }
                                     children.Add(new Leaf(Advance(), "NEWLINE"));
-                                    from73 = _pos;
-                                    mark73 = children.Count;
+                                    from71 = _pos;
+                                    mark71 = children.Count;
                                     continue;
                                 }
-                                EndLine(children, from73, mark73, depth73);
+                                EndLine(children, from71, mark71, depth71);
                                 break;
                             }
                         }
                     }
                     else
                     {
-                        throw new Failure(_pos, "a condition, 'example' or 'nonexample'");
+                        throw new Failure(_pos, Position.SelectorItem_Choice, ExpectedLabel(Position.SelectorItem_Choice) ?? Join(static labels =>
+                        {
+                            Expected_Line(labels, Position.SelectorItem_Line);
+                            Expected_Example(labels, Position.SelectorItem_Example);
+                        }));
                     }
                 }
-                catch (Failure failure) when (failure.Index == from)
+                catch (Failure failure) when (Unwind(failure, from, Kind.SelectorItem, at, children))
                 {
-                    throw new Failure(from, "a condition");
+                    throw;
                 }
+
                 into.Add(Make(Kind.SelectorItem, children, from));
             }
 
             // Setting ::= 'severity' Severity | 'category' String | 'message' String | 'because' String | 'help' String
-            private void Parse_Setting(global::System.Collections.Generic.List<Element> into)
+            private void Parse_Setting(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
@@ -5247,43 +7503,51 @@ namespace Rules.Compiler.Language
                 {
                     if (At(0, "'severity'"))
                     {
-                        Expect(children, "'severity'", "'severity'");
-                        Parse_Severity(children);
+                        Expect(children, "'severity'", Position.Setting_Severity);
+                        Parse_Severity(children, Position.Setting_Severity_Severity);
                     }
                     else if (At(0, "'category'"))
                     {
-                        Expect(children, "'category'", "'category'");
-                        Expect(children, "String", "a string");
+                        Expect(children, "'category'", Position.Setting_Category);
+                        Expect(children, "String", Position.Setting_Category_String);
                     }
                     else if (At(0, "'message'"))
                     {
-                        Expect(children, "'message'", "'message'");
-                        Expect(children, "String", "a string");
+                        Expect(children, "'message'", Position.Setting_Message);
+                        Expect(children, "String", Position.Setting_Message_String);
                     }
                     else if (At(0, "'because'"))
                     {
-                        Expect(children, "'because'", "'because'");
-                        Expect(children, "String", "a string");
+                        Expect(children, "'because'", Position.Setting_Because);
+                        Expect(children, "String", Position.Setting_Because_String);
                     }
                     else if (At(0, "'help'"))
                     {
-                        Expect(children, "'help'", "'help'");
-                        Expect(children, "String", "a string");
+                        Expect(children, "'help'", Position.Setting_Help);
+                        Expect(children, "String", Position.Setting_Help_String);
                     }
                     else
                     {
-                        throw new Failure(_pos, "'severity', 'category', 'message', 'because' or 'help'");
+                        throw new Failure(_pos, Position.Setting_Choice, ExpectedLabel(Position.Setting_Choice) ?? Join(static labels =>
+                        {
+                            labels.Add(Label(Position.Setting_Severity, "'severity'"));
+                            labels.Add(Label(Position.Setting_Category, "'category'"));
+                            labels.Add(Label(Position.Setting_Message, "'message'"));
+                            labels.Add(Label(Position.Setting_Because, "'because'"));
+                            labels.Add(Label(Position.Setting_Help, "'help'"));
+                        }));
                     }
                 }
-                catch (Failure failure) when (failure.Index == from)
+                catch (Failure failure) when (Unwind(failure, from, Kind.Setting, at, children))
                 {
-                    throw new Failure(from, "a setting");
+                    throw;
                 }
+
                 into.Add(Make(Kind.Setting, children, from));
             }
 
             // Severity ::= 'error' | 'warning' | 'info' | 'hidden'
-            private void Parse_Severity(global::System.Collections.Generic.List<Element> into)
+            private void Parse_Severity(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
@@ -5291,52 +7555,325 @@ namespace Rules.Compiler.Language
                 {
                     if (At(0, "'error'"))
                     {
-                        Expect(children, "'error'", "'error'");
+                        Expect(children, "'error'", Position.Severity_Error);
                     }
                     else if (At(0, "'warning'"))
                     {
-                        Expect(children, "'warning'", "'warning'");
+                        Expect(children, "'warning'", Position.Severity_Warning);
                     }
                     else if (At(0, "'info'"))
                     {
-                        Expect(children, "'info'", "'info'");
+                        Expect(children, "'info'", Position.Severity_Info);
                     }
                     else if (At(0, "'hidden'"))
                     {
-                        Expect(children, "'hidden'", "'hidden'");
+                        Expect(children, "'hidden'", Position.Severity_Hidden);
                     }
                     else
                     {
-                        throw new Failure(_pos, "'error', 'warning', 'info' or 'hidden'");
+                        throw new Failure(_pos, Position.Severity_Choice, ExpectedLabel(Position.Severity_Choice) ?? Join(static labels =>
+                        {
+                            labels.Add(Label(Position.Severity_Error, "'error'"));
+                            labels.Add(Label(Position.Severity_Warning, "'warning'"));
+                            labels.Add(Label(Position.Severity_Info, "'info'"));
+                            labels.Add(Label(Position.Severity_Hidden, "'hidden'"));
+                        }));
                     }
                 }
-                catch (Failure failure) when (failure.Index == from)
+                catch (Failure failure) when (Unwind(failure, from, Kind.Severity, at, children))
                 {
-                    throw new Failure(from, "error, warning, info or hidden");
+                    throw;
                 }
+
                 into.Add(Make(Kind.Severity, children, from));
             }
 
             // StringSet ::= String | '(' String ( 'or' String )* ')'
-            private void Parse_StringSet(global::System.Collections.Generic.List<Element> into)
+            private void Parse_StringSet(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
-                if (At(0, "String"))
+                try
                 {
-                    Expect(children, "String", "a string");
+                    if (At(0, "String"))
+                    {
+                        Expect(children, "String", Position.StringSet_String);
+                    }
+                    else if (At(0, "'('"))
+                    {
+                        Expect(children, "'('", Position.StringSet_OpenParen);
+                        Expect(children, "String", Position.StringSet_OpenParen_String);
+                        while (true)
+                        {
+                            var before72 = _pos;
+                            if (At(0, "'or'"))
+                            {
+                                Expect(children, "'or'", Position.StringSet_Or);
+                                Expect(children, "String", Position.StringSet_Or_String);
+                            }
+                            else
+                            {
+                                break;
+                            }
+                            if (_pos == before72)
+                            {
+                                break;
+                            }
+                        }
+                        Expect(children, "')'", Position.StringSet_CloseParen);
+                    }
+                    else
+                    {
+                        throw new Failure(_pos, Position.StringSet_Choice, ExpectedLabel(Position.StringSet_Choice) ?? Join(static labels =>
+                        {
+                            labels.Add(Label(Position.StringSet_String, "String"));
+                            labels.Add(Label(Position.StringSet_OpenParen, "'('"));
+                        }));
+                    }
                 }
-                else if (At(0, "'('"))
+                catch (Failure failure) when (Unwind(failure, from, Kind.StringSet, at, children))
                 {
-                    Expect(children, "'('", "'('");
-                    Expect(children, "String", "a string");
+                    throw;
+                }
+
+                into.Add(Make(Kind.StringSet, children, from));
+            }
+
+            // SymbolKind ::= 'namespace' | 'type' | 'class' | 'struct' | 'interface' | 'record' | 'enum' | 'delegate' | 'member' | 'method' | 'constructor' | 'property' | 'field' | 'event' | 'parameter' | 'typeparam' | 'local' 'function' | 'local'
+            private void Parse_SymbolKind(global::System.Collections.Generic.List<Element> into, Position? at)
+            {
+                var from = _pos;
+                var children = new global::System.Collections.Generic.List<Element>();
+                try
+                {
+                    if (At(0, "'namespace'"))
+                    {
+                        Expect(children, "'namespace'", Position.SymbolKind_Namespace);
+                    }
+                    else if (At(0, "'type'"))
+                    {
+                        Expect(children, "'type'", Position.SymbolKind_Type);
+                    }
+                    else if (At(0, "'class'"))
+                    {
+                        Expect(children, "'class'", Position.SymbolKind_Class);
+                    }
+                    else if (At(0, "'struct'"))
+                    {
+                        Expect(children, "'struct'", Position.SymbolKind_Struct);
+                    }
+                    else if (At(0, "'interface'"))
+                    {
+                        Expect(children, "'interface'", Position.SymbolKind_Interface);
+                    }
+                    else if (At(0, "'record'"))
+                    {
+                        Expect(children, "'record'", Position.SymbolKind_Record);
+                    }
+                    else if (At(0, "'enum'"))
+                    {
+                        Expect(children, "'enum'", Position.SymbolKind_Enum);
+                    }
+                    else if (At(0, "'delegate'"))
+                    {
+                        Expect(children, "'delegate'", Position.SymbolKind_Delegate);
+                    }
+                    else if (At(0, "'member'"))
+                    {
+                        Expect(children, "'member'", Position.SymbolKind_Member);
+                    }
+                    else if (At(0, "'method'"))
+                    {
+                        Expect(children, "'method'", Position.SymbolKind_Method);
+                    }
+                    else if (At(0, "'constructor'"))
+                    {
+                        Expect(children, "'constructor'", Position.SymbolKind_Constructor);
+                    }
+                    else if (At(0, "'property'"))
+                    {
+                        Expect(children, "'property'", Position.SymbolKind_Property);
+                    }
+                    else if (At(0, "'field'"))
+                    {
+                        Expect(children, "'field'", Position.SymbolKind_Field);
+                    }
+                    else if (At(0, "'event'"))
+                    {
+                        Expect(children, "'event'", Position.SymbolKind_Event);
+                    }
+                    else if (At(0, "'parameter'"))
+                    {
+                        Expect(children, "'parameter'", Position.SymbolKind_Parameter);
+                    }
+                    else if (At(0, "'typeparam'"))
+                    {
+                        Expect(children, "'typeparam'", Position.SymbolKind_Typeparam);
+                    }
+                    else if ((At(0, "'local'") && (At(1, "'function'"))))
+                    {
+                        Expect(children, "'local'", Position.SymbolKind_Local);
+                        Expect(children, "'function'", Position.SymbolKind_Function);
+                    }
+                    else if ((At(0, "'local'") && (At(1, "'('") || At(1, "')'") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'or'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "DEDENT") || At(1, "INDENT") || At(1, "Identifier") || At(1, "NEWLINE") || At(1, "end of file"))))
+                    {
+                        Expect(children, "'local'", Position.SymbolKind_Local2);
+                    }
+                    else
+                    {
+                        if (At(0, "'local'"))
+                        {
+                            Expect(children, "'local'", Position.SymbolKind_Local2);
+                        }
+                        else
+                        {
+                            throw new Failure(_pos, Position.SymbolKind_Choice, ExpectedLabel(Position.SymbolKind_Choice) ?? Join(static labels =>
+                            {
+                                labels.Add(Label(Position.SymbolKind_Namespace, "'namespace'"));
+                                labels.Add(Label(Position.SymbolKind_Type, "'type'"));
+                                labels.Add(Label(Position.SymbolKind_Class, "'class'"));
+                                labels.Add(Label(Position.SymbolKind_Struct, "'struct'"));
+                                labels.Add(Label(Position.SymbolKind_Interface, "'interface'"));
+                                labels.Add(Label(Position.SymbolKind_Record, "'record'"));
+                                labels.Add(Label(Position.SymbolKind_Enum, "'enum'"));
+                                labels.Add(Label(Position.SymbolKind_Delegate, "'delegate'"));
+                                labels.Add(Label(Position.SymbolKind_Member, "'member'"));
+                                labels.Add(Label(Position.SymbolKind_Method, "'method'"));
+                                labels.Add(Label(Position.SymbolKind_Constructor, "'constructor'"));
+                                labels.Add(Label(Position.SymbolKind_Property, "'property'"));
+                                labels.Add(Label(Position.SymbolKind_Field, "'field'"));
+                                labels.Add(Label(Position.SymbolKind_Event, "'event'"));
+                                labels.Add(Label(Position.SymbolKind_Parameter, "'parameter'"));
+                                labels.Add(Label(Position.SymbolKind_Typeparam, "'typeparam'"));
+                                labels.Add(Label(Position.SymbolKind_Local, "'local'"));
+                                labels.Add(Label(Position.SymbolKind_Local2, "'local'"));
+                            }));
+                        }
+                    }
+                }
+                catch (Failure failure) when (Unwind(failure, from, Kind.SymbolKind, at, children))
+                {
+                    throw;
+                }
+
+                into.Add(Make(Kind.SymbolKind, children, from));
+            }
+
+            // SymbolRef ::= TypeRef
+            private void Parse_SymbolRef(global::System.Collections.Generic.List<Element> into, Position? at)
+            {
+                var from = _pos;
+                var children = new global::System.Collections.Generic.List<Element>();
+                try
+                {
+                    Parse_TypeRef(children, Position.SymbolRef_TypeRef);
+                }
+                catch (Failure failure) when (Unwind(failure, from, Kind.SymbolRef, at, children))
+                {
+                    throw;
+                }
+
+                into.Add(Make(Kind.SymbolRef, children, from));
+            }
+
+            // Target ::= 'target' String
+            private void Parse_Target(global::System.Collections.Generic.List<Element> into, Position? at)
+            {
+                var from = _pos;
+                var children = new global::System.Collections.Generic.List<Element>();
+                try
+                {
+                    Expect(children, "'target'", Position.Target_Target);
+                    Expect(children, "String", Position.Target_String);
+                }
+                catch (Failure failure) when (Unwind(failure, from, Kind.Target, at, children))
+                {
+                    throw;
+                }
+
+                into.Add(Make(Kind.Target, children, from));
+            }
+
+            // Template ::= String | CodeBlock
+            private void Parse_Template(global::System.Collections.Generic.List<Element> into, Position? at)
+            {
+                var from = _pos;
+                var children = new global::System.Collections.Generic.List<Element>();
+                try
+                {
+                    if (At(0, "String"))
+                    {
+                        Expect(children, "String", Position.Template_String);
+                    }
+                    else if (At(0, "CodeBlock"))
+                    {
+                        Expect(children, "CodeBlock", Position.Template_CodeBlock);
+                    }
+                    else
+                    {
+                        throw new Failure(_pos, Position.Template_Choice, ExpectedLabel(Position.Template_Choice) ?? Join(static labels =>
+                        {
+                            labels.Add(Label(Position.Template_String, "String"));
+                            labels.Add(Label(Position.Template_CodeBlock, "CodeBlock"));
+                        }));
+                    }
+                }
+                catch (Failure failure) when (Unwind(failure, from, Kind.Template, at, children))
+                {
+                    throw;
+                }
+
+                into.Add(Make(Kind.Template, children, from));
+            }
+
+            // Term ::= Factor+
+            private void Parse_Term(global::System.Collections.Generic.List<Element> into, Position? at)
+            {
+                var from = _pos;
+                var children = new global::System.Collections.Generic.List<Element>();
+                try
+                {
+                    Parse_Factor(children, Position.Term_Factor);
+                    while (true)
+                    {
+                        var before73 = _pos;
+                        if (At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier"))
+                        {
+                            Parse_Factor(children, Position.Term_Factor);
+                        }
+                        else
+                        {
+                            break;
+                        }
+                        if (_pos == before73)
+                        {
+                            break;
+                        }
+                    }
+                }
+                catch (Failure failure) when (Unwind(failure, from, Kind.Term, at, children))
+                {
+                    throw;
+                }
+
+                into.Add(Make(Kind.Term, children, from));
+            }
+
+            // TypeRef ::= NamePart ( '.' NamePart )*
+            private void Parse_TypeRef(global::System.Collections.Generic.List<Element> into, Position? at)
+            {
+                var from = _pos;
+                var children = new global::System.Collections.Generic.List<Element>();
+                try
+                {
+                    Parse_NamePart(children, Position.TypeRef_NamePart);
                     while (true)
                     {
                         var before74 = _pos;
-                        if (At(0, "'or'"))
+                        if (At(0, "'.'"))
                         {
-                            Expect(children, "'or'", "'or'");
-                            Expect(children, "String", "a string");
+                            Expect(children, "'.'", Position.TypeRef_Dot);
+                            Parse_NamePart(children, Position.TypeRef_Dot_NamePart);
                         }
                         else
                         {
@@ -5347,216 +7884,35 @@ namespace Rules.Compiler.Language
                             break;
                         }
                     }
-                    Expect(children, "')'", "')'");
                 }
-                else
+                catch (Failure failure) when (Unwind(failure, from, Kind.TypeRef, at, children))
                 {
-                    throw new Failure(_pos, "a string or '('");
+                    throw;
                 }
-                into.Add(Make(Kind.StringSet, children, from));
+
+                into.Add(Make(Kind.TypeRef, children, from));
             }
 
-            // SymbolKind ::= 'namespace' | 'type' | 'class' | 'struct' | 'interface' | 'record' | 'enum' | 'delegate' | 'member' | 'method' | 'constructor' | 'property' | 'field' | 'event' | 'parameter' | 'typeparam' | 'local' 'function' | 'local'
-            private void Parse_SymbolKind(global::System.Collections.Generic.List<Element> into)
-            {
-                var from = _pos;
-                var children = new global::System.Collections.Generic.List<Element>();
-                if (At(0, "'namespace'"))
-                {
-                    Expect(children, "'namespace'", "'namespace'");
-                }
-                else if (At(0, "'type'"))
-                {
-                    Expect(children, "'type'", "'type'");
-                }
-                else if (At(0, "'class'"))
-                {
-                    Expect(children, "'class'", "'class'");
-                }
-                else if (At(0, "'struct'"))
-                {
-                    Expect(children, "'struct'", "'struct'");
-                }
-                else if (At(0, "'interface'"))
-                {
-                    Expect(children, "'interface'", "'interface'");
-                }
-                else if (At(0, "'record'"))
-                {
-                    Expect(children, "'record'", "'record'");
-                }
-                else if (At(0, "'enum'"))
-                {
-                    Expect(children, "'enum'", "'enum'");
-                }
-                else if (At(0, "'delegate'"))
-                {
-                    Expect(children, "'delegate'", "'delegate'");
-                }
-                else if (At(0, "'member'"))
-                {
-                    Expect(children, "'member'", "'member'");
-                }
-                else if (At(0, "'method'"))
-                {
-                    Expect(children, "'method'", "'method'");
-                }
-                else if (At(0, "'constructor'"))
-                {
-                    Expect(children, "'constructor'", "'constructor'");
-                }
-                else if (At(0, "'property'"))
-                {
-                    Expect(children, "'property'", "'property'");
-                }
-                else if (At(0, "'field'"))
-                {
-                    Expect(children, "'field'", "'field'");
-                }
-                else if (At(0, "'event'"))
-                {
-                    Expect(children, "'event'", "'event'");
-                }
-                else if (At(0, "'parameter'"))
-                {
-                    Expect(children, "'parameter'", "'parameter'");
-                }
-                else if (At(0, "'typeparam'"))
-                {
-                    Expect(children, "'typeparam'", "'typeparam'");
-                }
-                else if ((At(0, "'local'") && (At(1, "'function'"))))
-                {
-                    Expect(children, "'local'", "'local'");
-                    Expect(children, "'function'", "'function'");
-                }
-                else if ((At(0, "'local'") && (At(1, "'('") || At(1, "')'") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'or'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "DEDENT") || At(1, "INDENT") || At(1, "Identifier") || At(1, "NEWLINE") || At(1, "end of file"))))
-                {
-                    Expect(children, "'local'", "'local'");
-                }
-                else
-                {
-                    if (At(0, "'local'"))
-                    {
-                        Expect(children, "'local'", "'local'");
-                    }
-                    else
-                    {
-                        throw new Failure(_pos, "'namespace', 'type', 'class', 'struct', 'interface', 'record', 'enum', 'delegate', 'member', 'method', 'constructor', 'property', 'field', 'event', 'parameter', 'typeparam' or 'local'");
-                    }
-                }
-                into.Add(Make(Kind.SymbolKind, children, from));
-            }
-
-            // SymbolRef ::= TypeRef
-            private void Parse_SymbolRef(global::System.Collections.Generic.List<Element> into)
-            {
-                var from = _pos;
-                var children = new global::System.Collections.Generic.List<Element>();
-                Parse_TypeRef(children);
-                into.Add(Make(Kind.SymbolRef, children, from));
-            }
-
-            // Target ::= 'target' String
-            private void Parse_Target(global::System.Collections.Generic.List<Element> into)
-            {
-                var from = _pos;
-                var children = new global::System.Collections.Generic.List<Element>();
-                Expect(children, "'target'", "'target'");
-                Expect(children, "String", "a target framework");
-                into.Add(Make(Kind.Target, children, from));
-            }
-
-            // Template ::= String | CodeBlock
-            private void Parse_Template(global::System.Collections.Generic.List<Element> into)
+            // Using ::= 'using' ( Identifier '=' )? QualifiedName
+            private void Parse_Using(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
                 try
                 {
-                    if (At(0, "String"))
+                    Expect(children, "'using'", Position.Using_Using);
+                    if ((At(0, "Identifier") && (At(1, "'='"))))
                     {
-                        Expect(children, "String", "a string");
+                        Expect(children, "Identifier", Position.Using_Identifier);
+                        Expect(children, "'='", Position.Using_Equals);
                     }
-                    else if (At(0, "CodeBlock"))
-                    {
-                        Expect(children, "CodeBlock", "a code block");
-                    }
-                    else
-                    {
-                        throw new Failure(_pos, "a string or a code block");
-                    }
+                    Parse_QualifiedName(children, Position.Using_QualifiedName);
                 }
-                catch (Failure failure) when (failure.Index == from)
+                catch (Failure failure) when (Unwind(failure, from, Kind.Using, at, children))
                 {
-                    throw new Failure(from, "a string or code block template");
+                    throw;
                 }
-                into.Add(Make(Kind.Template, children, from));
-            }
 
-            // Term ::= Factor+
-            private void Parse_Term(global::System.Collections.Generic.List<Element> into)
-            {
-                var from = _pos;
-                var children = new global::System.Collections.Generic.List<Element>();
-                Parse_Factor(children);
-                while (true)
-                {
-                    var before75 = _pos;
-                    if (At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier"))
-                    {
-                        Parse_Factor(children);
-                    }
-                    else
-                    {
-                        break;
-                    }
-                    if (_pos == before75)
-                    {
-                        break;
-                    }
-                }
-                into.Add(Make(Kind.Term, children, from));
-            }
-
-            // TypeRef ::= NamePart ( '.' NamePart )*
-            private void Parse_TypeRef(global::System.Collections.Generic.List<Element> into)
-            {
-                var from = _pos;
-                var children = new global::System.Collections.Generic.List<Element>();
-                Parse_NamePart(children);
-                while (true)
-                {
-                    var before76 = _pos;
-                    if (At(0, "'.'"))
-                    {
-                        Expect(children, "'.'", "'.'");
-                        Parse_NamePart(children);
-                    }
-                    else
-                    {
-                        break;
-                    }
-                    if (_pos == before76)
-                    {
-                        break;
-                    }
-                }
-                into.Add(Make(Kind.TypeRef, children, from));
-            }
-
-            // Using ::= 'using' ( Identifier '=' )? QualifiedName
-            private void Parse_Using(global::System.Collections.Generic.List<Element> into)
-            {
-                var from = _pos;
-                var children = new global::System.Collections.Generic.List<Element>();
-                Expect(children, "'using'", "'using'");
-                if ((At(0, "Identifier") && (At(1, "'='"))))
-                {
-                    Expect(children, "Identifier", "a name");
-                    Expect(children, "'='", "'='");
-                }
-                Parse_QualifiedName(children);
                 into.Add(Make(Kind.Using, children, from));
             }
 
@@ -5584,109 +7940,109 @@ namespace Rules.Compiler.Language
                 {
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'forbid'") || At(0, "'require'") || At(0, "'restrict'")) && TryLine(from, depth, Parse_Effect) is { } line0)
+                    if ((At(0, "'forbid'") || At(0, "'require'") || At(0, "'restrict'")) && TryLine(from, depth, children => Parse_Effect(children, null)) is { } line0)
                     {
                         return line0;
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'example'") || At(0, "'nonexample'")) && TryLine(from, depth, Parse_Example) is { } line1)
+                    if ((At(0, "'example'") || At(0, "'nonexample'")) && TryLine(from, depth, children => Parse_Example(children, null)) is { } line1)
                     {
                         return line1;
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'fix'")) && TryLine(from, depth, Parse_Fix) is { } line2)
+                    if ((At(0, "'fix'")) && TryLine(from, depth, children => Parse_Fix(children, null)) is { } line2)
                     {
                         return line2;
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'add'") || At(0, "'custom'") || At(0, "'remove'") || At(0, "'substitute'") || At(0, "'todo'")) && TryLine(from, depth, Parse_FixAction) is { } line3)
+                    if ((At(0, "'add'") || At(0, "'custom'") || At(0, "'remove'") || At(0, "'substitute'") || At(0, "'todo'")) && TryLine(from, depth, children => Parse_FixAction(children, null)) is { } line3)
                     {
                         return line3;
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'example'")) && TryLine(from, depth, Parse_FixExample) is { } line4)
+                    if ((At(0, "'example'")) && TryLine(from, depth, children => Parse_FixExample(children, null)) is { } line4)
                     {
                         return line4;
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'namespace'") || At(0, "'version'")) && TryLine(from, depth, Parse_Header) is { } line5)
+                    if ((At(0, "'namespace'") || At(0, "'version'")) && TryLine(from, depth, children => Parse_Header(children, null)) is { } line5)
                     {
                         return line5;
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'in'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'to'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier")) && TryLine(from, depth, Parse_Line) is { } line6)
+                    if ((At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'in'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'to'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier")) && TryLine(from, depth, children => Parse_Line(children, null)) is { } line6)
                     {
                         return line6;
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'prelude'")) && TryLine(from, depth, Parse_Prelude) is { } line7)
+                    if ((At(0, "'prelude'")) && TryLine(from, depth, children => Parse_Prelude(children, null)) is { } line7)
                     {
                         return line7;
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'rule'")) && TryLine(from, depth, Parse_Rule) is { } line8)
+                    if ((At(0, "'rule'")) && TryLine(from, depth, children => Parse_Rule(children, null)) is { } line8)
                     {
                         return line8;
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'case'")) && TryLine(from, depth, Parse_RuleCase) is { } line9)
+                    if ((At(0, "'case'")) && TryLine(from, depth, children => Parse_RuleCase(children, null)) is { } line9)
                     {
                         return line9;
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'selector'")) && TryLine(from, depth, Parse_Selector) is { } line10)
+                    if ((At(0, "'selector'")) && TryLine(from, depth, children => Parse_Selector(children, null)) is { } line10)
                     {
                         return line10;
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'because'") || At(0, "'category'") || At(0, "'help'") || At(0, "'message'") || At(0, "'severity'")) && TryLine(from, depth, Parse_Setting) is { } line11)
+                    if ((At(0, "'because'") || At(0, "'category'") || At(0, "'help'") || At(0, "'message'") || At(0, "'severity'")) && TryLine(from, depth, children => Parse_Setting(children, null)) is { } line11)
                     {
                         return line11;
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'target'")) && TryLine(from, depth, Parse_Target) is { } line12)
+                    if ((At(0, "'target'")) && TryLine(from, depth, children => Parse_Target(children, null)) is { } line12)
                     {
                         return line12;
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'using'")) && TryLine(from, depth, Parse_Using) is { } line13)
+                    if ((At(0, "'using'")) && TryLine(from, depth, children => Parse_Using(children, null)) is { } line13)
                     {
                         return line13;
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'forbid'") || At(0, "'require'") || At(0, "'restrict'")) && TryLine(from, depth, Parse_RuleBody) is { } line14)
+                    if ((At(0, "'forbid'") || At(0, "'require'") || At(0, "'restrict'")) && TryLine(from, depth, children => Parse_RuleBody(children, null)) is { } line14)
                     {
                         return line14;
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'example'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'in'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'nonexample'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'to'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier")) && TryLine(from, depth, Parse_SelectorItem) is { } line15)
+                    if ((At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'example'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'in'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'nonexample'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'to'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier")) && TryLine(from, depth, children => Parse_SelectorItem(children, null)) is { } line15)
                     {
                         return line15;
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'prelude'") || At(0, "'rule'") || At(0, "'selector'") || At(0, "'target'")) && TryLine(from, depth, Parse_Item) is { } line16)
+                    if ((At(0, "'prelude'") || At(0, "'rule'") || At(0, "'selector'") || At(0, "'target'")) && TryLine(from, depth, children => Parse_Item(children, null)) is { } line16)
                     {
                         return line16;
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'prelude'") || At(0, "'rule'") || At(0, "'selector'") || At(0, "'target'") || At(0, "'using'")) && TryLine(from, depth, Parse_FileBody) is { } line17)
+                    if ((At(0, "'prelude'") || At(0, "'rule'") || At(0, "'selector'") || At(0, "'target'") || At(0, "'using'")) && TryLine(from, depth, children => Parse_FileBody(children, null)) is { } line17)
                     {
                         return line17;
                     }
@@ -5721,6 +8077,804 @@ namespace Rules.Compiler.Language
                     _pos = from;
                     _depth = depth;
                     return null;
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Accessibility starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Accessibility(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Accessibility) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    if (ExpectedLabel(Position.Accessibility_Choice) is { } label75)
+                    {
+                        labels.Add(label75);
+                    }
+                    else
+                    {
+                        labels.Add(Label(Position.Accessibility_Public, "'public'"));
+                        labels.Add(Label(Position.Accessibility_Internal, "'internal'"));
+                        labels.Add(Label(Position.Accessibility_Protected, "'protected'"));
+                        labels.Add(Label(Position.Accessibility_Private, "'private'"));
+                    }
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Block starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Block(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Block) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    labels.Add(Label(Position.Block_Indent, "INDENT"));
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Example starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Example(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Example) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    if (ExpectedLabel(Position.Example_Choice) is { } label76)
+                    {
+                        labels.Add(label76);
+                    }
+                    else
+                    {
+                        labels.Add(Label(Position.Example_Example, "'example'"));
+                        labels.Add(Label(Position.Example_Nonexample, "'nonexample'"));
+                    }
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where File starts, at <paramref name="at"/>.</summary>
+            private static void Expected_File(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.File) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    if (ExpectedLabel(Position.File_Choice) is { } label77)
+                    {
+                        labels.Add(label77);
+                    }
+                    else
+                    {
+                        Expected_Header(labels, Position.File_Header);
+                        Expected_FileBody(labels, Position.File_FileBody);
+                    }
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where FileBody starts, at <paramref name="at"/>.</summary>
+            private static void Expected_FileBody(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.FileBody) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    if (ExpectedLabel(Position.FileBody_Choice) is { } label78)
+                    {
+                        labels.Add(label78);
+                    }
+                    else
+                    {
+                        Expected_Using(labels, Position.FileBody_Using);
+                        Expected_Item(labels, Position.FileBody_Item);
+                    }
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where FileName starts, at <paramref name="at"/>.</summary>
+            private static void Expected_FileName(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.FileName) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    labels.Add(Label(Position.FileName_In, "'in'"));
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Fix starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Fix(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Fix) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    labels.Add(Label(Position.Fix_Fix, "'fix'"));
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where FixAction starts, at <paramref name="at"/>.</summary>
+            private static void Expected_FixAction(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.FixAction) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    if (ExpectedLabel(Position.FixAction_Choice) is { } label79)
+                    {
+                        labels.Add(label79);
+                    }
+                    else
+                    {
+                        labels.Add(Label(Position.FixAction_Add, "'add'"));
+                        labels.Add(Label(Position.FixAction_Remove, "'remove'"));
+                        labels.Add(Label(Position.FixAction_Add2, "'add'"));
+                        labels.Add(Label(Position.FixAction_Remove2, "'remove'"));
+                        labels.Add(Label(Position.FixAction_Remove3, "'remove'"));
+                        labels.Add(Label(Position.FixAction_Substitute, "'substitute'"));
+                        labels.Add(Label(Position.FixAction_Todo, "'todo'"));
+                        labels.Add(Label(Position.FixAction_Custom, "'custom'"));
+                    }
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where FixExample starts, at <paramref name="at"/>.</summary>
+            private static void Expected_FixExample(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.FixExample) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    labels.Add(Label(Position.FixExample_Example, "'example'"));
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Header starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Header(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Header) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    if (ExpectedLabel(Position.Header_Choice) is { } label80)
+                    {
+                        labels.Add(label80);
+                    }
+                    else
+                    {
+                        labels.Add(Label(Position.Header_Namespace, "'namespace'"));
+                        labels.Add(Label(Position.Header_Version2, "'version'"));
+                    }
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Item starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Item(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Item) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    if (ExpectedLabel(Position.Item_Choice) is { } label81)
+                    {
+                        labels.Add(label81);
+                    }
+                    else
+                    {
+                        Expected_Selector(labels, Position.Item_Selector);
+                        Expected_Prelude(labels, Position.Item_Prelude);
+                        Expected_Target(labels, Position.Item_Target);
+                        Expected_Rule(labels, Position.Item_Rule);
+                    }
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Line starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Line(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Line) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    if (ExpectedLabel(Position.Line_Choice) is { } label82)
+                    {
+                        labels.Add(label82);
+                    }
+                    else
+                    {
+                        Expected_OrExpr(labels, Position.Line_OrExpr);
+                        Expected_Locate(labels, Position.Line_Locate2);
+                    }
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Locate starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Locate(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Locate) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    if (ExpectedLabel(Position.Locate_Choice) is { } label83)
+                    {
+                        labels.Add(label83);
+                    }
+                    else
+                    {
+                        labels.Add(Label(Position.Locate_In, "'in'"));
+                        labels.Add(Label(Position.Locate_To, "'to'"));
+                    }
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Modifier starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Modifier(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Modifier) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    if (ExpectedLabel(Position.Modifier_Choice) is { } label84)
+                    {
+                        labels.Add(label84);
+                    }
+                    else
+                    {
+                        Expected_Accessibility(labels, Position.Modifier_Accessibility);
+                        labels.Add(Label(Position.Modifier_Static, "'static'"));
+                        labels.Add(Label(Position.Modifier_Abstract, "'abstract'"));
+                        labels.Add(Label(Position.Modifier_Sealed, "'sealed'"));
+                        labels.Add(Label(Position.Modifier_Virtual, "'virtual'"));
+                        labels.Add(Label(Position.Modifier_Override, "'override'"));
+                        labels.Add(Label(Position.Modifier_Async, "'async'"));
+                        labels.Add(Label(Position.Modifier_Readonly, "'readonly'"));
+                        labels.Add(Label(Position.Modifier_Partial, "'partial'"));
+                        labels.Add(Label(Position.Modifier_Const, "'const'"));
+                    }
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where NamePart starts, at <paramref name="at"/>.</summary>
+            private static void Expected_NamePart(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.NamePart) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    labels.Add(Label(Position.NamePart_Identifier, "Identifier"));
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where NameTest starts, at <paramref name="at"/>.</summary>
+            private static void Expected_NameTest(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.NameTest) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    if (ExpectedLabel(Position.NameTest_Choice) is { } label85)
+                    {
+                        labels.Add(label85);
+                    }
+                    else
+                    {
+                        labels.Add(Label(Position.NameTest_Prefix, "'prefix'"));
+                        labels.Add(Label(Position.NameTest_Suffix, "'suffix'"));
+                        labels.Add(Label(Position.NameTest_Case, "'case'"));
+                        labels.Add(Label(Position.NameTest_Word, "'word'"));
+                    }
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where OrExpr starts, at <paramref name="at"/>.</summary>
+            private static void Expected_OrExpr(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.OrExpr) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    Expected_Term(labels, Position.OrExpr_Term);
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Pattern starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Pattern(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Pattern) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    Expected_PatternPart(labels, Position.Pattern_PatternPart);
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where PatternPart starts, at <paramref name="at"/>.</summary>
+            private static void Expected_PatternPart(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.PatternPart) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    if (ExpectedLabel(Position.PatternPart_Choice) is { } label86)
+                    {
+                        labels.Add(label86);
+                    }
+                    else
+                    {
+                        Expected_NamePart(labels, Position.PatternPart_NamePart);
+                        labels.Add(Label(Position.PatternPart_Star, "'*'"));
+                        labels.Add(Label(Position.PatternPart_StarStar, "'**'"));
+                    }
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Prelude starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Prelude(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Prelude) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    labels.Add(Label(Position.Prelude_Prelude, "'prelude'"));
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Primary starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Primary(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Primary) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    if (ExpectedLabel(Position.Primary_Choice) is { } label87)
+                    {
+                        labels.Add(label87);
+                    }
+                    else
+                    {
+                        labels.Add(Label(Position.Primary_OpenParen, "'('"));
+                        labels.Add(Label(Position.Primary_Identifier, "Identifier"));
+                        Expected_Pattern(labels, Position.Primary_Pattern);
+                        Expected_SymbolKind(labels, Position.Primary_SymbolKind);
+                        Expected_Modifier(labels, Position.Primary_Modifier);
+                        labels.Add(Label(Position.Primary_Is, "'is'"));
+                        labels.Add(Label(Position.Primary_Derives, "'derives'"));
+                        labels.Add(Label(Position.Primary_Implements, "'implements'"));
+                        labels.Add(Label(Position.Primary_Returns, "'returns'"));
+                        labels.Add(Label(Position.Primary_Parameters, "'parameters'"));
+                        labels.Add(Label(Position.Primary_Nested, "'nested'"));
+                        labels.Add(Label(Position.Primary_Assembly, "'assembly'"));
+                        labels.Add(Label(Position.Primary_Attribute, "'attribute'"));
+                        labels.Add(Label(Position.Primary_Modifier2, "'modifier'"));
+                        Expected_NameTest(labels, Position.Primary_NameTest);
+                        labels.Add(Label(Position.Primary_File, "'file'"));
+                        labels.Add(Label(Position.Primary_Either, "'either'"));
+                        labels.Add(Label(Position.Primary_Neither, "'neither'"));
+                        labels.Add(Label(Position.Primary_Custom, "'custom'"));
+                        labels.Add(Label(Position.Primary_Any, "'any'"));
+                    }
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Rule starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Rule(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Rule) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    labels.Add(Label(Position.Rule_Rule, "'rule'"));
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where RuleBody starts, at <paramref name="at"/>.</summary>
+            private static void Expected_RuleBody(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.RuleBody) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    Expected_Effect(labels, Position.RuleBody_Effect);
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Effect starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Effect(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Effect) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    if (ExpectedLabel(Position.Effect_Choice) is { } label88)
+                    {
+                        labels.Add(label88);
+                    }
+                    else
+                    {
+                        labels.Add(Label(Position.Effect_Forbid, "'forbid'"));
+                        labels.Add(Label(Position.Effect_Require, "'require'"));
+                        labels.Add(Label(Position.Effect_Restrict, "'restrict'"));
+                    }
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where RuleCase starts, at <paramref name="at"/>.</summary>
+            private static void Expected_RuleCase(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.RuleCase) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    labels.Add(Label(Position.RuleCase_Case, "'case'"));
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Selector starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Selector(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Selector) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    labels.Add(Label(Position.Selector_Selector, "'selector'"));
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where SelectorBlock starts, at <paramref name="at"/>.</summary>
+            private static void Expected_SelectorBlock(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.SelectorBlock) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    labels.Add(Label(Position.SelectorBlock_Indent, "INDENT"));
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where SelectorItem starts, at <paramref name="at"/>.</summary>
+            private static void Expected_SelectorItem(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.SelectorItem) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    if (ExpectedLabel(Position.SelectorItem_Choice) is { } label89)
+                    {
+                        labels.Add(label89);
+                    }
+                    else
+                    {
+                        Expected_Line(labels, Position.SelectorItem_Line);
+                        Expected_Example(labels, Position.SelectorItem_Example);
+                    }
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Setting starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Setting(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Setting) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    if (ExpectedLabel(Position.Setting_Choice) is { } label90)
+                    {
+                        labels.Add(label90);
+                    }
+                    else
+                    {
+                        labels.Add(Label(Position.Setting_Severity, "'severity'"));
+                        labels.Add(Label(Position.Setting_Category, "'category'"));
+                        labels.Add(Label(Position.Setting_Message, "'message'"));
+                        labels.Add(Label(Position.Setting_Because, "'because'"));
+                        labels.Add(Label(Position.Setting_Help, "'help'"));
+                    }
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where SymbolKind starts, at <paramref name="at"/>.</summary>
+            private static void Expected_SymbolKind(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.SymbolKind) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    if (ExpectedLabel(Position.SymbolKind_Choice) is { } label91)
+                    {
+                        labels.Add(label91);
+                    }
+                    else
+                    {
+                        labels.Add(Label(Position.SymbolKind_Namespace, "'namespace'"));
+                        labels.Add(Label(Position.SymbolKind_Type, "'type'"));
+                        labels.Add(Label(Position.SymbolKind_Class, "'class'"));
+                        labels.Add(Label(Position.SymbolKind_Struct, "'struct'"));
+                        labels.Add(Label(Position.SymbolKind_Interface, "'interface'"));
+                        labels.Add(Label(Position.SymbolKind_Record, "'record'"));
+                        labels.Add(Label(Position.SymbolKind_Enum, "'enum'"));
+                        labels.Add(Label(Position.SymbolKind_Delegate, "'delegate'"));
+                        labels.Add(Label(Position.SymbolKind_Member, "'member'"));
+                        labels.Add(Label(Position.SymbolKind_Method, "'method'"));
+                        labels.Add(Label(Position.SymbolKind_Constructor, "'constructor'"));
+                        labels.Add(Label(Position.SymbolKind_Property, "'property'"));
+                        labels.Add(Label(Position.SymbolKind_Field, "'field'"));
+                        labels.Add(Label(Position.SymbolKind_Event, "'event'"));
+                        labels.Add(Label(Position.SymbolKind_Parameter, "'parameter'"));
+                        labels.Add(Label(Position.SymbolKind_Typeparam, "'typeparam'"));
+                        labels.Add(Label(Position.SymbolKind_Local, "'local'"));
+                        labels.Add(Label(Position.SymbolKind_Local2, "'local'"));
+                    }
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Target starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Target(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Target) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    labels.Add(Label(Position.Target_Target, "'target'"));
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Term starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Term(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Term) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    Expected_Factor(labels, Position.Term_Factor);
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Factor starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Factor(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Factor) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    if (ExpectedLabel(Position.Factor_Choice) is { } label92)
+                    {
+                        labels.Add(label92);
+                    }
+                    else
+                    {
+                        labels.Add(Label(Position.Factor_Not, "'not'"));
+                        Expected_Primary(labels, Position.Factor_Primary);
+                    }
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where TypeRef starts, at <paramref name="at"/>.</summary>
+            private static void Expected_TypeRef(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.TypeRef) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    Expected_NamePart(labels, Position.TypeRef_NamePart);
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Using starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Using(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Using) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    labels.Add(Label(Position.Using_Using, "'using'"));
                 }
             }
         }

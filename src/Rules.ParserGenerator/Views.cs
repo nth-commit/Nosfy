@@ -21,6 +21,8 @@ namespace Rules.ParserGenerator
     /// Anything else is a <see cref="FieldShape"/>: a property per production and terminal it reads.
     /// A choice whose options differ only in their leading keywords
     /// (<c>Locate ::= 'in' OrExpr | 'at' OrExpr</c>) is one too, with an enum Kind for the keyword.
+    /// A production whose productions stand on lines of their own
+    /// (<c>Block ::= INDENT Line ( NEWLINE Line )* DEDENT</c>) also gets its <see cref="LineList"/>.
     /// </item>
     /// </list>
     /// </summary>
@@ -29,6 +31,9 @@ namespace Rules.ParserGenerator
         private const string Newline = "NEWLINE";
         private const string Indent = "INDENT";
         private const string Dedent = "DEDENT";
+
+        /// <summary>The property of a view that lists its node's lines.</summary>
+        public const string LinesProperty = "Lines";
 
         /// <summary>Member names every view has, which a field can't take.</summary>
         private static readonly HashSet<string> ViewMembers = new HashSet<string>(StringComparer.Ordinal)
@@ -45,10 +50,14 @@ namespace Rules.ParserGenerator
         private readonly ImmutableHashSet<string> _terminals;
         private readonly Dictionary<string, ImmutableArray<Keyword>?> _keywords = new Dictionary<string, ImmutableArray<Keyword>?>(StringComparer.Ordinal);
 
-        private Views(GrammarFile file, ImmutableArray<string> productions, ImmutableHashSet<string> terminals, string className)
+        /// <summary>The productions that stand on lines of their own in each production.</summary>
+        private readonly IReadOnlyDictionary<string, LineTargets> _lines;
+
+        private Views(GrammarFile file, ImmutableArray<string> productions, ImmutableHashSet<string> terminals, string className, IReadOnlyDictionary<string, LineTargets> lines)
         {
             _file = file;
             _terminals = terminals;
+            _lines = lines;
             Productions = productions;
             Tokens = terminals.Where(t => t is not (Newline or Indent or Dedent)).OrderBy(t => t, StringComparer.Ordinal).ToImmutableArray();
 
@@ -75,8 +84,9 @@ namespace Rules.ParserGenerator
         /// <summary>Names that more than one generated type would take; the generator writes nothing then.</summary>
         public ImmutableArray<string> Clashes { get; }
 
-        public static Views Build(GrammarFile file, ImmutableArray<string> productions, ImmutableHashSet<string> terminals, string className) =>
-            new Views(file, productions, terminals, className);
+        /// <param name="lines">The productions that stand on lines of their own in each production, as the parser reads them.</param>
+        public static Views Build(GrammarFile file, ImmutableArray<string> productions, ImmutableHashSet<string> terminals, string className, IReadOnlyDictionary<string, LineTargets> lines) =>
+            new Views(file, productions, terminals, className, lines);
 
         /// <summary>The class a terminal's tokens get: <c>Identifier</c> gives <c>IdentifierToken</c>.</summary>
         public static string TokenType(string terminal) => Emitter.KindName(terminal) + "Token";
@@ -125,7 +135,7 @@ namespace Rules.ParserGenerator
                 }
             }
 
-            return Fields(production, body, production);
+            return Fields(production, body, production, _lines.TryGetValue(production, out var lines) ? lines : null);
         }
 
         /// <summary>
@@ -215,7 +225,7 @@ namespace Rules.ParserGenerator
 
             var first = new Sequence(Items(alternatives.Options[0]).Skip(keywords[0].Words.Length).ToImmutableArray());
             var fields = Fields(production, first, production);
-            return fields with { Kind = new KindGroup(production + "Kind", keywords.ToImmutableArray()) };
+            return fields with { Kind = new KindGroup(production + "Kind", keywords.ToImmutableArray()), Node = _file.Productions[production] };
         }
 
         /// <summary>
@@ -353,15 +363,24 @@ namespace Rules.ParserGenerator
 
         /// <summary>
         /// A view's properties: one for each production and terminal the expression reads, a Kind
-        /// for a choice of keywords in it, and a bool for each optional keyword.
+        /// for a choice of keywords in it, and a bool for each optional keyword. With
+        /// <paramref name="lines"/>, a Lines list of the node's lines, which takes the place of
+        /// a field named Lines for a production that stands on them.
         /// </summary>
-        private FieldShape Fields(string production, GrammarNode node, string owner)
+        private FieldShape Fields(string production, GrammarNode node, string owner, LineTargets? lines = null)
         {
             var counts = new Dictionary<string, int>(StringComparer.Ordinal);
             var order = new List<string>();
             Count(node, counts, order);
 
             var taken = new HashSet<string>(ViewMembers, StringComparer.Ordinal);
+            LineList? lineList = null;
+            if (lines != null)
+            {
+                taken.Add(LinesProperty);
+                lineList = new LineList(production + "Line", lines.Targets, lines.AtStart);
+            }
+
             var fields = ImmutableArray.CreateBuilder<Field>();
             foreach (var name in order)
             {
@@ -371,7 +390,14 @@ namespace Rules.ParserGenerator
                 }
 
                 var many = counts[name] > 1;
-                fields.Add(new Field(Free(many ? Plural(name) : name, taken), name, many));
+                var field = many ? Plural(name) : name;
+                if (lineList != null && field == LinesProperty && lineList.Targets.Contains(name))
+                {
+                    // The lines list holds them.
+                    continue;
+                }
+
+                fields.Add(new Field(Free(field, taken), name, many));
             }
 
             KindGroup? kind = null;
@@ -391,7 +417,7 @@ namespace Rules.ParserGenerator
                 }
             }
 
-            return new FieldShape(production + "Syntax", fields.ToImmutable(), kind, flags.ToImmutable());
+            return new FieldShape(production + "Syntax", fields.ToImmutable(), kind, flags.ToImmutable()) { Lines = lineList, Node = node };
         }
 
         /// <summary>A property name not yet taken: <paramref name="name"/>, or it with "Part" after it.</summary>
@@ -509,8 +535,17 @@ namespace Rules.ParserGenerator
                         names.AddRange(cases.Cases.Where(c => c.View != null).Select(c => c.View!.Type));
                         names.AddRange(cases.Cases.Where(c => c.View?.Kind != null).Select(c => c.View!.Kind!.Enum));
                         break;
-                    case FieldShape fields when fields.Kind != null:
-                        names.Add(fields.Kind.Enum);
+                    case FieldShape fields:
+                        if (fields.Kind != null)
+                        {
+                            names.Add(fields.Kind.Enum);
+                        }
+
+                        if (fields.Lines != null)
+                        {
+                            names.Add(fields.Lines.Union);
+                        }
+
                         break;
                 }
             }
@@ -612,7 +647,28 @@ namespace Rules.ParserGenerator
     internal sealed record Case(string? Target, FieldShape? View, ImmutableArray<string> Test, string Text);
 
     /// <summary>A view of type <paramref name="Type"/> with a property per field, a Kind, and a bool per flag.</summary>
-    internal sealed record FieldShape(string Type, ImmutableArray<Field> Fields, KindGroup? Kind, ImmutableArray<Flag> Flags);
+    internal sealed record FieldShape(string Type, ImmutableArray<Field> Fields, KindGroup? Kind, ImmutableArray<Flag> Flags)
+    {
+        /// <summary>The list of the node's lines, for a production whose productions stand on lines of their own.</summary>
+        public LineList? Lines { get; init; }
+
+        /// <summary>The expression the view reads: the production's, or its option's.</summary>
+        public GrammarNode Node { get; init; }
+    }
+
+    /// <summary>
+    /// The productions that stand on lines of their own in a production, as the parser reads
+    /// them, in the order they first occur. The parser puts an Error or Misplaced node where
+    /// such a line fails.
+    /// </summary>
+    /// <param name="AtStart">Whether the production starts with one, as File starts with its header.</param>
+    internal sealed record LineTargets(ImmutableArray<string> Targets, bool AtStart);
+
+    /// <summary>
+    /// A view's Lines: its node's lines in order, each a case of a union named
+    /// <paramref name="Union"/> of the views of <paramref name="Targets"/>, ErrorSyntax and MisplacedSyntax.
+    /// </summary>
+    internal sealed record LineList(string Union, ImmutableArray<string> Targets, bool AtStart);
 
     /// <summary>A property named <paramref name="Name"/> for the production or terminal <paramref name="Target"/>; a list when <paramref name="Many"/>.</summary>
     internal sealed record Field(string Name, string Target, bool Many);

@@ -68,9 +68,12 @@ and the example runner.
 - `Parser` runs `RulesGrammar`, the parser that `Rules.ParserGenerator`
   generates from [grammar/rules.ebnf](grammar/rules.ebnf) at build time. It
   recovers line by line, so a file reports every syntax error at once, one
-  per broken line (RULES001). `SyntaxBuilder` turns its tree into the syntax
-  records for the file, its selectors, preludes and usings, and rewords the
-  parser's errors. It checks `using` after an item and a lone wildcard. Rules,
+  per broken line (RULES001). A line the parser stopped in keeps what it
+  read, with an Error node where it stopped. `RulesGrammar.cs` words what
+  each place in the grammar expects (`ExpectedLabel`) and the token found
+  (`FoundLabel`). `SyntaxBuilder` turns the tree into the syntax records for
+  the file, its selectors, preludes and usings, and rewords the parser's
+  errors. It checks `using` after an item and a lone wildcard. Rules,
   examples, settings, fixes and the lines of conditions stay the typed views
   the generator writes.
 - `Binder` checks the semantics and lowers the syntax tree to `BoundModel`,

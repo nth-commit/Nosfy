@@ -6,9 +6,10 @@
  *   A? A* A+       optional, zero or more, one or more
  *   'x'            literal keyword or punctuation
  *   [abc] [^abc]   character class, negated character class
- * A comment that starts with a colon holds a label, a quoted string: what a
- * syntax error calls the production, at the start of its body, or the literal,
- * name or group right before the comment.
+ * The words a syntax error uses for what it expected ("Expected a rule title")
+ * are in C#, in src/Rules.Compiler/Language/RulesGrammar.cs, keyed by the
+ * production, the kind of token, or the place in a production. What each
+ * production means is in RulesGrammar.Docs.cs, as remarks on its syntax view.
  * A comment that starts with an equals sign holds a C# name: the name, in the
  * generated syntax tree, of the option of a choice right before it. Primary
  * names its '(' Line ')' option Parenthesized this way. An option without one
@@ -48,112 +49,52 @@
 /* File structure                                                      */
 /* ------------------------------------------------------------------ */
 
-File            ::= /*: "'namespace', 'using', 'rule', 'selector', 'prelude' or 'target'" */
-                    ( Header ( NEWLINE FileBody )? | FileBody )?
+File            ::= ( Header ( NEWLINE FileBody )? | FileBody )?
 
 FileBody        ::= Using ( NEWLINE Using )* ( NEWLINE Item )*
                   | Item ( NEWLINE Item )*
 
-Header          ::= 'namespace' QualifiedName /*: "the rule set's namespace" */ ( 'version' Integer /*: "a version number" */ )?
-                  | 'version' Integer /*: "a version number" */
-                    /* QualifiedName is the generated analyzer's namespace. Without
-                       it, the analyzer takes the rules project's RootNamespace
-                       (build/Rules.targets makes it visible to the compiler); a
-                       file without either is an error. The analyzer's class is
-                       named after the file, without its extension: Minimal.rules
-                       with `namespace Contoso` gives Contoso.Minimal, in
-                       Contoso.Minimal.g.cs. So the file name must be a C#
-                       identifier that isn't a keyword. `version` is the DSL
-                       language version; it defaults to 1. */
+Header          ::= 'namespace' QualifiedName ( 'version' Integer )?
+                  | 'version' Integer
 
 Using           ::= 'using' ( Identifier '=' )? QualifiedName
-                    /* Namespace import or alias, resolved like a C# using directive;
-                       see Names under Static semantics. */
 
-Item            ::= /*: "'rule', 'selector', 'prelude' or 'target'" */
-                    Selector
+Item            ::= Selector
                   | Prelude
                   | Target
                   | Rule
 
-Selector        ::= 'selector' Identifier /*: "a selector name" */ ( Line SelectorBlock? | SelectorBlock ) /*: "a condition" */
-                    /* Named condition. Order-independent; cycles are an error.
-                         selector Handler
-                             implements MediatR.IRequestHandler<,>
-                             not abstract
-
-                             example ```
-                                 public sealed class [|GetOrder|] : MediatR.IRequestHandler<int, string> { }
-                                 ```
-                       Every line holds (AND). Examples follow the conditions; see
-                       Static semantics for how they are checked. */
+Selector        ::= 'selector' Identifier ( Line SelectorBlock? | SelectorBlock )
 
 SelectorBlock   ::= INDENT SelectorItem ( NEWLINE SelectorItem )* DEDENT
 
-SelectorItem    ::= /*: "a condition" */ Line
+SelectorItem    ::= Line
                   | Example
 
 Prelude         ::= 'prelude' String? CodeBlock
-                    /* Stubs for the types the rules refer to, so examples compile
-                       without real package references.
-                       Without a String, the source is added to every example
-                       compilation in this file.
-                       With a String, the source compiles to a separate assembly of
-                       that name, which every example references. Use it when a rule
-                       tests `assembly`, or depends on `internal` visibility. */
 
-Target          ::= 'target' String /*: "a target framework" */
-                    /* Target framework whose reference assemblies the preludes and
-                       examples compile against, e.g. "net8.0": named preludes
-                       compile to assemblies against it, and unnamed preludes join
-                       each example's compilation. It doesn't change the analyzer,
-                       which targets netstandard2.0. Defaults to "netstandard2.0".
-                       At most one per file. One of: netstandard2.0, netstandard2.1,
-                       net472, net8.0, net9.0, net10.0. */
+Target          ::= 'target' String
 
 
 /* ------------------------------------------------------------------ */
 /* Rules                                                               */
 /* ------------------------------------------------------------------ */
 
-Rule            ::= 'rule' Identifier /*: "a rule ID" */ String /*: "a rule title" */
-                    INDENT /*: "the rule's settings and effect, indented on the lines below" */
+Rule            ::= 'rule' Identifier String
+                    INDENT
                     ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT
-                    /* Identifier is the rule ID, of the form [A-Z] [A-Z0-9]* [0-9];
-                       see Static semantics.
-                       String is the rule title (DiagnosticDescriptor.Title).
-                       A rule has one RuleBody, or two or more RuleCases; never both. */
 
 RuleBody        ::= Effect ( NEWLINE Example )* ( NEWLINE Fix )*
-                    /* Exactly one Effect; zero or more Fixes. */
 
-RuleCase        ::= 'case' INDENT /*: "the case's effect, indented on the lines below" */ ( 'message' String NEWLINE )? RuleBody DEDENT
-                    /* Several checks sharing one diagnostic ID. A case's `message`
-                       replaces the rule's; no other setting is allowed in a case.
-                       A case's fixes and examples belong to that case alone. */
+RuleCase        ::= 'case' INDENT ( 'message' String NEWLINE )? RuleBody DEDENT
 
-Setting         ::= /*: "a setting" */
-                    'severity' Severity
+Setting         ::= 'severity' Severity
                   | 'category' String
                   | 'message' String
                   | 'because' String
                   | 'help' String
-                    /* message: format string with placeholders
-                         {symbol}   the symbol the diagnostic is about: the referenced
-                                    symbol for a reference, otherwise the declaration
-                         {target}   references: the referenced symbol; attributes:
-                                    the attribute type; modifiers: the keyword;
-                                    names: the name; files: the document's
-                                    file name
-                         {site}     references: the member containing the reference;
-                                    attributes: the declaration carrying it
-                         {rule}     the rule title
-                         {expected} `require` with name tests or `file`: the name or
-                                    file name that would satisfy the rule
-                       because: long description (DiagnosticDescriptor.Description).
-                       help:    help link URI. */
 
-Severity        ::= /*: "error, warning, info or hidden" */ 'error' | 'warning' | 'info' | 'hidden'
+Severity        ::= 'error' | 'warning' | 'info' | 'hidden'
 
 
 /* ------------------------------------------------------------------ */
@@ -161,158 +102,73 @@ Severity        ::= /*: "error, warning, info or hidden" */ 'error' | 'warning' 
 /* ------------------------------------------------------------------ */
 
 Effect          ::= ( 'forbid' | 'require' | 'restrict' ) Body
-                    /* The conditions before the first `in` or `to` describe an
-                       occurrence; that keyword and everything after it describe
-                       where (the subject). See Static semantics.
-                         forbid System.Console
-                         forbid DataAccess
-                             in Controller
-                         require modifier sealed
-                             Handler
-                         restrict Infrastructure
-                             to Contoso.**.Composition */
 
-Body            ::= /*: "a condition" */ Line Block?
+Body            ::= Line Block?
                   | Block
-                    /* Every line holds (AND). */
 
 Block           ::= INDENT Line ( NEWLINE Line )* DEDENT
 
-Line            ::= /*: "a condition" */ OrExpr Locate?
+Line            ::= OrExpr Locate?
                   | Locate
 
 OrExpr          ::= Term ( 'or' Term )*
 
-Term            ::= Factor+                  /* juxtaposition = AND */
+Term            ::= Factor+
 
-Factor          ::= /*: "a condition" */ 'not' Factor
+Factor          ::= 'not' Factor
                   | Primary
 
-Locate          ::= 'in' OrExpr Locate?      /* inside, or attached to, a matching declaration */
-                  | 'to' OrExpr Locate?      /* `restrict` only: where the occurrence is allowed */
+Locate          ::= 'in' OrExpr Locate?
+                  | 'to' OrExpr Locate?
 
 
 /* ------------------------------------------------------------------ */
 /* Fixes                                                               */
 /* ------------------------------------------------------------------ */
 
-Fix             ::= 'fix' String /*: "a fix title" */ FixBody?
-                    /* String is the code action title; it accepts the message
-                       placeholders.
-
-                       Without a FixAction the fix is derived from the effect
-                       (`restrict` counts as `forbid`):
-                         require attribute A   ->  add attribute A
-                         forbid attribute A    ->  remove attribute A
-                         require modifier M    ->  add M
-                         forbid modifier M     ->  remove M
-                         require <name tests>  ->  rename to {expected}; one code action
-                                                   per alternative when a StringSet has
-                                                   several
-                         forbid prefix P       ->  rename without the prefix
-                         forbid suffix S       ->  rename without the suffix
-                         require file F        ->  rename the document to {expected}
-                       Other effects have no derived fix and need a FixAction.
-                       See the notes under Fixes for how each one writes code. */
+Fix             ::= 'fix' String FixBody?
 
 FixBody         ::= INDENT ( FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )*
                            | FixExample ( NEWLINE FixExample )* ) DEDENT
-                    /* Actions apply in order and produce one code action. The
-                       examples after them show what the fix writes. */
 
-FixAction       ::= /*: "a fix action ('add', 'remove', 'substitute', 'todo' or 'custom')" */
-                    /* One verb each: add, remove, substitute, plus todo and custom. */
-                    'add' 'attribute' Template FixTarget?
+FixAction       ::= 'add' 'attribute' Template FixTarget?
                   | 'remove' 'attribute' TypeRef FixTarget?
                   | 'add' Modifier FixTarget?
-                  | 'remove' 'statement'     /* the statement containing the reference */
+                  | 'remove' 'statement'
                   | 'remove' Modifier FixTarget?
-                  | 'substitute' Template    /* the flagged reference, with the template; or
-                                                the flagged declaration's name: a rename */
-                  | 'todo' String /*: "a note" */ FixTarget?
-                                             /* TODO comment above the target; see $todo */
-                  | 'custom' Identifier /*: "a method name" */
+                  | 'substitute' Template
+                  | 'todo' String FixTarget?
+                  | 'custom' Identifier
 
-FixTarget       ::= 'on' ( 'symbol' | 'site' | 'site' 'type' ) /*: "'symbol', 'site' or 'site type'" */
-                    /* Default: `site` for references, `symbol` otherwise. `site` is
-                       the member containing the reference; `site type` is the type
-                       containing it. */
+FixTarget       ::= 'on' ( 'symbol' | 'site' | 'site' 'type' )
 
-Template        ::= /*: "a string or code block template" */ String
+Template        ::= String
                   | CodeBlock
-                    /* C# with placeholders in braces, as in messages, titles and
-                       file globs:
-                         {name}           simple name of the violating symbol
-                         {{ }}            a literal brace
-                         $todo("note")         a span left for a person to translate
-                         $todo("note", code)   the same, starting from `code`
-                       Any other `$` is C#, so `$"..."` needs no escape. An unknown
-                       placeholder, or a brace on its own, is an error.
-                       Write type names fully qualified (global::System.Text.Json...).
-                       The fix shortens them and adds the using directive. In an
-                       interpolation hole, C# reads the first ':' as the start of a
-                       format, so a global:: name there goes in parentheses:
-                       $"{{(global::System.DateTime.UtcNow)}}". Without them it is an
-                       error.
-                       Lexical form of the template text: TemplateText. */
 
 
 /* ------------------------------------------------------------------ */
 /* Conditions                                                          */
 /* ------------------------------------------------------------------ */
 
-Primary         ::= /*: "a condition" */ '(' Line ')' /*= Parenthesized */
-                  | Identifier               /* a Selector, or a C# type keyword; see
-                                                Static semantics */
-                  | Pattern                  /* a dotted name, maybe with wildcards */
+Primary         ::= '(' Line ')' /*= Parenthesized */
+                  | Identifier
+                  | Pattern
                   | SymbolKind
-                  | Modifier                 /* what the symbol is; see Modifier */
-                  | 'is' SymbolRef           /* for a name brought in by `using` */
-                  | 'derives' Factor         /* strict, transitive base class matches.
-                                                Only classes and records match, so a
-                                                kind test next to it is redundant */
-                  | 'implements' Factor      /* a transitive interface matches: one the
-                                                type, a base type or an interface it
-                                                extends declares. A type parameter has
-                                                its constraints' interfaces */
-                  | 'returns' Factor         /* method return type, or property, field,
-                                                parameter or local type, matches.
-                                                Constructors, destructors, events and
-                                                types have no type to test */
+                  | Modifier
+                  | 'is' SymbolRef
+                  | 'derives' Factor
+                  | 'implements' Factor
+                  | 'returns' Factor
                   | 'parameters' 'contains'? ParameterList
-                                             /* parameter types: exactly and in order,
-                                                or with `contains`, each one present
-                                                (a type listed twice must appear
-                                                twice). Selects overloads. Holds only
-                                                for methods and indexers. A parameter
-                                                matches its type as used or as
-                                                declared, so `IEnumerable<>` matches
-                                                both Join(string, IEnumerable<string>)
-                                                and Join<T>(string, IEnumerable<T>).
-                                                A generic type definition matches each
-                                                of its constructions; a closed generic
-                                                type is not supported. An extension
-                                                method's receiver is its first
-                                                parameter, whether it is called as an
-                                                extension or as a static method.
-                                                `parameters contains ()` is an error */
-                  | 'nested'                 /* a type declared inside another type */
-                  | 'assembly' AssemblyName  /* declared in an assembly whose name
-                                                matches */
-                  | 'attribute' TypeRef      /* an attribute on the declaration */
-                  | 'modifier' Modifier      /* the keyword, as written in the
-                                                declaration */
-                  | NameTest                 /* the declaration's name; see Names */
-                  | 'file' String /*: "a file name glob" */
-                                             /* glob over the name of a document that
-                                                declares the symbol; {name}: the
-                                                symbol's simple name */
-                  | 'either' Block           /*: "the conditions of 'either', one per line, indented on the lines below" */
-                                             /* at least one line holds */
-                  | 'neither' Block          /*: "the conditions of 'neither', one per line, indented on the lines below" */
-                                             /* no line holds */
-                  | 'custom' Identifier /*: "a method name" */
-                                             /* escape hatch, see Static semantics */
+                  | 'nested'
+                  | 'assembly' AssemblyName
+                  | 'attribute' TypeRef
+                  | 'modifier' Modifier
+                  | NameTest
+                  | 'file' String
+                  | 'either' Block
+                  | 'neither' Block
+                  | 'custom' Identifier
                   | 'any'
 
 SymbolKind      ::= 'namespace'
@@ -321,63 +177,12 @@ SymbolKind      ::= 'namespace'
                   | 'parameter' | 'typeparam'
                   | 'local' 'function'
                   | 'local'
-                    /* `typeparam` is a generic type parameter, named after the XML
-                       doc tag. `local` is a local variable or local constant:
-                       foreach, catch and pattern variables included.
-                       `local function` is one kind; `function` alone is not a
-                       Primary, so it cannot parse as `local` AND something.
-                         type      every named type, nested ones included
-                         class     record classes too
-                         struct    record structs too; not enums, and not
-                                   System.Void, so `returns struct` means a value
-                         record    record classes and record structs
-                         method    what a type declares as a method: operators,
-                                   conversions, destructors and explicit interface
-                                   implementations too; not constructors,
-                                   accessors, local functions or lambdas
-                         constructor  instance and static constructors
-                         property  indexers too
-                         field     consts and enum members too
-                         member    a method, constructor, property, field or event
-                       `nested` is a type declared inside another type. */
 
-Modifier        ::= /*: "a modifier" */ Accessibility
+Modifier        ::= Accessibility
                   | 'static' | 'abstract' | 'sealed' | 'virtual' | 'override'
                   | 'async' | 'readonly' | 'partial' | 'const'
-                    /* A bare modifier tests what the symbol is, not which keywords
-                       its declaration spells out:
-                         abstract  cannot be instantiated or called directly:
-                                   abstract classes and members, and interfaces
-                         sealed    cannot be derived from or overridden: sealed
-                                   classes, structs, enums, delegates, and sealed
-                                   overrides
-                         virtual   declared virtual; an interface member with a
-                                   body is virtual too
-                         static    static classes, members, constructors and local
-                                   functions, and consts; never a namespace
-                         readonly  readonly fields, readonly structs and their
-                                   members, readonly members of other structs, and
-                                   properties without a setter (an init-only
-                                   property has one)
-                         async     async methods, local functions and lambdas
-                         partial   types, methods and properties declared partial
-                         const     consts and constant locals
-                       So `not abstract` excludes interfaces. `modifier M` tests the
-                       keyword as written: a struct is sealed, but doesn't spell
-                       `sealed`. `require modifier M` tests only declarations where
-                       C# allows M and doesn't imply it (see Effects). In fix
-                       actions (`add` / `remove`), a modifier is the keyword. */
 
 Accessibility   ::= 'public' | 'internal' | 'protected' | 'private'
-                    /* Each keyword tests one part of the declared accessibility:
-                         public     public
-                         internal   internal, protected internal
-                         protected  protected, protected internal, private protected
-                         private    private, private protected
-                       Combinations follow from juxtaposition, as in C#:
-                       `protected internal` and `private protected` match exactly
-                       those accessibilities. To test both keywords as written, repeat
-                       `modifier`: `modifier protected modifier internal`. */
 
 
 /* ------------------------------------------------------------------ */
@@ -387,14 +192,12 @@ Accessibility   ::= 'public' | 'internal' | 'protected' | 'private'
 NameTest        ::= 'prefix' StringSet
                   | 'suffix' StringSet
                   | 'case' Case
-                  | 'word' StringSet         /* any word of the name, see Static semantics */
-                    /* Prefix and suffix are removed before `case` is checked, so
-                       `prefix "I" case pascal` accepts IRepository and rejects Item. */
+                  | 'word' StringSet
 
 StringSet       ::= String
                   | '(' String ( 'or' String )* ')'
 
-Case            ::= /*: "pascal, camel, upper_snake or lower_snake" */ 'pascal' | 'camel' | 'upper_snake' | 'lower_snake'
+Case            ::= 'pascal' | 'camel' | 'upper_snake' | 'lower_snake'
 
 
 /* ------------------------------------------------------------------ */
@@ -402,40 +205,21 @@ Case            ::= /*: "pascal, camel, upper_snake or lower_snake" */ 'pascal' 
 /* ------------------------------------------------------------------ */
 
 Pattern         ::= PatternPart ( '.' PatternPart )+
-                    /* Without wildcards, a SymbolRef: a type matches itself and the
-                       types that derive from or implement it; a member matches
-                       itself and its overrides; a namespace matches itself, not
-                       the namespaces inside it (`in Contoso.Orders` covers those). With
-                       wildcards, a glob over the fully qualified name of a namespace,
-                       type or member: `**.Main`, `Contoso.**.Infrastructure`.
-                       A single identifier is always a Selector or a C# type keyword,
-                       so a type imported with `using` needs `is`: `is DbContext`. */
 
-PatternPart     ::= /*: "a name" */ NamePart
-                  | '*' /*= OneSegment */    /* exactly one segment */
-                  | '**' /*= AnySegments */  /* zero or more segments */
+PatternPart     ::= NamePart
+                  | '*' /*= OneSegment */
+                  | '**' /*= AnySegments */
 
 AssemblyName    ::= PatternPart ( '.' PatternPart )*
-                    /* Glob over the assembly name: `Contoso.Orders.*`. */
 
 TypeRef         ::= NamePart ( '.' NamePart )*
-                    /* Must resolve to a type. After `attribute`, the name may omit
-                       the "Attribute" suffix, as in C#. C# keyword aliases (void,
-                       bool, int, string, object, ...) resolve to their System types. */
 
 SymbolRef       ::= TypeRef
-                    /* Resolved like a C# cref: the longest prefix that names a type,
-                       then a member of that type. `System.DateTime.Now` is a property.
-                       A name that is no type or member may name a namespace.
-                       A method name matches every overload; narrow it with
-                       `parameters`:
-                         System.Console.WriteLine parameters (string) */
 
 NamePart        ::= Identifier GenericSuffix?
 
-GenericSuffix   ::= '<' ','* '>'                       /* open generic: IHandler<,> */
-                  | '<' TypeRef ( ',' TypeRef )* '>'   /* closed generic: IHandler<Foo, Bar> */
-                    /* An open generic matches every construction of that definition. */
+GenericSuffix   ::= '<' ','* '>'
+                  | '<' TypeRef ( ',' TypeRef )* '>'
 
 ParameterList   ::= '(' ( TypeRef ( ',' TypeRef )* )? ')'
 
@@ -448,57 +232,28 @@ QualifiedName   ::= Identifier ( '.' Identifier )*
 
 Example         ::= 'example' String? FileName? CodeBlock
                   | 'nonexample' String? FileName? CodeBlock
-                    /* `example`: code that violates the rule.
-                       `nonexample`: code that looks similar but complies.
-                       String is an optional label shown when the check fails.
-                       Markup inside an `example` block or a FixExample's first block:
-                         [| ... |]   span where a diagnostic of this rule is expected.
-                       An `example` without markup expects at least one diagnostic of
-                       this rule anywhere. A `nonexample` expects none. */
 
-FixExample      ::= 'example' ( String? FileName? CodeBlock | Integer ) /*: "a code block, or the number of one of the rule's examples, as in 'example 1'" */
-                    NEWLINE /*: "'becomes' on the next line, at the same indentation as 'example', with the code once the fix has run" */
-                    'becomes' /*: "'becomes' on the next line, at the same indentation as 'example', with the code once the fix has run" */ FileName? CodeBlock
-                    /* An example inside a fix. Its first block is checked as an
-                       `example` is. `example N` takes as its first block, with its
-                       file name, the Nth `example` of the rule (in a case, of the
-                       case), counting from 1 and skipping nonexamples. That example
-                       is checked once, as an example; when it fails, the fix's
-                       example isn't run. The fix is applied to every diagnostic of this
-                       rule (in a case, of this case) in the first block, one at a
-                       time. The result must equal the second block, and the second
-                       block must produce no diagnostic of this rule. When the fix has
-                       one code action per alternative, the example applies the
-                       first. Only a FixExample has a `becomes` block, and a fix has
-                       no nonexamples. */
+FixExample      ::= 'example' ( String? FileName? CodeBlock | Integer )
+                    NEWLINE
+                    'becomes' FileName? CodeBlock
 
-FileName        ::= 'in' String /*: "a file path" */
-                    /* Path of the example's document, relative to the project.
-                       Defaults to "Example.cs". After `becomes`, the document's
-                       path once the fix has run; it defaults to the first path.
-                       The fixed document's path must equal it, so a fix that
-                       renames the document needs it. */
+FileName        ::= 'in' String
 
 
 /* ------------------------------------------------------------------ */
 /* Lexical grammar                                                     */
 /* ------------------------------------------------------------------ */
 
-Identifier      ::= /*: "a name" */ '@'? IdentStart IdentPart*
+Identifier      ::= '@'? IdentStart IdentPart*
 IdentStart      ::= [A-Za-z_] | UnicodeLetter
 IdentPart       ::= IdentStart | [0-9]
 
-
-String          ::= /*: "a string" */ '"' ( [^"\\#xA] | Escape )* '"'
+String          ::= '"' ( [^"\\#xA] | Escape )* '"'
 Escape          ::= '\\' ( '"' | '\\' | 'n' | 't' )
 
-Integer         ::= /*: "a number" */ [0-9]+
+Integer         ::= [0-9]+
 
-CodeBlock       ::= /*: "a code block" */ '```' ( 'csharp' | 'cs' )? Newline CodeLine* FenceIndent '```'
-                    /* One token. Content runs until the first line whose only
-                       non-whitespace text is ```. The closing fence's indentation
-                       (FenceIndent) is stripped from every content line, like a
-                       C# raw string literal. */
+CodeBlock       ::= '```' ( 'csharp' | 'cs' )? Newline CodeLine* FenceIndent '```'
 
 Comment         ::= '//' [^#xA]*
                   | '/*' ( [^*] | '*' [^/] )* '*/'

@@ -28,32 +28,71 @@ namespace Rules.Compiler.Language
         }
 
         /// <summary>
-        /// A token of a .rules file. The generator writes its kind, text and span. This part adds
-        /// the words a syntax error uses for a token.
+        /// The words a syntax error uses for the token it found. Text is keyword or punctuation
+        /// text; an identifier's name without '@'; a string's decoded content; an integer's
+        /// digits; a code block's content with the fence indentation removed.
         /// </summary>
-        /// <remarks>
-        /// Text is keyword or punctuation text; an identifier's name without '@'; a string's
-        /// decoded content; an integer's digits; a code block's content with the fence
-        /// indentation removed.
-        /// </remarks>
-        public readonly partial struct Token
+        private static partial string? FoundLabel(Token token) => token.Kind switch
         {
-            partial void Describe(ref string description) => description = Kind switch
-            {
-                TokenKind.EndOfFile => "the end of the file",
-                TokenKind.Keyword => $"'{Text}'",
-                TokenKind.Punctuation => $"'{Text}'",
-                TokenKind.Identifier => $"identifier '{Text}'",
-                TokenKind.String => Text.Length <= 30 ? $"string \"{Text}\"" : $"string \"{Text.Substring(0, 27)}...\"",
-                TokenKind.Integer => $"number {Text}",
-                TokenKind.CodeBlock => "code block",
-                TokenKind.Newline => "the end of the line",
-                TokenKind.Indent => "an indented line",
-                TokenKind.Dedent => "the end of the line",
-                TokenKind.Error => $"'{Text}'",
-                _ => Kind.ToString(),
-            };
-        }
+            TokenKind.EndOfFile => "the end of the file",
+            TokenKind.Keyword => $"'{token.Text}'",
+            TokenKind.Punctuation => $"'{token.Text}'",
+            TokenKind.Identifier => $"identifier '{token.Text}'",
+            TokenKind.String => token.Text.Length <= 30 ? $"string \"{token.Text}\"" : $"string \"{token.Text.Substring(0, 27)}...\"",
+            TokenKind.Integer => $"number {token.Text}",
+            TokenKind.CodeBlock => "code block",
+            TokenKind.Newline => "the end of the line",
+            TokenKind.Indent => "an indented line",
+            TokenKind.Dedent => "the end of the line",
+            TokenKind.Error => $"'{token.Text}'",
+            _ => null,
+        };
+
+        /// <summary>
+        /// The words a syntax error uses for what it expected: a kind of token, a production, or
+        /// a place in the grammar. Null keeps the generator's words, which list the tokens.
+        /// </summary>
+        private static partial string? ExpectedLabel(Expectation at) => at switch
+        {
+            TokenKind.Identifier => "a name",
+            TokenKind.String => "a string",
+            TokenKind.Integer => "a number",
+            TokenKind.CodeBlock => "a code block",
+
+            Kind.Line or Kind.Body or Kind.Factor or Kind.Primary or Kind.SelectorItem => "a condition",
+            Kind.File => "'namespace', 'using', 'rule', 'selector', 'prelude' or 'target'",
+            Kind.Item => "'rule', 'selector', 'prelude' or 'target'",
+            Kind.Setting => "a setting",
+            Kind.Severity => "error, warning, info or hidden",
+            Kind.FixAction => "a fix action ('add', 'remove', 'substitute', 'todo' or 'custom')",
+            Kind.Template => "a string or code block template",
+            Kind.Modifier => "a modifier",
+            Kind.Case => "pascal, camel, upper_snake or lower_snake",
+            Kind.PatternPart => "a name",
+
+            Position.Header_QualifiedName => "the rule set's namespace",
+            Position.Header_Version_Integer or Position.Header_Version_Integer2 => "a version number",
+            Position.Selector_Identifier => "a selector name",
+            Position.Selector_Choice => "a condition",
+            Position.Target_String => "a target framework",
+            Position.Rule_Identifier => "a rule ID",
+            Position.Rule_String => "a rule title",
+            Position.Rule_Indent => "the rule's settings and effect, indented on the lines below",
+            Position.RuleCase_Indent => "the case's effect, indented on the lines below",
+            Position.Fix_String => "a fix title",
+            Position.FixAction_String => "a note",
+            Position.FixAction_Identifier => "a method name",
+            Position.FixTarget_Choice => "'symbol', 'site' or 'site type'",
+            Position.Primary_String => "a file name glob",
+            Position.Primary_Either_Block => "the conditions of 'either', one per line, indented on the lines below",
+            Position.Primary_Neither_Block => "the conditions of 'neither', one per line, indented on the lines below",
+            Position.Primary_Custom_Identifier => "a method name",
+            Position.FixExample_Choice => "a code block, or the number of one of the rule's examples, as in 'example 1'",
+            Position.FixExample_Newline or Position.FixExample_Becomes => "'becomes' on the next line, at the same indentation as 'example', with the code once the fix has run",
+            Position.FileName_String => "a file path",
+
+            _ => null,
+        };
 
         /// <summary>
         /// A rule's, a case's or a fix's lines out of order. The grammar gives their order, and the
@@ -71,6 +110,14 @@ namespace Rules.Compiler.Language
             Kind.FixBody => line is Kind.FixAction or Kind.FixExample,
             _ => false,
         };
+
+        /// <summary>
+        /// Whether <paramref name="error"/>, in <paramref name="node"/>, stands where a rule's or
+        /// case's block ended before its effect or second case: in its block, at its end.
+        /// </summary>
+        internal static bool EndsBlock(Node node, Node error) =>
+            node.Kind == Kind.RuleBody
+            || (node.Kind is Kind.Rule or Kind.RuleCase && node.Children.TakeWhile(c => c != error).Any(c => c is Leaf { Terminal: "INDENT" }));
 
         public sealed partial class RuleSyntax
         {
@@ -101,6 +148,11 @@ namespace Rules.Compiler.Language
                     {
                         switch (child.Kind)
                         {
+                            case Kind.Line when child.ErrorAtEnd() != null:
+                                // A line the parser stopped in keeps what it read, and ends with the Error node.
+                                line = child;
+                                broken = child;
+                                break;
                             case Kind.Line:
                                 line = child;
                                 break;
@@ -126,7 +178,7 @@ namespace Rules.Compiler.Language
                     foreach (var child in block?.Children.OfType<Node>() ?? Enumerable.Empty<Node>())
                     {
                         var inner = TreeReading.Lift(child);
-                        lines.Add(inner.Kind == Kind.Line && !inner.Nodes(Kind.Error).Any()
+                        lines.Add(inner.Kind == Kind.Line && inner.ErrorAtEnd() == null && !inner.Nodes(Kind.Error).Any()
                             ? new LineSyntax(inner)
                             : new ErrorConditionSyntax(child.Span));
                     }
@@ -171,7 +223,7 @@ namespace Rules.Compiler.Language
                         exampleFailed = false;
                         if (first.IsKeyword("example"))
                         {
-                            exampleFailed = inner.Kind != Kind.FixExample;
+                            exampleFailed = inner.Kind != Kind.FixExample || inner.ErrorAtEnd() != null;
                             continue;
                         }
 

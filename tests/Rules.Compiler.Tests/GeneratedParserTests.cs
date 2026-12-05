@@ -6,7 +6,7 @@ namespace Rules.Compiler.Tests
 {
     /// <summary>
     /// The parser generated from grammar/rules.ebnf (<see cref="RulesGrammar"/>), on every
-    /// .rules file in the repository. <see cref="Parser"/> builds the syntax records from its tree.
+    /// .rules file in the repository. Its typed views are the syntax tree <see cref="Parser"/> returns.
     /// </summary>
     public class GeneratedParserTests
     {
@@ -63,6 +63,32 @@ namespace Rules.Compiler.Tests
 
             var atTop = "namespace Contoso.X\nselector S\n    is System.Object\nseverity error\n";
             Assert.Single(RulesGrammar.Parse(Lexer.Lex(atTop, new List<RulesDiagnostic>())).Diagnostics);
+        }
+
+        /// <summary>
+        /// A view's Lines hold its node's lines in order, with the Error and Misplaced nodes the
+        /// parser put in place of a line. A line the parser stopped in partway is its own node.
+        /// </summary>
+        [Fact]
+        public void Lines_hold_each_line_and_the_errors_in_their_place()
+        {
+            var text = "namespace Contoso.X\nrule X1 \"T\"\n    severity error\n    severity ,\n    )\n    forbid System.Console\n    category \"Style\"\n";
+            var result = RulesGrammar.Parse(Lexer.Lex(text, new List<RulesDiagnostic>()));
+            var file = RulesGrammar.FileSyntax.From(result.Root)!;
+            Assert.Equal(new[] { "HeaderSyntax", "FileBodySyntax" }, file.Lines.Select(l => l.Value!.GetType().Name));
+
+            var item = Assert.IsType<RulesGrammar.ItemSyntax>(Assert.Single(file.FileBody!.Lines).Value);
+            var rule = Assert.IsType<RulesGrammar.RuleSyntax>(item.Choice?.Value);
+            Assert.Equal(new[] { "SettingSyntax", "SettingSyntax", "ErrorSyntax", "RuleBodySyntax" }, rule.Lines.Select(l => l.Value!.GetType().Name));
+
+            // A line the parser stopped in keeps what it read, and ends with the Error node.
+            var setting = Assert.IsType<RulesGrammar.SettingSyntax>(rule.Lines[1].Value);
+            Assert.Null(Assert.IsType<RulesGrammar.SeveritySettingSyntax>(setting.Choice!.Value.Value).Severity);
+            Assert.Equal(",", setting.Node.ErrorAtEnd()!.Words());
+            Assert.Null(((RulesGrammar.SettingSyntax)rule.Lines[0].Value!).Node.ErrorAtEnd());
+
+            var body = Assert.IsType<RulesGrammar.RuleBodySyntax>(rule.Lines[3].Value);
+            Assert.Equal(new[] { "EffectSyntax", "MisplacedSyntax" }, body.Lines.Select(l => l.Value!.GetType().Name));
         }
 
         /// <summary>A switch over a setting's option needs an arm for each option, and one for null.</summary>
@@ -195,7 +221,7 @@ namespace Rules.Compiler.Tests
             Assert.Equal(new object?[] { RulesGrammar.SymbolKind.Class, RulesGrammar.SymbolKind.LocalFunction }, Primaries(parenthesized.Line!));
 
             // An optional keyword is a bool.
-            var parameters = Assert.IsType<RulesGrammar.ParametersPrimarySyntax>(Primaries(effect.Body.Block!.Lines.Single()).Single());
+            var parameters = Assert.IsType<RulesGrammar.ParametersPrimarySyntax>(Primaries(Assert.IsType<RulesGrammar.LineSyntax>(effect.Body.Block!.Lines.Single().Value)).Single());
             Assert.True(parameters.Contains);
             Assert.Equal("int", parameters.ParameterList!.TypeRefs.Single().NameParts.Single().Identifier!.Text);
 

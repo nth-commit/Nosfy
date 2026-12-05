@@ -430,7 +430,7 @@ namespace Rules.Compiler.Tests
         /// <summary>The lines of an `either` or `neither` block; a line that didn't parse is "error".</summary>
         private static string Show(RulesGrammar.BlockSyntax block) =>
             string.Join(", ", block.Node.Children.OfType<RulesGrammar.Node>().Select(child =>
-                RulesGrammar.LineSyntax.From(child) is { } line && line.Node.First(RulesGrammar.Kind.Error) == null
+                RulesGrammar.LineSyntax.From(child) is { } line && line.Node.ErrorAtEnd() == null
                     ? Show(line.OrExpr, line.Locate)
                     : "error"));
     }

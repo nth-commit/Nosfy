@@ -18,8 +18,15 @@ namespace Rules.Compiler.Tests
                 [ATTRIBUTE("demo.ebnf", Terminals = new[] { TERMINALS }OPTIONS)]
                 public static partial class DemoGrammar
                 {
+                    HOOKS
                 }
             }
+            """;
+
+        /// <summary>The partial methods every grammar class with a parser implements: here, keeping the generator's words.</summary>
+        private const string Hooks = """
+            private static partial string? ExpectedLabel(Expectation at) => null;
+            private static partial string? FoundLabel(Token token) => null;
             """;
 
         [Fact]
@@ -109,6 +116,34 @@ namespace Rules.Compiler.Tests
             Assert.Contains("public union Syntax(ErrorSyntax, MisplacedSyntax, ItemSyntax, ListSyntax, PairSyntax, SingleSyntax)", generated);
             Assert.Contains("case Kind.Misplaced: return new Syntax(new MisplacedSyntax(node));", generated);
             Assert.Contains("internal interface IUnion", generated);
+        }
+
+        [Fact]
+        public void Lists_a_nodes_lines_with_the_errors_in_their_place()
+        {
+            var (compilation, diagnostics) = Run(
+                "Block ::= 'block' Name INDENT Let ( NEWLINE Let )* ( NEWLINE Print )* DEDENT\nLet ::= 'let' Name\nPrint ::= 'print' Name\n",
+                terminals: "\"Name\", \"NEWLINE\", \"INDENT\", \"DEDENT\"");
+            var generated = Generated(compilation);
+
+            Assert.Empty(diagnostics);
+            Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString()));
+            Assert.Contains("public union BlockLine(global::Demo.DemoGrammar.LetSyntax, global::Demo.DemoGrammar.PrintSyntax, global::Demo.DemoGrammar.ErrorSyntax, global::Demo.DemoGrammar.MisplacedSyntax)", generated);
+            Assert.Equal("IReadOnlyList<BlockLine>", Property(compilation, "BlockSyntax", "Lines"));
+            Assert.Equal("IReadOnlyList<LetSyntax>", Property(compilation, "BlockSyntax", "Lets"));
+            Assert.Empty(compilation.GetTypeByMetadataName("Demo.DemoGrammar+LetSyntax")!.GetMembers("Lines"));
+        }
+
+        [Fact]
+        public void Lists_lines_in_place_of_a_field_named_lines()
+        {
+            var (compilation, diagnostics) = Run(
+                "List ::= 'list' INDENT Line ( NEWLINE Line )* DEDENT\nLine ::= 'x' Name\n",
+                terminals: "\"Name\", \"NEWLINE\", \"INDENT\", \"DEDENT\"");
+
+            Assert.Empty(diagnostics);
+            Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString()));
+            Assert.Equal("IReadOnlyList<ListLine>", Property(compilation, "ListSyntax", "Lines"));
         }
 
         [Fact]
@@ -228,6 +263,48 @@ namespace Rules.Compiler.Tests
             .Where(t => t.FilePath.EndsWith(".g.cs", System.StringComparison.Ordinal) && !t.FilePath.EndsWith("GeneratedAttributes.g.cs", System.StringComparison.Ordinal))
             .Select(t => t.ToString()));
 
+        /// <summary>
+        /// A grammar's comments land in the generated doc comments and nowhere else: a
+        /// production's after it, an option's after the option. A <c>/*: "label" */</c> comment
+        /// is an ordinary comment.
+        /// </summary>
+        [Fact]
+        public void Comments_land_in_the_docs_alone()
+        {
+            const string Grammar = """
+                File ::= Line ( NEWLINE Line )*
+                Line ::= /*: "a statement" */ 'let' Name '=' Number   /* binds a name */
+                       | 'print' Name                                /* writes the value */
+                         /* One statement per line. */
+
+                /* A heading, after a blank line, which is no production's. */
+                """;
+            const string Plain = """
+                File ::= Line ( NEWLINE Line )*
+                Line ::= 'let' Name '=' Number
+                       | 'print' Name
+                """;
+            const string Terminals = "\"Name\", \"Number\", \"NEWLINE\"";
+
+            var (commented, diagnostics) = Run(Grammar, terminals: Terminals);
+            var code = Generated(commented);
+
+            Assert.Empty(diagnostics);
+            Assert.Contains("/// <remarks>\n        /// One statement per line.\n        /// </remarks>\n        public sealed partial class LineSyntax", code.Replace("\r", ""));
+            Assert.Contains("/// binds a name\n        /// </remarks>\n        public sealed partial class LetLineSyntax", code.Replace("\r", ""));
+            Assert.Contains("/// writes the value\n        /// </remarks>\n        public sealed partial class PrintLineSyntax", code.Replace("\r", ""));
+            Assert.DoesNotContain("heading", code);
+            Assert.DoesNotContain("a statement", code);
+            Assert.Equal(new[] { "Line_Choice", "Line_Let", "Line_Let_Name", "Line_Equals", "Line_Number", "Line_Print", "Line_Print_Name" }, Members(commented, "Position").Where(m => m.StartsWith("Line_", System.StringComparison.Ordinal)));
+
+            // Without the comments, only the doc comments differ.
+            var (plain, _) = Run(Plain, terminals: Terminals);
+            Assert.Equal(WithoutDocs(Generated(plain)), WithoutDocs(code));
+        }
+
+        private static string WithoutDocs(string code) =>
+            string.Join("\n", code.Replace("\r", "").Split('\n').Where(l => !l.TrimStart().StartsWith("///", System.StringComparison.Ordinal)));
+
         [Fact]
         public void Writes_the_token_kinds_keywords_and_punctuation()
         {
@@ -254,23 +331,29 @@ namespace Rules.Compiler.Tests
         }
 
         [Fact]
-        public void Writes_a_token_that_a_partial_part_can_describe()
+        public void Writes_a_token_the_grammar_can_word()
         {
-            var (compilation, diagnostics) = Run("List ::= Name\n", extra: """
+            var (compilation, diagnostics) = Run("List ::= Name\n", hooks: false, extra: """
                 namespace Demo
                 {
                     public static partial class DemoGrammar
                     {
-                        public readonly partial struct Token
+                        private static partial string? ExpectedLabel(Expectation at) => at switch
                         {
-                            partial void Describe(ref string description) => description = "name " + Text;
-                        }
+                            TokenKind.Name => "a name",
+                            Position.List_Name => "the list's name",
+                            Kind.List => "a list",
+                            _ => null,
+                        };
+
+                        private static partial string? FoundLabel(Token token) => token.Kind == TokenKind.Name ? "name " + token.Text : null;
                     }
                 }
                 """);
 
             Assert.Empty(diagnostics);
             Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString()));
+            Assert.Contains("public string Describe() => FoundLabel(this) ?? Kind switch", Generated(compilation));
             var token = compilation.GetTypeByMetadataName("Demo.DemoGrammar+Token")!;
             Assert.True(token.IsReadOnly && token.IsValueType);
             Assert.Equal(
@@ -306,10 +389,11 @@ namespace Rules.Compiler.Tests
         }
 
         private static (Compilation Compilation, ImmutableArray<Diagnostic> Diagnostics) Run(
-            string? grammar, int? lookahead = null, string terminals = "\"Name\", \"NEWLINE\"", string? extra = null, string attribute = "GeneratedParser")
+            string? grammar, int? lookahead = null, string terminals = "\"Name\", \"NEWLINE\"", string? extra = null, string attribute = "GeneratedParser", bool hooks = true)
         {
             var parse = new CSharpParseOptions(LanguageVersion.Preview);
             var source = Source
+                .Replace("HOOKS", hooks && attribute == "GeneratedParser" ? Hooks : "")
                 .Replace("ATTRIBUTE", attribute)
                 .Replace("TERMINALS", terminals)
                 .Replace("OPTIONS", (lookahead is { } k ? $", Lookahead = {k}" : ""));

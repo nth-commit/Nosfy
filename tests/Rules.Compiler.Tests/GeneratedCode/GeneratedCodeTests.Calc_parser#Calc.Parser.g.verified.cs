@@ -100,23 +100,16 @@ namespace Demo
             public bool IsPunctuation(string text) => Is(TokenKind.Punctuation, text);
 
             /// <summary>
-            /// The token as a syntax error names it: "Expected ..., found <i>this</i>". A partial
-            /// part of Token can change it with <c>partial void Describe(ref string description)</c>.
+            /// The token as a syntax error names it: "Expected ..., found <i>this</i>". The grammar's
+            /// <c>FoundLabel</c> can word it; this is the wording when that gives null.
             /// </summary>
-            public string Describe()
+            public string Describe() => FoundLabel(this) ?? Kind switch
             {
-                var description = Kind switch
-                {
-                    TokenKind.EndOfFile => "the end of the input",
-                    TokenKind.Newline => "the end of the line",
-                    TokenKind.Error or TokenKind.Keyword or TokenKind.Punctuation => $"'{Text}'",
-                    _ => $"{Kind} '{Text}'",
-                };
-                Describe(ref description);
-                return description;
-            }
-
-            partial void Describe(ref string description);
+                TokenKind.EndOfFile => "the end of the input",
+                TokenKind.Newline => "the end of the line",
+                TokenKind.Error or TokenKind.Keyword or TokenKind.Punctuation => $"'{Text}'",
+                _ => $"{Kind} '{Text}'",
+            };
 
             public bool Equals(Token other) =>
                 Kind == other.Kind && Span == other.Span && string.Equals(Text, other.Text);
@@ -192,6 +185,65 @@ namespace Demo
             Line,
             Print,
         }
+
+        /// <summary>A place in the grammar where the parser can report what it expected.</summary>
+        public enum Position
+        {
+            /// <summary>File ::= Line ^ ( NEWLINE Line )*</summary>
+            File_Line,
+
+            /// <summary>File ::= Line ( NEWLINE ^ Line )*</summary>
+            File_Newline,
+
+            /// <summary>File ::= Line ( NEWLINE Line ^ )*</summary>
+            File_Newline_Line,
+
+            /// <summary>Let ::= 'let' ^ Name '=' Number</summary>
+            Let_Let,
+
+            /// <summary>Let ::= 'let' Name ^ '=' Number</summary>
+            Let_Name,
+
+            /// <summary>Let ::= 'let' Name '=' ^ Number</summary>
+            Let_Equals,
+
+            /// <summary>Let ::= 'let' Name '=' Number ^</summary>
+            Let_Number,
+
+            /// <summary>Where Line chooses one of its options.</summary>
+            Line_Choice,
+
+            /// <summary>Line ::= Let ^ | ...</summary>
+            Line_Let,
+
+            /// <summary>Line ::= ... | Print ^</summary>
+            Line_Print,
+
+            /// <summary>Print ::= 'print' ^ Name</summary>
+            Print_Print,
+
+            /// <summary>Print ::= 'print' Name ^</summary>
+            Print_Name,
+        }
+
+        /// <summary>
+        /// What a syntax error expected: a place in the grammar, a production, or a kind of
+        /// token. <see cref="ExpectedLabel"/> words it.
+        /// </summary>
+        public union Expectation(Position, Kind, TokenKind);
+
+        /// <summary>
+        /// The words a syntax error uses for what it expected at <paramref name="at"/>, or null
+        /// to keep the generator's wording. The parser asks with the most specific key first: the
+        /// place, then the production or the kind of token expected there.
+        /// </summary>
+        private static partial string? ExpectedLabel(Expectation at);
+
+        /// <summary>
+        /// The words a syntax error uses for the token it found, or null to keep the generator's
+        /// wording.
+        /// </summary>
+        private static partial string? FoundLabel(Token token);
 
         /// <summary>A node or a token of the tree. The span leaves out layout tokens.</summary>
         public abstract class Element
@@ -339,19 +391,53 @@ namespace Demo
                 }
             }
 
+            /// <summary>
+            /// The Error node where the parser stopped reading the node: its last child, or the
+            /// one the last child ends with. Null when the parser read the node to its end. An
+            /// Error in place of a line inside the node isn't where the node stopped.
+            /// </summary>
+            public Node? ErrorAtEnd() =>
+                Children.Count > 0 && Children[Children.Count - 1] is Node last
+                    ? last.Kind == Kind.Error ? last : last.ErrorAtEnd()
+                    : null;
+
+            /// <summary>
+            /// The nodes that stand on lines of their own among the children: each one after
+            /// NEWLINE or INDENT, or right after another such node, and the first child when
+            /// <paramref name="atStart"/>. A line whose node holds nothing but the Error or
+            /// Misplaced node the parser put in its place is that node.
+            /// </summary>
+            public global::System.Collections.Generic.IEnumerable<Node> Lines(bool atStart)
+            {
+                var line = atStart;
+                foreach (var child in Children)
+                {
+                    if (child is Leaf leaf)
+                    {
+                        line = leaf.Terminal is "NEWLINE" or "INDENT";
+                    }
+                    else if (line && child is Node node)
+                    {
+                        yield return node.Children.Count == 1 && node.Children[0] is Node { Kind: Kind.Error or Kind.Misplaced } inner ? inner : node;
+                    }
+                }
+            }
+
             public override string ToString() => $"{Kind} {Span}";
         }
 
         /// <summary>A syntax error: "Expected ..., found ...", at a span of the text.</summary>
         public sealed class Diagnostic
         {
-            public Diagnostic(Span span, string message, Node node, int token, string expected, Diagnostic? inner = null)
+            public Diagnostic(Span span, string message, Node node, int token, Position? at, string expected, string found, Diagnostic? inner = null)
             {
                 Span = span;
                 Message = message;
                 Node = node;
                 Token = token;
+                At = at;
                 Expected = expected;
+                Found = found;
                 Inner = inner;
             }
 
@@ -366,14 +452,31 @@ namespace Demo
             /// <summary>The index of the token where the parse failed.</summary>
             public int Token { get; }
 
-            /// <summary>What the parser expected at that token.</summary>
+            /// <summary>The place in the grammar where the parse failed; null at the end of a line or the input.</summary>
+            public Position? At { get; }
+
+            /// <summary>What the parser expected at that token, in the words of the error's message.</summary>
             public string Expected { get; }
+
+            /// <summary>The token the parser found there, in the words of the error's message.</summary>
+            public string Found { get; }
+
+            /// <summary>The nodes from the root to the one that holds <see cref="Node"/>, outermost first.</summary>
+            public global::System.Collections.Generic.IReadOnlyList<Node> Path { get; internal set; } = global::System.Array.Empty<Node>();
 
             /// <summary>
             /// For a line that reads as no line of the grammar: what is wrong with it read as the
             /// line its first tokens start. Null when they start none.
             /// </summary>
             public Diagnostic? Inner { get; }
+
+            /// <summary>The error with what it expected in other words, and what it found.</summary>
+            public Diagnostic Expecting(string expected) =>
+                new Diagnostic(Span, $"Expected {expected}, found {Found}", Node, Token, At, expected, Found, Inner) { Path = Path };
+
+            /// <summary>The error with another message, at <paramref name="span"/>.</summary>
+            public Diagnostic With(Span span, string message) =>
+                new Diagnostic(span, message, Node, Token, At, Expected, Found, Inner) { Path = Path };
 
             public override string ToString() => $"{Span}: {Message}";
         }
@@ -407,19 +510,31 @@ namespace Demo
         static partial void ReportMisplaced(Kind within, Kind line, ref bool report);
 
         /// <summary>
+        /// Rewords a syntax error once the tree is built, or drops it: the parser reports
+        /// <paramref name="report"/>, which starts as <paramref name="error"/>, unless this
+        /// sets it to null. <see cref="Diagnostic.Path"/> holds the nodes around the error.
+        /// </summary>
+        static partial void Reword(Diagnostic error, ref Diagnostic? report);
+
+        /// <summary>
         /// A token read as Name. The class is partial, so that a language can add to it,
         /// such as the value its text stands for.
         /// </summary>
         public sealed partial class NameToken
         {
+            /// <summary>A view of <paramref name="leaf"/>, a token read as Name.</summary>
             public NameToken(Leaf leaf) => Leaf = leaf;
 
+            /// <summary>The leaf in the tree that holds the token.</summary>
             public Leaf Leaf { get; }
 
+            /// <summary>The token.</summary>
             public Token Token => Leaf.Token;
 
+            /// <summary>The token's text.</summary>
             public string Text => Leaf.Token.Text;
 
+            /// <summary>Where the token is in the input.</summary>
             public Span Span => Leaf.Token.Span;
 
             public override string ToString() => Text;
@@ -431,14 +546,19 @@ namespace Demo
         /// </summary>
         public sealed partial class NumberToken
         {
+            /// <summary>A view of <paramref name="leaf"/>, a token read as Number.</summary>
             public NumberToken(Leaf leaf) => Leaf = leaf;
 
+            /// <summary>The leaf in the tree that holds the token.</summary>
             public Leaf Leaf { get; }
 
+            /// <summary>The token.</summary>
             public Token Token => Leaf.Token;
 
+            /// <summary>The token's text.</summary>
             public string Text => Leaf.Token.Text;
 
+            /// <summary>Where the token is in the input.</summary>
             public Span Span => Leaf.Token.Span;
 
             public override string ToString() => Text;
@@ -447,36 +567,75 @@ namespace Demo
         /// <summary>A File node: <c>Line ( NEWLINE Line )*</c></summary>
         public sealed partial class FileSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a File node.</summary>
             public FileSyntax(global::Demo.Calc.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Demo.Calc.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a File node; otherwise null.</summary>
             public static FileSyntax? From(global::Demo.Calc.Element? element) => element is global::Demo.Calc.Node { Kind: global::Demo.Calc.Kind.File } node ? new FileSyntax(node) : null;
 
-            public global::System.Collections.Generic.IReadOnlyList<global::Demo.Calc.LineSyntax> Lines => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Demo.Calc.Kind.Line), n => new global::Demo.Calc.LineSyntax(n)));
+            /// <summary>The node's lines in order: Line, and the Error and Misplaced nodes the parser put in place of a line.</summary>
+            public global::System.Collections.Generic.IReadOnlyList<global::Demo.Calc.FileLine> Lines => global::Demo.Calc.FileLine.Read(Node);
+        }
+
+        /// <summary>A line of a File node: Line, or the Error or Misplaced node the parser put in its place.</summary>
+        public union FileLine(global::Demo.Calc.LineSyntax, global::Demo.Calc.ErrorSyntax, global::Demo.Calc.MisplacedSyntax)
+        {
+            /// <summary>The lines of a File node, in order.</summary>
+            public static global::System.Collections.Generic.IReadOnlyList<global::Demo.Calc.FileLine> Read(global::Demo.Calc.Node node)
+            {
+                var lines = new global::System.Collections.Generic.List<global::Demo.Calc.FileLine>();
+                foreach (var line in node.Lines(true))
+                {
+                    switch (line.Kind)
+                    {
+                        case global::Demo.Calc.Kind.Line:
+                            lines.Add(new global::Demo.Calc.FileLine(new global::Demo.Calc.LineSyntax(line)));
+                            break;
+                        case global::Demo.Calc.Kind.Error:
+                            lines.Add(new global::Demo.Calc.FileLine(new global::Demo.Calc.ErrorSyntax(line)));
+                            break;
+                        case global::Demo.Calc.Kind.Misplaced:
+                            lines.Add(new global::Demo.Calc.FileLine(new global::Demo.Calc.MisplacedSyntax(line)));
+                            break;
+                    }
+                }
+
+                return lines;
+            }
         }
 
         /// <summary>A Let node: <c>'let' Name '=' Number</c></summary>
         public sealed partial class LetSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Let node.</summary>
             public LetSyntax(global::Demo.Calc.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Demo.Calc.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Let node; otherwise null.</summary>
             public static LetSyntax? From(global::Demo.Calc.Element? element) => element is global::Demo.Calc.Node { Kind: global::Demo.Calc.Kind.Let } node ? new LetSyntax(node) : null;
 
+            /// <summary>The Name at the ^ in <c>Let ::= 'let' Name ^ '=' Number</c>. Null when the parser stopped before it.</summary>
             public global::Demo.Calc.NameToken? Name => Node.Find("Name") is { } leaf ? new global::Demo.Calc.NameToken(leaf) : null;
 
+            /// <summary>The Number at the ^ in <c>Let ::= 'let' Name '=' Number ^</c>. Null when the parser stopped before it.</summary>
             public global::Demo.Calc.NumberToken? Number => Node.Find("Number") is { } leaf ? new global::Demo.Calc.NumberToken(leaf) : null;
         }
 
         /// <summary>A Line node: <c>Let | Print</c></summary>
         public sealed partial class LineSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Line node.</summary>
             public LineSyntax(global::Demo.Calc.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Demo.Calc.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Line node; otherwise null.</summary>
             public static LineSyntax? From(global::Demo.Calc.Element? element) => element is global::Demo.Calc.Node { Kind: global::Demo.Calc.Kind.Line } node ? new LineSyntax(node) : null;
 
             /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
@@ -505,34 +664,48 @@ namespace Demo
         /// <summary>A Print node: <c>'print' Name</c></summary>
         public sealed partial class PrintSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Print node.</summary>
             public PrintSyntax(global::Demo.Calc.Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public global::Demo.Calc.Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Print node; otherwise null.</summary>
             public static PrintSyntax? From(global::Demo.Calc.Element? element) => element is global::Demo.Calc.Node { Kind: global::Demo.Calc.Kind.Print } node ? new PrintSyntax(node) : null;
 
+            /// <summary>The Name at the ^ in <c>Print ::= 'print' Name ^</c>. Null when the parser stopped before it.</summary>
             public global::Demo.Calc.NameToken? Name => Node.Find("Name") is { } leaf ? new global::Demo.Calc.NameToken(leaf) : null;
         }
 
-        /// <summary>An Error node: a line that failed to parse, with its tokens.</summary>
+        /// <summary>
+        /// An Error node: where the parser stopped reading a line, with the tokens it skipped.
+        /// It stands in place of the line, or at the end of the nodes the line had read.
+        /// </summary>
         public sealed class ErrorSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, an Error node.</summary>
             public ErrorSyntax(Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is an Error node; otherwise null.</summary>
             public static ErrorSyntax? From(Element? element) => element is Node { Kind: Kind.Error } node ? new ErrorSyntax(node) : null;
 
+            /// <summary>The tokens the parser skipped.</summary>
             public global::System.Collections.Generic.IEnumerable<Leaf> Tokens => global::System.Linq.Enumerable.OfType<Leaf>(Node.Children);
         }
 
         /// <summary>A Misplaced node: a line that reads as another line of the grammar, which doesn't belong where it stands.</summary>
         public sealed class MisplacedSyntax
         {
+            /// <summary>A view of <paramref name="node"/>, a Misplaced node.</summary>
             public MisplacedSyntax(Node node) => Node = node;
 
+            /// <summary>The node the view reads.</summary>
             public Node Node { get; }
 
+            /// <summary>The view of <paramref name="element"/> when it is a Misplaced node; otherwise null.</summary>
             public static MisplacedSyntax? From(Element? element) => element is Node { Kind: Kind.Misplaced } node ? new MisplacedSyntax(node) : null;
 
             /// <summary>The line, read as the line of the grammar it is.</summary>
@@ -561,15 +734,43 @@ namespace Demo
         /// <summary>A syntax error that abandons the line: what was expected at a token.</summary>
         private sealed class Failure : global::System.Exception
         {
-            public Failure(int index, string expected)
+            public Failure(int index, Position? at, string expected)
             {
                 Index = index;
+                At = at;
                 Expected = expected;
             }
 
             public int Index { get; }
 
-            public string Expected { get; }
+            /// <summary>The place in the grammar where the parse failed.</summary>
+            public Position? At { get; }
+
+            /// <summary>What was expected, in the words of the error's message.</summary>
+            public string Expected { get; set; }
+
+            /// <summary>
+            /// The productions the failure abandons, innermost first, as it passes out of them:
+            /// what each had read, which recovery keeps.
+            /// </summary>
+            public global::System.Collections.Generic.List<Frame> Frames { get; } = new global::System.Collections.Generic.List<Frame>();
+        }
+
+        /// <summary>A production a failure abandoned: its kind, what it had read, and where it started.</summary>
+        private sealed class Frame
+        {
+            public Frame(Kind kind, global::System.Collections.Generic.List<Element> children, int from)
+            {
+                Kind = kind;
+                Children = children;
+                From = from;
+            }
+
+            public Kind Kind { get; }
+
+            public global::System.Collections.Generic.List<Element> Children { get; }
+
+            public int From { get; }
         }
 
         private sealed class Parser
@@ -596,7 +797,7 @@ namespace Demo
                 while (!IsEnd(Peek(0)))
                 {
                     var at = _pos;
-                    Recover(new Failure(_pos, at == 0 ? "a statement" : "the end of the file"), children, _pos, children.Count, 0, Kind.File);
+                    Recover(new Failure(_pos, null, at == 0 ? Join(static labels => Expected_File(labels, null)) : TokenLabel("end of file")), children, _pos, children.Count, 0, Kind.File);
                     if (!At(0, "NEWLINE"))
                     {
                         if (_pos == at)
@@ -627,7 +828,20 @@ namespace Demo
                 }
 
                 var root = Make(Kind.File, parts, 0);
-                var diagnostics = new global::System.Collections.Generic.List<Diagnostic>(_diagnostics);
+                var diagnostics = new global::System.Collections.Generic.List<Diagnostic>();
+                foreach (var error in _diagnostics)
+                {
+                    var path = new global::System.Collections.Generic.List<Node>();
+                    Find(root, error.Node, path);
+                    error.Path = path;
+                    var report = (Diagnostic?)error;
+                    Reword(error, ref report);
+                    if (report != null)
+                    {
+                        diagnostics.Add(report);
+                    }
+                }
+
                 diagnostics.Sort((a, b) => a.Span.Start.CompareTo(b.Span.Start));
                 return new Result(root, diagnostics);
             }
@@ -639,12 +853,33 @@ namespace Demo
                 var mark = children.Count;
                 try
                 {
-                    Parse_File(children);
+                    Parse_File(children, null);
                 }
                 catch (Failure failure)
                 {
                     Recover(failure, children, from, mark, 0, Kind.File);
                 }
+            }
+
+            /// <summary>Adds the nodes from <paramref name="at"/> to the one that holds <paramref name="node"/> to <paramref name="path"/>.</summary>
+            private static bool Find(Node at, Node node, global::System.Collections.Generic.List<Node> path)
+            {
+                if (at == node)
+                {
+                    return true;
+                }
+
+                path.Add(at);
+                foreach (var child in at.Children)
+                {
+                    if (child is Node inner && Find(inner, node, path))
+                    {
+                        return true;
+                    }
+                }
+
+                path.RemoveAt(path.Count - 1);
+                return false;
             }
 
             private Token Peek(int k) => _tokens[global::System.Math.Min(_pos + k, _tokens.Count - 1)];
@@ -676,18 +911,19 @@ namespace Demo
                 return token;
             }
 
+            /// <param name="at">The place in the grammar the token stands.</param>
             /// <param name="atEnd">What was expected instead, when a block or the file ends here.</param>
-            private void Expect(global::System.Collections.Generic.List<Element> into, string terminal, string expected, string? atEnd = null)
+            private void Expect(global::System.Collections.Generic.List<Element> into, string terminal, Position at, global::System.Action<global::System.Collections.Generic.List<string>>? atEnd = null)
             {
                 if (!At(0, terminal))
                 {
-                    if (atEnd != null && (At(0, "DEDENT") || IsEnd(Peek(0))))
+                    if (atEnd != null && (At(0, "DEDENT") || IsEnd(Peek(0))) && Join(atEnd, after: true) is { } end)
                     {
-                        throw new Failure(_pos, atEnd);
+                        throw new Failure(_pos, at, end);
                     }
 
                     // An indented line belongs after the end of this one.
-                    throw new Failure(_pos, terminal == "INDENT" && !IsLayout(Peek(0)) ? EndOfLine : expected);
+                    throw new Failure(_pos, at, terminal == "INDENT" && !IsLayout(Peek(0)) ? EndOfLine : Label(at, terminal));
                 }
 
                 into.Add(new Leaf(Advance(), terminal));
@@ -698,7 +934,7 @@ namespace Demo
             {
                 if (!(At(0, "NEWLINE") || At(0, "DEDENT") || IsEnd(Peek(0))))
                 {
-                    throw new Failure(_pos, EndOfLine);
+                    throw new Failure(_pos, null, EndOfLine);
                 }
             }
 
@@ -810,16 +1046,18 @@ namespace Demo
                 var attempt = _attempt;
                 if (node == null)
                 {
-                    // What the line read stays, with what its errors are about; one error is enough for it.
-                    var start = from;
+                    // What the line read stays, in the productions it read it as, with an Error
+                    // node of the rest of the line where they stopped. One error is enough for it.
+                    var start = from + CountTokens(failure);
                     foreach (var element in read)
                     {
                         start += CountTokens(element);
                     }
 
                     Skip(depth);
-                    read.AddRange(Tokens(start));
-                    node = Make(Kind.Error, read, from);
+                    node = Make(Kind.Error, Tokens(start), start);
+                    into.AddRange(read);
+                    into.Add(Unwound(failure, node) ?? node);
                     if (reported > 0)
                     {
                         quiet = failure.Index;
@@ -829,9 +1067,9 @@ namespace Demo
                 {
                     // The line reads as another: what reading it as this one reported doesn't hold.
                     _diagnostics.RemoveRange(_diagnostics.Count - reported, reported);
+                    into.Add(node);
                 }
 
-                into.Add(node);
                 var report = true;
                 if (misplaced && node.Children.Count > 0 && node.Children[0] is Node line)
                 {
@@ -851,7 +1089,8 @@ namespace Demo
             /// <summary>
             /// Reports a failure in the first part of a line, or in an indented block, and skips
             /// the rest of it: to the block indented under the line, or to the block's end.
-            /// What the part had read stays; an Error node holds the tokens skipped.
+            /// What the part had read stays, in the productions it read it as; an Error node
+            /// holds the tokens skipped, where they stopped.
             /// </summary>
             private void RecoverPart(Failure failure, global::System.Collections.Generic.List<Element> into, int from, int mark, int depth, bool block)
             {
@@ -872,26 +1111,71 @@ namespace Demo
                     Advance();
                 }
 
-                var start = from;
+                var start = from + CountTokens(failure);
                 for (var i = mark; i < into.Count; i++)
                 {
                     start += CountTokens(into[i]);
                 }
 
                 var node = Make(Kind.Error, Tokens(start), start);
-                into.Add(node);
+                into.Add(Unwound(failure, node) ?? node);
                 Report(failure, from, node, quiet);
                 _quiet = _pos;
+            }
+
+            /// <summary>
+            /// The productions <paramref name="failure"/> abandoned, rebuilt from what each had read,
+            /// with <paramref name="error"/> at the end of the innermost one that read anything.
+            /// Null when none had. Each one's span runs to where the parser is now.
+            /// </summary>
+            private Node? Unwound(Failure failure, Node error)
+            {
+                Node? node = null;
+                foreach (var frame in failure.Frames)
+                {
+                    var children = new global::System.Collections.Generic.List<Element>(frame.Children);
+                    if (node != null)
+                    {
+                        children.Add(node);
+                    }
+                    else if (children.Count > 0)
+                    {
+                        children.Add(error);
+                    }
+                    else
+                    {
+                        continue;
+                    }
+
+                    node = Make(frame.Kind, children, frame.From);
+                }
+
+                return node;
+            }
+
+            /// <summary>The tokens the productions <paramref name="failure"/> abandoned had read.</summary>
+            private static int CountTokens(Failure failure)
+            {
+                var count = 0;
+                foreach (var frame in failure.Frames)
+                {
+                    foreach (var element in frame.Children)
+                    {
+                        count += CountTokens(element);
+                    }
+                }
+
+                return count;
             }
 
             /// <summary>
             /// A NEWLINE followed by a line that neither the list nor what follows it can start:
             /// reports it and skips it.
             /// </summary>
-            private void BadLine(global::System.Collections.Generic.List<Element> into, string expected, Kind within)
+            private void BadLine(global::System.Collections.Generic.List<Element> into, Position at, global::System.Action<global::System.Collections.Generic.List<string>> expected, Kind within)
             {
                 into.Add(new Leaf(Advance(), "NEWLINE"));
-                Recover(new Failure(_pos, expected), into, _pos, into.Count, _depth, within);
+                Recover(new Failure(_pos, at, Join(expected)), into, _pos, into.Count, _depth, within);
             }
 
             /// <summary>
@@ -944,7 +1228,7 @@ namespace Demo
                     (span, found) = (token.Span, Describe(token));
                 }
 
-                return new Diagnostic(span, $"Expected {failure.Expected}, found {found}", node, failure.Index, failure.Expected, inner);
+                return new Diagnostic(span, $"Expected {failure.Expected}, found {found}", node, failure.Index, failure.At, failure.Expected, found, inner);
             }
 
             /// <summary>
@@ -958,7 +1242,7 @@ namespace Demo
                     return;
                 }
 
-                var failure = new Failure(_pos, EndOfLine);
+                var failure = new Failure(_pos, null, EndOfLine);
                 if (_trying > 0)
                 {
                     throw failure;
@@ -982,100 +1266,190 @@ namespace Demo
                 _quiet = _pos;
             }
 
+            /// <summary>What a syntax error says was expected: the labels <paramref name="fill"/> adds, each once, as "a, b or c".</summary>
+            private static string Join(global::System.Action<global::System.Collections.Generic.List<string>> fill) => Join(fill, after: false) ?? "";
+
+            /// <param name="after">
+            /// Whether the labels are what may come after a line: at the end of a block, the end
+            /// of a line or of the input isn't what is missing, and null means nothing else is.
+            /// </param>
+            private static string? Join(global::System.Action<global::System.Collections.Generic.List<string>> fill, bool after)
+            {
+                var labels = new global::System.Collections.Generic.List<string>();
+                fill(labels);
+                var distinct = new global::System.Collections.Generic.List<string>();
+                foreach (var label in labels)
+                {
+                    if (!distinct.Contains(label) && !(after && (label == EndOfLine || label == TokenLabel("end of file"))))
+                    {
+                        distinct.Add(label);
+                    }
+                }
+
+                return distinct.Count switch
+                {
+                    0 => null,
+                    1 => distinct[0],
+                    _ => string.Join(", ", distinct.GetRange(0, distinct.Count - 1)) + " or " + distinct[distinct.Count - 1],
+                };
+            }
+
+            /// <summary>What a syntax error calls <paramref name="terminal"/> at <paramref name="at"/>.</summary>
+            private static string Label(Position at, string terminal) => ExpectedLabel(at) ?? TokenLabel(terminal);
+
+            /// <summary>
+            /// As a failure passes out of a production: keeps what the production had read, and
+            /// words a failure at its start as the production, then as the place it stands, where
+            /// the grammar has words for them. It never catches the failure.
+            /// </summary>
+            private static bool Unwind(Failure failure, int from, Kind kind, Position? at, global::System.Collections.Generic.List<Element> children)
+            {
+                failure.Frames.Add(new Frame(kind, new global::System.Collections.Generic.List<Element>(children), from));
+                if (failure.Index == from)
+                {
+                    if (ExpectedLabel(kind) is { } production)
+                    {
+                        failure.Expected = production;
+                    }
+
+                    if (at is { } place && ExpectedLabel(place) is { } label)
+                    {
+                        failure.Expected = label;
+                    }
+                }
+
+                return false;
+            }
+
+            /// <summary>What a syntax error calls a token: a literal as quoted, a named terminal as the grammar words its kind.</summary>
+            private static string TokenLabel(string terminal)
+            {
+                switch (terminal)
+                {
+                    case "NEWLINE": return ExpectedLabel(TokenKind.Newline) ?? "the end of the line";
+                    case "Name": return ExpectedLabel(TokenKind.Name) ?? "Name";
+                    case "Number": return ExpectedLabel(TokenKind.Number) ?? "Number";
+                    case "end of file": return ExpectedLabel(TokenKind.EndOfFile) ?? "the end of the file";
+                    default: return terminal;
+                }
+            }
+
             // File ::= Line ( NEWLINE Line )*
-            private void Parse_File(global::System.Collections.Generic.List<Element> into)
+            private void Parse_File(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
+                try
                 {
-                    var from1 = _pos;
-                    var mark1 = children.Count;
-                    var depth1 = _depth;
+                    {
+                        var from1 = _pos;
+                        var mark1 = children.Count;
+                        var depth1 = _depth;
+                        while (true)
+                        {
+                            try
+                            {
+                                Parse_Line(children, Position.File_Line);
+                            }
+                            catch (Failure failure)
+                            {
+                                var misplaced1 = Recover(failure, children, from1, mark1, depth1, Kind.File);
+                                if (!misplaced1 || !At(0, "NEWLINE") || _depth != depth1 || (At(0, "NEWLINE") && (At(1, "'let'") || At(1, "'print'"))))
+                                {
+                                    break;
+                                }
+                                children.Add(new Leaf(Advance(), "NEWLINE"));
+                                from1 = _pos;
+                                mark1 = children.Count;
+                                continue;
+                            }
+                            EndLine(children, from1, mark1, depth1);
+                            break;
+                        }
+                    }
                     while (true)
                     {
-                        try
+                        var before2 = _pos;
+                        if (At(0, "NEWLINE"))
                         {
-                            Parse_Line(children);
-                        }
-                        catch (Failure failure)
-                        {
-                            var misplaced1 = Recover(failure, children, from1, mark1, depth1, Kind.File);
-                            if (!misplaced1 || !At(0, "NEWLINE") || _depth != depth1 || (At(0, "NEWLINE") && (At(1, "'let'") || At(1, "'print'"))))
+                            Expect(children, "NEWLINE", Position.File_Newline, static labels =>
                             {
-                                break;
-                            }
-                            children.Add(new Leaf(Advance(), "NEWLINE"));
-                            from1 = _pos;
-                            mark1 = children.Count;
-                            continue;
-                        }
-                        EndLine(children, from1, mark1, depth1);
-                        break;
-                    }
-                }
-                while (true)
-                {
-                    var before2 = _pos;
-                    if (At(0, "NEWLINE"))
-                    {
-                        Expect(children, "NEWLINE", "the end of the line", "a statement");
-                        {
-                            var from3 = _pos;
-                            var mark3 = children.Count;
-                            var depth3 = _depth;
-                            while (true)
+                                Expected_Line(labels, Position.File_Newline_Line);
+                            });
                             {
-                                try
+                                var from3 = _pos;
+                                var mark3 = children.Count;
+                                var depth3 = _depth;
+                                while (true)
                                 {
-                                    Parse_Line(children);
-                                }
-                                catch (Failure failure)
-                                {
-                                    var misplaced3 = Recover(failure, children, from3, mark3, depth3, Kind.File);
-                                    if (!misplaced3 || !At(0, "NEWLINE") || _depth != depth3 || (At(0, "NEWLINE") && (At(1, "'let'") || At(1, "'print'"))))
+                                    try
                                     {
-                                        break;
+                                        Parse_Line(children, Position.File_Newline_Line);
                                     }
-                                    children.Add(new Leaf(Advance(), "NEWLINE"));
-                                    from3 = _pos;
-                                    mark3 = children.Count;
-                                    continue;
+                                    catch (Failure failure)
+                                    {
+                                        var misplaced3 = Recover(failure, children, from3, mark3, depth3, Kind.File);
+                                        if (!misplaced3 || !At(0, "NEWLINE") || _depth != depth3 || (At(0, "NEWLINE") && (At(1, "'let'") || At(1, "'print'"))))
+                                        {
+                                            break;
+                                        }
+                                        children.Add(new Leaf(Advance(), "NEWLINE"));
+                                        from3 = _pos;
+                                        mark3 = children.Count;
+                                        continue;
+                                    }
+                                    EndLine(children, from3, mark3, depth3);
+                                    break;
                                 }
-                                EndLine(children, from3, mark3, depth3);
-                                break;
                             }
                         }
-                    }
-                    else if (At(0, "NEWLINE") && !(At(0, "end of file")))
-                    {
-                        BadLine(children, "a statement", Kind.File);
-                    }
-                    else
-                    {
-                        break;
-                    }
-                    if (_pos == before2)
-                    {
-                        break;
+                        else if (At(0, "NEWLINE") && !(At(0, "end of file")))
+                        {
+                            BadLine(children, Position.File_Newline_Line, static labels =>
+                            {
+                                Expected_Line(labels, Position.File_Newline_Line);
+                            }, Kind.File);
+                        }
+                        else
+                        {
+                            break;
+                        }
+                        if (_pos == before2)
+                        {
+                            break;
+                        }
                     }
                 }
+                catch (Failure failure) when (Unwind(failure, from, Kind.File, at, children))
+                {
+                    throw;
+                }
+
                 into.Add(Make(Kind.File, children, from));
             }
 
             // Let ::= 'let' Name '=' Number
-            private void Parse_Let(global::System.Collections.Generic.List<Element> into)
+            private void Parse_Let(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
-                Expect(children, "'let'", "'let'");
-                Expect(children, "Name", "Name");
-                Expect(children, "'='", "'='");
-                Expect(children, "Number", "Number");
+                try
+                {
+                    Expect(children, "'let'", Position.Let_Let);
+                    Expect(children, "Name", Position.Let_Name);
+                    Expect(children, "'='", Position.Let_Equals);
+                    Expect(children, "Number", Position.Let_Number);
+                }
+                catch (Failure failure) when (Unwind(failure, from, Kind.Let, at, children))
+                {
+                    throw;
+                }
+
                 into.Add(Make(Kind.Let, children, from));
             }
 
             // Line ::= Let | Print
-            private void Parse_Line(global::System.Collections.Generic.List<Element> into)
+            private void Parse_Line(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
@@ -1091,7 +1465,7 @@ namespace Demo
                             {
                                 try
                                 {
-                                    Parse_Let(children);
+                                    Parse_Let(children, Position.Line_Let);
                                 }
                                 catch (Failure failure)
                                 {
@@ -1120,7 +1494,7 @@ namespace Demo
                             {
                                 try
                                 {
-                                    Parse_Print(children);
+                                    Parse_Print(children, Position.Line_Print);
                                 }
                                 catch (Failure failure)
                                 {
@@ -1141,23 +1515,36 @@ namespace Demo
                     }
                     else
                     {
-                        throw new Failure(_pos, "'let' or 'print'");
+                        throw new Failure(_pos, Position.Line_Choice, ExpectedLabel(Position.Line_Choice) ?? Join(static labels =>
+                        {
+                            Expected_Let(labels, Position.Line_Let);
+                            Expected_Print(labels, Position.Line_Print);
+                        }));
                     }
                 }
-                catch (Failure failure) when (failure.Index == from)
+                catch (Failure failure) when (Unwind(failure, from, Kind.Line, at, children))
                 {
-                    throw new Failure(from, "a statement");
+                    throw;
                 }
+
                 into.Add(Make(Kind.Line, children, from));
             }
 
             // Print ::= 'print' Name
-            private void Parse_Print(global::System.Collections.Generic.List<Element> into)
+            private void Parse_Print(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
-                Expect(children, "'print'", "'print'");
-                Expect(children, "Name", "Name");
+                try
+                {
+                    Expect(children, "'print'", Position.Print_Print);
+                    Expect(children, "Name", Position.Print_Name);
+                }
+                catch (Failure failure) when (Unwind(failure, from, Kind.Print, at, children))
+                {
+                    throw;
+                }
+
                 into.Add(Make(Kind.Print, children, from));
             }
 
@@ -1185,19 +1572,19 @@ namespace Demo
                 {
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'let'")) && TryLine(from, depth, Parse_Let) is { } line0)
+                    if ((At(0, "'let'")) && TryLine(from, depth, children => Parse_Let(children, null)) is { } line0)
                     {
                         return line0;
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'print'")) && TryLine(from, depth, Parse_Print) is { } line1)
+                    if ((At(0, "'print'")) && TryLine(from, depth, children => Parse_Print(children, null)) is { } line1)
                     {
                         return line1;
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'let'") || At(0, "'print'")) && TryLine(from, depth, Parse_Line) is { } line2)
+                    if ((At(0, "'let'") || At(0, "'print'")) && TryLine(from, depth, children => Parse_Line(children, null)) is { } line2)
                     {
                         return line2;
                     }
@@ -1232,6 +1619,82 @@ namespace Demo
                     _pos = from;
                     _depth = depth;
                     return null;
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where File starts, at <paramref name="at"/>.</summary>
+            private static void Expected_File(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.File) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    Expected_Line(labels, Position.File_Line);
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Let starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Let(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Let) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    labels.Add(Label(Position.Let_Let, "'let'"));
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Line starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Line(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Line) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    if (ExpectedLabel(Position.Line_Choice) is { } label6)
+                    {
+                        labels.Add(label6);
+                    }
+                    else
+                    {
+                        Expected_Let(labels, Position.Line_Let);
+                        Expected_Print(labels, Position.Line_Print);
+                    }
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where Print starts, at <paramref name="at"/>.</summary>
+            private static void Expected_Print(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.Print) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    labels.Add(Label(Position.Print_Print, "'print'"));
                 }
             }
         }
