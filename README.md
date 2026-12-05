@@ -4,7 +4,7 @@
 
 <p align="center"><a href="https://www.nuget.org/packages/Nosfy"><img src="https://img.shields.io/nuget/vpre/Nosfy" alt="NuGet" /></a></p>
 
-Nosfy is a declarative language for writing Roslyn analyzers as rules. A `.nosfy` file holds a rule set: diagnostics, the code they flag, fixes, and examples. A source generator compiles each file into a `DiagnosticAnalyzer` and `CodeFixProvider`. The examples run on every build of the rule set, and double as documentation and tests.
+Nosfy is a declarative language for writing Roslyn analyzers as rules. A `.nosfy` file holds a rule set: diagnostics, the code they flag, fixes, and examples. The examples double as documentation and tests.
 
 ````text
 using Microsoft.EntityFrameworkCore
@@ -37,7 +37,32 @@ rule ARCH001 "Controllers must not use data access directly"
         ```
 ````
 
-## Selectors
+## How it works
+
+Rules live in an analyzer project, alongside any other custom Roslyn analyzers you have. Building the analyzer project compiles the rules to Roslyn analyzers and checks their examples. Problems at any stage are reported as diagnostics: syntax and semantic errors in `.nosfy` files, C# errors in example snippets, and failing examples.
+
+Nosfy's compiler is an incremental source generator. It turns each `.nosfy` file into a `DiagnosticAnalyzer` and a `CodeFixProvider`. The IDE also runs the generator while you edit, so errors in a `.nosfy` file show up as you type (if you type 🥹).
+
+```mermaid
+sequenceDiagram
+    participant T as Target project
+    participant A as Analyzer project
+    participant D as Diagnostics
+
+    Note over T: Build
+    T->>A: Build referenced project
+    A->>A: Compile Nosfy to Roslyn analyzers
+    A-->>D: Rule errors
+    A->>A: Check your Nosfy examples
+    A-->>D: Example errors
+    A->>T: Roslyn analyzers
+    T->>T: Compile your C#35;
+    T-->>D: Nosfy rule violations
+```
+
+## Concepts
+
+### Selectors
 
 A selector names a set of symbols. Rules use selectors, and selectors use other selectors. Each line of a selector must hold.
 
@@ -84,7 +109,7 @@ selector Legacy
     file "Legacy*.cs"
 ```
 
-### Logical operations
+#### Logical operations
 
 | Operation | Meaning | Example |
 |---|---|---|
@@ -94,7 +119,7 @@ selector Legacy
 | `either` | A list of `or`s, one condition per line, indented under it | <pre>either<br>    is DbContext<br>    is System.Data.IDbConnection</pre> |
 | `neither` | None of the lines below it holds | <pre>neither<br>    TestMethod<br>    \*\*.Main</pre> |
 
-### Custom conditions
+#### Custom conditions
 
 `custom` calls a static method in the analyzers project, for checks below the symbol level. This rule flags blocking calls inside async code:
 
@@ -115,7 +140,7 @@ partial class Minimal
 
 See [Conditions](docs/conditions.md), [Names and files](docs/names-and-files.md) and [Custom code](docs/custom.md).
 
-## Policies
+### Policies
 
 A rule has one policy, its effect:
 
@@ -151,9 +176,15 @@ A rule sets its severity, message, category, description and help link. Each rul
 
 See [Rules](docs/rules.md).
 
-## Examples
+### Testing rules
 
-An `example` is code the rule must report, with `[| |]` around each span it must report. A `nonexample` is code the rule must not report. Selectors have examples too, which mark the declarations the selector must match.
+Rules and selectors carry their own tests, which double as documentation. To check that a rule fires, you don't break your own code and wait for the squiggle. You write a C# snippet inside the rule, and Nosfy checks the snippet against the rule when it compiles the `.nosfy` file to a Roslyn analyzer.
+
+There are three kinds of test: an `example` without spans, an `example` with spans, and a `nonexample`. Each may have a label, which is shown when it fails.
+
+#### The rule or selector triggers anywhere in the snippet
+
+An `example` without spans passes when the rule reports at least once, anywhere in the snippet:
 
 ````text
 rule MIN001 "Read the time through TimeProvider"
@@ -162,9 +193,37 @@ rule MIN001 "Read the time through TimeProvider"
     example ```
         public class Clock
         {
-            public System.DateTime Read() => System.DateTime.[|Now|];
+            public System.DateTime Read() => System.DateTime.Now;
         }
         ```
+````
+
+#### The rule or selector triggers in a specific location in the snippet
+
+In an `example` with spans, `[| |]` marks each span the rule must report. The rule must report exactly the marked spans, no more and no fewer:
+
+````text
+rule MIN001 "Read the time through TimeProvider"
+    forbid System.DateTime.Now or System.DateTime.UtcNow
+
+    example "Now and UtcNow" ```
+        public class Clock
+        {
+            public System.DateTime Local() => System.DateTime.[|Now|];
+            public System.DateTime Utc() => System.DateTime.[|UtcNow|];
+        }
+        ```
+````
+
+Spans take more effort to write. In return, the test fails when the rule reports on the wrong code or reports the same code twice.
+
+#### The rule or selector does not trigger
+
+A `nonexample` checks that the rule is constrained enough. Use one for code that resembles a violation but is allowed. The test fails if the rule reports anything in it:
+
+````text
+rule MIN001 "Read the time through TimeProvider"
+    forbid System.DateTime.Now or System.DateTime.UtcNow
 
     nonexample "TimeProvider is the replacement" ```
         public class Clock
@@ -174,17 +233,37 @@ rule MIN001 "Read the time through TimeProvider"
         ```
 ````
 
-The examples run every time the analyzers project builds, against the analyzer the build produced. A failing example fails the build with an error at its line in the `.nosfy` file, so it shows in the IDE's error list:
+#### Testing selectors
+
+Selectors can have tests in the same way rules have tests:
+
+````text
+selector Handler
+    implements MediatR.IRequestHandler<,>
+    not abstract
+
+    example ```
+        public sealed class [|GetOrder|] : MediatR.IRequestHandler<int, string> { }
+        ```
+
+    nonexample "Abstract handlers are bases" ```
+        public abstract class HandlerBase : MediatR.IRequestHandler<int, string> { }
+        ```
+````
+
+#### When the tests run
+
+The tests run every time the analyzers project builds, against the analyzer the build produced. A failing test fails the build with an error at its line in the `.nosfy` file, so it shows in the IDE's error list:
 
 ```text
 Minimal.nosfy(33,5): error NOSFY010: MIN001 nonexample "TimeProvider is the replacement": expected no MIN001, but it was reported: (3,54) MIN001 System.DateTime.UtcNow reads the system clock; inject a TimeProvider instead
 ```
 
-Examples compile against the reference assemblies of the file's `target`, with the NuGet packages it names (`package "Microsoft.EntityFrameworkCore" "8.0.0"`) and stub types from its preludes. C# errors in them are reported at their place in the `.nosfy` file under their own `CS` IDs. A name in a rule that doesn't resolve in the examples is an error too (NOSFY011).
+Snippets compile against the reference assemblies of the file's `target`, with the NuGet packages it names (`package "Microsoft.EntityFrameworkCore" "8.0.0"`) and stub types from its preludes. C# errors in them are reported at their place in the `.nosfy` file under their own `CS` IDs. A name in a rule that doesn't resolve in the snippets is an error too (NOSFY011).
 
-See [Examples](docs/examples.md).
+Fixes have their own tests, which show the code a fix writes. See [Fixes](#fixes) and [Examples](docs/examples.md).
 
-## Fixes
+### Fixes
 
 A `fix` is a code fix in the IDE's light bulb. A fix without actions is derived from the effect: `require modifier sealed` adds `sealed`, and `require suffix "Async"` renames across the solution.
 
@@ -225,7 +304,7 @@ fix "Use JsonSerializer.Serialize"
 
 Fixes support fix-all. See [Fixes](docs/fixes.md).
 
-## Recipes
+## Usage
 
 ### In an app
 
