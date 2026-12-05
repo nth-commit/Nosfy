@@ -10,7 +10,7 @@ namespace Nosfy.Compiler.Language
     /// <summary>
     /// Splits a .nosfy file into tokens, following the Lexical grammar section of
     /// nosfy.ebnf. Whitespace and comments are dropped; line structure
-    /// becomes Newline, Indent and Dedent tokens (see Layout in the grammar).
+    /// becomes Newline, Indent and Dedent tokens (see Layout in docs/files.md).
     /// </summary>
     public sealed class Lexer
     {

@@ -1,4 +1,4 @@
-// Sample rule set. Grammar: nosfy.ebnf
+// Sample rule set: architecture rules. See docs/README.md for the language.
 
 namespace Contoso version 1
 

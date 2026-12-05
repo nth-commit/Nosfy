@@ -20,11 +20,24 @@
          Workspaces types, so the compiler loads it without them. -->
     <NoWarn>$(NoWarn);RS2008;RS1038</NoWarn>
     <RunRuleExamples Condition="'$(RunRuleExamples)' == ''">true</RunRuleExamples>
+    <!-- The engine's source compiles into the rule set, and it uses nullable annotations. -->
+    <LangVersion Condition="'$(LangVersion)' == ''">latest</LangVersion>
+    <Nullable Condition="'$(Nullable)' == ''">enable</Nullable>
+    <!-- Analyzers must not reference a newer Roslyn than the compiler that loads them. -->
+    <NosfyRoslynVersion Condition="'$(NosfyRoslynVersion)' == ''">4.14.0</NosfyRoslynVersion>
   </PropertyGroup>
 
-  <ItemGroup>
+  <!-- With central package management, Directory.Packages.props gives these versions. -->
+  <ItemGroup Condition="'$(ManagePackageVersionsCentrally)' == 'true'">
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(ManagePackageVersionsCentrally)' != 'true'">
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="$(NosfyRoslynVersion)" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="$(NosfyRoslynVersion)" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
 
     <!-- The engine is compiled into the rule set, so the analyzer is one assembly. -->
     <Compile Include="$(NosfyRoot)src/Nosfy.Engine/**/*.cs"

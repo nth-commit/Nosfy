@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- An app that uses the Contoso.Minimal rule set. It breaks both rules on purpose. -->
+  <!-- An app that uses the Contoso.Minimal rule set. It breaks each rule on purpose. -->
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>

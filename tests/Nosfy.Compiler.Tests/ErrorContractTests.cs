@@ -4,7 +4,7 @@ using Nosfy.Compiler.Language;
 namespace Nosfy.Compiler.Tests
 {
     /// <summary>
-    /// The error contract in nosfy.ebnf ("Errors"): one error per mistake, a span
+    /// The error contract in docs/errors.md: one error per mistake, a span
     /// that points at it, and a tree for the rest of the file.
     /// </summary>
     public class ErrorContractTests

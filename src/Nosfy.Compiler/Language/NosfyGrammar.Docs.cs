@@ -4,7 +4,7 @@ namespace Nosfy.Compiler.Language
     /// What each part of the syntax tree means in the language: remarks on the views
     /// <see cref="NosfyGrammar"/>'s generator writes. The compiler joins them to the summary
     /// the generator writes, which quotes the production. The grammar itself is in
-    /// nosfy.ebnf.
+    /// nosfy.ebnf, and the language's docs are in docs/.
     /// </summary>
     public static partial class NosfyGrammar
     {
@@ -52,7 +52,7 @@ namespace Nosfy.Compiler.Language
         /// <remarks>
         /// The conditions before the first <c>in</c> or <c>to</c> describe an
         /// occurrence; that keyword and everything after it describe
-        /// where (the subject). See Static semantics in nosfy.ebnf.
+        /// where (the subject). See docs/rules.md, Occurrences.
         /// <code>
         /// forbid System.Console
         /// forbid DataAccess
@@ -267,7 +267,7 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// any word of the name, see Static semantics in nosfy.ebnf
+        /// any word of the name; see docs/names-and-files.md
         /// </remarks>
         public sealed partial class WordNameTestSyntax
         {
@@ -317,7 +317,7 @@ namespace Nosfy.Compiler.Language
         /// <remarks>
         /// <para>
         /// <c>Identifier</c>: a Selector, or a C# type keyword; see
-        /// Static semantics in nosfy.ebnf
+        /// docs/conditions.md, Symbol names
         /// </para>
         /// <para>
         /// <c>Pattern</c>: a dotted name, maybe with wildcards
@@ -445,7 +445,7 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// escape hatch, see Static semantics in nosfy.ebnf
+        /// escape hatch; see docs/custom.md
         /// </remarks>
         public sealed partial class CustomPrimarySyntax
         {
@@ -453,7 +453,7 @@ namespace Nosfy.Compiler.Language
 
         /// <remarks>
         /// Identifier is the rule ID, of the form [A-Z] [A-Z0-9]* [0-9];
-        /// see Static semantics in nosfy.ebnf.
+        /// see docs/rules.md.
         /// String is the rule title (DiagnosticDescriptor.Title).
         /// A rule has one RuleBody, or two or more RuleCases; never both.
         /// </remarks>
@@ -493,7 +493,7 @@ namespace Nosfy.Compiler.Language
         ///     ```
         /// </code>
         /// Every line holds (AND). Examples follow the conditions; see
-        /// Static semantics in nosfy.ebnf for how they are checked.
+        /// docs/examples.md, Selector examples, for how they are checked.
         /// </para>
         /// </remarks>
         public sealed partial class SelectorSyntax
@@ -617,7 +617,7 @@ namespace Nosfy.Compiler.Language
 
         /// <remarks>
         /// Namespace import or alias, resolved like a C# using directive;
-        /// see Names under Static semantics in nosfy.ebnf.
+        /// see docs/conditions.md, Name resolution.
         /// </remarks>
         public sealed partial class UsingSyntax
         {

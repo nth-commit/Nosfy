@@ -1,0 +1,240 @@
+# Conditions
+
+Conditions describe symbols and declarations. Effects and selectors are made of them.
+
+```text
+selector DataAccess
+    either
+        is DbContext
+        is System.Data.IDbConnection
+
+rule ARCH001 "Controllers must not use data access directly"
+    forbid DataAccess
+        in Controller
+```
+
+## Combining conditions
+
+Tightest first:
+
+| Form | Meaning |
+|---|---|
+| `not C` | `C` doesn't hold. Applies to the one condition after it: `not static` |
+| `A B`, or `A` and `B` on lines of their own | Both hold (AND) |
+| `A or B` | Either holds. Within a line: `is DbContext or is System.Data.IDbConnection` |
+| `( … )` | Grouping. A parenthesized condition may span lines |
+
+Lists, one condition per line, indented under the keyword:
+
+| Form | Meaning |
+|---|---|
+| `either` | At least one line holds |
+| `neither` | No line holds |
+
+```text
+require suffix "Async"
+    Awaitable
+    neither
+        TestMethod
+        **.Main
+```
+
+`in` and `to` take everything after them: the rest of their line, and the lines after it in the same body.
+
+A `custom` condition runs after the conditions beside it, whatever order they are written in, so it sees only symbols they accept. Two `custom` conditions keep their written order.
+
+## Symbols
+
+| Condition | Holds for |
+|---|---|
+| `Contoso.Orders.Order` | That symbol. See [Symbol names](#symbol-names) |
+| `Contoso.**.Infrastructure` | A namespace, type or member whose full name matches. See [Patterns](#patterns) |
+| `is DbContext` | That symbol, for a name brought in by `using` |
+| `Handler` | The selector of that name |
+| `int`, `string`, … | That C# type |
+| `class`, `method`, … | A symbol of that kind. See [Kinds](#kinds) |
+| `static`, `public`, … | A symbol that is static, public, …. See [Modifiers](#modifiers) |
+| `derives T` | A class or record whose base class, at any depth, matches `T` |
+| `implements T` | A type that implements an interface matching `T`, at any depth |
+| `returns T` | A method whose return type, or a property, field, parameter or local whose type, matches `T` |
+| `parameters (A, B)` | A method or indexer whose parameter types are exactly `A, B`, in order |
+| `parameters contains (A)` | A method or indexer with a parameter of type `A` |
+| `nested` | A type declared inside another type |
+| `attribute T` | A declaration with an attribute of type `T`, or of a type deriving from it |
+| `modifier M` | A declaration that writes the keyword `M` |
+| `prefix`, `suffix`, `case`, `word` | A name of that shape. See [Names](names-and-files.md) |
+| `file "G"` | A symbol declared in a document whose name matches. See [Files](names-and-files.md#files) |
+| `custom Name` | A C# method in the analyzers project returns true. See [Custom code](custom.md) |
+| `any` | Anything |
+| `in P` | A symbol inside, or attached to, a declaration matching `P`. See [`in` and `to`](#in-and-to) |
+| `assembly Contoso.*` | A symbol declared in an assembly whose name matches. Not supported yet (NOSFY002) |
+
+The operand of `derives`, `implements` and `returns` is a condition on its own: `derives Microsoft.AspNetCore.Mvc.ControllerBase`, `returns either …`, `implements MediatR.IRequestHandler<,>`.
+
+### Symbol names
+
+A dotted name without wildcards names a symbol, resolved like a C# `cref`: the longest prefix that names a type, then a member of that type. `System.DateTime.Now` is a property. A name that is no type or member may name a namespace.
+
+- A type matches itself and the types that derive from it or implement it.
+- A member matches itself and its overrides.
+- A namespace matches itself, not the namespaces inside it. `in Contoso.Orders` covers those.
+- A method name matches every overload. Narrow it with `parameters`: `System.Console.WriteLine parameters (string)`.
+- An open generic matches every construction of its definition: `MediatR.IRequestHandler<,>`. A closed generic, such as `IHandler<Foo, Bar>`, is not supported yet (NOSFY002).
+- A single identifier is always a selector or a C# type keyword (`bool`, `byte`, `sbyte`, `char`, `decimal`, `double`, `float`, `int`, `uint`, `nint`, `nuint`, `long`, `ulong`, `short`, `ushort`, `object`, `string`, `void`). A type imported with `using` needs `is`: `is DbContext`.
+- A parenthesized condition right after a name, as in `System.Console.WriteLine(string)`, is an error that suggests `parameters (string)`.
+
+### Name resolution
+
+Names without wildcards (a dotted name, the operand of `is`, and the type after `attribute`) resolve like this:
+
+- A name whose first part is an alias stands for the alias's namespace or type, followed by the rest of the name. Aliases are unique, and a C# type keyword can't be one.
+- Any other name resolves as written first. If that finds nothing, each imported namespace is tried. As in C#, an import brings in its types but not the namespaces inside it, so the name's first part must be a type in the imported namespace. A namespace is imported at most once.
+- After `attribute`, the name may also resolve with `Attribute` appended to its last part, and only types deriving from `System.Attribute` count. As in C#, `attribute Flag` is ambiguous when both `Flag` and `FlagAttribute` are attribute types.
+- C# keyword aliases (`void`, `bool`, `int`, `string`, `object`, …) resolve to their `System` types.
+
+The [example runner](examples.md#when-examples-run) checks every `using` and every name against the examples' compilation. A `using` must name a namespace (an alias may also name a type). A name must resolve to exactly one namespace, type or member, and a name found through two imports is ambiguous. After `attribute`, it must resolve to exactly one attribute type. A name that doesn't resolve is NOSFY011. The generated analyzer matches every candidate, since the code it analyzes may differ from the examples.
+
+### Patterns
+
+A dotted name with `*` or `**` parts is a glob over fully qualified names:
+
+| Part | Matches |
+|---|---|
+| `*` | Exactly one dotted segment |
+| `**` | Zero or more segments |
+
+```text
+**.Main
+Contoso.**.Infrastructure
+Contoso.**            Contoso and every namespace below it
+```
+
+- A glob matches the full name as written, so `using` doesn't apply, and a type doesn't match through its base types.
+- Only namespaces, types and members have a full name. Parameters, locals, type parameters, local functions, lambdas and accessors never match.
+- A constructor is named after its type (`**.Order.Order`). An explicit interface implementation is named after the member it implements.
+- A part with a generic suffix (`IHandler<,>`) matches that arity only. A part without one matches the name at any arity.
+- A lone `*` or `**` is an error that suggests `any`.
+- The example runner doesn't check globs, since a glob that matches nothing in the examples may match the analyzed code.
+
+### Kinds
+
+| Keyword | Holds for |
+|---|---|
+| `namespace` | A namespace |
+| `type` | Every named type, nested ones included |
+| `class` | A class, record classes included |
+| `struct` | A struct, record structs included. Not enums, and not `System.Void`, so `returns struct` means a value |
+| `interface`, `enum`, `delegate` | That kind of type |
+| `record` | Record classes and record structs |
+| `member` | A method, constructor, property, field or event |
+| `method` | What a type declares as a method: operators, conversions, destructors and explicit interface implementations too. Not constructors, accessors, local functions or lambdas |
+| `constructor` | Instance and static constructors |
+| `property` | A property, indexers included |
+| `field` | A field, consts and enum members included |
+| `event` | An event |
+| `parameter` | A parameter |
+| `typeparam` | A generic type parameter, named after the XML doc tag |
+| `local` | A local variable or local constant: `foreach`, `catch` and pattern variables included |
+| `local function` | A local function |
+
+### Modifiers
+
+A bare modifier tests what the symbol is, not which keywords its declaration writes:
+
+| Keyword | Holds for |
+|---|---|
+| `abstract` | Can't be instantiated or called directly: abstract classes and members, and interfaces |
+| `sealed` | Can't be derived from or overridden: sealed classes, structs, enums, delegates, and sealed overrides |
+| `virtual` | Declared virtual. An interface member with a body is virtual too |
+| `static` | Static classes, members, constructors and local functions, and consts. Never a namespace |
+| `readonly` | Readonly fields, readonly structs and their members, readonly members of other structs, and properties without a setter (an init-only property has one) |
+| `async` | Async methods, local functions and lambdas |
+| `partial` | Types, methods and properties declared partial |
+| `const` | Consts and constant locals |
+
+So `not abstract` excludes interfaces.
+
+Each accessibility keyword tests one part of the declared accessibility:
+
+| Keyword | Holds for |
+|---|---|
+| `public` | `public` |
+| `internal` | `internal`, `protected internal` |
+| `protected` | `protected`, `protected internal`, `private protected` |
+| `private` | `private`, `private protected` |
+
+Combinations follow from AND, as in C#: `protected internal` and `private protected` match exactly those accessibilities.
+
+`modifier M` tests the keyword as written: a struct is sealed, but doesn't write `sealed`. To test two keywords as written, repeat `modifier`: `modifier protected modifier internal`. `modifier` is the one condition that reads syntax.
+
+### Relations
+
+- `derives T`: only classes and records have a base class, so a kind test beside it adds nothing. Write `derives X`, not `class derives X`.
+- `implements T`: an interface that the type, a base type or an interface it extends declares. A type parameter has its constraints' interfaces.
+- `returns T`: constructors, destructors, events and types have no type to test.
+
+### Parameters
+
+`parameters (A, B)` holds for a method or indexer whose parameter types are exactly `A, B`, in order. `parameters contains (A)` needs each listed type among the parameters; a type listed twice must appear twice.
+
+- A parameter matches its type as used or as declared, so `IEnumerable<>` matches both `Join(string, IEnumerable<string>)` and `Join<T>(string, IEnumerable<T>)`.
+- A generic type definition matches each of its constructions. A closed generic type is not supported yet.
+- An extension method's receiver is its first parameter, whether it is called as an extension or as a static method.
+- `parameters contains ()` is an error.
+
+## Declarations
+
+`attribute T`, `modifier M`, name tests and `file` describe a declaration. Among an effect's top-level occurrence conditions, they make the occurrence an attribute, modifier, name or file (see [Occurrences](rules.md#occurrences)). Anywhere else, such as under `not` or in a selector, they test a declaration:
+
+```text
+forbid attribute Audit
+    method
+    not attribute Reviewed
+```
+
+To flag references to symbols that carry an attribute, name it in a selector:
+
+```text
+selector Audited
+    attribute Audit
+
+rule AUD001 "..."
+    forbid Audited
+```
+
+## `in` and `to`
+
+`in` and `to` take the rest of their line and the lines after it in their body. Those conditions test declarations, each on its own.
+
+`in P`: the occurrence is inside, or attached to, a declaration that matches `P`: any of its containing declarations, namespaces included. A reference belongs to the innermost declaration it is written in or attached to:
+
+- a parameter's type to the parameter
+- a field's or local's type and initializer to that variable (`int a, b;` to the first)
+- a base type or attribute to the declaration that lists it
+- an accessor's body to its property or event
+
+Lambdas are not declarations; their parameters are. The global namespace is not a declaration, so `in any` holds for anything inside a type or a named namespace.
+
+`to P` belongs to `restrict`: the occurrence is allowed `in P`. See [restrict](rules.md#restrict).
+
+Inside a selector, and inside the operand of `derives`, `implements` and `returns`, conditions test a symbol: `in P` means one of the symbol's containing declarations matches `P`. `to` is an error there.
+
+## Selectors
+
+A selector names a condition. Its lines all hold (AND).
+
+````text
+selector Handler
+    implements MediatR.IRequestHandler<,>
+    not abstract
+
+    example ```
+        public sealed class [|GetOrder|] : MediatR.IRequestHandler<int, string> { }
+        ```
+````
+
+- A selector is used by its name, in an effect or another selector.
+- Selectors may be declared in any order. Names are unique. A selector that refers to itself, directly or through other selectors, is an error at the reference that closes the loop. A reference to an undefined selector is an error.
+- A selector tests the symbol in the position where it is used. In an effect, that is the referenced symbol, and the selector's `in` tests the declarations around that symbol, not around the reference.
+- A selector's examples come after its conditions. See [Selector examples](examples.md#selector-examples).
+- The generated analyzer has a field per selector, shared by every rule that uses it.

@@ -1,0 +1,16 @@
+# Nosfy docs
+
+| Doc | Covers |
+|---|---|
+| [Files and layout](files.md) | The header, usings, target, preludes, indentation, lexical elements and the grammar notation |
+| [Rules](rules.md) | Rule IDs, settings, message placeholders, `forbid`, `require`, `restrict`, occurrences, references, diagnostic locations and cases |
+| [Conditions](conditions.md) | Combining conditions, symbol names, name resolution, patterns, kinds, modifiers, relations, `in` and `to`, and selectors |
+| [Names and files](names-and-files.md) | Name tests (`prefix`, `suffix`, `case`, `word`), `{expected}`, and `file` |
+| [Fixes](fixes.md) | Derived fixes, fix actions, templates, TODO markers and fix-all |
+| [Examples](examples.md) | Rule, fix and selector examples, and when they run |
+| [Custom code](custom.md) | `custom` conditions and fixes written in C# |
+| [Errors](errors.md) | Diagnostic IDs and how the compiler treats mistakes |
+| [Integration](integration.md) | Analyzers projects, use in an app or library, packaging, and standard analyzer tooling |
+| [Architecture](architecture.md) | Scope, project layout, the build pipeline and the decision register |
+
+The syntax is in [nosfy.ebnf](../nosfy.ebnf). The rule sets in [samples](../samples) use most features, and their examples run in the tests.

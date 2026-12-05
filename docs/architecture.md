@@ -1,0 +1,219 @@
+# Architecture
+
+Nosfy compiles `.nosfy` files into Roslyn analyzers. This doc covers what Nosfy is for, how the repository is laid out, how a `.nosfy` file becomes an analyzer, and the decisions behind the design.
+
+## Scope
+
+### What Nosfy describes
+
+Nosfy describes the symbol graph:
+
+- what a declaration is: its kind, modifiers, name, attributes and signature
+- what it derives from, implements or returns
+- which declarations contain it
+- which symbol a reference points at, and which declaration the reference is written in
+- which document a declaration is in
+
+Roslyn's symbol model has about fifteen kinds of symbol and changes little between C# versions, so the language can cover all of it. C# syntax has hundreds of node kinds and grows with each version.
+
+Nosfy started as a configurable successor to the BannedSymbols analyzer (`Microsoft.CodeAnalysis.BannedApiAnalyzers`). It can ban, restrict and require, and a library can ship rules for its own correct use.
+
+### What it doesn't describe
+
+- **Statements, expressions, control flow and data flow.** A rule that needs them uses [`custom`](custom.md), which calls C# in the analyzers project. The rule keeps its examples, its generated analyzer and its fixes.
+- **Whole-graph checks**, such as cycles between slices. An analyzer looks at one symbol or reference at a time.
+- **Baselines.** Suppressing existing violations is a concern for any analyzer, so it belongs in a separate, generic `DiagnosticSuppressor` package. Nosfy keeps each diagnostic's ID, location and message stable so a baseline can match them.
+
+### The feature bar
+
+A feature joins the language when all three hold:
+
+1. It talks about symbols, references or declaration shape.
+2. [nosfy.ebnf](../nosfy.ebnf) can define it without naming a syntax node kind.
+3. More than one rule in the samples uses it.
+
+Fixes have a stricter bar, because each fix action is code the compiler generates and has to get right in every case. A fix action joins the language when it undoes an effect in one obvious way, such as removing a forbidden attribute, and more than one rule needs it. Any other change is a `custom` fix in C#. `remove statement` and the `todo` action are in the grammar and stay unbuilt (NOSFY002) until a rule needs them.
+
+Two constructs sit at the edge. `modifier M` tests the keyword as written, so it is the one condition that reads syntax. `remove statement` is the one fix action that needs to know what a statement is.
+
+### Related tools
+
+The root [README](../README.md#compared-with-other-tools) compares Nosfy with ArchUnitNET, NetArchTest, Semgrep and hand-written analyzers.
+
+## Project layout
+
+| Path | Contents |
+|---|---|
+| [nosfy.ebnf](../nosfy.ebnf) | The syntax. The compiler's parser is generated from it |
+| [docs](.) | The language and integration docs |
+| [build/Nosfy.targets](../build/Nosfy.targets) | MSBuild import that makes a class library a rule set |
+| [src/Nosfy.Compiler](../src/Nosfy.Compiler) | Incremental source generator: lexer, parser, binder, emitter |
+| [src/Nosfy.Engine](../src/Nosfy.Engine) | Analyzer base class, symbol matching and code fix support, compiled into each rule set |
+| [src/Nosfy.ExampleRunner](../src/Nosfy.ExampleRunner) | Runs a `.nosfy` file's examples against the built analyzer |
+| [src/Nosfy.ParserGenerator](../src/Nosfy.ParserGenerator) | Source generator that writes a recovering LL(k) parser and typed syntax tree from W3C EBNF. Packaged on its own |
+| [samples/Architecture.nosfy](../samples/Architecture.nosfy), [samples/Style.nosfy](../samples/Style.nosfy) | Rule sets that use most of the language, with [samples/Architecture.cs](../samples/Architecture.cs) for their custom code |
+| [samples/Minimal](../samples/Minimal) | A small rule set and a console app that uses it |
+| [tests/Nosfy.Compiler.Tests](../tests/Nosfy.Compiler.Tests) | Parser, binder, generator, example runner, error contract, robustness and parser generator tests, and a grammar checker |
+| [tests/Nosfy.Compiler.Tests/Features](../tests/Nosfy.Compiler.Tests/Features) | End-to-end snapshot cases, one folder per feature |
+| [benchmarks/Nosfy.Benchmarks](../benchmarks/Nosfy.Benchmarks) | BenchmarkDotNet benchmarks of the compiler and of the generated analyzers over C# corpora |
+
+## Pipeline
+
+```text
+ .nosfy file ──► Lexer ──► Parser ──► Binder ──► Emitter ──► <Namespace>.<File>.g.cs
+ (AdditionalFiles)  tokens,     syntax     bound      C# source        │
+                    INDENT/     tree       model                       │ compiled with
+                    DEDENT                                             ▼ Nosfy.Engine source
+                                                          rule set assembly (one DLL)
+                                                                       │
+                                 Nosfy.ExampleRunner ◄─────────────────┤ after build
+                                 compiles each example,                │
+                                 checks its diagnostics and fixes      ▼
+                                                          projects reference it
+                                                          as an analyzer
+```
+
+### Compiler
+
+`Nosfy.Compiler` targets `netstandard2.0` and runs inside the C# compiler as an incremental source generator. `NosfyGenerator` compiles each `.nosfy` file in `AdditionalFiles` on its own.
+
+- **Lexer** turns indentation into `INDENT`, `DEDENT` and `NEWLINE` tokens and reads fenced code blocks. It is hand-written, because layout depends on context. Its token kinds, keywords and punctuation come from the generated grammar.
+- **Parser** is `NosfyGrammar`, which `Nosfy.ParserGenerator` generates from `nosfy.ebnf` at build time. It recovers line by line and returns a typed syntax tree for any text. `NosfyGrammar.cs` holds the language's hooks: the words for what each place expects and what was found, rewordings of specific errors, and which misplaced lines to report. `NosfyGrammar.Docs.cs` holds what each production means, as remarks on its syntax view.
+- **Binder** checks the semantics and lowers the tree to `BoundModel`, which holds only what the emitter can generate. It reports lines out of order (NOSFY001), unsupported features (NOSFY002), semantic errors (NOSFY003) and unnarrowed `custom` conditions (NOSFY005). It lowers `restrict X to P` to a `forbid`. It reads the analyzers project's code to check each `custom` method.
+- **Emitter** writes one analyzer class per file, with a `DiagnosticDescriptor` per rule or case and a field per selector, and passes each rule's effect to the engine as data. When a rule has a fix, it also writes a `CodeFixProvider`, nested in the analyzer class.
+
+The generator writes nothing for a file with errors. See [Errors](errors.md) for the error contract.
+
+### Engine
+
+`Nosfy.Engine` targets `netstandard2.0`. `build/Nosfy.targets` compiles its source into each rule set, so the analyzer ships as one DLL with no dependencies beyond Roslyn.
+
+- `RuleSetAnalyzer` registers only the callbacks its rules need. It resolves the names its rules mention once per compilation. It then makes one pass per document, binding only names whose text, alias or `var` could refer to one of them, and adds operation callbacks only for uses without a name. A rule whose targets it can't narrow, such as a bare `custom`, falls back to a callback per name.
+- `SymbolResolver` resolves names. The example runner uses it too, so the runner's name checks match the analyzer.
+- `Reference` is what a `custom` reference condition receives.
+- The code fix support applies derived fixes and fix actions, and runs solution-wide renames.
+- The analyzer skips generated code.
+
+### Example runner
+
+`Nosfy.ExampleRunner` is a `net10.0` console app. `build/Nosfy.targets` runs it after each build of a rule set, on every `.nosfy` file, and skips it when no `.nosfy` file or the assembly changed. It compiles the examples against reference assemblies from the Basic.Reference.Assemblies packages and loads the built analyzer. See [When examples run](examples.md#when-examples-run).
+
+### Parser generator
+
+`Nosfy.ParserGenerator` is a source generator that reads a W3C EBNF grammar from `AdditionalFiles`. It writes a strong LL(k) predictive parser with no backtracking, a typed syntax tree, and line-by-line error recovery. Its generated code uses only the BCL. Nosfy uses it for `nosfy.ebnf`, and it is packaged on its own. See its [README](../src/Nosfy.ParserGenerator/README.md).
+
+## Testing
+
+- **Feature snapshots.** `FeatureTests` runs each case under `tests/Nosfy.Compiler.Tests/Features` through the generator, builds the analyzer and runs the example runner. Verify compares the outcome with the `.verified.txt` file beside the case. Each feature folder has a `Valid.nosfy` that passes, and a case for each way the feature can fail. `Unsupported/` records the NOSFY002 errors.
+- **The grammar as the source of truth.** `GrammarChecker` interprets the syntactic productions of `nosfy.ebnf` on its own, without the generated parser. `ParserConformanceTests` runs it and the parser over every `.nosfy` file in the repository: both must accept the same files and reject each invalid file on the same line. The lexer's keywords and punctuation must be the words and symbols the grammar quotes. `LookaheadTests` checks that the lookahead `NosfyGrammar` sets decides every choice.
+- **Robustness.** `RobustnessTests` compiles thousands of broken copies of the samples: truncated, with a line removed, duplicated or re-indented, and with a token removed or replaced. Each must end in diagnostics inside the file, never an exception. A copy that still compiles must produce C# that parses.
+- **Samples.** The samples' examples run in the tests. The Minimal consumer's build runs the MSBuild pipeline end to end.
+- **Generated code.** Snapshots of the parser generator's output, for a small calculator grammar and for `nosfy.ebnf`.
+
+## Build constraints
+
+- The analyzer, generator and engine target `netstandard2.0` and reference Roslyn 4.14. An analyzer must not reference a newer Roslyn than the compiler that loads it, and 4.14 ships with .NET SDK 9.0.300 and Visual Studio 17.14.
+- The compiler and parser generator use C# preview union types, so building Nosfy needs the .NET 11 SDK that [global.json](../global.json) pins. The engine uses no unions or records, since it compiles into each rule set with the rule set's language version.
+- A switch over a union that misses a case is an error (CS8509).
+- Package versions are managed centrally in `Directory.Packages.props`.
+
+## Decision register
+
+Dates are in 2026. Each entry gives the decision, the reason, and the alternatives that were rejected.
+
+### Scope
+
+| # | Date | Decision | Reason | Rejected |
+|---|---|---|---|---|
+| S1 | 12-03 | Compile rules to an analyzer | Rules report in the IDE and the build, with per-rule IDs that `.editorconfig`, `#pragma` and suppressions understand. A library can ship rules | A rule library evaluated at run time |
+| S2 | 12-04 | Describe the symbol graph only | The symbol model is small and stable. Syntax has hundreds of node kinds | Statement and expression patterns in the language |
+| S3 | 12-04 | Leave baselines to a separate `DiagnosticSuppressor` | Baselines apply to any analyzer | A baseline file of symbol IDs, a file of counts, `GlobalSuppressions` |
+| S4 | 12-04 | Keep fix actions few and simple, with `custom` fixes as the escape hatch | Each action is generated code that must be right in every case | A fix language |
+| S5 | 12-04 | Generate nothing for a file with errors | A half-working analyzer hides mistakes | Generating the rules that compiled |
+
+### Architecture
+
+| # | Date | Decision | Reason | Rejected |
+|---|---|---|---|---|
+| A1 | 12-03 | A custom language, specified in EBNF | Nested `and`, `or` and `not` read poorly in data formats | YAML, JSON, a fluent C# API |
+| A2 | 12-03 | One analyzer class per file, generated by an incremental source generator | Generated descriptors give each rule a real diagnostic ID | |
+| A3 | 12-03 | Compile the engine's source into each rule set | The analyzer ships as one DLL | |
+| A4 | 12-03 | Use C# preview union types in the compiler | Bound and syntax models are closed sets of cases, and a switch that misses one fails the build | |
+| A5 | 12-04 | Nest the code fix provider in the analyzer class, in the same assembly | It can call private `custom` fix methods. The analyzer never touches Workspaces, so the compiler loads it without them | A separate code fix assembly |
+| A6 | 12-04 | Plain Roslyn types for `custom` fixes: `Task<Document>(Document, Diagnostic, CancellationToken)` | Nothing new to learn | A Nosfy fix API |
+| A7 | 12-04 | Name the analyzer class after the file. The header gives only the namespace | The class name shows in the file tree, and a namespace change doesn't rename the class | A `ruleset X` header, a `RuleSetAnalyzer` suffix, a `.ruleset` extension (taken by Visual Studio) |
+| A8 | 12-04 | Make the `namespace` header optional, defaulting to `RootNamespace` | Most rule sets live in a project with a root namespace already | A required header |
+| A9 | 12-05 | Resolve a rule set's names once per compilation, and bind only names that could match | Over Dapper, analysis time fell from 229 ms to 11 ms (Minimal), 255 ms to 2 ms (Architecture) and 32 ms to 22 ms (Style), with the same diagnostics | A callback per syntax node |
+| A10 | 12-05 | Rename the project to Nosfy, with `.nosfy` files and NOSFY IDs | No NuGet package had the name | |
+
+### Parser generator
+
+| # | Date | Decision | Reason | Rejected |
+|---|---|---|---|---|
+| P1 | 12-04 | Write a parser generator | Yoakke stopped at the first error and returned no tree, named internal rules in messages, backtracked, shipped six nightly DLLs, and kept the grammar in attributes, which generators can't chain | Yoakke |
+| P2 | 12-04 | Strong LL(k) with no backtracking. A choice the lookahead can't decide is a build error (PG003) | Predictable errors and performance | Falling back to backtracking |
+| P3 | 12-04 | Generated code uses only the BCL, with its own `Span` | A runtime parser shouldn't ship Roslyn | Roslyn's `TextSpan` |
+| P4 | 12-04 | Tokens are a readonly partial struct | No allocation per token | Token interfaces, static abstract members (not on `netstandard2.0`) |
+| P5 | 12-04 | Terminals are named in the attribute. The first production is the start | W3C EBNF has no terminal marker, and inference failed on both grammars | Inferring terminals |
+| P6 | 12-04 | Always generate union types | One model for every grammar | An option to turn unions off |
+| P7 | 12-04 | The grammar is the single source of the syntax tree's shape | The hand-written tree and builder repeated the grammar | Hand-written syntax classes |
+| P8 | 12-04 | Language-specific behaviour goes in C# hooks (`ExpectedLabel`, `FoundLabel`, `Reword`, `ReportMisplaced`). The grammar changes only to describe syntax | Directives in the grammar would change behaviour invisibly | Label comments in the grammar, an any-order grammar, `/*~ any order */` annotations |
+| P9 | 12-04 | What each production means goes in `NosfyGrammar.Docs.cs` | Keeps the grammar free of prose | Comments in the grammar |
+| P10 | 12-04 | Check the order of a rule's lines in the binder | The grammar stays a description of each line | Ordering in the grammar |
+| P11 | 12-04 | Ship the parser generator as its own package | It is useful outside Nosfy | |
+
+### Language
+
+| # | Date | Decision | Reason | Rejected |
+|---|---|---|---|---|
+| L1 | 12-04 | Every rule is an effect, an occurrence and where it is (`in`, `to`). Occurrence and place use the same conditions | One kind of thing to learn | Separate subject and predicate grammars |
+| L2 | 12-04 | A bare symbol after `forbid` means any reference to it | Short | `forbid use of X`, `calls to X` |
+| L3 | 12-04 | `restrict X to P`, lowered to a `forbid` | Reads as intended. A use from inside X is allowed | `forbid X except within P` |
+| L4 | 12-04 | Remove `at` | On an attached occurrence the other conditions already test the declaration. No rule needed its other meaning | Keeping it |
+| L5 | 12-04 | Terse occurrence words: `attribute`, `modifier`, `prefix`, `suffix`, `case`, `word`, `file` | Short | `has attribute`, `name prefix`, `named "…"` |
+| L6 | 12-04 | `parameters (…)` and `parameters contains (…)` as conditions | Overloads are picked by parameter types | `X.Y(object)`, `takes`, `arguments` |
+| L7 | 12-04 | `selector` | A CSS selector picks things. A filter removes them | `filter`, `define`, `role`, `set`, `kind`, `let X =` |
+| L8 | 12-04 | `nonexample` | A counterexample disproves a claim | `counterexample` |
+| L9 | 12-04 | Selectors have examples | A selector is tested like a rule | |
+| L10 | 12-04 | `*` and `**` in dotted names. `any` matches everything | Globs over full names | `named`, `in namespace "…"`, `declared in`, a bare `*` |
+| L11 | 12-04 | Significant indentation | Rules read as outlines | Braces |
+| L12 | 12-04 | AND by juxtaposition and lines, `or` inline, `either` and `neither` as indented lists | Lines read as a list of requirements | An `and` keyword |
+| L13 | 12-04 | A single identifier is a selector or a C# type keyword. A type brought in by `using` needs `is` | Selectors and types can't be confused | Resolving single identifiers as types |
+| L14 | 12-04 | Bare modifiers test what a symbol is. `modifier M` tests the keyword as written | Interfaces are abstract and structs sealed whether or not they say so | Only keywords as written |
+| L15 | 12-04 | Cases share one ID. Only the message varies by case | Users configure severity and suppression per ID | `rulegroup`, an ID per check, a `{case}` placeholder, required case names, a string-building grammar |
+| L16 | 12-04 | Rule IDs have the form `[A-Z][A-Z0-9]*[0-9]`, checked in the binder | A clear error at the ID | A `RuleId` terminal |
+| L17 | 12-04 | Fix examples go inside the fix, with `becomes`. `example N` reuses a rule example | The fix and its proof stay together | Labels, IDs, numbering from 0 |
+| L18 | 12-04 | Fix actions are single verbs: `substitute`, `add`, `remove`, `custom` | Short and regular | `replace with`, `rename to` |
+| L19 | 12-04 | `target "net8.0"` sets the examples' reference assemblies. The analyzer always targets `netstandard2.0` | Examples compile against a real framework | `examples target` |
+| L20 | 12-04 | References without a name count: `var`, `new()`, operators, indexers, `foreach`, `await`, deconstruction, collection initializers, queries | A ban shouldn't be avoidable by writing the use without a name | Names only |
+| L21 | 12-04 | `file` under `in` and `to` tests the occurrence's own document | Namespaces and partial types span documents | Every document of the declaration |
+| L22 | 12-04 | Name tests test only names the author chooses | Overrides and implementations can't be renamed | Testing every name |
+| L23 | 12-05 | Braces for every placeholder, in messages and templates. `$todo(...)` stays | One placeholder syntax | `$receiver`, `$arguments` |
+| L24 | 12-05 | A TODO marker raises its own rule, with the rule's ID and severity | Work a fix leaves stays visible until done | A separate marker ID |
+| L25 | 12-05 | A `custom` condition runs after the others, whatever the written order | Authors don't need to know the order | Written order |
+
+### Diagnostics
+
+| # | Date | Decision | Reason | Rejected |
+|---|---|---|---|---|
+| D1 | 12-04 | Stable IDs: NOSFY001–005 from the compiler, NOSFY010–011 from the runner. C# errors keep their `CS` IDs at their place in the `.nosfy` file | Errors read like C# errors | |
+| D2 | 12-04 | An unsupported feature is always an error (NOSFY002) | Never silently ignored | Ignoring it |
+| D3 | 12-04 | The error contract: never throw, always a tree, errors don't block each other, recovery by line, one error per mistake | The compiler should serve a language server later | Stopping at the first error |
+| D4 | 12-04 | An exact name that doesn't resolve in the examples is an error (NOSFY011). Globs aren't checked | Catches typos. A glob that matches nothing in the examples may match real code | Checking globs |
+| D5 | 12-05 | An example fails when the analyzer throws | An analyzer exception (AD0001) hid bugs | Dropping AD0001 |
+
+### Testing
+
+| # | Date | Decision | Reason | Rejected |
+|---|---|---|---|---|
+| T1 | 12-04 | End-to-end snapshot tests per feature, with Verify | One place shows a feature's behaviour and its errors | Hand-rolled snapshot files |
+| T2 | 12-04 | A grammar checker that interprets `nosfy.ebnf` on its own | Catches drift between the grammar and the parser | Trusting the generated parser |
+| T3 | 12-04 | Port the grammar checker from Python to C# | One toolchain. `dotnet test` runs it | A Python script |
+| T4 | 12-05 | Benchmarks over real code, with Dapper as a submodule | Measures the analyzers on code they didn't come from | |
+
+## Open questions
+
+- Examples that need framework packages, such as ASP.NET Core, use preludes of stub types. Referencing real packages is undecided.
+- Two `.nosfy` files with the same namespace and file name in one project aren't reported.
+- Whether Rider's light bulb shows the nested code fix provider, and places the caret where a fix asks, is unverified.
+- Whether the parser generator's `TokenKind` should be an enum or a union.

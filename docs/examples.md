@@ -1,0 +1,102 @@
+# Examples
+
+Examples are C# that a rule must or must not report. They run as tests every time the rule set builds, and a failing example fails the build.
+
+````text
+rule MIN001 "Read the time through TimeProvider"
+    forbid System.DateTime.Now or System.DateTime.UtcNow
+
+    example ```
+        public class Clock
+        {
+            public System.DateTime Read() => System.DateTime.[|Now|];
+        }
+        ```
+
+    nonexample "TimeProvider is the replacement" ```
+        public class Clock
+        {
+            public System.DateTimeOffset Read(System.TimeProvider time) => time.GetUtcNow();
+        }
+        ```
+````
+
+## Rule examples
+
+```text
+example ["label"] [in "path"] <code block>
+nonexample ["label"] [in "path"] <code block>
+```
+
+| Kind | Passes when |
+|---|---|
+| `example` with `[| |]` spans | The rule reports exactly the marked spans |
+| `example` without spans | The rule reports at least once |
+| `nonexample` | The rule reports nothing |
+
+- The label is shown when the example fails.
+- `in "path"` is the example document's path, relative to the project. It defaults to `Example.cs`. Rules that test [files](names-and-files.md#files) need it.
+- Examples come after the effect and before the fixes.
+- Each example compiles with the file's [preludes](files.md#preludes), against the reference assemblies of its [target](files.md#target), and is checked against this rule only. Diagnostics from other rules and from the compiler are ignored, except compiler errors, which fail the example.
+- An example also fails when the analyzer throws on its code.
+- In a rule with cases, a case's examples are checked against that case's diagnostics only.
+
+## Fix examples
+
+An example inside a [fix](fixes.md) shows what the fix writes:
+
+````text
+fix "Seal {symbol}"
+    example ```
+        public class [|GetOrderHandler|] : MediatR.IRequestHandler<int, string> { }
+        ```
+    becomes ```
+        public sealed class GetOrderHandler : MediatR.IRequestHandler<int, string> { }
+        ```
+````
+
+```text
+example ["label"] [in "path"] <code block>
+becomes [in "path"] <code block>
+
+example N
+becomes [in "path"] <code block>
+```
+
+- The first block is checked as an `example` is.
+- The fix is applied to every diagnostic of the rule (in a case, of the case) in the first block, one at a time. The result must equal the `becomes` block, and the `becomes` block must produce no diagnostic of the rule.
+- `example N` takes as its first block, with its path, the Nth `example` of the rule (in a case, of the case). It counts from 1 and skips nonexamples. That example is checked once, as an example. When it fails, the fix's example isn't run.
+- `becomes in "path"` is the document's path once the fix has run. It defaults to the first block's path. The fixed document's path must equal it, so a fix that renames the document needs it.
+- When the fix has one code action per alternative, the example applies the first.
+- Only an example inside a fix has a `becomes` block. A fix has no nonexamples.
+- Two fixes that resolve the same code differently each repeat its first block, or each refer to it with `example N`.
+
+A `becomes` block may have the compile errors that code left to a person causes, at the rule's [TODO markers](fixes.md#todo-markers): errors in the code after a marker, and a call's complaints about its arguments when a marker is among them (no argument for a required parameter, no overload or constructor that takes that many, a wrong argument type, type arguments it can't infer). Any other error, such as a misspelled name in the template, fails the example. The markers in a `becomes` block don't count as raising the rule. An example may mark a marker with `[| |]` to show that it raises the rule.
+
+## Selector examples
+
+A [selector](conditions.md#selectors)'s examples check which declarations it matches. They come after the selector's conditions and compile like rule examples.
+
+| Kind | Passes when |
+|---|---|
+| `example` with `[| |]` spans | Of the declared symbols, the selector matches exactly the marked ones. A span on a reference checks that the selector matches the symbol it refers to |
+| `example` without spans | The selector matches at least one declared symbol |
+| `nonexample` | The selector matches no declared symbol |
+
+- Each span covers a name. The selector must match the symbol that name declares or references.
+- The checked symbols are those declared in the example's source: namespaces (each part of a dotted name declares one), types, members, enum members, parameters, type parameters, locals and local functions. Implicit ones, such as default constructors or a positional record's properties, aren't checked.
+- A symbol declared in several places, such as a partial type, counts as marked when any of its names is marked.
+- Unmarked references are not checked.
+- The runner takes the selector from the built analyzer, so it tests the generated code.
+
+## When examples run
+
+After a rule set builds, `build/Nosfy.targets` runs `Nosfy.ExampleRunner` over every `.nosfy` file in the project. Each file is checked in stages, and each stage runs only when the one before it passed:
+
+1. The preludes compile against the reference assemblies of the file's `target`. Their C# errors are reported at their place in the `.nosfy` file, under their own `CS` IDs.
+2. Every `using`, and every name a selector or rule mentions, resolves in that compilation. A name that doesn't is NOSFY011. The runner resolves names with the engine's own resolver, so it matches what the analyzer does.
+3. The examples run. A rule's examples run only once the rule's own names resolve. A selector's examples, and those of every selector and rule that uses it, run only once the selector's names resolve. A failing example is NOSFY010.
+
+The runner prints problems in MSBuild's error format, at their exact place in the `.nosfy` file. That includes C# errors in preludes, examples and fix templates, which keep their own `CS` IDs. The runner runs only on files the compiler accepted.
+
+Set `RunRuleExamples=false` to skip the runner. The runner reruns only when a `.nosfy` file or the rule set's assembly changes.

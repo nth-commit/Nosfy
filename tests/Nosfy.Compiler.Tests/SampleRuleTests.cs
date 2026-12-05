@@ -8,10 +8,10 @@ using Nosfy.Compiler.Language;
 namespace Nosfy.Compiler.Tests
 {
     /// <summary>
-    /// The selectors and rules of the aspirational samples that the compiler supports, cut out
-    /// of their file with its header, usings and preludes, pass their examples. Each roadmap
-    /// step adds the rules it turns on. Fixes the compiler doesn't support yet are left out, with
-    /// the examples inside them, so a rule's detection and its supported fixes are checked before then.
+    /// The listed selectors and rules of the samples, each cut out of its file with the header,
+    /// usings and preludes, pass their examples. Fixes the compiler doesn't support are left out,
+    /// with the examples inside them, so a rule's detection and its supported fixes are checked
+    /// on their own.
     /// </summary>
     public class SampleRuleTests
     {

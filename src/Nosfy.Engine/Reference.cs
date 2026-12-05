@@ -6,8 +6,8 @@ namespace Nosfy.Engine
 {
     /// <summary>
     /// A reference that a `custom` condition tests: a use of <see cref="Symbol"/> in source, with
-    /// or without a name (nosfy.ebnf, Occurrences). A method in the rules project takes
-    /// it as `static bool Name(Reference reference)`.
+    /// or without a name (docs/rules.md, What counts as a reference). A method in the rules
+    /// project takes it as `static bool Name(Reference reference)`.
     /// </summary>
     public sealed class Reference
     {

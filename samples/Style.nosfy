@@ -1,4 +1,4 @@
-// Sample rule set: naming and file layout. Grammar: nosfy.ebnf
+// Sample rule set: naming and file layout. See docs/README.md for the language.
 //
 // Rules with a fix put their examples inside the fix, each with a `becomes`
 // block, in place of a separate `example`: an example's first block must

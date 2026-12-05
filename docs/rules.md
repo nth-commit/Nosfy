@@ -1,0 +1,216 @@
+# Rules
+
+```text
+rule MIN002 "Write output through a logger"
+    severity error
+    message "{site} uses {target}; write through ILogger instead"
+
+    forbid System.Console
+
+    example ```
+        public class Greeter
+        {
+            public void Greet() => System.[|Console|].WriteLine("hello");
+        }
+        ```
+```
+
+A rule is an ID, a title, settings, one effect, then its [examples](examples.md)
+and [fixes](fixes.md), in that order. A rule with [cases](#cases) has two or
+more cases in place of the effect.
+
+- The ID has the form `[A-Z][A-Z0-9]*[0-9]` (`MIN002`, `ARCH10`) and is unique
+  within the rule set. It is the diagnostic ID.
+- The title is the descriptor's title.
+
+## Settings
+
+Settings come before the effect, each at most once.
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `severity error \| warning \| info \| hidden` | Default severity | `warning` |
+| `message "..."` | Message format, with placeholders | The title |
+| `category "..."` | Descriptor category | The analyzer's full class name, as `Contoso.Minimal` |
+| `because "..."` | Long description (`DiagnosticDescriptor.Description`) | None |
+| `help "..."` | Help link URI | None |
+
+Every rule is enabled by default. `.editorconfig` changes its severity like any
+other analyzer's. See [Integration](integration.md#standard-analyzer-tooling).
+
+### Message placeholders
+
+| Placeholder | Value |
+|---|---|
+| `{symbol}` | The symbol the diagnostic is about: the referenced symbol for a reference, otherwise the declaration |
+| `{target}` | References: the referenced symbol. Attributes: the attribute type. Modifiers: the keyword. Names: the name. Files: the document's file name |
+| `{site}` | References: the member containing the reference. Attributes: the declaration carrying it |
+| `{rule}` | The rule's title |
+| `{expected}` | For `require` with name tests or `file`: the name or file name that would satisfy the rule. See [Names](names-and-files.md#expected) |
+
+Any other placeholder is an error. Fix titles take the same placeholders.
+
+## Effects
+
+```text
+forbid  <occurrence> [in <declarations>]
+require <occurrence> <declarations> [in <declarations>]
+restrict <occurrence> to <declarations>
+```
+
+| Effect | Reports |
+|---|---|
+| `forbid` | Each occurrence that matches |
+| `require` | Each declaration that matches the other conditions and lacks the occurrence |
+| `restrict X to P` | Each occurrence of X that isn't in P |
+
+An effect's [conditions](conditions.md) go on its line, on the lines indented under it, or both. Every line holds (AND).
+
+```text
+forbid System.Console
+
+forbid DataAccess
+    in Controller
+
+require modifier sealed
+    Handler
+
+restrict Infrastructure
+    to Contoso.**.Composition
+```
+
+### Occurrences
+
+The conditions before the first `in` or `to` describe the occurrence: what the rule reports. `in` or `to` and everything after them describe where it may or may not be (see [`in` and `to`](conditions.md#in-and-to)).
+
+The occurrence is one of these:
+
+| Occurrence | Written | The other conditions test |
+|---|---|---|
+| A reference | Any condition on a symbol: `System.Console`, `type Infrastructure`, a selector | The referenced symbol |
+| An attribute | `attribute T` | The declaration it is attached to |
+| A modifier | `modifier M` | The declaration that writes it |
+| A name | `prefix`, `suffix`, `case`, `word` | The declaration that declares it |
+| A file | `file "G"` | The top-level type declared in the document |
+
+The first attribute, modifier, name test or file among the occurrence's top-level conditions decides what the occurrence is. Another of these is an error, except that name tests side by side make up one test of the name. An `attribute`, `modifier`, name test or `file` under `not`, `or`, `either` or `neither`, or outside the occurrence, is a test of a declaration. It doesn't make an occurrence. See [Conditions](conditions.md#declarations).
+
+An attribute is attached to the declaration whose attribute list holds it: a field declaration's first variable, a property or event for an accessor's attributes, the method for `[return: ...]`, the assembly for `[assembly: ...]`. A lambda is not a declaration, so a lambda's attributes belong to the declaration around it.
+
+### forbid
+
+Reports each occurrence that matches. A `to` in a `forbid` is an error.
+
+```text
+forbid attribute Audit
+    method
+    not attribute Reviewed
+```
+
+### require
+
+Reports each declaration that matches the effect's other conditions and lacks the occurrence: an attribute, a modifier, a name shape or a file name.
+
+```text
+require suffix "Async"
+    Awaitable
+    neither
+        TestMethod
+        **.Main
+```
+
+- The occurrence must be an attribute, modifier, name or file. A `require` of a reference is an error.
+- It needs at least one condition besides the occurrence, such as a kind, a selector or `in`, to name the declarations it checks.
+- A `to` in a `require` is an error.
+- It tests only declarations that can carry the occurrence:
+
+  | Occurrence | Tested declarations |
+  |---|---|
+  | Modifier | Where C# allows the keyword and doesn't imply it: not a struct for `sealed`, not a static or abstract class, not an override for an access keyword, not a member the compiler generates |
+  | Attribute | Where the attribute's `AttributeUsage` allows it |
+  | Name | A name the author chooses. See [Names](names-and-files.md#which-names-are-tested) |
+  | File | A top-level type |
+
+- `require modifier const` is an error, since adding the keyword can't make a const. `require word` is an error, since no name follows from it; require a prefix or suffix instead.
+- When kind keywords, `derives`, `implements`, `parameters` and selectors show that none of the declarations can write the modifier, the rule is an error, as in `require modifier sealed` with `namespace`. The same holds for `forbid modifier`, and for a `file` occurrence on declarations that include no type.
+
+### restrict
+
+`restrict X to P` means `forbid X` where the occurrence is not `in P`.
+
+```text
+restrict Infrastructure
+    to Contoso.**.Composition
+```
+
+- A `restrict` needs a `to`, after its occurrence and at the top level of its conditions. No other effect may have one, and an `in` can't come before it.
+- A reference is also allowed when its site, or a declaration containing it, matches X's own conditions. So infrastructure may use infrastructure. Attributes, modifiers, names and files get no such allowance, since the declaration carrying them always matches.
+
+## What counts as a reference
+
+A reference is a use of a symbol in source, with or without a name:
+
+| Code | References |
+|---|---|
+| A name | The symbol it binds to. `Console.WriteLine` is a reference to `Console` and one to `WriteLine`. `nameof(T)` is a reference to `T` |
+| `new T(…)` | The type and its constructor, at `T`. Likewise an attribute name, as in `[Audit]` |
+| `new()`, `base(…)`, `[a, b]` | The constructor. `new()` also references the type it infers |
+| `var` | The type it infers and that type's type arguments, except those the initializer names |
+| `new[] { … }` | The element type it infers, with the same exception |
+| `M(x)` | A generic method's type arguments that the call infers, at `M`, with the same exception |
+| Operators and conversions | A user-defined operator or conversion, at the operator or the converted expression. A built-in operator references nothing |
+| `x[i]` | The indexer, at the brackets. `x[^i]` also references the `Length` or `Count` it counts back from |
+| `foreach` | `GetEnumerator`, `MoveNext`, `Current`, `Dispose` and a user-defined element conversion, at `foreach` |
+| `await` | `GetAwaiter`, `IsCompleted` and `GetResult`, at `await` |
+| `(a, b) = x` | `Deconstruct`, at `=`. Also in `foreach (var (a, b) in xs)` and in a positional pattern, `x is (1, 2)` |
+| `new C { a, b }` | Each collection initializer element's `Add` |
+| Query clauses | The method each clause calls (`Where`, `Select`, …), at the clause's keyword |
+
+- One place is reported once per rule, naming the first symbol there that matches.
+- A member's reference is not a reference to its type. `store.Save()` is a reference to `Save`, so `forbid type Store` doesn't report it.
+- Out of reach: `dynamic`, which binds at run time; reflection; the types of implicitly typed lambda parameters; the `Dispose` behind `using`; and generated code, which the analyzer skips.
+
+## Where diagnostics are reported
+
+| Occurrence | Location |
+|---|---|
+| Reference | The name. For a use without a name, the place the table above gives |
+| Attribute | The attribute (`forbid`), the declaration's identifier (`require`) |
+| Modifier | The keyword (`forbid`), the declaration's identifier (`require`) |
+| Name, file | The declaration's identifier |
+
+## Cases
+
+Several checks can share one ID. Each `case` holds its own effect, examples and fixes.
+
+```text
+rule ARCH005 "Serialize with System.Text.Json"
+    severity warning
+    message "{target} is being replaced by System.Text.Json"
+
+    case
+        forbid Newtonsoft.Json.JsonConvert.SerializeObject
+            parameters (object)
+
+        example ...
+        fix ...
+
+    case
+        message "{target} is being replaced by System.Text.Json; its settings need translating to JsonSerializerOptions"
+
+        forbid Newtonsoft.Json.JsonConvert.SerializeObject
+            parameters contains (Newtonsoft.Json.JsonSerializerSettings)
+
+        example ...
+        fix ...
+```
+
+The full rule is in [samples/Architecture.nosfy](../samples/Architecture.nosfy).
+
+- The descriptor settings (ID, title, severity, category, `because`, `help`) belong to the rule. A case may set only `message`, once, before its effect. It replaces the rule's message as a whole. No placeholder names the case.
+- A rule has one effect or two or more cases, never both. In a rule with cases, effects, fixes and examples go inside a case.
+- A rule's cases all flag one kind of occurrence: references, attributes, modifiers, names, or declarations that lack an attribute or modifier.
+- An occurrence that several cases match is reported once, by the first matching case.
+- A case's examples are checked against that case's diagnostics only, so a case's nonexample may hold an occurrence another case reports.
+- The code fix offers only the reporting case's fixes.
+- Each case has a descriptor of its own, with the rule's ID and settings and the case's message, or the rule's when the case has none. It carries the custom tag `RulesCase:n`, where `n` is the case's number from 1.

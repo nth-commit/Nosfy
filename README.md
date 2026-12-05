@@ -1,491 +1,355 @@
 # Nosfy
 
-A prototype language for writing Roslyn analyzers as rules. Each `.nosfy` file
-describes a rule set: diagnostics, the code they flag, fixes, and examples that
-double as tests. A source generator compiles the file into a
-`DiagnosticAnalyzer`. The examples run on every build of the rule set.
+<p align="center"><img src="assets/logo.png" alt="Nosfy logo" width="128" /></p>
+
+Nosfy is a declarative language for writing Roslyn analyzers as rules. A `.nosfy` file holds a rule set: diagnostics, the code they flag, fixes, and examples. A source generator compiles each file into a `DiagnosticAnalyzer` and `CodeFixProvider`. The examples run on every build of the rule set, and double as documentation and tests.
 
 ````text
-rule MIN002 "Write output through a logger"
-    severity error
-    message "{site} uses {target}; write through ILogger instead"
+using Microsoft.EntityFrameworkCore
 
-    forbid System.Console
+selector Controller
+    derives Microsoft.AspNetCore.Mvc.ControllerBase
+
+selector DataAccess
+    either
+        is DbContext
+        is System.Data.IDbConnection
+
+rule ARCH001 "Controllers must not use data access directly"
+    severity error
+    message "{site} uses {target} directly; inject an application service instead"
+
+    forbid DataAccess
+        in Controller
 
     example ```
-        using System;
+        using Microsoft.AspNetCore.Mvc;
+        using Microsoft.EntityFrameworkCore;
 
-        public class Greeter
+        public class AppDbContext : DbContext { }
+
+        public class OrdersController : ControllerBase
         {
-            public void Greet() => [|Console|].WriteLine("hello");
+            public OrdersController([|AppDbContext|] db) { }
         }
         ```
 ````
 
-## Layout
+The full rule set, with the stubs its examples compile against, is [samples/Architecture.nosfy](samples/Architecture.nosfy).
 
-| Path | Contents |
+Nosfy is a prototype. It isn't published to NuGet.
+
+## Selectors
+
+A selector names a set of symbols. Rules use selectors, and selectors use other selectors. Each line of a selector must hold.
+
+| Select by | Example |
 |---|---|
-| [nosfy.ebnf](nosfy.ebnf) | Language specification: syntax, layout rules and static semantics |
-| [samples/Architecture.nosfy](samples/Architecture.nosfy), [samples/Style.nosfy](samples/Style.nosfy) | Aspirational rule sets that use the whole language; they drive the roadmap |
-| [samples/Minimal](samples/Minimal) | A rule set the compiler supports today, and a console app that consumes it |
-| [src/Nosfy.Compiler](src/Nosfy.Compiler) | Source generator: lexer, parser, binder, emitter |
-| [src/Nosfy.Engine](src/Nosfy.Engine) | Runtime base class and symbol matching, compiled into each rule set |
-| [src/Nosfy.ExampleRunner](src/Nosfy.ExampleRunner) | Runs a rules file's examples against the built analyzer |
-| [src/Nosfy.ParserGenerator](src/Nosfy.ParserGenerator) | Source generator that writes a recovering LL(2) parser from an EBNF grammar; the tests use it on `nosfy.ebnf` |
-| [build/Nosfy.targets](build/Nosfy.targets) | MSBuild import that turns a class library into a rule set |
-| [tests/Nosfy.Compiler.Tests](tests/Nosfy.Compiler.Tests) | Parser, generator, error and robustness tests, plus a grammar checker that keeps the parser and every `.nosfy` file in line with the EBNF |
-| [tests/Nosfy.Compiler.Tests/Features](tests/Nosfy.Compiler.Tests/Features) | End-to-end snapshot cases, one folder per DSL feature; a case's `.cs` file is its rules project's code |
-| [benchmarks/Nosfy.Benchmarks](benchmarks/Nosfy.Benchmarks) | BenchmarkDotNet benchmarks: the compiler's stages, the incremental generator, and the generated analyzers over C# corpora |
+| Name | `System.Console`, `System.DateTime.Now`, `MediatR.IRequestHandler<,>` |
+| Name brought in by `using` | `is DbContext` |
+| Glob over full names | `Contoso.**.Infrastructure`, `**.Main` |
+| Kind | `class`, `interface`, `method`, `property`, `parameter`, `local function` |
+| Modifier and accessibility | `static`, `abstract`, `async`, `public`, `protected internal` |
+| Base type | `derives Microsoft.AspNetCore.Mvc.ControllerBase` |
+| Interface | `implements MediatR.IRequestHandler<,>` |
+| Return or declared type | `returns bool`, `returns either …` |
+| Parameters | `parameters (string)`, `parameters contains (Newtonsoft.Json.JsonSerializerSettings)` |
+| Attribute | `attribute Xunit.Fact` |
+| Keyword as written | `modifier partial` |
+| Name shape | `prefix "I" case pascal`, `suffix "Async"`, `word "Manager"` |
+| Document | `file "Legacy*.cs"` |
+| Containing declaration | `in Contoso.**.Infrastructure`, `in Controller` |
+| C# | `custom InAsyncCode` |
 
-## Architecture
+Conditions combine with `not`, `or`, `either` and `neither`:
 
 ```text
- .nosfy file ──► Lexer ──► Parser ──► Binder ──► Emitter ──► <Namespace>.<File>.g.cs
-   (AdditionalFiles)   tokens,      syntax     bound      C# source        │
-                       INDENT/      tree       model                       │ compiled with
-                       DEDENT                                              ▼ Nosfy.Engine
-                                                               rule set assembly (one DLL)
-                                                                           │
-                                     Nosfy.ExampleRunner ◄─────────────────┤ after build
-                                     compiles each example,                │
-                                     checks the [| |] spans                ▼
-                                                               consumers reference it
-                                                               as an analyzer
+selector Handler
+    implements MediatR.IRequestHandler<,>
+    not abstract
+
+selector Awaitable
+    method
+    returns either
+        System.Threading.Tasks.Task
+        System.Threading.Tasks.ValueTask
+        System.Threading.Tasks.ValueTask<>
+
+selector TestMethod
+    method
+    attribute Xunit.Fact
+
+selector EntryPoint
+    class static
+
+selector Legacy
+    file "Legacy*.cs"
 ```
 
-**Compiler** (`netstandard2.0`, runs inside the C# compiler as an incremental
-generator). `NosfyGenerator` picks up every `.nosfy` file in `AdditionalFiles`.
-The header gives the analyzer's namespace and the file name gives its class, so
-`Minimal.nosfy` with `namespace Contoso` compiles to `Contoso.Minimal` in
-`Contoso.Minimal.g.cs`. The header is optional. A file without one takes the
-project's `RootNamespace`, which `build/Nosfy.targets` passes to the generator
-and the example runner.
+`custom` calls a static method in the analyzers project, for checks below the symbol level. This rule flags blocking calls inside async code:
 
-- `Lexer` turns indentation into `INDENT`/`DEDENT`/`NEWLINE` tokens and reads
-  fenced code blocks. Its token kinds, keywords and punctuation are the ones
-  `NosfyGrammar` generates from the grammar.
-- `Parser` runs `NosfyGrammar`, the parser that `Nosfy.ParserGenerator`
-  generates from [nosfy.ebnf](nosfy.ebnf) at build time. It
-  recovers line by line, so a file reports every syntax error at once, one
-  per broken line (NOSFY001). The syntax tree is the typed views the
-  generator writes, from the file down to the lines of conditions. A line
-  the parser stopped in keeps what it read, with an Error node where it
-  stopped. `NosfyGrammar.cs` words the errors: what each place in the grammar
-  expects (`ExpectedLabel`), the token found (`FoundLabel`), and the errors
-  the grammar's words say less about (`Reword`), as for a lone wildcard, a
-  broken line in a rule or fix, and `using` after an item.
-- `Binder` checks the semantics and lowers the syntax tree to `BoundModel`,
-  which holds only what the emitter can generate. It reads lines in the order
-  they stand and reports a line out of the grammar's order as a syntax error
-  (NOSFY001): a rule's, case's or fix's line, a selector's condition after
-  its examples, and a header after the first line. It also reports a rule or
-  case without an effect, a rule with one case, a selector without
-  conditions, and `at` on an effect. The parser keeps a rule's, case's or
-  fix's line out of order as a Misplaced node without reporting it
-  (`ReportMisplaced` in `NosfyGrammar.cs`). Anything the grammar allows but
-  the compiler can't generate yet is reported as NOSFY002 at that construct.
-  Semantic errors are NOSFY003. NOSFY005 warns of a `custom` in a `forbid` of
-  references with nothing beside it that names a type or member.
-- `Emitter` writes one sealed analyzer class with a `DiagnosticDescriptor` per
-  rule and a field per selector, and passes the rules' effects to the engine as
-  data. Rules and selectors share each selector's field. When a rule has a
-  fix, it also writes a `CodeFixProvider`, nested in the analyzer class.
+```text
+rule MIN004 "Await tasks in async code"
+    forbid System.Threading.Tasks.Task<>.Result or System.Threading.Tasks.Task.Wait
+        custom InAsyncCode
+```
 
-Errors in a rules file are reported at their place in that file, so they show
-up in the IDE and the build like C# errors. The generator emits nothing for a
-file with errors.
+```csharp
+partial class Minimal
+{
+    private static bool InAsyncCode(Reference reference) =>
+        reference.SemanticModel.GetEnclosingSymbol(reference.Syntax.SpanStart, reference.CancellationToken)
+            is IMethodSymbol { IsAsync: true };
+}
+```
 
-**Engine** (`netstandard2.0`). `Nosfy.targets` compiles its source into the rule
-set assembly, so the analyzer ships as one DLL. `RuleSetAnalyzer` registers
-only the Roslyn callbacks its rules need. `SymbolPredicate` and
-`SymbolResolver` resolve the names a rule mentions once per compilation, then
-test each symbol against them. `SymbolKeywords` defines the symbol kinds and
-modifiers. The analyzer reports each reference where it is written: each
-name, and each use that C# makes without one, such as the type `var` infers, a
-user-defined operator, an indexer, or the enumerator behind `foreach`. The
-grammar's Occurrences notes list them. For `in`, the analyzer finds the
-declaration each reference is written in, and tests it and the declarations
-around it. A rule that flags an
-attribute reports each matching attribute in source, and tests the
-declaration it is attached to. The binder lowers `restrict X to P` to a
-`forbid`, so the engine has no separate effect for it.
+See [Conditions](docs/conditions.md), [Names and files](docs/names-and-files.md) and [Custom code](docs/custom.md).
 
-**Example runner** (`net10.0`). After the rule set builds, `Nosfy.targets` runs
-it over every `.nosfy` file in the project. It checks each file in three
-stages, and each stage runs only when the one before it passed:
+## Policies
 
-1. The preludes compile against the reference assemblies of the file's
-   `target` (from the Basic.Reference.Assemblies packages).
-2. Every `using`, and every name a selector or rule mentions, resolves in that
-   compilation (NOSFY011). The runner resolves names with the engine's own
-   `SymbolResolver`, so it matches what the analyzer will do.
-3. Each `example` raises its rule at exactly the `[| |]` spans. Each
-   `nonexample` doesn't raise it at all (NOSFY010). An example inside a
-   `fix` raises the rule as an example does. The fix, applied to each
-   diagnostic in turn, gives the example's `becomes` block, which doesn't
-   raise the rule. A selector's examples check which declarations it
-   matches: exactly the marked ones. The runner
-   gets the selector from the built analyzer, so it tests the generated code.
+A rule has one policy, its effect:
 
-Problems print in MSBuild's error format at their exact place in the rules
-file. That includes C# errors in preludes, examples and fix templates, which
-keep their own `CS` IDs. Set `RunRuleExamples=false` to skip the runner.
+| Effect | Reports |
+|---|---|
+| `forbid X` | Each occurrence of X |
+| `require X` | Each declaration that matches the other conditions and lacks X |
+| `restrict X to P` | Each occurrence of X outside P |
 
-**Custom conditions**: `custom Name` calls a static method in the rules
-project. The generated analyzer class is `partial`, so the method goes in a
-`partial class` of the same name, such as `Contoso.Minimal` in
-[samples/Minimal/Rules/BlockingCalls.cs](samples/Minimal/Rules/BlockingCalls.cs).
-The generator reads the project's code to check each `custom` and to choose
-how to call it. Give a `forbid` of references the names of what it
-forbids beside its `custom`, as in `forbid System.Threading.Tasks.Task<>.Result`
-with `custom InAsyncCode` on the next line, in either order. The analyzer
-then binds only names that can refer to those members, and calls the method
-after the other conditions hold. A `custom` with no name beside it makes the
-analyzer bind every name in the code, and warns (NOSFY005). A fix's `custom Name` calls
-`static Task<Document> Name(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)`
-in the same class, and returns the changed document.
+```text
+rule MIN001 "Read the time through TimeProvider"
+    forbid System.DateTime.Now or System.DateTime.UtcNow
 
-**Consuming a rule set**: reference the rule set project with
-`OutputItemType="Analyzer" ReferenceOutputAssembly="false"`. Each rule is a
-normal diagnostic ID, so `.editorconfig` can change its severity.
+rule ARCH002 "Request handlers must be sealed"
+    require modifier sealed
+        Handler
 
-## Scope
+rule ARCH004 "Infrastructure is used only by infrastructure and composition code"
+    restrict Infrastructure
+        to Contoso.**.Composition
 
-The language describes the symbol graph:
+rule STYLE003 "Awaitable methods end with Async"
+    require suffix "Async"
+        Awaitable
+        neither
+            TestMethod
+            **.Main
+```
 
-- what a declaration is: its kind, modifiers, name, attributes and signature
-- what it derives from, implements or returns
-- which declarations contain it
-- which symbol a reference points at, and which declaration the reference
-  is written in
+An occurrence is a reference to a symbol, an attribute, a modifier, a name or a file name. A reference counts with or without a name in source: `var`, `new()`, user-defined operators, indexers, `foreach`, `await`, deconstruction and query clauses count as uses of the symbols behind them.
 
-Roslyn's symbol model has about fifteen kinds of symbol and changes little
-between C# versions, so the language can cover all of it. The language does
-not describe statements, expressions, control flow or data flow. Rules that
-need those use `custom`, which calls C# in the rules project. A rule that uses
-`custom` still has its examples, its generated analyzer and its fixes.
+A rule sets its severity, message, category, description and help link. Each rule has its own diagnostic ID. Several checks can share one ID as cases, each with its own message and fixes.
 
-A feature belongs in the language when all three hold:
+See [Rules](docs/rules.md).
 
-1. It talks about symbols, references or declaration shape.
-2. [nosfy.ebnf](nosfy.ebnf) can define it without naming a
-   syntax node kind.
-3. More than one rule in the samples uses it.
+## Examples
 
-Fixes have a stricter bar, because each fix action is code the compiler
-generates and has to get right in every case. A fix action joins the
-language when it undoes an effect in one obvious way, such as removing a
-forbidden attribute, and more than one rule needs it. Any other change is a
-`custom` fix in C#, which the examples inside it check like any other
-fix. Each fix action is one verb: `add`, `remove` and `substitute`, plus
-`todo` and `custom`. `remove statement`, `todo` and `fix manual` are in the
-grammar, and each stays unbuilt until a case is made for it.
+An `example` is code the rule must report, with `[| |]` around each span it must report. A `nonexample` is code the rule must not report. Selectors have examples too, which mark the declarations the selector must match.
 
-The samples have two constructs at the edge. `modifier X` tests the keyword as
-written; it is the one condition that reads syntax, and a bare modifier may
-replace it. `remove statement` is the one fix action that needs to know what a
-statement is.
+````text
+rule MIN001 "Read the time through TimeProvider"
+    forbid System.DateTime.Now or System.DateTime.UtcNow
+
+    example ```
+        public class Clock
+        {
+            public System.DateTime Read() => System.DateTime.[|Now|];
+        }
+        ```
+
+    nonexample "TimeProvider is the replacement" ```
+        public class Clock
+        {
+            public System.DateTimeOffset Read(System.TimeProvider time) => time.GetUtcNow();
+        }
+        ```
+````
+
+The examples run every time the analyzers project builds, against the analyzer the build produced. A failing example fails the build with an error at its line in the `.nosfy` file, so it shows in the IDE's error list:
+
+```text
+Minimal.nosfy(33,5): error NOSFY010: MIN001 nonexample "TimeProvider is the replacement": expected no MIN001, but it was reported: (3,54) MIN001 System.DateTime.UtcNow reads the system clock; inject a TimeProvider instead
+```
+
+Examples compile against the reference assemblies of the file's `target`, with stub types from its preludes. C# errors in them are reported at their place in the `.nosfy` file under their own `CS` IDs. A name in a rule that doesn't resolve in the examples is an error too (NOSFY011).
+
+See [Examples](docs/examples.md).
+
+## Fixes
+
+A `fix` is a code fix in the IDE's light bulb. A fix without actions is derived from the effect: `require modifier sealed` adds `sealed`, and `require suffix "Async"` renames across the solution.
+
+A fix holds its own examples. Each starts from code the rule reports, given inline or as `example N` for the rule's Nth example, and has a `becomes` block with the code the fix must produce:
+
+````text
+rule ARCH002 "Request handlers must be sealed"
+    require modifier sealed
+        Handler
+
+    example ```
+        public class [|GetOrderHandler|] : MediatR.IRequestHandler<int, string> { }
+        ```
+
+    fix "Seal {symbol}"
+        example 1
+        becomes ```
+            public sealed class GetOrderHandler : MediatR.IRequestHandler<int, string> { }
+            ```
+````
+
+On every build, the example runner applies the fix to each diagnostic in the example, compares the result with the `becomes` block, and checks that the `becomes` block no longer raises the rule. A mismatch fails the build like a failing example.
+
+Fixes with actions use `substitute` (a template), `add` and `remove` (attributes and modifiers), and `custom` (a C# method). Actions apply in order, as one code action:
+
+```text
+fix "Make {symbol} a controller"
+    add attribute "global::Microsoft.AspNetCore.Mvc.Route(\"api/[controller]\")"
+    custom AddControllerBase
+```
+
+A template can leave work to a person with `$todo`. The fix writes a `TODO(<RuleId>)` comment, which raises the rule until someone deletes it:
+
+```text
+fix "Use JsonSerializer.Serialize"
+    substitute "global::System.Text.Json.JsonSerializer.Serialize($todo(\"Pass the value to serialize\"))"
+```
+
+Fixes support fix-all. See [Fixes](docs/fixes.md).
+
+## Recipes
+
+### In an app
+
+Add a project for the app's analyzers, `MyApp.Analyzers`. It is a `netstandard2.0` class library that imports Nosfy's targets. Add this repository as a git submodule, then:
+
+```xml
+<!-- MyApp.Analyzers/MyApp.Analyzers.csproj -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+  </PropertyGroup>
+
+  <Import Project="../nosfy/build/Nosfy.targets" />
+
+</Project>
+```
+
+Add `.nosfy` files to it. `MyApp.Analyzers/Architecture.nosfy` compiles to the analyzer class `MyApp.Analyzers.Architecture`. Building the project compiles the rules and runs their examples. It needs the .NET 11 SDK.
+
+Reference it as an analyzer from each project it checks:
+
+```xml
+<!-- MyApp/MyApp.csproj -->
+<ProjectReference Include="../MyApp.Analyzers/MyApp.Analyzers.csproj"
+                  OutputItemType="Analyzer"
+                  ReferenceOutputAssembly="false" />
+```
+
+[samples/Minimal](samples/Minimal) has an analyzers project and a console app that uses it.
+
+### In a library
+
+Add `MyLibrary.Analyzers` as above, and pack it as an analyzer package:
+
+```xml
+<!-- MyLibrary.Analyzers/MyLibrary.Analyzers.csproj -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <DevelopmentDependency>true</DevelopmentDependency>
+  </PropertyGroup>
+
+  <Import Project="../nosfy/build/Nosfy.targets" />
+
+  <ItemGroup>
+    <None Include="$(OutputPath)$(AssemblyName).dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+  </ItemGroup>
+
+</Project>
+```
+
+Projects reference the package like any analyzer package:
+
+```xml
+<PackageReference Include="MyLibrary.Analyzers" Version="1.0.0" PrivateAssets="all" />
+```
+
+The package is one DLL with no dependencies. Consumers need a compiler with Roslyn 4.14 or later (.NET SDK 9.0.300, Visual Studio 17.14). The library's users can add the package to get rules for using the library correctly.
+
+See [Integration](docs/integration.md) for the MSBuild properties and central package management.
+
+### With other analyzers
+
+An analyzers project built with Nosfy is an ordinary analyzer project. Hand-written `DiagnosticAnalyzer`, `CodeFixProvider` and `DiagnosticSuppressor` classes in it ship in the same DLL, through the same reference. Write the rules that fit Nosfy in `.nosfy` files and the rest in C#.
+
+Nosfy rules use the standard tooling:
+
+```ini
+# .editorconfig
+[*.cs]
+dotnet_diagnostic.ARCH001.severity = warning
+```
+
+```csharp
+#pragma warning disable ARCH001
+```
+
+`WarningsAsErrors`, `[SuppressMessage]`, the light bulb and fix-all work as they do for any analyzer. A `DiagnosticSuppressor` can hold a baseline of existing violations. Nosfy keeps each diagnostic's ID, location and message stable so a baseline can match them.
 
 ## Compared with other tools
 
-| | This library | ArchUnit / ArchUnitNET | NetArchTest | Semgrep |
+| | Nosfy | ArchUnitNET, NetArchTest | Semgrep | Hand-written analyzers |
 |---|---|---|---|---|
-| Languages | C# | Java; ArchUnitNET for .NET | .NET | Many, including C# |
-| Reads | Source, through a Roslyn compilation | Compiled bytecode or assemblies | Compiled assemblies | Source, as a generic syntax tree |
-| Rules | A DSL file, compiled into an analyzer | Fluent code in a unit test | Fluent code in a unit test | YAML with code patterns |
-| Runs | In the compiler: live in the IDE and on every build | With the tests | With the tests | CLI, CI or editor extension |
-| Reports | IDE squiggles and build errors at the exact reference | A failing test | A failing test | Findings |
-| Fixes | Code fixes in the light bulb (step 6) | None | None | `fix:` templates |
-| Rule tests | Examples in the rule, run on every build | Unit tests | Unit tests | Annotated test files |
-| Level | Symbols and references | Types, members, dependencies, layers | Types and dependencies | Expressions, statements, taint |
+| Reads | Source, through a Roslyn compilation | Compiled assemblies | Source, as a generic syntax tree | Source, through Roslyn |
+| Rules | A DSL file compiled into an analyzer | Fluent C# in a unit test | YAML with code patterns | C# |
+| Runs | In the compiler: in the IDE and on every build | With the tests | CLI, CI or editor extension | In the compiler |
+| Reports | At the reference, as a diagnostic | A failing test | Findings | At any location |
+| Fixes | Code fixes | None | `fix:` templates | Code fixes |
+| Rule tests | Examples in the rule, run on every build | Unit tests | Annotated test files | Unit tests |
+| Level | Symbols and references | Types and dependencies | Expressions and statements | Anything |
 
-**ArchUnit and NetArchTest** express the same kind of rule: layering,
-inheritance, naming and dependencies. They read compiled code, which loses
-source detail. Inlined constants, `nameof`, `partial` and file names are gone,
-and a dependency is known per method. A violation fails a test and names a
-type. This library reports the violation as the code is typed, at the
-reference, and can offer a fix. ArchUnit also checks the whole graph (cycles
-between slices, layer declarations) and can freeze existing violations as a
-baseline. An analyzer looks at one symbol or reference at a time, so this
-library has neither.
+- ArchUnitNET and NetArchTest express layering, inheritance, naming and dependency rules. They read compiled code, which loses `nameof`, inlined constants, `partial` and file names. A violation fails a test and names a type. ArchUnitNET also checks the whole graph and can freeze existing violations.
+- Semgrep matches code shapes, such as `$X.Result` inside an async method, which Nosfy leaves to `custom`. Its model is shared across languages, so it resolves less of C# than Roslyn does: overloads, overrides, aliases and inheritance through referenced assemblies. It produces no build errors, `#pragma` suppressions or `.editorconfig` severities.
+- Nosfy generates a hand-written analyzer's descriptors, callback registration, symbol matching and code fix plumbing, and adds examples that run on every build.
 
-**Semgrep** matches code shapes, such as `$X.Result` inside an async method.
-That level is outside this library's scope and belongs to `custom`. Semgrep's
-model is shared across languages, so it resolves less of C# than Roslyn does:
-overloads, overrides, `using` aliases, and inheritance through referenced
-assemblies. It runs outside the compiler, so it produces no build errors,
-`#pragma` suppressions or `.editorconfig` severities. It covers many languages
-and has a large shared rule registry.
+## Docs
 
-**Hand-written Roslyn analyzers** can express anything. This library generates
-their descriptors, callback registration, symbol matching and fix plumbing,
-and adds examples that run on every build.
+| Doc | Covers |
+|---|---|
+| [Files and layout](docs/files.md) | Header, usings, target, preludes, indentation |
+| [Rules](docs/rules.md) | Settings, placeholders, effects, occurrences, cases |
+| [Conditions](docs/conditions.md) | Symbol names, patterns, kinds, modifiers, `in`, selectors |
+| [Names and files](docs/names-and-files.md) | `prefix`, `suffix`, `case`, `word`, `file` |
+| [Fixes](docs/fixes.md) | Derived fixes, actions, templates, TODO markers |
+| [Examples](docs/examples.md) | Rule, fix and selector examples |
+| [Custom code](docs/custom.md) | `custom` conditions and fixes in C# |
+| [Errors](docs/errors.md) | Diagnostic IDs and error handling |
+| [Integration](docs/integration.md) | Projects, packaging, standard tooling |
+| [Architecture](docs/architecture.md) | Scope, layout, pipeline, decision register |
+
+The syntax is in [nosfy.ebnf](nosfy.ebnf). [samples/Architecture.nosfy](samples/Architecture.nosfy) and [samples/Style.nosfy](samples/Style.nosfy) use most of the language.
 
 ## Building
 
-The code uses C# preview features (union types), so it needs the .NET SDK
-pinned in [global.json](global.json).
+Building Nosfy needs the .NET SDK pinned in [global.json](global.json), since the compiler uses C# preview union types.
 
 ```bash
 dotnet test
 ```
 
-`FeatureTests` runs each case under
-[tests/Nosfy.Compiler.Tests/Features](tests/Nosfy.Compiler.Tests/Features)
-through the generator, builds the analyzer, and runs the example runner.
-[Verify](https://github.com/VerifyTests/Verify) compares the outcome with the
-`.verified.txt` file beside the case. A snapshot shows each diagnostic under
-the line it points at, what the analyzer reported in rule examples, which
-symbols each selector matched in its examples, and the example counts. Every feature folder has a `Valid.nosfy` that passes, plus a
-case for each way the feature can fail. `Unsupported/` records the NOSFY002
-errors for features that aren't built yet.
-
-When an outcome changes, Verify writes `X.received.txt` and opens a diff tool
-to accept it. To accept every change at once:
+Snapshot tests use [Verify](https://github.com/VerifyTests/Verify). To accept every changed snapshot:
 
 ```bash
 UPDATE_SNAPSHOTS=1 dotnet test
 ```
 
-The tests also hold the parser to the grammar. `GrammarChecker` interprets the
-syntactic productions of [nosfy.ebnf](nosfy.ebnf) directly.
-`ParserConformanceTests` runs it and `Parser` over every `.nosfy` file in the
-repository. Both must accept the same files, and reject each invalid file on
-the same line. The lexer's keywords and punctuation must be exactly the words
-and symbols the grammar quotes. `LookaheadTests` checks that the `Lookahead`
-that `NosfyGrammar` sets decides every choice in the grammar. A snapshot lists
-the choices that need a second token. `RobustnessTests` compiles thousands of
-broken copies of the samples: truncated, with a line removed, duplicated or
-re-indented, and with a token removed or replaced. Each copy must end in
-diagnostics that point into the file, never in an exception. A copy that still
-compiles must produce C# that parses.
-
-`Nosfy.ParserGenerator` is a source generator of its own, packaged apart from
-the compiler: `dotnet pack src/Nosfy.ParserGenerator`. It writes a predictive
-parser, a typed syntax tree, and line-by-line error recovery from any W3C EBNF
-grammar. `[GeneratedLexer]` writes only the token types, for a hand-written
-parser. A comment such as `/*: "a condition" */` in the grammar names what a
-syntax error expects. Its [README](src/Nosfy.ParserGenerator/README.md)
-describes the attributes, the grammar notation, the typed tree, recovery and
-its build errors. `ParserGeneratorTests` runs it
-on small grammars of their own.
+The Minimal consumer breaks each Minimal rule on purpose, so its build shows MIN001 to MIN004:
 
 ```bash
 dotnet build samples/Minimal/Consumer
 ```
 
-The consumer breaks every Minimal rule on purpose, so its build shows MIN001,
-MIN002 and MIN003.
-
-```bash
-dotnet run -c Release --project benchmarks/Nosfy.Benchmarks -- --filter '*'
-```
-
-runs the benchmarks. [benchmarks/Nosfy.Benchmarks/README.md](benchmarks/Nosfy.Benchmarks/README.md)
-lists them.
-
-## Roadmap
-
-The compiler supports the subset that `samples/Minimal/Rules/Minimal.nosfy`
-uses:
-
-- the optional `namespace` header, which defaults to the project's
-  `RootNamespace`, with the file name as the analyzer's class name
-- `rule`, `severity`, `message`, `category`, `because`, `help`
-- `using` imports and aliases, `prelude` (named and unnamed), and
-  `target`
-- `selector`, with its examples
-- `forbid` and `restrict … to`, with symbol names (`System.Console`,
-  `is DateTime` under `using System`, `Contoso.Orders` for a namespace) and
-  wildcard patterns (`Contoso.**.Infrastructure`), combined with `or`, `and`,
-  `not`, `either` and `neither`
-- `attribute`, as an occurrence (`forbid attribute Audit`) and as a test of a
-  declaration
-- `require`, which reports declarations that lack an attribute, a modifier,
-  a name shape or a file name
-- `modifier`, as an occurrence (`forbid modifier partial`) and as a test of
-  the keywords a declaration writes
-- name tests (`prefix`, `suffix`, `case`, `word`), as an occurrence
-  (`require prefix "I" case pascal`) and as a test of a symbol's name, and
-  the `{expected}` placeholder
-- `file`, as an occurrence (`require file "{name}.cs"`) and as a test of
-  the documents a symbol is declared in
-- symbol kinds (`class`, `local function`, ...), bare modifiers (`static`,
-  `protected internal`, ...), `nested` and `any`
-- `derives`, `implements` and `returns`
-- `in`, on an effect and in a selector
-- references without a name in source: `var`, constructors, operators,
-  indexers, `foreach`, `await`, deconstruction, collection initializers and
-  query clauses
-- `custom`, calling a static method in the rules project, on a symbol or on
-  a reference
-- `fix`: fixes derived from the effect, `substitute` templates with `$todo`
-  markers, `add attribute`, and `custom` fixes in C#, one or several actions
-  to a fix, each fix with examples inside it that end in a `becomes` block. A derived fix adds or
-  removes an attribute or modifier, renames across the solution to
-  `{expected}` or without a forbidden prefix or suffix, or renames the
-  document
-- `case`, for several checks under one ID, and `parameters (…)` and
-  `parameters contains (…)` for picking overloads
-- `example` and `nonexample`
-
-The goal is to compile [samples/Architecture.nosfy](samples/Architecture.nosfy)
-and [samples/Style.nosfy](samples/Style.nosfy) and pass all their examples.
-`SampleExampleTests` already checks that every code block in those samples
-compiles. `SampleRuleTests` cuts the supported selectors and rules out of the
-samples and checks that they pass their examples. It leaves out the fixes the
-compiler doesn't support yet, with the examples inside them. Each step below
-lands a slice of the language and turns on rules in the samples.
-
-1. **File-level declarations** (done)
-   - `prelude`, `using` and `target`, with prelude C# errors and
-     unresolved names reported in the rules file.
-
-2. **Selectors and `in`** → ARCH001 (done)
-   - Selectors, shared by the generated code, with their examples checked by
-     the runner.
-   - `derives`, `implements` and `returns`, including open generics such as
-     `IRequestHandler<,>`.
-   - Symbol kinds, bare modifiers, `nested` and `any`.
-   - `in`, on an effect and in a selector.
-
-3. **`restrict … to`, wildcard patterns and attributes** → ARCH004, and
-   detection for ARCH003 (done)
-   - `*` and `**` patterns over fully qualified names
-     (`Contoso.**.Infrastructure`, `**.Main`).
-   - `restrict X to P`, including the rule that a usage is allowed when the
-     code using it also matches X.
-   - `attribute` as something a rule can flag, and as a test of a
-     declaration.
-   - References without a name in source: the types that `var`, `new()`,
-     `new[]` and generic method calls infer, constructors, user-defined
-     operators and conversions, indexers, `foreach`, `await`, deconstruction,
-     collection initializers and query clauses.
-
-4. **`custom` conditions** → the boundary described under Scope (done)
-   - `custom Name` calls a static method on the generated analyzer's class,
-     which is `partial` so the rules project can add to it. Four
-     signatures: `static bool Name(ISymbol symbol)`,
-     `static bool Name(Reference reference)`, and a
-     `static Func<…, bool> Name(Compilation compilation)` for either, for
-     setup that runs once per compilation, such as looking up a type.
-   - A `Reference` has the referenced symbol, its syntax, operation, semantic
-     model and site, for rules below the symbol level, such as `Task.Result`
-     inside an async method (MIN004 in the Minimal sample).
-   - The rules compiler checks each `custom` against the rules project's code
-     and reports a missing method, a signature it can't call, and a
-     `Reference` where only a symbol is tested.
-   - Custom methods compile into the analyzer, so examples run against them
-     like any other condition.
-
-5. **`case` and `parameters`** → detection for ARCH005 (done)
-   - Several checks under one ID. The first matching case reports, with that
-     case's message. Each case has a descriptor of its own with the rule's ID.
-     A tag on the descriptor names the case.
-   - A rule's cases all flag references or all flag attributes.
-   - A case's examples are checked against that case's diagnostics only.
-   - `parameters (…)` matches overloads by their parameter types, exactly and
-     in order. `parameters contains (…)` needs each type among the
-     parameters. Both hold for methods and indexers. A parameter matches its
-     type as used or as declared. A generic type definition such as
-     `IEnumerable<>` matches each construction. An extension method's
-     receiver counts as its first parameter.
-
-6. **Fixes** → ARCH003's "Remove [ApiController]" fix, and MIN004's fix in
-   the Minimal sample (done)
-   - A `CodeFixProvider` nested in each analyzer class, in the rule set's
-     assembly. The analyzer never touches it, so the compiler loads the
-     analyzer without the Workspaces assembly. Fix-all uses Roslyn's batch
-     fixer.
-   - The fix derived from `forbid attribute A`, and `restrict attribute A`,
-     removes the attribute.
-   - `custom Name` fix actions call a static method on the analyzer's partial
-     class: `static Task<Document> Name(Document document, Diagnostic
-     diagnostic, CancellationToken cancellationToken)`.
-   - A fix holds its own examples, each with a `becomes` block. A case's
-     fixes apply to that case's diagnostics only. Titles take the message
-     placeholders.
-   - The runner applies a fix to its examples' first-block diagnostics, one
-     at a time, and compares the result with the `becomes` block. Then it
-     checks that the `becomes` block doesn't raise the rule.
-   - A fix's example may refer to one of the rule's or case's examples by
-     its place, as in `example 2`, in place of repeating its code. The count
-     takes `example`s only, from 1. The referenced example is checked once;
-     when it fails, the fix's example isn't run.
-   - Not built yet, each waiting for a case that it belongs in the language:
-     `remove statement`, `todo` and `fix manual`. Step 7 built
-     the fixes derived from `require` and one code action per alternative.
-     Step 8 built `substitute` with `$todo` and `{name}`, renames by
-     `substitute`, `add attribute`, `remove attribute`, the modifier actions,
-     and fixes with several actions.
-
-7. **`require`** → ARCH002, and STYLE001–STYLE010 with their fixes (done)
-   - Report declarations that lack something: a modifier, an attribute, a
-     name shape, a file name. `forbid` takes the same occurrences.
-   - Add name tests (`prefix`, `suffix`, `case`, `word`), `file`, and the
-     `{expected}` placeholder.
-   - Drop `at`. On an attribute, modifier, name or file, the effect's other
-     conditions already test the declaration it is on, so `at` added nothing
-     there. Its other meaning, a reference attached to a declaration but not
-     inside it, had no rule that needed it.
-   - A `require` names its declarations with at least one condition besides
-     the occurrence, such as a kind, a selector or `in`.
-   - The analyzer tests only declarations that can carry the occurrence: a
-     modifier where C# allows it and doesn't imply it, an attribute where
-     its `AttributeUsage` allows it, a name the code chooses (not a
-     constructor, operator, explicit implementation or override), and a file
-     for top-level types.
-   - The compiler reports a rule whose declarations can't carry its
-     occurrence, as in `require modifier sealed` on namespaces, when it can
-     tell their kinds from kind keywords, `derives`, `implements` and
-     selectors.
-   - Fixes derived from `require` and from `forbid` of these occurrences:
-     add a modifier in the usual order (an access keyword replaces the
-     declaration's own), remove a modifier, add an attribute in brackets of
-     its own, rename to `{expected}`, rename without a forbidden prefix or
-     suffix, and rename the document.
-   - A rename uses solution-wide rename. A test with several alternatives,
-     as in `prefix ("Is" or "Has")`, gives one code action per alternative,
-     and an example applies the first. Fix-all leaves renames out.
-   - The document rename is offered only when the document declares no
-     other top-level type. Its example says the new path with `becomes in`,
-     and the runner checks the fixed document's path against it.
-
-8. **Fix actions** → ARCH005's fixes, and ARCH003's "Make {symbol} a
-   controller" (done)
-   - Both samples now compile in full and pass all their examples.
-   - `substitute T`, which was `replace with T`. It replaces the
-     flagged reference: a call with its arguments, a member access with its
-     receiver, a type name with what qualifies it. Names written in full get
-     a using directive and their short form.
-   - Templates use braces for placeholders, as messages do: `{name}`, the
-     flagged symbol's simple name, and `{{` and `}}` for braces of their own.
-     A `$todo`'s note may also name `{target}` and `{site}`. `$` is C# unless
-     it starts `$todo(`.
-   - On a rule that flags declarations by what they lack or by their names,
-     `substitute "{name}Async"` renames the declaration across the solution.
-     It replaces `rename to`. Fix-all leaves renames out.
-   - `$todo("note")` writes a `/* TODO(<RuleId>): note */` comment, and
-     `$todo("note", code)` writes one before the code. A `becomes` block may
-     have the compile errors that unwritten code causes: errors in a
-     marker's code, and a call's complaints about its arguments when a
-     marker is among them. A misspelled name in a template still fails.
-   - ARCH005's fixes write a `$todo` where the arguments go.
-   - A `TODO(<RuleId>): note` comment raises its rule, with the message
-     "Left to finish: note", until someone deletes it. It has the rule's ID
-     and severity, and no fix is offered on it. A `becomes` block's markers
-     don't count as raising the rule. A code action that leaves markers
-     warns "Leaves N TODO markers to finish" in its preview and puts the
-     caret on the code after the first.
-   - `add attribute "T"` adds the attributes the template writes, one or
-     several separated by commas, in brackets of their own: on the flagged declaration, or for a rule that flags
-     references, on the member around the reference (`on site`) or its type
-     (`on site type`). The template may write those brackets itself, around
-     all of it.
-   - `remove attribute A`, `add M` and `remove M` change the flagged
-     declaration, or the member or type around a flagged reference, as `add
-     attribute` does. An access keyword replaces the declaration's own.
-   - A fix's actions apply in order, as one code action. ARCH003's fix adds
-     `[Route]` and then calls `custom AddControllerBase`, C# in
-     samples/Architecture.cs.
+Benchmarks are in [benchmarks/Nosfy.Benchmarks](benchmarks/Nosfy.Benchmarks/README.md). The parser generator has its own [README](src/Nosfy.ParserGenerator/README.md).

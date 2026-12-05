@@ -1,5 +1,5 @@
-// The smallest useful rule set: the feature set the rules compiler supports
-// first. Grammar: nosfy.ebnf.
+// A small rule set, used by the console app in ../Consumer. See docs/README.md
+// for the language.
 //
 // Features used:
 //   - namespace header; the file name, Minimal, is the analyzer class name

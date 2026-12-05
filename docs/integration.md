@@ -1,0 +1,126 @@
+# Integration
+
+An analyzers project is a `netstandard2.0` class library that imports `build/Nosfy.targets`. Each `.nosfy` file in it is a rule set, and compiles to one analyzer in the library's assembly. Projects use the library as an analyzer, by project reference or as a NuGet package.
+
+Nosfy isn't published to NuGet. Add this repository to yours, for example as a git submodule, and import the targets from it.
+
+## Requirements
+
+| To | Needs |
+|---|---|
+| Build an analyzers project | The .NET 11 SDK. Nosfy's compiler and example runner use C# preview features |
+| Use a built analyzers project | A C# compiler that ships Roslyn 4.14 or later: .NET SDK 9.0.300 or later, or Visual Studio 17.14 or later |
+
+## An analyzers project
+
+```xml
+<!-- MyApp.Analyzers/MyApp.Analyzers.csproj -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+  </PropertyGroup>
+
+  <Import Project="../nosfy/build/Nosfy.targets" />
+
+</Project>
+```
+
+Put `.nosfy` files anywhere in the project. The import:
+
+- adds every `**/*.nosfy` file as an `AdditionalFiles` item;
+- runs the Nosfy compiler as a source generator, which writes one analyzer class per file;
+- compiles Nosfy's engine source into the library, so the analyzer is one assembly with no dependencies beyond Roslyn;
+- references `Microsoft.CodeAnalysis.CSharp` and `Microsoft.CodeAnalysis.CSharp.Workspaces`, private to the library;
+- runs the [examples](examples.md) after each build.
+
+### Properties
+
+| Property | Default | Meaning |
+|---|---|---|
+| `RunRuleExamples` | `true` | Set to `false` to skip the example runner |
+| `NosfyRoslynVersion` | `4.14.0` | The Roslyn packages' version. An analyzer must not reference a newer Roslyn than the compiler that loads it |
+| `RootNamespace` | The project's | The analyzer's namespace for a `.nosfy` file without a `namespace` header |
+| `LangVersion` | `latest` | Set only when the project doesn't set it |
+| `Nullable` | `enable` | Set only when the project doesn't set it |
+
+With central package management (`ManagePackageVersionsCentrally`), the import references the Roslyn packages without versions. Add `PackageVersion` entries for `Microsoft.CodeAnalysis.CSharp` and `Microsoft.CodeAnalysis.CSharp.Workspaces` to `Directory.Packages.props`, at 4.14.0 or another version no newer than the oldest compiler that loads the analyzer.
+
+The import suppresses RS2008 (analyzer release tracking): the `.nosfy` file is the record of its rule IDs. It also suppresses RS1038, since the code fix shares the analyzer's assembly. See [Where the code fix lives](fixes.md#where-the-code-fix-lives).
+
+## In an app
+
+Reference the analyzers project from each project it checks, as an analyzer:
+
+```xml
+<ItemGroup>
+  <ProjectReference Include="../MyApp.Analyzers/MyApp.Analyzers.csproj"
+                    OutputItemType="Analyzer"
+                    ReferenceOutputAssembly="false" />
+</ItemGroup>
+```
+
+To apply it to every project in a repository, put the reference in `Directory.Build.props`, with a condition that leaves out the analyzers project itself.
+
+[samples/Minimal](../samples/Minimal) has an analyzers project and an app that uses it.
+
+## In a library, as a NuGet package
+
+Pack the analyzers project's assembly into `analyzers/dotnet/cs`, with no dependencies:
+
+```xml
+<!-- MyLibrary.Analyzers/MyLibrary.Analyzers.csproj -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <Version>1.0.0</Version>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <DevelopmentDependency>true</DevelopmentDependency>
+  </PropertyGroup>
+
+  <Import Project="../nosfy/build/Nosfy.targets" />
+
+  <ItemGroup>
+    <None Include="$(OutputPath)$(AssemblyName).dll"
+          Pack="true"
+          PackagePath="analyzers/dotnet/cs"
+          Visible="false" />
+  </ItemGroup>
+
+</Project>
+```
+
+```bash
+dotnet pack MyLibrary.Analyzers
+```
+
+Consumers reference the package like any analyzer package:
+
+```xml
+<PackageReference Include="MyLibrary.Analyzers" Version="1.0.0" PrivateAssets="all" />
+```
+
+`DevelopmentDependency` and `PrivateAssets="all"` keep the analyzers out of the consumer's own package dependencies. A library's users can add the package to get rules for using the library correctly. A library can also pack the analyzers' assembly into its own package, under `analyzers/dotnet/cs`, so its users get the rules with the library.
+
+## Standard analyzer tooling
+
+A Nosfy rule is an ordinary Roslyn diagnostic. Everything that works on analyzers works on it.
+
+| To | Use |
+|---|---|
+| Change a rule's severity | `.editorconfig`: `dotnet_diagnostic.MIN001.severity = error` |
+| Change a rule set's severity | `.editorconfig`: `dotnet_analyzer_diagnostic.category-Contoso.Minimal.severity = warning`. The category is the [rule's `category`](rules.md#settings), by default the analyzer's full class name |
+| Turn a rule off | `.editorconfig`: `dotnet_diagnostic.MIN001.severity = none` |
+| Fail the build on warnings | `<WarningsAsErrors>MIN001</WarningsAsErrors>` or `TreatWarningsAsErrors` |
+| Suppress one occurrence | `#pragma warning disable MIN001`, or `[SuppressMessage("Contoso.Minimal", "MIN001")]` |
+| Suppress existing occurrences in bulk | A `DiagnosticSuppressor`. Nosfy keeps a rule's ID, location and message stable, so a baseline can match them |
+| Fix code | The IDE's light bulb shows each rule's [fixes](fixes.md). Fix-all applies a fix across a document, project or solution, except for renames |
+| See a rule's description | `because` and `help` fill the descriptor's description and help link. See [Settings](rules.md#settings) |
+
+### Alongside hand-written analyzers
+
+An analyzers project built with Nosfy is an ordinary analyzer project. Hand-written `DiagnosticAnalyzer`, `CodeFixProvider` and `DiagnosticSuppressor` classes in it compile into the same assembly, and consumers get them through the same reference. Write the rules that fit Nosfy in `.nosfy` files and the rest in C#.
+
+A `.nosfy` rule can also call C# for one condition or fix. See [Custom code](custom.md).

@@ -2374,8 +2374,8 @@ namespace Nosfy.Compiler.Binding
 
         /// <summary>
         /// Lowers a reference, expanding a leading alias. Without one, the reference keeps
-        /// the file's imports, searched when it doesn't resolve as written (see Names in
-        /// the grammar's static semantics).
+        /// the file's imports, searched when it doesn't resolve as written (see Name
+        /// resolution in docs/conditions.md).
         /// </summary>
         private BoundPredicate? BindSymbol(IReadOnlyList<NosfyGrammar.NamePartSyntax> reference, TextSpan span) =>
             BindName(reference) is { } name ? new BoundSymbolPredicate(name.Reference, name.Imports, span) : (BoundPredicate?)null;
