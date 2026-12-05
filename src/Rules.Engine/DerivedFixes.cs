@@ -27,13 +27,31 @@ namespace Rules.Engine
         private static readonly string[] Access = { "public", "internal", "protected", "private", "file" };
 
         private readonly string _keyword;
+        private readonly FixPlace _place;
 
-        public AddModifierFix(string keyword) => _keyword = keyword;
+        /// <param name="place">Where the keyword goes: the flagged declaration, as the derived fix does, or around a reference.</param>
+        public AddModifierFix(string keyword, FixPlace place = FixPlace.Declaration)
+        {
+            _keyword = keyword;
+            _place = place;
+        }
+
+        /// <summary>Offered where the declaration can take modifiers and lacks this one.</summary>
+        public override IEnumerable<string?> Variants(Diagnostic diagnostic)
+        {
+            if (diagnostic.Location.SourceTree?.GetRoot() is { } root
+                && DeclarationSyntax.For(root, diagnostic, _place) is { } declaration
+                && Modifiers.ListOf(declaration) is { } modifiers
+                && !modifiers.Any(m => m.Text == _keyword))
+            {
+                yield return null;
+            }
+        }
 
         public override async Task<Document> ApplyAsync(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)
         {
             var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-            if (root == null || DeclarationSyntax.At(root, diagnostic) is not { } declaration || Modifiers.ListOf(declaration) is not { } modifiers)
+            if (root == null || DeclarationSyntax.For(root, diagnostic, _place) is not { } declaration || Modifiers.ListOf(declaration) is not { } modifiers)
             {
                 return document;
             }
@@ -65,20 +83,58 @@ namespace Rules.Engine
         }
     }
 
-    /// <summary>The fix derived from `forbid modifier M`: removes the flagged keyword and the space after it.</summary>
+    /// <summary>
+    /// Removes a keyword and the space after it. The fix derived from `forbid modifier M` removes
+    /// the flagged keyword; `remove M` removes M from a declaration's modifiers.
+    /// </summary>
     public sealed class RemoveModifierFix : FixAction
     {
+        private readonly string? _keyword;
+        private readonly FixPlace _place;
+
+        /// <summary>The derived fix: removes the keyword the diagnostic is on.</summary>
+        public RemoveModifierFix()
+        {
+        }
+
+        /// <summary>`remove M`: removes the keyword from the declaration at <paramref name="place"/>.</summary>
+        public RemoveModifierFix(string keyword, FixPlace place)
+        {
+            _keyword = keyword;
+            _place = place;
+        }
+
+        public override IEnumerable<string?> Variants(Diagnostic diagnostic)
+        {
+            if (diagnostic.Location.SourceTree?.GetRoot() is { } root && Keyword(root, diagnostic) is { } token && !token.IsKind(SyntaxKind.None))
+            {
+                yield return null;
+            }
+        }
+
         public override async Task<Document> ApplyAsync(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)
         {
             var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-            var token = root?.FindToken(diagnostic.Location.SourceSpan.Start) ?? default;
-            if (token.Span != diagnostic.Location.SourceSpan)
+            if (root == null || Keyword(root, diagnostic) is not { } token || token.IsKind(SyntaxKind.None))
             {
                 return document;
             }
 
             var change = new TextChange(TextSpan.FromBounds(token.SpanStart, token.FullSpan.End), "");
             return await DeclarationSyntax.ChangeAsync(document, new[] { change }, cancellationToken).ConfigureAwait(false);
+        }
+
+        private SyntaxToken? Keyword(SyntaxNode root, Diagnostic diagnostic)
+        {
+            if (_keyword == null)
+            {
+                var flagged = root.FindToken(diagnostic.Location.SourceSpan.Start);
+                return flagged.Span == diagnostic.Location.SourceSpan ? flagged : null;
+            }
+
+            return DeclarationSyntax.For(root, diagnostic, _place) is { } declaration && Modifiers.ListOf(declaration) is { } modifiers
+                ? modifiers.FirstOrDefault(m => m.Text == _keyword)
+                : null;
         }
     }
 
@@ -147,7 +203,7 @@ namespace Rules.Engine
 
         public override IEnumerable<string?> Variants(Diagnostic diagnostic)
         {
-            var token = diagnostic.Location.SourceTree?.GetRoot().FindToken(diagnostic.Location.SourceSpan.Start) ?? default;
+            var token = diagnostic.Location.SourceTree?.GetRoot() is { } root ? DeclarationSyntax.NameAt(root, diagnostic.Location.SourceSpan) : default;
             if (!token.IsKind(SyntaxKind.IdentifierToken))
             {
                 return Enumerable.Empty<string>();
@@ -170,7 +226,7 @@ namespace Rules.Engine
                 return solution;
             }
 
-            var token = root.FindToken(diagnostic.Location.SourceSpan.Start);
+            var token = DeclarationSyntax.NameAt(root, diagnostic.Location.SourceSpan);
             var declaration = token.Parent?.AncestorsAndSelf().FirstOrDefault(n => Engine.Names.DeclaringKinds.Any(n.IsKind));
             var symbol = declaration == null
                 ? null
@@ -192,6 +248,23 @@ namespace Rules.Engine
         public RenameToExpectedFix(NameShape shape) => _shape = shape;
 
         protected override IEnumerable<string> Names(string name) => _shape.Alternatives(name).Where(_shape.Matches);
+    }
+
+    /// <summary>
+    /// `substitute T` on a rule that flags declarations: renames the declaration to the template,
+    /// with {name} its current name.
+    /// </summary>
+    public sealed class TemplateRenameFix : RenameFix
+    {
+        private readonly string _format;
+
+        /// <param name="format">The new name, with {0} for the current one.</param>
+        public TemplateRenameFix(string format) => _format = format;
+
+        protected override IEnumerable<string> Names(string name)
+        {
+            yield return string.Format(System.Globalization.CultureInfo.InvariantCulture, _format, name);
+        }
     }
 
     /// <summary>The fix derived from `forbid prefix P` or `forbid suffix S`: renames without them.</summary>
@@ -274,6 +347,64 @@ namespace Rules.Engine
             root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true)
                 .AncestorsAndSelf()
                 .FirstOrDefault(n => n is MemberDeclarationSyntax or LocalFunctionStatementSyntax or ParameterSyntax or TypeParameterSyntax);
+
+        /// <summary>
+        /// The declaration a fix changes: the flagged one, or for a reference, the member or type
+        /// around it.
+        /// </summary>
+        public static SyntaxNode? For(SyntaxNode root, Diagnostic diagnostic, FixPlace place)
+        {
+            var node = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
+            return place switch
+            {
+                FixPlace.Site => node.AncestorsAndSelf().FirstOrDefault(n => n is MemberDeclarationSyntax or LocalFunctionStatementSyntax),
+                FixPlace.SiteType => node.AncestorsAndSelf().OfType<BaseTypeDeclarationSyntax>().FirstOrDefault(),
+                _ => At(root, diagnostic),
+            };
+        }
+
+        /// <summary>
+        /// The name of the symbol a diagnostic flags: the identifier it is on, or else the name of
+        /// the declaration around it, as for a flagged modifier or attribute.
+        /// </summary>
+        public static SyntaxToken NameAt(SyntaxNode root, TextSpan span)
+        {
+            var token = root.FindToken(span.Start);
+            if (token.IsKind(SyntaxKind.IdentifierToken) && token.Span.Contains(span))
+            {
+                return token;
+            }
+
+            var declaration = root.FindNode(span, getInnermostNodeForTie: true)
+                .AncestorsAndSelf()
+                .FirstOrDefault(n => n is MemberDeclarationSyntax or LocalFunctionStatementSyntax or ParameterSyntax or TypeParameterSyntax);
+            return declaration switch
+            {
+                BaseTypeDeclarationSyntax type => type.Identifier,
+                DelegateDeclarationSyntax @delegate => @delegate.Identifier,
+                MethodDeclarationSyntax method => method.Identifier,
+                PropertyDeclarationSyntax property => property.Identifier,
+                EventDeclarationSyntax @event => @event.Identifier,
+                BaseFieldDeclarationSyntax field => field.Declaration.Variables.First().Identifier,
+                EnumMemberDeclarationSyntax member => member.Identifier,
+                LocalFunctionStatementSyntax function => function.Identifier,
+                ParameterSyntax parameter => parameter.Identifier,
+                TypeParameterSyntax typeParameter => typeParameter.Identifier,
+                _ => default,
+            };
+        }
+
+        /// <summary>
+        /// A template's text for a diagnostic: {0} the flagged symbol's simple name, {1} and {2}
+        /// the diagnostic's {target} and {site}.
+        /// </summary>
+        public static string Fill(string format, SyntaxNode root, Diagnostic diagnostic) =>
+            string.Format(
+                System.Globalization.CultureInfo.InvariantCulture,
+                format,
+                NameAt(root, diagnostic.Location.SourceSpan).ValueText,
+                DiagnosticArguments.Value(diagnostic, "target") ?? "",
+                DiagnosticArguments.Value(diagnostic, "site") ?? "");
 
         /// <summary>The declaration's first token after its attributes: its first modifier, or what comes after them.</summary>
         public static SyntaxToken FirstTokenAfterAttributes(SyntaxNode declaration, SyntaxTokenList? modifiers)
@@ -358,7 +489,7 @@ namespace Rules.Engine
     {
         private readonly string _code;
 
-        /// <param name="code">The C# to write, its TODO markers written as comments.</param>
+        /// <param name="code">The C# to write, its TODO markers written as comments, as a format: see <see cref="DeclarationSyntax.Fill"/>.</param>
         public SubstituteFix(string code) => _code = code;
 
         public override System.Collections.Generic.IEnumerable<string?> Variants(Diagnostic diagnostic)
@@ -377,9 +508,10 @@ namespace Rules.Engine
                 return document;
             }
 
+            var code = DeclarationSyntax.Fill(_code, root, diagnostic);
             SyntaxNode replacement = target is TypeSyntax type && SyntaxFacts.IsInTypeOnlyContext(type)
-                ? SyntaxFactory.ParseTypeName(_code)
-                : SyntaxFactory.ParseExpression(_code);
+                ? SyntaxFactory.ParseTypeName(code)
+                : SyntaxFactory.ParseExpression(code);
             // The reference's own comments go around the template's, such as a TODO marker before it.
             replacement = replacement
                 .WithLeadingTrivia(target.GetLeadingTrivia().AddRange(replacement.GetLeadingTrivia()))
@@ -423,8 +555,8 @@ namespace Rules.Engine
 
 namespace Rules.Engine
 {
-    /// <summary>Where `add attribute` puts the attribute: FixTarget in grammar/rules.ebnf.</summary>
-    public enum AttributePlace
+    /// <summary>The declaration an action changes: FixTarget in grammar/rules.ebnf.</summary>
+    public enum FixPlace
     {
         /// <summary>The flagged declaration: `on symbol`, the default where the rule flags declarations.</summary>
         Declaration,
@@ -444,10 +576,10 @@ namespace Rules.Engine
     public sealed class AddAttributeTemplateFix : FixAction
     {
         private readonly string _attribute;
-        private readonly AttributePlace _place;
+        private readonly FixPlace _place;
 
-        /// <param name="attribute">The C# inside the brackets: one attribute or several.</param>
-        public AddAttributeTemplateFix(string attribute, AttributePlace place)
+        /// <param name="attribute">The C# inside the brackets, one attribute or several, as a format: see <see cref="DeclarationSyntax.Fill"/>.</param>
+        public AddAttributeTemplateFix(string attribute, FixPlace place)
         {
             _attribute = attribute;
             _place = place;
@@ -455,7 +587,7 @@ namespace Rules.Engine
 
         public override System.Collections.Generic.IEnumerable<string?> Variants(Diagnostic diagnostic)
         {
-            if (diagnostic.Location.SourceTree?.GetRoot() is { } root && Declaration(root, diagnostic) != null)
+            if (diagnostic.Location.SourceTree?.GetRoot() is { } root && DeclarationSyntax.For(root, diagnostic, _place) != null)
             {
                 yield return null;
             }
@@ -464,28 +596,18 @@ namespace Rules.Engine
         public override async System.Threading.Tasks.Task<Document> ApplyAsync(Document document, Diagnostic diagnostic, System.Threading.CancellationToken cancellationToken)
         {
             var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-            if (root == null || Declaration(root, diagnostic) is not { } declaration)
+            if (root == null || DeclarationSyntax.For(root, diagnostic, _place) is not { } declaration)
             {
                 return document;
             }
 
-            var (changed, span) = await DeclarationSyntax.InsertAttributeAsync(document, declaration, _attribute, cancellationToken).ConfigureAwait(false);
+            var attribute = DeclarationSyntax.Fill(_attribute, root, diagnostic);
+            var (changed, span) = await DeclarationSyntax.InsertAttributeAsync(document, declaration, attribute, cancellationToken).ConfigureAwait(false);
             var changedRoot = await changed.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
             var list = changedRoot?.FindNode(span).FirstAncestorOrSelf<AttributeListSyntax>();
             return list == null
                 ? changed
                 : await DeclarationSyntax.ShortenAsync(changed, list, list, cancellationToken).ConfigureAwait(false);
-        }
-
-        private SyntaxNode? Declaration(SyntaxNode root, Diagnostic diagnostic)
-        {
-            var node = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
-            return _place switch
-            {
-                AttributePlace.Site => node.AncestorsAndSelf().FirstOrDefault(n => n is MemberDeclarationSyntax or LocalFunctionStatementSyntax),
-                AttributePlace.SiteType => node.AncestorsAndSelf().OfType<BaseTypeDeclarationSyntax>().FirstOrDefault(),
-                _ => DeclarationSyntax.At(root, diagnostic),
-            };
         }
     }
 

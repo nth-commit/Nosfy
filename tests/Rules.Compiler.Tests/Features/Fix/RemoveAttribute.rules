@@ -1,0 +1,58 @@
+// `remove attribute A` removes each A, or attribute derived from it, on a
+// declaration, and its brackets when nothing else is left in them. Where a rule
+// flags declarations, that is the flagged declaration. Where it flags
+// references, it is the member around the reference (`on site`, the default)
+// or its type (`on site type`).
+
+rule RAT001 "Nothing is obsolete"
+    forbid attribute System.Obsolete
+
+    fix "Remove [Obsolete]"
+        remove attribute System.Obsolete
+
+        example "from the flagged declaration, keeping the attributes beside it" ```
+            [System.Serializable, [|System.Obsolete|]]
+            public class Order { }
+            ```
+        becomes ```
+            [System.Serializable]
+            public class Order { }
+            ```
+
+rule RAT002 "No Console in code the debugger skips"
+    forbid System.Console
+        in attribute System.Diagnostics.DebuggerNonUserCode
+
+    fix "Let the debugger into {site}"
+        remove attribute System.Diagnostics.DebuggerNonUserCode
+
+        example "from the member around the reference" ```
+            public class Greeter
+            {
+                [System.Diagnostics.DebuggerNonUserCode]
+                public void Greet() => System.[|Console|].WriteLine("Hello");
+            }
+            ```
+        becomes ```
+            public class Greeter
+            {
+                public void Greet() => System.Console.WriteLine("Hello");
+            }
+            ```
+
+    fix "Let the debugger into the type"
+        remove attribute System.Diagnostics.DebuggerNonUserCode on site type
+
+        example "from the type around the reference" ```
+            [System.Diagnostics.DebuggerNonUserCode]
+            public class Greeter
+            {
+                public void Greet() => System.[|Console|].WriteLine("Hello");
+            }
+            ```
+        becomes ```
+            public class Greeter
+            {
+                public void Greet() => System.Console.WriteLine("Hello");
+            }
+            ```

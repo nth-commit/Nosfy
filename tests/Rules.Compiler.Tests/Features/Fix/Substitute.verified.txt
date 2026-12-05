@@ -22,6 +22,14 @@ reported SUB005 (warning) (107,60): Stamp in UTC
  107 |                 public string Write() => System.DateTime.[|Now|].ToString();
      |                                                            ^^^
 
+reported SUB006 (warning) (128,68): Read the clock in UTC, by name
+ 128 |                 public System.DateTime Read() => System.DateTime.[|Now|];
+     |                                                                    ^^^
+
+reported SUB007 (warning) (149,57): Write output through Trace
+ 149 |                 public void Greet() => System.Console.[|WriteLine|]("Hello");
+     |                                                         ^^^^^^^^^
+
 fixed SUB001 (18,68): Use UtcNow
   18 |                 public System.DateTime Read() => System.DateTime.[|Now|];
      |                                                                    ^^^
@@ -46,4 +54,12 @@ fixed SUB005 (107,60): Use an interpolated UtcNow
  107 |                 public string Write() => System.DateTime.[|Now|].ToString();
      |                                                            ^^^
 
-Examples: 5 passed, 0 failed.
+fixed SUB006 (128,68): Use the UTC property
+ 128 |                 public System.DateTime Read() => System.DateTime.[|Now|];
+     |                                                                    ^^^
+
+fixed SUB007 (149,57): Use Trace
+ 149 |                 public void Greet() => System.Console.[|WriteLine|]("Hello");
+     |                                                         ^^^^^^^^^
+
+Examples: 7 passed, 0 failed.

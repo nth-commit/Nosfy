@@ -1,29 +1,7 @@
-// Fix actions other than `custom`, `substitute` and `add attribute` aren't
-// built, nor placeholders in templates. Each change they describe can be written in C#, as a `custom`
-// fix, until the language earns it.
-rule UNS001 "Placeholders"
-    forbid System.Console.WriteLine
-
-    fix "Use the logger"
-        substitute "logger.LogInformation(\"{name}\")"
-
-    fix "Note it"
-        substitute "$todo(\"Replace {name}\")"
-
+// `remove statement` and `todo` aren't built. Each change they describe can be
+// written in C#, as a `custom` fix, until the language earns it.
 rule UNS002 "Other actions"
-    forbid attribute System.Obsolete
-
-    fix "Remove an attribute"
-        remove attribute System.Obsolete
-
-    fix "Seal it"
-        add sealed
-
-    fix "Unseal it"
-        remove sealed
-
-    fix "Rename it"
-        rename to "Old{name}"
+    forbid System.Console.WriteLine
 
     fix "Remove the statement"
         remove statement

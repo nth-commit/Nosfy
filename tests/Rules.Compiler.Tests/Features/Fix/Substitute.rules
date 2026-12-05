@@ -115,3 +115,45 @@ rule SUB005 "Stamp in UTC"
                 public string Write() => $"{(DateTime.UtcNow)}".ToString();
             }
             ```
+
+rule SUB006 "Read the clock in UTC, by name"
+    forbid System.DateTime.Now
+
+    fix "Use the UTC property"
+        substitute "global::System.DateTime.Utc{name}"
+
+        example "{name} is the simple name of the flagged symbol" ```
+            public class Clock
+            {
+                public System.DateTime Read() => System.DateTime.[|Now|];
+            }
+            ```
+        becomes ```
+            using System;
+
+            public class Clock
+            {
+                public System.DateTime Read() => DateTime.UtcNow;
+            }
+            ```
+
+rule SUB007 "Write output through Trace"
+    forbid System.Console.WriteLine
+
+    fix "Use Trace"
+        substitute "global::System.Diagnostics.Trace.TraceInformation($todo(\"Pass what {name} wrote in {site}\", null))"
+
+        example "a $todo's note may name {name}, {target} and {site}" ```
+            public class Greeter
+            {
+                public void Greet() => System.Console.[|WriteLine|]("Hello");
+            }
+            ```
+        becomes ```
+            using System.Diagnostics;
+
+            public class Greeter
+            {
+                public void Greet() => Trace.TraceInformation(/* TODO(SUB007): Pass what WriteLine wrote in Greeter.Greet() */ null);
+            }
+            ```

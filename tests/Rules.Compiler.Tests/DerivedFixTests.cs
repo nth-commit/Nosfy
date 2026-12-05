@@ -94,6 +94,55 @@ rule TST005 ""Read the clock in UTC""
             Assert.Equal(new[] { ("Use UtcNow", "TST005.1.1") }, await OfferedAsync(rules, ("Clock.cs", code)));
         }
 
+        [Fact]
+        public async Task A_fix_that_leaves_markers_warns_how_many_and_puts_the_caret_at_the_first()
+        {
+            const string rules = @"namespace Contoso.Checks
+
+rule TST006 ""Write output through Trace""
+    forbid System.Console.WriteLine
+
+    fix ""Use Trace""
+        substitute ""global::System.Diagnostics.Trace.TraceInformation($todo(\""Pass the message\"", null), $todo(\""Pass the arguments\"", null))""
+
+rule TST007 ""Read the clock in UTC""
+    forbid System.DateTime.Now
+
+    fix ""Use UtcNow""
+        substitute ""global::System.DateTime.UtcNow""
+";
+            const string code = "public class Greeter { public void Greet() => System.Console.WriteLine(\"Hello\"); public System.DateTime Read() => System.DateTime.Now; }";
+            var fixedRoots = await AppliedAsync(rules, ("Greeter.cs", code));
+
+            var marked = fixedRoots["TST006.1.1"].GetAnnotatedTokens(WarningAnnotation.Kind).Single();
+            Assert.Equal("Leaves 2 TODO markers to finish", WarningAnnotation.GetDescription(marked.GetAnnotations(WarningAnnotation.Kind).Single()));
+            Assert.Equal("null", marked.Text);
+            Assert.Contains("TODO(TST006): Pass the message", marked.GetPreviousToken().TrailingTrivia.ToString() + marked.LeadingTrivia.ToString());
+            Assert.Equal(new[] { marked }, fixedRoots["TST006.1.1"].GetAnnotatedTokens("CodeAction_Navigation"));
+            Assert.Empty(fixedRoots["TST007.1.1"].GetAnnotatedTokens(WarningAnnotation.Kind));
+        }
+
+        /// <summary>For each code action offered at the rule's diagnostics, by its equivalence key, the document's root once it is applied.</summary>
+        private static async Task<Dictionary<string, SyntaxNode>> AppliedAsync(string rules, (string Path, string Code) document)
+        {
+            var (analyzer, provider, doc) = Setup(rules, document.Path, document.Code);
+            var actions = new List<CodeAction>();
+            foreach (var diagnostic in await DiagnosticsAsync(analyzer, doc))
+            {
+                await provider.RegisterCodeFixesAsync(new CodeFixContext(doc, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
+            }
+
+            var roots = new Dictionary<string, SyntaxNode>();
+            foreach (var action in actions)
+            {
+                var operations = await action.GetOperationsAsync(CancellationToken.None);
+                var solution = operations.OfType<ApplyChangesOperation>().Single().ChangedSolution;
+                roots[action.EquivalenceKey!] = (await solution.GetDocument(doc.Id)!.GetSyntaxRootAsync())!;
+            }
+
+            return roots;
+        }
+
         /// <summary>Each code action offered at the rule's diagnostics: its title and equivalence key.</summary>
         private static async Task<List<(string Title, string Key)>> OfferedAsync(string rules, (string Path, string Code) document)
         {

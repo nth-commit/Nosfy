@@ -203,13 +203,13 @@ FixBody         ::= INDENT FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample
                     /* Actions apply in order and produce one code action. The
                        examples after them show what the fix writes. */
 
-FixAction       ::= /* One verb each: add, remove, substitute, plus rename, todo and custom. */
+FixAction       ::= /* One verb each: add, remove, substitute, plus todo and custom. */
                     'add' 'attribute' Template FixTarget?
                   | 'remove' 'attribute' TypeRef FixTarget?
                   | 'add' Modifier FixTarget?
                   | 'remove' Modifier FixTarget?
-                  | 'rename' 'to' String     /* placeholder {name}: current simple name */
-                  | 'substitute' Template    /* the flagged reference, with the template */
+                  | 'substitute' Template    /* the flagged reference, with the template; or
+                                                the flagged declaration's name: a rename */
                   | 'remove' 'statement'     /* the statement containing the reference */
                   | 'todo' String FixTarget? /* TODO comment above the target; see $todo */
                   | 'custom' Identifier
@@ -223,8 +223,7 @@ Template        ::= String
                   | CodeBlock
                     /* C# with placeholders in braces, as in messages, titles and
                        file globs:
-                         {name}           simple name of the violating symbol (not
-                                          built yet)
+                         {name}           simple name of the violating symbol
                          {{ }}            a literal brace
                          $todo("note")         a span left for a person to translate
                          $todo("note", code)   the same, starting from `code`
@@ -510,7 +509,7 @@ Placeholder     ::= '{' Identifier '}'
 Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
                     /* Emits a block comment `TODO(<RuleId>): note` in front of
                        `code`, or alone when there is no `code`. The note accepts {name}, {target} and
-                       {site} (not built yet), and {{ }} for braces. Inside a String template, write
+                       {site}, and {{ }} for braces. Inside a String template, write
                        the note's quotes as \". */
 
 
@@ -731,7 +730,7 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *   - Each fix holds its own examples. Two fixes that resolve the same code
  *     differently each repeat its first block. Fix-all tells a body's fixes
  *     apart by their order.
- *   - `substitute` takes a reference occurrence; on any other it is an error.
+ *   - `substitute` on a rule that flags references replaces the reference.
  *     It replaces the expression the reference writes: a call with its
  *     arguments, a member access with its receiver, and a type name with what
  *     qualifies it. In a using directive or after `?.` it isn't offered.
@@ -743,17 +742,33 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *     around all of it; any other square bracket outside parentheses is an
  *     error. A C# syntax error in a template is
  *     reported under its own CS ID, at its place in the template.
+ *   - `substitute` on a rule that flags declarations by what they lack or by
+ *     their names renames the declaration across the solution: its template
+ *     is the new name, with {name} the current one, and can't have a $todo.
+ *     On `forbid attribute` and `forbid modifier`, which flag an attribute or
+ *     keyword, it is an error.
+ *   - `add attribute`, `remove attribute`, `add M` and `remove M` change the
+ *     flagged declaration, or for a rule that flags references, the member
+ *     around the reference (`on site`, the default) or its type (`on site
+ *     type`). `on site` and `on site type` are for rules that flag
+ *     references; there `on symbol` isn't built yet.
  *   - `add attribute` puts its attributes in brackets of their own, after the
  *     declaration's other attributes, on a line of its own when the
  *     declaration starts its line. Names written in full get a using
- *     directive and their short form. `on site` and `on site type` are for
- *     rules that flag references; there `on symbol` isn't built yet.
+ *     directive and their short form.
+ *   - `remove attribute A` removes each A, or attribute derived from it, on
+ *     the declaration, and the brackets left empty. It is offered where the
+ *     declaration has an attribute written with A's simple name.
+ *   - `add M` adds M in the usual order of C# modifiers; an access keyword
+ *     replaces the declaration's own. It is offered where the declaration
+ *     lacks M. `remove M` removes M and the space after it, where the
+ *     declaration has it.
  *   - A fix's actions apply in order, as one code action. Each action gets
  *     the diagnostic moved past the code the actions before it changed. The
  *     fix is offered where every action is, and fix-all covers it when it
  *     covers every action.
- *   - `rename`, and the renames derived from name tests, use solution-wide
- *     rename. The fix derived from `require file` renames the document. Fix-all
+ *   - A rename by `substitute`, and the renames derived from name tests, use
+ *     solution-wide rename. The fix derived from `require file` renames the document. Fix-all
  *     leaves these out.
  *   - Derived fixes:
  *     - `require modifier M` adds M in the usual order of C# modifiers
@@ -896,9 +911,9 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *     rule's ID and severity: the rule isn't satisfied while work its fix left
  *     remains. Deleting the marker clears it, so fix-all turns a migration
  *     into a worklist. No fix is offered on a marker.
- *   - A code action whose result contains a marker carries a WarningAnnotation
- *     ("leaves N items to translate") in its preview, and places the caret on
- *     the first marker.
+ *   - A code action that writes markers for its rule carries a WarningAnnotation
+ *     ("Leaves N TODO markers to finish") in its preview, and places the caret
+ *     on the code after the first.
  *   - A FixExample's result may have the compiler errors that the code left
  *     to a person causes, at the rule's markers: errors in the code after a
  *     marker, and a call's complaints about its arguments (none for a

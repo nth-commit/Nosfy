@@ -156,9 +156,8 @@ language when it undoes an effect in one obvious way, such as removing a
 forbidden attribute, and more than one rule needs it. Any other change is a
 `custom` fix in C#, which the examples inside it check like any other
 fix. Each fix action is one verb: `add`, `remove` and `substitute`, plus
-`rename`, `todo` and `custom`. The `{name}` placeholder in templates, `rename`,
-`remove statement`, `todo` and `fix manual` are in the grammar, and each
-stays unbuilt until a case is made for it.
+`todo` and `custom`. `remove statement`, `todo` and `fix manual` are in the
+grammar, and each stays unbuilt until a case is made for it.
 
 The samples have two constructs at the edge. `modifier X` tests the keyword as
 written; it is the one condition that reads syntax, and a bare modifier may
@@ -362,11 +361,11 @@ lands a slice of the language and turns on rules in the samples.
      takes `example`s only, from 1. The referenced example is checked once;
      when it fails, the fix's example isn't run.
    - Not built yet, each waiting for a case that it belongs in the language:
-     `remove attribute`, the modifier actions, `rename`, the `{name}`
-     placeholder in templates, `remove statement`, `todo` and `fix manual`. Step 7 built
+     `remove statement`, `todo` and `fix manual`. Step 7 built
      the fixes derived from `require` and one code action per alternative.
-     Step 8 built `substitute` with `$todo`, `add attribute`, and fixes with
-     several actions.
+     Step 8 built `substitute` with `$todo` and `{name}`, renames by
+     `substitute`, `add attribute`, `remove attribute`, the modifier actions,
+     and fixes with several actions.
 
 7. **`require`** → ARCH002, and STYLE001–STYLE010 with their fixes (done)
    - Report declarations that lack something: a modifier, an attribute, a
@@ -401,15 +400,19 @@ lands a slice of the language and turns on rules in the samples.
      and the runner checks the fixed document's path against it.
 
 8. **Fix actions** → ARCH005's fixes, and ARCH003's "Make {symbol} a
-   controller" (in progress)
+   controller" (done)
    - Both samples now compile in full and pass all their examples.
    - `substitute T`, which was `replace with T`. It replaces the
      flagged reference: a call with its arguments, a member access with its
      receiver, a type name with what qualifies it. Names written in full get
      a using directive and their short form.
-   - Templates use braces for placeholders, as messages do: `{name}`, not
-     built yet, and `{{` and `}}` for braces of their own. `$` is C# unless
+   - Templates use braces for placeholders, as messages do: `{name}`, the
+     flagged symbol's simple name, and `{{` and `}}` for braces of their own.
+     A `$todo`'s note may also name `{target}` and `{site}`. `$` is C# unless
      it starts `$todo(`.
+   - On a rule that flags declarations by what they lack or by their names,
+     `substitute "{name}Async"` renames the declaration across the solution.
+     It replaces `rename to`. Fix-all leaves renames out.
    - `$todo("note")` writes a `/* TODO(<RuleId>): note */` comment, and
      `$todo("note", code)` writes one before the code. A `becomes` block may
      have the compile errors that unwritten code causes: errors in a
@@ -419,14 +422,17 @@ lands a slice of the language and turns on rules in the samples.
    - A `TODO(<RuleId>): note` comment raises its rule, with the message
      "Left to finish: note", until someone deletes it. It has the rule's ID
      and severity, and no fix is offered on it. A `becomes` block's markers
-     don't count as raising the rule.
+     don't count as raising the rule. A code action that leaves markers
+     warns "Leaves N TODO markers to finish" in its preview and puts the
+     caret on the code after the first.
    - `add attribute "T"` adds the attributes the template writes, one or
      several separated by commas, in brackets of their own: on the flagged declaration, or for a rule that flags
      references, on the member around the reference (`on site`) or its type
      (`on site type`). The template may write those brackets itself, around
      all of it.
+   - `remove attribute A`, `add M` and `remove M` change the flagged
+     declaration, or the member or type around a flagged reference, as `add
+     attribute` does. An access keyword replaces the declaration's own.
    - A fix's actions apply in order, as one code action. ARCH003's fix adds
      `[Route]` and then calls `custom AddControllerBase`, C# in
      samples/Architecture.cs.
-   - Still to do: the `{name}` placeholder, and the code action's warning
-     and caret on the first marker.

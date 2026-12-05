@@ -22,6 +22,10 @@ reported ADD005 (warning) (132,49): Console only in code the debugger skips, sai
  132 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
      |                                                 ^^^^^^^
 
+reported ADD006 (warning) (154,28): Types say what they are
+ 154 |             public class [|Order|] { }
+     |                            ^^^^^
+
 fixed ADD001 (21,28): Mark Contoso.Dtos.OrderDto [Serializable]
   21 |             public class [|OrderDto|] { }
      |                            ^^^^^^^^
@@ -46,4 +50,8 @@ fixed ADD005 (132,49): Mark Greeter.Greet()
  132 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
      |                                                 ^^^^^^^
 
-Examples: 6 passed, 0 failed.
+fixed ADD006 (154,28): Describe Order
+ 154 |             public class [|Order|] { }
+     |                            ^^^^^
+
+Examples: 7 passed, 0 failed.

@@ -1,0 +1,17 @@
+reported MOD001 (warning) (16,28): Public classes are sealed
+  16 |             public class [|Order|] { }
+     |                            ^^^^^
+
+reported MOD002 (warning) (32,56): No Console in static code
+  32 |                 public static void Greet() => System.[|Console|].WriteLine("Hello");
+     |                                                        ^^^^^^^
+
+fixed MOD001 (16,28): Make Order internal
+  16 |             public class [|Order|] { }
+     |                            ^^^^^
+
+fixed MOD002 (32,56): Make Greeter.Greet() an instance method
+  32 |                 public static void Greet() => System.[|Console|].WriteLine("Hello");
+     |                                                        ^^^^^^^
+
+Examples: 2 passed, 0 failed.

@@ -1,0 +1,49 @@
+// On a rule that flags declarations by what they lack or by their names,
+// `substitute "T"` renames the flagged declaration across the solution: T is
+// the new name, with {name} for the current one. A rename changes other
+// documents, so fix-all leaves it out.
+
+rule REN001 "Awaitable methods end with Async"
+    require suffix "Async"
+        method
+        returns System.Threading.Tasks.Task
+
+    fix "Add Async to {symbol}"
+        substitute "{name}Async"
+
+        example "the declaration and its references" ```
+            using System.Threading.Tasks;
+
+            public class Orders
+            {
+                public Task [|Save|]() => Task.CompletedTask;
+                public void Run() => Save();
+            }
+            ```
+        becomes ```
+            using System.Threading.Tasks;
+
+            public class Orders
+            {
+                public Task SaveAsync() => Task.CompletedTask;
+                public void Run() => SaveAsync();
+            }
+            ```
+
+selector Handler
+    class
+    suffix "Handler"
+
+rule REN002 "Request handlers are sealed"
+    require modifier sealed
+        Handler
+
+    fix "Call it a processor"
+        substitute "{name}Processor"
+
+        example "a rule that flags what a declaration lacks" ```
+            public class [|OrderHandler|] { }
+            ```
+        becomes ```
+            public class OrderHandlerProcessor { }
+            ```

@@ -1,33 +1,9 @@
-error RULES002 (8,45): The '{name}' placeholder in a fix template is not supported by this version of the rules compiler
-   8 |         substitute "logger.LogInformation(\"{name}\")"
-     |                                             ^^^^^^
-
-error RULES002 (11,37): The '{name}' placeholder in a $todo's note is not supported by this version of the rules compiler
-  11 |         substitute "$todo(\"Replace {name}\")"
-     |                                     ^^^^^^
-
-error RULES002 (17,9): 'remove attribute' is not supported by this version of the rules compiler
-  17 |         remove attribute System.Obsolete
-     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-error RULES002 (20,9): 'add' with a modifier is not supported by this version of the rules compiler
-  20 |         add sealed
-     |         ^^^^^^^^^^
-
-error RULES002 (23,9): 'remove' with a modifier is not supported by this version of the rules compiler
-  23 |         remove sealed
-     |         ^^^^^^^^^^^^^
-
-error RULES002 (26,9): 'rename' is not supported by this version of the rules compiler
-  26 |         rename to "Old{name}"
-     |         ^^^^^^^^^^^^^^^^^^^^^
-
-error RULES002 (29,9): 'remove statement' is not supported by this version of the rules compiler
-  29 |         remove statement
+error RULES002 (7,9): 'remove statement' is not supported by this version of the rules compiler
+   7 |         remove statement
      |         ^^^^^^^^^^^^^^^^
 
-error RULES002 (32,9): 'todo' is not supported by this version of the rules compiler
-  32 |         todo "Delete this"
+error RULES002 (10,9): 'todo' is not supported by this version of the rules compiler
+  10 |         todo "Delete this"
      |         ^^^^^^^^^^^^^^^^^^
 
 No analyzer generated.

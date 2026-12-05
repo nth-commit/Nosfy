@@ -27,11 +27,6 @@ namespace Rules.Engine
         /// <summary>For each rule's ID, the descriptor its TODO markers report with.</summary>
         private readonly ImmutableDictionary<string, DiagnosticDescriptor> _markers;
 
-        /// <summary>A TODO marker comment, as a fix writes it or a person copies it: `TODO(RuleId): note`.</summary>
-        private static readonly System.Text.RegularExpressions.Regex Marker = new System.Text.RegularExpressions.Regex(
-            @"^(?://|/\*)\s*TODO\((?<id>[A-Z][A-Z0-9]*[0-9])\):\s*(?<note>.*?)\s*(?:\*/)?$",
-            System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
-
         protected RuleSetAnalyzer(ImmutableArray<RuleDefinition> rules)
             : this(rules, ImmutableArray<SymbolPredicate>.Empty)
         {
@@ -249,22 +244,15 @@ namespace Rules.Engine
         /// </summary>
         private void AnalyzeMarkers(SyntaxTreeAnalysisContext context)
         {
-            var root = context.Tree.GetRoot(context.CancellationToken);
-            foreach (var trivia in root.DescendantTrivia(descendIntoTrivia: true))
+            foreach (var (comment, ruleId, note) in Markers.In(context.Tree.GetRoot(context.CancellationToken)))
             {
-                if (!trivia.IsKind(SyntaxKind.SingleLineCommentTrivia) && !trivia.IsKind(SyntaxKind.MultiLineCommentTrivia))
-                {
-                    continue;
-                }
-
-                var match = Marker.Match(trivia.ToString());
-                if (match.Success && _markers.TryGetValue(match.Groups["id"].Value, out var descriptor))
+                if (_markers.TryGetValue(ruleId, out var descriptor))
                 {
                     context.ReportDiagnostic(Diagnostic.Create(
                         descriptor,
-                        Location.Create(context.Tree, trivia.Span),
+                        Location.Create(context.Tree, comment.Span),
                         DiagnosticArguments.MarkerProperties,
-                        match.Groups["note"].Value));
+                        note));
                 }
             }
         }

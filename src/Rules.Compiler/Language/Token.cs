@@ -76,7 +76,7 @@ namespace Rules.Compiler.Language
             "info", "interface", "internal", "is", "local", "lower_snake", "member", "message",
             "method", "modifier", "namespace", "neither", "nested", "nonexample", "not", "on", "or",
             "override", "parameter", "parameters", "partial", "pascal", "prefix", "prelude",
-            "private", "property", "protected", "public", "readonly", "record", "remove", "rename",
+            "private", "property", "protected", "public", "readonly", "record", "remove",
             "require", "restrict", "returns", "rule", "sealed", "selector",
             "severity", "site", "statement", "static", "struct", "substitute", "suffix", "symbol",
             "target", "to", "todo", "type", "typeparam", "upper_snake", "using", "version",

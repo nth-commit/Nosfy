@@ -67,3 +67,25 @@ rule SIN011 "A global:: name in an interpolation hole"
 
     fix "Stamp"
         substitute "$\"{{global::System.DateTime.UtcNow}}\""
+
+rule SIN012 "A rename with a todo"
+    require suffix "Async"
+        method
+        returns System.Threading.Tasks.Task
+
+    fix "Rename"
+        substitute "{name}$todo(\"Pick a suffix\")"
+
+rule SIN013 "A rename that isn't a name"
+    require suffix "Async"
+        method
+        returns System.Threading.Tasks.Task
+
+    fix "Rename"
+        substitute "{name} Async"
+
+rule SIN014 "A placeholder only a note may name"
+    forbid System.DateTime.Now
+
+    fix "Target"
+        substitute "{target}"

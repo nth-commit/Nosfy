@@ -603,14 +603,22 @@ namespace Rules.Compiler.Binding
                     return BindSubstitute(substitute, effect);
                 case AddAttributeActionSyntax addAttribute:
                     return BindAddAttribute(addAttribute, effect);
+                case RemoveAttributeActionSyntax removeAttribute:
+                    return BindAttributeType(removeAttribute.Attribute) is { } attribute
+                        && BindPlace(removeAttribute.Target, effect, removeAttribute.Span, "remove attribute") is { } attributePlace
+                        ? new BoundRemoveAttributeFix(attribute, attributePlace)
+                        : null;
+                case AddModifierActionSyntax addModifier:
+                    return BindPlace(addModifier.Target, effect, addModifier.Span, $"add {addModifier.Modifier.Value}") is { } addPlace
+                        ? new BoundModifierFix(addModifier.Modifier.Value, Add: true, addPlace)
+                        : null;
+                case RemoveModifierActionSyntax removeModifier:
+                    return BindPlace(removeModifier.Target, effect, removeModifier.Span, $"remove {removeModifier.Modifier.Value}") is { } removePlace
+                        ? new BoundModifierFix(removeModifier.Modifier.Value, Add: false, removePlace)
+                        : null;
                 default:
                     NotSupported(action.Span, action switch
                     {
-                        RemoveAttributeActionSyntax => "'remove attribute'",
-                        AddModifierActionSyntax => "'add' with a modifier",
-                        RemoveModifierActionSyntax => "'remove' with a modifier",
-                        RenameActionSyntax => "'rename'",
-                        SubstituteActionSyntax => "'substitute'",
                         RemoveStatementActionSyntax => "'remove statement'",
                         TodoActionSyntax => "'todo'",
                         _ => "This fix action",
@@ -681,30 +689,60 @@ namespace Rules.Compiler.Binding
                 return null;
             }
 
+            return BindPlace(add.Target, effect, add.Span, "add attribute") is { } place
+                ? new BoundAddAttributeFix(ToFormat(attributes), place)
+                : null;
+        }
+
+        /// <summary>
+        /// The declaration an action changes, as a FixPlace member's name: the flagged declaration
+        /// (`on symbol`, the default where the rule flags declarations), or around a flagged
+        /// reference, the member (`on site`, the default there) or its type (`on site type`).
+        /// Null after an error, or without an effect.
+        /// </summary>
+        private string? BindPlace(FixTarget target, BoundEffect? effect, TextSpan span, string action)
+        {
             if (effect is not { } bound)
             {
                 return null;
             }
 
             var references = bound.Value is BoundForbidUse;
-            switch (add.Target)
+            switch (target)
             {
                 case FixTarget.Symbol when references:
-                    NotSupported(add.Span, "'add attribute … on symbol' for a rule that flags references");
+                    NotSupported(span, $"'{action} … on symbol' for a rule that flags references");
                     return null;
                 case FixTarget.Site or FixTarget.SiteType when !references:
-                    Error(add.Span, $"'on site' and 'on site type' are for a rule that flags references, and this rule flags {Flags(bound)}; leave the target out to put the attribute on the declaration");
+                    Error(span, $"'on site' and 'on site type' are for a rule that flags references, and this rule flags {Flags(bound)}; leave the target out to change the flagged declaration");
                     return null;
             }
 
-            return new BoundAddAttributeFix(attributes, add.Target switch
+            return target switch
             {
                 FixTarget.SiteType => "SiteType",
                 FixTarget.Site => "Site",
                 FixTarget.Default when references => "Site",
                 _ => "Declaration",
-            });
+            };
         }
+
+        /// <summary>Stand-ins for placeholders while a template is checked as C#; each is an identifier, so the C# still parses.</summary>
+        private const string NameStandIn = "__rules_name__";
+        private const string TargetStandIn = "__rules_target__";
+        private const string SiteStandIn = "__rules_site__";
+
+        /// <summary>A template's checked text as the format the engine fills: {0} {name}, {1} {target}, {2} {site}.</summary>
+        private static string ToFormat(string text) =>
+            text.Replace("{", "{{").Replace("}", "}}")
+                .Replace(NameStandIn, "{0}").Replace(TargetStandIn, "{1}").Replace(SiteStandIn, "{2}");
+
+        private static string StandIn(string placeholder) => placeholder switch
+        {
+            "name" => NameStandIn,
+            "target" => TargetStandIn,
+            _ => SiteStandIn,
+        };
 
         /// <summary>
         /// `substitute T` replaces the flagged reference with the template's C#: a call with its
@@ -713,13 +751,16 @@ namespace Rules.Compiler.Binding
         /// </summary>
         private BoundFixAction? BindSubstitute(SubstituteActionSyntax substitute, BoundEffect? effect)
         {
-            if (effect is { } bound && bound.Value is not BoundForbidUse)
+            var template = substitute.Template;
+            switch (effect)
             {
-                Error(substitute.Span, $"'substitute' replaces a reference, and this rule flags {Flags(bound)}");
-                return null;
+                case BoundForbidAttribute or BoundForbidModifier:
+                    Error(substitute.Span, $"'substitute' replaces a flagged reference or renames a flagged declaration, and this rule flags {Flags(effect.Value)}");
+                    return null;
+                case { } bound when bound.Value is not BoundForbidUse:
+                    return BindRename(template, bound);
             }
 
-            var template = substitute.Template;
             var code = new TemplateCode();
             if (!ExpandTemplate(template, template.Value, 0, code, nested: false, out _))
             {
@@ -747,7 +788,36 @@ namespace Rules.Compiler.Binding
                 return null;
             }
 
-            return effect == null ? (BoundFixAction?)null : new BoundSubstituteFix(text);
+            return effect == null ? (BoundFixAction?)null : new BoundSubstituteFix(ToFormat(text));
+        }
+
+        /// <summary>
+        /// `substitute T` on a rule that flags declarations, by what they lack or by their names,
+        /// renames the declaration across the solution: T is the new name, with {name} for the
+        /// current one.
+        /// </summary>
+        private BoundFixAction? BindRename(Token template, BoundEffect effect)
+        {
+            var code = new TemplateCode();
+            if (!ExpandTemplate(template, template.Value, 0, code, nested: false, out _))
+            {
+                return null;
+            }
+
+            var (text, _) = code.Trimmed();
+            var problem = code.HasTodo
+                ? "a name has no room for a $todo"
+                : !Microsoft.CodeAnalysis.CSharp.SyntaxFacts.IsValidIdentifier(text.Replace(NameStandIn, "Name"))
+                  || Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetKeywordKind(text) != Microsoft.CodeAnalysis.CSharp.SyntaxKind.None
+                    ? "this one isn't a C# name"
+                    : null;
+            if (problem != null)
+            {
+                Error(template.Span, $"'substitute' on a rule that flags {Flags(effect)} renames the declaration, so its template is the new name, as in \"{{name}}Async\"; {problem}");
+                return null;
+            }
+
+            return new BoundRenameFix(ToFormat(text));
         }
 
         /// <summary>
@@ -874,6 +944,9 @@ namespace Rules.Compiler.Binding
             private readonly StringBuilder _text = new StringBuilder();
             private readonly List<int> _map = new List<int>();
 
+            /// <summary>Whether the template writes a $todo.</summary>
+            public bool HasTodo { get; set; }
+
             public void Append(char c, int at)
             {
                 _text.Append(c);
@@ -891,6 +964,7 @@ namespace Rules.Compiler.Binding
 
             public void Append(TemplateCode code)
             {
+                HasTodo |= code.HasTodo;
                 var (text, map) = code.Trimmed();
                 for (var i = 0; i < text.Length; i++)
                 {
@@ -908,10 +982,10 @@ namespace Rules.Compiler.Binding
             }
         }
 
-        /// <summary>The placeholders a template's C# may name; none is built yet.</summary>
+        /// <summary>The placeholders a template's C# may name: the flagged symbol's simple name.</summary>
         private static readonly string[] TemplatePlaceholders = { "name" };
 
-        /// <summary>The placeholders a $todo's note may name; none is built yet.</summary>
+        /// <summary>The placeholders a $todo's note may name: the message's.</summary>
         private static readonly string[] NotePlaceholders = { "name", "target", "site" };
 
         /// <summary>
@@ -942,13 +1016,21 @@ namespace Rules.Compiler.Binding
                 }
                 else if (c == '{' || c == '}')
                 {
-                    if (!Brace(template, text, i, TemplatePlaceholders, "a fix template", out var next))
+                    if (!Brace(template, text, i, TemplatePlaceholders, "a fix template", out var next, out var placeholder))
                     {
                         end = i;
                         return false;
                     }
 
-                    code.Append(c, i);
+                    if (placeholder != null)
+                    {
+                        code.Append(StandIn(placeholder), i);
+                    }
+                    else
+                    {
+                        code.Append(c, i);
+                    }
+
                     i = next;
                     continue;
                 }
@@ -978,13 +1060,14 @@ namespace Rules.Compiler.Binding
 
         /// <summary>
         /// A brace in template text at <paramref name="at"/>: `{{` or `}}` is a brace of its own,
-        /// and <paramref name="next"/> is its second character. A placeholder such as `{name}`
-        /// isn't built yet; anything else is an error.
+        /// and `{name}` one of <paramref name="placeholders"/>, given in <paramref name="placeholder"/>.
+        /// <paramref name="next"/> is the last character read. Anything else is an error.
         /// </summary>
-        private bool Brace(Token template, string text, int at, string[] placeholders, string where, out int next)
+        private bool Brace(Token template, string text, int at, string[] placeholders, string where, out int next, out string? placeholder)
         {
             var c = text[at];
             next = at + 1;
+            placeholder = null;
             if (next < text.Length && text[next] == c)
             {
                 return true;
@@ -994,18 +1077,16 @@ namespace Rules.Compiler.Binding
             var name = close > at ? text.Substring(at + 1, close - at - 1) : "";
             if (name.Length > 0 && name.All(ch => char.IsLetterOrDigit(ch) || ch == '_'))
             {
-                var place = TemplateSpan(template, at, close + 1);
                 if (placeholders.Contains(name))
                 {
-                    NotSupported(place, $"The '{{{name}}}' placeholder in {where}");
-                }
-                else
-                {
-                    var names = placeholders.Select(p => $"{{{p}}}").ToList();
-                    var known = names.Count == 1 ? names[0] : string.Join(", ", names.Take(names.Count - 1)) + " or " + names[names.Count - 1];
-                    Error(place, $"Unknown placeholder '{{{name}}}' in {where}; use {known}, and '{{{{' and '}}}}' for braces of their own");
+                    placeholder = name;
+                    next = close;
+                    return true;
                 }
 
+                var names = placeholders.Select(p => $"{{{p}}}").ToList();
+                var known = names.Count == 1 ? names[0] : string.Join(", ", names.Take(names.Count - 1)) + " or " + names[names.Count - 1];
+                Error(TemplateSpan(template, at, close + 1), $"Unknown placeholder '{{{name}}}' in {where}; use {known}, and '{{{{' and '}}}}' for braces of their own");
                 return false;
             }
 
@@ -1050,13 +1131,13 @@ namespace Rules.Compiler.Binding
                     }
                     else if (text[i] == '{' || text[i] == '}')
                     {
-                        if (!Brace(template, text, i, NotePlaceholders, "a $todo's note", out var next))
+                        if (!Brace(template, text, i, NotePlaceholders, "a $todo's note", out var next, out var placeholder))
                         {
                             end = i;
                             return false;
                         }
 
-                        note.Append(text[i]);
+                        note.Append(placeholder != null ? StandIn(placeholder) : text[i].ToString());
                         i = next;
                     }
                     else
@@ -1073,6 +1154,7 @@ namespace Rules.Compiler.Binding
             }
 
             code.Append($"/* TODO({_ruleId}): {note.ToString().Trim()} */", dollar);
+            code.HasTodo = true;
             while (i < text.Length && char.IsWhiteSpace(text[i]))
             {
                 i++;

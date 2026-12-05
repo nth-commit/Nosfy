@@ -52,7 +52,11 @@ namespace Rules.Engine
                         context.RegisterCodeFix(
                             CodeAction.Create(
                                 DiagnosticArguments.Format(fix.Title, diagnostic, variant),
-                                cancellationToken => fix.Action.ApplyAsync(document, diagnostic, variant, cancellationToken),
+                                async cancellationToken => await MarkNewMarkersAsync(
+                                    document.Project.Solution,
+                                    await fix.Action.ApplyAsync(document, diagnostic, variant, cancellationToken).ConfigureAwait(false),
+                                    fix.RuleId,
+                                    cancellationToken).ConfigureAwait(false),
                                 RuleFix.KeyFor(fix.EquivalenceKey, index)),
                             diagnostic);
                     }
@@ -60,6 +64,68 @@ namespace Rules.Engine
             }
 
             return Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// The kind of Roslyn's internal NavigationAnnotation: the IDE puts the caret on the token
+        /// that carries it once the code action is applied.
+        /// </summary>
+        private const string NavigationKind = "CodeAction_Navigation";
+
+        /// <summary>
+        /// When a fix leaves TODO markers for its rule, warns in the code action's preview how many,
+        /// and puts the caret at the first: on the token after the marker comment, the code left
+        /// to finish.
+        /// </summary>
+        private static async Task<Solution> MarkNewMarkersAsync(Solution before, Solution after, string ruleId, CancellationToken cancellationToken)
+        {
+            var added = new List<(DocumentId Document, SyntaxToken Token)>();
+            foreach (var id in after.GetChanges(before).GetProjectChanges().SelectMany(p => p.GetChangedDocuments()))
+            {
+                var oldTree = before.GetDocument(id) is { } oldDocument ? await oldDocument.GetSyntaxTreeAsync(cancellationToken).ConfigureAwait(false) : null;
+                var newTree = after.GetDocument(id) is { } newDocument ? await newDocument.GetSyntaxTreeAsync(cancellationToken).ConfigureAwait(false) : null;
+                if (oldTree == null || newTree == null)
+                {
+                    continue;
+                }
+
+                var changed = NewSpans(newTree.GetChanges(oldTree));
+                var root = await newTree.GetRootAsync(cancellationToken).ConfigureAwait(false);
+                added.AddRange(Markers.In(root)
+                    .Where(m => m.RuleId == ruleId && changed.Any(c => c.IntersectsWith(m.Comment.Span) || c.Contains(m.Comment.Span)))
+                    .Select(m => (id, CodeAfter(m.Comment))));
+            }
+
+            if (added.Count == 0)
+            {
+                return after;
+            }
+
+            var count = added.Count;
+            var warning = WarningAnnotation.Create(count == 1 ? "Leaves 1 TODO marker to finish" : $"Leaves {count} TODO markers to finish");
+            var (document, token) = added[0];
+            var annotatedRoot = await after.GetDocument(document)!.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+            var annotated = token.WithAdditionalAnnotations(warning, new SyntaxAnnotation(NavigationKind));
+            return after.WithDocumentSyntaxRoot(document, annotatedRoot!.ReplaceToken(token, annotated));
+        }
+
+        /// <summary>The token after a comment: the one it belongs to, or the next when it trails a token on its line.</summary>
+        private static SyntaxToken CodeAfter(SyntaxTrivia comment) =>
+            comment.Token.TrailingTrivia.Contains(comment) ? comment.Token.GetNextToken() : comment.Token;
+
+        /// <summary>Where each change's new text lies in the changed text.</summary>
+        private static List<Microsoft.CodeAnalysis.Text.TextSpan> NewSpans(IEnumerable<Microsoft.CodeAnalysis.Text.TextChange> changes)
+        {
+            var spans = new List<Microsoft.CodeAnalysis.Text.TextSpan>();
+            var shift = 0;
+            foreach (var change in changes.OrderBy(c => c.Span.Start))
+            {
+                var length = change.NewText?.Length ?? 0;
+                spans.Add(new Microsoft.CodeAnalysis.Text.TextSpan(change.Span.Start + shift, length));
+                shift += length - change.Span.Length;
+            }
+
+            return spans;
         }
 
         /// <summary>Roslyn's batch fixer, except for fixes that change more than one document's text, such as a rename.</summary>
@@ -143,23 +209,120 @@ namespace Rules.Engine
     }
 
     /// <summary>
-    /// The fix derived from `forbid attribute A`: removes the flagged attribute, and its brackets
-    /// when it is the only attribute in them.
+    /// Removes attributes, and their brackets when no other attribute is left in them. The fix
+    /// derived from `forbid attribute A` removes the flagged attribute; `remove attribute A`
+    /// removes each A, or attribute derived from it, on a declaration.
     /// </summary>
     public sealed class RemoveAttributeFix : FixAction
     {
+        private readonly string? _attribute;
+        private readonly string[] _imports = Array.Empty<string>();
+        private readonly FixPlace _place;
+
+        /// <summary>The derived fix: removes the attribute the diagnostic is on.</summary>
+        public RemoveAttributeFix()
+        {
+        }
+
+        /// <summary>`remove attribute A`: removes each A on the declaration at <paramref name="place"/>.</summary>
+        /// <param name="attribute">The attribute type's name, as for <see cref="SymbolPredicate.Attribute"/>.</param>
+        public RemoveAttributeFix(string attribute, FixPlace place, params string[] imports)
+        {
+            _attribute = attribute;
+            _place = place;
+            _imports = imports;
+        }
+
+        /// <summary>
+        /// `remove attribute A` is offered where the declaration has an attribute written with
+        /// A's simple name, with or without "Attribute"; applying it checks the type.
+        /// </summary>
+        public override IEnumerable<string?> Variants(Diagnostic diagnostic)
+        {
+            if (_attribute == null)
+            {
+                yield return null;
+                yield break;
+            }
+
+            if (diagnostic.Location.SourceTree?.GetRoot() is { } root
+                && DeclarationSyntax.For(root, diagnostic, _place) is { } declaration
+                && Written(declaration).Any(a => Spells(a, _attribute)))
+            {
+                yield return null;
+            }
+        }
+
         public override async Task<Document> ApplyAsync(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)
         {
             var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-            var attribute = root?.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true).FirstAncestorOrSelf<AttributeSyntax>();
-            if (root == null || attribute?.Parent is not AttributeListSyntax list)
+            if (root == null)
             {
                 return document;
             }
 
-            return document.WithSyntaxRoot(list.Attributes.Count > 1
-                ? root.RemoveNode(attribute, SyntaxRemoveOptions.KeepNoTrivia)!
-                : RemoveList(root, list));
+            if (_attribute == null)
+            {
+                var flagged = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true).FirstAncestorOrSelf<AttributeSyntax>();
+                return flagged == null ? document : document.WithSyntaxRoot(Remove(root, new[] { flagged }));
+            }
+
+            var model = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+            if (model == null || DeclarationSyntax.For(root, diagnostic, _place) is not { } declaration)
+            {
+                return document;
+            }
+
+            var types = SymbolResolver.ResolveAttribute(model.Compilation, _attribute, _imports);
+            var matching = Written(declaration)
+                .Where(a => model.GetTypeInfo(a, cancellationToken).Type is INamedTypeSymbol type && types.Any(t => SymbolPredicate.IsOrInherits(type, t)))
+                .ToList();
+            return matching.Count == 0 ? document : document.WithSyntaxRoot(Remove(root, matching));
+        }
+
+        /// <summary>The attributes written on the declaration itself, not on its members.</summary>
+        private static IEnumerable<AttributeSyntax> Written(SyntaxNode declaration) => declaration switch
+        {
+            MemberDeclarationSyntax member => member.AttributeLists.SelectMany(l => l.Attributes),
+            LocalFunctionStatementSyntax function => function.AttributeLists.SelectMany(l => l.Attributes),
+            ParameterSyntax parameter => parameter.AttributeLists.SelectMany(l => l.Attributes),
+            TypeParameterSyntax typeParameter => typeParameter.AttributeLists.SelectMany(l => l.Attributes),
+            _ => Enumerable.Empty<AttributeSyntax>(),
+        };
+
+        /// <summary>Whether the attribute is written with the type's simple name, with or without "Attribute".</summary>
+        private static bool Spells(AttributeSyntax attribute, string type)
+        {
+            var simple = type.Substring(type.LastIndexOf('.') + 1);
+            var bare = simple.EndsWith("Attribute", StringComparison.Ordinal) ? simple.Substring(0, simple.Length - "Attribute".Length) : simple;
+            var written = attribute.Name switch
+            {
+                QualifiedNameSyntax qualified => qualified.Right.Identifier.ValueText,
+                AliasQualifiedNameSyntax alias => alias.Name.Identifier.ValueText,
+                SimpleNameSyntax name => name.Identifier.ValueText,
+                _ => "",
+            };
+            return written == bare || written == bare + "Attribute";
+        }
+
+        /// <summary>Removes each attribute in turn, keeping the text around brackets that go.</summary>
+        private static SyntaxNode Remove(SyntaxNode root, IEnumerable<AttributeSyntax> attributes)
+        {
+            var annotation = new SyntaxAnnotation();
+            root = root.ReplaceNodes(attributes, (_, a) => a.WithAdditionalAnnotations(annotation));
+            while (root.GetAnnotatedNodes(annotation).OfType<AttributeSyntax>().FirstOrDefault() is { } attribute)
+            {
+                if (attribute.Parent is not AttributeListSyntax list)
+                {
+                    break;
+                }
+
+                root = list.Attributes.Count > 1
+                    ? root.RemoveNode(attribute, SyntaxRemoveOptions.KeepNoTrivia)!
+                    : RemoveList(root, list);
+            }
+
+            return root;
         }
 
         /// <summary>

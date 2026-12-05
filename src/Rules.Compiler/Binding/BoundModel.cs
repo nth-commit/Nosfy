@@ -64,15 +64,30 @@ namespace Rules.Compiler.Binding
     /// <param name="TitleFormat">The code action's title, with placeholders numbered as in MessageFormat.</param>
     public sealed record BoundFix(string TitleFormat, BoundFixAction Action);
 
-    public union BoundFixAction(BoundDerivedFix, BoundSubstituteFix, BoundAddAttributeFix, BoundSequenceFix, BoundCustomFix);
+    public union BoundFixAction(BoundDerivedFix, BoundSubstituteFix, BoundRenameFix, BoundAddAttributeFix, BoundRemoveAttributeFix, BoundModifierFix, BoundSequenceFix, BoundCustomFix);
 
-    /// <summary>`add attribute "T"`: the attribute's C#, and where it goes: an AttributePlace member's name.</summary>
+    /// <summary>
+    /// `add attribute "T"`: the attribute's C#, as a format with {0} for {name}, and where it goes:
+    /// a FixPlace member's name.
+    /// </summary>
     public sealed record BoundAddAttributeFix(string Attribute, string Place);
+
+    /// <summary>`remove attribute A`: each A on the declaration at Place, a FixPlace member's name.</summary>
+    public sealed record BoundRemoveAttributeFix(BoundAttributeType Attribute, string Place);
+
+    /// <summary>`add M` or `remove M`: the keyword, on the declaration at Place, a FixPlace member's name.</summary>
+    public sealed record BoundModifierFix(string Keyword, bool Add, string Place);
+
+    /// <summary>`substitute T` on a rule that flags declarations: the new name, as a format with {0} for the current one.</summary>
+    public sealed record BoundRenameFix(string Format);
 
     /// <summary>A fix's several actions, applied in order as one code action.</summary>
     public sealed record BoundSequenceFix(ImmutableArray<BoundFixAction> Actions);
 
-    /// <summary>`substitute T`: replace the flagged reference with C#, its TODO markers written.</summary>
+    /// <summary>
+    /// `substitute T`: replace the flagged reference with C#, its TODO markers written, as a format
+    /// with {0} for {name}, {1} for {target} and {2} for {site}.
+    /// </summary>
     public sealed record BoundSubstituteFix(string Code);
 
     /// <summary>

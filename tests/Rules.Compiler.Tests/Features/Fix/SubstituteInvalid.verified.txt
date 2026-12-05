@@ -1,4 +1,4 @@
-error RULES003 (5,9): 'substitute' replaces a reference, and this rule flags attributes
+error RULES003 (5,9): 'substitute' replaces a flagged reference or renames a flagged declaration, and this rule flags attributes
    5 |         substitute "global::System.ObsoleteAttribute"
      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -45,5 +45,17 @@ error RULES003 (63,33): Unknown placeholder '{arguments}' in a $todo's note; use
 error RULES003 (69,26): In an interpolation hole, C# reads the first ':' of 'global::' as the start of a format; put the expression in parentheses, as in {{(global::System.DateTime.UtcNow)}}
   69 |         substitute "$\"{{global::System.DateTime.UtcNow}}\""
      |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error RULES003 (77,20): 'substitute' on a rule that flags names renames the declaration, so its template is the new name, as in "{name}Async"; a name has no room for a $todo
+  77 |         substitute "{name}$todo(\"Pick a suffix\")"
+     |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error RULES003 (85,20): 'substitute' on a rule that flags names renames the declaration, so its template is the new name, as in "{name}Async"; this one isn't a C# name
+  85 |         substitute "{name} Async"
+     |                    ^^^^^^^^^^^^^^
+
+error RULES003 (91,21): Unknown placeholder '{target}' in a fix template; use {name}, and '{{' and '}}' for braces of their own
+  91 |         substitute "{target}"
+     |                     ^^^^^^^^
 
 No analyzer generated.

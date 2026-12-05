@@ -129,7 +129,11 @@ namespace Rules.Compiler.Generation
                 _ => throw new System.InvalidOperationException("The binder derives no fix from this effect."),
             },
             BoundSubstituteFix substitute => $"new {Engine}.SubstituteFix({Literal(substitute.Code)})",
-            BoundAddAttributeFix add => $"new {Engine}.AddAttributeTemplateFix({Literal(add.Attribute)}, {Engine}.AttributePlace.{add.Place})",
+            BoundRenameFix rename => $"new {Engine}.TemplateRenameFix({Literal(rename.Format)})",
+            BoundAddAttributeFix add => $"new {Engine}.AddAttributeTemplateFix({Literal(add.Attribute)}, {Engine}.FixPlace.{add.Place})",
+            BoundRemoveAttributeFix remove => $"new {Engine}.RemoveAttributeFix({Literal(remove.Attribute.Reference)}, {Engine}.FixPlace.{remove.Place}{string.Concat(remove.Attribute.Imports.Select(i => ", " + Literal(i)))})",
+            BoundModifierFix { Add: true } add => $"new {Engine}.AddModifierFix({Literal(add.Keyword)}, {Engine}.FixPlace.{add.Place})",
+            BoundModifierFix remove => $"new {Engine}.RemoveModifierFix({Literal(remove.Keyword)}, {Engine}.FixPlace.{remove.Place})",
             BoundSequenceFix sequence => $"new {Engine}.SequenceFix({string.Join(", ", sequence.Actions.Select(FixAction))})",
             BoundCustomFix custom => $"new {Engine}.CustomFix({Identifier(custom.Method)})",
         };

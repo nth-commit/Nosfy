@@ -142,3 +142,20 @@ rule ADD005 "Console only in code the debugger skips, said in brackets"
                 public void Greet() => System.Console.WriteLine("Hello");
             }
             ```
+
+rule ADD006 "Types say what they are"
+    require attribute System.ComponentModel.Description
+        class
+
+    fix "Describe {symbol}"
+        add attribute "global::System.ComponentModel.Description(\"The {name} type\")"
+
+        example "{name} is the flagged declaration's simple name" ```
+            public class [|Order|] { }
+            ```
+        becomes ```
+            using System.ComponentModel;
+
+            [Description("The Order type")]
+            public class Order { }
+            ```
