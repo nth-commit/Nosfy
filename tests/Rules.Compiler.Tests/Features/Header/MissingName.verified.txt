@@ -1,5 +1,0 @@
-error RULES001 (1,10): Expected the rule set's namespace, found the end of the line
-   1 | namespace
-     |          ^
-
-No analyzer generated.

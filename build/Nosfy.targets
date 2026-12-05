@@ -1,0 +1,90 @@
+<Project>
+
+  <!--
+    Import this into a netstandard2.0 class library to make it a rule set:
+    every .nosfy file in the project compiles to a DiagnosticAnalyzer in the
+    library's assembly, and the examples in the .nosfy files run after each build.
+
+    Consumers reference the library as an analyzer:
+      <ProjectReference Include="..." OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+
+    Set RunRuleExamples=false to skip the examples.
+  -->
+
+  <PropertyGroup>
+    <NosfyRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..'))</NosfyRoot>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <!-- The rules file is the release record for its rule IDs. -->
+    <!-- The code fix provider shares the analyzer's assembly. The analyzer never touches
+         Workspaces types, so the compiler loads it without them. -->
+    <NoWarn>$(NoWarn);RS2008;RS1038</NoWarn>
+    <RunRuleExamples Condition="'$(RunRuleExamples)' == ''">true</RunRuleExamples>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" PrivateAssets="all" />
+
+    <!-- The engine is compiled into the rule set, so the analyzer is one assembly. -->
+    <Compile Include="$(NosfyRoot)src/Nosfy.Engine/**/*.cs"
+             Exclude="$(NosfyRoot)src/Nosfy.Engine/bin/**;$(NosfyRoot)src/Nosfy.Engine/obj/**"
+             Link="Nosfy.Engine/%(RecursiveDir)%(Filename)%(Extension)"
+             Visible="false" />
+
+    <AdditionalFiles Include="**/*.nosfy" Exclude="$(DefaultItemExcludes)" />
+
+    <!-- A .nosfy file without a namespace line takes the project's RootNamespace. -->
+    <CompilerVisibleProperty Include="RootNamespace" />
+
+    <ProjectReference Include="$(NosfyRoot)src/Nosfy.Compiler/Nosfy.Compiler.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+
+    <!-- Built first, and restored with this project, so the examples can run after build. -->
+    <ProjectReference Include="$(NosfyRoot)src/Nosfy.ExampleRunner/Nosfy.ExampleRunner.csproj"
+                      ReferenceOutputAssembly="false"
+                      SkipGetTargetFrameworkProperties="true"
+                      GlobalPropertiesToRemove="TargetFramework"
+                      Private="false"
+                      Condition="'$(RunRuleExamples)' == 'true'" />
+  </ItemGroup>
+
+  <!--
+    The stamp path is spelled out in the target: this file is imported in the
+    project body, before the SDK sets IntermediateOutputPath, so a top-level
+    property would see it empty. A target's attributes and tasks see final values.
+  -->
+  <Target Name="RunRuleExamples"
+          AfterTargets="Build"
+          Condition="'$(RunRuleExamples)' == 'true' and '$(DesignTimeBuild)' != 'true'"
+          Inputs="@(AdditionalFiles->WithMetadataValue('Extension', '.nosfy'));$(TargetPath)"
+          Outputs="$(IntermediateOutputPath)rules-examples.stamp">
+
+    <MSBuild Projects="$(NosfyRoot)src/Nosfy.ExampleRunner/Nosfy.ExampleRunner.csproj"
+             Targets="GetTargetPath"
+             RemoveProperties="TargetFramework">
+      <Output TaskParameter="TargetOutputs" ItemName="_NosfyExampleRunner" />
+    </MSBuild>
+
+    <PropertyGroup>
+      <_NosfyDotnet>$(DOTNET_HOST_PATH)</_NosfyDotnet>
+      <_NosfyDotnet Condition="'$(_NosfyDotnet)' == ''">dotnet</_NosfyDotnet>
+      <_NosfyFiles>@(AdditionalFiles->WithMetadataValue('Extension', '.nosfy')->'&quot;%(FullPath)&quot;', ' ')</_NosfyFiles>
+    </PropertyGroup>
+
+    <!-- The runner prints failures as canonical errors, which fail this task on their own. -->
+    <Exec Command="&quot;$(_NosfyDotnet)&quot; exec &quot;@(_NosfyExampleRunner)&quot; --analyzer &quot;$(TargetPath)&quot; --root-namespace &quot;$(RootNamespace)&quot; $(_NosfyFiles)"
+          IgnoreExitCode="true">
+      <Output TaskParameter="ExitCode" PropertyName="_NosfyExampleExitCode" />
+    </Exec>
+    <Error Condition="'$(_NosfyExampleExitCode)' != '0'"
+           Text="The rule example runner exited with code $(_NosfyExampleExitCode)." />
+
+    <Touch Files="$(IntermediateOutputPath)rules-examples.stamp" AlwaysCreate="true" />
+    <ItemGroup>
+      <FileWrites Include="$(IntermediateOutputPath)rules-examples.stamp" />
+    </ItemGroup>
+  </Target>
+
+</Project>

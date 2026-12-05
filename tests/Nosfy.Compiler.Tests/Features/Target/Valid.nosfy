@@ -1,0 +1,44 @@
+// `target` picks the reference assemblies the preludes and examples compile
+// against. Each part below uses TimeProvider, which .NET 8 has and
+// netstandard2.0 doesn't (see DefaultTarget*.nosfy).
+target "net8.0"
+
+// A named prelude compiles to its own assembly against the target.
+prelude "Contoso.Clocks" ```
+    namespace Contoso.Clocks
+    {
+        public static class SystemClock
+        {
+            public static System.TimeProvider Time => System.TimeProvider.System;
+        }
+    }
+    ```
+
+// An unnamed prelude compiles into each example, against the target.
+prelude ```
+    public interface IClock
+    {
+        System.TimeProvider Time { get; }
+    }
+    ```
+
+rule TGT001 "Read the clock through TimeProvider"
+    forbid System.DateTime.UtcNow
+
+    example "an example compiles against the target" ```
+        public class Clock : IClock
+        {
+            public System.TimeProvider Time => Contoso.Clocks.SystemClock.Time;
+
+            public System.DateTime Read() => System.DateTime.[|UtcNow|];
+        }
+        ```
+
+    nonexample "a nonexample compiles against the target" ```
+        public class Clock : IClock
+        {
+            public System.TimeProvider Time => Contoso.Clocks.SystemClock.Time;
+
+            public System.DateTimeOffset Read() => Time.GetUtcNow();
+        }
+        ```

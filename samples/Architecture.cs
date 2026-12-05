@@ -10,7 +10,7 @@ using Microsoft.CodeAnalysis.Simplification;
 namespace Contoso
 {
     // The rules project's half of the generated analyzer: the fix's `custom AddControllerBase` in
-    // Architecture.rules calls this method.
+    // Architecture.nosfy calls this method.
     partial class Architecture
     {
         /// <summary>

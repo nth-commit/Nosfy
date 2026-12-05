@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="Verify.Xunit" />
+    <!-- A .NET 11 build of Roslyn, from the dotnet-tools feed, newer than the 4.14 the generator builds against: the
+         generator tests compile the code it writes, which uses union types. Workspaces, which
+         the example runner brings in, has to match the compiler. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="5.9.0-1.26381.105" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" VersionOverride="5.9.0-1.26381.105" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Nosfy.Compiler/Nosfy.Compiler.csproj" />
+    <ProjectReference Include="../../src/Nosfy.ExampleRunner/Nosfy.ExampleRunner.csproj" />
+    <!-- The grammar tests use its EBNF reader and analysis, and run it as a generator on grammars of their own. -->
+    <ProjectReference Include="../../src/Nosfy.ParserGenerator/Nosfy.ParserGenerator.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- A feature case's .cs file belongs to the rule set it builds (FeatureTests), not to this project. -->
+    <Compile Remove="Features/**/*.cs" />
+    <None Include="Features/**/*.cs" />
+    <!-- Snapshots of generated code (GeneratedCodeTests) are C# for reading, not part of this project. -->
+    <Compile Remove="GeneratedCode/**/*.cs" />
+    <None Include="GeneratedCode/**/*.cs" />
+  </ItemGroup>
+
+</Project>

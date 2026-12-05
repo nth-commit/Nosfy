@@ -1,0 +1,84 @@
+namespace Contoso.Custom
+
+target "net8.0"
+
+// A `forbid` of references warns (NOSFY005) at each `custom` that nothing
+// beside it narrows to named types or members: a name, or a pattern with a
+// name in it, joined to it by AND. Without one, the analyzer binds every name
+// in the code to call the method. The rule still builds and reports.
+
+selector Legacy
+    class
+    custom IsObsolete
+
+selector LegacyConsole
+    System.Console
+    custom IsObsolete
+
+rule UNN001 "Alone, it warns"
+    forbid custom IsObsolete
+
+    example ```
+        using System;
+
+        namespace Contoso.Orders
+        {
+            [Obsolete]
+            public class Ledger { }
+
+            public class Orders
+            {
+                public [|Ledger|] Open() => new [|Ledger|]();
+            }
+        }
+        ```
+
+rule UNN002 "Beside a name with 'or', it warns"
+    forbid System.Console or custom IsObsolete
+
+rule UNN003 "Through a selector, it warns at the reference"
+    forbid Legacy
+
+rule UNN004 "Under 'in', it warns"
+    forbid in custom IsObsolete
+
+rule UNN005 "After a name, it doesn't"
+    forbid System.Console
+        custom IsObsolete
+
+rule UNN006 "After a pattern with a name in it, it doesn't"
+    forbid Contoso.Legacy.**
+        custom IsObsolete
+
+rule UNN007 "In a selector that names its symbols, it doesn't"
+    forbid LegacyConsole
+
+rule UNN008 "In a restrict, its occurrence names the symbols"
+    restrict Contoso.Infrastructure.** to custom IsObsolete
+
+rule UNN009 "On declarations, it doesn't"
+    forbid attribute System.ObsoleteAttribute
+        custom IsObsolete
+
+// A `custom` runs after the conditions beside it, wherever it is written, so
+// it sees only symbols that pass them. IsLedger casts to a type, and the
+// example's code also refers to methods.
+rule UNN010 "Before a pattern, it runs after it"
+    forbid custom IsLedger
+        Contoso.Orders.*
+
+    example ```
+        namespace Contoso.Orders
+        {
+            public class Ledger { }
+
+            public class Orders
+            {
+                public [|Ledger|] Open()
+                {
+                    System.Console.WriteLine("open");
+                    return new [|Ledger|]();
+                }
+            }
+        }
+        ```

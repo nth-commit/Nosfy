@@ -1,0 +1,25 @@
+error NOSFY003 (5,47): An 'add attribute' template must be valid C# for a single attribute (or attribute list)
+   5 |         add attribute "global::System.Obsolete] [global::System.Serializable"
+     |                                               ^
+
+error CS1026 (11,48): ) expected
+  11 |         add attribute "global::System.Obsolete("
+     |                                                ^
+
+error NOSFY003 (18,9): 'on site' and 'on site type' are for a rule that flags references, and this rule flags declarations that lack something; leave the target out to change the flagged declaration
+  18 |         add attribute "global::System.Obsolete" on site
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY002 (24,9): 'add attribute … on symbol' for a rule that flags references is not supported by this version of the rules compiler
+  24 |         add attribute "global::System.Obsolete" on symbol
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (30,48): An 'add attribute' template must be valid C# for a single attribute (or attribute list)
+  30 |         add attribute "[global::System.Obsolete] [global::System.Serializable]"
+     |                                                ^
+
+error NOSFY003 (36,23): An 'add attribute' template must be valid C# for a single attribute (or attribute list)
+  36 |         add attribute "[ ]"
+     |                       ^^^^^
+
+No analyzer generated.

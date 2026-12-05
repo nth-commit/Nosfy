@@ -1,0 +1,5 @@
+error NOSFY003 (3,1): A rules file's name is its analyzer's class name, so 'not-an-identifier' must be a C# identifier that isn't a keyword; rename the file, as in 'NotAnIdentifier.nosfy'
+   3 | rule HDR001 "A rule"
+     | ^
+
+No analyzer generated.

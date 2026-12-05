@@ -1,0 +1,9 @@
+error NOSFY003 (2,28): An occurrence is one attribute, modifier, name or file, and this effect's is 'attribute Audit'
+   2 |     forbid attribute Audit attribute Reviewed
+     |                            ^^^^^^^^^^^^^^^^^^
+
+error NOSFY002 (5,30): A closed generic type reference is not supported by this version of the rules compiler
+   5 |     forbid attribute Contoso.Tag<int>
+     |                              ^^^^^^^^
+
+No analyzer generated.

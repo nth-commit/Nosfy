@@ -1,0 +1,37 @@
+error NOSFY003 (2,18): A 'require file' with a wildcard can't say which file name would satisfy it; give the whole name, as in 'file "{name}.cs"'
+   2 |     require file "*.cs"
+     |                  ^^^^^^
+
+error NOSFY003 (6,17): A file glob matches a document's file name, and directories aren't compared; leave out the directories
+   6 |     forbid file "Orders/*.cs"
+     |                 ^^^^^^^^^^^^^
+
+error NOSFY003 (10,17): Unknown placeholder '{type}' in a file glob; use {name}, the symbol's simple name
+  10 |     forbid file "{type}.cs"
+     |                 ^^^^^^^^^^^
+
+error NOSFY003 (14,13): This rule's declarations are methods, and 'file' checks the documents that top-level types are declared in, so it would never report
+  14 |     require file "{name}.cs"
+     |             ^^^^^^^^^^^^^^^^
+
+error NOSFY003 (18,5): A 'require' needs a condition that says which declarations must have 'file "{name}.cs"', such as a kind, a selector or 'in', as in 'class' on the line after 'require modifier sealed'
+  18 |     require file "{name}.cs"
+     |     ^^^^^^^
+
+error NOSFY003 (24,9): This fix has no actions, so it is derived from the effect, and a 'forbid file' has no fix to derive, since the file's right name is up to a person; give the fix a 'custom' action that calls a C# method in the rules project
+  24 |     fix "Rename"
+     |         ^^^^^^^^
+
+error NOSFY003 (27,13): The '{expected}' placeholder is the name that a 'require' with name tests or 'file' asks for, and this message is for a rule that flags files
+  27 |     message "{symbol} should be in {expected}"
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (32,26): An occurrence is one attribute, modifier, name or file, and this effect's is 'file "*.g.cs"'
+  32 |     forbid file "*.g.cs" modifier partial
+     |                          ^^^^^^^^^^^^^^^^
+
+error NOSFY003 (36,17): A file glob needs a file name to match, as in "{name}.cs"
+  36 |     forbid file ""
+     |                 ^^
+
+No analyzer generated.

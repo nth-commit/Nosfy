@@ -1,0 +1,17 @@
+error NOSFY003 (2,12): No selector is named 'Unknown'; a single name must be a selector or a C# type keyword such as 'bool'
+   2 |     forbid Unknown
+     |            ^^^^^^^
+
+error NOSFY002 (5,39): A closed generic type reference is not supported by this version of the rules compiler
+   5 |     forbid System.Collections.Generic.List<int>
+     |                                       ^^^^^^^^^
+
+error NOSFY001 (8,11): Expected a condition, found the end of the line
+   8 |     forbid
+     |           ^
+
+error NOSFY001 (11,27): Expected the end of the line, found ','
+  11 |     forbid System.Console ,
+     |                           ^
+
+No analyzer generated.

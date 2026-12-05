@@ -1,0 +1,28 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="nosfy.ebnf" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Nosfy.Compiler/Nosfy.Compiler.csproj" />
+    <Project Path="src/Nosfy.Engine/Nosfy.Engine.csproj" />
+    <Project Path="src/Nosfy.ExampleRunner/Nosfy.ExampleRunner.csproj" />
+    <Project Path="src/Nosfy.ParserGenerator/Nosfy.ParserGenerator.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Nosfy.Compiler.Tests/Nosfy.Compiler.Tests.csproj" />
+  </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Nosfy.Benchmarks/Nosfy.Benchmarks.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <File Path="samples/Architecture.nosfy" />
+    <File Path="samples/Style.nosfy" />
+  </Folder>
+  <Folder Name="/samples/Minimal/">
+    <Project Path="samples/Minimal/Rules/Contoso.Minimal.Rules.csproj" />
+    <Project Path="samples/Minimal/Consumer/Contoso.Minimal.Consumer.csproj" />
+  </Folder>
+  <Folder Name="/build/">
+    <File Path="build/Nosfy.targets" />
+  </Folder>
+</Solution>

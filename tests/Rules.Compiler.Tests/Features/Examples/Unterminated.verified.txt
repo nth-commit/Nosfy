@@ -1,5 +1,0 @@
-error RULES001 (4,13): Unterminated code block; close it with ``` on a line of its own
-   4 |     example ```
-     |             ^^^
-
-No analyzer generated.

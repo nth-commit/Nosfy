@@ -1,0 +1,73 @@
+error NOSFY010 (5,9): FIX001 fix example "the becomes block differs": the fixed code differs from the 'becomes' block at line 2: expected a blank line, but the fix wrote the end of the code
+   5 |         example "the becomes block differs" ```
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY010 (15,9): FIX001 fix example "the first block raises nothing": expected FIX001, but it wasn't reported
+  15 |         example "the first block raises nothing" ```
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY010 (27,5): FIX002 example "marked in the wrong place": expected FIX002 at 'Order' (2,14), but it was reported at 'System.Serializable' (1,2)
+  27 |     example "marked in the wrong place" ```
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY010 (51,9): FIX003 fix example 1 ("on a field"): the fixed code differs from the 'becomes' block at line 3: expected '    private int count;', but the fix wrote '    private int _count;'
+  51 |         example 1
+     |         ^^^^^^^^^
+
+error NOSFY010 (66,9): FIX004 fix example: the fix renamed the document to "OrderService.cs"; say so with 'becomes in "OrderService.cs"'
+  66 |         example in "Service.cs" ```
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY010 (73,9): FIX004 fix example: the 'becomes' block is in "Orders.cs", but the fix left the document in "OrderService.cs"
+  73 |         example in "Service.cs" ```
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error CS0117 (100,46): FIX005 fix example, its 'becomes' block: 'Trace' does not contain a definition for 'TraceInformatio'
+ 100 |                 public void Greet() => Trace.TraceInformatio(/* TODO(FIX005): Pass the message */);
+     |                                              ^^^^^^^^^^^^^^^
+
+reported FIX001 (warning) (6,16): No Obsolete
+   6 |             [[|System.Obsolete|]]
+     |                ^^^^^^^^^^^^^^^
+
+reported FIX002 (warning) (28,10): No Serializable
+  28 |         [System.Serializable]
+     |          ^^^^^^^^^^^^^^^^^^^
+
+reported FIX003 (warning) (45,16): No NonSerialized
+  45 |             [[|System.NonSerialized|]]
+     |                ^^^^^^^^^^^^^^^^^^^^
+
+reported FIX004 (warning) (67,28): One type per file
+  67 |             public class [|OrderService|] { }
+     |                            ^^^^^^^^^^^^
+
+reported FIX004 (warning) (74,28): One type per file
+  74 |             public class [|OrderService|] { }
+     |                            ^^^^^^^^^^^^
+
+reported FIX005 (warning) (92,57): No Console.WriteLine
+  92 |                 public void Greet() => System.Console.[|WriteLine|]("Hello");
+     |                                                         ^^^^^^^^^
+
+fixed FIX001 (6,16): Remove [Obsolete]
+   6 |             [[|System.Obsolete|]]
+     |                ^^^^^^^^^^^^^^^
+
+fixed FIX003 (45,16): Remove [NonSerialized]
+  45 |             [[|System.NonSerialized|]]
+     |                ^^^^^^^^^^^^^^^^^^^^
+
+fixed FIX004 (67,28): Rename file to OrderService.cs
+  67 |             public class [|OrderService|] { }
+     |                            ^^^^^^^^^^^^
+
+fixed FIX004 (74,28): Rename file to OrderService.cs
+  74 |             public class [|OrderService|] { }
+     |                            ^^^^^^^^^^^^
+
+fixed FIX005 (92,57): Log it
+  92 |                 public void Greet() => System.Console.[|WriteLine|]("Hello");
+     |                                                         ^^^^^^^^^
+
+Examples: 1 passed, 7 failed.

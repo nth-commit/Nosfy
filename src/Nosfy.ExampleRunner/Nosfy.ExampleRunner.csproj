@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Runs the examples in .nosfy files against the analyzer built from them.
+    build/Nosfy.targets calls it after a rule-set project builds.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Nosfy.ExampleRunner</RootNamespace>
+    <!-- Roll forward so the runner also starts where only a newer runtime is installed. -->
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Nosfy.Compiler/Nosfy.Compiler.csproj" />
+    <!-- Name checks resolve names exactly as the generated analyzers do. -->
+    <ProjectReference Include="../Nosfy.Engine/Nosfy.Engine.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <!-- Applies the rule sets' code fixes for `example fix` blocks. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
+    <PackageReference Include="Basic.Reference.Assemblies.NetStandard20" />
+    <PackageReference Include="Basic.Reference.Assemblies.NetStandard21" />
+    <PackageReference Include="Basic.Reference.Assemblies.Net472" />
+    <PackageReference Include="Basic.Reference.Assemblies.Net80" />
+    <PackageReference Include="Basic.Reference.Assemblies.Net90" />
+    <PackageReference Include="Basic.Reference.Assemblies.Net100" />
+  </ItemGroup>
+
+</Project>

@@ -1,9 +1,0 @@
-error RULES001 (3,7): Expected the end of the line, found an indented line
-   3 |       forbid System.Console
-     |       ^^^^^^
-
-error RULES001 (4,2): This line's indentation matches no enclosing line
-   4 |  message "x"
-     |  ^^^^^^^
-
-No analyzer generated.

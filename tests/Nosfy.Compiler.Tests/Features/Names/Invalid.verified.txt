@@ -1,0 +1,49 @@
+error NOSFY003 (2,13): A 'require' with 'word' can't say which name would satisfy it; require a 'prefix' or 'suffix', or use 'word' in a 'forbid'
+   2 |     require word "Order"
+     |             ^^^^
+
+error NOSFY003 (6,24): A name has one 'prefix' test, and this is its second; give the alternatives in one, as in 'prefix ("A" or "B")'
+   6 |     require prefix "I" prefix "T"
+     |                        ^^^^^^^^^^
+
+error NOSFY003 (10,24): A name has one case, and this is its second 'case'
+  10 |     forbid case pascal case camel
+     |                        ^^^^^^^^^^
+
+error NOSFY003 (14,20): An empty prefix holds for every name; give the text it must have
+  14 |     require prefix ""
+     |                    ^^
+
+error NOSFY003 (18,31): A word has at least one letter or digit; give the word to look for
+  18 |     forbid word ("Manager" or "")
+     |                               ^^
+
+error NOSFY003 (22,13): The '{expected}' placeholder is the name that a 'require' with name tests or 'file' asks for, and this message is for a rule that flags names
+  22 |     message "{symbol} should be {expected}"
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (27,13): The '{expected}' placeholder is the name that a 'require' with name tests or 'file' asks for, and this message is for a rule that flags declarations that lack something
+  27 |     message "{symbol} should be {expected}"
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (32,24): An occurrence is one attribute, modifier, name or file, and this effect's is 'prefix "I"'
+  32 |     require prefix "I" modifier sealed
+     |                        ^^^^^^^^^^^^^^^
+
+error NOSFY003 (36,5): A 'require' needs a condition that says which declarations must have 'prefix "I"', such as a kind, a selector or 'in', as in 'class' on the line after 'require modifier sealed'
+  36 |     require prefix "I"
+     |     ^^^^^^^
+
+error NOSFY003 (42,9): This fix has no actions, so it is derived from the effect, and a 'forbid' of a name without a prefix or suffix has no fix to derive, since a better name needs a person; give the fix a 'custom' action that calls a C# method in the rules project
+  42 |     fix "Rename"
+     |         ^^^^^^^^
+
+error NOSFY003 (48,5): This case flags modifiers, and the rule's first case flags names; a rule's cases all flag one kind of occurrence, so put this check in a rule of its own
+  48 |     case
+     |     ^^^^
+
+error NOSFY003 (56,16): A name has one 'prefix' test, and this is its second; give the alternatives in one, as in 'prefix ("A" or "B")'
+  56 |     prefix "I" prefix "T"
+     |                ^^^^^^^^^^
+
+No analyzer generated.

@@ -1,9 +1,0 @@
-error RULES011 (6,13): 'Microsoft.AspNetCore.Mvc.ControllerBase' doesn't name a namespace, type or member in the examples' references (netstandard2.0)
-   6 |     derives Microsoft.AspNetCore.Mvc.ControllerBase
-     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-matched Fine (34,24): class Order
-  34 |         public class [|Order|] { }
-     |                        ^^^^^
-
-Examples: 1 passed, 0 failed.

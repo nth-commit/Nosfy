@@ -1,0 +1,25 @@
+error NOSFY003 (3,5): 'severity' is set more than once
+   3 |     severity warning
+     |     ^^^^^^^^^^^^^^^^
+
+error NOSFY003 (6,6): Rule ID 'RUL001' is already used in this rule set
+   6 | rule RUL001 "IDs are unique"
+     |      ^^^^^^
+
+error NOSFY003 (9,6): Rule ID 'rul2' must be upper-case letters and digits, ending in a digit (e.g. ARCH001)
+   9 | rule rul2 "IDs are capitals and digits, ending in a digit"
+     |      ^^^^
+
+error NOSFY001 (12,12): Expected a rule title, found the end of the line
+  12 | rule RUL003
+     |            ^
+
+error NOSFY001 (15,6): Rule RUL004 has no effect; add a 'forbid', 'require' or 'restrict' line
+  15 | rule RUL004 "A rule needs an effect"
+     |      ^^^^^^
+
+error NOSFY001 (19,14): Expected error, warning, info or hidden, found identifier 'fatal'
+  19 |     severity fatal
+     |              ^^^^^
+
+No analyzer generated.

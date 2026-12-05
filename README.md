@@ -1,6 +1,6 @@
-# AnalyzerPrototype
+# Nosfy
 
-A prototype language for writing Roslyn analyzers as rules. Each `.rules` file
+A prototype language for writing Roslyn analyzers as rules. Each `.nosfy` file
 describes a rule set: diagnostics, the code they flag, fixes, and examples that
 double as tests. A source generator compiles the file into a
 `DiagnosticAnalyzer`. The examples run on every build of the rule set.
@@ -26,28 +26,28 @@ rule MIN002 "Write output through a logger"
 
 | Path | Contents |
 |---|---|
-| [grammar/rules.ebnf](grammar/rules.ebnf) | Language specification: syntax, layout rules and static semantics |
-| [samples/Architecture.rules](samples/Architecture.rules), [samples/Style.rules](samples/Style.rules) | Aspirational rule sets that use the whole language; they drive the roadmap |
+| [nosfy.ebnf](nosfy.ebnf) | Language specification: syntax, layout rules and static semantics |
+| [samples/Architecture.nosfy](samples/Architecture.nosfy), [samples/Style.nosfy](samples/Style.nosfy) | Aspirational rule sets that use the whole language; they drive the roadmap |
 | [samples/Minimal](samples/Minimal) | A rule set the compiler supports today, and a console app that consumes it |
-| [src/Rules.Compiler](src/Rules.Compiler) | Source generator: lexer, parser, binder, emitter |
-| [src/Rules.Engine](src/Rules.Engine) | Runtime base class and symbol matching, compiled into each rule set |
-| [src/Rules.ExampleRunner](src/Rules.ExampleRunner) | Runs a rules file's examples against the built analyzer |
-| [src/Rules.ParserGenerator](src/Rules.ParserGenerator) | Source generator that writes a recovering LL(2) parser from an EBNF grammar; the tests use it on `grammar/rules.ebnf` |
-| [build/Rules.targets](build/Rules.targets) | MSBuild import that turns a class library into a rule set |
-| [tests/Rules.Compiler.Tests](tests/Rules.Compiler.Tests) | Parser, generator, error and robustness tests, plus a grammar checker that keeps the parser and every `.rules` file in line with the EBNF |
-| [tests/Rules.Compiler.Tests/Features](tests/Rules.Compiler.Tests/Features) | End-to-end snapshot cases, one folder per DSL feature; a case's `.cs` file is its rules project's code |
-| [benchmarks/Rules.Benchmarks](benchmarks/Rules.Benchmarks) | BenchmarkDotNet benchmarks: the compiler's stages, the incremental generator, and the generated analyzers over C# corpora |
+| [src/Nosfy.Compiler](src/Nosfy.Compiler) | Source generator: lexer, parser, binder, emitter |
+| [src/Nosfy.Engine](src/Nosfy.Engine) | Runtime base class and symbol matching, compiled into each rule set |
+| [src/Nosfy.ExampleRunner](src/Nosfy.ExampleRunner) | Runs a rules file's examples against the built analyzer |
+| [src/Nosfy.ParserGenerator](src/Nosfy.ParserGenerator) | Source generator that writes a recovering LL(2) parser from an EBNF grammar; the tests use it on `nosfy.ebnf` |
+| [build/Nosfy.targets](build/Nosfy.targets) | MSBuild import that turns a class library into a rule set |
+| [tests/Nosfy.Compiler.Tests](tests/Nosfy.Compiler.Tests) | Parser, generator, error and robustness tests, plus a grammar checker that keeps the parser and every `.nosfy` file in line with the EBNF |
+| [tests/Nosfy.Compiler.Tests/Features](tests/Nosfy.Compiler.Tests/Features) | End-to-end snapshot cases, one folder per DSL feature; a case's `.cs` file is its rules project's code |
+| [benchmarks/Nosfy.Benchmarks](benchmarks/Nosfy.Benchmarks) | BenchmarkDotNet benchmarks: the compiler's stages, the incremental generator, and the generated analyzers over C# corpora |
 
 ## Architecture
 
 ```text
- .rules file ──► Lexer ──► Parser ──► Binder ──► Emitter ──► <Namespace>.<File>.g.cs
+ .nosfy file ──► Lexer ──► Parser ──► Binder ──► Emitter ──► <Namespace>.<File>.g.cs
    (AdditionalFiles)   tokens,      syntax     bound      C# source        │
                        INDENT/      tree       model                       │ compiled with
-                       DEDENT                                              ▼ Rules.Engine
+                       DEDENT                                              ▼ Nosfy.Engine
                                                                rule set assembly (one DLL)
                                                                            │
-                                     Rules.ExampleRunner ◄─────────────────┤ after build
+                                     Nosfy.ExampleRunner ◄─────────────────┤ after build
                                      compiles each example,                │
                                      checks the [| |] spans                ▼
                                                                consumers reference it
@@ -55,37 +55,37 @@ rule MIN002 "Write output through a logger"
 ```
 
 **Compiler** (`netstandard2.0`, runs inside the C# compiler as an incremental
-generator). `RulesGenerator` picks up every `.rules` file in `AdditionalFiles`.
+generator). `NosfyGenerator` picks up every `.nosfy` file in `AdditionalFiles`.
 The header gives the analyzer's namespace and the file name gives its class, so
-`Minimal.rules` with `namespace Contoso` compiles to `Contoso.Minimal` in
+`Minimal.nosfy` with `namespace Contoso` compiles to `Contoso.Minimal` in
 `Contoso.Minimal.g.cs`. The header is optional. A file without one takes the
-project's `RootNamespace`, which `build/Rules.targets` passes to the generator
+project's `RootNamespace`, which `build/Nosfy.targets` passes to the generator
 and the example runner.
 
 - `Lexer` turns indentation into `INDENT`/`DEDENT`/`NEWLINE` tokens and reads
   fenced code blocks. Its token kinds, keywords and punctuation are the ones
-  `RulesGrammar` generates from the grammar.
-- `Parser` runs `RulesGrammar`, the parser that `Rules.ParserGenerator`
-  generates from [grammar/rules.ebnf](grammar/rules.ebnf) at build time. It
+  `NosfyGrammar` generates from the grammar.
+- `Parser` runs `NosfyGrammar`, the parser that `Nosfy.ParserGenerator`
+  generates from [nosfy.ebnf](nosfy.ebnf) at build time. It
   recovers line by line, so a file reports every syntax error at once, one
-  per broken line (RULES001). The syntax tree is the typed views the
+  per broken line (NOSFY001). The syntax tree is the typed views the
   generator writes, from the file down to the lines of conditions. A line
   the parser stopped in keeps what it read, with an Error node where it
-  stopped. `RulesGrammar.cs` words the errors: what each place in the grammar
+  stopped. `NosfyGrammar.cs` words the errors: what each place in the grammar
   expects (`ExpectedLabel`), the token found (`FoundLabel`), and the errors
   the grammar's words say less about (`Reword`), as for a lone wildcard, a
   broken line in a rule or fix, and `using` after an item.
 - `Binder` checks the semantics and lowers the syntax tree to `BoundModel`,
   which holds only what the emitter can generate. It reads lines in the order
   they stand and reports a line out of the grammar's order as a syntax error
-  (RULES001): a rule's, case's or fix's line, a selector's condition after
+  (NOSFY001): a rule's, case's or fix's line, a selector's condition after
   its examples, and a header after the first line. It also reports a rule or
   case without an effect, a rule with one case, a selector without
   conditions, and `at` on an effect. The parser keeps a rule's, case's or
   fix's line out of order as a Misplaced node without reporting it
-  (`ReportMisplaced` in `RulesGrammar.cs`). Anything the grammar allows but
-  the compiler can't generate yet is reported as RULES002 at that construct.
-  Semantic errors are RULES003. RULES005 warns of a `custom` in a `forbid` of
+  (`ReportMisplaced` in `NosfyGrammar.cs`). Anything the grammar allows but
+  the compiler can't generate yet is reported as NOSFY002 at that construct.
+  Semantic errors are NOSFY003. NOSFY005 warns of a `custom` in a `forbid` of
   references with nothing beside it that names a type or member.
 - `Emitter` writes one sealed analyzer class with a `DiagnosticDescriptor` per
   rule and a field per selector, and passes the rules' effects to the engine as
@@ -96,7 +96,7 @@ Errors in a rules file are reported at their place in that file, so they show
 up in the IDE and the build like C# errors. The generator emits nothing for a
 file with errors.
 
-**Engine** (`netstandard2.0`). `Rules.targets` compiles its source into the rule
+**Engine** (`netstandard2.0`). `Nosfy.targets` compiles its source into the rule
 set assembly, so the analyzer ships as one DLL. `RuleSetAnalyzer` registers
 only the Roslyn callbacks its rules need. `SymbolPredicate` and
 `SymbolResolver` resolve the names a rule mentions once per compilation, then
@@ -111,17 +111,17 @@ attribute reports each matching attribute in source, and tests the
 declaration it is attached to. The binder lowers `restrict X to P` to a
 `forbid`, so the engine has no separate effect for it.
 
-**Example runner** (`net10.0`). After the rule set builds, `Rules.targets` runs
-it over every `.rules` file in the project. It checks each file in three
+**Example runner** (`net10.0`). After the rule set builds, `Nosfy.targets` runs
+it over every `.nosfy` file in the project. It checks each file in three
 stages, and each stage runs only when the one before it passed:
 
 1. The preludes compile against the reference assemblies of the file's
    `target` (from the Basic.Reference.Assemblies packages).
 2. Every `using`, and every name a selector or rule mentions, resolves in that
-   compilation (RULES011). The runner resolves names with the engine's own
+   compilation (NOSFY011). The runner resolves names with the engine's own
    `SymbolResolver`, so it matches what the analyzer will do.
 3. Each `example` raises its rule at exactly the `[| |]` spans. Each
-   `nonexample` doesn't raise it at all (RULES010). An example inside a
+   `nonexample` doesn't raise it at all (NOSFY010). An example inside a
    `fix` raises the rule as an example does. The fix, applied to each
    diagnostic in turn, gives the example's `becomes` block, which doesn't
    raise the rule. A selector's examples check which declarations it
@@ -142,7 +142,7 @@ forbids beside its `custom`, as in `forbid System.Threading.Tasks.Task<>.Result`
 with `custom InAsyncCode` on the next line, in either order. The analyzer
 then binds only names that can refer to those members, and calls the method
 after the other conditions hold. A `custom` with no name beside it makes the
-analyzer bind every name in the code, and warns (RULES005). A fix's `custom Name` calls
+analyzer bind every name in the code, and warns (NOSFY005). A fix's `custom Name` calls
 `static Task<Document> Name(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)`
 in the same class, and returns the changed document.
 
@@ -169,7 +169,7 @@ need those use `custom`, which calls C# in the rules project. A rule that uses
 A feature belongs in the language when all three hold:
 
 1. It talks about symbols, references or declaration shape.
-2. [grammar/rules.ebnf](grammar/rules.ebnf) can define it without naming a
+2. [nosfy.ebnf](nosfy.ebnf) can define it without naming a
    syntax node kind.
 3. More than one rule in the samples uses it.
 
@@ -232,13 +232,13 @@ dotnet test
 ```
 
 `FeatureTests` runs each case under
-[tests/Rules.Compiler.Tests/Features](tests/Rules.Compiler.Tests/Features)
+[tests/Nosfy.Compiler.Tests/Features](tests/Nosfy.Compiler.Tests/Features)
 through the generator, builds the analyzer, and runs the example runner.
 [Verify](https://github.com/VerifyTests/Verify) compares the outcome with the
 `.verified.txt` file beside the case. A snapshot shows each diagnostic under
 the line it points at, what the analyzer reported in rule examples, which
-symbols each selector matched in its examples, and the example counts. Every feature folder has a `Valid.rules` that passes, plus a
-case for each way the feature can fail. `Unsupported/` records the RULES002
+symbols each selector matched in its examples, and the example counts. Every feature folder has a `Valid.nosfy` that passes, plus a
+case for each way the feature can fail. `Unsupported/` records the NOSFY002
 errors for features that aren't built yet.
 
 When an outcome changes, Verify writes `X.received.txt` and opens a diff tool
@@ -249,24 +249,24 @@ UPDATE_SNAPSHOTS=1 dotnet test
 ```
 
 The tests also hold the parser to the grammar. `GrammarChecker` interprets the
-syntactic productions of [grammar/rules.ebnf](grammar/rules.ebnf) directly.
-`ParserConformanceTests` runs it and `Parser` over every `.rules` file in the
+syntactic productions of [nosfy.ebnf](nosfy.ebnf) directly.
+`ParserConformanceTests` runs it and `Parser` over every `.nosfy` file in the
 repository. Both must accept the same files, and reject each invalid file on
 the same line. The lexer's keywords and punctuation must be exactly the words
 and symbols the grammar quotes. `LookaheadTests` checks that the `Lookahead`
-that `RulesGrammar` sets decides every choice in the grammar. A snapshot lists
+that `NosfyGrammar` sets decides every choice in the grammar. A snapshot lists
 the choices that need a second token. `RobustnessTests` compiles thousands of
 broken copies of the samples: truncated, with a line removed, duplicated or
 re-indented, and with a token removed or replaced. Each copy must end in
 diagnostics that point into the file, never in an exception. A copy that still
 compiles must produce C# that parses.
 
-`Rules.ParserGenerator` is a source generator of its own, packaged apart from
-the compiler: `dotnet pack src/Rules.ParserGenerator`. It writes a predictive
+`Nosfy.ParserGenerator` is a source generator of its own, packaged apart from
+the compiler: `dotnet pack src/Nosfy.ParserGenerator`. It writes a predictive
 parser, a typed syntax tree, and line-by-line error recovery from any W3C EBNF
 grammar. `[GeneratedLexer]` writes only the token types, for a hand-written
 parser. A comment such as `/*: "a condition" */` in the grammar names what a
-syntax error expects. Its [README](src/Rules.ParserGenerator/README.md)
+syntax error expects. Its [README](src/Nosfy.ParserGenerator/README.md)
 describes the attributes, the grammar notation, the typed tree, recovery and
 its build errors. `ParserGeneratorTests` runs it
 on small grammars of their own.
@@ -279,15 +279,15 @@ The consumer breaks every Minimal rule on purpose, so its build shows MIN001,
 MIN002 and MIN003.
 
 ```bash
-dotnet run -c Release --project benchmarks/Rules.Benchmarks -- --filter '*'
+dotnet run -c Release --project benchmarks/Nosfy.Benchmarks -- --filter '*'
 ```
 
-runs the benchmarks. [benchmarks/Rules.Benchmarks/README.md](benchmarks/Rules.Benchmarks/README.md)
+runs the benchmarks. [benchmarks/Nosfy.Benchmarks/README.md](benchmarks/Nosfy.Benchmarks/README.md)
 lists them.
 
 ## Roadmap
 
-The compiler supports the subset that `samples/Minimal/Rules/Minimal.rules`
+The compiler supports the subset that `samples/Minimal/Rules/Minimal.nosfy`
 uses:
 
 - the optional `namespace` header, which defaults to the project's
@@ -330,8 +330,8 @@ uses:
   `parameters contains (…)` for picking overloads
 - `example` and `nonexample`
 
-The goal is to compile [samples/Architecture.rules](samples/Architecture.rules)
-and [samples/Style.rules](samples/Style.rules) and pass all their examples.
+The goal is to compile [samples/Architecture.nosfy](samples/Architecture.nosfy)
+and [samples/Style.nosfy](samples/Style.nosfy) and pass all their examples.
 `SampleExampleTests` already checks that every code block in those samples
 compiles. `SampleRuleTests` cuts the supported selectors and rules out of the
 samples and checks that they pass their examples. It leaves out the fixes the

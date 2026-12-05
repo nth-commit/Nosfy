@@ -1,0 +1,977 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CodeActions;
+using Microsoft.CodeAnalysis.CodeFixes;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Text;
+using Nosfy.Compiler;
+using Nosfy.Compiler.Binding;
+using Nosfy.Compiler.Generation;
+using Nosfy.Compiler.Language;
+using Nosfy.Engine;
+using Token = Nosfy.Compiler.Language.NosfyGrammar.Token;
+
+namespace Nosfy.ExampleRunner
+{
+    /// <summary>A problem the runner found, placed in the rules file.</summary>
+    /// <param name="Id">NOSFY010 for a failed example, NOSFY011 for a name that doesn't resolve, or a C# compiler error ID.</param>
+    public sealed record RunnerDiagnostic(string Path, TextSpan Span, LinePosition Start, string Id, string Message)
+    {
+        /// <summary>MSBuild's canonical error format, so a build shows it at its place in the rules file.</summary>
+        public override string ToString() => $"{Path}({Start.Line + 1},{Start.Character + 1}): error {Id}: {Message}";
+    }
+
+    /// <summary>A diagnostic a rule's analyzer reported in one of its examples, placed in the rules file.</summary>
+    public sealed record ExampleReport(TextSpan Span, string Id, DiagnosticSeverity Severity, string Message);
+
+    /// <summary>A symbol a selector matched in one of its examples, placed in the rules file.</summary>
+    /// <param name="Symbol">The symbol's kind and name, e.g. "class Contoso.Orders.OrdersController".</param>
+    public sealed record SelectorMatch(TextSpan Span, string Selector, string Symbol);
+
+    /// <summary>A fix that a fix's example applied, at the diagnostic it applied to, placed in the rules file.</summary>
+    /// <param name="Title">The code action's title, as the IDE shows it.</param>
+    public sealed record ExampleFix(TextSpan Span, string Id, string Title);
+
+    /// <param name="Passed">Examples and nonexamples that passed.</param>
+    /// <param name="Failed">Examples and nonexamples that ran and failed, by compile error or by the check.</param>
+    /// <param name="Failures">Every problem found, in the examples or before them.</param>
+    /// <param name="Reports">Everything the analyzers reported in rule examples, passing or not.</param>
+    /// <param name="Matches">Everything the selectors matched in selector examples, passing or not.</param>
+    /// <param name="Fixes">The fixes that fixes' examples applied to their first block's diagnostics.</param>
+    public sealed record FileResult(
+        int Passed,
+        int Failed,
+        ImmutableArray<RunnerDiagnostic> Failures,
+        ImmutableArray<ExampleReport> Reports,
+        ImmutableArray<SelectorMatch> Matches,
+        ImmutableArray<ExampleFix> Fixes);
+
+    /// <summary>
+    /// Checks a rules file against the analyzer built from it, in three stages. Each stage
+    /// runs only when the one before it passed, since its errors would only repeat them:
+    /// <list type="number">
+    /// <item>The preludes compile against the target.</item>
+    /// <item>Each `using` names a namespace (or, for an alias, a namespace or type), and each
+    /// name in a selector or rule resolves to one namespace, type or member.</item>
+    /// <item>Each example compiles and raises its rule where marked; each nonexample
+    /// doesn't. A selector's examples check which declarations it matches. A selector or rule
+    /// with a name that didn't resolve, or that uses such a selector, skips this stage.</item>
+    /// </list>
+    /// A file with compile errors (NOSFY001-NOSFY003) is left to the rules compiler, which reports them.
+    /// </summary>
+    public sealed class ExampleRunner
+    {
+        private const string FailureId = "NOSFY010";
+        private const string NameId = "NOSFY011";
+
+        /// <summary>Roslyn's ID for an exception an analyzer throws.</summary>
+        private const string AnalyzerExceptionId = "AD0001";
+
+        private readonly ImmutableArray<DiagnosticAnalyzer> _analyzers;
+        private readonly string? _rootNamespace;
+
+        /// <param name="rootNamespace">The rules project's RootNamespace, which a file without a `namespace` line takes.</param>
+        public ExampleRunner(ImmutableArray<DiagnosticAnalyzer> analyzers, string? rootNamespace = null)
+        {
+            _analyzers = analyzers;
+            _rootNamespace = rootNamespace;
+        }
+
+        public Task<FileResult> RunFileAsync(string path, string text) => new FileRun(this, path, SourceText.From(text)).RunAsync();
+
+        /// <summary>The state of one file's run.</summary>
+        private sealed class FileRun
+        {
+            private readonly ExampleRunner _runner;
+            private readonly string _path;
+            private readonly SourceText _source;
+            private readonly ImmutableArray<RunnerDiagnostic>.Builder _failures = ImmutableArray.CreateBuilder<RunnerDiagnostic>();
+            private readonly ImmutableArray<ExampleReport>.Builder _reports = ImmutableArray.CreateBuilder<ExampleReport>();
+            private readonly ImmutableArray<ExampleFix>.Builder _fixes = ImmutableArray.CreateBuilder<ExampleFix>();
+            private readonly ImmutableArray<SelectorMatch>.Builder _matches = ImmutableArray.CreateBuilder<SelectorMatch>();
+            private int _passed;
+            private int _failed;
+
+            public FileRun(ExampleRunner runner, string path, SourceText source)
+            {
+                _runner = runner;
+                _path = path;
+                _source = source;
+            }
+
+            public async Task<FileResult> RunAsync()
+            {
+                var compiled = NosfyGenerator.Compile(_path, _source.ToString(), rootNamespace: _runner._rootNamespace);
+                if (compiled.RuleSet is { } ruleSet)
+                {
+                    await RunAsync(compiled.Syntax, ruleSet);
+                }
+
+                return new FileResult(_passed, _failed, _failures.ToImmutable(), _reports.ToImmutable(), _matches.ToImmutable(), _fixes.ToImmutable());
+            }
+
+            private async Task RunAsync(NosfyGrammar.FileSyntax syntax, BoundRuleSet ruleSet)
+            {
+                var setup = ExampleSetup.Create(ruleSet.Examples.Target, ruleSet.Examples.Preludes);
+                foreach (var (prelude, error) in setup.Errors)
+                {
+                    var name = prelude.AssemblyName is { } assembly ? $"prelude \"{assembly}\"" : "prelude";
+                    Fail(MapToPrelude(error.Location, prelude), error.Id, $"{name}: {error.GetMessage()}");
+                }
+
+                if (!setup.Errors.IsEmpty || !CheckUsings(setup, ruleSet.Examples))
+                {
+                    return;
+                }
+
+                // Selectors come in dependency order, so each one's selectors are checked before it.
+                var resolvedSelectors = new HashSet<string>();
+                foreach (var selector in ruleSet.Selectors)
+                {
+                    if (CheckNames(setup, ruleSet.Examples, selector.Condition, resolvedSelectors))
+                    {
+                        resolvedSelectors.Add(selector.Name);
+                    }
+                }
+
+                var resolvedRules = new HashSet<string>(ruleSet.Rules
+                    .Where(r => CheckNames(setup, ruleSet.Examples, new BoundAndPredicate(r.Cases.Select(c => Condition(c.Effect)).ToImmutableArray()), resolvedSelectors))
+                    .Select(r => r.Id));
+
+                var selectors = SelectorSource(ruleSet);
+                foreach (var item in syntax.Items)
+                {
+                    switch (item.Choice?.Value)
+                    {
+                        case NosfyGrammar.SelectorSyntax selector when resolvedSelectors.Contains(selector.Identifier!.Text) && selectors != null:
+                            RunSelectorExamples(setup, selector, selectors);
+                            break;
+                        case NosfyGrammar.RuleSyntax rule when resolvedRules.Contains(rule.Identifier!.Text):
+                            await RunExamplesAsync(setup, rule);
+                            break;
+                    }
+                }
+            }
+
+            /// <summary>
+            /// The selectors of the analyzer generated from this file, by name; null when it isn't
+            /// among the analyzers under test. The analyzer carries its own copy of the engine, so
+            /// its selectors are reached by reflection, as tests of a symbol.
+            /// </summary>
+            private Func<string, Compilation, Func<ISymbol, bool>?>? SelectorSource(BoundRuleSet ruleSet)
+            {
+                var analyzer = _runner._analyzers.FirstOrDefault(a => a.GetType().FullName == $"{ruleSet.Namespace}.{ruleSet.ClassName}");
+                var method = analyzer?.GetType().GetMethod("GetSelector", new[] { typeof(string), typeof(Compilation) });
+                if (method == null)
+                {
+                    return null;
+                }
+
+                return (name, compilation) => (Func<ISymbol, bool>?)method.Invoke(analyzer, new object[] { name, compilation });
+            }
+
+            /// <returns>Whether every `using` names something the examples can see.</returns>
+            private bool CheckUsings(ExampleSetup setup, BoundExamples examples)
+            {
+                var ok = true;
+                foreach (var directive in examples.Usings)
+                {
+                    var found = IsNamespace(setup.Compilation, directive.Name) ||
+                        (directive.Alias != null && SymbolResolver.Resolve(setup.Compilation, directive.Name).Any(s => s is INamedTypeSymbol));
+                    if (!found)
+                    {
+                        var what = directive.Alias == null ? "a namespace" : "a namespace or type";
+                        Fail(directive.NameSpan, NameId, $"'{directive.Name}' isn't {what} in {Where(examples)}");
+                        ok = false;
+                    }
+                }
+
+                return ok;
+            }
+
+            /// <returns>
+            /// Whether every name in <paramref name="condition"/> resolves to one namespace, type or
+            /// member, and every selector it uses is among <paramref name="resolvedSelectors"/>. A
+            /// selector's own names are reported where the selector is written.
+            /// </returns>
+            private bool CheckNames(ExampleSetup setup, BoundExamples examples, BoundPredicate condition, HashSet<string> resolvedSelectors)
+            {
+                var ok = SelectorReferences(condition).All(resolvedSelectors.Contains);
+
+                // A `restrict` tests its occurrence's conditions twice; report each name once.
+                foreach (var name in Names(condition).GroupBy(n => n.Span).Select(g => g.First()))
+                {
+                    var written = _source.ToString(name.Span);
+                    var candidates = name.Kind == NameKind.Attribute
+                        ? SymbolResolver.ResolveAttribute(setup.Compilation, name.Reference, name.Imports).Select(t => t.ToDisplayString()).ToList()
+                        : Candidates(setup.Compilation, name);
+                    if (candidates.Count == 1)
+                    {
+                        continue;
+                    }
+
+                    ok = false;
+                    if (candidates.Count > 1)
+                    {
+                        // As in C#, [X] is ambiguous when both X and XAttribute are attributes; only the suffix tells them apart.
+                        var advice = name.Kind == NameKind.Attribute && candidates.Any(c => c.EndsWith("Attribute"))
+                            ? "write the full name, with the 'Attribute' suffix for the type that has it"
+                            : "write the full name";
+                        Fail(name.Span, NameId, $"'{written}' is ambiguous between {string.Join(" and ", candidates)}; {advice}");
+                    }
+                    else
+                    {
+                        var what = name.Kind switch
+                        {
+                            NameKind.Attribute => "an attribute type",
+                            NameKind.Type => "a type",
+                            _ => "a namespace, type or member",
+                        };
+                        var imports = name.Imports.IsEmpty ? "" : $", directly or through 'using {string.Join("', 'using ", name.Imports)}'";
+                        Fail(name.Span, NameId, $"'{written}' doesn't name {what} in {Where(examples)}{imports}");
+                    }
+                }
+
+                return ok;
+            }
+
+            /// <summary>
+            /// What a name resolves to as written, or else through each import; one entry for each
+            /// distinct symbol. A name that must be a type counts only types.
+            /// </summary>
+            private static List<string> Candidates(Compilation compilation, Name name)
+            {
+                IEnumerable<ISymbol> Kept(IEnumerable<ISymbol> symbols) => name.Kind == NameKind.Type ? symbols.OfType<ITypeSymbol>() : symbols;
+
+                var direct = Kept(SymbolResolver.Resolve(compilation, name.Reference)).ToList();
+                if (direct.Count > 0)
+                {
+                    return new List<string> { direct[0].ToDisplayString() };
+                }
+
+                return name.Imports
+                    .SelectMany(import => Kept(SymbolResolver.ResolveImported(compilation, import, name.Reference)).Take(1))
+                    .Select(s => s.ToDisplayString())
+                    .Distinct()
+                    .ToList();
+            }
+
+            /// <summary>
+            /// Runs a rule's examples. The file has no syntax errors, so the rule's lines stand in
+            /// the grammar's order and its view holds them all.
+            /// </summary>
+            private async Task RunExamplesAsync(ExampleSetup setup, NosfyGrammar.RuleSyntax rule)
+            {
+                var id = rule.Identifier!.Text;
+                var analyzers = _runner._analyzers
+                    .Where(a => a.SupportedDiagnostics.Any(d => d.Id == id))
+                    .ToImmutableArray();
+                if (analyzers.IsEmpty)
+                {
+                    // Not part of the analyzer under test.
+                    return;
+                }
+
+                // A rule's examples, or each case's, with the case named in failures. A case's
+                // examples check what that case reports: an earlier case may report the same code.
+                var bodies = rule.RuleBody is { } ruleBody
+                    ? new[] { (Case: (int?)null, Body: ruleBody) }
+                    : rule.RuleCases
+                        .Select((c, i) => (Case: (int?)(i + 1), Body: c.RuleBody!))
+                        .ToArray();
+
+                foreach (var (caseNumber, body) in bodies)
+                {
+                    var checkedId = caseNumber is { } n ? $"{id} case {n}" : id;
+                    // The body's examples, with whether each passed, for a fix's `example N`.
+                    var violations = new List<(NosfyGrammar.ExampleSyntax Example, bool? Passed)>();
+                    foreach (var example in body.Examples)
+                    {
+                        var name = $"{checkedId} {Describe(example)}";
+                        var violation = example.Kind == NosfyGrammar.ExampleKind.Example;
+                        var passed = await CheckAsync(setup, id, caseNumber, name, analyzers, example.CodeBlock!.Token, Path(example), expectViolation: violation, example.Node.Span);
+                        if (violation)
+                        {
+                            violations.Add((example, passed));
+                        }
+
+                        Count(passed);
+                    }
+
+                    var fixes = body.Fixes;
+                    for (var i = 0; i < fixes.Count; i++)
+                    {
+                        // A fix is named by its place when there is more than one.
+                        var fixName = fixes.Count > 1 ? $"fix {i + 1}" : "fix";
+                        foreach (var example in fixes[i].FixBody?.FixExamples ?? Array.Empty<NosfyGrammar.FixExampleSyntax>())
+                        {
+                            if (example.Integer is { } reference)
+                            {
+                                // The binder checked the number. The example was checked as an
+                                // example already; when it failed, its failure stands for both.
+                                var (referenced, passed) = violations[int.Parse(reference.Text) - 1];
+                                var label = referenced.String is { } l ? $" (\"{l.Text}\")" : "";
+                                var name = $"{checkedId} {fixName} example {reference.Text}{label}";
+                                Count(passed == true
+                                    ? await CheckFixAsync(setup, id, caseNumber, i + 1, name, analyzers, example, referenced.CodeBlock!.Token, Path(referenced), checkBefore: false)
+                                    : null);
+                            }
+                            else
+                            {
+                                var name = $"{checkedId} {fixName} {Describe(example.String?.Token)}";
+                                Count(await CheckFixAsync(setup, id, caseNumber, i + 1, name, analyzers, example, example.Before!.Value, example.Path?.Text, checkBefore: true));
+                            }
+                        }
+                    }
+                }
+            }
+
+            private void Count(bool? passed)
+            {
+                if (passed == true)
+                {
+                    _passed++;
+                }
+                else if (passed == false)
+                {
+                    _failed++;
+                }
+            }
+
+            private void RunSelectorExamples(ExampleSetup setup, NosfyGrammar.SelectorSyntax selector, Func<string, Compilation, Func<ISymbol, bool>?> selectors)
+            {
+                foreach (var example in selector.Examples)
+                {
+                    var name = $"{selector.Identifier.Text} {Describe(example)}";
+                    Count(CheckSelector(setup, selector.Identifier.Text, name, selectors, example.CodeBlock!.Token, Path(example), expectMatch: example.Kind == NosfyGrammar.ExampleKind.Example, example.Node.Span));
+                }
+            }
+
+            /// <summary>
+            /// Checks which declarations a selector matches. With [| |] spans, the selector must match
+            /// each marked name, and exactly the marked ones of the declarations. Without spans, it
+            /// must match at least one declaration; in a nonexample, none.
+            /// </summary>
+            /// <returns>Whether the example passed.</returns>
+            private bool CheckSelector(
+                ExampleSetup setup,
+                string selectorName,
+                string name,
+                Func<string, Compilation, Func<ISymbol, bool>?> selectors,
+                Token block,
+                string? path,
+                bool expectMatch,
+                TextSpan exampleSpan)
+            {
+                if (Compile(setup, name, block, path, expectMatch, exampleSpan) is not { } compiled)
+                {
+                    return false;
+                }
+
+                var (compilation, tree, marked) = compiled;
+
+                var selector = selectors(selectorName, compilation);
+                if (selector == null)
+                {
+                    // The analyzer was built from another version of this file.
+                    return true;
+                }
+
+                var model = compilation.GetSemanticModel(tree);
+                var declarations = Declarations.In(model).ToList();
+                var problems = new List<string>();
+                var matched = new HashSet<ISymbol>(Declarations.Comparer);
+
+                void Match(ISymbol symbol, TextSpan span)
+                {
+                    var location = Location.Create(tree, span);
+                    _matches.Add(new SelectorMatch(MapToExample(location, tree, marked, block), selectorName, Declarations.Describe(symbol)));
+                }
+
+                // Each marked name: the selector must match the symbol it declares or refers to.
+                var markedSymbols = new HashSet<ISymbol>(Declarations.Comparer);
+                foreach (var span in marked.Spans)
+                {
+                    var symbol = Declarations.At(model, declarations, span);
+                    if (symbol == null)
+                    {
+                        problems.Add($"{Spans(marked.Code, new[] { span })} isn't the name of a declaration or a reference");
+                        continue;
+                    }
+
+                    markedSymbols.Add(symbol);
+                    if (selector(symbol))
+                    {
+                        Match(symbol, span);
+                        matched.Add(symbol);
+                    }
+                    else
+                    {
+                        problems.Add($"expected {selectorName} to match {Declarations.Describe(symbol)} at {Spans(marked.Code, new[] { span })}, but it doesn't");
+                    }
+                }
+
+                // Each declaration: what the selector matches, reported once per symbol.
+                var unmarkedMatches = new List<Declaration>();
+                foreach (var declaration in declarations)
+                {
+                    if (markedSymbols.Contains(declaration.Symbol) || matched.Contains(declaration.Symbol) || !selector(declaration.Symbol))
+                    {
+                        continue;
+                    }
+
+                    Match(declaration.Symbol, declaration.Name);
+                    matched.Add(declaration.Symbol);
+                    unmarkedMatches.Add(declaration);
+                }
+
+                string Listed(IEnumerable<Declaration> found) =>
+                    string.Join(", ", found.Select(d => $"{Declarations.Describe(d.Symbol)} at {Spans(marked.Code, new[] { d.Name })}"));
+
+                if (!expectMatch)
+                {
+                    if (unmarkedMatches.Count > 0)
+                    {
+                        problems.Add($"expected {selectorName} to match no declaration, but it matches {Listed(unmarkedMatches)}");
+                    }
+                }
+                else if (marked.Spans.IsEmpty)
+                {
+                    if (unmarkedMatches.Count == 0)
+                    {
+                        problems.Add($"expected {selectorName} to match a declaration, but it matches none");
+                    }
+                }
+                else if (unmarkedMatches.Count > 0)
+                {
+                    problems.Add($"{selectorName} also matches {Listed(unmarkedMatches)}, which {(unmarkedMatches.Count == 1 ? "isn't" : "aren't")} marked");
+                }
+
+                if (problems.Count > 0)
+                {
+                    Fail(exampleSpan, FailureId, $"{name}: {string.Join("; ", problems)}");
+                }
+
+                return problems.Count == 0;
+            }
+
+            /// <summary>
+            /// Compiles an example with the file's preludes, reporting C# errors at their place in
+            /// the rules file.
+            /// </summary>
+            /// <returns>The compilation, the example's tree and its markup; null when it doesn't compile.</returns>
+            private (CSharpCompilation Compilation, SyntaxTree Tree, MarkedCode Marked)? Compile(
+                ExampleSetup setup,
+                string name,
+                Token block,
+                string? path,
+                bool canMark,
+                TextSpan exampleSpan,
+                string? todoRule = null)
+            {
+                var marked = Markup.Parse(block.Text);
+                if (!canMark && !marked.Spans.IsEmpty)
+                {
+                    Fail(exampleSpan, FailureId, $"{name}: a nonexample can't mark spans with [| |]");
+                    return null;
+                }
+
+                var tree = ExampleSetup.Parse(marked.Code, path ?? "Example.cs");
+                var compilation = setup.Compilation.AddSyntaxTrees(tree);
+                var allowed = todoRule == null ? null : TodoErrors(tree, todoRule);
+                var errors = compilation.GetDiagnostics()
+                    .Where(d => d.Severity == DiagnosticSeverity.Error)
+                    .Where(d => allowed == null || d.Location.SourceTree != tree || !allowed(d))
+                    .ToList();
+                foreach (var error in errors)
+                {
+                    var span = setup.PreludeOf(error.Location.SourceTree) is { } prelude
+                        ? MapToPrelude(error.Location, prelude)
+                        : MapToExample(error.Location, tree, marked, block);
+                    Fail(span, error.Id, $"{name}: {error.GetMessage()}");
+                }
+
+                return errors.Count == 0 ? (compilation, tree, marked) : null;
+            }
+
+            /// <summary>
+            /// The errors that the code a fix left to a person causes, at the rule's TODO markers in a
+            /// `becomes` block: errors in the code after a marker, as `$todo("note", code)` writes
+            /// it, and a call's complaints about its arguments when a marker is among them. Any
+            /// other error, such as a misspelled name in the template, still fails the example.
+            /// </summary>
+            private static Func<Diagnostic, bool> TodoErrors(SyntaxTree tree, string ruleId)
+            {
+                var code = new List<TextSpan>();
+                var calls = new List<TextSpan>();
+                foreach (var marker in tree.GetRoot().DescendantTrivia()
+                    .Where(t => t.IsKind(SyntaxKind.MultiLineCommentTrivia) && t.ToString().Contains($"TODO({ruleId}):")))
+                {
+                    // A comment after a token on its line trails that token; the marker is for the code after it.
+                    var next = marker.Token.TrailingTrivia.Contains(marker) ? marker.Token.GetNextToken() : marker.Token;
+                    var written = next.Parent?.AncestorsAndSelf()
+                        .TakeWhile(n => n.SpanStart == next.SpanStart && n is Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax)
+                        .LastOrDefault();
+                    if (written != null)
+                    {
+                        code.Add(written.Span);
+                    }
+
+                    if (next.Parent?.AncestorsAndSelf().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.BaseArgumentListSyntax>().FirstOrDefault() is { Parent: { } call } list
+                        && list.FullSpan.Contains(marker.Span))
+                    {
+                        calls.Add(call.Span);
+                    }
+                }
+
+                return error =>
+                    code.Any(span => span.Contains(error.Location.SourceSpan))
+                    || (ArgumentErrors.Contains(error.Id) && calls.Any(span => span.Contains(error.Location.SourceSpan)));
+            }
+
+            /// <summary>
+            /// A call's complaints about its arguments: none given for a required parameter, no
+            /// overload or constructor that takes that many, an argument of the wrong type, type
+            /// arguments it can't infer.
+            /// </summary>
+            private static readonly HashSet<string> ArgumentErrors = new HashSet<string> { "CS7036", "CS1501", "CS1503", "CS1729", "CS0411" };
+
+            /// <returns>Whether the example passed.</returns>
+            /// <param name="caseNumber">For a case's example, the case, whose diagnostics alone are checked.</param>
+            private async Task<bool> CheckAsync(
+                ExampleSetup setup,
+                string id,
+                int? caseNumber,
+                string name,
+                ImmutableArray<DiagnosticAnalyzer> analyzers,
+                Token block,
+                string? path,
+                bool expectViolation,
+                TextSpan exampleSpan,
+                bool allowTodoErrors = false)
+            {
+                if (Compile(setup, name, block, path, expectViolation, exampleSpan, allowTodoErrors ? id : null) is not { } compiled)
+                {
+                    return false;
+                }
+
+                var (exampleCompilation, tree, marked) = compiled;
+
+                // Raise the rule whatever its default severity, so hidden and info rules are checked too.
+                var compilation = exampleCompilation.WithOptions(exampleCompilation.Options.WithSpecificDiagnosticOptions(
+                    new Dictionary<string, ReportDiagnostic> { [id] = ReportDiagnostic.Warn }));
+
+                // A prelude may raise the rule too; only the example's own code is checked. In a
+                // 'becomes' block, the markers the fix left report too, and are expected.
+                var diagnostics = await compilation.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync();
+
+                // An exception in the analyzer, such as one a `custom` method throws, stops its
+                // check of that code, so the example can't tell what the rule reports.
+                if (diagnostics.FirstOrDefault(d => d.Id == AnalyzerExceptionId) is { } exception)
+                {
+                    var message = exception.GetMessage();
+                    var firstLine = message.Split('\n')[0].TrimEnd('\r');
+                    Fail(exampleSpan, FailureId, $"{name}: {firstLine}");
+                    return false;
+                }
+
+                var reported = diagnostics
+                    .Where(d => d.Id == id && d.Location.SourceTree == tree)
+                    .Where(d => !(allowTodoErrors && DiagnosticArguments.IsMarker(d)))
+                    .OrderBy(d => d.Location.SourceSpan.Start)
+                    .ToList();
+                foreach (var diagnostic in reported)
+                {
+                    _reports.Add(new ExampleReport(
+                        MapToExample(diagnostic.Location, tree, marked, block),
+                        diagnostic.Id,
+                        diagnostic.Descriptor.DefaultSeverity,
+                        diagnostic.GetMessage()));
+                }
+
+                var checkedReports = caseNumber is { } number
+                    ? reported.Where(d => d.Descriptor.CustomTags.Contains(CaseTags.For(number))).ToList()
+                    : reported;
+                var failure = Judge(caseNumber is { } n ? $"{id} case {n}" : id, marked, checkedReports, expectViolation);
+                if (failure != null && expectViolation && caseNumber is { } current)
+                {
+                    failure += Shadowed(current, marked, checkedReports, reported);
+                }
+                if (failure != null)
+                {
+                    Fail(exampleSpan, FailureId, $"{name}: {failure}");
+                }
+
+                return failure == null;
+            }
+
+            /// <summary>
+            /// A fix's `example … becomes …`. The first block raises the rule at its spans, as an
+            /// example does. The fix, applied to each of those diagnostics in turn, turns the first
+            /// block into the second. The second block compiles and doesn't raise the rule.
+            /// </summary>
+            /// <param name="before">The first block: the example's own, or the one `example N` refers to.</param>
+            /// <param name="checkBefore">False when the first block was already checked as an example.</param>
+            /// <returns>Whether the example passed.</returns>
+            private async Task<bool> CheckFixAsync(
+                ExampleSetup setup,
+                string id,
+                int? caseNumber,
+                int fixNumber,
+                string name,
+                ImmutableArray<DiagnosticAnalyzer> analyzers,
+                NosfyGrammar.FixExampleSyntax example,
+                Token before,
+                string? path,
+                bool checkBefore)
+            {
+                if (checkBefore && !await CheckAsync(setup, id, caseNumber, name, analyzers, before, path, expectViolation: true, example.Node.Span))
+                {
+                    return false;
+                }
+
+                if (FixProvider(analyzers) is not { } provider)
+                {
+                    Fail(example.Node.Span, FailureId, $"{name}: the analyzer has no code fix provider");
+                    return false;
+                }
+
+                var marked = Markup.Parse(before.Text);
+                var (result, resultPath, offered, error) = await ApplyFixAsync(setup, id, caseNumber, fixNumber, analyzers, provider, marked.Code, path ?? "Example.cs");
+                var tree = ExampleSetup.Parse(marked.Code, path ?? "Example.cs");
+                foreach (var (span, title) in offered)
+                {
+                    _fixes.Add(new ExampleFix(MapToExample(Location.Create(tree, span), tree, marked, before), id, title));
+                }
+
+                if (error != null)
+                {
+                    Fail(example.Node.Span, FailureId, $"{name}: {error}");
+                    return false;
+                }
+
+                if (Difference(example.After!.Value.Text, result!) is { } difference)
+                {
+                    Fail(example.Node.Span, FailureId, $"{name}: the fixed code differs from the 'becomes' block at line {difference.Line}: expected {difference.Expected}, but the fix wrote {difference.Actual}");
+                    return false;
+                }
+
+                var expectedPath = example.AfterPath?.Text ?? path ?? "Example.cs";
+                if (resultPath != expectedPath)
+                {
+                    Fail(example.Node.Span, FailureId, example.AfterPath == null
+                        ? $"{name}: the fix renamed the document to \"{resultPath}\"; say so with 'becomes in \"{resultPath}\"'"
+                        : $"{name}: the 'becomes' block is in \"{expectedPath}\", but the fix left the document in \"{resultPath}\"");
+                    return false;
+                }
+
+                return await CheckAsync(setup, id, caseNumber, $"{name}, its 'becomes' block", analyzers, example.After!.Value, example.AfterPath?.Text ?? path, expectViolation: false, example.Node.Span, allowTodoErrors: true);
+            }
+
+            /// <summary>The code fix provider generated in the rule's analyzer class.</summary>
+            private static CodeFixProvider? FixProvider(ImmutableArray<DiagnosticAnalyzer> analyzers) =>
+                analyzers
+                    .Select(a => a.GetType().GetNestedType(Emitter.FixesClass))
+                    .Where(t => t != null && typeof(CodeFixProvider).IsAssignableFrom(t))
+                    .Select(t => (CodeFixProvider)Activator.CreateInstance(t!)!)
+                    .FirstOrDefault();
+
+            /// <summary>
+            /// Applies a fix to the rule's diagnostics in <paramref name="code"/>, one at a time,
+            /// working out the diagnostics again after each change. It stops when none is left, or
+            /// after as many changes as there were diagnostics at the start.
+            /// </summary>
+            /// <param name="fixNumber">The fix to apply: its place among the case's fixes, from 1.</param>
+            /// <returns>
+            /// The fixed code and the document's path, which a fix may rename; or why the fix
+            /// couldn't be applied; and the fix's title at each diagnostic in the unchanged code.
+            /// </returns>
+            private static async Task<(string? Code, string? Path, List<(TextSpan Span, string Title)> Offered, string? Error)> ApplyFixAsync(
+                ExampleSetup setup,
+                string id,
+                int? caseNumber,
+                int fixNumber,
+                ImmutableArray<DiagnosticAnalyzer> analyzers,
+                CodeFixProvider provider,
+                string code,
+                string path)
+            {
+                using var workspace = new AdhocWorkspace();
+                var compilation = setup.Compilation;
+                var project = workspace.AddProject(ProjectInfo.Create(
+                    ProjectId.CreateNewId(),
+                    VersionStamp.Default,
+                    "Example",
+                    "Example",
+                    LanguageNames.CSharp,
+                    compilationOptions: compilation.Options.WithSpecificDiagnosticOptions(
+                        new Dictionary<string, ReportDiagnostic> { [id] = ReportDiagnostic.Warn }),
+                    parseOptions: ExampleSetup.ParseOptions,
+                    metadataReferences: compilation.References));
+                foreach (var tree in compilation.SyntaxTrees)
+                {
+                    project = project.AddDocument(tree.FilePath, await tree.GetTextAsync()).Project;
+                }
+
+                var added = project.AddDocument(path, code);
+                var documentId = added.Id;
+                var solution = added.Project.Solution;
+                var key = RuleFix.KeyFor(id, caseNumber ?? 1, fixNumber);
+                async Task<CodeAction?> FixFor(Document document, Diagnostic diagnostic)
+                {
+                    var actions = new List<CodeAction>();
+                    await provider.RegisterCodeFixesAsync(new CodeFixContext(document, diagnostic, (action, _) => actions.Add(action), CancellationToken.None));
+                    return actions.FirstOrDefault(a => a.EquivalenceKey == key);
+                }
+
+                var offered = new List<(TextSpan Span, string Title)>();
+                var limit = int.MaxValue;
+                for (var changes = 0; changes < limit; changes++)
+                {
+                    var document = solution.GetDocument(documentId)!;
+                    var diagnostics = await DiagnosticsAsync(document, id, caseNumber, analyzers);
+                    if (limit == int.MaxValue)
+                    {
+                        limit = diagnostics.Count;
+                        foreach (var diagnostic in diagnostics)
+                        {
+                            if (await FixFor(document, diagnostic) is { } offer)
+                            {
+                                offered.Add((diagnostic.Location.SourceSpan, offer.Title));
+                            }
+                        }
+                    }
+
+                    if (diagnostics.Count == 0)
+                    {
+                        break;
+                    }
+
+                    if (await FixFor(document, diagnostics[0]) is not { } fix)
+                    {
+                        return (null, null, offered, $"the fix wasn't offered for {Format(diagnostics[0])}");
+                    }
+
+                    var change = (await fix.GetOperationsAsync(CancellationToken.None)).OfType<ApplyChangesOperation>().FirstOrDefault();
+                    if (change == null)
+                    {
+                        return (null, null, offered, $"the fix changed nothing at {Format(diagnostics[0])}");
+                    }
+
+                    solution = change.ChangedSolution;
+                }
+
+                var fixedDocument = solution.GetDocument(documentId)!;
+                return ((await fixedDocument.GetTextAsync()).ToString(), fixedDocument.Name, offered, null);
+            }
+
+            /// <summary>The rule's diagnostics in one document, or for a case, that case's.</summary>
+            private static async Task<List<Diagnostic>> DiagnosticsAsync(Document document, string id, int? caseNumber, ImmutableArray<DiagnosticAnalyzer> analyzers)
+            {
+                var compilation = (await document.Project.GetCompilationAsync())!;
+                var tree = await document.GetSyntaxTreeAsync();
+                return (await compilation.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync())
+                    .Where(d => d.Id == id && d.Location.SourceTree == tree)
+                    .Where(d => caseNumber is not { } number || d.Descriptor.CustomTags.Contains(CaseTags.For(number)))
+                    .OrderBy(d => d.Location.SourceSpan.Start)
+                    .ToList();
+            }
+
+            /// <summary>
+            /// The first line where the fixed code differs from the expected, both quoted; null when
+            /// they match. Line endings and trailing blank lines don't count.
+            /// </summary>
+            private static (int Line, string Expected, string Actual)? Difference(string expected, string actual)
+            {
+                static string[] Lines(string code) => code.Replace("\r\n", "\n").TrimEnd().Split('\n');
+
+                var expectedLines = Lines(expected);
+                var actualLines = Lines(actual);
+                for (var i = 0; i < Math.Max(expectedLines.Length, actualLines.Length); i++)
+                {
+                    var e = Quote(expectedLines, i);
+                    var a = Quote(actualLines, i);
+                    if (e != a)
+                    {
+                        return (i + 1, e, a);
+                    }
+                }
+
+                return null;
+            }
+
+            private static string Quote(string[] lines, int index) =>
+                index >= lines.Length ? "the end of the code"
+                : lines[index].Trim().Length == 0 ? "a blank line"
+                : $"'{lines[index]}'";
+
+            /// <returns>Why the example failed, or null when it passed.</returns>
+            private static string? Judge(string id, MarkedCode marked, List<Diagnostic> reported, bool expectViolation)
+            {
+                if (!expectViolation)
+                {
+                    return reported.Count == 0
+                        ? null
+                        : $"expected no {id}, but it was reported: " + string.Join("; ", reported.Select(Format));
+                }
+
+                if (marked.Spans.IsEmpty)
+                {
+                    return reported.Count > 0 ? null : $"expected {id}, but it wasn't reported";
+                }
+
+                var actual = reported.Select(d => d.Location.SourceSpan).Distinct().ToList();
+                if (actual.SequenceEqual(marked.Spans))
+                {
+                    return null;
+                }
+
+                var expected = $"expected {id} at {Spans(marked.Code, marked.Spans)}";
+                return actual.Count == 0
+                    ? $"{expected}, but it wasn't reported"
+                    : $"{expected}, but it was reported at {Spans(marked.Code, actual)}";
+            }
+
+            /// <summary>
+            /// For a case's example that missed marked spans, the earlier cases that reported at those
+            /// spans. The first case that matches an occurrence reports it, so the later case never does.
+            /// </summary>
+            private static string Shadowed(int caseNumber, MarkedCode marked, List<Diagnostic> checkedReports, List<Diagnostic> reported)
+            {
+                var missed = marked.Spans.Except(checkedReports.Select(d => d.Location.SourceSpan)).ToImmutableHashSet();
+                var earlier = reported
+                    .Select(d => (Case: CaseTags.Of(d.Descriptor.CustomTags), Span: d.Location.SourceSpan))
+                    .Where(r => r.Case < caseNumber && missed.Contains(r.Span))
+                    .GroupBy(r => r.Case!.Value)
+                    .OrderBy(g => g.Key)
+                    .ToList();
+                if (earlier.Count == 0)
+                {
+                    return "";
+                }
+
+                var parts = earlier.Select(g => $"Case {g.Key} reported {Spans(marked.Code, g.Select(r => r.Span).Distinct().OrderBy(s => s.Start))} first");
+                var cases = string.Join(" and ", earlier.Select(g => $"case {g.Key}"));
+                var above = earlier.Count == 1 ? $"case {earlier[0].Key}" : "them";
+                return $". {string.Join(". ", parts)}. An occurrence goes to the first case that matches it. Move case {caseNumber} above {above}, or narrow {cases}.";
+            }
+
+            private void Fail(TextSpan span, string id, string message) =>
+                _failures.Add(new RunnerDiagnostic(_path, span, _source.Lines.GetLinePosition(span.Start), id, message));
+
+            /// <summary>Places a location in a prelude's source at the same text in the rules file.</summary>
+            private TextSpan MapToPrelude(Location location, BoundPrelude prelude) =>
+                location.IsInSource
+                    ? CodeBlocks.ToFile(_source, prelude.CodeSpan, location.GetLineSpan().Span)
+                    : new TextSpan(prelude.CodeSpan.Start, 3);
+
+            /// <summary>Places a location in an example's source at the same text in the rules file, markers and all.</summary>
+            private TextSpan MapToExample(Location location, SyntaxTree tree, MarkedCode marked, Token block)
+            {
+                if (location.SourceTree != tree)
+                {
+                    return new TextSpan(block.Span.Start, 3);
+                }
+
+                var inMarked = marked.ToMarked(location.SourceSpan);
+                var lines = SourceText.From(block.Text).Lines.GetLinePositionSpan(inMarked);
+                return CodeBlocks.ToFile(_source, block.Span, lines);
+            }
+
+            private static string Where(BoundExamples examples) =>
+                examples.Preludes.IsEmpty
+                    ? $"the examples' references ({examples.Target})"
+                    : $"the examples' references ({examples.Target}) or preludes";
+        }
+
+        /// <summary>Everything an effect tests, as one condition: an attribute effect's attribute joins its declaration's conditions.</summary>
+        private static BoundPredicate Condition(BoundEffect effect) => effect switch
+        {
+            BoundForbidUse forbid => forbid.Target,
+            BoundForbidAttribute forbid => new BoundAndPredicate(ImmutableArray.Create<BoundPredicate>(new BoundAttributePredicate(forbid.Attribute), forbid.Declaration)),
+            BoundForbidModifier forbid => forbid.Declaration,
+            BoundRequireModifier require => require.Declaration,
+            BoundRequireAttribute require => new BoundAndPredicate(ImmutableArray.Create<BoundPredicate>(new BoundAttributePredicate(require.Attribute), require.Declaration)),
+            BoundForbidName forbid => forbid.Declaration,
+            BoundRequireName require => require.Declaration,
+            BoundForbidFile forbid => forbid.Declaration,
+            BoundRequireFile require => require.Declaration,
+        };
+
+        private enum NameKind
+        {
+            /// <summary>A namespace, type or member.</summary>
+            Symbol,
+
+            /// <summary>An attribute type, which may leave out the "Attribute" suffix.</summary>
+            Attribute,
+
+            /// <summary>A type, as in a parameter list.</summary>
+            Type,
+        }
+
+        /// <summary>A name a condition mentions.</summary>
+        private sealed record Name(string Reference, ImmutableArray<string> Imports, TextSpan Span, NameKind Kind);
+
+        /// <summary>The names in a condition, not counting those inside the selectors it uses. Globs match names as patterns, so they resolve nothing.</summary>
+        private static IEnumerable<Name> Names(BoundPredicate predicate) => predicate switch
+        {
+            BoundSymbolPredicate symbol => new[] { new Name(symbol.Reference, symbol.Imports, symbol.Span, NameKind.Symbol) },
+            BoundAttributePredicate attribute => new[] { new Name(attribute.Attribute.Reference, attribute.Attribute.Imports, attribute.Attribute.Span, NameKind.Attribute) },
+            BoundParametersPredicate parameters => parameters.Types.Select(t => new Name(t.Reference, t.Imports, t.Span, NameKind.Type)),
+            BoundOrPredicate or => or.Operands.SelectMany(Names),
+            BoundAndPredicate and => and.Operands.SelectMany(Names),
+            BoundNotPredicate not => Names(not.Operand),
+            BoundKeywordPredicate or BoundSelectorPredicate or BoundGlobPredicate or BoundCustomPredicate or BoundModifierPredicate or BoundNamePredicate or BoundFilePredicate => Enumerable.Empty<Name>(),
+            BoundRelationPredicate relation => Names(relation.Operand),
+            BoundInPredicate @in => Names(@in.Operand),
+        };
+
+        /// <summary>The selectors a condition uses directly.</summary>
+        private static IEnumerable<string> SelectorReferences(BoundPredicate predicate) => predicate switch
+        {
+            BoundSelectorPredicate selector => new[] { selector.Name },
+            BoundOrPredicate or => or.Operands.SelectMany(SelectorReferences),
+            BoundAndPredicate and => and.Operands.SelectMany(SelectorReferences),
+            BoundNotPredicate not => SelectorReferences(not.Operand),
+            BoundRelationPredicate relation => SelectorReferences(relation.Operand),
+            BoundInPredicate @in => SelectorReferences(@in.Operand),
+            BoundSymbolPredicate or BoundKeywordPredicate or BoundGlobPredicate or BoundAttributePredicate or BoundCustomPredicate or BoundParametersPredicate or BoundModifierPredicate or BoundNamePredicate or BoundFilePredicate => Enumerable.Empty<string>(),
+        };
+
+        private static bool IsNamespace(Compilation compilation, string name) => SymbolResolver.Namespace(compilation, name) != null;
+
+        /// <summary>An example as failures name it: <c>example "label"</c>, or <c>nonexample</c>.</summary>
+        private static string Describe(NosfyGrammar.ExampleSyntax example)
+        {
+            var keyword = example.Kind == NosfyGrammar.ExampleKind.Nonexample ? "nonexample" : "example";
+            return example.String is { } label ? $"{keyword} \"{label.Text}\"" : keyword;
+        }
+
+        /// <summary>The example's document path, from <c>in "path"</c>.</summary>
+        private static string? Path(NosfyGrammar.ExampleSyntax example) => example.FileName?.String?.Text;
+
+        private static string Describe(Token? label) => label is { } l ? $"example \"{l.Text}\"" : "example";
+
+        private static string Format(Diagnostic diagnostic)
+        {
+            var position = diagnostic.Location.GetLineSpan().StartLinePosition;
+            return $"({position.Line + 1},{position.Character + 1}) {diagnostic.Id} {diagnostic.GetMessage()}";
+        }
+
+        private static string Spans(string code, IEnumerable<TextSpan> spans) =>
+            string.Join(", ", spans.Select(s => $"'{code.Substring(s.Start, s.Length)}' ({LineColumn(code, s.Start)})"));
+
+        private static string LineColumn(string code, int position)
+        {
+            var line = SourceText.From(code).Lines.GetLinePosition(position);
+            return $"{line.Line + 1},{line.Character + 1}";
+        }
+    }
+}

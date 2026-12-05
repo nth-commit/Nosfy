@@ -1,9 +1,0 @@
-error RULES003 (3,9): 'parameters contains ()' holds for every method; list the types to look for, as in 'parameters contains (string)'
-   3 |         parameters contains ()
-     |         ^^^^^^^^^^^^^^^^^^^^^^
-
-error RULES002 (7,56): A closed generic type reference is not supported by this version of the rules compiler
-   7 |         parameters (string, System.Collections.Generic.IEnumerable<string>)
-     |                                                        ^^^^^^^^^^^^^^^^^^^
-
-No analyzer generated.

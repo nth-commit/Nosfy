@@ -1,5 +1,0 @@
-error RULES002 (4,13): 'assembly' is not supported by this version of the rules compiler
-   4 |             assembly Contoso.*
-     |             ^^^^^^^^^^^^^^^^^^
-
-No analyzer generated.

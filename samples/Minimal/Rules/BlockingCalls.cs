@@ -4,12 +4,12 @@ using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Rules.Engine;
+using Nosfy.Engine;
 
 namespace Contoso
 {
     // The rules project's half of the generated analyzer: `custom InAsyncCode` and the fix's
-    // `custom AwaitTask` in Minimal.rules call these methods.
+    // `custom AwaitTask` in Minimal.nosfy call these methods.
     partial class Minimal
     {
         /// <summary>A reference in an async method or lambda.</summary>

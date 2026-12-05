@@ -1,0 +1,203 @@
+using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
+
+namespace Nosfy.Engine
+{
+    /// <summary>One rule of a rule set: its title and its checks.</summary>
+    public sealed class RuleDefinition
+    {
+        /// <summary>A rule with one check.</summary>
+        public RuleDefinition(DiagnosticDescriptor descriptor, string title, RuleEffect effect)
+            : this(title, new RuleCase(descriptor, effect))
+        {
+        }
+
+        /// <summary>
+        /// A rule with several checks under one ID. For each occurrence, the first case that
+        /// matches reports it, with that case's descriptor, so its message.
+        /// </summary>
+        public RuleDefinition(string title, params RuleCase[] cases)
+        {
+            Title = title;
+            Cases = cases.ToImmutableArray();
+        }
+
+        public string Title { get; }
+
+        /// <summary>In the order they are tried; at least one.</summary>
+        public ImmutableArray<RuleCase> Cases { get; }
+    }
+
+    /// <summary>One check of a rule: what it reports with, and what it checks.</summary>
+    public sealed class RuleCase
+    {
+        /// <param name="descriptor">The rule's ID, with this case's message.</param>
+        public RuleCase(DiagnosticDescriptor descriptor, RuleEffect effect)
+        {
+            Descriptor = descriptor;
+            Effect = effect;
+        }
+
+        public DiagnosticDescriptor Descriptor { get; }
+
+        public RuleEffect Effect { get; }
+    }
+
+    /// <summary>What a rule checks. Mirrors the Effect production of nosfy.ebnf.</summary>
+    public abstract class RuleEffect
+    {
+    }
+
+    /// <summary>`forbid Target`: any reference to a matching symbol is a violation.</summary>
+    public sealed class ForbidUse : RuleEffect
+    {
+        public ForbidUse(SymbolPredicate target) => Target = target;
+
+        public SymbolPredicate Target { get; }
+    }
+
+    /// <summary>
+    /// `forbid attribute T`: any attribute whose class is, or derives from, the attribute type
+    /// <see cref="Attribute"/> names, on a declaration that matches <see cref="Declaration"/>.
+    /// </summary>
+    public sealed class ForbidAttribute : RuleEffect
+    {
+        /// <param name="declaration">Tests the declaration the attribute is attached to; its `in` starts at that declaration.</param>
+        /// <param name="attribute">The attribute type's name, as for <see cref="SymbolPredicate.Attribute"/>.</param>
+        public ForbidAttribute(SymbolPredicate declaration, string attribute, params string[] imports)
+        {
+            Declaration = declaration;
+            Attribute = attribute;
+            Imports = imports;
+        }
+
+        public SymbolPredicate Declaration { get; }
+
+        public string Attribute { get; }
+
+        public string[] Imports { get; }
+    }
+
+    /// <summary>`forbid modifier M`: the keyword, as written, on a declaration that matches <see cref="Declaration"/>.</summary>
+    public sealed class ForbidModifier : RuleEffect
+    {
+        /// <param name="declaration">Tests the declaration that spells the keyword; its `in` starts at that declaration.</param>
+        public ForbidModifier(SymbolPredicate declaration, string keyword)
+        {
+            Declaration = declaration;
+            Keyword = keyword;
+        }
+
+        public SymbolPredicate Declaration { get; }
+
+        public string Keyword { get; }
+    }
+
+    /// <summary>
+    /// `require modifier M`: each declaration that matches <see cref="Declaration"/>, and could spell
+    /// the keyword, spells it.
+    /// </summary>
+    public sealed class RequireModifier : RuleEffect
+    {
+        public RequireModifier(SymbolPredicate declaration, string keyword)
+        {
+            Declaration = declaration;
+            Keyword = keyword;
+        }
+
+        public SymbolPredicate Declaration { get; }
+
+        public string Keyword { get; }
+    }
+
+    /// <summary>
+    /// `require attribute T`: each declaration that matches <see cref="Declaration"/>, and that the
+    /// attribute's AttributeUsage allows it on, has the attribute or one deriving from it.
+    /// </summary>
+    public sealed class RequireAttribute : RuleEffect
+    {
+        /// <param name="attribute">The attribute type's name, as for <see cref="SymbolPredicate.Attribute"/>.</param>
+        public RequireAttribute(SymbolPredicate declaration, string attribute, params string[] imports)
+        {
+            Declaration = declaration;
+            Attribute = attribute;
+            Imports = imports;
+        }
+
+        public SymbolPredicate Declaration { get; }
+
+        public string Attribute { get; }
+
+        public string[] Imports { get; }
+    }
+
+    /// <summary>
+    /// `forbid` with name tests: the name of each declaration that matches
+    /// <see cref="Declaration"/>, whose author chooses it, and that passes <see cref="Name"/>.
+    /// </summary>
+    public sealed class ForbidName : RuleEffect
+    {
+        /// <param name="declaration">Tests the declaration; its `in` starts at that declaration.</param>
+        public ForbidName(SymbolPredicate declaration, NameShape name)
+        {
+            Declaration = declaration;
+            Name = name;
+        }
+
+        public SymbolPredicate Declaration { get; }
+
+        public NameShape Name { get; }
+    }
+
+    /// <summary>
+    /// `require` with name tests: each declaration that matches <see cref="Declaration"/>, and
+    /// whose author chooses its name, has a name that passes <see cref="Name"/>.
+    /// </summary>
+    public sealed class RequireName : RuleEffect
+    {
+        public RequireName(SymbolPredicate declaration, NameShape name)
+        {
+            Declaration = declaration;
+            Name = name;
+        }
+
+        public SymbolPredicate Declaration { get; }
+
+        public NameShape Name { get; }
+    }
+
+    /// <summary>
+    /// `forbid file "G"`: each declaration of a top-level type that matches
+    /// <see cref="Declaration"/>, in a document whose name matches <see cref="File"/>.
+    /// </summary>
+    public sealed class ForbidFile : RuleEffect
+    {
+        /// <param name="declaration">Tests the type; its `in` starts at the type.</param>
+        public ForbidFile(SymbolPredicate declaration, FileGlob file)
+        {
+            Declaration = declaration;
+            File = file;
+        }
+
+        public SymbolPredicate Declaration { get; }
+
+        public FileGlob File { get; }
+    }
+
+    /// <summary>
+    /// `require file "G"`: each top-level type that matches <see cref="Declaration"/> has a
+    /// declaration in a document whose name matches <see cref="File"/>.
+    /// </summary>
+    public sealed class RequireFile : RuleEffect
+    {
+        public RequireFile(SymbolPredicate declaration, FileGlob file)
+        {
+            Declaration = declaration;
+            File = file;
+        }
+
+        public SymbolPredicate Declaration { get; }
+
+        public FileGlob File { get; }
+    }
+}

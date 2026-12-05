@@ -1,0 +1,13 @@
+error NOSFY001 (2,12): '*' needs a dotted name, as in '**.Main'; use 'any' to match every symbol
+   2 |     forbid *
+     |            ^
+
+error NOSFY001 (5,12): '**' needs a dotted name, as in '**.Main'; use 'any' to match every symbol
+   5 |     forbid **
+     |            ^^
+
+error NOSFY002 (8,23): A closed generic type reference is not supported by this version of the rules compiler
+   8 |     forbid Contoso.**.List<int>
+     |                       ^^^^^^^^^
+
+No analyzer generated.

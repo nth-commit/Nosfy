@@ -1,0 +1,13 @@
+error NOSFY001 (4,16): Unexpected code block language 'python'; use csharp or cs
+   4 |     example ```python
+     |                ^^^^^^
+
+error NOSFY001 (8,28): Expected a code block, found the end of the line
+   8 |     example "no code block"
+     |                            ^
+
+error NOSFY001 (10,16): A code block's opening ``` ends its line; the code starts on the next line
+  10 |     nonexample ``` class C { } ```
+     |                ^^^
+
+No analyzer generated.

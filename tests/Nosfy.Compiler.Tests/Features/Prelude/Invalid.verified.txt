@@ -1,0 +1,13 @@
+error NOSFY003 (5,9): A prelude named 'Contoso.Stubs' is already defined
+   5 | prelude "Contoso.Stubs" ```
+     |         ^^^^^^^^^^^^^^^
+
+error NOSFY003 (9,9): 'not an assembly name!' isn't an assembly name; use a dotted name such as "Contoso.Stubs"
+   9 | prelude "not an assembly name!" ```
+     |         ^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY001 (13,8): Expected a code block, found the end of the file
+  13 | prelude
+     |        ^
+
+No analyzer generated.

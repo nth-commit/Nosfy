@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The rules compiler: parses .nosfy files and generates a DiagnosticAnalyzer per
+    rule set. It runs inside the C# compiler as a source generator, so it targets
+    netstandard2.0 and carries no dependencies beyond Roslyn.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <RootNamespace>Nosfy.Compiler</RootNamespace>
+    <!-- Union types (C# 15 preview). Needs the .NET 11 SDK; see global.json. -->
+    <LangVersion>preview</LangVersion>
+    <!-- NOSFY diagnostics are reported by the generator, not an analyzer; no release tracking. -->
+    <NoWarn>$(NoWarn);RS2008</NoWarn>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nosfy.Compiler.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Generates NosfyGrammar, the parser for nosfy.ebnf, at build time only. -->
+    <ProjectReference Include="../Nosfy.ParserGenerator/Nosfy.ParserGenerator.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all" />
+    <AdditionalFiles Include="../../nosfy.ebnf" Link="Language/nosfy.ebnf" />
+  </ItemGroup>
+
+</Project>

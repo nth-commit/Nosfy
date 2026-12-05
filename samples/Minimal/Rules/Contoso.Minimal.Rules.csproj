@@ -1,11 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- A rule set: Minimal.rules compiles to the analyzer Contoso.Minimal. -->
+  <!-- A rule set: Minimal.nosfy compiles to the analyzer Contoso.Minimal. -->
 
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
   </PropertyGroup>
 
-  <Import Project="../../../build/Rules.targets" />
+  <Import Project="../../../build/Nosfy.targets" />
 
 </Project>
