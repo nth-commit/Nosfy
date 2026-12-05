@@ -49,7 +49,7 @@ A selector names a set of symbols. Rules use selectors, and selectors use other 
 | Name brought in by `using` | `is DbContext` |
 | Glob over full names | `Contoso.**.Infrastructure`, `**.Main` |
 | Kind | `class`, `interface`, `method`, `property`, `parameter`, `local function` |
-| Modifier and accessibility | `static`, `abstract`, `async`, `public`, `protected internal` |
+| Modifier and accessibility | `static`, `abstract`, `async`, `public`, `private` |
 | Base type | `derives Microsoft.AspNetCore.Mvc.ControllerBase` |
 | Interface | `implements MediatR.IRequestHandler<,>` |
 | Return or declared type | `returns bool`, `returns either …` |
@@ -61,7 +61,7 @@ A selector names a set of symbols. Rules use selectors, and selectors use other 
 | Containing declaration | `in Contoso.**.Infrastructure`, `in Controller` |
 | C# | `custom InAsyncCode` |
 
-Conditions combine with `not`, `or`, `either` and `neither`:
+Selectors from the samples:
 
 ```text
 selector Handler
@@ -85,6 +85,18 @@ selector EntryPoint
 selector Legacy
     file "Legacy*.cs"
 ```
+
+### Logical operations
+
+| Operation | Meaning | Example |
+|---|---|---|
+| and | The default. Conditions side by side on one line, or on lines of their own, all hold. There is no `and` keyword | <pre>class static</pre><pre>method<br>attribute Xunit.Fact</pre> |
+| `not` | Negates the one condition after it. Parentheses negate several | <pre>not abstract</pre><pre>not (static public)</pre> |
+| `or` | Either condition holds, within one line. It binds looser than and, so `a b or c` means `(a b) or c` | <pre>System.DateTime.Now or System.DateTime.UtcNow</pre> |
+| `either` | A list of `or`s, one condition per line, indented under it | <pre>either<br>    is DbContext<br>    is System.Data.IDbConnection</pre> |
+| `neither` | None of the lines below it holds | <pre>neither<br>    TestMethod<br>    \*\*.Main</pre> |
+
+### Custom conditions
 
 `custom` calls a static method in the analyzers project, for checks below the symbol level. This rule flags blocking calls inside async code:
 
