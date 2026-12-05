@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.CodeAnalysis.Text;
 using Kind = Rules.Compiler.Language.RulesGrammar.Kind;
 using Leaf = Rules.Compiler.Language.RulesGrammar.Leaf;
 using Node = Rules.Compiler.Language.RulesGrammar.Node;
@@ -8,9 +10,9 @@ namespace Rules.Compiler.Language
 {
     /// <summary>
     /// Reads the tree <see cref="RulesGrammar"/> builds: the lines of a rule, case or fix in
-    /// the order they stand, and the Error and Misplaced nodes the parser puts in place of a
-    /// line. SyntaxBuilder rewords the parser's errors in those lines; the Binder checks their
-    /// order.
+    /// the order they stand, the Error and Misplaced nodes the parser puts in place of a line,
+    /// and the header, which the parser may have stopped in. <c>Reword</c> words the parser's
+    /// errors in those lines; the Binder checks their order.
     /// </summary>
     internal static class TreeReading
     {
@@ -43,6 +45,20 @@ namespace Rules.Compiler.Language
         }
 
         public static Token FirstToken(Node node) => FirstLeaf(node)!.Token;
+
+        /// <summary>The node's leaves, in the order they stand in the text.</summary>
+        public static IEnumerable<Leaf> Leaves(Node node) =>
+            node.Children.SelectMany(c => c is Node inner ? Leaves(inner) : new[] { (Leaf)c });
+
+        /// <summary>
+        /// The start of the node's first token at or after <paramref name="position"/>: where a
+        /// missing part is. The position itself when the node has none.
+        /// </summary>
+        public static int NextStart(Node node, int position) =>
+            Leaves(node).Select(l => l.Token.Span.Start).Where(s => s >= position).DefaultIfEmpty(position).First();
+
+        /// <summary>An empty token where a part is missing.</summary>
+        public static Token Missing(TokenKind kind, int position) => new Token(kind, "", new TextSpan(position, 0));
 
         /// <summary>The Error node of a line's first part, before the block indented under it.</summary>
         public static Node? HeaderError(Node node)
@@ -121,6 +137,84 @@ namespace Rules.Compiler.Language
                     yield return child;
                 }
             }
+        }
+
+        /// <summary>
+        /// The file's lines in order: the header, the usings and items of the file's body, and
+        /// the lines the parser couldn't read or read out of place.
+        /// </summary>
+        public static IEnumerable<Node> FileLines(RulesGrammar.FileSyntax file) =>
+            file.Node.Children.OfType<Node>().SelectMany(c => c.Kind == Kind.FileBody ? c.Children.OfType<Node>() : new[] { c });
+
+        /// <summary>
+        /// The rule set's namespace and version, from the file's first line, and that line. A
+        /// header the parser stopped in gives the parts it has, with an empty part where a name
+        /// is missing. The namespace is null without one, and the line is null when the first
+        /// line isn't a header.
+        /// </summary>
+        /// <returns>The span is the namespace's; null without one.</returns>
+        public static (string? Namespace, TextSpan? Span, Token? Version, Node? Line) ReadHeader(RulesGrammar.FileSyntax file)
+        {
+            if (file.Lines.Count == 0 || file.Lines[0].Value is not RulesGrammar.HeaderSyntax header)
+            {
+                return (null, null, null, null);
+            }
+
+            // Header ::= 'namespace' QualifiedName ( 'version' Integer )? | 'version' Integer
+            var node = header.Node;
+            if (node.ErrorAtEnd() == null)
+            {
+                var name = header.Choice?.Value switch
+                {
+                    RulesGrammar.NamespaceHeaderSyntax named => named.QualifiedName,
+                    _ => null,
+                };
+                return (
+                    name == null ? null : string.Join(".", name.Identifiers.Select(i => i.Text)),
+                    name?.Node.Span,
+                    node.Find("Integer")?.Token,
+                    node);
+            }
+
+            var tokens = Leaves(node).Select(l => l.Token).ToList();
+            if (tokens[0].IsKeyword("version"))
+            {
+                return (null, null, tokens.Count > 1 && tokens[1].Kind == TokenKind.Integer ? tokens[1] : Missing(TokenKind.Integer, tokens[0].Span.End), node);
+            }
+
+            var i = 1;
+            var end = tokens[0].Span.End;
+            var nameStart = NextStart(node, end);
+            var parts = new List<string>();
+            while (true)
+            {
+                if (i < tokens.Count && tokens[i].Kind == TokenKind.Identifier)
+                {
+                    parts.Add(tokens[i].Text);
+                    end = tokens[i++].Span.End;
+                }
+                else
+                {
+                    parts.Add("");
+                    break;
+                }
+
+                if (i < tokens.Count && tokens[i].IsPunctuation("."))
+                {
+                    end = tokens[i++].Span.End;
+                    continue;
+                }
+
+                break;
+            }
+
+            Token? version = null;
+            if (i < tokens.Count && tokens[i].IsKeyword("version"))
+            {
+                version = i + 1 < tokens.Count && tokens[i + 1].Kind == TokenKind.Integer ? tokens[i + 1] : Missing(TokenKind.Integer, tokens[i].Span.End);
+            }
+
+            return (string.Join(".", parts), TextSpan.FromBounds(nameStart, Math.Max(nameStart, end)), version, node);
         }
 
         /// <summary>

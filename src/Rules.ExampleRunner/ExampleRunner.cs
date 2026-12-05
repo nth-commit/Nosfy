@@ -116,7 +116,7 @@ namespace Rules.ExampleRunner
                 return new FileResult(_passed, _failed, _failures.ToImmutable(), _reports.ToImmutable(), _matches.ToImmutable(), _fixes.ToImmutable());
             }
 
-            private async Task RunAsync(RuleSetSyntax syntax, BoundRuleSet ruleSet)
+            private async Task RunAsync(RulesGrammar.FileSyntax syntax, BoundRuleSet ruleSet)
             {
                 var setup = ExampleSetup.Create(ruleSet.Examples.Target, ruleSet.Examples.Preludes);
                 foreach (var (prelude, error) in setup.Errors)
@@ -147,9 +147,9 @@ namespace Rules.ExampleRunner
                 var selectors = SelectorSource(ruleSet);
                 foreach (var item in syntax.Items)
                 {
-                    switch (item.Value)
+                    switch (item.Choice?.Value)
                     {
-                        case SelectorSyntax selector when resolvedSelectors.Contains(selector.Name.Text) && selectors != null:
+                        case RulesGrammar.SelectorSyntax selector when resolvedSelectors.Contains(selector.Identifier!.Text) && selectors != null:
                             RunSelectorExamples(setup, selector, selectors);
                             break;
                         case RulesGrammar.RuleSyntax rule when resolvedRules.Contains(rule.Identifier!.Text):
@@ -344,12 +344,12 @@ namespace Rules.ExampleRunner
                 }
             }
 
-            private void RunSelectorExamples(ExampleSetup setup, SelectorSyntax selector, Func<string, Compilation, Func<ISymbol, bool>?> selectors)
+            private void RunSelectorExamples(ExampleSetup setup, RulesGrammar.SelectorSyntax selector, Func<string, Compilation, Func<ISymbol, bool>?> selectors)
             {
                 foreach (var example in selector.Examples)
                 {
-                    var name = $"{selector.Name.Text} {Describe(example)}";
-                    Count(CheckSelector(setup, selector.Name.Text, name, selectors, example.CodeBlock!.Token, Path(example), expectMatch: example.Kind == RulesGrammar.ExampleKind.Example, example.Node.Span));
+                    var name = $"{selector.Identifier.Text} {Describe(example)}";
+                    Count(CheckSelector(setup, selector.Identifier.Text, name, selectors, example.CodeBlock!.Token, Path(example), expectMatch: example.Kind == RulesGrammar.ExampleKind.Example, example.Node.Span));
                 }
             }
 

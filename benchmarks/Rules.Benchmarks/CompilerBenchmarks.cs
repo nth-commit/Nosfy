@@ -50,7 +50,7 @@ namespace Rules.Benchmarks
 
         [Benchmark]
         public (BoundRuleSet?, ImmutableArray<RulesDiagnostic>) Bind() =>
-            Binder.Bind(_parse.RuleSet, _project.ClassName, _project.Customs, source: _source);
+            Binder.Bind(_parse.File, _project.ClassName, _project.Customs, source: _source);
 
         [Benchmark]
         public string Emit() => Emitter.Emit(_bound);

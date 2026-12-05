@@ -24,10 +24,10 @@ namespace Rules.Compiler.Tests
             var result = Parser.Parse(text);
 
             Assert.Equal(new[] { "RULES001 2:27 ',' Expected the end of the line, found ','" }, Describe(text, result));
-            var first = result.RuleSet.Rules[0].RuleBody!;
+            var first = result.File.Rules[0].RuleBody!;
             Assert.Equal("error", ParserTests.Show(first.Effect!.Body!.ConditionLines));
             Assert.Single(first.Examples);
-            Assert.Equal("BAD2", result.RuleSet.Rules[1].Identifier!.Text);
+            Assert.Equal("BAD2", result.File.Rules[1].Identifier!.Text);
         }
 
         [Fact]
@@ -42,7 +42,7 @@ namespace Rules.Compiler.Tests
             var result = Parser.Parse(text);
 
             Assert.Equal(new[] { "RULES001 3:12 ',' Expected a condition, found ','" }, Describe(text, result));
-            Assert.Equal("lines(System.Console; error; not(abstract))", ParserTests.Show(result.RuleSet.Rules[0].RuleBody!.Effect!.Body!.ConditionLines));
+            Assert.Equal("lines(System.Console; error; not(abstract))", ParserTests.Show(result.File.Rules[0].RuleBody!.Effect!.Body!.ConditionLines));
         }
 
         [Fact]
@@ -58,7 +58,7 @@ namespace Rules.Compiler.Tests
             var result = Parser.Parse(text);
 
             Assert.Single(result.Diagnostics);
-            Assert.Equal("either(is DbContext, error, is System.Data.IDbConnection)", ParserTests.Show(result.RuleSet.Selectors[0].Lines));
+            Assert.Equal("either(is DbContext, error, is System.Data.IDbConnection)", ParserTests.Show(result.File.Selectors[0].ConditionLines));
         }
 
         [Theory]
@@ -93,7 +93,7 @@ namespace Rules.Compiler.Tests
             var result = Parser.Parse(text);
 
             Assert.Equal(new[] { expected }, Describe(text, result));
-            Assert.Equal(new[] { "BAD1", "OK2" }, result.RuleSet.Rules.Select(r => r.Identifier!.Text));
+            Assert.Equal(new[] { "BAD1", "OK2" }, result.File.Rules.Select(r => r.Identifier!.Text));
         }
 
         [Theory]
@@ -120,8 +120,8 @@ namespace Rules.Compiler.Tests
             var result = Parser.Parse(text);
 
             Assert.Empty(Describe(text, result));
-            Assert.Null(result.RuleSet.Name);
-            Assert.Equal("OK1", Assert.Single(result.RuleSet.Rules).Identifier!.Text);
+            Assert.Null(result.File.Header);
+            Assert.Equal("OK1", Assert.Single(result.File.Rules).Identifier!.Text);
         }
 
         [Fact]
@@ -132,7 +132,7 @@ namespace Rules.Compiler.Tests
             var result = Parser.Parse(text);
 
             Assert.Equal(new[] { "RULES001 1:1 'ruleset' Expected 'namespace', 'using', 'rule', 'selector', 'prelude' or 'target', found identifier 'ruleset'" }, Describe(text, result));
-            Assert.Equal("BAD1", Assert.Single(result.RuleSet.Rules).Identifier!.Text);
+            Assert.Equal("BAD1", Assert.Single(result.File.Rules).Identifier!.Text);
         }
 
         [Fact]
@@ -153,6 +153,42 @@ namespace Rules.Compiler.Tests
 
             Assert.Equal(new[] { "RULES001 3:5 'severity' Settings come before the effect" }, Describe(misplaced, ParserTests.SyntaxErrors(misplaced)));
             Assert.Equal(new[] { "RULES001 3:14 ',' Expected error, warning, info or hidden, found ','" }, Describe(broken, Parser.Parse(broken)));
+        }
+
+        [Theory]
+        [InlineData(
+            "selector S\n    example ```\n        class [|C|] { }\n        ```\n",
+            "RULES001 2:5 '' Expected at least one condition before the examples")]
+        [InlineData(
+            "rule BAD1 \"Title\"\n    forbid System.Console\nusing System\n",
+            "RULES001 3:1 'using' 'using' directives must come before other items")]
+        public void A_selectors_or_files_line_out_of_place_is_one_error(string text, string expected)
+        {
+            Assert.Equal(new[] { expected }, Describe(text, ParserTests.SyntaxErrors(text)));
+        }
+
+        [Fact]
+        public void A_using_after_an_item_that_didnt_parse_is_out_of_place()
+        {
+            var text = "prelude\nusing System\n";
+
+            Assert.Equal(
+                new[]
+                {
+                    "RULES001 1:8 '' Expected a code block, found the end of the line",
+                    "RULES001 2:1 'using' 'using' directives must come before other items",
+                },
+                Describe(text, ParserTests.SyntaxErrors(text)));
+        }
+
+        [Fact]
+        public void A_line_the_lexer_couldnt_read_gets_no_order_errors()
+        {
+            var text = "namespace Contoso.Broken\nrule BAD1 \"Title\"\n    forbid System.Console\n    severity error ~\nusing System ~\n";
+
+            Assert.Equal(
+                new[] { "RULES001 4:20 '~' Unexpected character '~'", "RULES001 5:14 '~' Unexpected character '~'" },
+                Describe(text, RulesGenerator.Compile("Test.rules", text).Diagnostics));
         }
 
         [Fact]

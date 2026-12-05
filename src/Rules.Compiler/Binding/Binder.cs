@@ -109,7 +109,7 @@ namespace Rules.Compiler.Binding
         /// </param>
         /// <param name="rootNamespace">The rules project's RootNamespace: the namespace of a file without a `namespace` line.</param>
         /// <param name="source">The rules file's text, so a C# error in a template is reported where it is in the template.</param>
-        public static (BoundRuleSet? RuleSet, ImmutableArray<RulesDiagnostic> Diagnostics) Bind(RuleSetSyntax syntax, string className, CustomMethods? customs = null, string? rootNamespace = null, SourceText? source = null)
+        public static (BoundRuleSet? RuleSet, ImmutableArray<RulesDiagnostic> Diagnostics) Bind(RulesGrammar.FileSyntax syntax, string className, CustomMethods? customs = null, string? rootNamespace = null, SourceText? source = null)
         {
             var binder = new Binder(customs, source);
             var ruleSet = binder.BindRuleSet(syntax, className, rootNamespace);
@@ -152,8 +152,8 @@ namespace Rules.Compiler.Binding
             _diagnostics.Add(new RulesDiagnostic(descriptor, span, message));
 
         /// <summary>
-        /// A rule's line out of the grammar's order, or a rule or case without what the grammar
-        /// requires of it. The grammar gives these, so they are syntax errors (RULES001).
+        /// A line out of the grammar's order, or a rule, case or selector without what the
+        /// grammar requires of it. The grammar gives these, so they are syntax errors (RULES001).
         /// </summary>
         private void SyntaxError(TextSpan span, string message)
         {
@@ -161,15 +161,51 @@ namespace Rules.Compiler.Binding
             _diagnostics.Add(new RulesDiagnostic(RulesDiagnostics.SyntaxError, span, message));
         }
 
-        private BoundRuleSet BindRuleSet(RuleSetSyntax syntax, string className, string? rootNamespace)
+        private BoundRuleSet BindRuleSet(RulesGrammar.FileSyntax syntax, string className, string? rootNamespace)
         {
-            // Errors about the file as a whole point at its header, or, without one, at its first line.
-            var headerSpan = syntax.Name?.Span ?? new TextSpan(syntax.Usings.Select(u => u.Span.Start).Concat(syntax.Items.Select(i => i.Span.Start)).DefaultIfEmpty(0).Min(), 0);
+            var header = ReadHeader(syntax);
+
+            // The file's lines after its header: usings, then items, and the lines that didn't parse.
+            var usingLines = new List<RulesGrammar.UsingSyntax>();
+            var items = new List<Node>();
+            foreach (var line in FileLines(syntax))
+            {
+                if (line == header.Line)
+                {
+                    continue;
+                }
+
+                var (node, misplaced) = Unwrap(line);
+                switch (node.Kind)
+                {
+                    case Kind.Header when misplaced == null:
+                        // Only the first line can be a header. The parser reported one it read out of place.
+                        var keyword = FirstToken(node);
+                        SyntaxError(keyword.Span, $"Expected 'rule', 'selector', 'prelude' or 'target', found '{keyword.Text}'");
+                        break;
+
+                    // A directive the parser stopped in has its error.
+                    case Kind.Using when node.ErrorAtEnd() == null:
+                        usingLines.Add(new RulesGrammar.UsingSyntax(node));
+                        break;
+                    case Kind.Item:
+                        items.Add(Unwrap(node.Children.OfType<Node>().First()).Node);
+                        break;
+                }
+            }
+
+            // Errors about the file as a whole point at its namespace, or, without one, at its first using or item.
+            var headerSpan = header.Span ?? new TextSpan(
+                usingLines.Select(u => u.Node.Span.Start)
+                    .Concat(items.Where(i => i.Kind is Kind.Selector or Kind.Rule || (i.Kind is Kind.Prelude or Kind.Target && i.ErrorAtEnd() == null)).Select(i => i.Span.Start))
+                    .DefaultIfEmpty(0)
+                    .Min(),
+                0);
 
             string ruleSetNamespace;
-            if (syntax.Name is { } name)
+            if (header.Namespace is { } name)
             {
-                ruleSetNamespace = name.ToString();
+                ruleSetNamespace = name;
             }
             else if (string.IsNullOrWhiteSpace(rootNamespace))
             {
@@ -193,20 +229,25 @@ namespace Rules.Compiler.Binding
                 Error(headerSpan, $"A rules file's name is its analyzer's class name, so '{className}' must be a C# identifier that isn't a keyword; rename the file, as in '{Suggest(className)}.rules'");
             }
 
-            if (syntax.Version is { } version && version.Text != "1")
+            if (header.Version is { } version && version.Text != "1")
             {
                 Error(version.Span, $"Unknown language version {version.Text}; this compiler understands version 1");
             }
 
-            var usings = BindUsings(syntax.Usings);
+            var usings = BindUsings(usingLines);
             _analyzerType = ruleSetNamespace + "." + className;
 
-            foreach (var selector in syntax.Selectors)
+            // Each selector's name, in order. A selector the parser stopped in keeps its name.
+            var selectorNames = new List<Token>();
+            foreach (var item in items)
             {
-                // A selector whose name is missing was reported by the parser.
-                if (selector.Name.Text.Length > 0 && !_selectors.Add(selector.Name.Text))
+                if (item.Kind == Kind.Selector && new RulesGrammar.SelectorSyntax(item).Identifier?.Token is { } selector)
                 {
-                    Error(selector.Name.Span, $"A selector named '{selector.Name.Text}' is already defined");
+                    selectorNames.Add(selector);
+                    if (!_selectors.Add(selector.Text))
+                    {
+                        Error(selector.Span, $"A selector named '{selector.Text}' is already defined");
+                    }
                 }
             }
 
@@ -214,30 +255,33 @@ namespace Rules.Compiler.Binding
             var ids = new HashSet<string>();
             var preludes = ImmutableArray.CreateBuilder<BoundPrelude>();
             var preludeNames = new HashSet<string>();
-            TargetSyntax? target = null;
-            foreach (var item in syntax.Items)
+            RulesGrammar.TargetSyntax? target = null;
+            foreach (var item in items)
             {
-                switch (item.Value)
+                switch (item.Kind)
                 {
-                    case SelectorSyntax selector:
-                        BindSelector(selector);
+                    case Kind.Selector:
+                        BindSelector(new RulesGrammar.SelectorSyntax(item));
                         break;
-                    case PreludeSyntax prelude:
-                        preludes.Add(BindPrelude(prelude, preludeNames));
+
+                    // A prelude or target the parser stopped in has its error.
+                    case Kind.Prelude when item.ErrorAtEnd() == null:
+                        preludes.Add(BindPrelude(new RulesGrammar.PreludeSyntax(item), preludeNames));
                         break;
-                    case TargetSyntax targetSyntax:
+                    case Kind.Target when item.ErrorAtEnd() == null:
                         if (target != null)
                         {
-                            Error(targetSyntax.Span, "A file has at most one 'target'");
+                            Error(item.Span, "A file has at most one 'target'");
                         }
                         else
                         {
-                            target = targetSyntax;
-                            BindTarget(targetSyntax);
+                            target = new RulesGrammar.TargetSyntax(item);
+                            BindTarget(target);
                         }
 
                         break;
-                    case RulesGrammar.RuleSyntax rule:
+                    case Kind.Rule:
+                        var rule = new RulesGrammar.RuleSyntax(item);
                         var id = RuleId(rule);
                         CheckRuleId(id, ids);
                         if (BindRule(rule, id, _analyzerType) is { } bound)
@@ -245,9 +289,6 @@ namespace Rules.Compiler.Binding
                             rules.Add(bound);
                         }
 
-                        break;
-                    case BrokenRuleSyntax broken:
-                        CheckRuleId(broken.Id, ids);
                         break;
                 }
             }
@@ -266,9 +307,9 @@ namespace Rules.Compiler.Binding
             return new BoundRuleSet(
                 ruleSetNamespace,
                 className,
-                OrderSelectors(syntax.Selectors),
+                OrderSelectors(selectorNames),
                 rules.ToImmutable(),
-                new BoundExamples(target?.Framework.Text ?? TargetFrameworks.Default, preludes.ToImmutable(), usings));
+                new BoundExamples(target?.String!.Text ?? TargetFrameworks.Default, preludes.ToImmutable(), usings));
         }
 
         /// <summary>A rule ID's form, and that no other rule has it. A missing ID was reported by the parser.</summary>
@@ -284,16 +325,63 @@ namespace Rules.Compiler.Binding
             }
         }
 
-        private void BindSelector(SelectorSyntax selector)
+        private void BindSelector(RulesGrammar.SelectorSyntax selector)
         {
+            CheckSelectorLines(selector);
             _references = new List<RulesGrammar.IdentifierToken>();
-            var condition = BindConditions(Segments(selector.Lines), 0, Context.Symbol);
-            if (selector.Name.Text.Length > 0 && !_boundSelectors.ContainsKey(selector.Name.Text))
+            var condition = BindConditions(Segments(selector.ConditionLines), 0, Context.Symbol);
+            if (selector.Identifier is { } name && !_boundSelectors.ContainsKey(name.Text))
             {
-                _boundSelectors.Add(selector.Name.Text, (condition, _references));
+                _boundSelectors.Add(name.Text, (condition, _references));
             }
 
             _references = null;
+        }
+
+        // Selector ::= 'selector' Identifier ( Line SelectorBlock? | SelectorBlock )
+        /// <summary>
+        /// The order of a selector's lines: its conditions, then its examples. A selector needs
+        /// a condition. Reports each dropped <c>at</c> in the conditions that parsed.
+        /// </summary>
+        private void CheckSelectorLines(RulesGrammar.SelectorSyntax selector)
+        {
+            var reports = _syntaxErrors;
+            var header = selector.Identifier == null ? HeaderError(selector.Node) : null;
+            var first = selector.Node.Children.OfType<Node>().TakeWhile(c => c.Kind != Kind.SelectorBlock).ToList();
+            if (first.FirstOrDefault(c => c.Kind == Kind.Line) is { } line && !first.Any(c => c.Kind == Kind.Error && c != header))
+            {
+                ReportDroppedAt(line);
+            }
+
+            var examples = 0;
+            foreach (var child in selector.SelectorBlock?.Node.Children.OfType<Node>() ?? Enumerable.Empty<Node>())
+            {
+                var (inner, misplaced) = Unwrap(child);
+                if (inner.Kind == Kind.SelectorItem)
+                {
+                    inner = inner.Children.OfType<Node>().First();
+                }
+
+                switch (inner.Kind)
+                {
+                    case Kind.Line when misplaced == null && inner.ErrorAtEnd() == null:
+                        ReportDroppedAt(inner);
+                        if (examples > 0 && !Failed(inner))
+                        {
+                            SyntaxError(FirstToken(inner).Span, "A selector's conditions come before its examples");
+                        }
+
+                        break;
+                    case Kind.Example when misplaced == null && inner.ErrorAtEnd() == null:
+                        examples++;
+                        break;
+                }
+            }
+
+            if (selector.ConditionLines.Count == 0 && _syntaxErrors == reports && !Failed(selector.Node))
+            {
+                SyntaxError(new TextSpan(selector.ConditionsStart, 0), "Expected at least one condition before the examples");
+            }
         }
 
         /// <summary>
@@ -301,7 +389,7 @@ namespace Rules.Compiler.Binding
         /// them in order. A selector that refers to itself, directly or through others, is an
         /// error at the reference that closes the loop.
         /// </summary>
-        private ImmutableArray<BoundSelector> OrderSelectors(ImmutableArray<SelectorSyntax> selectors)
+        private ImmutableArray<BoundSelector> OrderSelectors(List<Token> selectors)
         {
             var ordered = ImmutableArray.CreateBuilder<BoundSelector>();
             var done = new HashSet<string>();
@@ -340,7 +428,7 @@ namespace Rules.Compiler.Binding
 
             foreach (var selector in selectors)
             {
-                Visit(selector.Name.Text);
+                Visit(selector.Text);
             }
 
             return ordered.ToImmutable();
@@ -350,20 +438,20 @@ namespace Rules.Compiler.Binding
         /// Records aliases and imports for symbol references. Whether each names a real
         /// namespace or type is up to the compilation: the example runner checks it.
         /// </summary>
-        private ImmutableArray<BoundUsing> BindUsings(ImmutableArray<UsingSyntax> usings)
+        private ImmutableArray<BoundUsing> BindUsings(List<RulesGrammar.UsingSyntax> usings)
         {
             var bound = ImmutableArray.CreateBuilder<BoundUsing>();
             var imports = ImmutableArray.CreateBuilder<string>();
             foreach (var directive in usings)
             {
                 // A missing name was reported by the parser.
-                if (directive.Name.Parts.Any(p => p.Text.Length == 0) || directive.Alias is { Text.Length: 0 })
+                if (directive.QualifiedName is not { } qualified)
                 {
                     continue;
                 }
 
-                var name = directive.Name.ToString();
-                if (directive.Alias is { } alias)
+                var name = string.Join(".", qualified.Identifiers.Select(i => i.Text));
+                if (directive.Identifier is { } alias)
                 {
                     if (CSharpTypeNames.ContainsKey(alias.Text))
                     {
@@ -383,43 +471,43 @@ namespace Rules.Compiler.Binding
                 {
                     if (imports.Contains(name))
                     {
-                        Error(directive.Name.Span, $"'{name}' is already imported");
+                        Error(qualified.Node.Span, $"'{name}' is already imported");
                         continue;
                     }
 
                     imports.Add(name);
                 }
 
-                bound.Add(new BoundUsing(directive.Alias?.Text, name, directive.Name.Span));
+                bound.Add(new BoundUsing(directive.Identifier?.Text, name, qualified.Node.Span));
             }
 
             _imports = imports.ToImmutable();
             return bound.ToImmutable();
         }
 
-        private BoundPrelude BindPrelude(PreludeSyntax prelude, HashSet<string> names)
+        private BoundPrelude BindPrelude(RulesGrammar.PreludeSyntax prelude, HashSet<string> names)
         {
-            if (prelude.AssemblyName is { } name)
+            if (prelude.String is { } name)
             {
                 if (!IsAssemblyName(name.Text))
                 {
-                    Error(name.Span, $"'{name.Text}' isn't an assembly name; use a dotted name such as \"Contoso.Stubs\"");
+                    Error(name.Token.Span, $"'{name.Text}' isn't an assembly name; use a dotted name such as \"Contoso.Stubs\"");
                 }
                 else if (!names.Add(name.Text))
                 {
-                    Error(name.Span, $"A prelude named '{name.Text}' is already defined");
+                    Error(name.Token.Span, $"A prelude named '{name.Text}' is already defined");
                 }
             }
 
-            return new BoundPrelude(prelude.AssemblyName?.Text, prelude.Code.Text, prelude.Code.Span);
+            return new BoundPrelude(prelude.String?.Text, prelude.CodeBlock!.Text, prelude.CodeBlock.Token.Span);
         }
 
-        private void BindTarget(TargetSyntax target)
+        private void BindTarget(RulesGrammar.TargetSyntax target)
         {
-            var framework = target.Framework.Text;
+            var framework = target.String!.Text;
             if (!TargetFrameworks.Supported.Contains(framework))
             {
-                Error(target.Framework.Span, $"Unknown target '{framework}'; use one of {string.Join(", ", TargetFrameworks.Supported)}");
+                Error(target.String.Token.Span, $"Unknown target '{framework}'; use one of {string.Join(", ", TargetFrameworks.Supported)}");
             }
         }
 
@@ -469,6 +557,7 @@ namespace Rules.Compiler.Binding
         // Rule ::= 'rule' Identifier String INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT
         private BoundRule? BindRule(RulesGrammar.RuleSyntax rule, Token id, string defaultCategory)
         {
+            ReportDroppedAtIn(rule.Node);
             _ruleId = id.Text;
             var reports = _syntaxErrors;
             var settings = new List<RulesGrammar.SettingSyntax>();
@@ -812,7 +901,7 @@ namespace Rules.Compiler.Binding
         {
             // An effect that is missing, or didn't parse, has its error already.
             var effect = body.Effect is { Kind: Kind.Effect } node && new RulesGrammar.EffectSyntax(node) is var syntax
-                ? BindEffect(FirstToken(node), syntax.Body?.ConditionLines ?? ImmutableArray.Create<ConditionLineSyntax>(new ErrorConditionSyntax(new TextSpan(node.Span.End, 0))))
+                ? BindEffect(FirstToken(node), syntax.Body?.ConditionLines ?? Array.Empty<RulesGrammar.BlockLine>())
                 : null;
             var fixes = BindFixes(body, effect);
             return CheckExampleReferences(body) ? (effect, fixes) : (effect, null);
@@ -1558,7 +1647,7 @@ namespace Rules.Compiler.Binding
         /// </summary>
         /// <param name="verbToken">forbid, require or restrict.</param>
         /// <param name="lines">The lines of the effect's conditions, joined by AND.</param>
-        private BoundEffect? BindEffect(Token verbToken, ImmutableArray<ConditionLineSyntax> lines)
+        private BoundEffect? BindEffect(Token verbToken, IReadOnlyList<RulesGrammar.BlockLine> lines)
         {
             var verb = verbToken.Text;
             var restrict = verb == "restrict";
@@ -1829,22 +1918,36 @@ namespace Rules.Compiler.Binding
         /// keyword, or a line that didn't parse. Juxtaposed factors join the lines' AND, so
         /// `type X` then `to Y` is all(type, X, to(Y)).
         /// </summary>
-        private union Segment(RulesGrammar.FactorSyntax, RulesGrammar.OrExprSyntax, RulesGrammar.LocateSyntax, ErrorConditionSyntax);
+        private union Segment(RulesGrammar.FactorSyntax, RulesGrammar.OrExprSyntax, RulesGrammar.LocateSyntax, Unread);
 
-        private static List<Segment> Segments(IEnumerable<ConditionLineSyntax> lines)
+        /// <summary>
+        /// A line the parser couldn't read or read out of place, or conditions it found none of.
+        /// The parser reported why; a condition holding one can't be bound, and says nothing more.
+        /// </summary>
+        private sealed record Unread
+        {
+            public static readonly Unread Line = new Unread();
+        }
+
+        private static List<Segment> Segments(IReadOnlyList<RulesGrammar.BlockLine> lines)
         {
             var segments = new List<Segment>();
             foreach (var line in lines)
             {
-                switch (line)
+                switch (line.Value)
                 {
                     case RulesGrammar.LineSyntax read:
                         AddLine(read, segments);
                         break;
-                    case ErrorConditionSyntax error:
-                        segments.Add(error);
+                    case RulesGrammar.ErrorSyntax or RulesGrammar.MisplacedSyntax:
+                        segments.Add(Unread.Line);
                         break;
                 }
+            }
+
+            if (segments.Count == 0)
+            {
+                segments.Add(Unread.Line);
             }
 
             return segments;
@@ -1890,13 +1993,92 @@ namespace Rules.Compiler.Binding
 
         /// <summary>
         /// A term's factors, without the dropped word `at`: the grammar reads it as a name, and
-        /// SyntaxBuilder reports it. A term that is only `at` keeps it, as a name.
+        /// <see cref="ReportDroppedAt"/> reports it. A term that is only `at` keeps it, as a name.
         /// </summary>
         private static IReadOnlyList<RulesGrammar.FactorSyntax> Factors(RulesGrammar.TermSyntax term)
         {
             var factors = term.Factors;
-            return factors.Count > 1 ? factors.Where(f => SyntaxBuilder.DroppedAt(f.Node) == null).ToList() : factors;
+            return factors.Count > 1 ? factors.Where(f => DroppedAt(f.Node) == null).ToList() : factors;
         }
+
+        /// <summary>
+        /// Reports each dropped <c>at</c> in a rule's or case's effects, as their lines stand in
+        /// the block. A line out of order or that didn't parse is read by its first token.
+        /// </summary>
+        private void ReportDroppedAtIn(Node block)
+        {
+            var brokenMessage = block.Kind == Kind.RuleCase ? BrokenMessage(block) : null;
+            foreach (var line in BlockLines(block))
+            {
+                var (inner, _) = Unwrap(line);
+                if (line == brokenMessage || FirstLeaf(line)?.Token is not { } first
+                    || !(IsSetting(first) || (block.Kind == Kind.Rule && first.IsKeyword("case")) || StartsBodyLine(first)))
+                {
+                    continue;
+                }
+
+                switch (inner.Kind)
+                {
+                    case Kind.RuleCase:
+                        ReportDroppedAtIn(inner);
+                        break;
+
+                    // Effect ::= ( 'forbid' | 'require' | 'restrict' ) Body, and Body ::= Line Block? | Block
+                    case Kind.Effect when inner.Nodes(Kind.Body).FirstOrDefault() is { } body:
+                        var block2 = body.Nodes(Kind.Block).FirstOrDefault();
+                        var broken = body.Children.OfType<Node>().Any(c => c.Kind == Kind.Error && (block2 == null || c.Span.Start < block2.Span.Start));
+                        if (body.Nodes(Kind.Line).FirstOrDefault() is { } first2 && !broken && first2.ErrorAtEnd() == null)
+                        {
+                            ReportDroppedAt(first2);
+                        }
+
+                        foreach (var child in block2?.Children.OfType<Node>() ?? Enumerable.Empty<Node>())
+                        {
+                            ReportDroppedAt(child);
+                        }
+
+                        break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Reports each `at` in a line of conditions, in its terms and in the lines nested in it.
+        /// `at` was dropped from the language; the grammar reads it as a name, and the Binder
+        /// leaves it out of a term with other factors. A term's `at` is reported once the term
+        /// parses; a nested line that didn't parse is its own error.
+        /// </summary>
+        private void ReportDroppedAt(Node node)
+        {
+            if (node.Kind is Kind.Error or Kind.Misplaced || (node.Kind == Kind.Line && node.ErrorAtEnd() != null))
+            {
+                return;
+            }
+
+            if (node.Kind == Kind.Term)
+            {
+                var factors = node.Nodes(Kind.Factor).ToList();
+                foreach (var factor in factors)
+                {
+                    if (factors.Count > 1 && DroppedAt(factor) is { } at && !Failed(node))
+                    {
+                        SyntaxError(at.Span, "Leave out 'at': an effect's conditions on an attribute, modifier, name or file already test the declaration it's on");
+                    }
+                }
+            }
+
+            foreach (var child in node.Children.OfType<Node>())
+            {
+                ReportDroppedAt(child);
+            }
+        }
+
+        /// <summary>The token of a factor that is the dropped word `at`, read as a name.</summary>
+        private static Token? DroppedAt(Node factor) =>
+            factor.Children.Count == 1 && factor.Children[0] is Node { Kind: Kind.Primary } primary
+                && primary.Children.Count == 1 && primary.Children[0] is RulesGrammar.Leaf { Terminal: "Identifier", Token.Text: "at" } leaf
+                ? leaf.Token
+                : null;
 
         /// <summary>Where a segment is, for errors.</summary>
         private static TextSpan SpanOf(Segment segment) => segment switch
@@ -1904,7 +2086,7 @@ namespace Rules.Compiler.Binding
             RulesGrammar.FactorSyntax factor => factor.Node.Span,
             RulesGrammar.OrExprSyntax or => or.Node.Span,
             RulesGrammar.LocateSyntax locate => locate.Node.Span,
-            ErrorConditionSyntax error => error.Span,
+            Unread => default,
         };
 
         /// <summary>
@@ -1951,7 +2133,7 @@ namespace Rules.Compiler.Binding
             RulesGrammar.LocateSyntax => null,
 
             // The parser reported why the line is broken; nothing more to say about it.
-            ErrorConditionSyntax => null,
+            Unread => null,
         };
 
         // OrExpr ::= Term ( 'or' Term )*

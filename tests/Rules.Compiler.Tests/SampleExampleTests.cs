@@ -31,15 +31,15 @@ namespace Rules.Compiler.Tests
             Assert.Empty(parse.Diagnostics.Select(d => d.Message));
 
             // The file may use features the binder doesn't support yet, so the setup is read from the syntax.
-            var items = parse.RuleSet.Items.Select(i => i.Value).ToList();
-            var target = items.OfType<TargetSyntax>().FirstOrDefault()?.Framework.Text ?? TargetFrameworks.Default;
-            var preludes = items.OfType<PreludeSyntax>().Select(p => new BoundPrelude(p.AssemblyName?.Text, p.Code.Text, p.Code.Span));
+            var items = parse.File.Items.Select(i => i.Choice?.Value).ToList();
+            var target = items.OfType<RulesGrammar.TargetSyntax>().FirstOrDefault()?.String!.Text ?? TargetFrameworks.Default;
+            var preludes = items.OfType<RulesGrammar.PreludeSyntax>().Select(p => new BoundPrelude(p.String?.Text, p.CodeBlock!.Text, p.CodeBlock.Span));
             var setup = ExampleSetup.Create(target, preludes);
             Assert.Empty(setup.Errors.Select(e => e.Error.ToString()));
 
             var problems = new List<string>();
             var count = 0;
-            foreach (var (where, code) in CodeBlocks(parse.RuleSet, text))
+            foreach (var (where, code) in CodeBlocks(parse.File, text))
             {
                 count++;
                 var errors = setup.Compilation.AddSyntaxTrees(ExampleSetup.Parse(code, "Example.cs")).GetDiagnostics()
@@ -56,9 +56,9 @@ namespace Rules.Compiler.Tests
             Assert.True(problems.Count == 0, $"{problems.Count} of {count} code blocks in {path} don't compile:\n" + string.Join("\n", problems));
         }
 
-        private static IEnumerable<(string Where, string Code)> CodeBlocks(RuleSetSyntax ruleSet, string text)
+        private static IEnumerable<(string Where, string Code)> CodeBlocks(RulesGrammar.FileSyntax ruleSet, string text)
         {
-            var examples = ruleSet.Selectors.SelectMany(f => f.Examples.Select(e => (Owner: $"selector {f.Name.Text}", Example: e)))
+            var examples = ruleSet.Selectors.SelectMany(f => f.Examples.Select(e => (Owner: $"selector {f.Identifier!.Text}", Example: e)))
                 .Concat(ruleSet.Rules.SelectMany(r => r.Bodies.SelectMany(b => b.Examples).Select(e => (Owner: $"rule {r.Identifier!.Text}", Example: e))));
             foreach (var (owner, example) in examples)
             {

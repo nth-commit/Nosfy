@@ -16,17 +16,17 @@ namespace Rules.Compiler.Tests
             var result = Parser.Parse(Repository.Read(path));
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
-            Assert.NotNull(result.RuleSet);
-            Assert.NotEmpty(result.RuleSet!.Rules);
+            Assert.NotNull(result.File);
+            Assert.NotEmpty(result.File!.Rules);
         }
 
         [Fact]
         public void Reads_rule_settings_effect_and_examples()
         {
-            var ruleSet = Parser.Parse(Repository.Read("samples/Minimal/Rules/Minimal.rules")).RuleSet!;
+            var ruleSet = Parser.Parse(Repository.Read("samples/Minimal/Rules/Minimal.rules")).File!;
 
             var rule = ruleSet.Rules.First();
-            Assert.Equal("Contoso", ruleSet.Name?.ToString());
+            Assert.Equal("Contoso", TreeReading.ReadHeader(ruleSet).Namespace);
             Assert.Equal("MIN001", rule.Identifier!.Text);
             Assert.Equal("Read the time through TimeProvider", rule.String!.Text);
             Assert.Equal(new[] { "severity", "message" }, rule.Settings.Select(s => s.Node.Words().Split(' ')[0]));
@@ -39,7 +39,7 @@ namespace Rules.Compiler.Tests
         [Fact]
         public void Dedents_code_blocks_to_their_closing_fence()
         {
-            var ruleSet = Parser.Parse(Repository.Read("samples/Minimal/Rules/Minimal.rules")).RuleSet!;
+            var ruleSet = Parser.Parse(Repository.Read("samples/Minimal/Rules/Minimal.rules")).File!;
 
             var example = ruleSet.Rules.First().Bodies[0].Examples[0];
             Assert.Equal(RulesGrammar.ExampleKind.Example, example.Kind);
@@ -102,10 +102,10 @@ namespace Rules.Compiler.Tests
             var result = Parser.Parse(text);
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
-            var selector = Assert.Single(result.RuleSet!.Selectors);
-            Assert.Equal("Handler", selector.Name.Text);
-            Assert.Equal("lines(implements(MediatR.IRequestHandler<,>); not(abstract))", Show(selector.Lines));
-            Assert.Equal(2, selector.Examples.Length);
+            var selector = Assert.Single(result.File!.Selectors);
+            Assert.Equal("Handler", selector.Identifier!.Text);
+            Assert.Equal("lines(implements(MediatR.IRequestHandler<,>); not(abstract))", Show(selector.ConditionLines));
+            Assert.Equal(2, selector.Examples.Count);
         }
 
         [Theory]
@@ -131,7 +131,7 @@ namespace Rules.Compiler.Tests
                 "        ```\n" +
                 "    sealed\n";
 
-            var diagnostic = Assert.Single(Parser.Parse(text).Diagnostics);
+            var diagnostic = Assert.Single(SyntaxErrors(text));
 
             Assert.Equal("A selector's conditions come before its examples", diagnostic.Message);
             Assert.Equal("sealed", text.Substring(diagnostic.Span.Start, diagnostic.Span.Length));
@@ -159,7 +159,7 @@ namespace Rules.Compiler.Tests
         [Fact]
         public void Reads_cases()
         {
-            var rule = Parser.Parse(Repository.Read("samples/Architecture.rules")).RuleSet!.Rules.Single(r => r.Identifier!.Text == "ARCH005");
+            var rule = Parser.Parse(Repository.Read("samples/Architecture.rules")).File!.Rules.Single(r => r.Identifier!.Text == "ARCH005");
 
             var cases = rule.RuleCases;
             Assert.Equal(2, cases.Count);
@@ -229,7 +229,7 @@ namespace Rules.Compiler.Tests
             var result = Parser.Parse($"rule FIX1 \"Title\"\n    forbid System.Console\n    fix \"Title\"\n        {action}\n");
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
-            var fix = Assert.Single(result.RuleSet.Rules.Single().RuleBody!.Fixes);
+            var fix = Assert.Single(result.File.Rules.Single().RuleBody!.Fixes);
             Assert.Equal(expected, ShowAction(Assert.Single(fix.FixBody!.FixActions)));
         }
 
@@ -245,7 +245,7 @@ namespace Rules.Compiler.Tests
                 "        example 1\n        becomes ```\n            sealed class C { }\n            ```\n");
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
-            var fixes = result.RuleSet.Rules.Single().RuleBody!.Fixes;
+            var fixes = result.File.Rules.Single().RuleBody!.Fixes;
             Assert.Equal(new[] { "Seal it", "Other" }, fixes.Select(f => f.String!.Text));
             Assert.True(fixes[0].Derived);
             var example = Assert.Single(fixes[0].FixBody!.FixExamples);
@@ -318,12 +318,12 @@ namespace Rules.Compiler.Tests
         }
 
         /// <summary>The lines of an effect's conditions.</summary>
-        private static ImmutableArray<ConditionLineSyntax> ParseEffect(string effect)
+        private static IReadOnlyList<RulesGrammar.BlockLine> ParseEffect(string effect)
         {
             var result = Parser.Parse($"rule TEST1 \"Title\"\n    {effect}\n");
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
-            return result.RuleSet.Rules.Single().RuleBody!.Effect!.Body!.ConditionLines;
+            return result.File.Rules.Single().RuleBody!.Effect!.Body!.ConditionLines;
         }
 
         /// <summary>
@@ -360,13 +360,13 @@ namespace Rules.Compiler.Tests
         /// A compact rendering of conditions, for assertions: one line as itself, several as
         /// lines(a; b). A line that didn't parse is "error".
         /// </summary>
-        internal static string Show(ImmutableArray<ConditionLineSyntax> lines) =>
-            lines.Length == 1 ? Show(lines[0]) : $"lines({string.Join("; ", lines.Select(Show))})";
+        internal static string Show(IReadOnlyList<RulesGrammar.BlockLine> lines) =>
+            lines.Count == 1 ? Show(lines[0]) : $"lines({string.Join("; ", lines.Select(Show))})";
 
-        private static string Show(ConditionLineSyntax line) => line switch
+        private static string Show(RulesGrammar.BlockLine line) => line switch
         {
             RulesGrammar.LineSyntax read => Show(read.OrExpr, read.Locate),
-            ErrorConditionSyntax => "error",
+            RulesGrammar.ErrorSyntax or RulesGrammar.MisplacedSyntax => "error",
         };
 
         /// <summary>A line, or what follows a locate keyword: juxtaposed conditions and the locate after them, joined by all.</summary>
@@ -429,9 +429,9 @@ namespace Rules.Compiler.Tests
 
         /// <summary>The lines of an `either` or `neither` block; a line that didn't parse is "error".</summary>
         private static string Show(RulesGrammar.BlockSyntax block) =>
-            string.Join(", ", block.Node.Children.OfType<RulesGrammar.Node>().Select(child =>
-                RulesGrammar.LineSyntax.From(child) is { } line && line.Node.ErrorAtEnd() == null
-                    ? Show(line.OrExpr, line.Locate)
+            string.Join(", ", block.Lines.Select(line =>
+                line.Value is RulesGrammar.LineSyntax read && read.Node.ErrorAtEnd() == null
+                    ? Show(read.OrExpr, read.Locate)
                     : "error"));
     }
 }

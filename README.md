@@ -68,24 +68,25 @@ and the example runner.
 - `Parser` runs `RulesGrammar`, the parser that `Rules.ParserGenerator`
   generates from [grammar/rules.ebnf](grammar/rules.ebnf) at build time. It
   recovers line by line, so a file reports every syntax error at once, one
-  per broken line (RULES001). A line the parser stopped in keeps what it
-  read, with an Error node where it stopped. `RulesGrammar.cs` words what
-  each place in the grammar expects (`ExpectedLabel`) and the token found
-  (`FoundLabel`). `SyntaxBuilder` turns the tree into the syntax records for
-  the file, its selectors, preludes and usings, and rewords the parser's
-  errors. It checks `using` after an item and a lone wildcard. Rules,
-  examples, settings, fixes and the lines of conditions stay the typed views
-  the generator writes.
+  per broken line (RULES001). The syntax tree is the typed views the
+  generator writes, from the file down to the lines of conditions. A line
+  the parser stopped in keeps what it read, with an Error node where it
+  stopped. `RulesGrammar.cs` words the errors: what each place in the grammar
+  expects (`ExpectedLabel`), the token found (`FoundLabel`), and the errors
+  the grammar's words say less about (`Reword`), as for a lone wildcard, a
+  broken line in a rule or fix, and `using` after an item.
 - `Binder` checks the semantics and lowers the syntax tree to `BoundModel`,
-  which holds only what the emitter can generate. It reads the lines of a
-  rule, a case and a fix in the order they stand and reports a line out of
-  the grammar's order, a rule or case without an effect, and a rule with one
-  case, as syntax errors (RULES001). The parser keeps such a line out of
-  order as a Misplaced node without reporting it (`ReportMisplaced` in
-  `RulesGrammar.cs`). Anything the grammar allows but the compiler can't
-  generate yet is reported as RULES002 at that construct. Semantic errors
-  are RULES003. RULES005 warns of a `custom` in a `forbid` of references with
-  nothing beside it that names a type or member.
+  which holds only what the emitter can generate. It reads lines in the order
+  they stand and reports a line out of the grammar's order as a syntax error
+  (RULES001): a rule's, case's or fix's line, a selector's condition after
+  its examples, and a header after the first line. It also reports a rule or
+  case without an effect, a rule with one case, a selector without
+  conditions, and `at` on an effect. The parser keeps a rule's, case's or
+  fix's line out of order as a Misplaced node without reporting it
+  (`ReportMisplaced` in `RulesGrammar.cs`). Anything the grammar allows but
+  the compiler can't generate yet is reported as RULES002 at that construct.
+  Semantic errors are RULES003. RULES005 warns of a `custom` in a `forbid` of
+  references with nothing beside it that names a type or member.
 - `Emitter` writes one sealed analyzer class with a `DiagnosticDescriptor` per
   rule and a field per selector, and passes the rules' effects to the engine as
   data. Rules and selectors share each selector's field. When a rule has a

@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis.Text;
 using Rules.ParserGenerator;
@@ -18,7 +17,7 @@ namespace Rules.Compiler.Language
     {
         /// <summary>
         /// A span of a .rules file. This part converts it to and from Roslyn's
-        /// <see cref="TextSpan"/>, which diagnostics and the syntax records use.
+        /// <see cref="TextSpan"/>, which diagnostics use.
         /// </summary>
         public readonly partial struct Span
         {
@@ -119,6 +118,245 @@ namespace Rules.Compiler.Language
             node.Kind == Kind.RuleBody
             || (node.Kind is Kind.Rule or Kind.RuleCase && node.Children.TakeWhile(c => c != error).Any(c => c is Leaf { Terminal: "INDENT" }));
 
+        /// <summary>
+        /// Rewords the parser's errors where the grammar's words say less than the language's:
+        /// a rule's, case's or fix's line that didn't parse, a <c>becomes</c> block outside a fix,
+        /// a header or <c>using</c> out of place, and a name that needs a dot. Drops the error
+        /// where a rule's or case's block ended early, and where a fix's example failed before
+        /// its <c>becomes</c> block: the Binder reports the first, and the example's error
+        /// covers the second.
+        /// </summary>
+        static partial void Reword(Diagnostic error, ref Diagnostic? report)
+        {
+            if (error.Path.Count == 0)
+            {
+                return;
+            }
+
+            var parent = error.Path[error.Path.Count - 1];
+            if (error.Node.Kind == Kind.Error && error.Node.Children.Count == 0 && EndsBlock(parent, error.Node))
+            {
+                report = null;
+            }
+            else if (error.At == Position.Pattern_Dot && DottedName(error, parent) is { } dotted)
+            {
+                report = dotted;
+            }
+            else if (RuleBlockOf(error) is { } within)
+            {
+                report = RuleLineError(error, within);
+            }
+            else if (FixLineOf(error) is var (fix, line))
+            {
+                report = FixLineError(error, fix, line);
+            }
+            else if (error.Node.Kind is Kind.Error or Kind.Misplaced && TreeReading.FirstLeaf(error.Node)?.Token is { } first)
+            {
+                report = OtherLineError(error, parent, first);
+            }
+        }
+
+        private const string BecomesOutsideFix = "Only an example inside a 'fix' has a 'becomes' block; indent the example under the fix it shows";
+
+        /// <summary>
+        /// A name in a condition that needs a dot: a lone wildcard, or a generic name that isn't
+        /// qualified. The grammar reads both as a pattern, and expects the dot after them.
+        /// </summary>
+        private static Diagnostic? DottedName(Diagnostic error, Node pattern)
+        {
+            var part = pattern.Kind == Kind.Pattern ? pattern.First(Kind.PatternPart) : null;
+            switch (PatternPartSyntax.From(part)?.Choice)
+            {
+                case OneSegmentPatternPartSyntax or AnySegmentsPatternPartSyntax:
+                    var wildcard = TreeReading.FirstToken(part!);
+                    return error.With(wildcard.Span, $"'{wildcard.Text}' needs a dotted name, as in '**.Main'; use 'any' to match every symbol");
+                case NamePartSyntax { Identifier: { } name, GenericSuffix: not null }:
+                    return error.With(name.Token.Span, $"'{name.Text}' is not qualified; write its full name, or 'is {name.Text}<…>'");
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>
+        /// For an error in place of a line of a rule's or case's block, the Rule or RuleCase
+        /// node; otherwise null. A line the parser stopped in partway holds its error.
+        /// </summary>
+        private static Node? RuleBlockOf(Diagnostic error)
+        {
+            if (error.Node.Kind is not (Kind.Error or Kind.Misplaced) || error.At == Position.RuleCase_String)
+            {
+                return null;
+            }
+
+            var i = error.Path.Count - 1;
+            var line = error.Node;
+            if (error.Path[i].Children.Count == 1 && i > 0)
+            {
+                // A line's node that holds nothing but the error is the line.
+                line = error.Path[i--];
+            }
+
+            var inBody = error.Path[i].Kind == Kind.RuleBody && i > 0;
+            var block = inBody ? error.Path[--i] : error.Path[i];
+            return block.Kind is Kind.Rule or Kind.RuleCase
+                && (inBody || block.Children.TakeWhile(c => c != line).Any(c => c is Leaf { Terminal: "INDENT" }))
+                ? block
+                : null;
+        }
+
+        /// <summary>
+        /// A rule's or case's line that didn't parse. One that starts as a line of the block
+        /// reports what is wrong with it read as that line; a <c>becomes</c> block belongs to
+        /// a fix's example; any other lists the block's lines.
+        /// </summary>
+        private static Diagnostic RuleLineError(Diagnostic error, Node block)
+        {
+            var first = TreeReading.FirstLeaf(error.Node)?.Token;
+            if (first is { } token && (TreeReading.IsSetting(token) || (block.Kind == Kind.Rule && token.IsKeyword("case")) || TreeReading.StartsBodyLine(token)))
+            {
+                return error.Node.Kind == Kind.Error && error.Inner is { } inner && error.Span.Start == token.Span.Start ? inner : error;
+            }
+
+            if (first is { } becomes && becomes.IsKeyword("becomes"))
+            {
+                return error.With(becomes.Span, BecomesOutsideFix);
+            }
+
+            return error.Expecting(block.Kind == Kind.Rule
+                ? "a setting, an effect ('forbid', 'require' or 'restrict'), 'case', 'fix' or an example"
+                : "an effect ('forbid', 'require' or 'restrict'), 'fix' or an example");
+        }
+
+        /// <summary>
+        /// For an error in place of a line of a fix's block, the Fix node and that line;
+        /// otherwise null. A line the parser stopped in partway holds its error.
+        /// </summary>
+        private static (Node Fix, Node Line)? FixLineOf(Diagnostic error)
+        {
+            if (error.Node.Kind is not (Kind.Error or Kind.Misplaced))
+            {
+                return null;
+            }
+
+            var i = error.Path.Count - 1;
+            var line = error.Node;
+            if (error.Path[i].Kind != Kind.FixBody && error.Path[i].Children.Count == 1 && i > 0)
+            {
+                // A line's node that holds nothing but the error is the line.
+                line = error.Path[i--];
+            }
+
+            return error.Path[i].Kind == Kind.FixBody && i > 0 && error.Path[i - 1] is { Kind: Kind.Fix } fix
+                ? (fix, line)
+                : null;
+        }
+
+        /// <summary>
+        /// A fix's line that didn't parse, read in order with the lines before it. A fix has no
+        /// nonexamples. The <c>becomes</c> block of an example that failed has that example's
+        /// error, and no other. A line that is no example lists the fix actions. A fix whose
+        /// first line didn't parse keeps the parser's words.
+        /// </summary>
+        private static Diagnostic? FixLineError(Diagnostic error, Node fix, Node target)
+        {
+            if (TreeReading.HeaderError(fix) != null)
+            {
+                return error;
+            }
+
+            var exampleFailed = false;
+            foreach (var line in TreeReading.FixLines(fix))
+            {
+                var (inner, _) = TreeReading.Unwrap(line);
+                if (TreeReading.FirstLeaf(line)?.Token is not { } first)
+                {
+                    continue;
+                }
+
+                if (first.IsKeyword("nonexample"))
+                {
+                    if (line == target)
+                    {
+                        return error.With(first.Span, "A fix's examples show what it writes, so a fix has no nonexamples; put the nonexample in the rule");
+                    }
+
+                    continue;
+                }
+
+                if (first.IsKeyword("becomes") && exampleFailed)
+                {
+                    if (line == target)
+                    {
+                        return null;
+                    }
+
+                    exampleFailed = false;
+                    continue;
+                }
+
+                exampleFailed = false;
+                if (first.IsKeyword("example"))
+                {
+                    exampleFailed = inner.Kind != Kind.FixExample || inner.ErrorAtEnd() != null;
+                }
+                else if (line == target && inner.Kind != Kind.FixAction && error.Span.Start == first.Span.Start)
+                {
+                    return error.Expecting("a fix action ('add', 'remove', 'substitute', 'todo' or 'custom')");
+                }
+
+                if (line == target)
+                {
+                    return error;
+                }
+            }
+
+            return error;
+        }
+
+        /// <summary>
+        /// A line out of place elsewhere: a <c>becomes</c> block in a selector, and a header or
+        /// <c>using</c> after the file's first line or its items.
+        /// </summary>
+        private static Diagnostic OtherLineError(Diagnostic error, Node parent, Token first)
+        {
+            var inSelector = parent.Kind == Kind.SelectorBlock
+                || (parent.Kind == Kind.SelectorItem && parent.Children.Count == 1 && error.Path.Count > 1 && error.Path[error.Path.Count - 2].Kind == Kind.SelectorBlock);
+            if (inSelector && first.IsKeyword("becomes"))
+            {
+                return error.With(first.Span, BecomesOutsideFix);
+            }
+
+            if (error.Node.Kind != Kind.Misplaced || parent.Kind is not (Kind.File or Kind.FileBody))
+            {
+                return error;
+            }
+
+            return error.Node.Children.OfType<Node>().FirstOrDefault() switch
+            {
+                { Kind: Kind.Header } => error.With(first.Span, $"Expected 'rule', 'selector', 'prelude' or 'target', found '{first.Text}'"),
+                { Kind: Kind.Using } directive when directive.ErrorAtEnd() == null => error.With(first.Span, "'using' directives must come before other items"),
+                _ => error,
+            };
+        }
+
+        public sealed partial class FileSyntax
+        {
+            /// <summary>The items of the file's body that parsed as items.</summary>
+            public IReadOnlyList<ItemSyntax> Items => FileBody?.Items ?? System.Array.Empty<ItemSyntax>();
+
+            /// <summary>The rules that parsed as rules, with those the parser stopped in.</summary>
+            public IReadOnlyList<RuleSyntax> Rules => ItemNodes(Kind.Rule).Select(n => new RuleSyntax(n)).ToList();
+
+            /// <summary>The selectors that parsed as selectors, with those the parser stopped in.</summary>
+            public IReadOnlyList<SelectorSyntax> Selectors => ItemNodes(Kind.Selector).Select(n => new SelectorSyntax(n)).ToList();
+
+            private IEnumerable<Node> ItemNodes(Kind kind) => Node.Children.OfType<Node>()
+                .SelectMany(c => c.Kind == Kind.FileBody ? c.Children.OfType<Node>() : new[] { c })
+                .Select(c => TreeReading.Unwrap(c).Node)
+                .Select(n => n.Kind == Kind.Item && n.Children.OfType<Node>().FirstOrDefault() is { } item ? TreeReading.Unwrap(item).Node : n)
+                .Where(n => n.Kind == kind);
+        }
+
         public sealed partial class RuleSyntax
         {
             /// <summary>
@@ -135,62 +373,139 @@ namespace Rules.Compiler.Language
         {
             /// <summary>
             /// The lines of the conditions, joined by AND: the first line, then the block's. A
-            /// line that didn't parse is an <see cref="ErrorConditionSyntax"/>; its error is
-            /// already reported.
+            /// line the parser couldn't read is the Error node in its place, and a line it read
+            /// out of place is the Misplaced node; their errors are already reported.
             /// </summary>
-            public ImmutableArray<ConditionLineSyntax> ConditionLines
+            public IReadOnlyList<BlockLine> ConditionLines
             {
                 get
                 {
-                    var lines = ImmutableArray.CreateBuilder<ConditionLineSyntax>();
-                    Node? line = null, broken = null, block = null;
-                    foreach (var child in Node.Children.OfType<Node>())
+                    var lines = new List<BlockLine>();
+                    Node? line = null, broken = null;
+                    foreach (var child in Node.Children.OfType<Node>().TakeWhile(c => c.Kind != Kind.Block))
                     {
                         switch (child.Kind)
                         {
-                            case Kind.Line when child.ErrorAtEnd() != null:
-                                // A line the parser stopped in keeps what it read, and ends with the Error node.
-                                line = child;
-                                broken = child;
-                                break;
                             case Kind.Line:
                                 line = child;
                                 break;
-                            case Kind.Error when block == null:
+                            case Kind.Error:
                                 broken = child;
-                                break;
-                            case Kind.Block:
-                                block = child;
                                 break;
                         }
                     }
 
                     if (broken != null)
                     {
-                        var from = line?.Span.Start ?? broken.Span.Start;
-                        lines.Add(new ErrorConditionSyntax(TextSpan.FromBounds(from, broken.Span.End)));
+                        lines.Add(new BlockLine(new ErrorSyntax(broken)));
                     }
                     else if (line != null)
                     {
-                        lines.Add(new LineSyntax(line));
+                        lines.Add(ConditionLine(line));
                     }
 
-                    foreach (var child in block?.Children.OfType<Node>() ?? Enumerable.Empty<Node>())
+                    foreach (var blockLine in Block?.Lines ?? System.Array.Empty<BlockLine>())
                     {
-                        var inner = TreeReading.Lift(child);
-                        lines.Add(inner.Kind == Kind.Line && inner.ErrorAtEnd() == null && !inner.Nodes(Kind.Error).Any()
-                            ? new LineSyntax(inner)
-                            : new ErrorConditionSyntax(child.Span));
+                        lines.Add(blockLine.Value is LineSyntax read ? ConditionLine(read.Node) : blockLine);
                     }
 
-                    if (lines.Count == 0)
-                    {
-                        lines.Add(new ErrorConditionSyntax(new TextSpan(Node.Span.Start, 0)));
-                    }
-
-                    return lines.ToImmutable();
+                    return lines;
                 }
             }
+        }
+
+        /// <summary>
+        /// A line of conditions: the line, or the Error node it ends with where the parser
+        /// couldn't read the rest of it.
+        /// </summary>
+        private static BlockLine ConditionLine(Node line) =>
+            line.ErrorAtEnd() is { } error ? new BlockLine(new ErrorSyntax(error)) : new BlockLine(new LineSyntax(line));
+
+        /// <summary>Selector ::= 'selector' Identifier ( Line SelectorBlock? | SelectorBlock )</summary>
+        public sealed partial class SelectorSyntax
+        {
+            /// <summary>
+            /// The lines of the selector's conditions, joined by AND: the first line, then the
+            /// block's lines that aren't examples. A line the parser couldn't read is the Error
+            /// node in its place, and a line it read out of place is the Misplaced node; their
+            /// errors are already reported.
+            /// </summary>
+            public IReadOnlyList<BlockLine> ConditionLines
+            {
+                get
+                {
+                    var lines = new List<BlockLine>();
+
+                    // A missing name is an error in the selector's first part, which isn't a condition.
+                    var header = Identifier == null ? TreeReading.HeaderError(Node) : null;
+                    Node? line = null, broken = null;
+                    foreach (var child in Node.Children.OfType<Node>().TakeWhile(c => c.Kind != Kind.SelectorBlock))
+                    {
+                        switch (child.Kind)
+                        {
+                            case Kind.Line:
+                                line = child;
+                                break;
+                            case Kind.Error when child != header:
+                                broken = child;
+                                break;
+                        }
+                    }
+
+                    if (broken != null)
+                    {
+                        lines.Add(new BlockLine(new ErrorSyntax(broken)));
+                    }
+                    else if (line != null)
+                    {
+                        lines.Add(ConditionLine(line));
+                    }
+
+                    foreach (var blockLine in SelectorBlock?.Lines ?? System.Array.Empty<SelectorBlockLine>())
+                    {
+                        switch (blockLine.Value)
+                        {
+                            case SelectorItemSyntax { Choice: LineSyntax condition }:
+                                lines.Add(ConditionLine(condition.Node));
+                                break;
+
+                            // An example that didn't parse isn't a condition.
+                            case ErrorSyntax error when !StartsExample(error.Node):
+                                lines.Add(new BlockLine(error));
+                                break;
+                            case MisplacedSyntax misplaced when misplaced.Line.Value is not ExampleSyntax:
+                                lines.Add(new BlockLine(misplaced));
+                                break;
+                        }
+                    }
+
+                    return lines;
+                }
+            }
+
+            /// <summary>The selector's examples, in order: its <c>example</c> and <c>nonexample</c> lines that parsed.</summary>
+            public IReadOnlyList<ExampleSyntax> Examples =>
+                (SelectorBlock?.Lines ?? System.Array.Empty<SelectorBlockLine>())
+                    .Select(l => l.Value is SelectorItemSyntax { Choice: ExampleSyntax example } && example.Node.ErrorAtEnd() == null ? example : null)
+                    .OfType<ExampleSyntax>()
+                    .ToList();
+
+            /// <summary>
+            /// Where the conditions start: the first token after the selector's name, or after the
+            /// error in its place. A selector without conditions is missing them there.
+            /// </summary>
+            internal int ConditionsStart
+            {
+                get
+                {
+                    var header = Identifier == null ? TreeReading.HeaderError(Node) : null;
+                    var after = header?.Span.End ?? Identifier?.Token.Span.End ?? TreeReading.FirstToken(Node).Span.End;
+                    return TreeReading.NextStart(Node, after);
+                }
+            }
+
+            private static bool StartsExample(Node line) =>
+                TreeReading.FirstLeaf(line)?.Token is { } first && (first.IsKeyword("example") || first.IsKeyword("nonexample"));
         }
 
         /// <summary>Fix ::= 'fix' String FixBody?</summary>

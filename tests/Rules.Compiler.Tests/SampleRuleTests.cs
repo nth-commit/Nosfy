@@ -36,9 +36,9 @@ namespace Rules.Compiler.Tests
             var result = await new ExampleRunner.ExampleRunner(ImmutableArray.Create(analyzer)).RunFileAsync(path, slice);
 
             Assert.Empty(result.Failures.Select(f => f.ToString()));
-            var examples = Parser.Parse(slice).RuleSet.Items.Sum(i => i.Value switch
+            var examples = Parser.Parse(slice).File.Items.Sum(i => i.Choice?.Value switch
             {
-                SelectorSyntax selector => selector.Examples.Length,
+                RulesGrammar.SelectorSyntax selector => selector.Examples.Count,
                 RulesGrammar.RuleSyntax rule => rule.Bodies.Sum(b => b.Examples.Count + b.Fixes.Sum(f => f.FixBody?.FixExamples.Count ?? 0)),
                 _ => 0,
             });
@@ -51,19 +51,19 @@ namespace Rules.Compiler.Tests
         /// </summary>
         private static string Slice(string text, ImmutableHashSet<string> names)
         {
-            var syntax = Parser.Parse(text).RuleSet;
-            var declared = syntax.Selectors.Select(f => f.Name.Text).Concat(syntax.Rules.Select(r => r.Identifier!.Text));
+            var syntax = Parser.Parse(text).File;
+            var declared = syntax.Selectors.Select(f => f.Identifier!.Text).Concat(syntax.Rules.Select(r => r.Identifier!.Text));
             Assert.Empty(names.Except(declared));
 
-            var header = text.Substring(0, syntax.Items[0].Span.Start);
+            var header = text.Substring(0, syntax.Items[0].Node.Span.Start);
             var kept = syntax.Items
-                .Where(i => i.Value switch
+                .Where(i => i.Choice?.Value switch
                 {
-                    SelectorSyntax selector => names.Contains(selector.Name.Text),
+                    RulesGrammar.SelectorSyntax selector => names.Contains(selector.Identifier!.Text),
                     RulesGrammar.RuleSyntax rule => names.Contains(rule.Identifier!.Text),
                     _ => true,
                 })
-                .Select(i => text.Substring(i.Span.Start, i.Span.Length));
+                .Select(i => text.Substring(i.Node.Span.Start, i.Node.Span.Length));
             return WithoutUnsupportedFixes(header + string.Join("\n\n", kept) + "\n");
         }
 
@@ -76,7 +76,7 @@ namespace Rules.Compiler.Tests
             {
                 var (_, diagnostics) = GeneratorTests.GenerateText("Slice.rules", text);
                 var unsupported = diagnostics.Where(d => d.Id == "RULES002").Select(d => d.Location.SourceSpan).ToList();
-                var bodies = Parser.Parse(text).RuleSet.Rules.SelectMany(rule => rule.Bodies);
+                var bodies = Parser.Parse(text).File.Rules.SelectMany(rule => rule.Bodies);
 
                 var cuts = new List<TextSpan>();
                 foreach (var body in bodies)

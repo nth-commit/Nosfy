@@ -82,16 +82,19 @@ namespace Rules.Compiler
         public static CompileResult Compile(string path, string text, CustomMethods? customs = null, string? rootNamespace = null)
         {
             var parse = Parser.Parse(text);
-            var (ruleSet, diagnostics) = Binder.Bind(parse.RuleSet, System.IO.Path.GetFileNameWithoutExtension(path), customs, rootNamespace, Microsoft.CodeAnalysis.Text.SourceText.From(text));
+            var (ruleSet, bound) = Binder.Bind(parse.File, System.IO.Path.GetFileNameWithoutExtension(path), customs, rootNamespace, Microsoft.CodeAnalysis.Text.SourceText.From(text));
+
+            // The Binder reports lines out of order as syntax errors. A line the lexer couldn't
+            // read gets none of them, as it gets no parser errors.
+            var diagnostics = bound.Where(d => d.Descriptor != RulesDiagnostics.SyntaxError || !parse.LexicalLines.Contains(Parser.LineStart(text, d.Span.Start))).ToList();
 
             // One error per mistake: a line with a syntax error gets no semantic errors as well.
-            // The Binder reports a rule's lines out of order as syntax errors.
             var badLines = new HashSet<int>(parse.Diagnostics.Where(d => d.IsError)
                 .Concat(diagnostics.Where(d => d.Descriptor == RulesDiagnostics.SyntaxError))
                 .Select(d => Parser.LineStart(text, d.Span.Start)));
             var semantic = diagnostics.Where(d => d.Descriptor != RulesDiagnostics.SemanticError || !badLines.Contains(Parser.LineStart(text, d.Span.Start)));
             return new CompileResult(
-                parse.RuleSet,
+                parse.File,
                 parse.HasErrors ? null : ruleSet,
                 parse.Diagnostics.AddRange(semantic).OrderBy(d => d.Span.Start).ToImmutableArray());
         }
@@ -99,7 +102,7 @@ namespace Rules.Compiler
 
     /// <param name="Syntax">The parsed file, always present.</param>
     /// <param name="RuleSet">Null when the file has errors.</param>
-    public sealed record CompileResult(RuleSetSyntax Syntax, BoundRuleSet? RuleSet, ImmutableArray<RulesDiagnostic> Diagnostics)
+    public sealed record CompileResult(RulesGrammar.FileSyntax Syntax, BoundRuleSet? RuleSet, ImmutableArray<RulesDiagnostic> Diagnostics)
     {
         public bool HasErrors => Diagnostics.Any(d => d.IsError);
     }
