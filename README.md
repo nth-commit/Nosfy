@@ -37,7 +37,7 @@ rule ARCH001 "Controllers must not use data access directly"
 
 The full rule set, with the stubs its examples compile against, is [samples/Architecture.nosfy](samples/Architecture.nosfy).
 
-Nosfy is a prototype. It isn't published to NuGet.
+Nosfy is a prototype. Each commit to `main` publishes a prerelease of the [Nosfy package](https://www.nuget.org/packages/Nosfy).
 
 ## Selectors
 
@@ -231,7 +231,7 @@ Fixes support fix-all. See [Fixes](docs/fixes.md).
 
 ### In an app
 
-Add a project for the app's analyzers, `MyApp.Analyzers`. It is a `netstandard2.0` class library that imports Nosfy's targets. Add this repository as a git submodule, then:
+Add a project for the app's analyzers, `MyApp.Analyzers`. It is a `netstandard2.0` class library that references the Nosfy package:
 
 ```xml
 <!-- MyApp.Analyzers/MyApp.Analyzers.csproj -->
@@ -241,12 +241,14 @@ Add a project for the app's analyzers, `MyApp.Analyzers`. It is a `netstandard2.
     <TargetFramework>netstandard2.0</TargetFramework>
   </PropertyGroup>
 
-  <Import Project="../nosfy/build/Nosfy.targets" />
+  <ItemGroup>
+    <PackageReference Include="Nosfy" Version="1.0.0-beta.*" PrivateAssets="all" />
+  </ItemGroup>
 
 </Project>
 ```
 
-Add `.nosfy` files to it. `MyApp.Analyzers/Architecture.nosfy` compiles to the analyzer class `MyApp.Analyzers.Architecture`. Building the project compiles the rules and runs their examples. It needs the .NET 11 SDK.
+Add `.nosfy` files to it. `MyApp.Analyzers/Architecture.nosfy` compiles to the analyzer class `MyApp.Analyzers.Architecture`. Building the project compiles the rules and runs their examples. It needs the .NET 10 SDK or later.
 
 Reference it as an analyzer from each project it checks:
 
@@ -274,9 +276,8 @@ Add `MyLibrary.Analyzers` as above, and pack it as an analyzer package:
     <DevelopmentDependency>true</DevelopmentDependency>
   </PropertyGroup>
 
-  <Import Project="../nosfy/build/Nosfy.targets" />
-
   <ItemGroup>
+    <PackageReference Include="Nosfy" Version="1.0.0-beta.*" PrivateAssets="all" />
     <None Include="$(OutputPath)$(AssemblyName).dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
   </ItemGroup>
 
@@ -291,7 +292,7 @@ Projects reference the package like any analyzer package:
 
 The package is one DLL with no dependencies. Consumers need a compiler with Roslyn 4.14 or later (.NET SDK 9.0.300, Visual Studio 17.14). The library's users can add the package to get rules for using the library correctly.
 
-See [Integration](docs/integration.md) for the MSBuild properties and central package management.
+See [Integration](docs/integration.md) for the MSBuild properties and for using Nosfy from a checkout of this repository.
 
 ### With other analyzers
 
@@ -346,7 +347,7 @@ The syntax is in [nosfy.ebnf](nosfy.ebnf). [samples/Architecture.nosfy](samples/
 
 ## Building
 
-Building Nosfy needs the .NET SDK pinned in [global.json](global.json), since the compiler uses C# preview union types.
+Building Nosfy needs the .NET 11 SDK pinned in [global.json](global.json), since the compiler uses C# preview union types. The package's compiler is built, so using the package doesn't need it.
 
 ```bash
 dotnet test

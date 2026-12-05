@@ -1,14 +1,15 @@
 # Integration
 
-An analyzers project is a `netstandard2.0` class library that imports `build/Nosfy.targets`. Each `.nosfy` file in it is a rule set, and compiles to one analyzer in the library's assembly. Projects use the library as an analyzer, by project reference or as a NuGet package.
+An analyzers project is a `netstandard2.0` class library that references the Nosfy package. Each `.nosfy` file in it is a rule set, and compiles to one analyzer in the library's assembly. Projects use the library as an analyzer, by project reference or as a NuGet package.
 
-Nosfy isn't published to NuGet. Add this repository to yours, for example as a git submodule, and import the targets from it.
+Each commit to `main` publishes a prerelease of the package, versioned `1.0.0-beta.<n>`.
 
 ## Requirements
 
 | To | Needs |
 |---|---|
-| Build an analyzers project | The .NET 11 SDK. Nosfy's compiler and example runner use C# preview features |
+| Build an analyzers project from the package | The .NET 10 SDK or later. An SDK from 9.0.300 works when the .NET 10 runtime is installed, since the example runner runs on it |
+| Build an analyzers project from a checkout | The .NET 11 SDK. Nosfy's compiler uses C# preview union types |
 | Use a built analyzers project | A C# compiler that ships Roslyn 4.14 or later: .NET SDK 9.0.300 or later, or Visual Studio 17.14 or later |
 
 ## An analyzers project
@@ -21,32 +22,44 @@ Nosfy isn't published to NuGet. Add this repository to yours, for example as a g
     <TargetFramework>netstandard2.0</TargetFramework>
   </PropertyGroup>
 
-  <Import Project="../nosfy/build/Nosfy.targets" />
+  <ItemGroup>
+    <PackageReference Include="Nosfy" Version="1.0.0-beta.*" PrivateAssets="all" />
+  </ItemGroup>
 
 </Project>
 ```
 
-Put `.nosfy` files anywhere in the project. The import:
+Put `.nosfy` files anywhere in the project. The package:
 
 - adds every `**/*.nosfy` file as an `AdditionalFiles` item;
 - runs the Nosfy compiler as a source generator, which writes one analyzer class per file;
 - compiles Nosfy's engine source into the library, so the analyzer is one assembly with no dependencies beyond Roslyn;
-- references `Microsoft.CodeAnalysis.CSharp` and `Microsoft.CodeAnalysis.CSharp.Workspaces`, private to the library;
+- brings in `Microsoft.CodeAnalysis.CSharp` and `Microsoft.CodeAnalysis.CSharp.Workspaces` 4.14.0, private to the library;
 - runs the [examples](examples.md) after each build.
+
+The package is about 28 MB. Most of it is the reference assemblies that the example runner compiles examples against.
+
+### From a checkout
+
+To build Nosfy from source with the analyzers project, add this repository to yours, for example as a git submodule, and import its targets in place of the package reference:
+
+```xml
+<Import Project="../nosfy/build/Nosfy.targets" />
+```
+
+The import builds the compiler and the example runner from source, so it needs the .NET 11 SDK. It references the Roslyn packages itself, at `NosfyRoslynVersion`. With central package management (`ManagePackageVersionsCentrally`), it references them without versions: add `PackageVersion` entries for `Microsoft.CodeAnalysis.CSharp` and `Microsoft.CodeAnalysis.CSharp.Workspaces` to `Directory.Packages.props`, at 4.14.0 or another version no newer than the oldest compiler that loads the analyzer.
 
 ### Properties
 
 | Property | Default | Meaning |
 |---|---|---|
 | `RunRuleExamples` | `true` | Set to `false` to skip the example runner |
-| `NosfyRoslynVersion` | `4.14.0` | The Roslyn packages' version. An analyzer must not reference a newer Roslyn than the compiler that loads it |
+| `NosfyRoslynVersion` | `4.14.0` | From a checkout, the Roslyn packages' version. An analyzer must not reference a newer Roslyn than the compiler that loads it |
 | `RootNamespace` | The project's | The analyzer's namespace for a `.nosfy` file without a `namespace` header |
 | `LangVersion` | `latest` | Set only when the project doesn't set it |
 | `Nullable` | `enable` | Set only when the project doesn't set it |
 
-With central package management (`ManagePackageVersionsCentrally`), the import references the Roslyn packages without versions. Add `PackageVersion` entries for `Microsoft.CodeAnalysis.CSharp` and `Microsoft.CodeAnalysis.CSharp.Workspaces` to `Directory.Packages.props`, at 4.14.0 or another version no newer than the oldest compiler that loads the analyzer.
-
-The import suppresses RS2008 (analyzer release tracking): the `.nosfy` file is the record of its rule IDs. It also suppresses RS1038, since the code fix shares the analyzer's assembly. See [Where the code fix lives](fixes.md#where-the-code-fix-lives).
+Nosfy suppresses RS2008 (analyzer release tracking): the `.nosfy` file is the record of its rule IDs. It also suppresses RS1038, since the code fix shares the analyzer's assembly. See [Where the code fix lives](fixes.md#where-the-code-fix-lives).
 
 ## In an app
 
@@ -80,9 +93,8 @@ Pack the analyzers project's assembly into `analyzers/dotnet/cs`, with no depend
     <DevelopmentDependency>true</DevelopmentDependency>
   </PropertyGroup>
 
-  <Import Project="../nosfy/build/Nosfy.targets" />
-
   <ItemGroup>
+    <PackageReference Include="Nosfy" Version="1.0.0-beta.*" PrivateAssets="all" />
     <None Include="$(OutputPath)$(AssemblyName).dll"
           Pack="true"
           PackagePath="analyzers/dotnet/cs"

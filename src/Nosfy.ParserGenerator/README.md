@@ -6,11 +6,13 @@ It was written for the `.nosfy` language of this repository ([nosfy.ebnf](../../
 
 ## Use
 
+The package isn't published to NuGet. Pack it with `dotnet pack src/Nosfy.ParserGenerator` and add it from a local feed.
+
 Reference the package, add the grammar as an `AdditionalFiles` item, and mark a top-level partial class:
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Nosfy.ParserGenerator" Version="0.1.0" PrivateAssets="all" />
+  <PackageReference Include="Nosfy.ParserGenerator" Version="1.0.0-beta.*" PrivateAssets="all" />
   <AdditionalFiles Include="calc.ebnf" />
 </ItemGroup>
 ```

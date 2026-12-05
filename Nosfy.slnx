@@ -3,6 +3,7 @@
     <File Path="nosfy.ebnf" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/Nosfy/Nosfy.csproj" />
     <Project Path="src/Nosfy.Compiler/Nosfy.Compiler.csproj" />
     <Project Path="src/Nosfy.Engine/Nosfy.Engine.csproj" />
     <Project Path="src/Nosfy.ExampleRunner/Nosfy.ExampleRunner.csproj" />
@@ -23,6 +24,7 @@
     <Project Path="samples/Minimal/Consumer/Contoso.Minimal.Consumer.csproj" />
   </Folder>
   <Folder Name="/build/">
+    <File Path="build/Nosfy.props" />
     <File Path="build/Nosfy.targets" />
   </Folder>
 </Solution>

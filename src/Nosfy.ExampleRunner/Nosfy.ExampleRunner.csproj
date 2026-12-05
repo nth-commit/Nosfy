@@ -11,6 +11,9 @@
     <RootNamespace>Nosfy.ExampleRunner</RootNamespace>
     <!-- Roll forward so the runner also starts where only a newer runtime is installed. -->
     <RollForward>Major</RollForward>
+    <!-- The Nosfy package carries the runner's published output: English only, run with dotnet exec. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <UseAppHost>false</UseAppHost>
   </PropertyGroup>
 
   <ItemGroup>

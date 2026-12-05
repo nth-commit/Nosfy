@@ -1,0 +1,30 @@
+<Project>
+
+  <!--
+    Properties of an analyzers project. NuGet imports this file before the project body.
+    From a checkout, Nosfy.targets imports it.
+  -->
+
+  <PropertyGroup>
+    <NosfyPropsImported>true</NosfyPropsImported>
+    <NosfyRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..'))</NosfyRoot>
+    <!-- From a checkout, the compiler and the example runner build from source. The package ships them built. -->
+    <NosfyFromSource Condition="'$(NosfyFromSource)' == '' and Exists('$(NosfyRoot)src/Nosfy.Compiler/Nosfy.Compiler.csproj')">true</NosfyFromSource>
+    <NosfyFromSource Condition="'$(NosfyFromSource)' == ''">false</NosfyFromSource>
+
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <!-- RS2008: the .nosfy file is the release record for its rule IDs. -->
+    <!-- RS1038: the code fix provider shares the analyzer's assembly. The analyzer never touches
+         Workspaces types, so the compiler loads it without them. -->
+    <NoWarn>$(NoWarn);RS2008;RS1038</NoWarn>
+    <RunRuleExamples Condition="'$(RunRuleExamples)' == ''">true</RunRuleExamples>
+    <!-- The engine's source compiles into the analyzers project, and it uses nullable annotations. -->
+    <LangVersion Condition="'$(LangVersion)' == ''">latest</LangVersion>
+    <Nullable Condition="'$(Nullable)' == ''">enable</Nullable>
+    <!-- From a checkout: the Roslyn version to reference. Analyzers must not reference a newer
+         Roslyn than the compiler that loads them. The package depends on this version itself. -->
+    <NosfyRoslynVersion Condition="'$(NosfyRoslynVersion)' == ''">4.14.0</NosfyRoslynVersion>
+  </PropertyGroup>
+
+</Project>

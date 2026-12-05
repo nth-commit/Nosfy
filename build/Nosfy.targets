@@ -1,45 +1,34 @@
 <Project>
 
   <!--
-    Import this into a netstandard2.0 class library to make it a rule set:
-    every .nosfy file in the project compiles to a DiagnosticAnalyzer in the
-    library's assembly, and the examples in the .nosfy files run after each build.
+    Makes a netstandard2.0 class library an analyzers project: every .nosfy file in the
+    project compiles to a DiagnosticAnalyzer in the library's assembly, and the examples in
+    the .nosfy files run after each build.
 
-    Consumers reference the library as an analyzer:
+    The Nosfy package imports this file. From a checkout, import it in the project body.
+
+    Projects reference the library as an analyzer:
       <ProjectReference Include="..." OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
 
     Set RunRuleExamples=false to skip the examples.
   -->
 
-  <PropertyGroup>
-    <NosfyRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..'))</NosfyRoot>
-    <IsRoslynComponent>true</IsRoslynComponent>
-    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
-    <!-- The rules file is the release record for its rule IDs. -->
-    <!-- The code fix provider shares the analyzer's assembly. The analyzer never touches
-         Workspaces types, so the compiler loads it without them. -->
-    <NoWarn>$(NoWarn);RS2008;RS1038</NoWarn>
-    <RunRuleExamples Condition="'$(RunRuleExamples)' == ''">true</RunRuleExamples>
-    <!-- The engine's source compiles into the rule set, and it uses nullable annotations. -->
-    <LangVersion Condition="'$(LangVersion)' == ''">latest</LangVersion>
-    <Nullable Condition="'$(Nullable)' == ''">enable</Nullable>
-    <!-- Analyzers must not reference a newer Roslyn than the compiler that loads them. -->
-    <NosfyRoslynVersion Condition="'$(NosfyRoslynVersion)' == ''">4.14.0</NosfyRoslynVersion>
-  </PropertyGroup>
+  <Import Project="Nosfy.props" Condition="'$(NosfyPropsImported)' != 'true'" />
 
-  <!-- With central package management, Directory.Packages.props gives these versions. -->
-  <ItemGroup Condition="'$(ManagePackageVersionsCentrally)' == 'true'">
+  <!-- From a checkout, the project references Roslyn itself. The package depends on it. -->
+  <ItemGroup Condition="'$(NosfyFromSource)' == 'true' and '$(ManagePackageVersionsCentrally)' == 'true'">
+    <!-- With central package management, Directory.Packages.props gives these versions. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" PrivateAssets="all" />
   </ItemGroup>
-  <ItemGroup Condition="'$(ManagePackageVersionsCentrally)' != 'true'">
+  <ItemGroup Condition="'$(NosfyFromSource)' == 'true' and '$(ManagePackageVersionsCentrally)' != 'true'">
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="$(NosfyRoslynVersion)" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="$(NosfyRoslynVersion)" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
 
-    <!-- The engine is compiled into the rule set, so the analyzer is one assembly. -->
+    <!-- The engine is compiled into the analyzers project, so the analyzer is one assembly. -->
     <Compile Include="$(NosfyRoot)src/Nosfy.Engine/**/*.cs"
              Exclude="$(NosfyRoot)src/Nosfy.Engine/bin/**;$(NosfyRoot)src/Nosfy.Engine/obj/**"
              Link="Nosfy.Engine/%(RecursiveDir)%(Filename)%(Extension)"
@@ -49,6 +38,12 @@
 
     <!-- A .nosfy file without a namespace line takes the project's RootNamespace. -->
     <CompilerVisibleProperty Include="RootNamespace" />
+
+  </ItemGroup>
+
+  <!-- From a checkout, the compiler and the runner build from source. The package carries the
+       compiler as an analyzer and the runner under tools/. -->
+  <ItemGroup Condition="'$(NosfyFromSource)' == 'true'">
 
     <ProjectReference Include="$(NosfyRoot)src/Nosfy.Compiler/Nosfy.Compiler.csproj"
                       OutputItemType="Analyzer"
@@ -61,12 +56,13 @@
                       GlobalPropertiesToRemove="TargetFramework"
                       Private="false"
                       Condition="'$(RunRuleExamples)' == 'true'" />
+
   </ItemGroup>
 
   <!--
-    The stamp path is spelled out in the target: this file is imported in the
-    project body, before the SDK sets IntermediateOutputPath, so a top-level
-    property would see it empty. A target's attributes and tasks see final values.
+    The stamp path is spelled out in the target: from a checkout, this file is imported in
+    the project body, before the SDK sets IntermediateOutputPath, so a top-level property
+    would see it empty. A target's attributes and tasks see final values.
   -->
   <Target Name="RunRuleExamples"
           AfterTargets="Build"
@@ -76,9 +72,13 @@
 
     <MSBuild Projects="$(NosfyRoot)src/Nosfy.ExampleRunner/Nosfy.ExampleRunner.csproj"
              Targets="GetTargetPath"
-             RemoveProperties="TargetFramework">
+             RemoveProperties="TargetFramework"
+             Condition="'$(NosfyFromSource)' == 'true'">
       <Output TaskParameter="TargetOutputs" ItemName="_NosfyExampleRunner" />
     </MSBuild>
+    <ItemGroup Condition="'$(NosfyFromSource)' != 'true'">
+      <_NosfyExampleRunner Include="$(NosfyRoot)tools/runner/Nosfy.ExampleRunner.dll" />
+    </ItemGroup>
 
     <PropertyGroup>
       <_NosfyDotnet>$(DOTNET_HOST_PATH)</_NosfyDotnet>

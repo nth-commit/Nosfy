@@ -1,0 +1,75 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Nosfy package. It has no code of its own: it carries what an analyzers project needs.
+      build/              Nosfy.props and Nosfy.targets, which NuGet imports
+      analyzers/dotnet/cs Nosfy.Compiler, the source generator that compiles .nosfy files
+      src/Nosfy.Engine    the engine's source, compiled into each analyzers project
+      tools/runner        Nosfy.ExampleRunner's published output, run after each build
+    It depends on the Roslyn packages the generated analyzer and code fix compile against.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <IsPackable>true</IsPackable>
+    <PackageId>Nosfy</PackageId>
+    <Authors>nth-commit</Authors>
+    <Description>A declarative language for writing Roslyn analyzers. Each .nosfy file compiles to a DiagnosticAnalyzer and CodeFixProvider, and its examples run as tests on every build.</Description>
+    <PackageTags>roslyn;analyzer;code-fix;dsl;architecture;source-generator</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>logo.png</PackageIcon>
+    <RepositoryUrl>https://github.com/nth-commit/Nosfy</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/nth-commit/Nosfy</PackageProjectUrl>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <!-- Referenced with PrivateAssets="all" by default, so it doesn't flow to the analyzers' consumers. -->
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <!-- NU5100: the runner's assemblies are under tools/, not lib/. NU5128: the package has dependencies and no lib/. -->
+    <NoWarn>$(NoWarn);NU5100;NU5128</NoWarn>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);_NosfyPackageContent</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Dependencies of every analyzers project: the generated analyzer and code fix compile against these. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
+    <PackageReference Include="Nerdbank.GitVersioning" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- Restored and built with this project. Their output goes into the package, not into a reference. -->
+  <ItemGroup>
+    <ProjectReference Include="../Nosfy.Compiler/Nosfy.Compiler.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../Nosfy.ExampleRunner/Nosfy.ExampleRunner.csproj"
+                      ReferenceOutputAssembly="false"
+                      SkipGetTargetFrameworkProperties="true"
+                      GlobalPropertiesToRemove="TargetFramework"
+                      Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="../../assets/logo.png" Pack="true" PackagePath="/" Visible="false" />
+    <None Include="../../build/Nosfy.props;../../build/Nosfy.targets" Pack="true" PackagePath="build/" />
+    <None Include="../Nosfy.Engine/**/*.cs" Exclude="../Nosfy.Engine/bin/**;../Nosfy.Engine/obj/**" Pack="true" PackagePath="src/Nosfy.Engine/%(RecursiveDir)" Visible="false" />
+  </ItemGroup>
+
+  <!-- Builds the compiler and publishes the runner, and adds them to the package. -->
+  <Target Name="_NosfyPackageContent">
+    <PropertyGroup>
+      <_NosfyRunnerDir>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)runner/</_NosfyRunnerDir>
+    </PropertyGroup>
+
+    <MSBuild Projects="../Nosfy.Compiler/Nosfy.Compiler.csproj" Targets="Build" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_NosfyCompiler" />
+    </MSBuild>
+    <MSBuild Projects="../Nosfy.ExampleRunner/Nosfy.ExampleRunner.csproj" Targets="Publish" Properties="Configuration=$(Configuration);PublishDir=$(_NosfyRunnerDir)" />
+
+    <ItemGroup>
+      <_NosfyRunnerFiles Include="$(_NosfyRunnerDir)**/*" Exclude="$(_NosfyRunnerDir)**/*.pdb" />
+      <TfmSpecificPackageFile Include="@(_NosfyCompiler)" PackagePath="analyzers/dotnet/cs" />
+      <TfmSpecificPackageFile Include="@(_NosfyRunnerFiles)" PackagePath="tools/runner/%(RecursiveDir)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

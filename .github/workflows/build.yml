@@ -1,0 +1,72 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_NOLOGO: true
+  NUGET_FEED: https://api.nuget.org/v3/index.json
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Nerdbank.GitVersioning counts commits for the version.
+          fetch-depth: 0
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          # The SDK global.json pins builds the code. The tests and the example runner run on .NET 10.
+          global-json-file: global.json
+          dotnet-version: 10.0.x
+      - name: Build
+        run: dotnet build Nosfy.slnx -c Release
+      - name: Test
+        run: dotnet test Nosfy.slnx -c Release --no-build
+      - name: Build the Minimal sample
+        run: dotnet build samples/Minimal/Consumer -c Release
+
+  prerelease:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # Trusted publishing: nuget.org exchanges the workflow's OIDC token for a short-lived API key.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          dotnet-version: 10.0.x
+      - name: Pack
+        run: dotnet pack src/Nosfy -c Release -o ./nupkg
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: nupkg-prerelease
+          path: ./nupkg
+      - name: Log in to NuGet
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: nth-commit
+      - name: Push to NuGet
+        env:
+          NUGET_TOKEN: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: |
+          for f in ./nupkg/*.nupkg; do
+            dotnet nuget push "$f" --api-key "$NUGET_TOKEN" --source "$NUGET_FEED" --skip-duplicate
+          done

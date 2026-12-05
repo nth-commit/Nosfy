@@ -46,11 +46,12 @@ The root [README](../README.md#compared-with-other-tools) compares Nosfy with Ar
 |---|---|
 | [nosfy.ebnf](../nosfy.ebnf) | The syntax. The compiler's parser is generated from it |
 | [docs](.) | The language and integration docs |
-| [build/Nosfy.targets](../build/Nosfy.targets) | MSBuild import that makes a class library a rule set |
+| [build/Nosfy.props](../build/Nosfy.props), [build/Nosfy.targets](../build/Nosfy.targets) | MSBuild files that make a class library a rule set, from the package or from a checkout |
+| [src/Nosfy](../src/Nosfy) | The Nosfy package: the build files, the compiler, the engine's source and the example runner |
 | [src/Nosfy.Compiler](../src/Nosfy.Compiler) | Incremental source generator: lexer, parser, binder, emitter |
 | [src/Nosfy.Engine](../src/Nosfy.Engine) | Analyzer base class, symbol matching and code fix support, compiled into each rule set |
 | [src/Nosfy.ExampleRunner](../src/Nosfy.ExampleRunner) | Runs a `.nosfy` file's examples against the built analyzer |
-| [src/Nosfy.ParserGenerator](../src/Nosfy.ParserGenerator) | Source generator that writes a recovering LL(k) parser and typed syntax tree from W3C EBNF. Packaged on its own |
+| [src/Nosfy.ParserGenerator](../src/Nosfy.ParserGenerator) | Source generator that writes a recovering LL(k) parser and typed syntax tree from W3C EBNF. Can be packed on its own |
 | [samples/Architecture.nosfy](../samples/Architecture.nosfy), [samples/Style.nosfy](../samples/Style.nosfy) | Rule sets that use most of the language, with [samples/Architecture.cs](../samples/Architecture.cs) for their custom code |
 | [samples/Minimal](../samples/Minimal) | A small rule set and a console app that uses it |
 | [tests/Nosfy.Compiler.Tests](../tests/Nosfy.Compiler.Tests) | Parser, binder, generator, example runner, error contract, robustness and parser generator tests, and a grammar checker |
@@ -86,7 +87,7 @@ The generator writes nothing for a file with errors. See [Errors](errors.md) for
 
 ### Engine
 
-`Nosfy.Engine` targets `netstandard2.0`. `build/Nosfy.targets` compiles its source into each rule set, so the analyzer ships as one DLL with no dependencies beyond Roslyn.
+`Nosfy.Engine` targets `netstandard2.0`. `build/Nosfy.targets` compiles its source into each rule set, from the package's `src/Nosfy.Engine` or from a checkout, so the analyzer ships as one DLL with no dependencies beyond Roslyn.
 
 - `RuleSetAnalyzer` registers only the callbacks its rules need. It resolves the names its rules mention once per compilation. It then makes one pass per document, binding only names whose text, alias or `var` could refer to one of them, and adds operation callbacks only for uses without a name. A rule whose targets it can't narrow, such as a bare `custom`, falls back to a callback per name.
 - `SymbolResolver` resolves names. The example runner uses it too, so the runner's name checks match the analyzer.
@@ -96,11 +97,11 @@ The generator writes nothing for a file with errors. See [Errors](errors.md) for
 
 ### Example runner
 
-`Nosfy.ExampleRunner` is a `net10.0` console app. `build/Nosfy.targets` runs it after each build of a rule set, on every `.nosfy` file, and skips it when no `.nosfy` file or the assembly changed. It compiles the examples against reference assemblies from the Basic.Reference.Assemblies packages and loads the built analyzer. See [When examples run](examples.md#when-examples-run).
+`Nosfy.ExampleRunner` is a `net10.0` console app. `build/Nosfy.targets` runs it after each build of a rule set, from the package's `tools/runner` or built from a checkout, on every `.nosfy` file, and skips it when no `.nosfy` file or the assembly changed. It compiles the examples against reference assemblies from the Basic.Reference.Assemblies packages and loads the built analyzer. See [When examples run](examples.md#when-examples-run).
 
 ### Parser generator
 
-`Nosfy.ParserGenerator` is a source generator that reads a W3C EBNF grammar from `AdditionalFiles`. It writes a strong LL(k) predictive parser with no backtracking, a typed syntax tree, and line-by-line error recovery. Its generated code uses only the BCL. Nosfy uses it for `nosfy.ebnf`, and it is packaged on its own. See its [README](../src/Nosfy.ParserGenerator/README.md).
+`Nosfy.ParserGenerator` is a source generator that reads a W3C EBNF grammar from `AdditionalFiles`. It writes a strong LL(k) predictive parser with no backtracking, a typed syntax tree, and line-by-line error recovery. Its generated code uses only the BCL. Nosfy uses it for `nosfy.ebnf`. It can be packed on its own, and isn't published. See its [README](../src/Nosfy.ParserGenerator/README.md).
 
 ## Testing
 
@@ -113,7 +114,7 @@ The generator writes nothing for a file with errors. See [Errors](errors.md) for
 ## Build constraints
 
 - The analyzer, generator and engine target `netstandard2.0` and reference Roslyn 4.14. An analyzer must not reference a newer Roslyn than the compiler that loads it, and 4.14 ships with .NET SDK 9.0.300 and Visual Studio 17.14.
-- The compiler and parser generator use C# preview union types, so building Nosfy needs the .NET 11 SDK that [global.json](../global.json) pins. The engine uses no unions or records, since it compiles into each rule set with the rule set's language version.
+- The compiler and parser generator use C# preview union types, so building Nosfy needs the .NET 11 SDK that [global.json](../global.json) pins. The generated analyzer and the engine have no unions, so the package works with the .NET 10 SDK. The engine uses no unions or records, since it compiles into each rule set with the rule set's language version.
 - A switch over a union that misses a case is an error (CS8509).
 - Package versions are managed centrally in `Directory.Packages.props`.
 
@@ -145,6 +146,8 @@ Dates are in 2026. Each entry gives the decision, the reason, and the alternativ
 | A8 | 12-04 | Make the `namespace` header optional, defaulting to `RootNamespace` | Most rule sets live in a project with a root namespace already | A required header |
 | A9 | 12-05 | Resolve a rule set's names once per compilation, and bind only names that could match | Over Dapper, analysis time fell from 229 ms to 11 ms (Minimal), 255 ms to 2 ms (Architecture) and 32 ms to 22 ms (Style), with the same diagnostics | A callback per syntax node |
 | A10 | 12-05 | Rename the project to Nosfy, with `.nosfy` files and NOSFY IDs | No NuGet package had the name | |
+| A11 | 12-05 | Push a prerelease package from each commit to `main`, versioned `1.0.0-beta.{height}` by Nerdbank.GitVersioning. The commit hash goes in the package's repository metadata | NuGet ignores build metadata, so `1.0.0-beta+<hash>` would give every commit the same version. The git height rises with each commit and is reproducible locally | `1.0.0-beta+<hash>`, the CI run number, MinVer (versions from tags), GitVersion (more configuration) |
+| A12 | 12-05 | Publish one package, `Nosfy`, that carries the build files, the compiler under `analyzers/`, the engine's source and the published example runner under `tools/`. It depends on the Roslyn packages. `build/Nosfy.props` tells a checkout from the package by whether the compiler's project exists | One reference sets up an analyzers project, and users don't need the .NET 11 SDK. The parser generator is used only to build Nosfy, so it isn't published | A git submodule only, publishing the parser generator |
 
 ### Parser generator
 
