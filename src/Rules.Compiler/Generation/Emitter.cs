@@ -129,6 +129,8 @@ namespace Rules.Compiler.Generation
                 _ => throw new System.InvalidOperationException("The binder derives no fix from this effect."),
             },
             BoundSubstituteFix substitute => $"new {Engine}.SubstituteFix({Literal(substitute.Code)})",
+            BoundAddAttributeFix add => $"new {Engine}.AddAttributeTemplateFix({Literal(add.Attribute)}, {Engine}.AttributePlace.{add.Place})",
+            BoundSequenceFix sequence => $"new {Engine}.SequenceFix({string.Join(", ", sequence.Actions.Select(FixAction))})",
             BoundCustomFix custom => $"new {Engine}.CustomFix({Identifier(custom.Method)})",
         };
 

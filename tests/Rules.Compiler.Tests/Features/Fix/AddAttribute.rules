@@ -1,0 +1,144 @@
+// `add attribute "T"` adds the attributes the template writes, one or several
+// separated by commas, in brackets of their own after the declaration's other
+// attributes. The template may write those brackets itself. Names written in full get a
+// using directive and their short form. Where a rule flags declarations, the
+// attribute goes on the flagged declaration. Where it flags references, it goes
+// on the member around the reference (`on site`, the default) or its type
+// (`on site type`). A fix's actions apply in order, as one code action.
+
+rule ADD001 "DTOs are serializable"
+    require attribute System.Serializable
+        class
+        in Contoso.Dtos.**
+
+    fix "Mark {symbol} [Serializable]"
+        add attribute "global::System.Serializable"
+
+        example ```
+            namespace Contoso.Dtos;
+
+            [System.Obsolete]
+            public class [|OrderDto|] { }
+            ```
+        becomes ```
+            using System;
+
+            namespace Contoso.Dtos;
+
+            [System.Obsolete]
+            [Serializable]
+            public class OrderDto { }
+            ```
+
+rule ADD002 "Console only in code the debugger skips"
+    restrict System.Console
+        to attribute System.Diagnostics.DebuggerNonUserCode
+
+    fix "Mark {site}"
+        add attribute "global::System.Diagnostics.DebuggerNonUserCode" on site
+
+        example "on the member around the reference" ```
+            public class Greeter
+            {
+                public void Greet() => System.[|Console|].WriteLine("Hello");
+            }
+            ```
+        becomes ```
+            using System.Diagnostics;
+
+            public class Greeter
+            {
+                [DebuggerNonUserCode]
+                public void Greet() => System.Console.WriteLine("Hello");
+            }
+            ```
+
+    fix "Mark the type"
+        add attribute "global::System.Diagnostics.DebuggerNonUserCode" on site type
+
+        example "on the type around the reference" ```
+            public class Greeter
+            {
+                public void Greet() => System.[|Console|].WriteLine("Hello");
+            }
+            ```
+        becomes ```
+            using System.Diagnostics;
+
+            [DebuggerNonUserCode]
+            public class Greeter
+            {
+                public void Greet() => System.Console.WriteLine("Hello");
+            }
+            ```
+
+rule ADD003 "Read the clock in UTC"
+    forbid System.DateTime.Now
+
+    fix "Use UtcNow and say so"
+        substitute "global::System.DateTime.UtcNow"
+        add attribute "global::System.ComponentModel.Description(\"Reads the clock in UTC\")"
+
+        example "the second action finds the member after the first changed it" ```
+            public class Clock
+            {
+                public System.DateTime Read() => System.DateTime.[|Now|];
+            }
+            ```
+        becomes ```
+            using System;
+            using System.ComponentModel;
+
+            public class Clock
+            {
+                [Description("Reads the clock in UTC")]
+                public System.DateTime Read() => DateTime.UtcNow;
+            }
+            ```
+
+rule ADD004 "Console only in code the debugger steps over"
+    restrict System.Console
+        to attribute System.Diagnostics.DebuggerStepThrough
+
+    fix "Mark {site}"
+        add attribute "global::System.Diagnostics.DebuggerNonUserCode, global::System.Diagnostics.DebuggerStepThrough"
+
+        example "several attributes in one pair of brackets" ```
+            public class Greeter
+            {
+                public void Greet() => System.[|Console|].WriteLine("Hello");
+            }
+            ```
+        becomes ```
+            using System.Diagnostics;
+
+            public class Greeter
+            {
+                [DebuggerNonUserCode, DebuggerStepThrough]
+                public void Greet() => System.Console.WriteLine("Hello");
+            }
+            ```
+
+rule ADD005 "Console only in code the debugger skips, said in brackets"
+    restrict System.Console
+        to attribute System.Diagnostics.DebuggerNonUserCode
+
+    fix "Mark {site}"
+        add attribute "[global::System.Diagnostics.DebuggerNonUserCode, global::System.ComponentModel.Description(\"Writes to [stdout]\")]"
+
+        example "the template writes its own brackets" ```
+            public class Greeter
+            {
+                public void Greet() => System.[|Console|].WriteLine("Hello");
+            }
+            ```
+        becomes ```
+            using System.ComponentModel;
+            using System.Diagnostics;
+
+            public class Greeter
+            {
+                [DebuggerNonUserCode, Description("Writes to [stdout]")]
+                public void Greet() => System.Console.WriteLine("Hello");
+            }
+            ```

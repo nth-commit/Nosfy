@@ -2,9 +2,9 @@ error RULES003 (5,9): 'substitute' replaces a reference, and this rule flags att
    5 |         substitute "global::System.ObsoleteAttribute"
      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error RULES003 (11,20): A 'substitute' template is a C# expression once its $todo markers are written, and this one isn't; C# says: Unexpected token ';'
+error CS1073 (11,51): Unexpected token ';'
   11 |         substitute "global::System.DateTime.UtcNow;;"
-     |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |                                                   ^
 
 error RULES003 (17,20): A '$' in a template starts a hole or $todo; write '$$' for a '$' of its own
   17 |         substitute "$ 5"
@@ -18,8 +18,20 @@ error RULES003 (29,20): A $todo starts with its note in quotes, on one line and 
   29 |         substitute "$todo(\"\")"
      |                    ^^^^^^^^^^^^^
 
-error RULES003 (35,20): A 'substitute' template is a C# expression once its $todo markers are written, and this one isn't; it is empty
+error RULES003 (35,20): A 'substitute' template is a C# expression once its $todo markers are written, and this one is empty
   35 |         substitute "  "
      |                    ^^^^
+
+error CS0839 (41,72): Argument missing
+  41 |         substitute "global::System.String.Concat(\"a\", $todo(\"Pick\"), +)"
+     |                                                                        ^
+
+error CS1525 (41,75): Invalid expression term ')'
+  41 |         substitute "global::System.String.Concat(\"a\", $todo(\"Pick\"), +)"
+     |                                                                           ^
+
+error CS1525 (50,29): Invalid expression term ')'
+  50 |                 .AddDays(1 +)
+     |                             ^
 
 No analyzer generated.

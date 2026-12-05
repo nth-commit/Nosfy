@@ -15,6 +15,12 @@ prelude ```
 
         [System.AttributeUsage(System.AttributeTargets.Class)]
         public sealed class ApiControllerAttribute : System.Attribute { }
+
+        [System.AttributeUsage(System.AttributeTargets.Class | System.AttributeTargets.Method)]
+        public sealed class RouteAttribute : System.Attribute
+        {
+            public RouteAttribute(string template) { }
+        }
     }
 
     namespace Microsoft.EntityFrameworkCore
@@ -216,9 +222,20 @@ rule ARCH003 "[ApiController] belongs on controllers only"
             public class OrderService { }
             ```
 
+    // Actions apply in order, as one code action. `custom AddControllerBase` is
+    // C# in Architecture.cs.
     fix "Make {symbol} a controller"
         add attribute "global::Microsoft.AspNetCore.Mvc.Route(\"api/[controller]\")"
         custom AddControllerBase
+
+        example 1
+        becomes ```
+            using Microsoft.AspNetCore.Mvc;
+
+            [ApiController]
+            [Route("api/[controller]")]
+            public class OrderService : ControllerBase { }
+            ```
 
 rule ARCH004 "Infrastructure is used only by infrastructure and composition code"
     severity error

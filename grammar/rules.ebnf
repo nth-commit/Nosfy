@@ -738,7 +738,20 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *   - After holes are filled in and each $todo is written as its comment, a
  *     `substitute` template parses as an expression, or as a type when the
  *     reference is a type name where only a type can go. An `add attribute` template
- *     parses as an attribute, without brackets.
+ *     parses as what goes inside one pair of attribute brackets: one attribute,
+ *     or several separated by commas. It may write that pair of brackets
+ *     around all of it; any other square bracket outside parentheses is an
+ *     error. A C# syntax error in a template is
+ *     reported under its own CS ID, at its place in the template.
+ *   - `add attribute` puts its attributes in brackets of their own, after the
+ *     declaration's other attributes, on a line of its own when the
+ *     declaration starts its line. Names written in full get a using
+ *     directive and their short form. `on site` and `on site type` are for
+ *     rules that flag references; there `on symbol` isn't built yet.
+ *   - A fix's actions apply in order, as one code action. Each action gets
+ *     the diagnostic moved past the code the actions before it changed. The
+ *     fix is offered where every action is, and fix-all covers it when it
+ *     covers every action.
  *   - `rename`, and the renames derived from name tests, use solution-wide
  *     rename. The fix derived from `require file` renames the document. Fix-all
  *     leaves these out.
@@ -927,7 +940,8 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *   condition, found the end of the line".
  * - Diagnostic IDs are stable: RULES001 syntax error (lexical errors
  *   included), RULES002 feature not supported yet, RULES003 invalid rule
- *   definition, RULES004 compiler failure (a bug in the compiler).
+ *   definition, RULES004 compiler failure (a bug in the compiler). A C#
+ *   syntax error in a fix template keeps its own CS ID.
  * - After a rule set builds, the example runner reports, at their place in
  *   the rules file: RULES010 an example or nonexample that fails its
  *   check, RULES011 a `using` or name that doesn't resolve in the examples'

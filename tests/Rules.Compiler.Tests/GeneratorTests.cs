@@ -36,7 +36,8 @@ namespace Rules.Compiler.Tests
                 : EngineTrees.Value.AddRange(code.Select((c, i) => CSharpSyntaxTree.ParseText(c, path: $"Project{i}.cs")));
 
         /// <summary>The C# files beside a rules file, which its rules project compiles with it; null when there are none.</summary>
-        private static IReadOnlyList<string>? ProjectCode(string rulesPath)
+        /// <summary>The C# beside a rules file, as its rules project would compile it.</summary>
+        internal static IReadOnlyList<string>? ProjectCode(string rulesPath)
         {
             var files = Directory.GetFiles(Path.GetDirectoryName(Repository.Path(rulesPath))!, "*.cs", SearchOption.TopDirectoryOnly);
             return files.Length == 0 ? null : files.OrderBy(f => f, StringComparer.Ordinal).Select(File.ReadAllText).ToList();
@@ -137,15 +138,13 @@ namespace Rules.Compiler.Tests
         }
 
         [Fact]
-        public void Reports_features_the_compiler_does_not_support_yet()
+        public void Compiles_the_architecture_sample_without_diagnostics()
         {
             var (generated, diagnostics) = Generate("samples/Architecture.rules");
 
-            Assert.Empty(generated);
-            Assert.NotEmpty(diagnostics);
-            Assert.All(diagnostics, d => Assert.Equal("RULES002", d.Id));
-            Assert.Contains(diagnostics, d => d.GetMessage() == "A fix with more than one action is not supported by this version of the rules compiler");
-            Assert.All(diagnostics, d => Assert.EndsWith("Architecture.rules", d.Location.GetLineSpan().Path));
+            Assert.Empty(diagnostics.Select(d => d.ToString()));
+            var source = Assert.Single(generated);
+            Assert.Contains("new global::Rules.Engine.SequenceFix(new global::Rules.Engine.AddAttributeTemplateFix(", source);
         }
 
         [Fact]

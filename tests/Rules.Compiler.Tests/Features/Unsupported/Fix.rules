@@ -1,5 +1,5 @@
-// Fix actions other than `custom` and `substitute` aren't built, nor holes in
-// templates. Each change they describe can be written in C#, as a `custom`
+// Fix actions other than `custom`, `substitute` and `add attribute` aren't
+// built, nor holes in templates. Each change they describe can be written in C#, as a `custom`
 // fix, until the language earns it.
 rule UNS001 "Holes"
     forbid System.Console.WriteLine
@@ -9,9 +9,6 @@ rule UNS001 "Holes"
 
 rule UNS002 "Other actions"
     forbid attribute System.Obsolete
-
-    fix "Add an attribute"
-        add attribute "System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)"
 
     fix "Remove an attribute"
         remove attribute System.Obsolete
@@ -30,10 +27,3 @@ rule UNS002 "Other actions"
 
     fix "Leave a note"
         todo "Delete this"
-
-rule UNS003 "More than one action"
-    forbid attribute System.Obsolete
-
-    fix "Remove [Obsolete] and note it"
-        custom RemoveIt
-        todo "Check the callers"

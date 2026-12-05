@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -75,7 +76,18 @@ namespace Rules.Compiler.Binding
         private readonly List<(BoundPredicate Declaration, string? Keyword, TextSpan Span)> _kindChecks =
             new List<(BoundPredicate, string?, TextSpan)>();
 
-        private Binder(CustomMethods? customs) => _customs = customs;
+        /// <summary>The rules file, to place C# errors in templates; without it they go on the whole template.</summary>
+        private readonly SourceText? _source;
+
+        /// <summary>One descriptor for each C# error ID a template has given, so the C# code shows in the rules file.</summary>
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Microsoft.CodeAnalysis.DiagnosticDescriptor> CSharpErrors =
+            new System.Collections.Concurrent.ConcurrentDictionary<string, Microsoft.CodeAnalysis.DiagnosticDescriptor>();
+
+        private Binder(CustomMethods? customs, SourceText? source)
+        {
+            _customs = customs;
+            _source = source;
+        }
 
         /// <param name="className">The generated analyzer's class name: the rules file's name without its extension.</param>
         /// <param name="customs">
@@ -83,9 +95,10 @@ namespace Rules.Compiler.Binding
         /// bind unchecked, as `static bool Name(ISymbol symbol)`.
         /// </param>
         /// <param name="rootNamespace">The rules project's RootNamespace: the namespace of a file without a `namespace` line.</param>
-        public static (BoundRuleSet? RuleSet, ImmutableArray<RulesDiagnostic> Diagnostics) Bind(RuleSetSyntax syntax, string className, CustomMethods? customs = null, string? rootNamespace = null)
+        /// <param name="source">The rules file's text, so a C# error in a template is reported where it is in the template.</param>
+        public static (BoundRuleSet? RuleSet, ImmutableArray<RulesDiagnostic> Diagnostics) Bind(RuleSetSyntax syntax, string className, CustomMethods? customs = null, string? rootNamespace = null, SourceText? source = null)
         {
-            var binder = new Binder(customs);
+            var binder = new Binder(customs, source);
             var ruleSet = binder.BindRuleSet(syntax, className, rootNamespace);
             var diagnostics = binder._diagnostics.ToImmutableArray();
             return (diagnostics.Any(d => d.IsError) ? null : ruleSet, diagnostics);
@@ -570,23 +583,29 @@ namespace Rules.Compiler.Binding
                 return null;
             }
 
-            if (actions.Length > 1)
+            // Several actions apply in order, as one code action.
+            var bound = actions.Select(a => BindAction(a, effect)).ToList();
+            if (bound.Any(b => b == null))
             {
-                NotSupported(actions[1].Span, "A fix with more than one action");
                 return null;
             }
 
-            var action = actions[0];
+            return bound.Count == 1 ? bound[0] : new BoundSequenceFix(bound.Select(b => b!.Value).ToImmutableArray());
+        }
+
+        private BoundFixAction? BindAction(FixActionSyntax action, BoundEffect? effect)
+        {
             switch (action)
             {
                 case CustomActionSyntax custom:
                     return BindCustomFix(custom);
                 case SubstituteActionSyntax substitute:
                     return BindSubstitute(substitute, effect);
+                case AddAttributeActionSyntax addAttribute:
+                    return BindAddAttribute(addAttribute, effect);
                 default:
                     NotSupported(action.Span, action switch
                     {
-                        AddAttributeActionSyntax => "'add attribute'",
                         RemoveAttributeActionSyntax => "'remove attribute'",
                         AddModifierActionSyntax => "'add' with a modifier",
                         RemoveModifierActionSyntax => "'remove' with a modifier",
@@ -598,6 +617,92 @@ namespace Rules.Compiler.Binding
                     });
                     return null;
             }
+        }
+
+        /// <summary>
+        /// `add attribute "T"` adds the attributes the template writes, one or several separated
+        /// by commas, in brackets of their own; the template may write those brackets itself. Where a rule flags
+        /// references it goes on the member around the reference (`on site`, the default) or its
+        /// type (`on site type`); otherwise on the flagged declaration (`on symbol`).
+        /// </summary>
+        private BoundFixAction? BindAddAttribute(AddAttributeActionSyntax add, BoundEffect? effect)
+        {
+            var template = add.Template;
+            var code = new TemplateCode();
+            if (!ExpandTemplate(template, template.Value, 0, code, nested: false, out _))
+            {
+                return null;
+            }
+
+            var (text, map) = code.Trimmed();
+
+            // The attributes may come in one pair of brackets of the template's own. Any other
+            // square bracket outside parentheses would split them into several pairs.
+            var tokens = Microsoft.CodeAnalysis.CSharp.SyntaxFactory.ParseTokens(text)
+                .Where(t => !Microsoft.CodeAnalysis.CSharpExtensions.IsKind(t, Microsoft.CodeAnalysis.CSharp.SyntaxKind.EndOfFileToken))
+                .ToList();
+            var bracketed = tokens.Count >= 2
+                && Microsoft.CodeAnalysis.CSharpExtensions.IsKind(tokens[0], Microsoft.CodeAnalysis.CSharp.SyntaxKind.OpenBracketToken)
+                && Microsoft.CodeAnalysis.CSharpExtensions.IsKind(tokens[tokens.Count - 1], Microsoft.CodeAnalysis.CSharp.SyntaxKind.CloseBracketToken);
+            var depth = 0;
+            foreach (var token in bracketed ? tokens.Skip(1).Take(tokens.Count - 2) : tokens)
+            {
+                switch (Microsoft.CodeAnalysis.CSharp.CSharpExtensions.Kind(token))
+                {
+                    case Microsoft.CodeAnalysis.CSharp.SyntaxKind.OpenParenToken:
+                        depth++;
+                        break;
+                    case Microsoft.CodeAnalysis.CSharp.SyntaxKind.CloseParenToken:
+                        depth--;
+                        break;
+                    case Microsoft.CodeAnalysis.CSharp.SyntaxKind.OpenBracketToken or Microsoft.CodeAnalysis.CSharp.SyntaxKind.CloseBracketToken when depth <= 0:
+                        Error(TemplatePlace(template, token.Span, 0, text.Length, map), "An 'add attribute' template must be valid C# for a single attribute (or attribute list)");
+                        return null;
+                }
+            }
+
+            var attributes = bracketed
+                ? text.Substring(tokens[0].Span.End, tokens[tokens.Count - 1].SpanStart - tokens[0].Span.End).Trim()
+                : text;
+            if (attributes.Length == 0)
+            {
+                Error(template.Span, "An 'add attribute' template must be valid C# for a single attribute (or attribute list)");
+                return null;
+            }
+
+            var before = bracketed ? "" : "[";
+            var after = bracketed ? "" : "]";
+            var unit = Microsoft.CodeAnalysis.CSharp.SyntaxFactory.ParseCompilationUnit($"{before}{text}{after} class C {{ }}");
+            var errors = unit.GetDiagnostics().Select(d =>
+                (d.Id, Message: d.GetMessage(System.Globalization.CultureInfo.InvariantCulture), Span: d.Location.SourceSpan, d.Severity));
+            if (ReportCSharpErrors(template, errors, before.Length, text.Length, map))
+            {
+                return null;
+            }
+
+            if (effect is not { } bound)
+            {
+                return null;
+            }
+
+            var references = bound.Value is BoundForbidUse;
+            switch (add.Target)
+            {
+                case FixTarget.Symbol when references:
+                    NotSupported(add.Span, "'add attribute … on symbol' for a rule that flags references");
+                    return null;
+                case FixTarget.Site or FixTarget.SiteType when !references:
+                    Error(add.Span, $"'on site' and 'on site type' are for a rule that flags references, and this rule flags {Flags(bound)}; leave the target out to put the attribute on the declaration");
+                    return null;
+            }
+
+            return new BoundAddAttributeFix(attributes, add.Target switch
+            {
+                FixTarget.SiteType => "SiteType",
+                FixTarget.Site => "Site",
+                FixTarget.Default when references => "Site",
+                _ => "Declaration",
+            });
         }
 
         /// <summary>
@@ -614,23 +719,166 @@ namespace Rules.Compiler.Binding
             }
 
             var template = substitute.Template;
-            var code = new StringBuilder();
+            var code = new TemplateCode();
             if (!ExpandTemplate(template, template.Value, 0, code, nested: false, out _))
             {
                 return null;
             }
 
-            var text = code.ToString().Trim();
-            var error = Microsoft.CodeAnalysis.CSharp.SyntaxFactory.ParseExpression(text).GetDiagnostics()
-                .FirstOrDefault(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error);
-            if (text.Length == 0 || error != null)
+            var (text, map) = code.Trimmed();
+            if (text.Length == 0)
             {
-                var problem = text.Length == 0 ? "it is empty" : $"C# says: {error!.GetMessage()}";
-                Error(template.Span, $"A 'substitute' template is a C# expression once its $todo markers are written, and this one isn't; {problem}");
+                Error(template.Span, "A 'substitute' template is a C# expression once its $todo markers are written, and this one is empty");
+                return null;
+            }
+
+            // Roslyn puts "Unexpected token" for text after the expression on the whole expression;
+            // the C# compiler would point at the text after it.
+            var expression = Microsoft.CodeAnalysis.CSharp.SyntaxFactory.ParseExpression(text);
+            var skipped = expression.GetTrailingTrivia().FirstOrDefault(t => Microsoft.CodeAnalysis.CSharpExtensions.IsKind(t, Microsoft.CodeAnalysis.CSharp.SyntaxKind.SkippedTokensTrivia));
+            var errors = expression.GetDiagnostics().Select(d =>
+                (d.Id, Message: d.GetMessage(System.Globalization.CultureInfo.InvariantCulture),
+                 Span: d.Id == "CS1073" && skipped.Span.Length > 0 ? skipped.Span : d.Location.SourceSpan,
+                 d.Severity));
+            if (ReportCSharpErrors(template, errors, 0, text.Length, map))
+            {
                 return null;
             }
 
             return effect == null ? (BoundFixAction?)null : new BoundSubstituteFix(text);
+        }
+
+        /// <summary>
+        /// Reports each C# error from parsing a template's code under its own C# ID, at its place
+        /// in the template. Returns whether there were any.
+        /// </summary>
+        /// <param name="before">How many characters the parsed text has ahead of the template's code, such as an opening bracket.</param>
+        /// <param name="length">The template code's length; the parsed text may go on after it.</param>
+        /// <param name="map">For each character of the template's code, its offset in the template's value.</param>
+        private bool ReportCSharpErrors(
+            Token template,
+            IEnumerable<(string Id, string Message, TextSpan Span, Microsoft.CodeAnalysis.DiagnosticSeverity Severity)> diagnostics,
+            int before,
+            int length,
+            int[] map)
+        {
+            var any = false;
+            foreach (var error in diagnostics.Where(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error))
+            {
+                any = true;
+                var descriptor = CSharpErrors.GetOrAdd(error.Id, id => new Microsoft.CodeAnalysis.DiagnosticDescriptor(
+                    id, "C# error in a fix template", "{0}", "Rules.Compiler", Microsoft.CodeAnalysis.DiagnosticSeverity.Error, true));
+                _diagnostics.Add(new RulesDiagnostic(descriptor, TemplatePlace(template, error.Span, before, length, map), error.Message));
+            }
+
+            return any;
+        }
+
+        /// <summary>
+        /// The place in the rules file of a span in text parsed from a template's code; the whole
+        /// template without the file's text.
+        /// </summary>
+        /// <param name="before">How many characters the parsed text has ahead of the template's code.</param>
+        private TextSpan TemplatePlace(Token template, TextSpan span, int before, int length, int[] map)
+        {
+            var start = ValueOffset(span.Start - before, length, map);
+            var end = Math.Max(start, ValueOffset(span.End - before, length, map));
+            return FileOffset(template, start) is { } from && FileOffset(template, end) is { } to
+                ? TextSpan.FromBounds(from, Math.Max(from, to))
+                : template.Span;
+        }
+
+        /// <summary>
+        /// The offset in a template's value of an offset in its code. An offset past the code's
+        /// end is just after its last character; one before its start is its first.
+        /// </summary>
+        private static int ValueOffset(int offset, int length, int[] map)
+        {
+            if (length == 0)
+            {
+                return 0;
+            }
+
+            return offset <= 0 ? map[0] : offset >= length ? map[length - 1] + 1 : map[offset];
+        }
+
+        /// <summary>
+        /// The offset in the rules file of an offset in a template token's value: a string's
+        /// escapes take two characters, and a code block's lines keep their indentation. Null
+        /// without the file's text.
+        /// </summary>
+        private int? FileOffset(Token template, int valueOffset)
+        {
+            if (_source == null)
+            {
+                return null;
+            }
+
+            if (template.Kind == TokenKind.CodeBlock)
+            {
+                var line = 0;
+                var lineStart = 0;
+                for (var i = 0; i < valueOffset && i < template.Value.Length; i++)
+                {
+                    if (template.Value[i] == '\n')
+                    {
+                        line++;
+                        lineStart = i + 1;
+                    }
+                }
+
+                return CodeBlocks.ToFile(_source, template.Span, new LinePosition(line, valueOffset - lineStart));
+            }
+
+            // A string: after its opening quote, one value character is one source character, or
+            // two for an escape. The end of the value is the closing quote.
+            var position = template.Span.Start + 1;
+            for (var i = 0; i < valueOffset && position < template.Span.End; i++)
+            {
+                position += _source[position] == '\\' && position + 1 < template.Span.End ? 2 : 1;
+            }
+
+            return Math.Min(position, Math.Max(template.Span.Start, template.Span.End - 1));
+        }
+
+        /// <summary>A template's C# as it is written out, with each character's offset in the template's value.</summary>
+        private sealed class TemplateCode
+        {
+            private readonly StringBuilder _text = new StringBuilder();
+            private readonly List<int> _map = new List<int>();
+
+            public void Append(char c, int at)
+            {
+                _text.Append(c);
+                _map.Add(at);
+            }
+
+            /// <summary>Text the template doesn't spell out, such as a TODO marker comment, placed at <paramref name="at"/>.</summary>
+            public void Append(string text, int at)
+            {
+                foreach (var c in text)
+                {
+                    Append(c, at);
+                }
+            }
+
+            public void Append(TemplateCode code)
+            {
+                var (text, map) = code.Trimmed();
+                for (var i = 0; i < text.Length; i++)
+                {
+                    Append(text[i], map[i]);
+                }
+            }
+
+            /// <summary>The code without the white space at either end, and its offsets.</summary>
+            public (string Text, int[] Map) Trimmed()
+            {
+                var text = _text.ToString();
+                var start = text.Length - text.TrimStart().Length;
+                var length = text.Trim().Length;
+                return (text.Substring(start, length), _map.Skip(start).Take(length).ToArray());
+            }
         }
 
         /// <summary>
@@ -639,7 +887,7 @@ namespace Rules.Compiler.Binding
         /// before the code. Parentheses nest; with <paramref name="nested"/>, an unmatched `)`
         /// ends the text, and <paramref name="end"/> is where.
         /// </summary>
-        private bool ExpandTemplate(Token template, string text, int start, StringBuilder code, bool nested, out int end)
+        private bool ExpandTemplate(Token template, string text, int start, TemplateCode code, bool nested, out int end)
         {
             var depth = 0;
             for (var i = start; i < text.Length; i++)
@@ -663,7 +911,7 @@ namespace Rules.Compiler.Binding
                 {
                     if (i + 1 < text.Length && text[i + 1] == '$')
                     {
-                        code.Append('$');
+                        code.Append('$', i);
                         i++;
                         continue;
                     }
@@ -693,7 +941,7 @@ namespace Rules.Compiler.Binding
                     return false;
                 }
 
-                code.Append(c);
+                code.Append(c, i);
             }
 
             end = text.Length;
@@ -707,8 +955,9 @@ namespace Rules.Compiler.Binding
         }
 
         /// <summary>`$todo("note")` or `$todo("note", code)`, from just after `$todo(`; <paramref name="end"/> is at its `)`.</summary>
-        private bool ExpandTodo(Token template, string text, int start, StringBuilder code, out int end)
+        private bool ExpandTodo(Token template, string text, int start, TemplateCode code, out int end)
         {
+            var dollar = start - 6;
             end = start;
             var i = start;
             while (i < text.Length && char.IsWhiteSpace(text[i]))
@@ -745,7 +994,7 @@ namespace Rules.Compiler.Binding
                 return false;
             }
 
-            code.Append($"/* TODO({_ruleId}): {note.ToString().Trim()} */");
+            code.Append($"/* TODO({_ruleId}): {note.ToString().Trim()} */", dollar);
             while (i < text.Length && char.IsWhiteSpace(text[i]))
             {
                 i++;
@@ -753,14 +1002,14 @@ namespace Rules.Compiler.Binding
 
             if (i < text.Length && text[i] == ',')
             {
-                code.Append(' ');
-                var inner = new StringBuilder();
+                code.Append(' ', i);
+                var inner = new TemplateCode();
                 if (!ExpandTemplate(template, text, i + 1, inner, nested: true, out end))
                 {
                     return false;
                 }
 
-                code.Append(inner.ToString().Trim());
+                code.Append(inner);
                 return true;
             }
 

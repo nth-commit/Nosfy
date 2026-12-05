@@ -64,7 +64,13 @@ namespace Rules.Compiler.Binding
     /// <param name="TitleFormat">The code action's title, with placeholders numbered as in MessageFormat.</param>
     public sealed record BoundFix(string TitleFormat, BoundFixAction Action);
 
-    public union BoundFixAction(BoundDerivedFix, BoundSubstituteFix, BoundCustomFix);
+    public union BoundFixAction(BoundDerivedFix, BoundSubstituteFix, BoundAddAttributeFix, BoundSequenceFix, BoundCustomFix);
+
+    /// <summary>`add attribute "T"`: the attribute's C#, and where it goes: an AttributePlace member's name.</summary>
+    public sealed record BoundAddAttributeFix(string Attribute, string Place);
+
+    /// <summary>A fix's several actions, applied in order as one code action.</summary>
+    public sealed record BoundSequenceFix(ImmutableArray<BoundFixAction> Actions);
 
     /// <summary>`substitute T`: replace the flagged reference with C#, its TODO markers written.</summary>
     public sealed record BoundSubstituteFix(string Code);

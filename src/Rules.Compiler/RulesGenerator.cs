@@ -81,7 +81,7 @@ namespace Rules.Compiler
         public static CompileResult Compile(string path, string text, CustomMethods? customs = null, string? rootNamespace = null)
         {
             var parse = Parser.Parse(text);
-            var (ruleSet, diagnostics) = Binder.Bind(parse.RuleSet, System.IO.Path.GetFileNameWithoutExtension(path), customs, rootNamespace);
+            var (ruleSet, diagnostics) = Binder.Bind(parse.RuleSet, System.IO.Path.GetFileNameWithoutExtension(path), customs, rootNamespace, Microsoft.CodeAnalysis.Text.SourceText.From(text));
             return new CompileResult(
                 parse.RuleSet,
                 parse.HasErrors ? null : ruleSet,

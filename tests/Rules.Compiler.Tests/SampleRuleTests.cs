@@ -28,10 +28,11 @@ namespace Rules.Compiler.Tests
             var text = Repository.Read(path);
             var slice = Slice(text, items.Split(' ').ToImmutableHashSet());
 
-            var (_, diagnostics) = GeneratorTests.GenerateText(path, slice);
+            var code = GeneratorTests.ProjectCode(path);
+            var (_, diagnostics) = GeneratorTests.GenerateText(path, slice, code);
             Assert.Empty(diagnostics.Select(d => d.ToString()));
 
-            var analyzer = GeneratorTests.BuildAnalyzerFromText(path, slice);
+            var analyzer = GeneratorTests.BuildAnalyzerFromText(path, slice, code);
             var result = await new ExampleRunner.ExampleRunner(ImmutableArray.Create(analyzer)).RunFileAsync(path, slice);
 
             Assert.Empty(result.Failures.Select(f => f.ToString()));

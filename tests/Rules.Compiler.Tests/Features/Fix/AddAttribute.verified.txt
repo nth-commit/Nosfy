@@ -1,0 +1,49 @@
+reported ADD001 (warning) (21,28): DTOs are serializable
+  21 |             public class [|OrderDto|] { }
+     |                            ^^^^^^^^
+
+reported ADD002 (warning) (43,49): Console only in code the debugger skips
+  43 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
+     |                                                 ^^^^^^^
+
+reported ADD002 (warning) (62,49): Console only in code the debugger skips
+  62 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
+     |                                                 ^^^^^^^
+
+reported ADD003 (warning) (85,68): Read the clock in UTC
+  85 |                 public System.DateTime Read() => System.DateTime.[|Now|];
+     |                                                                    ^^^
+
+reported ADD004 (warning) (109,49): Console only in code the debugger steps over
+ 109 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
+     |                                                 ^^^^^^^
+
+reported ADD005 (warning) (132,49): Console only in code the debugger skips, said in brackets
+ 132 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
+     |                                                 ^^^^^^^
+
+fixed ADD001 (21,28): Mark Contoso.Dtos.OrderDto [Serializable]
+  21 |             public class [|OrderDto|] { }
+     |                            ^^^^^^^^
+
+fixed ADD002 (43,49): Mark Greeter.Greet()
+  43 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
+     |                                                 ^^^^^^^
+
+fixed ADD002 (62,49): Mark the type
+  62 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
+     |                                                 ^^^^^^^
+
+fixed ADD003 (85,68): Use UtcNow and say so
+  85 |                 public System.DateTime Read() => System.DateTime.[|Now|];
+     |                                                                    ^^^
+
+fixed ADD004 (109,49): Mark Greeter.Greet()
+ 109 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
+     |                                                 ^^^^^^^
+
+fixed ADD005 (132,49): Mark Greeter.Greet()
+ 132 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
+     |                                                 ^^^^^^^
+
+Examples: 6 passed, 0 failed.

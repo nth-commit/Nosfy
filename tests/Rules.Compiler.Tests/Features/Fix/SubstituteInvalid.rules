@@ -33,3 +33,19 @@ rule SIN006 "An empty template"
 
     fix "Nothing"
         substitute "  "
+
+rule SIN007 "An error after an escape and a todo"
+    forbid System.DateTime.Now
+
+    fix "Misplaced"
+        substitute "global::System.String.Concat(\"a\", $todo(\"Pick\"), +)"
+
+rule SIN008 "An error on a later line of a code block"
+    forbid System.DateTime.Now
+
+    fix "Multiline"
+        substitute ```
+            global::System.DateTime
+                .UtcNow
+                .AddDays(1 +)
+            ```

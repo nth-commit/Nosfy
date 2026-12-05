@@ -118,14 +118,8 @@ namespace Rules.Engine
             }
 
             var anchor = DeclarationSyntax.FirstTokenAfterAttributes(declaration, Modifiers.ListOf(declaration));
-            var text = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
-            var line = text.Lines.GetLineFromPosition(anchor.SpanStart);
-            var indentation = text.ToString(TextSpan.FromBounds(line.Start, anchor.SpanStart));
-            var attribute = "[" + Name(type, model, anchor.SpanStart) + "]";
-            var inserted = indentation.All(char.IsWhiteSpace)
-                ? attribute + NewLine(text) + indentation
-                : attribute + " ";
-            return await DeclarationSyntax.ChangeAsync(document, new[] { new TextChange(new TextSpan(anchor.SpanStart, 0), inserted) }, cancellationToken).ConfigureAwait(false);
+            var (changed, _) = await DeclarationSyntax.InsertAttributeAsync(document, declaration, Name(type, model, anchor.SpanStart), cancellationToken).ConfigureAwait(false);
+            return changed;
         }
 
         /// <summary>The short name when it reaches the type at <paramref name="position"/>; otherwise the full name. Either without "Attribute".</summary>
@@ -138,10 +132,6 @@ namespace Rules.Engine
             return name.EndsWith(Suffix, StringComparison.Ordinal) && name.Length > Suffix.Length ? name.Substring(0, name.Length - Suffix.Length) : name;
         }
 
-        private static string NewLine(SourceText text) =>
-            text.Lines.Count > 1 && text.ToString(TextSpan.FromBounds(text.Lines[0].End, text.Lines[0].EndIncludingLineBreak)) is { Length: > 0 } lineBreak
-                ? lineBreak
-                : "\n";
     }
 
     /// <summary>
@@ -304,6 +294,50 @@ namespace Rules.Engine
             return attributes.Count > 0 ? attributes.Last().GetLastToken().GetNextToken() : declaration.GetFirstToken();
         }
 
+        /// <summary>
+        /// Adds an attribute in brackets of its own after the declaration's other attributes, on
+        /// a line of its own when the declaration starts its line.
+        /// </summary>
+        /// <returns>The changed document, and where the attribute is in it, without brackets.</returns>
+        public static async Task<(Document Document, TextSpan Attribute)> InsertAttributeAsync(Document document, SyntaxNode declaration, string attribute, CancellationToken cancellationToken)
+        {
+            var anchor = FirstTokenAfterAttributes(declaration, Modifiers.ListOf(declaration));
+            var text = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
+            var line = text.Lines.GetLineFromPosition(anchor.SpanStart);
+            var indentation = text.ToString(TextSpan.FromBounds(line.Start, anchor.SpanStart));
+            var inserted = indentation.All(char.IsWhiteSpace)
+                ? "[" + attribute + "]" + NewLine(text) + indentation
+                : "[" + attribute + "] ";
+            var changed = await ChangeAsync(document, new[] { new TextChange(new TextSpan(anchor.SpanStart, 0), inserted) }, cancellationToken).ConfigureAwait(false);
+            return (changed, new TextSpan(anchor.SpanStart + 1, attribute.Length));
+        }
+
+        /// <summary>
+        /// Shortens the names written in full in a node, such as global::System.Text.Json.JsonSerializer,
+        /// adding the using directives they need.
+        /// </summary>
+        public static async Task<Document> ShortenAsync(Document document, SyntaxNode node, SyntaxNode replacement, CancellationToken cancellationToken)
+        {
+            var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+            if (root == null)
+            {
+                return document;
+            }
+
+            replacement = replacement.WithAdditionalAnnotations(
+                Microsoft.CodeAnalysis.Simplification.Simplifier.Annotation,
+                Microsoft.CodeAnalysis.Simplification.Simplifier.AddImportsAnnotation);
+            var changed = document.WithSyntaxRoot(root.ReplaceNode(node, replacement));
+            changed = await Microsoft.CodeAnalysis.Editing.ImportAdder.AddImportsAsync(changed, Microsoft.CodeAnalysis.Simplification.Simplifier.AddImportsAnnotation, cancellationToken: cancellationToken).ConfigureAwait(false);
+            changed = await Microsoft.CodeAnalysis.Simplification.Simplifier.ReduceAsync(changed, Microsoft.CodeAnalysis.Simplification.Simplifier.Annotation, cancellationToken: cancellationToken).ConfigureAwait(false);
+            return await Microsoft.CodeAnalysis.Formatting.Formatter.FormatAsync(changed, Microsoft.CodeAnalysis.Formatting.Formatter.Annotation, cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+
+        private static string NewLine(SourceText text) =>
+            text.Lines.Count > 1 && text.ToString(TextSpan.FromBounds(text.Lines[0].End, text.Lines[0].EndIncludingLineBreak)) is { Length: > 0 } lineBreak
+                ? lineBreak
+                : "\n";
+
         public static async Task<Document> ChangeAsync(Document document, IEnumerable<TextChange> changes, CancellationToken cancellationToken)
         {
             var text = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
@@ -349,12 +383,8 @@ namespace Rules.Engine
             // The reference's own comments go around the template's, such as a TODO marker before it.
             replacement = replacement
                 .WithLeadingTrivia(target.GetLeadingTrivia().AddRange(replacement.GetLeadingTrivia()))
-                .WithTrailingTrivia(replacement.GetTrailingTrivia().AddRange(target.GetTrailingTrivia()))
-                .WithAdditionalAnnotations(Microsoft.CodeAnalysis.Simplification.Simplifier.Annotation, Microsoft.CodeAnalysis.Simplification.Simplifier.AddImportsAnnotation);
-            var changed = document.WithSyntaxRoot(root.ReplaceNode(target, replacement));
-            changed = await Microsoft.CodeAnalysis.Editing.ImportAdder.AddImportsAsync(changed, Microsoft.CodeAnalysis.Simplification.Simplifier.AddImportsAnnotation, cancellationToken: cancellationToken).ConfigureAwait(false);
-            changed = await Microsoft.CodeAnalysis.Simplification.Simplifier.ReduceAsync(changed, Microsoft.CodeAnalysis.Simplification.Simplifier.Annotation, cancellationToken: cancellationToken).ConfigureAwait(false);
-            return await Microsoft.CodeAnalysis.Formatting.Formatter.FormatAsync(changed, Microsoft.CodeAnalysis.Formatting.Formatter.Annotation, cancellationToken: cancellationToken).ConfigureAwait(false);
+                .WithTrailingTrivia(replacement.GetTrailingTrivia().AddRange(target.GetTrailingTrivia()));
+            return await DeclarationSyntax.ShortenAsync(document, target, replacement, cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -387,6 +417,155 @@ namespace Rules.Engine
             return node is ExpressionSyntax && !node.AncestorsAndSelf().Any(n => n is UsingDirectiveSyntax or MemberBindingExpressionSyntax)
                 ? node
                 : null;
+        }
+    }
+}
+
+namespace Rules.Engine
+{
+    /// <summary>Where `add attribute` puts the attribute: FixTarget in grammar/rules.ebnf.</summary>
+    public enum AttributePlace
+    {
+        /// <summary>The flagged declaration: `on symbol`, the default where the rule flags declarations.</summary>
+        Declaration,
+
+        /// <summary>The member that holds the flagged reference: `on site`, the default for references.</summary>
+        Site,
+
+        /// <summary>The type that holds the flagged reference: `on site type`.</summary>
+        SiteType,
+    }
+
+    /// <summary>
+    /// `add attribute "T"`: adds the attributes the template writes, one or several separated by
+    /// commas, in brackets of their own. Names written in full get a using directive and their
+    /// short form.
+    /// </summary>
+    public sealed class AddAttributeTemplateFix : FixAction
+    {
+        private readonly string _attribute;
+        private readonly AttributePlace _place;
+
+        /// <param name="attribute">The C# inside the brackets: one attribute or several.</param>
+        public AddAttributeTemplateFix(string attribute, AttributePlace place)
+        {
+            _attribute = attribute;
+            _place = place;
+        }
+
+        public override System.Collections.Generic.IEnumerable<string?> Variants(Diagnostic diagnostic)
+        {
+            if (diagnostic.Location.SourceTree?.GetRoot() is { } root && Declaration(root, diagnostic) != null)
+            {
+                yield return null;
+            }
+        }
+
+        public override async System.Threading.Tasks.Task<Document> ApplyAsync(Document document, Diagnostic diagnostic, System.Threading.CancellationToken cancellationToken)
+        {
+            var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+            if (root == null || Declaration(root, diagnostic) is not { } declaration)
+            {
+                return document;
+            }
+
+            var (changed, span) = await DeclarationSyntax.InsertAttributeAsync(document, declaration, _attribute, cancellationToken).ConfigureAwait(false);
+            var changedRoot = await changed.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+            var list = changedRoot?.FindNode(span).FirstAncestorOrSelf<AttributeListSyntax>();
+            return list == null
+                ? changed
+                : await DeclarationSyntax.ShortenAsync(changed, list, list, cancellationToken).ConfigureAwait(false);
+        }
+
+        private SyntaxNode? Declaration(SyntaxNode root, Diagnostic diagnostic)
+        {
+            var node = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
+            return _place switch
+            {
+                AttributePlace.Site => node.AncestorsAndSelf().FirstOrDefault(n => n is MemberDeclarationSyntax or LocalFunctionStatementSyntax),
+                AttributePlace.SiteType => node.AncestorsAndSelf().OfType<BaseTypeDeclarationSyntax>().FirstOrDefault(),
+                _ => DeclarationSyntax.At(root, diagnostic),
+            };
+        }
+    }
+
+    /// <summary>
+    /// A fix of several actions, applied in order as one code action. Each action gets the
+    /// diagnostic moved to where the code before it went.
+    /// </summary>
+    public sealed class SequenceFix : FixAction
+    {
+        private readonly FixAction[] _actions;
+
+        public SequenceFix(params FixAction[] actions) => _actions = actions;
+
+        public override bool InFixAll => _actions.All(a => a.InFixAll);
+
+        public override System.Collections.Generic.IEnumerable<string?> Variants(Diagnostic diagnostic)
+        {
+            if (_actions.All(a => a.Variants(diagnostic).Any()))
+            {
+                yield return null;
+            }
+        }
+
+        public override async System.Threading.Tasks.Task<Solution> ApplyAsync(Document document, Diagnostic diagnostic, string? variant, System.Threading.CancellationToken cancellationToken)
+        {
+            var solution = document.Project.Solution;
+            var current = diagnostic;
+            foreach (var action in _actions)
+            {
+                var before = solution.GetDocument(document.Id);
+                if (before == null)
+                {
+                    break;
+                }
+
+                var oldTree = await before.GetSyntaxTreeAsync(cancellationToken).ConfigureAwait(false);
+                solution = await action.ApplyAsync(before, current, action.Variants(current).FirstOrDefault(), cancellationToken).ConfigureAwait(false);
+                var newTree = solution.GetDocument(document.Id) is { } after ? await after.GetSyntaxTreeAsync(cancellationToken).ConfigureAwait(false) : null;
+                if (oldTree != null && newTree != null && newTree != oldTree)
+                {
+                    current = Moved(current, newTree.GetChanges(oldTree), newTree);
+                }
+            }
+
+            return solution;
+        }
+
+        /// <summary>The diagnostic in the changed tree: its span moved past the changes before it, and grown or shrunk by those inside it.</summary>
+        private static Diagnostic Moved(Diagnostic diagnostic, System.Collections.Generic.IEnumerable<Microsoft.CodeAnalysis.Text.TextChange> changes, SyntaxTree tree)
+        {
+            var span = diagnostic.Location.SourceSpan;
+            int start = span.Start, length = span.Length;
+            foreach (var change in changes)
+            {
+                var delta = change.NewText!.Length - change.Span.Length;
+                if (change.Span.End <= span.Start)
+                {
+                    start += delta;
+                }
+                else if (change.Span.Start < span.End)
+                {
+                    length = System.Math.Max(0, length + delta);
+                }
+            }
+
+            return Diagnostic.Create(
+                diagnostic.Id,
+                diagnostic.Descriptor.Category,
+                diagnostic.GetMessage(),
+                diagnostic.Severity,
+                diagnostic.DefaultSeverity,
+                diagnostic.Descriptor.IsEnabledByDefault,
+                diagnostic.WarningLevel,
+                diagnostic.Descriptor.Title,
+                diagnostic.Descriptor.Description,
+                diagnostic.Descriptor.HelpLinkUri,
+                Location.Create(tree, new Microsoft.CodeAnalysis.Text.TextSpan(start, length)),
+                diagnostic.AdditionalLocations,
+                diagnostic.Descriptor.CustomTags,
+                diagnostic.Properties);
         }
     }
 }

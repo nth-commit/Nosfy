@@ -111,8 +111,8 @@ stages, and each stage runs only when the one before it passed:
    gets the selector from the built analyzer, so it tests the generated code.
 
 Problems print in MSBuild's error format at their exact place in the rules
-file. That includes C# errors in preludes and examples, which keep their own
-`CS` IDs. Set `RunRuleExamples=false` to skip the runner.
+file. That includes C# errors in preludes, examples and fix templates, which
+keep their own `CS` IDs. Set `RunRuleExamples=false` to skip the runner.
 
 **Custom conditions**: `custom Name` calls a static method in the rules
 project. The generated analyzer class is `partial`, so the method goes in a
@@ -269,8 +269,8 @@ uses:
 - `custom`, calling a static method in the rules project, on a symbol or on
   a reference
 - `fix`: fixes derived from the effect, `substitute` templates with `$todo`
-  markers, and `custom` fixes in C#, each with examples inside it that end
-  in a `becomes` block. A derived fix adds or
+  markers, `add attribute`, and `custom` fixes in C#, one or several actions
+  to a fix, each fix with examples inside it that end in a `becomes` block. A derived fix adds or
   removes an attribute or modifier, renames across the solution to
   `{expected}` or without a forbidden prefix or suffix, or renames the
   document
@@ -362,11 +362,11 @@ lands a slice of the language and turns on rules in the samples.
      takes `example`s only, from 1. The referenced example is checked once;
      when it fails, the fix's example isn't run.
    - Not built yet, each waiting for a case that it belongs in the language:
-     `add attribute`, `remove attribute`, the modifier actions, `rename`,
-     holes in templates, `remove statement`, `todo`, `fix manual`, and a fix
-     with more than one action. Step 7 built the fixes derived from
-     `require` and one code action per alternative. Step 8 built
-     `substitute` with `$todo`.
+     `remove attribute`, the modifier actions, `rename`, holes in
+     templates, `remove statement`, `todo` and `fix manual`. Step 7 built
+     the fixes derived from `require` and one code action per alternative.
+     Step 8 built `substitute` with `$todo`, `add attribute`, and fixes with
+     several actions.
 
 7. **`require`** → ARCH002, and STYLE001–STYLE010 with their fixes (done)
    - Report declarations that lack something: a modifier, an attribute, a
@@ -400,8 +400,10 @@ lands a slice of the language and turns on rules in the samples.
      other top-level type. Its example says the new path with `becomes in`,
      and the runner checks the fixed document's path against it.
 
-8. **`substitute`** → ARCH005's fixes (in progress)
-   - Done so far: `substitute T`, which was `replace with T`. It replaces the
+8. **Fix actions** → ARCH005's fixes, and ARCH003's "Make {symbol} a
+   controller" (in progress)
+   - Both samples now compile in full and pass all their examples.
+   - `substitute T`, which was `replace with T`. It replaces the
      flagged reference: a call with its arguments, a member access with its
      receiver, a type name with what qualifies it. Names written in full get
      a using directive and their short form.
@@ -412,6 +414,14 @@ lands a slice of the language and turns on rules in the samples.
      marker is among them. A misspelled name in a template still fails.
    - ARCH005's fixes write a `$todo` where the arguments go, since holes
      aren't built.
+   - `add attribute "T"` adds the attributes the template writes, one or
+     several separated by commas, in brackets of their own: on the flagged declaration, or for a rule that flags
+     references, on the member around the reference (`on site`) or its type
+     (`on site type`). The template may write those brackets itself, around
+     all of it.
+   - A fix's actions apply in order, as one code action. ARCH003's fix adds
+     `[Route]` and then calls `custom AddControllerBase`, C# in
+     samples/Architecture.cs.
    - Still to do: holes (`$arg0`, `$arguments`, `$receiver`, ...), the
      diagnostic each analyzer reports on its markers, and the code action's
      warning and caret on the first marker.
