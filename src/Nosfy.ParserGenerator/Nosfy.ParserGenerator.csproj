@@ -27,6 +27,7 @@
     <Description>A source generator that turns a W3C EBNF grammar into a predictive LL(k) parser with a syntax tree, typed views of it, and line-by-line error recovery. The generated code needs only the base class library. It uses C# union types, so a consuming project needs the .NET 11 SDK and LangVersion preview.</Description>
     <PackageTags>parser;generator;ebnf;source-generator;roslyn</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/nth-commit/Nosfy</RepositoryUrl>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <PackageIcon>logo.png</PackageIcon>

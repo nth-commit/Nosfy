@@ -366,3 +366,7 @@ dotnet build samples/Minimal/Consumer
 ```
 
 Benchmarks are in [benchmarks/Nosfy.Benchmarks](benchmarks/Nosfy.Benchmarks/README.md). The parser generator has its own [README](src/Nosfy.ParserGenerator/README.md).
+
+## License
+
+Nosfy is licensed under the [GNU General Public License v3.0](LICENSE).
