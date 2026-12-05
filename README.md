@@ -2,6 +2,8 @@
 
 <p align="center"><img src="assets/logo.png" alt="Nosfy logo" width="128" /></p>
 
+<p align="center"><a href="https://www.nuget.org/packages/Nosfy"><img src="https://img.shields.io/nuget/vpre/Nosfy" alt="NuGet" /></a></p>
+
 Nosfy is a declarative language for writing Roslyn analyzers as rules. A `.nosfy` file holds a rule set: diagnostics, the code they flag, fixes, and examples. A source generator compiles each file into a `DiagnosticAnalyzer` and `CodeFixProvider`. The examples run on every build of the rule set, and double as documentation and tests.
 
 ````text
@@ -34,10 +36,6 @@ rule ARCH001 "Controllers must not use data access directly"
         }
         ```
 ````
-
-The full rule set, with the stubs its examples compile against, is [samples/Architecture.nosfy](samples/Architecture.nosfy).
-
-Nosfy is a prototype. Each commit to `main` publishes a prerelease of the [Nosfy package](https://www.nuget.org/packages/Nosfy).
 
 ## Selectors
 
