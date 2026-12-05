@@ -7,6 +7,9 @@
   <Folder Name="/tests/">
     <Project Path="tests/Rules.Compiler.Tests/Rules.Compiler.Tests.csproj" />
   </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Rules.Benchmarks/Rules.Benchmarks.csproj" />
+  </Folder>
   <Folder Name="/samples/">
     <File Path="samples/Architecture.rules" />
     <File Path="samples/Style.rules" />

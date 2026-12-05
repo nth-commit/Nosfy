@@ -35,6 +35,7 @@ rule MIN002 "Write output through a logger"
 | [build/Rules.targets](build/Rules.targets) | MSBuild import that turns a class library into a rule set |
 | [tests/Rules.Compiler.Tests](tests/Rules.Compiler.Tests) | Parser, generator, error and robustness tests, plus a checker that keeps the samples in line with the EBNF |
 | [tests/Rules.Compiler.Tests/Features](tests/Rules.Compiler.Tests/Features) | End-to-end snapshot cases, one folder per DSL feature; a case's `.cs` file is its rules project's code |
+| [benchmarks/Rules.Benchmarks](benchmarks/Rules.Benchmarks) | BenchmarkDotNet benchmarks: the compiler's stages, the incremental generator, and the generated analyzers over C# corpora |
 
 ## Architecture
 
@@ -231,6 +232,13 @@ dotnet build samples/Minimal/Consumer
 
 The consumer breaks every Minimal rule on purpose, so its build shows MIN001,
 MIN002 and MIN003.
+
+```bash
+dotnet run -c Release --project benchmarks/Rules.Benchmarks -- --filter '*'
+```
+
+runs the benchmarks. [benchmarks/Rules.Benchmarks/README.md](benchmarks/Rules.Benchmarks/README.md)
+lists them.
 
 ## Roadmap
 
