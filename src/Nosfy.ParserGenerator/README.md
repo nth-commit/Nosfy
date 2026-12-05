@@ -107,7 +107,7 @@ Each production `X` also gets a view, `XSyntax`, a partial class over an `X` nod
 
 | Shape | The generator writes |
 |-------|----------------------|
-| A choice of keywords: `Severity ::= 'error' \| 'warning'` | `enum Severity { Error, Warning }`, and a `Value` on `SeveritySyntax`. Keywords one after another are joined: `'local' 'function'` is `LocalFunction`. An option that is another choice of keywords adds its keywords. |
+| A choice of keywords: `Severity ::= 'error' \| 'warning'` | `enum Severity { Error, Warning }`, and a `Value` on `SeveritySyntax`. Keywords one after another are joined: `'site' 'type'` is `SiteType`. An option that is another choice of keywords adds its keywords. |
 | A choice of named options: `Line ::= 'let' Name '=' Number \| 'print' Name` | `union LineChoice(LetLineSyntax, PrintLineSyntax)`, and a `Choice` on `LineSyntax`. See [Options](#options). |
 | A choice whose options differ only in their leading keywords: `Locate ::= 'in' Name \| 'at' Name` | `enum LocateKind { In, At }`, a `Kind`, and the fields of the rest. |
 | Anything else | A property per production and terminal the production reads. |

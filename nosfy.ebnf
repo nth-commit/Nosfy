@@ -128,7 +128,7 @@ SymbolKind      ::= 'namespace'
                   | 'type' | 'class' | 'struct' | 'interface' | 'record' | 'enum' | 'delegate'
                   | 'member' | 'method' | 'constructor' | 'property' | 'field' | 'event'
                   | 'parameter' | 'typeparam'
-                  | 'local' 'function'
+                  | 'local_function'
                   | 'local'
 
 Modifier        ::= Accessibility

@@ -202,7 +202,7 @@ namespace Nosfy.Compiler.Binding
 
     public sealed record BoundNotPredicate(BoundPredicate Operand);
 
-    /// <summary>A symbol kind (`class`, `local function`), a bare modifier (`static`), `nested` or `any`.</summary>
+    /// <summary>A symbol kind (`class`, `local_function`), a bare modifier (`static`), `nested` or `any`.</summary>
     public sealed record BoundKeywordPredicate(string Keyword);
 
     /// <summary>A reference to a selector, by name.</summary>

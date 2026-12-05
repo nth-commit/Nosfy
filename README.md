@@ -48,7 +48,7 @@ A selector names a set of symbols. Rules use selectors, and selectors use other 
 | Name | `System.Console`, `System.DateTime.Now`, `MediatR.IRequestHandler<,>` |
 | Name brought in by `using` | `is DbContext` |
 | Glob over full names | `Contoso.**.Infrastructure`, `**.Main` |
-| Kind | `class`, `interface`, `method`, `property`, `parameter`, `local function` |
+| Kind | `class`, `interface`, `method`, `property`, `parameter`, `local_function` |
 | Modifier and accessibility | `static`, `abstract`, `async`, `public`, `private` |
 | Base type | `derives Microsoft.AspNetCore.Mvc.ControllerBase` |
 | Interface | `implements MediatR.IRequestHandler<,>` |

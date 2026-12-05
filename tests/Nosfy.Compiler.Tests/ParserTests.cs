@@ -54,7 +54,7 @@ namespace Nosfy.Compiler.Tests
         [InlineData("forbid Contoso.**.Infrastructure", "Contoso.**.Infrastructure")]
         [InlineData("forbid **.Main", "**.Main")]
         [InlineData("forbid property returns bool", "all(property, returns(bool))")]
-        [InlineData("forbid local function", "local function")]
+        [InlineData("forbid local_function", "local_function")]
         [InlineData("forbid attribute System.Obsolete in class", "all(attribute System.Obsolete, in(class))")]
         [InlineData("forbid DataAccess\n        in Controller", "lines(DataAccess; in(Controller))")]
         [InlineData("forbid\n        System.Console\n        in method\n        public", "lines(System.Console; in(method); public)")]

@@ -97,7 +97,7 @@ namespace Nosfy.Compiler.Binding
             "event" => DeclarationKinds.Event,
             "parameter" => DeclarationKinds.Parameter,
             "typeparam" => DeclarationKinds.TypeParameter,
-            "local function" => DeclarationKinds.LocalFunction,
+            "local_function" => DeclarationKinds.LocalFunction,
             "local" => DeclarationKinds.Local,
             _ => DeclarationKinds.All,
         };

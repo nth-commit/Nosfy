@@ -91,7 +91,7 @@ namespace Nosfy.ParserGenerator
         /// <summary>The class a terminal's tokens get: <c>Identifier</c> gives <c>IdentifierToken</c>.</summary>
         public static string TokenType(string terminal) => Emitter.KindName(terminal) + "Token";
 
-        /// <summary>The C# name of a keyword or of keywords one after another: <c>'upper_snake'</c> gives UpperSnake, <c>'local' 'function'</c> LocalFunction.</summary>
+        /// <summary>The C# name of a keyword or of keywords one after another: <c>'upper_snake'</c> gives UpperSnake, <c>'site' 'type'</c> SiteType.</summary>
         public static string Pascal(IEnumerable<string> words)
         {
             var result = new StringBuilder();

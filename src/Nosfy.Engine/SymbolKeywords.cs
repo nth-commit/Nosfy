@@ -31,7 +31,7 @@ namespace Nosfy.Engine
             "event" => symbol => symbol is IEventSymbol,
             "parameter" => symbol => symbol is IParameterSymbol,
             "typeparam" => symbol => symbol is ITypeParameterSymbol,
-            "local function" => symbol => symbol is IMethodSymbol { MethodKind: MethodKind.LocalFunction },
+            "local_function" => symbol => symbol is IMethodSymbol { MethodKind: MethodKind.LocalFunction },
             "local" => symbol => symbol is ILocalSymbol,
 
             // Each accessibility keyword tests one part of the declared accessibility, so that

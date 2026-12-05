@@ -526,8 +526,7 @@ namespace Nosfy.Compiler.Language
         /// <c>typeparam</c> is a generic type parameter, named after the XML
         /// doc tag. <c>local</c> is a local variable or local constant:
         /// foreach, catch and pattern variables included.
-        /// <c>local function</c> is one kind; <c>function</c> alone is not a
-        /// Primary, so it cannot parse as <c>local</c> AND something.
+        /// <c>local_function</c> is a local function.
         /// <code>
         /// type      every named type, nested ones included
         /// class     record classes too

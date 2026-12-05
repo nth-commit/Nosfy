@@ -186,7 +186,7 @@ namespace Nosfy.Compiler.Tests
                 "\n" +
                 "rule TST001 \"Title\"\n" +
                 "    severity info\n" +
-                "    forbid System.*.Console.** in (class or local function)\n" +
+                "    forbid System.*.Console.** in (class or local_function)\n" +
                 "        parameters contains (int)\n" +
                 "    fix \"Make it public\"\n" +
                 "        add public on site type\n" +

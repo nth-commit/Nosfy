@@ -8,5 +8,4 @@ FixTarget, in 'symbol' | 'site' | 'site' 'type': 'site' | 'site' 'type': both st
 GenericSuffix: '<' ','* '>' | '<' TypeRef ( ',' TypeRef )* '>': both start '<'
 Primary: Identifier | Pattern: both start Identifier
 RuleBody, at ( NEWLINE Example )*: NEWLINE Example | what follows: both start NEWLINE
-SymbolKind: 'local' 'function' | 'local': both start 'local'
 Using, at ( Identifier '=' )?: Identifier '=' | what follows: both start Identifier

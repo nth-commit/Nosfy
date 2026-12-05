@@ -64,7 +64,7 @@ namespace Nosfy.Engine
 
         public static SymbolPredicate Not(SymbolPredicate operand) => new NotPredicate(operand);
 
-        /// <summary>A symbol kind (`class`, `local function`), a bare modifier (`static`), `nested` or `any`.</summary>
+        /// <summary>A symbol kind (`class`, `local_function`), a bare modifier (`static`), `nested` or `any`.</summary>
         public static SymbolPredicate Keyword(string keyword) => new KeywordPredicate(SymbolKeywords.Test(keyword), SymbolKindsOf.Keyword(keyword));
 
         /// <summary>`modifier M`: a declaration of the symbol spells the keyword.</summary>

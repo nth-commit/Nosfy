@@ -135,7 +135,7 @@ Contoso.**            Contoso and every namespace below it
 | `parameter` | A parameter |
 | `typeparam` | A generic type parameter, named after the XML doc tag |
 | `local` | A local variable or local constant: `foreach`, `catch` and pattern variables included |
-| `local function` | A local function |
+| `local_function` | A local function |
 
 ### Modifiers
 

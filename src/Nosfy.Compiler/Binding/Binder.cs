@@ -2180,7 +2180,7 @@ namespace Nosfy.Compiler.Binding
                 NosfyGrammar.PatternSyntax { HasWildcards: true } pattern => BindGlob(pattern),
                 NosfyGrammar.PatternSyntax pattern => BindSymbol(pattern.PatternParts.Select(p => p.Choice?.Value).OfType<NosfyGrammar.NamePartSyntax>().ToList(), pattern.Node.Span),
 
-                // A symbol kind or a bare modifier; "local function" is one keyword here.
+                // A symbol kind or a bare modifier.
                 NosfyGrammar.SymbolKind => new BoundKeywordPredicate(primary.Node.Words()),
                 NosfyGrammar.Modifier => new BoundKeywordPredicate(primary.Node.Words()),
                 NosfyGrammar.NestedPrimarySyntax => new BoundKeywordPredicate("nested"),

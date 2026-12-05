@@ -103,7 +103,7 @@ selector Locals
         ```
 
 selector LocalFunctions
-    local function
+    local_function
 
     example ```
         public class Parser<TResult>
