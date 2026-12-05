@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -102,10 +103,23 @@ namespace Rules.Engine
                 for (var i = 0; i < rule.Cases.Length; i++)
                 {
                     var @case = rule.Cases[i];
+
+                    // A declaration test that nothing in this compilation can pass, as one naming a
+                    // library the project doesn't reference, leaves the case nothing to report.
+                    if (DeclarationOf(@case.Effect) is { } declaration && declaration.CandidatesIn(binding).IsNone)
+                    {
+                        continue;
+                    }
+
                     switch (@case.Effect)
                     {
                         case ForbidUse forbidUse:
-                            useCases.Add(new UseCase(i + 1, @case.Descriptor, forbidUse.Target.Bind(binding), forbidUse.Target.UsesScope, forbidUse.Target.UsesReference));
+                            var candidates = forbidUse.Target.CandidatesIn(binding);
+                            if (!candidates.IsNone)
+                            {
+                                useCases.Add(new UseCase(i + 1, @case.Descriptor, forbidUse.Target.Bind(binding), forbidUse.Target.UsesScope, forbidUse.Target.UsesReference, candidates));
+                            }
+
                             break;
                         case ForbidAttribute forbidAttribute:
                             var types = SymbolResolver.ResolveAttribute(context.Compilation, forbidAttribute.Attribute, forbidAttribute.Imports);
@@ -130,10 +144,10 @@ namespace Rules.Engine
 
                             break;
                         case ForbidName forbidName:
-                            nameCases.Add(new NameRuleCase(i + 1, @case.Descriptor, forbidName.Declaration.Bind(binding), forbidName.Name, require: false));
+                            nameCases.Add(new NameRuleCase(i + 1, @case.Descriptor, forbidName.Declaration.Bind(binding), forbidName.Name, require: false, forbidName.Declaration.CandidatesIn(binding).Kinds));
                             break;
                         case RequireName requireName:
-                            nameCases.Add(new NameRuleCase(i + 1, @case.Descriptor, requireName.Declaration.Bind(binding), requireName.Name, require: true));
+                            nameCases.Add(new NameRuleCase(i + 1, @case.Descriptor, requireName.Declaration.Bind(binding), requireName.Name, require: true, requireName.Declaration.CandidatesIn(binding).Kinds));
                             break;
                         case ForbidFile forbidFile:
                             fileCases.Add(new FileRuleCase(i + 1, @case.Descriptor, forbidFile.Declaration.Bind(binding), forbidFile.File, require: false));
@@ -178,31 +192,33 @@ namespace Rules.Engine
             if (useRules.Count > 0)
             {
                 var bound = useRules.ToArray();
-                context.RegisterSyntaxNodeAction(
-                    c => AnalyzeName(c, bound),
-                    SyntaxKind.IdentifierName,
-                    SyntaxKind.GenericName);
-                context.RegisterSyntaxNodeAction(
-                    c => AnalyzeImplicitSyntax(c, bound),
-                    SyntaxKind.ForEachStatement,
-                    SyntaxKind.ForEachVariableStatement,
-                    SyntaxKind.AwaitExpression,
-                    SyntaxKind.SimpleAssignmentExpression);
-                context.RegisterOperationAction(
-                    c => AnalyzeImplicitOperation(c, bound),
-                    OperationKind.Invocation,
-                    OperationKind.BinaryOperator,
-                    OperationKind.UnaryOperator,
-                    OperationKind.CompoundAssignment,
-                    OperationKind.Increment,
-                    OperationKind.Decrement,
-                    OperationKind.Conversion,
-                    OperationKind.PropertyReference,
-                    OperationKind.ImplicitIndexerReference,
-                    OperationKind.RecursivePattern,
-                    OperationKind.CollectionExpression,
-                    OperationKind.ObjectCreation,
-                    OperationKind.ArrayCreation);
+                var scan = new UseScan(bound, context.Compilation);
+                if (scan.ScansDocuments)
+                {
+                    context.RegisterSemanticModelAction(scan.AnalyzeTree);
+                }
+                else
+                {
+                    // Every name has to be bound, which Roslyn does faster name by name.
+                    context.RegisterSyntaxNodeAction(
+                        c => AnalyzeName(c.ReportDiagnostic, c.SemanticModel, (SimpleNameSyntax)c.Node, bound, c.CancellationToken),
+                        SyntaxKind.IdentifierName,
+                        SyntaxKind.GenericName);
+                    if (scan.SyntaxKinds.Length > 0)
+                    {
+                        context.RegisterSyntaxNodeAction(
+                            c => AnalyzeImplicitSyntax(c.ReportDiagnostic, c.SemanticModel, c.Node, bound, c.CancellationToken),
+                            scan.SyntaxKinds);
+                    }
+                }
+
+                // Operations cost a tree for every body, so only the kinds that can call a candidate.
+                if (scan.OperationKinds.Length > 0)
+                {
+                    context.RegisterOperationAction(
+                        c => AnalyzeOperation(c.ReportDiagnostic, c.Operation, bound, c.CancellationToken),
+                        scan.OperationKinds);
+                }
             }
 
             if (attributeRules.Count > 0)
@@ -221,7 +237,12 @@ namespace Rules.Engine
             {
                 var bound = nameRules.ToArray();
                 var compilation = context.Compilation;
-                context.RegisterSyntaxNodeAction(c => AnalyzeNames(c, compilation, bound), Names.DeclaringKinds);
+                var kinds = bound.SelectMany(r => r.Cases).Aggregate(SymbolKinds.None, (all, c) => all | c.Kinds);
+                var syntaxKinds = Names.DeclaringKinds.Where(k => (Names.KindsDeclaredBy(k) & kinds) != 0).ToArray();
+                if (syntaxKinds.Length > 0)
+                {
+                    context.RegisterSyntaxNodeAction(c => AnalyzeNames(c, compilation, bound), syntaxKinds);
+                }
             }
 
             if (modifierRules.Count > 0 || requireRules.Count > 0)
@@ -238,12 +259,31 @@ namespace Rules.Engine
             }
         }
 
+        /// <summary>The test of the declaration a case checks; null for `forbid` of references.</summary>
+        private static SymbolPredicate? DeclarationOf(RuleEffect effect) => effect switch
+        {
+            ForbidAttribute forbidAttribute => forbidAttribute.Declaration,
+            ForbidModifier forbidModifier => forbidModifier.Declaration,
+            RequireModifier requireModifier => requireModifier.Declaration,
+            RequireAttribute requireAttribute => requireAttribute.Declaration,
+            ForbidName forbidName => forbidName.Declaration,
+            RequireName requireName => requireName.Declaration,
+            ForbidFile forbidFile => forbidFile.Declaration,
+            RequireFile requireFile => requireFile.Declaration,
+            _ => null,
+        };
+
         /// <summary>
         /// Reports each comment of the form `TODO(RuleId): note` that names one of the rule set's
         /// rules, on the whole comment. Deleting the comment clears it.
         /// </summary>
         private void AnalyzeMarkers(SyntaxTreeAnalysisContext context)
         {
+            if (!Markers.MayBeIn(context.Tree.GetText(context.CancellationToken)))
+            {
+                return;
+            }
+
             foreach (var (comment, ruleId, note) in Markers.In(context.Tree.GetRoot(context.CancellationToken)))
             {
                 if (_markers.TryGetValue(ruleId, out var descriptor))
@@ -270,8 +310,8 @@ namespace Rules.Engine
                 return;
             }
 
-            var display = symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
-            var site = DescribeSite(symbol);
+            string? display = null;
+            string? site = null;
             foreach (var rule in modifierRules)
             {
                 foreach (var list in Modifiers.Lists(symbol, context.CancellationToken))
@@ -282,6 +322,8 @@ namespace Rules.Engine
                         var match = rule.Cases.FirstOrDefault(c => token.IsKind(c.Kind) && c.Declaration(symbol, symbol, null, Place.Of(token.SyntaxTree)));
                         if (match != null)
                         {
+                            display ??= symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+                            site ??= DescribeSite(symbol);
                             context.ReportDiagnostic(Diagnostic.Create(
                                 match.Descriptor,
                                 token.GetLocation(),
@@ -304,6 +346,8 @@ namespace Rules.Engine
                 }
 
                 var target = match.Keyword ?? match.Types[0].ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+                display ??= symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+                site ??= DescribeSite(symbol);
                 context.ReportDiagnostic(Diagnostic.Create(
                     match.Descriptor,
                     symbol.Locations[0],
@@ -322,6 +366,14 @@ namespace Rules.Engine
         /// </summary>
         private static void AnalyzeNames(SyntaxNodeAnalysisContext context, Compilation compilation, NameRule[] rules)
         {
+            // A name's tests read only its text, and the kinds a declaration can declare show in its
+            // syntax, so a name no case can report needs no symbol.
+            var kinds = Names.KindsDeclaredBy(context.Node);
+            if (!Names.Identifiers(context.Node).Any(identifier => MayReport(rules, kinds, identifier.ValueText)))
+            {
+                return;
+            }
+
             foreach (var (symbol, identifier) in Names.Declared(context.Node, context.SemanticModel, context.CancellationToken))
             {
                 if (!Names.IsChosen(symbol, identifier, compilation))
@@ -357,6 +409,22 @@ namespace Rules.Engine
             }
         }
 
+        private static bool MayReport(NameRule[] rules, SymbolKinds kinds, string name)
+        {
+            foreach (var rule in rules)
+            {
+                foreach (var @case in rule.Cases)
+                {
+                    if ((@case.Kinds & kinds) != 0 && @case.Name.Matches(name) != @case.Require)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>
         /// `file`: the documents a top-level type is declared in. A `forbid` reports each
         /// declaration in a document whose name matches; a `require` reports the type when none
@@ -371,20 +439,17 @@ namespace Rules.Engine
                 return;
             }
 
-            var display = DescribeDeclaration(type);
-            var site = DescribeSite(type);
+            string? display = null;
+            string? site = null;
+            var place = Place.Of(type.Locations[0].SourceTree);
             foreach (var rule in rules)
             {
                 foreach (var @case in rule.Cases)
                 {
-                    if (!@case.Declaration(type, type, null, Place.Of(type.Locations[0].SourceTree)))
-                    {
-                        continue;
-                    }
-
+                    // The file test reads only names, so it goes first.
                     if (@case.Require)
                     {
-                        if (@case.File.AnyDeclarationMatches(type))
+                        if (@case.File.AnyDeclarationMatches(type) || !@case.Declaration(type, type, null, place))
                         {
                             continue;
                         }
@@ -398,7 +463,7 @@ namespace Rules.Engine
                         var matching = type.Locations
                             .Where(l => l.SourceTree != null && FileGlob.FileName(l.SourceTree) is { } file && @case.File.Matches(file, type.Name))
                             .ToList();
-                        if (matching.Count == 0)
+                        if (matching.Count == 0 || !@case.Declaration(type, type, null, place))
                         {
                             continue;
                         }
@@ -413,7 +478,10 @@ namespace Rules.Engine
                     break;
                 }
 
-                void Report(FileRuleCase @case, Location location, string file, string expected) =>
+                void Report(FileRuleCase @case, Location location, string file, string expected)
+                {
+                    display ??= DescribeDeclaration(type);
+                    site ??= DescribeSite(type);
                     context.ReportDiagnostic(Diagnostic.Create(
                         @case.Descriptor,
                         location,
@@ -423,6 +491,7 @@ namespace Rules.Engine
                         site,
                         rule.Rule.Title,
                         expected));
+                }
             }
         }
 
@@ -456,37 +525,38 @@ namespace Rules.Engine
                 && declaration.Variables[0] != variable);
         }
 
-        /// <summary>Whether an attribute's AttributeUsage allows it on the symbol; with none, it goes anywhere.</summary>
-        private static bool AllowsOn(INamedTypeSymbol attribute, ISymbol symbol)
+        /// <summary>The targets an attribute's AttributeUsage allows, its own or inherited; with none, it goes anywhere.</summary>
+        private static AttributeTargets UsageOf(INamedTypeSymbol attribute)
         {
-            var target = symbol switch
-            {
-                INamedTypeSymbol { TypeKind: TypeKind.Class } => AttributeTargets.Class,
-                INamedTypeSymbol { TypeKind: TypeKind.Struct } => AttributeTargets.Struct,
-                INamedTypeSymbol { TypeKind: TypeKind.Enum } => AttributeTargets.Enum,
-                INamedTypeSymbol { TypeKind: TypeKind.Interface } => AttributeTargets.Interface,
-                INamedTypeSymbol { TypeKind: TypeKind.Delegate } => AttributeTargets.Delegate,
-                IMethodSymbol { MethodKind: MethodKind.Constructor or MethodKind.StaticConstructor } => AttributeTargets.Constructor,
-                IMethodSymbol => AttributeTargets.Method,
-                IPropertySymbol => AttributeTargets.Property,
-                IFieldSymbol => AttributeTargets.Field,
-                IEventSymbol => AttributeTargets.Event,
-                IParameterSymbol => AttributeTargets.Parameter,
-                ITypeParameterSymbol => AttributeTargets.GenericParameter,
-                _ => (AttributeTargets)0,
-            };
-
             for (var type = attribute; type != null; type = type.BaseType)
             {
                 var usage = type.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == "System.AttributeUsageAttribute");
                 if (usage is { ConstructorArguments.Length: > 0 } && usage.ConstructorArguments[0].Value is int targets)
                 {
-                    return ((AttributeTargets)targets & target) != 0;
+                    return (AttributeTargets)targets;
                 }
             }
 
-            return target != 0;
+            return AttributeTargets.All;
         }
+
+        /// <summary>What an attribute on the symbol applies to; none for a symbol no attribute goes on.</summary>
+        private static AttributeTargets TargetOf(ISymbol symbol) => symbol switch
+        {
+            INamedTypeSymbol { TypeKind: TypeKind.Class } => AttributeTargets.Class,
+            INamedTypeSymbol { TypeKind: TypeKind.Struct } => AttributeTargets.Struct,
+            INamedTypeSymbol { TypeKind: TypeKind.Enum } => AttributeTargets.Enum,
+            INamedTypeSymbol { TypeKind: TypeKind.Interface } => AttributeTargets.Interface,
+            INamedTypeSymbol { TypeKind: TypeKind.Delegate } => AttributeTargets.Delegate,
+            IMethodSymbol { MethodKind: MethodKind.Constructor or MethodKind.StaticConstructor } => AttributeTargets.Constructor,
+            IMethodSymbol => AttributeTargets.Method,
+            IPropertySymbol => AttributeTargets.Property,
+            IFieldSymbol => AttributeTargets.Field,
+            IEventSymbol => AttributeTargets.Event,
+            IParameterSymbol => AttributeTargets.Parameter,
+            ITypeParameterSymbol => AttributeTargets.GenericParameter,
+            _ => 0,
+        };
 
         /// <summary>
         /// `forbid attribute T`: every attribute in source whose class matches, on a declaration that
@@ -565,14 +635,11 @@ namespace Rules.Engine
         /// attribute name, and the type arguments a generic method call infers. `var` stands for
         /// its inferred type.
         /// </summary>
-        private static void AnalyzeName(SyntaxNodeAnalysisContext context, UseRule[] rules)
+        private static void AnalyzeName(Action<Diagnostic> report, SemanticModel model, SimpleNameSyntax name, UseRule[] rules, CancellationToken cancellationToken)
         {
-            var model = context.SemanticModel;
-            var cancellationToken = context.CancellationToken;
-            var name = (SimpleNameSyntax)context.Node;
             if (name is IdentifierNameSyntax { IsVar: true } var)
             {
-                AnalyzeVar(context, var, rules);
+                AnalyzeVar(report, model, var, rules, cancellationToken);
                 return;
             }
 
@@ -610,17 +677,15 @@ namespace Rules.Engine
                 candidates.AddRange(Unnamed(model, method.TypeArguments.SelectMany(Components), invocation?.ArgumentList, cancellationToken));
             }
 
-            Report(context.ReportDiagnostic, model, name, name.GetLocation(), candidates, rules, cancellationToken);
+            Report(report, model, name, name.GetLocation(), candidates, rules, cancellationToken);
         }
 
         /// <summary>
         /// `var` stands for the type the compiler infers for it. A type that the initializer
         /// names is reported there, so `var` reports only the types the code doesn't name.
         /// </summary>
-        private static void AnalyzeVar(SyntaxNodeAnalysisContext context, IdentifierNameSyntax var, UseRule[] rules)
+        private static void AnalyzeVar(Action<Diagnostic> report, SemanticModel model, IdentifierNameSyntax var, UseRule[] rules, CancellationToken cancellationToken)
         {
-            var model = context.SemanticModel;
-            var cancellationToken = context.CancellationToken;
             IEnumerable<ITypeSymbol> types;
             SyntaxNode? source;
             switch (var.Parent)
@@ -648,7 +713,7 @@ namespace Rules.Engine
             }
 
             var candidates = Unnamed(model, types.SelectMany(Components), source, cancellationToken).ToList();
-            Report(context.ReportDiagnostic, model, var, var.GetLocation(), candidates, rules, cancellationToken);
+            Report(report, model, var, var.GetLocation(), candidates, rules, cancellationToken);
         }
 
         private static IEnumerable<ITypeSymbol> Designated(SemanticModel model, VariableDesignationSyntax designation, System.Threading.CancellationToken cancellationToken)
@@ -680,13 +745,11 @@ namespace Rules.Engine
         /// enumerator pattern behind `foreach`, the awaiter pattern behind `await`, and
         /// `Deconstruct` behind a deconstruction.
         /// </summary>
-        private static void AnalyzeImplicitSyntax(SyntaxNodeAnalysisContext context, UseRule[] rules)
+        private static void AnalyzeImplicitSyntax(Action<Diagnostic> report, SemanticModel model, SyntaxNode node, UseRule[] rules, CancellationToken cancellationToken)
         {
-            var model = context.SemanticModel;
-            var cancellationToken = context.CancellationToken;
             var candidates = new List<ISymbol?>();
             SyntaxToken at;
-            switch (context.Node)
+            switch (node)
             {
                 case CommonForEachStatementSyntax forEach:
                     var info = model.GetForEachStatementInfo(forEach);
@@ -717,7 +780,7 @@ namespace Rules.Engine
                     return;
             }
 
-            Report(context.ReportDiagnostic, model, context.Node, at.GetLocation(), candidates.OfType<ISymbol>().ToList(), rules, cancellationToken);
+            Report(report, model, node, at.GetLocation(), candidates.OfType<ISymbol>().ToList(), rules, cancellationToken);
         }
 
         private static IEnumerable<ISymbol?> Deconstructed(DeconstructionInfo info)
@@ -746,16 +809,14 @@ namespace Rules.Engine
         /// `Deconstruct` behind a positional pattern, the constructor behind `new()`, `base(…)`
         /// and a collection expression, and the types `new()` and `new[]` infer.
         /// </summary>
-        private static void AnalyzeImplicitOperation(OperationAnalysisContext context, UseRule[] rules)
+        private static void AnalyzeOperation(Action<Diagnostic> report, IOperation operation, UseRule[] rules, CancellationToken cancellationToken)
         {
-            var operation = context.Operation;
             var model = operation.SemanticModel;
             if (model == null)
             {
                 return;
             }
 
-            var cancellationToken = context.CancellationToken;
             var syntax = operation.Syntax;
             IEnumerable<ISymbol?> candidates;
             Location location;
@@ -823,7 +884,7 @@ namespace Rules.Engine
                     return;
             }
 
-            Report(context.ReportDiagnostic, model, syntax, location, candidates.OfType<ISymbol>().ToList(), rules, cancellationToken);
+            Report(report, model, syntax, location, candidates.OfType<ISymbol>().ToList(), rules, cancellationToken);
         }
 
         private static SyntaxToken? OperatorToken(SyntaxNode syntax) => syntax switch
@@ -1155,14 +1216,18 @@ namespace Rules.Engine
         /// <summary>`forbid` or `require` with name tests.</summary>
         private sealed class NameRuleCase
         {
-            public NameRuleCase(int number, DiagnosticDescriptor descriptor, SymbolTest declaration, NameShape name, bool require)
+            public NameRuleCase(int number, DiagnosticDescriptor descriptor, SymbolTest declaration, NameShape name, bool require, SymbolKinds kinds)
             {
                 Number = number;
                 Descriptor = descriptor;
                 Declaration = declaration;
                 Name = name;
                 Require = require;
+                Kinds = kinds;
             }
+
+            /// <summary>The kinds of declaration <see cref="Declaration"/> can match.</summary>
+            public SymbolKinds Kinds { get; }
 
             public int Number { get; }
 
@@ -1200,7 +1265,11 @@ namespace Rules.Engine
                 Declaration = declaration;
                 Keyword = keyword;
                 Types = types;
+                _usages = types.Select(UsageOf).ToArray();
             }
+
+            /// <summary>For each of <see cref="Types"/>, the targets its AttributeUsage allows.</summary>
+            private readonly AttributeTargets[] _usages;
 
             public int Number { get; }
 
@@ -1220,7 +1289,8 @@ namespace Rules.Engine
                     return Modifiers.CanSpell(symbol, Keyword) && !Modifiers.Spells(symbol, Keyword);
                 }
 
-                return Types.Any(t => AllowsOn(t, symbol))
+                var target = TargetOf(symbol);
+                return _usages.Any(usage => (usage & target) != 0)
                     && !symbol.GetAttributes().Any(a => a.AttributeClass is { } attribute && Types.Any(t => SymbolPredicate.IsOrInherits(attribute, t)));
             }
         }
@@ -1241,13 +1311,14 @@ namespace Rules.Engine
 
         private sealed class UseCase
         {
-            public UseCase(int number, DiagnosticDescriptor descriptor, SymbolTest target, bool usesScope, bool usesReference)
+            public UseCase(int number, DiagnosticDescriptor descriptor, SymbolTest target, bool usesScope, bool usesReference, Candidates candidates)
             {
                 Number = number;
                 Descriptor = descriptor;
                 Target = target;
                 UsesScope = usesScope;
                 UsesReference = usesReference;
+                Candidates = candidates;
             }
 
             /// <summary>The case's number in its rule, from 1.</summary>
@@ -1260,6 +1331,247 @@ namespace Rules.Engine
             public bool UsesScope { get; }
 
             public bool UsesReference { get; }
+
+            /// <summary>What <see cref="Target"/> can match, as far as names tell.</summary>
+            public Candidates Candidates { get; }
+        }
+
+        /// <summary>
+        /// Finds the references `forbid` tests, in one pass over each document. A name is bound
+        /// only when its spelling can refer to a candidate, so a document that names none is never
+        /// bound for these rules. References without a name of their own (operators, indexers,
+        /// conversions, the members behind `foreach`, `await`, queries and collection
+        /// initializers) are bound only when a candidate has a name C# gives such a member.
+        /// </summary>
+        private sealed class UseScan
+        {
+            private static readonly string[] ForEachMembers =
+                { "GetEnumerator", "GetAsyncEnumerator", "MoveNext", "MoveNextAsync", "Current", "Dispose", "DisposeAsync", "Deconstruct", "op_Implicit", "op_Explicit" };
+
+            private static readonly string[] AwaitMembers = { "GetAwaiter", "IsCompleted", "GetResult" };
+
+            private static readonly string[] DeconstructionMembers = { "Deconstruct", "op_Implicit", "op_Explicit" };
+
+            /// <summary>
+            /// What an implicit invocation can call: a constructor through `base(…)` or `this(…)`,
+            /// a collection initializer's Add, an interpolated string handler's appends, and the
+            /// methods behind query clauses.
+            /// </summary>
+            private static readonly string[] InvokedMembers =
+            {
+                Candidates.Constructor, "Add", "AppendLiteral", "AppendFormatted",
+                "Select", "SelectMany", "Where", "Join", "GroupJoin", "GroupBy",
+                "OrderBy", "OrderByDescending", "ThenBy", "ThenByDescending", "Cast",
+            };
+
+            private static readonly string[] ConversionMembers = { "op_Implicit", "op_Explicit" };
+
+            private static readonly string[] IndexerMembers = { Candidates.Indexer };
+
+            /// <summary>`store[^1]` and `store[1..]`: an indexer, Length or Count to count from the end, Slice or Substring for a range.</summary>
+            private static readonly string[] ImplicitIndexerMembers = { Candidates.Indexer, "Length", "Count", "Slice", "Substring" };
+
+            private static readonly string[] DeconstructMembers = { "Deconstruct" };
+
+            private static readonly string[] ConstructorMembers = { Candidates.Constructor };
+
+            private readonly UseRule[] _rules;
+            private readonly Candidates _candidates;
+            private readonly Lazy<HashSet<string>> _globalAliases;
+            private readonly bool _forEach;
+            private readonly bool _await;
+            private readonly bool _deconstruction;
+            private readonly bool _collectionExpressions;
+            private readonly bool _implicitCreations;
+            private readonly bool _implicitArrays;
+
+            public UseScan(UseRule[] rules, Compilation compilation)
+            {
+                _rules = rules;
+                _candidates = Candidates.Union(rules.SelectMany(r => r.Cases).Select(c => c.Candidates));
+                _globalAliases = new Lazy<HashSet<string>>(() => GlobalAliases(compilation), LazyThreadSafetyMode.ExecutionAndPublication);
+
+                var candidates = _candidates;
+                _forEach = candidates.MayMatchMember(ForEachMembers);
+                _await = candidates.MayMatchMember(AwaitMembers);
+                _deconstruction = candidates.MayMatchMember(DeconstructionMembers);
+
+                // A collection expression calls a constructor, or a builder method of any name.
+                _collectionExpressions = candidates.Builders || candidates.MayMatchMember(ConstructorMembers);
+                _implicitCreations = candidates.InferredTypes || candidates.MayMatchMember(ConstructorMembers);
+                _implicitArrays = candidates.InferredTypes;
+
+                var kinds = new List<OperationKind>();
+                if (candidates.MayMatchMember(InvokedMembers))
+                {
+                    kinds.Add(OperationKind.Invocation);
+                }
+
+                if (candidates.MayMatchOperator)
+                {
+                    kinds.AddRange(new[] { OperationKind.BinaryOperator, OperationKind.UnaryOperator, OperationKind.CompoundAssignment, OperationKind.Increment, OperationKind.Decrement });
+                }
+
+                if (candidates.MayMatchMember(ConversionMembers))
+                {
+                    kinds.Add(OperationKind.Conversion);
+                }
+
+                if (candidates.MayMatchMember(IndexerMembers))
+                {
+                    kinds.Add(OperationKind.PropertyReference);
+                }
+
+                if (candidates.MayMatchMember(ImplicitIndexerMembers))
+                {
+                    kinds.Add(OperationKind.ImplicitIndexerReference);
+                }
+
+                if (candidates.MayMatchMember(DeconstructMembers))
+                {
+                    kinds.Add(OperationKind.RecursivePattern);
+                }
+
+                ScansDocuments = candidates.Types != null && candidates.Members != null && candidates.Constructed != null && !candidates.InferredTypes;
+                var syntaxKinds = new List<SyntaxKind>();
+                if (!ScansDocuments)
+                {
+                    // The scan finds these from syntax; Roslyn's callbacks find them as operations.
+                    AddIf(kinds, _collectionExpressions, OperationKind.CollectionExpression);
+                    AddIf(kinds, _implicitCreations, OperationKind.ObjectCreation);
+                    AddIf(kinds, _implicitArrays, OperationKind.ArrayCreation);
+                    AddIf(syntaxKinds, _forEach, SyntaxKind.ForEachStatement);
+                    AddIf(syntaxKinds, _forEach, SyntaxKind.ForEachVariableStatement);
+                    AddIf(syntaxKinds, _await, SyntaxKind.AwaitExpression);
+                    AddIf(syntaxKinds, _deconstruction, SyntaxKind.SimpleAssignmentExpression);
+                }
+
+                OperationKinds = kinds.ToArray();
+                SyntaxKinds = syntaxKinds.ToArray();
+            }
+
+            private static void AddIf<T>(List<T> list, bool condition, T item)
+            {
+                if (condition)
+                {
+                    list.Add(item);
+                }
+            }
+
+            /// <summary>
+            /// Whether to find references in one pass over each document, binding only the names
+            /// that can refer to a candidate. When any name can, Roslyn's own callbacks for each
+            /// name and operation do the same work faster.
+            /// </summary>
+            public bool ScansDocuments { get; }
+
+            /// <summary>The operations to analyze as Roslyn finds them.</summary>
+            public OperationKind[] OperationKinds { get; }
+
+            /// <summary>Without <see cref="ScansDocuments"/>, the statements and expressions to analyze for the members they call.</summary>
+            public SyntaxKind[] SyntaxKinds { get; }
+
+            public void AnalyzeTree(SemanticModelAnalysisContext context)
+            {
+                var model = context.SemanticModel;
+                var cancellationToken = context.CancellationToken;
+                var report = new Action<Diagnostic>(context.ReportDiagnostic);
+                HashSet<string>? aliases = null;
+                foreach (var node in model.SyntaxTree.GetRoot(cancellationToken).DescendantNodes(n => !IsGeneratedDeclaration(n)))
+                {
+                    switch (node)
+                    {
+                        case UsingDirectiveSyntax { Alias: { } alias }:
+                            // An alias comes before the code in its scope, so it's known by the time a name uses it.
+                            (aliases ??= new HashSet<string>()).Add(alias.Name.Identifier.ValueText);
+                            break;
+                        case SimpleNameSyntax name:
+                            if (MayBind(name, aliases))
+                            {
+                                AnalyzeName(report, model, name, _rules, cancellationToken);
+                            }
+
+                            break;
+                        case CommonForEachStatementSyntax when _forEach:
+                        case AwaitExpressionSyntax when _await:
+                        case AssignmentExpressionSyntax { Left: TupleExpressionSyntax or DeclarationExpressionSyntax } when _deconstruction && node.IsKind(SyntaxKind.SimpleAssignmentExpression):
+                            AnalyzeImplicitSyntax(report, model, node, _rules, cancellationToken);
+                            break;
+                        case CollectionExpressionSyntax when _collectionExpressions:
+                        case ImplicitObjectCreationExpressionSyntax when _implicitCreations:
+                        case ImplicitArrayCreationExpressionSyntax when _implicitArrays:
+                            if (OperationOf(model, node, cancellationToken) is { } operation)
+                            {
+                                AnalyzeOperation(report, operation, _rules, cancellationToken);
+                            }
+
+                            break;
+                    }
+                }
+            }
+
+            /// <summary>
+            /// Whether a simple name can bind to a candidate: its spelling names one, or an alias
+            /// does, or it can stand for a type the code doesn't name, as `var` and a generic
+            /// method whose type arguments are inferred do.
+            /// </summary>
+            private bool MayBind(SimpleNameSyntax name, HashSet<string>? aliases)
+            {
+                var text = name.Identifier.ValueText;
+                return _candidates.MayBeSpelled(text)
+                    || (_candidates.InferredTypes && name is IdentifierNameSyntax)
+                    || (aliases != null && aliases.Contains(text))
+                    || _globalAliases.Value.Contains(text);
+            }
+
+            /// <summary>The operation for <paramref name="node"/>, inside the implicit conversion to its target type if there is one.</summary>
+            private static IOperation? OperationOf(SemanticModel model, SyntaxNode node, CancellationToken cancellationToken)
+            {
+                var operation = model.GetOperation(node, cancellationToken);
+                while (operation is IConversionOperation { IsImplicit: true } conversion && conversion.Operand.Syntax == node)
+                {
+                    operation = conversion.Operand;
+                }
+
+                return operation;
+            }
+
+            /// <summary>The names of the compilation's `global using` aliases, which every document sees.</summary>
+            private static HashSet<string> GlobalAliases(Compilation compilation)
+            {
+                var names = new HashSet<string>();
+                foreach (var tree in compilation.SyntaxTrees)
+                {
+                    if (tree.GetRoot() is CompilationUnitSyntax unit)
+                    {
+                        foreach (var directive in unit.Usings)
+                        {
+                            if (directive.Alias != null && directive.GlobalKeyword.IsKind(SyntaxKind.GlobalKeyword))
+                            {
+                                names.Add(directive.Alias.Name.Identifier.ValueText);
+                            }
+                        }
+                    }
+                }
+
+                return names;
+            }
+
+            /// <summary>
+            /// A declaration marked [GeneratedCode], which the analyzer leaves alone as it does
+            /// generated documents.
+            /// </summary>
+            private static bool IsGeneratedDeclaration(SyntaxNode node) =>
+                node is MemberDeclarationSyntax member
+                && member.AttributeLists.Any(list => list.Attributes.Any(attribute => RightmostName(attribute.Name) is "GeneratedCode" or "GeneratedCodeAttribute"));
+
+            private static string RightmostName(NameSyntax name) => name switch
+            {
+                QualifiedNameSyntax qualified => qualified.Right.Identifier.ValueText,
+                AliasQualifiedNameSyntax alias => alias.Name.Identifier.ValueText,
+                SimpleNameSyntax simple => simple.Identifier.ValueText,
+                _ => "",
+            };
         }
     }
 }

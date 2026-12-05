@@ -1,0 +1,57 @@
+reported NAMED001 (warning) (55,37): Operators and conversions
+  55 |                 Store sum = store [|+|] store;
+     |                                     ^
+
+reported NAMED001 (warning) (56,23): Operators and conversions
+  56 |                 sum [|+=|] store;
+     |                       ^^
+
+reported NAMED001 (warning) (57,31): Operators and conversions
+  57 |                 int count = [|sum|];
+     |                               ^^^
+
+reported NAMED002 (warning) (75,19): Members C# calls without naming them
+  75 |                 [|foreach|] (int item in store)
+     |                   ^^^^^^^
+
+reported NAMED002 (warning) (80,39): Members C# calls without naming them
+  80 |                 var (first, second) [|=|] store;
+     |                                       ^
+
+reported NAMED002 (warning) (81,32): Members C# calls without naming them
+  81 |                 int result = [|await|] store;
+     |                                ^^^^^
+
+reported NAMED002 (warning) (82,35): Members C# calls without naming them
+  82 |                 return store is [|(0, 0)|] ? total : first + second + result;
+     |                                   ^^^^^^
+
+reported NAMED003 (warning) (97,46): Queries, collection initializers and counting from the end
+  97 |                 Store filled = new Store { [|1|], [|2|] };
+     |                                              ^
+
+reported NAMED003 (warning) (97,53): Queries, collection initializers and counting from the end
+  97 |                 Store filled = new Store { [|1|], [|2|] };
+     |                                                     ^
+
+reported NAMED003 (warning) (98,53): Queries, collection initializers and counting from the end
+  98 |                 Store query = from item in filled [|where|] item > 0 select item;
+     |                                                     ^^^^^
+
+reported NAMED003 (warning) (99,31): Queries, collection initializers and counting from the end
+  99 |                 return query[|[^1]|] + query.[|Length|];
+     |                               ^^^^
+
+reported NAMED003 (warning) (99,48): Queries, collection initializers and counting from the end
+  99 |                 return query[|[^1]|] + query.[|Length|];
+     |                                                ^^^^^^
+
+reported NAMED004 (warning) (108,30): A static class, through an alias
+ 108 |         using Out = System.[|Console|];
+     |                              ^^^^^^^
+
+reported NAMED004 (warning) (112,38): A static class, through an alias
+ 112 |             public void Greet() => [|Out|].WriteLine("hello");
+     |                                      ^^^
+
+Examples: 5 passed, 0 failed.

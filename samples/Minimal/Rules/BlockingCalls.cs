@@ -8,35 +8,13 @@ using Rules.Engine;
 
 namespace Contoso
 {
-    // The rules project's half of the generated analyzer: `custom BlocksInAsync` and the fix's
+    // The rules project's half of the generated analyzer: `custom InAsyncCode` and the fix's
     // `custom AwaitTask` in Minimal.rules call these methods.
     partial class Minimal
     {
-        /// <summary>
-        /// Task.Result or Task.Wait() in an async method or lambda. Runs once per compilation, so
-        /// Task is looked up once; the returned test runs for each reference.
-        /// </summary>
-        private static Func<Reference, bool> BlocksInAsync(Compilation compilation)
-        {
-            var task = compilation.GetTypeByMetadataName("System.Threading.Tasks.Task");
-            return reference =>
-                reference.Symbol is IPropertySymbol { Name: "Result" } or IMethodSymbol { Name: "Wait" }
-                && IsTask(reference.Symbol.ContainingType, task)
-                && reference.SemanticModel.GetEnclosingSymbol(reference.Syntax.SpanStart, reference.CancellationToken) is IMethodSymbol { IsAsync: true };
-        }
-
-        private static bool IsTask(ITypeSymbol? type, INamedTypeSymbol? task)
-        {
-            for (var current = type; current != null && task != null; current = current.BaseType)
-            {
-                if (SymbolEqualityComparer.Default.Equals(current.OriginalDefinition, task))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
+        /// <summary>A reference in an async method or lambda.</summary>
+        private static bool InAsyncCode(Reference reference) =>
+            reference.SemanticModel.GetEnclosingSymbol(reference.Syntax.SpanStart, reference.CancellationToken) is IMethodSymbol { IsAsync: true };
 
         /// <summary>task.Result, or task.Wait(), becomes await task.</summary>
         private static async Task<Document> AwaitTask(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)

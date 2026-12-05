@@ -1,0 +1,122 @@
+target "net8.0"
+
+// References to named members and to a static class. The analyzer looks only at
+// syntax that can refer to them: a name that spells one, or an alias for one,
+// and the syntax behind which C# calls a member of that name without naming it.
+
+prelude ```
+    using System;
+    using System.Collections;
+    using System.Collections.Generic;
+    using System.Runtime.CompilerServices;
+
+    namespace Contoso.Infra
+    {
+        public class Store : IEnumerable<int>
+        {
+            public int this[int index] => index;
+            public int Length => 0;
+
+            public static Store operator +(Store left, Store right) => left;
+            public static implicit operator int(Store store) => 0;
+
+            public void Add(int item) { }
+            public void Deconstruct(out int first, out int second) => (first, second) = (0, 0);
+            public StoreAwaiter GetAwaiter() => new StoreAwaiter();
+            public IEnumerator<int> GetEnumerator() { yield break; }
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        }
+
+        public class StoreAwaiter : INotifyCompletion
+        {
+            public bool IsCompleted => true;
+            public int GetResult() => 0;
+            public void OnCompleted(Action continuation) { }
+        }
+
+        public static class StoreQueries
+        {
+            public static Store Where(this Store store, Func<int, bool> predicate) => store;
+            public static Store Select(this Store store, Func<int, int> selector) => store;
+        }
+    }
+    ```
+
+rule NAMED001 "Operators and conversions"
+    forbid Contoso.Infra.Store.op_Addition or Contoso.Infra.Store.op_Implicit
+
+    example ```
+        using Contoso.Infra;
+
+        public class Checkout
+        {
+            public int Total(Store store)
+            {
+                Store sum = store [|+|] store;
+                sum [|+=|] store;
+                int count = [|sum|];
+                return count;
+            }
+        }
+        ```
+
+rule NAMED002 "Members C# calls without naming them"
+    forbid Contoso.Infra.Store.GetEnumerator or Contoso.Infra.Store.GetAwaiter or Contoso.Infra.Store.Deconstruct
+
+    example ```
+        using System.Threading.Tasks;
+        using Contoso.Infra;
+
+        public class Checkout
+        {
+            public async Task<int> Run(Store store)
+            {
+                int total = 0;
+                [|foreach|] (int item in store)
+                {
+                    total += item;
+                }
+
+                var (first, second) [|=|] store;
+                int result = [|await|] store;
+                return store is [|(0, 0)|] ? total : first + second + result;
+            }
+        }
+        ```
+
+rule NAMED003 "Queries, collection initializers and counting from the end"
+    forbid Contoso.Infra.StoreQueries.Where or Contoso.Infra.Store.Add or Contoso.Infra.Store.Length
+
+    example ```
+        using Contoso.Infra;
+
+        public class Checkout
+        {
+            public int Fill()
+            {
+                Store filled = new Store { [|1|], [|2|] };
+                Store query = from item in filled [|where|] item > 0 select item;
+                return query[|[^1]|] + query.[|Length|];
+            }
+        }
+        ```
+
+rule NAMED004 "A static class, through an alias"
+    forbid System.Console
+
+    example ```
+        using Out = System.[|Console|];
+
+        public class Greeter
+        {
+            public void Greet() => [|Out|].WriteLine("hello");
+        }
+        ```
+
+    nonexample "code marked generated" ```
+        [System.CodeDom.Compiler.GeneratedCode("tool", "1.0")]
+        public class Greeter
+        {
+            public void Greet() => System.Console.WriteLine("hello");
+        }
+        ```

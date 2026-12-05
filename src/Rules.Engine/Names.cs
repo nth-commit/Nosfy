@@ -46,17 +46,50 @@ namespace Rules.Engine
         {
             if (node is BaseNamespaceDeclarationSyntax namespaceDeclaration)
             {
+                // The last part first: it names the namespace the declaration declares, and each
+                // part before it names the namespace around that one.
                 var symbol = model.GetDeclaredSymbol(namespaceDeclaration, cancellationToken) as ISymbol;
-                for (var name = namespaceDeclaration.Name; name != null && symbol != null; symbol = symbol.ContainingNamespace)
+                foreach (var part in Identifiers(node))
+                {
+                    if (symbol == null)
+                    {
+                        yield break;
+                    }
+
+                    yield return (symbol, part);
+                    symbol = symbol.ContainingNamespace;
+                }
+
+                yield break;
+            }
+
+            var identifiers = Identifiers(node);
+            if (identifiers.Count > 0 && model.GetDeclaredSymbol(node, cancellationToken) is { } declared)
+            {
+                yield return (declared, identifiers[0]);
+            }
+        }
+
+        /// <summary>
+        /// The names a declaration writes, read from its syntax alone: one, or each part of a
+        /// dotted namespace name, the last part first. Name tests read only these, so they can
+        /// rule a declaration out before its symbol is looked up.
+        /// </summary>
+        public static IReadOnlyList<SyntaxToken> Identifiers(SyntaxNode node)
+        {
+            if (node is BaseNamespaceDeclarationSyntax namespaceDeclaration)
+            {
+                var parts = new List<SyntaxToken>();
+                for (var name = namespaceDeclaration.Name; name != null;)
                 {
                     switch (name)
                     {
                         case QualifiedNameSyntax qualified:
-                            yield return (symbol, qualified.Right.Identifier);
+                            parts.Add(qualified.Right.Identifier);
                             name = qualified.Left;
                             break;
                         case SimpleNameSyntax simple:
-                            yield return (symbol, simple.Identifier);
+                            parts.Add(simple.Identifier);
                             name = null;
                             break;
                         default:
@@ -65,7 +98,7 @@ namespace Rules.Engine
                     }
                 }
 
-                yield break;
+                return parts;
             }
 
             var identifier = node switch
@@ -85,16 +118,57 @@ namespace Rules.Engine
                 _ => default,
             };
 
-            if (identifier.IsKind(SyntaxKind.None) || identifier.IsMissing)
-            {
-                yield break;
-            }
-
-            if (model.GetDeclaredSymbol(node, cancellationToken) is { } declared)
-            {
-                yield return (declared, identifier);
-            }
+            return identifier.IsKind(SyntaxKind.None) || identifier.IsMissing
+                ? System.Array.Empty<SyntaxToken>()
+                : new[] { identifier };
         }
+
+        /// <summary>The kinds of symbol a declaration of syntax kind <paramref name="kind"/> can declare.</summary>
+        internal static SymbolKinds KindsDeclaredBy(SyntaxKind kind) => kind switch
+        {
+            SyntaxKind.NamespaceDeclaration or SyntaxKind.FileScopedNamespaceDeclaration => SymbolKinds.Namespace,
+            SyntaxKind.ClassDeclaration or SyntaxKind.RecordDeclaration => SymbolKinds.Class,
+            SyntaxKind.StructDeclaration or SyntaxKind.RecordStructDeclaration => SymbolKinds.Struct,
+            SyntaxKind.InterfaceDeclaration => SymbolKinds.Interface,
+            SyntaxKind.EnumDeclaration => SymbolKinds.Enum,
+            SyntaxKind.DelegateDeclaration => SymbolKinds.Delegate,
+            SyntaxKind.EnumMemberDeclaration => SymbolKinds.ConstField,
+            SyntaxKind.MethodDeclaration => SymbolKinds.Method,
+            SyntaxKind.PropertyDeclaration => SymbolKinds.Property,
+            SyntaxKind.EventDeclaration => SymbolKinds.Event,
+            SyntaxKind.VariableDeclarator => SymbolKinds.Fields | SymbolKinds.Event | SymbolKinds.Locals,
+            SyntaxKind.Parameter => SymbolKinds.Parameter,
+            SyntaxKind.TypeParameter => SymbolKinds.TypeParameter,
+            SyntaxKind.LocalFunctionStatement => SymbolKinds.LocalFunction,
+            SyntaxKind.SingleVariableDesignation or SyntaxKind.ForEachStatement or SyntaxKind.CatchDeclaration => SymbolKinds.Locals,
+            _ => SymbolKinds.All,
+        };
+
+        /// <summary>The kinds of symbol a declaration's syntax can declare, read from the syntax alone.</summary>
+        internal static SymbolKinds KindsDeclaredBy(SyntaxNode node) => node switch
+        {
+            BaseNamespaceDeclarationSyntax => SymbolKinds.Namespace,
+            ClassDeclarationSyntax => SymbolKinds.Class,
+            RecordDeclarationSyntax record => record.IsKind(SyntaxKind.RecordStructDeclaration) ? SymbolKinds.Struct : SymbolKinds.Class,
+            StructDeclarationSyntax => SymbolKinds.Struct,
+            InterfaceDeclarationSyntax => SymbolKinds.Interface,
+            EnumDeclarationSyntax => SymbolKinds.Enum,
+            DelegateDeclarationSyntax => SymbolKinds.Delegate,
+            EnumMemberDeclarationSyntax => SymbolKinds.ConstField,
+            MethodDeclarationSyntax => SymbolKinds.Method,
+            PropertyDeclarationSyntax => SymbolKinds.Property,
+            EventDeclarationSyntax => SymbolKinds.Event,
+            VariableDeclaratorSyntax { Parent.Parent: FieldDeclarationSyntax field } =>
+                field.Modifiers.Any(SyntaxKind.ConstKeyword) ? SymbolKinds.ConstField : SymbolKinds.Field,
+            VariableDeclaratorSyntax { Parent.Parent: EventFieldDeclarationSyntax } => SymbolKinds.Event,
+            VariableDeclaratorSyntax { Parent.Parent: LocalDeclarationStatementSyntax local } => local.IsConst ? SymbolKinds.ConstLocal : SymbolKinds.Local,
+            VariableDeclaratorSyntax => SymbolKinds.Local,
+            ParameterSyntax => SymbolKinds.Parameter,
+            TypeParameterSyntax => SymbolKinds.TypeParameter,
+            LocalFunctionStatementSyntax => SymbolKinds.LocalFunction,
+            SingleVariableDesignationSyntax or ForEachStatementSyntax or CatchDeclarationSyntax => SymbolKinds.Locals,
+            _ => SymbolKinds.All,
+        };
 
         /// <summary>
         /// Whether the author of the code chooses the symbol's name, at this place. A name that

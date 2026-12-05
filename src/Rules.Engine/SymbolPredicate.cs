@@ -65,7 +65,7 @@ namespace Rules.Engine
         public static SymbolPredicate Not(SymbolPredicate operand) => new NotPredicate(operand);
 
         /// <summary>A symbol kind (`class`, `local function`), a bare modifier (`static`), `nested` or `any`.</summary>
-        public static SymbolPredicate Keyword(string keyword) => new KeywordPredicate(SymbolKeywords.Test(keyword));
+        public static SymbolPredicate Keyword(string keyword) => new KeywordPredicate(SymbolKeywords.Test(keyword), SymbolKindsOf.Keyword(keyword));
 
         /// <summary>`modifier M`: a declaration of the symbol spells the keyword.</summary>
         public static SymbolPredicate Modifier(string keyword) => new KeywordPredicate(symbol => Modifiers.Spells(symbol, keyword));
@@ -77,13 +77,13 @@ namespace Rules.Engine
         public static SymbolPredicate File(string glob) => new FilePredicate(new FileGlob(glob));
 
         /// <summary>`derives P`: a class or record with a base class, however far up, that matches <paramref name="operand"/>.</summary>
-        public static SymbolPredicate Derives(SymbolPredicate operand) => new RelationPredicate(operand, DerivesFrom);
+        public static SymbolPredicate Derives(SymbolPredicate operand) => new RelationPredicate(operand, DerivesFrom, relatesTypes: true);
 
         /// <summary>`implements P`: a type with an interface, direct or inherited, that matches <paramref name="operand"/>.</summary>
-        public static SymbolPredicate Implements(SymbolPredicate operand) => new RelationPredicate(operand, Implemented);
+        public static SymbolPredicate Implements(SymbolPredicate operand) => new RelationPredicate(operand, Implemented, relatesTypes: true);
 
         /// <summary>`returns P`: a method whose return type, or a property, field, parameter or local whose type, matches <paramref name="operand"/>.</summary>
-        public static SymbolPredicate Returns(SymbolPredicate operand) => new RelationPredicate(operand, Returned);
+        public static SymbolPredicate Returns(SymbolPredicate operand) => new RelationPredicate(operand, Returned, relatesTypes: false);
 
         /// <summary>`in P`: a declaration around the scope, the scope itself included, matches <paramref name="operand"/>.</summary>
         public static SymbolPredicate In(SymbolPredicate operand) => new InPredicate(operand);
@@ -154,6 +154,12 @@ namespace Rules.Engine
         internal SymbolTest BindTest(Compilation compilation) => Bind(new Binding(compilation));
 
         internal abstract SymbolTest Bind(Binding binding);
+
+        /// <summary>
+        /// What the test bound to <paramref name="binding"/>'s compilation can match, as far as
+        /// names tell. Any symbol the test accepts is among them.
+        /// </summary>
+        internal virtual Candidates CandidatesIn(Binding binding) => Candidates.Any;
 
         /// <summary>The declarations around <paramref name="scope"/>, innermost first, up to the global namespace.</summary>
         public static IEnumerable<ISymbol> Around(ISymbol? scope)
@@ -249,6 +255,8 @@ namespace Rules.Engine
         internal sealed class Binding
         {
             private readonly Dictionary<SelectorPredicate, SymbolTest> _selectors = new Dictionary<SelectorPredicate, SymbolTest>();
+            private readonly Dictionary<SelectorPredicate, Candidates> _selectorCandidates = new Dictionary<SelectorPredicate, Candidates>();
+            private readonly Dictionary<string, ImmutableArray<ISymbol>> _resolved = new Dictionary<string, ImmutableArray<ISymbol>>();
 
             public Binding(Compilation compilation) => Compilation = compilation;
 
@@ -269,6 +277,30 @@ namespace Rules.Engine
                 }
 
                 return test;
+            }
+
+            public Candidates SelectorCandidates(SelectorPredicate selector)
+            {
+                if (!_selectorCandidates.TryGetValue(selector, out var candidates))
+                {
+                    // A selector that refers to itself sees Any while its own candidates are worked out.
+                    _selectorCandidates[selector] = Candidates.Any;
+                    candidates = _selectorCandidates[selector] = selector.Condition.CandidatesIn(this);
+                }
+
+                return candidates;
+            }
+
+            /// <summary>What a reference resolves to, resolved once however many conditions ask.</summary>
+            public ImmutableArray<ISymbol> Resolve(string reference, string[] imports)
+            {
+                var key = reference + "|" + string.Join(",", imports);
+                if (!_resolved.TryGetValue(key, out var symbols))
+                {
+                    symbols = _resolved[key] = SymbolResolver.Resolve(Compilation, reference, imports);
+                }
+
+                return symbols;
             }
         }
 
@@ -291,8 +323,36 @@ namespace Rules.Engine
             {
                 var bound = _operands.Select(o => o.Bind(binding)).ToArray();
                 return _any
-                    ? (symbol, scope, reference, place) => bound.Any(test => test(symbol, scope, reference, place))
-                    : (symbol, scope, reference, place) => bound.All(test => test(symbol, scope, reference, place));
+                    ? (symbol, scope, reference, place) =>
+                    {
+                        foreach (var test in bound)
+                        {
+                            if (test(symbol, scope, reference, place))
+                            {
+                                return true;
+                            }
+                        }
+
+                        return false;
+                    }
+                    : (symbol, scope, reference, place) =>
+                    {
+                        foreach (var test in bound)
+                        {
+                            if (!test(symbol, scope, reference, place))
+                            {
+                                return false;
+                            }
+                        }
+
+                        return true;
+                    };
+            }
+
+            internal override Candidates CandidatesIn(Binding binding)
+            {
+                var operands = _operands.Select(o => o.CandidatesIn(binding));
+                return _any ? Candidates.Union(operands) : Candidates.Intersection(operands);
             }
         }
 
@@ -332,10 +392,17 @@ namespace Rules.Engine
         private sealed class KeywordPredicate : SymbolPredicate
         {
             private readonly Func<ISymbol, bool> _test;
+            private readonly SymbolKinds _kinds;
 
-            public KeywordPredicate(Func<ISymbol, bool> test) => _test = test;
+            public KeywordPredicate(Func<ISymbol, bool> test, SymbolKinds kinds = SymbolKinds.All)
+            {
+                _test = test;
+                _kinds = kinds;
+            }
 
             internal override SymbolTest Bind(Binding binding) => (symbol, _, _, _) => _test(symbol);
+
+            internal override Candidates CandidatesIn(Binding binding) => Candidates.OfKinds(_kinds);
         }
 
         private sealed class CustomPredicate : SymbolPredicate
@@ -375,17 +442,40 @@ namespace Rules.Engine
         {
             private readonly SymbolPredicate _operand;
             private readonly Func<ISymbol, IEnumerable<ITypeSymbol>> _related;
+            private readonly bool _relatesTypes;
 
-            public RelationPredicate(SymbolPredicate operand, Func<ISymbol, IEnumerable<ITypeSymbol>> related)
+            /// <param name="relatesTypes">Whether only types have related types; otherwise only symbols that aren't types do.</param>
+            public RelationPredicate(SymbolPredicate operand, Func<ISymbol, IEnumerable<ITypeSymbol>> related, bool relatesTypes)
             {
                 _operand = operand;
                 _related = related;
+                _relatesTypes = relatesTypes;
             }
 
             internal override SymbolTest Bind(Binding binding)
             {
                 var operand = _operand.Bind(binding);
+                if (_operand.CandidatesIn(binding).IsNone)
+                {
+                    return (_, _, _, _) => false;
+                }
+
                 return (symbol, _, _, _) => _related(symbol).Any(type => operand(type, type.ContainingSymbol, null, null));
+            }
+
+            internal override Candidates CandidatesIn(Binding binding)
+            {
+                if (_operand.CandidatesIn(binding).IsNone)
+                {
+                    return Candidates.None;
+                }
+
+                // Only classes derive; a type parameter implements its constraints' interfaces.
+                var none = new HashSet<string>();
+                return _relatesTypes
+                    ? new Candidates(types: null, members: none, constructed: none, inferredTypes: true, builders: false, SymbolKindsOf.AnyType)
+                    : new Candidates(types: none, members: null, constructed: none, inferredTypes: false, builders: true,
+                        SymbolKinds.Method | SymbolKinds.LocalFunction | SymbolKinds.Other | SymbolKinds.Property | SymbolKinds.Fields | SymbolKinds.Parameter | SymbolKinds.Locals);
             }
         }
 
@@ -400,8 +490,32 @@ namespace Rules.Engine
             internal override SymbolTest Bind(Binding binding)
             {
                 var operand = _operand.Bind(binding);
-                return (_, scope, _, place) => Around(scope).Any(declaration => operand(declaration, declaration.ContainingSymbol, null, place?.Around()));
+                if (_operand.CandidatesIn(binding).IsNone)
+                {
+                    return (_, _, _, _) => false;
+                }
+
+                return (_, scope, _, place) =>
+                {
+                    var around = place?.Around();
+                    foreach (var declaration in Around(scope))
+                    {
+                        if (operand(declaration, declaration.ContainingSymbol, null, around))
+                        {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                };
             }
+
+            /// <summary>
+            /// `in` tests declarations around the scope, which may not be the symbol under test, so
+            /// it tells nothing of the symbol's name; it can only rule everything out.
+            /// </summary>
+            internal override Candidates CandidatesIn(Binding binding) =>
+                _operand.CandidatesIn(binding).IsNone ? Candidates.None : Candidates.Any;
         }
 
         internal sealed class SelectorPredicate : SymbolPredicate
@@ -417,6 +531,8 @@ namespace Rules.Engine
             public SymbolPredicate Condition { get; }
 
             internal override SymbolTest Bind(Binding binding) => binding.Selector(this);
+
+            internal override Candidates CandidatesIn(Binding binding) => binding.SelectorCandidates(this);
         }
 
         private sealed class SymbolReferencePredicate : SymbolPredicate
@@ -432,7 +548,7 @@ namespace Rules.Engine
 
             internal override SymbolTest Bind(Binding binding)
             {
-                var targets = SymbolResolver.Resolve(binding.Compilation, _reference, _imports);
+                var targets = binding.Resolve(_reference, _imports);
                 if (targets.IsEmpty)
                 {
                     // The referenced library isn't part of this compilation: nothing can use it.
@@ -444,6 +560,31 @@ namespace Rules.Engine
                 var members = targets.Where(t => !(t is INamedTypeSymbol) && !(t is INamespaceSymbol)).ToImmutableArray();
                 return (symbol, _, _, _) => Matches(symbol, namespaces, types, members);
             }
+
+            /// <summary>
+            /// A type matches itself and the types that derive from or implement it, so a type
+            /// that others can inherit leaves the name open. A member matches itself and its
+            /// overrides, which share its name.
+            /// </summary>
+            internal override Candidates CandidatesIn(Binding binding)
+            {
+                var targets = binding.Resolve(_reference, _imports);
+                var types = targets.OfType<INamedTypeSymbol>().ToList();
+                var members = targets.Where(t => !(t is INamedTypeSymbol)).ToList();
+                var inheritable = types.Any(t => t.TypeKind is TypeKind.Interface || (t.TypeKind is TypeKind.Class && !t.IsSealed && !t.IsStatic));
+                var typeNames = inheritable ? null : new HashSet<string>(types.Select(t => t.Name));
+                return new Candidates(
+                    typeNames,
+                    new HashSet<string>(members.Select(m => m.Name)),
+                    new HashSet<string>(members.OfType<IMethodSymbol>().Where(m => m.MethodKind is MethodKind.Constructor or MethodKind.StaticConstructor).Select(m => m.ContainingType.Name)),
+                    inferredTypes: types.Any(t => !t.IsStatic),
+                    builders: members.Any(IsBuilder),
+                    (types.Count > 0 ? SymbolKindsOf.AnyType : SymbolKinds.None) | members.Aggregate(SymbolKinds.None, (kinds, m) => kinds | SymbolKindsOf.Symbol(m)));
+            }
+
+            private static bool IsBuilder(ISymbol member) =>
+                member is IMethodSymbol { IsStatic: true, Parameters.Length: > 0 } method
+                && method.Parameters[method.Parameters.Length - 1].Type is INamedTypeSymbol { Name: "ReadOnlySpan" };
 
             private static bool Matches(ISymbol symbol, ImmutableArray<string> namespaces, ImmutableArray<INamedTypeSymbol> types, ImmutableArray<ISymbol> members)
             {
@@ -493,8 +634,72 @@ namespace Rules.Engine
             public GlobPredicate(string[] parts) =>
                 _parts = parts.Select(p => p == "*" || p == "**" ? (p, -1) : SymbolResolver.SplitArity(p)).ToArray();
 
-            internal override SymbolTest Bind(Binding binding) =>
-                (symbol, _, _, _) => QualifiedName(symbol) is { } name && Matches(0, name, 0);
+            internal override SymbolTest Bind(Binding binding)
+            {
+                if (!CanMatch(binding.Compilation))
+                {
+                    return (_, _, _, _) => false;
+                }
+
+                return (symbol, _, _, _) => QualifiedName(symbol) is { } name && Matches(0, name, 0);
+            }
+
+            /// <summary>
+            /// A glob whose last part is a name matches symbols of that name, or the constructors
+            /// of a type of that name. One whose leading names lead to no namespace or type in
+            /// the compilation matches nothing.
+            /// </summary>
+            internal override Candidates CandidatesIn(Binding binding)
+            {
+                if (!CanMatch(binding.Compilation))
+                {
+                    return Candidates.None;
+                }
+
+                var (last, _) = _parts[_parts.Length - 1];
+                if (last == "*" || last == "**")
+                {
+                    return Candidates.OfKinds(QualifiedKinds);
+                }
+
+                return Candidates.Of(new[] { last }, new[] { last, Candidates.Constructor }, new[] { last }, inferredTypes: true, builders: true, QualifiedKinds);
+            }
+
+            /// <summary>
+            /// Whether the namespaces the glob's leading names spell are in the compilation. The
+            /// walk stops at the first wildcard, or at a type, whose members a glob names in
+            /// ways GetMembers doesn't, such as a constructor by its type's name.
+            /// </summary>
+            /// <summary>The kinds of symbol with a fully qualified name: namespaces, types and members.</summary>
+            private const SymbolKinds QualifiedKinds = SymbolKinds.Namespace | SymbolKinds.NamedTypes | SymbolKinds.Members | SymbolKinds.Other;
+
+            private bool CanMatch(Compilation compilation)
+            {
+                var current = compilation.GlobalNamespace;
+                foreach (var (name, arity) in _parts)
+                {
+                    if (name == "*" || name == "**")
+                    {
+                        return true;
+                    }
+
+                    var next = current.GetMembers(name).Where(m => arity == 0 || m is INamedTypeSymbol { Arity: var a } && a == arity).ToList();
+                    if (next.Count == 0)
+                    {
+                        return false;
+                    }
+
+                    // A namespace may share its name with a type; keep walking only through one namespace.
+                    if (next.Count > 1 || !(next[0] is INamespaceSymbol ns))
+                    {
+                        return true;
+                    }
+
+                    current = ns;
+                }
+
+                return true;
+            }
 
             private bool Matches(int part, List<(string Name, int Arity)> name, int segment)
             {
@@ -590,6 +795,18 @@ namespace Rules.Engine
             }
 
             /// <summary>Each parameter's type as used and as declared; null for a symbol without a parameter list.</summary>
+            /// <summary>Methods, constructors and indexers have parameters; types don't.</summary>
+            internal override Candidates CandidatesIn(Binding binding)
+            {
+                if (_types.Any(t => !binding.Resolve(t.Reference, t.Imports).OfType<ITypeSymbol>().Any()))
+                {
+                    return Candidates.None;
+                }
+
+                return new Candidates(types: new HashSet<string>(), members: null, constructed: null, inferredTypes: false, builders: true,
+                    SymbolKinds.Method | SymbolKinds.Constructor | SymbolKinds.LocalFunction | SymbolKinds.Other | SymbolKinds.Property);
+            }
+
             private static (ITypeSymbol Used, ITypeSymbol Declared)[]? Signature(ISymbol symbol)
             {
                 switch (symbol)
@@ -659,6 +876,9 @@ namespace Rules.Engine
 
                 return (symbol, _, _, _) => symbol.GetAttributes().Any(a => a.AttributeClass is { } type && types.Any(t => IsOrInherits(type, t)));
             }
+
+            internal override Candidates CandidatesIn(Binding binding) =>
+                SymbolResolver.ResolveAttribute(binding.Compilation, _reference, _imports).IsEmpty ? Candidates.None : Candidates.Any;
         }
     }
 }

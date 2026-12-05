@@ -1,7 +1,5 @@
 using System.IO;
 using System.Linq;
-using System.Text;
-using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 
 namespace Rules.Engine
@@ -20,21 +18,60 @@ namespace Rules.Engine
         public FileGlob(string pattern) => _pattern = pattern;
 
         /// <summary>Whether a document's file name matches, for a symbol named <paramref name="name"/>.</summary>
-        public bool Matches(string fileName, string name)
+        public bool Matches(string fileName, string name) => Matches(_pattern.Replace(NamePlaceholder, "\0"), 0, fileName, 0, name);
+
+        /// <summary>
+        /// Whether <paramref name="pattern"/> from <paramref name="p"/> matches <paramref name="text"/>
+        /// from <paramref name="t"/>. In the pattern, "\0" stands for <paramref name="name"/>, taken
+        /// literally.
+        /// </summary>
+        private static bool Matches(string pattern, int p, string text, int t, string name)
         {
-            var regex = new StringBuilder("^");
-            foreach (var c in _pattern.Replace(NamePlaceholder, "\0"))
+            while (p < pattern.Length)
             {
-                regex.Append(c switch
+                switch (pattern[p])
                 {
-                    '\0' => Regex.Escape(name),
-                    '*' => ".*",
-                    '?' => ".",
-                    _ => Regex.Escape(c.ToString()),
-                });
+                    case '*':
+                        // The rest of the pattern, after a run of any length.
+                        for (var next = t; next <= text.Length; next++)
+                        {
+                            if (Matches(pattern, p + 1, text, next, name))
+                            {
+                                return true;
+                            }
+                        }
+
+                        return false;
+                    case '?':
+                        if (t == text.Length)
+                        {
+                            return false;
+                        }
+
+                        t++;
+                        break;
+                    case '\0':
+                        if (text.Length - t < name.Length || string.CompareOrdinal(text, t, name, 0, name.Length) != 0)
+                        {
+                            return false;
+                        }
+
+                        t += name.Length;
+                        break;
+                    default:
+                        if (t == text.Length || text[t] != pattern[p])
+                        {
+                            return false;
+                        }
+
+                        t++;
+                        break;
+                }
+
+                p++;
             }
 
-            return Regex.IsMatch(fileName, regex.Append('$').ToString(), RegexOptions.CultureInvariant);
+            return t == text.Length;
         }
 
         /// <summary>The file name that matches, for a pattern without wildcards: {name} filled in.</summary>
