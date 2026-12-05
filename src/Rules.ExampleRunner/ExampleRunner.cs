@@ -69,6 +69,9 @@ namespace Rules.ExampleRunner
         private const string FailureId = "RULES010";
         private const string NameId = "RULES011";
 
+        /// <summary>Roslyn's ID for an exception an analyzer throws.</summary>
+        private const string AnalyzerExceptionId = "AD0001";
+
         private readonly ImmutableArray<DiagnosticAnalyzer> _analyzers;
         private readonly string? _rootNamespace;
 
@@ -568,7 +571,19 @@ namespace Rules.ExampleRunner
 
                 // A prelude may raise the rule too; only the example's own code is checked. In a
                 // 'becomes' block, the markers the fix left report too, and are expected.
-                var reported = (await compilation.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync())
+                var diagnostics = await compilation.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync();
+
+                // An exception in the analyzer, such as one a `custom` method throws, stops its
+                // check of that code, so the example can't tell what the rule reports.
+                if (diagnostics.FirstOrDefault(d => d.Id == AnalyzerExceptionId) is { } exception)
+                {
+                    var message = exception.GetMessage();
+                    var firstLine = message.Split('\n')[0].TrimEnd('\r');
+                    Fail(exampleSpan, FailureId, $"{name}: {firstLine}");
+                    return false;
+                }
+
+                var reported = diagnostics
                     .Where(d => d.Id == id && d.Location.SourceTree == tree)
                     .Where(d => !(allowTodoErrors && DiagnosticArguments.IsMarker(d)))
                     .OrderBy(d => d.Location.SourceSpan.Start)

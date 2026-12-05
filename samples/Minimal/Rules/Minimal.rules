@@ -91,9 +91,9 @@ rule MIN003 "Read environment variables at startup"
         }
         ```
 
-// A check below the symbol level: whether a reference sits in async code. The
-// members come first: the analyzer binds only code that names one of them,
-// where a bare `custom` would have it bind every name in the project.
+// A check below the symbol level: whether a reference sits in async code.
+// Naming the members lets the analyzer bind only code that names one of them;
+// a bare `custom` would have it bind every name in the project.
 rule MIN004 "Await tasks in async code"
     severity warning
     message "{site} blocks on {target}; await the task instead"

@@ -1,0 +1,33 @@
+warning RULES005 (19,19): 'custom IsObsolete' runs on every reference in the project. Refine the selection to reduce calls to the custom method.
+  19 |     forbid custom IsObsolete
+     |                   ^^^^^^^^^^
+
+warning RULES005 (37,37): 'custom IsObsolete' runs on every reference in the project. Refine the selection to reduce calls to the custom method.
+  37 |     forbid System.Console or custom IsObsolete
+     |                                     ^^^^^^^^^^
+
+warning RULES005 (40,12): 'custom IsObsolete' in selector Legacy runs on every reference in the project. Refine the selection to reduce calls to the custom method.
+  40 |     forbid Legacy
+     |            ^^^^^^
+
+warning RULES005 (43,22): 'custom IsObsolete' runs on every reference in the project. Refine the selection to reduce calls to the custom method.
+  43 |     forbid in custom IsObsolete
+     |                      ^^^^^^^^^^
+
+reported UNN001 (warning) (31,26): Alone, it warns
+  31 |                 public [|Ledger|] Open() => new [|Ledger|]();
+     |                          ^^^^^^
+
+reported UNN001 (warning) (31,51): Alone, it warns
+  31 |                 public [|Ledger|] Open() => new [|Ledger|]();
+     |                                                   ^^^^^^
+
+reported UNN010 (warning) (77,26): Before a pattern, it runs after it
+  77 |                 public [|Ledger|] Open()
+     |                          ^^^^^^
+
+reported UNN010 (warning) (80,34): Before a pattern, it runs after it
+  80 |                     return new [|Ledger|]();
+     |                                  ^^^^^^
+
+Examples: 2 passed, 0 failed.

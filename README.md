@@ -69,7 +69,8 @@ and the example runner.
 - `Binder` checks the semantics and lowers the syntax tree to `BoundModel`,
   which holds only what the emitter can generate. Anything the grammar
   allows but the compiler can't generate yet is reported as RULES002 at that
-  construct. Semantic errors are RULES003.
+  construct. Semantic errors are RULES003. RULES005 warns of a `custom` in a
+  `forbid` of references with nothing beside it that names a type or member.
 - `Emitter` writes one sealed analyzer class with a `DiagnosticDescriptor` per
   rule and a field per selector, and passes the rules' effects to the engine as
   data. Rules and selectors share each selector's field. When a rule has a
@@ -120,7 +121,12 @@ project. The generated analyzer class is `partial`, so the method goes in a
 `partial class` of the same name, such as `Contoso.Minimal` in
 [samples/Minimal/Rules/BlockingCalls.cs](samples/Minimal/Rules/BlockingCalls.cs).
 The generator reads the project's code to check each `custom` and to choose
-how to call it. A fix's `custom Name` calls
+how to call it. Give a `forbid` of references the names of what it
+forbids beside its `custom`, as in `forbid System.Threading.Tasks.Task<>.Result`
+with `custom InAsyncCode` on the next line, in either order. The analyzer
+then binds only names that can refer to those members, and calls the method
+after the other conditions hold. A `custom` with no name beside it makes the
+analyzer bind every name in the code, and warns (RULES005). A fix's `custom Name` calls
 `static Task<Document> Name(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)`
 in the same class, and returns the changed document.
 

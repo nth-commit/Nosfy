@@ -143,6 +143,12 @@ namespace Rules.Engine
         /// <summary>Whether the test reads its reference argument; when it doesn't, callers can pass null.</summary>
         public virtual bool UsesReference => false;
 
+        /// <summary>
+        /// Whether the test calls a `custom` method. Such a test costs what the rules project's
+        /// code costs, and may assume the conditions beside it hold, so it runs after them.
+        /// </summary>
+        internal virtual bool CallsCustom => false;
+
         /// <summary>Resolves names against <paramref name="compilation"/> and returns a test of a symbol on its own.</summary>
         public Func<ISymbol, bool> Bind(Compilation compilation)
         {
@@ -319,9 +325,16 @@ namespace Rules.Engine
 
             public override bool UsesReference => _operands.Any(o => o.UsesReference);
 
+            internal override bool CallsCustom => _operands.Any(o => o.CallsCustom);
+
+            /// <summary>
+            /// Operands that call a `custom` method run last, in the order written, whichever
+            /// order the rules file gives: they see only symbols the other operands accept.
+            /// </summary>
             internal override SymbolTest Bind(Binding binding)
             {
-                var bound = _operands.Select(o => o.Bind(binding)).ToArray();
+                var ordered = _operands.Where(o => !o.CallsCustom).Concat(_operands.Where(o => o.CallsCustom));
+                var bound = ordered.Select(o => o.Bind(binding)).ToArray();
                 return _any
                     ? (symbol, scope, reference, place) =>
                     {
@@ -365,6 +378,8 @@ namespace Rules.Engine
             public override bool UsesScope => _operand.UsesScope;
 
             public override bool UsesReference => _operand.UsesReference;
+
+            internal override bool CallsCustom => _operand.CallsCustom;
 
             internal override SymbolTest Bind(Binding binding)
             {
@@ -411,6 +426,8 @@ namespace Rules.Engine
 
             public CustomPredicate(Func<Compilation, Func<ISymbol, bool>> setup) => _setup = setup;
 
+            internal override bool CallsCustom => true;
+
             internal override SymbolTest Bind(Binding binding)
             {
                 var test = _setup(binding.Compilation);
@@ -428,6 +445,8 @@ namespace Rules.Engine
 
             public CustomReferencePredicate(Func<Compilation, Func<Reference, bool>> setup) => _setup = setup;
 
+            internal override bool CallsCustom => true;
+
             public override bool UsesReference => true;
 
             internal override SymbolTest Bind(Binding binding)
@@ -443,6 +462,8 @@ namespace Rules.Engine
             private readonly SymbolPredicate _operand;
             private readonly Func<ISymbol, IEnumerable<ITypeSymbol>> _related;
             private readonly bool _relatesTypes;
+
+            internal override bool CallsCustom => _operand.CallsCustom;
 
             /// <param name="relatesTypes">Whether only types have related types; otherwise only symbols that aren't types do.</param>
             public RelationPredicate(SymbolPredicate operand, Func<ISymbol, IEnumerable<ITypeSymbol>> related, bool relatesTypes)
@@ -487,6 +508,8 @@ namespace Rules.Engine
 
             public override bool UsesScope => true;
 
+            internal override bool CallsCustom => _operand.CallsCustom;
+
             internal override SymbolTest Bind(Binding binding)
             {
                 var operand = _operand.Bind(binding);
@@ -529,6 +552,9 @@ namespace Rules.Engine
             public string Name { get; }
 
             public SymbolPredicate Condition { get; }
+
+            // The rules compiler rejects a selector that refers to itself, so this ends.
+            internal override bool CallsCustom => Condition.CallsCustom;
 
             internal override SymbolTest Bind(Binding binding) => binding.Selector(this);
 

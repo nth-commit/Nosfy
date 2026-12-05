@@ -29,5 +29,8 @@ namespace Rules.Compiler.Language
 
         public static readonly DiagnosticDescriptor GeneratorCrash = new DiagnosticDescriptor(
             "RULES004", "Rules compiler failed", "The rules compiler failed on '{0}': {1}", Category, DiagnosticSeverity.Error, true);
+
+        public static readonly DiagnosticDescriptor UnconstrainedCustom = new DiagnosticDescriptor(
+            "RULES005", "Custom condition runs on every reference", "{0}", Category, DiagnosticSeverity.Warning, true);
     }
 }

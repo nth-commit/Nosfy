@@ -11,6 +11,11 @@ target "net8.0"
 //   static Func<Reference, bool> Name(Compilation c)       the same, set up once per compilation
 // A Reference has the referenced symbol, its syntax, operation and semantic
 // model, so it only exists for an occurrence that is a reference.
+//
+// A `forbid` of references whose `custom` has nothing beside it that names a
+// type or member warns (RULES005): the analyzer can't tell which names the
+// method matches, so it binds every name in the code to call it. CUS001 and
+// CUS002 warn; CUS004 also names Task<>.Result, so it doesn't.
 
 selector ManyParameters
     method
@@ -106,7 +111,8 @@ rule CUS003 "A string method's result is used"
         ```
 
 rule CUS004 "Async code doesn't block on a task"
-    forbid custom BlocksInAsync
+    forbid System.Threading.Tasks.Task<>.Result
+        custom BlocksInAsync
 
     example "Result in an async method or an async lambda" ```
         using System;

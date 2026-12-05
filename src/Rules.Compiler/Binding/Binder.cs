@@ -76,6 +76,9 @@ namespace Rules.Compiler.Binding
         private readonly List<(BoundPredicate Declaration, string? Keyword, TextSpan Span)> _kindChecks =
             new List<(BoundPredicate, string?, TextSpan)>();
 
+        /// <summary>Each reference occurrence's target, checked once every selector is bound.</summary>
+        private readonly List<BoundPredicate> _useTargets = new List<BoundPredicate>();
+
         /// <summary>The rules file, to place C# errors in templates; without it they go on the whole template.</summary>
         private readonly SourceText? _source;
 
@@ -134,6 +137,9 @@ namespace Rules.Compiler.Binding
 
         private void Error(TextSpan span, string message) =>
             _diagnostics.Add(new RulesDiagnostic(RulesDiagnostics.SemanticError, span, message));
+
+        private void Warning(Microsoft.CodeAnalysis.DiagnosticDescriptor descriptor, TextSpan span, string message) =>
+            _diagnostics.Add(new RulesDiagnostic(descriptor, span, message));
 
         private BoundRuleSet BindRuleSet(RuleSetSyntax syntax, string className, string? rootNamespace)
         {
@@ -230,6 +236,11 @@ namespace Rules.Compiler.Binding
             foreach (var (declaration, keyword, span) in _kindChecks)
             {
                 CheckCanCarry(declaration, keyword, span);
+            }
+
+            foreach (var useTarget in _useTargets)
+            {
+                CheckCustomsAreNamed(useTarget);
             }
 
             return new BoundRuleSet(
@@ -1364,6 +1375,7 @@ namespace Rules.Compiler.Binding
             var target = restrict
                 ? All(tested, new BoundNotPredicate(new BoundInPredicate(new BoundOrPredicate(ImmutableArray.Create(allowed!.Value, tested)))))
                 : All(tested, where);
+            _useTargets.Add(target);
             return new BoundForbidUse(target);
         }
 
@@ -1391,6 +1403,58 @@ namespace Rules.Compiler.Binding
                 Error(span, $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, which can't be '{keyword}', so it would never report; 'modifier {keyword}' goes on {DeclarationKindsOf.Describe(spelling)}");
             }
         }
+
+        /// <summary>
+        /// Warns of each `custom` that the target of a reference occurrence calls with nothing
+        /// beside it naming a type or member. The analyzer can't tell which names such a target
+        /// matches, so it binds every name in the code and calls the method on each reference.
+        /// A `custom` reached through a selector is reported at the selector's reference.
+        /// </summary>
+        private void CheckCustomsAreNamed(BoundPredicate target)
+        {
+            foreach (var (custom, through) in UnnamedCustoms(target, null, new HashSet<string>()))
+            {
+                var place = through == null ? $"'custom {custom.Method}'" : $"'custom {custom.Method}' in selector {through.Name}";
+                Warning(
+                    RulesDiagnostics.UnconstrainedCustom,
+                    through?.Span ?? custom.Span,
+                    $"{place} runs on every reference in the project. Refine the selection to reduce calls to the custom method.");
+            }
+        }
+
+        /// <summary>The `custom` tests in <paramref name="condition"/> that no name narrows, each with the outermost selector it is reached through.</summary>
+        private IEnumerable<(BoundCustomPredicate Custom, BoundSelectorPredicate? Through)> UnnamedCustoms(BoundPredicate condition, BoundSelectorPredicate? through, HashSet<string> seen) => condition switch
+        {
+            BoundCustomPredicate custom => new[] { (custom, through) },
+
+            // The operands of an AND are tested in order, but any one that names its symbols
+            // lets the analyzer skip every other name.
+            BoundAndPredicate and => and.Operands.Any(o => Names(o, new HashSet<string>()))
+                ? Enumerable.Empty<(BoundCustomPredicate, BoundSelectorPredicate?)>()
+                : and.Operands.SelectMany(o => UnnamedCustoms(o, through, seen)).ToList(),
+            BoundOrPredicate or => or.Operands.SelectMany(o => UnnamedCustoms(o, through, seen)).ToList(),
+            BoundNotPredicate not => UnnamedCustoms(not.Operand, through, seen),
+            BoundInPredicate @in => UnnamedCustoms(@in.Operand, through, seen),
+            BoundRelationPredicate relation => UnnamedCustoms(relation.Operand, through, seen),
+            BoundSelectorPredicate selector => seen.Add(selector.Name) && _boundSelectors.TryGetValue(selector.Name, out var bound) && bound.Condition is { } selected
+                ? UnnamedCustoms(selected, through ?? selector, seen)
+                : Enumerable.Empty<(BoundCustomPredicate, BoundSelectorPredicate?)>(),
+            _ => Enumerable.Empty<(BoundCustomPredicate, BoundSelectorPredicate?)>(),
+        };
+
+        /// <summary>
+        /// Whether <paramref name="condition"/> matches only symbols it names: a type or member, a
+        /// pattern with a name in it, all of the operands of an `or`, or any operand of an AND.
+        /// </summary>
+        private bool Names(BoundPredicate condition, HashSet<string> seen) => condition switch
+        {
+            BoundSymbolPredicate => true,
+            BoundGlobPredicate glob => glob.Parts.Any(p => p != "*" && p != "**"),
+            BoundAndPredicate and => and.Operands.Any(o => Names(o, seen)),
+            BoundOrPredicate or => or.Operands.All(o => Names(o, seen)),
+            BoundSelectorPredicate selector => seen.Add(selector.Name) && _boundSelectors.TryGetValue(selector.Name, out var bound) && bound.Condition is { } selected && Names(selected, seen),
+            _ => false,
+        };
 
         /// <summary>The conditions that are there, joined by AND: `any` for none, the condition itself for one.</summary>
         private static BoundPredicate All(params BoundPredicate?[] conditions)
@@ -1487,7 +1551,7 @@ namespace Rules.Compiler.Binding
             var name = custom.Method.Value;
             if (_customs == null)
             {
-                return new BoundCustomPredicate(name, CustomForm.Symbol);
+                return new BoundCustomPredicate(name, CustomForm.Symbol, custom.Method.Span);
             }
 
             var overloads = _customs.Find(_analyzerType, name);
@@ -1526,7 +1590,7 @@ namespace Rules.Compiler.Binding
                 }
             }
 
-            return new BoundCustomPredicate(name, form);
+            return new BoundCustomPredicate(name, form, custom.Method.Span);
         }
 
         private BoundPredicate? BindRelation(RelationConditionSyntax relation)
@@ -1582,7 +1646,7 @@ namespace Rules.Compiler.Binding
             }
 
             _references?.Add(reference);
-            return new BoundSelectorPredicate(reference.Name.Value);
+            return new BoundSelectorPredicate(reference.Name.Value, reference.Span);
         }
 
         private BoundPredicate? BindIs(IsConditionSyntax @is)

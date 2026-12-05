@@ -259,7 +259,8 @@ namespace Rules.Compiler.Tests
         internal static DiagnosticAnalyzer BuildAnalyzerFromText(string path, string text, IReadOnlyList<string>? code = null, string? rootNamespace = null)
         {
             var (generated, diagnostics) = GenerateText(path, text, code, rootNamespace);
-            Assert.Empty(diagnostics);
+            // Warnings, such as RULES005, still generate an analyzer; the feature snapshots show them.
+            Assert.Empty(diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error));
 
             var trees = ProjectTrees(code).Concat(generated.Select(s => CSharpSyntaxTree.ParseText(s))).ToList();
             var compilation = CSharpCompilation.Create(

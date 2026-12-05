@@ -206,7 +206,8 @@ namespace Rules.Compiler.Binding
     public sealed record BoundKeywordPredicate(string Keyword);
 
     /// <summary>A reference to a selector, by name.</summary>
-    public sealed record BoundSelectorPredicate(string Name);
+    /// <param name="Span">Where the reference is written in the rules file.</param>
+    public sealed record BoundSelectorPredicate(string Name, TextSpan Span);
 
     public enum BoundRelation
     {
@@ -246,7 +247,8 @@ namespace Rules.Compiler.Binding
 
     /// <summary>`custom Name`: a static method on the generated analyzer's partial class.</summary>
     /// <param name="Form">How the method is called, by its signature.</param>
-    public sealed record BoundCustomPredicate(string Method, CustomForm Form);
+    /// <param name="Span">Where the method's name is written in the rules file.</param>
+    public sealed record BoundCustomPredicate(string Method, CustomForm Form, TextSpan Span);
 
     /// <summary>`modifier M` as a test: a declaration of the symbol spells the keyword.</summary>
     public sealed record BoundModifierPredicate(string Keyword);

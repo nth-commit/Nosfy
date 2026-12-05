@@ -691,6 +691,14 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *   one of the four signatures; more than one; a Reference where only a
  *   symbol is tested. The method compiles into the analyzer, so examples run
  *   against it like any other condition.
+ *   In a reference occurrence's target, a `custom` that no name narrows is a
+ *   rules-compiler warning (RULES005). A name narrows it when it is joined to
+ *   the `custom` by AND: a symbol reference, a pattern with a name in it, or a
+ *   selector or `or` made only of such names. Without one, the analyzer can't
+ *   tell which names the target matches, and binds every name in the code.
+ *   The operands of `and` and `or` may come in any order: those that call a
+ *   `custom` method run after the others, so it sees only symbols they
+ *   accept.
  * - Prelude assembly names are unique within a file, and are dotted names
  *   (Contoso.Stubs). A named prelude cannot see the unnamed prelude's types,
  *   because those compile into each example. It can reference named preludes
@@ -959,11 +967,12 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *   condition, found the end of the line".
  * - Diagnostic IDs are stable: RULES001 syntax error (lexical errors
  *   included), RULES002 feature not supported yet, RULES003 invalid rule
- *   definition, RULES004 compiler failure (a bug in the compiler). A C#
+ *   definition, RULES004 compiler failure (a bug in the compiler), RULES005
+ *   a warning of a `custom` that no name narrows. A C#
  *   syntax error in a fix template keeps its own CS ID.
  * - After a rule set builds, the example runner reports, at their place in
  *   the rules file: RULES010 an example or nonexample that fails its
- *   check, RULES011 a `using` or name that doesn't resolve in the examples'
+ *   check, or whose code makes the analyzer throw, RULES011 a `using` or name that doesn't resolve in the examples'
  *   compilation, and C# compiler errors (CS....) in preludes and examples
  *   under their own IDs.
  */
