@@ -6,9 +6,9 @@ error CS1073 (11,51): Unexpected token ';'
   11 |         substitute "global::System.DateTime.UtcNow;;"
      |                                                   ^
 
-error RULES003 (17,20): A '$' in a template starts a hole or $todo; write '$$' for a '$' of its own
-  17 |         substitute "$ 5"
-     |                    ^^^^^
+error RULES003 (17,27): A '{' in a fix template starts a placeholder; write '{{' for a brace of its own
+  17 |         substitute "new[] { global::System.DateTime.UtcNow }"
+     |                           ^
 
 error RULES003 (23,20): This template's $todo( has no closing ')'
   23 |         substitute "$todo(\"Finish\", global::System.DateTime.UtcNow"
@@ -33,5 +33,17 @@ error CS1525 (41,75): Invalid expression term ')'
 error CS1525 (50,29): Invalid expression term ')'
   50 |                 .AddDays(1 +)
      |                             ^
+
+error RULES003 (57,21): Unknown placeholder '{receiver}' in a fix template; use {name}, and '{{' and '}}' for braces of their own
+  57 |         substitute "{receiver}.ToUniversalTime()"
+     |                     ^^^^^^^^^^
+
+error RULES003 (63,33): Unknown placeholder '{arguments}' in a $todo's note; use {name}, {target} or {site}, and '{{' and '}}' for braces of their own
+  63 |         substitute "$todo(\"Use {arguments}\")"
+     |                                 ^^^^^^^^^^^
+
+error RULES003 (69,26): In an interpolation hole, C# reads the first ':' of 'global::' as the start of a format; put the expression in parentheses, as in {{(global::System.DateTime.UtcNow)}}
+  69 |         substitute "$\"{{global::System.DateTime.UtcNow}}\""
+     |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 No analyzer generated.

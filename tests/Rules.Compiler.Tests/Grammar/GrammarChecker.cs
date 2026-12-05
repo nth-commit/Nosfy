@@ -37,7 +37,7 @@ namespace Rules.Compiler.Tests.Grammar
         /// <summary>Productions implemented by the hand-written lexer, not interpreted.</summary>
         private static readonly ImmutableHashSet<string> Lexical = ImmutableHashSet.Create(
             "Identifier", "IdentStart", "IdentPart", "RuleId", "String", "Escape",
-            "Integer", "CodeBlock", "Comment", "TemplateText", "TemplateChar", "Hole",
+            "Integer", "CodeBlock", "Comment", "TemplateText", "TemplateChar", "Placeholder",
             "Todo", "NEWLINE", "INDENT", "DEDENT");
 
         /// <summary>Lexical productions the syntactic grammar refers to, and the token kind each matches.</summary>

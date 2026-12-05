@@ -156,7 +156,7 @@ language when it undoes an effect in one obvious way, such as removing a
 forbidden attribute, and more than one rule needs it. Any other change is a
 `custom` fix in C#, which the examples inside it check like any other
 fix. Each fix action is one verb: `add`, `remove` and `substitute`, plus
-`rename`, `todo` and `custom`. Holes in `substitute` templates, `rename`,
+`rename`, `todo` and `custom`. The `{name}` placeholder in templates, `rename`,
 `remove statement`, `todo` and `fix manual` are in the grammar, and each
 stays unbuilt until a case is made for it.
 
@@ -362,8 +362,8 @@ lands a slice of the language and turns on rules in the samples.
      takes `example`s only, from 1. The referenced example is checked once;
      when it fails, the fix's example isn't run.
    - Not built yet, each waiting for a case that it belongs in the language:
-     `remove attribute`, the modifier actions, `rename`, holes in
-     templates, `remove statement`, `todo` and `fix manual`. Step 7 built
+     `remove attribute`, the modifier actions, `rename`, the `{name}`
+     placeholder in templates, `remove statement`, `todo` and `fix manual`. Step 7 built
      the fixes derived from `require` and one code action per alternative.
      Step 8 built `substitute` with `$todo`, `add attribute`, and fixes with
      several actions.
@@ -407,13 +407,15 @@ lands a slice of the language and turns on rules in the samples.
      flagged reference: a call with its arguments, a member access with its
      receiver, a type name with what qualifies it. Names written in full get
      a using directive and their short form.
+   - Templates use braces for placeholders, as messages do: `{name}`, not
+     built yet, and `{{` and `}}` for braces of their own. `$` is C# unless
+     it starts `$todo(`.
    - `$todo("note")` writes a `/* TODO(<RuleId>): note */` comment, and
      `$todo("note", code)` writes one before the code. A `becomes` block may
      have the compile errors that unwritten code causes: errors in a
      marker's code, and a call's complaints about its arguments when a
      marker is among them. A misspelled name in a template still fails.
-   - ARCH005's fixes write a `$todo` where the arguments go, since holes
-     aren't built.
+   - ARCH005's fixes write a `$todo` where the arguments go.
    - `add attribute "T"` adds the attributes the template writes, one or
      several separated by commas, in brackets of their own: on the flagged declaration, or for a rule that flags
      references, on the member around the reference (`on site`) or its type
@@ -422,6 +424,6 @@ lands a slice of the language and turns on rules in the samples.
    - A fix's actions apply in order, as one code action. ARCH003's fix adds
      `[Route]` and then calls `custom AddControllerBase`, C# in
      samples/Architecture.cs.
-   - Still to do: holes (`$arg0`, `$arguments`, `$receiver`, ...), the
+   - Still to do: the `{name}` placeholder, the
      diagnostic each analyzer reports on its markers, and the code action's
      warning and caret on the first marker.

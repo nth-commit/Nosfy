@@ -1,11 +1,14 @@
 // Fix actions other than `custom`, `substitute` and `add attribute` aren't
-// built, nor holes in templates. Each change they describe can be written in C#, as a `custom`
+// built, nor placeholders in templates. Each change they describe can be written in C#, as a `custom`
 // fix, until the language earns it.
-rule UNS001 "Holes"
+rule UNS001 "Placeholders"
     forbid System.Console.WriteLine
 
     fix "Use the logger"
-        substitute "logger.LogInformation($arg0)"
+        substitute "logger.LogInformation(\"{name}\")"
+
+    fix "Note it"
+        substitute "$todo(\"Replace {name}\")"
 
 rule UNS002 "Other actions"
     forbid attribute System.Obsolete

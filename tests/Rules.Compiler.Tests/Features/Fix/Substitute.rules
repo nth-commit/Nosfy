@@ -1,7 +1,7 @@
 // `substitute T` replaces the flagged reference with the template's C#: a call
 // with its arguments, a member access with its receiver, and a type name where
 // only a type can go. Names written in full get a using directive and their
-// short form. `$todo("note")` writes a TODO marker comment, and
+// short form. `{{` and `}}` write braces. `$todo("note")` writes a TODO marker comment, and
 // `$todo("note", code)` writes one before the code. A `becomes` block may have
 // the compile errors that unwritten code causes: errors in a marker's code,
 // and a call's complaints about its arguments when a marker is among them.
@@ -92,5 +92,26 @@ rule SUB004 "No DateTime.Today"
             public class Calendar
             {
                 public System.DateTime Day() => /* TODO(SUB004): Check the time zone */ DateTime.UtcNow.Date;
+            }
+            ```
+
+rule SUB005 "Stamp in UTC"
+    forbid System.DateTime.Now
+
+    fix "Use an interpolated UtcNow"
+        substitute "$\"{{(global::System.DateTime.UtcNow)}}\""
+
+        example "'{{' and '}}' write braces, '$' is C# unless it starts $todo(, and a global:: name in a hole goes in parentheses" ```
+            public class Stamp
+            {
+                public string Write() => System.DateTime.[|Now|].ToString();
+            }
+            ```
+        becomes ```
+            using System;
+
+            public class Stamp
+            {
+                public string Write() => $"{(DateTime.UtcNow)}".ToString();
             }
             ```

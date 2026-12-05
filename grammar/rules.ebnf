@@ -221,19 +221,21 @@ FixTarget       ::= 'on' ( 'symbol' | 'site' | 'site' 'type' )
 
 Template        ::= String
                   | CodeBlock
-                    /* C# with holes. Holes use `$`, since C# code uses braces:
-                         $receiver        instance member reference: the receiver
-                                          expression
-                         $arguments       a call or object creation: the argument
-                                          list, without parentheses
-                         $arg0 $arg1 ...  a call or object creation: one argument
-                         $typeArguments   a call: type arguments, without angle brackets
-                         $name            simple name of the violating symbol
-                         $$               a literal '$'
+                    /* C# with placeholders in braces, as in messages, titles and
+                       file globs:
+                         {name}           simple name of the violating symbol (not
+                                          built yet)
+                         {{ }}            a literal brace
                          $todo("note")         a span left for a person to translate
                          $todo("note", code)   the same, starting from `code`
+                       Any other `$` is C#, so `$"..."` needs no escape. An unknown
+                       placeholder, or a brace on its own, is an error.
                        Write type names fully qualified (global::System.Text.Json...).
-                       The fix shortens them and adds the using directive.
+                       The fix shortens them and adds the using directive. In an
+                       interpolation hole, C# reads the first ':' as the start of a
+                       format, so a global:: name there goes in parentheses:
+                       $"{{(global::System.DateTime.UtcNow)}}". Without them it is an
+                       error.
                        Lexical form of the template text: TemplateText. */
 
 
@@ -498,18 +500,18 @@ Comment         ::= '//' [^#xA]*
 
 /* Template text: the content of a Template's String or CodeBlock. */
 
-TemplateText    ::= ( TemplateChar | Hole | Todo | '(' TemplateText ')' )*
+TemplateText    ::= ( TemplateChar | Placeholder | '{{' | '}}' | Todo | '(' TemplateText ')' )*
                     /* Parentheses nest, so a Todo's `code` may contain calls. */
 
-TemplateChar    ::= [^$()]
+TemplateChar    ::= [^{}()]      /* `$` included, except where it starts a Todo */
 
-Hole            ::= '$' Identifier
-                  | '$$'
+Placeholder     ::= '{' Identifier '}'
 
 Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
                     /* Emits a block comment `TODO(<RuleId>): note` in front of
                        `code`, or alone when there is no `code`. The note accepts {name}, {target} and
-                       {site}. Inside a String template, write the note's quotes as \". */
+                       {site} (not built yet), and {{ }} for braces. Inside a String template, write
+                       the note's quotes as \". */
 
 
 /* ------------------------------------------------------------------ */
@@ -729,13 +731,11 @@ Todo            ::= '$todo(' String ( ',' TemplateText )? ')'
  *   - Each fix holds its own examples. Two fixes that resolve the same code
  *     differently each repeat its first block. Fix-all tells a body's fixes
  *     apart by their order.
- *   - A hole is valid only where the occurrence binds it ($arguments needs a
- *     call or object creation, and so on).
  *   - `substitute` takes a reference occurrence; on any other it is an error.
  *     It replaces the expression the reference writes: a call with its
  *     arguments, a member access with its receiver, and a type name with what
  *     qualifies it. In a using directive or after `?.` it isn't offered.
- *   - After holes are filled in and each $todo is written as its comment, a
+ *   - After placeholders are filled in and each $todo is written as its comment, a
  *     `substitute` template parses as an expression, or as a type when the
  *     reference is a type name where only a type can go. An `add attribute` template
  *     parses as what goes inside one pair of attribute brackets: one attribute,

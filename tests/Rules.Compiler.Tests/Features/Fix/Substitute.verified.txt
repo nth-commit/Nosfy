@@ -18,6 +18,10 @@ reported SUB004 (warning) (86,67): No DateTime.Today
   86 |                 public System.DateTime Day() => System.DateTime.[|Today|];
      |                                                                   ^^^^^
 
+reported SUB005 (warning) (107,60): Stamp in UTC
+ 107 |                 public string Write() => System.DateTime.[|Now|].ToString();
+     |                                                            ^^^
+
 fixed SUB001 (18,68): Use UtcNow
   18 |                 public System.DateTime Read() => System.DateTime.[|Now|];
      |                                                                    ^^^
@@ -38,4 +42,8 @@ fixed SUB004 (86,67): Use the UTC date
   86 |                 public System.DateTime Day() => System.DateTime.[|Today|];
      |                                                                   ^^^^^
 
-Examples: 4 passed, 0 failed.
+fixed SUB005 (107,60): Use an interpolated UtcNow
+ 107 |                 public string Write() => System.DateTime.[|Now|].ToString();
+     |                                                            ^^^
+
+Examples: 5 passed, 0 failed.

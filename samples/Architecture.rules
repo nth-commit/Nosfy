@@ -316,7 +316,7 @@ rule ARCH005 "Serialize with System.Text.Json"
             ```
 
         // The template writes the type's full name; the fix adds the using and
-        // shortens it. Holes for the arguments aren't built yet, so a $todo marks
+        // shortens it. A template can't name the call's arguments, so a $todo marks
         // where they go, and the result doesn't compile until someone fills them in.
         fix "Use JsonSerializer.Serialize"
             substitute "global::System.Text.Json.JsonSerializer.Serialize($todo(\"Pass the value to serialize\"))"

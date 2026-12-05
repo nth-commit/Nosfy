@@ -10,11 +10,11 @@ rule SIN002 "Not an expression"
     fix "Broken"
         substitute "global::System.DateTime.UtcNow;;"
 
-rule SIN003 "A lone dollar"
+rule SIN003 "A lone brace"
     forbid System.DateTime.Now
 
-    fix "Price"
-        substitute "$ 5"
+    fix "Array"
+        substitute "new[] { global::System.DateTime.UtcNow }"
 
 rule SIN004 "An unclosed todo"
     forbid System.DateTime.Now
@@ -49,3 +49,21 @@ rule SIN008 "An error on a later line of a code block"
                 .UtcNow
                 .AddDays(1 +)
             ```
+
+rule SIN009 "An unknown placeholder"
+    forbid System.DateTime.Now
+
+    fix "Receiver"
+        substitute "{receiver}.ToUniversalTime()"
+
+rule SIN010 "An unknown placeholder in a note"
+    forbid System.DateTime.Now
+
+    fix "Note"
+        substitute "$todo(\"Use {arguments}\")"
+
+rule SIN011 "A global:: name in an interpolation hole"
+    forbid System.DateTime.Now
+
+    fix "Stamp"
+        substitute "$\"{{global::System.DateTime.UtcNow}}\""

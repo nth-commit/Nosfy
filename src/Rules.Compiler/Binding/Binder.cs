@@ -675,7 +675,8 @@ namespace Rules.Compiler.Binding
             var unit = Microsoft.CodeAnalysis.CSharp.SyntaxFactory.ParseCompilationUnit($"{before}{text}{after} class C {{ }}");
             var errors = unit.GetDiagnostics().Select(d =>
                 (d.Id, Message: d.GetMessage(System.Globalization.CultureInfo.InvariantCulture), Span: d.Location.SourceSpan, d.Severity));
-            if (ReportCSharpErrors(template, errors, before.Length, text.Length, map))
+            if (ReportCSharpErrors(template, errors, before.Length, text.Length, map)
+                || ReportGlobalInInterpolation(template, unit, before.Length, text.Length, map))
             {
                 return null;
             }
@@ -708,7 +709,7 @@ namespace Rules.Compiler.Binding
         /// <summary>
         /// `substitute T` replaces the flagged reference with the template's C#: a call with its
         /// arguments, a member access with its receiver, or a name. Each `$todo` becomes a TODO
-        /// marker comment. Holes such as `$arg0` aren't built yet.
+        /// marker comment. Placeholders such as `{name}` aren't built yet.
         /// </summary>
         private BoundFixAction? BindSubstitute(SubstituteActionSyntax substitute, BoundEffect? effect)
         {
@@ -740,7 +741,8 @@ namespace Rules.Compiler.Binding
                 (d.Id, Message: d.GetMessage(System.Globalization.CultureInfo.InvariantCulture),
                  Span: d.Id == "CS1073" && skipped.Span.Length > 0 ? skipped.Span : d.Location.SourceSpan,
                  d.Severity));
-            if (ReportCSharpErrors(template, errors, 0, text.Length, map))
+            if (ReportCSharpErrors(template, errors, 0, text.Length, map)
+                || ReportGlobalInInterpolation(template, expression, 0, text.Length, map))
             {
                 return null;
             }
@@ -769,6 +771,31 @@ namespace Rules.Compiler.Binding
                 var descriptor = CSharpErrors.GetOrAdd(error.Id, id => new Microsoft.CodeAnalysis.DiagnosticDescriptor(
                     id, "C# error in a fix template", "{0}", "Rules.Compiler", Microsoft.CodeAnalysis.DiagnosticSeverity.Error, true));
                 _diagnostics.Add(new RulesDiagnostic(descriptor, TemplatePlace(template, error.Span, before, length, map), error.Message));
+            }
+
+            return any;
+        }
+
+        /// <summary>
+        /// Reports each interpolation hole that starts with `global::`. C# reads the hole's first
+        /// ':' as the start of its format, so `{global::System.DateTime.UtcNow}` is the name
+        /// `global` with a format, and the fix would write code that doesn't compile. Returns
+        /// whether there were any.
+        /// </summary>
+        private bool ReportGlobalInInterpolation(Token template, Microsoft.CodeAnalysis.SyntaxNode root, int before, int length, int[] map)
+        {
+            var any = false;
+            foreach (var hole in root.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.InterpolationSyntax>())
+            {
+                if (hole.Expression is Microsoft.CodeAnalysis.CSharp.Syntax.IdentifierNameSyntax { Identifier.Text: "global" }
+                    && hole.FormatClause is { } format
+                    && format.FormatStringToken.Text.StartsWith(":", System.StringComparison.Ordinal))
+                {
+                    any = true;
+                    var span = TextSpan.FromBounds(hole.Expression.SpanStart, format.Span.End);
+                    Error(TemplatePlace(template, span, before, length, map),
+                        "In an interpolation hole, C# reads the first ':' of 'global::' as the start of a format; put the expression in parentheses, as in {{(global::System.DateTime.UtcNow)}}");
+                }
             }
 
             return any;
@@ -881,11 +908,17 @@ namespace Rules.Compiler.Binding
             }
         }
 
+        /// <summary>The placeholders a template's C# may name; none is built yet.</summary>
+        private static readonly string[] TemplatePlaceholders = { "name" };
+
+        /// <summary>The placeholders a $todo's note may name; none is built yet.</summary>
+        private static readonly string[] NotePlaceholders = { "name", "target", "site" };
+
         /// <summary>
-        /// Writes template text as C#, from <paramref name="start"/>: `$$` as `$`, and each
-        /// `$todo("note")` or `$todo("note", code)` as a comment `/* TODO(RuleId): note */`
-        /// before the code. Parentheses nest; with <paramref name="nested"/>, an unmatched `)`
-        /// ends the text, and <paramref name="end"/> is where.
+        /// Writes template text as C#, from <paramref name="start"/>: `{{` and `}}` as braces, and
+        /// each `$todo("note")` or `$todo("note", code)` as a comment `/* TODO(RuleId): note */`
+        /// before the code. Any other `$` is C#. Parentheses nest; with <paramref name="nested"/>,
+        /// an unmatched `)` ends the text, and <paramref name="end"/> is where.
         /// </summary>
         private bool ExpandTemplate(Token template, string text, int start, TemplateCode code, bool nested, out int end)
         {
@@ -907,38 +940,27 @@ namespace Rules.Compiler.Binding
 
                     depth--;
                 }
-                else if (c == '$')
+                else if (c == '{' || c == '}')
                 {
-                    if (i + 1 < text.Length && text[i + 1] == '$')
+                    if (!Brace(template, text, i, TemplatePlaceholders, "a fix template", out var next))
                     {
-                        code.Append('$', i);
-                        i++;
-                        continue;
+                        end = i;
+                        return false;
                     }
 
-                    var name = new string(text.Skip(i + 1).TakeWhile(ch => char.IsLetterOrDigit(ch) || ch == '_').ToArray());
-                    if (name == "todo" && i + 5 < text.Length && text[i + 5] == '(')
+                    code.Append(c, i);
+                    i = next;
+                    continue;
+                }
+                else if (c == '$' && string.CompareOrdinal(text, i, "$todo(", 0, 6) == 0)
+                {
+                    if (!ExpandTodo(template, text, i + 6, code, out i))
                     {
-                        if (!ExpandTodo(template, text, i + 6, code, out i))
-                        {
-                            end = i;
-                            return false;
-                        }
-
-                        continue;
+                        end = i;
+                        return false;
                     }
 
-                    if (name.Length == 0)
-                    {
-                        Error(template.Span, "A '$' in a template starts a hole or $todo; write '$$' for a '$' of its own");
-                    }
-                    else
-                    {
-                        NotSupported(template.Span, $"A hole in a 'substitute' template ('${name}')");
-                    }
-
-                    end = i;
-                    return false;
+                    continue;
                 }
 
                 code.Append(c, i);
@@ -953,6 +975,51 @@ namespace Rules.Compiler.Binding
 
             return true;
         }
+
+        /// <summary>
+        /// A brace in template text at <paramref name="at"/>: `{{` or `}}` is a brace of its own,
+        /// and <paramref name="next"/> is its second character. A placeholder such as `{name}`
+        /// isn't built yet; anything else is an error.
+        /// </summary>
+        private bool Brace(Token template, string text, int at, string[] placeholders, string where, out int next)
+        {
+            var c = text[at];
+            next = at + 1;
+            if (next < text.Length && text[next] == c)
+            {
+                return true;
+            }
+
+            var close = c == '{' ? text.IndexOf('}', at + 1) : -1;
+            var name = close > at ? text.Substring(at + 1, close - at - 1) : "";
+            if (name.Length > 0 && name.All(ch => char.IsLetterOrDigit(ch) || ch == '_'))
+            {
+                var place = TemplateSpan(template, at, close + 1);
+                if (placeholders.Contains(name))
+                {
+                    NotSupported(place, $"The '{{{name}}}' placeholder in {where}");
+                }
+                else
+                {
+                    var names = placeholders.Select(p => $"{{{p}}}").ToList();
+                    var known = names.Count == 1 ? names[0] : string.Join(", ", names.Take(names.Count - 1)) + " or " + names[names.Count - 1];
+                    Error(place, $"Unknown placeholder '{{{name}}}' in {where}; use {known}, and '{{{{' and '}}}}' for braces of their own");
+                }
+
+                return false;
+            }
+
+            Error(TemplateSpan(template, at, at + 1), c == '{'
+                ? $"A '{{' in {where} starts a placeholder; write '{{{{' for a brace of its own"
+                : $"Write '}}}}' for a '}}' of its own in {where}");
+            return false;
+        }
+
+        /// <summary>The place in the rules file of a span of a template token's value; the whole template without the file's text.</summary>
+        private TextSpan TemplateSpan(Token template, int start, int end) =>
+            FileOffset(template, start) is { } from && FileOffset(template, Math.Max(start, end)) is { } to
+                ? TextSpan.FromBounds(from, Math.Max(from, to))
+                : template.Span;
 
         /// <summary>`$todo("note")` or `$todo("note", code)`, from just after `$todo(`; <paramref name="end"/> is at its `)`.</summary>
         private bool ExpandTodo(Token template, string text, int start, TemplateCode code, out int end)
@@ -980,6 +1047,17 @@ namespace Rules.Compiler.Binding
                         closed = true;
                         i++;
                         break;
+                    }
+                    else if (text[i] == '{' || text[i] == '}')
+                    {
+                        if (!Brace(template, text, i, NotePlaceholders, "a $todo's note", out var next))
+                        {
+                            end = i;
+                            return false;
+                        }
+
+                        note.Append(text[i]);
+                        i = next;
                     }
                     else
                     {
