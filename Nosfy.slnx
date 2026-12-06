@@ -7,6 +7,7 @@
     <Project Path="src/Nosfy.Compiler/Nosfy.Compiler.csproj" />
     <Project Path="src/Nosfy.Engine/Nosfy.Engine.csproj" />
     <Project Path="src/Nosfy.ExampleRunner/Nosfy.ExampleRunner.csproj" />
+    <Project Path="src/Nosfy.LanguageServer/Nosfy.LanguageServer.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Nosfy.Compiler.Tests/Nosfy.Compiler.Tests.csproj" />

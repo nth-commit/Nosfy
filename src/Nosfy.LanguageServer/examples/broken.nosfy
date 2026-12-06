@@ -1,0 +1,18 @@
+namespace Contoso version 1
+
+selector Awaitable
+    method
+    returns System.Threading.Tasks.Task
+
+rule DEMO001 "Awaitable methods end with Async"
+    severity warnin
+    require suffix "Async"
+        Awaitable
+
+rule DEMO002 "Async methods are awaitable"
+    severity error
+    forbid async
+        not Awaitabl
+
+rule DEMO003 "Nothing yet"
+    

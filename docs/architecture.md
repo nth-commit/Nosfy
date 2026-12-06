@@ -51,6 +51,7 @@ The root [README](../README.md#compared-with-other-tools) compares Nosfy with Ar
 | [src/Nosfy.Compiler](../src/Nosfy.Compiler) | Incremental source generator: lexer, parser, binder, emitter |
 | [src/Nosfy.Engine](../src/Nosfy.Engine) | Analyzer base class, symbol matching and code fix support, compiled into each rule set |
 | [src/Nosfy.ExampleRunner](../src/Nosfy.ExampleRunner) | Runs a `.nosfy` file's examples against the built analyzer |
+| [src/Nosfy.LanguageServer](../src/Nosfy.LanguageServer) | A prototype language server for `.nosfy` files, over stdio, on MiniDsl's generic server |
 | [samples/Architecture.nosfy](../samples/Architecture.nosfy), [samples/Style.nosfy](../samples/Style.nosfy) | Rule sets that use most of the language, with [samples/Architecture.cs](../samples/Architecture.cs) for their custom code |
 | [samples/Minimal](../samples/Minimal) | A small rule set and a console app that uses it |
 | [tests/Nosfy.Compiler.Tests](../tests/Nosfy.Compiler.Tests) | Parser, binder, generator, example runner, error contract and robustness tests, a grammar checker, and a snapshot of the generated parser |
@@ -97,6 +98,10 @@ The generator writes nothing for a file with errors. See [Errors](errors.md) for
 ### Example runner
 
 `Nosfy.ExampleRunner` is a `net10.0` console app. `build/Nosfy.targets` runs it after each build of a rule set, from the package's `tools/runner` or built from a checkout, on every `.nosfy` file, and skips it when no `.nosfy` file or the assembly changed. It compiles the examples against reference assemblies from the Basic.Reference.Assemblies packages, adds the assemblies of the file's `package` items, and loads the built analyzer. It restores packages in its own process with NuGet's libraries (NuGet.Commands), without MSBuild, and remembers the assemblies it found under `obj/nosfy/packages/`. A run that only reads remembered lists doesn't load NuGet. Every file's restore starts before the first file runs, so restores overlap each other and the files before them. See [When examples run](examples.md#when-examples-run).
+
+### Language server
+
+`Nosfy.LanguageServer` is a prototype `net10.0` console app that speaks the Language Server Protocol over stdio. It is MiniDsl's generic server (the `MiniDsl.LanguageServer` package) with Nosfy's compiler: on each change it compiles the whole file with `NosfyGrammar.Compile<BoundRuleSet>(text, options, sweep: true)`, which takes about a millisecond for a sample rule set. It publishes the problems as diagnostics with their NOSFY IDs, gives the file, its selectors and its rules as symbols, and highlights tokens by kind and by the node around them. It completes from what the generated parser expects at the cursor, and offers the file's selectors where a name can stand. A condition that names a selector reads it with the name's span, so a name goes to its selector and a selector finds the names that use it.
 
 ### Parser generator
 

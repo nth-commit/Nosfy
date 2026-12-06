@@ -45,7 +45,8 @@ namespace Nosfy.Compiler.Binding
                 return (true, Error(reference.Span, $"Selector '{reference.Text}' refers to itself: {string.Join(" -> ", loop)}"));
             }
 
-            binding.Read<BoundPredicate>(selector);
+            // The reference's span lets an editor go from the name to the selector.
+            binding.Read<BoundPredicate>(selector, reference.Span);
             return (true, null);
         }
 
