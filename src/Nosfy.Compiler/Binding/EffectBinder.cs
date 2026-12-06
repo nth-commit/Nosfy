@@ -1,0 +1,312 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using Microsoft.CodeAnalysis.Text;
+using Nosfy.Compiler.Language;
+using static Nosfy.Compiler.Binding.BoundProblems;
+using static Nosfy.Compiler.Language.TreeReading;
+using Problem = Nosfy.Compiler.Language.NosfyGrammar.Problem;
+
+namespace Nosfy.Compiler.Binding
+{
+    /// <summary>
+    /// Binds an effect: what it flags, the conditions on the occurrence, and the `in` or `to`
+    /// after them. Its conditions bind in <see cref="ConditionBinder"/>.
+    /// </summary>
+    internal sealed class EffectBinder : SectionBinder
+    {
+        public EffectBinder(BindSession session)
+            : base(session)
+        {
+        }
+
+        /// <summary>What an effect reports, for errors.</summary>
+        public static string Flags(BoundEffect effect) => effect switch
+        {
+            BoundForbidUse => "references",
+            BoundForbidConversion => "conversions",
+            BoundForbidAttribute => "attributes",
+            BoundForbidModifier => "modifiers",
+            BoundRequireModifier or BoundRequireAttribute => "declarations that lack something",
+            BoundForbidName or BoundRequireName => "names",
+            BoundForbidFile or BoundRequireFile => "files",
+        };
+
+        /// <summary>
+        /// Splits an effect's top-level conditions into the occurrence's and the `in` or `to`
+        /// after them, which the parser puts last. An `attribute T` or `modifier M` among the
+        /// occurrence's conditions makes the occurrence that attribute or keyword, and name tests
+        /// make it the declaration's name; the other conditions then test the declaration it is
+        /// on. A `require` takes one of these, and reports the declarations that lack it.
+        /// </summary>
+        /// <param name="verbToken">forbid, require or restrict.</param>
+        /// <param name="lines">The lines of the effect's conditions, joined by AND.</param>
+        public NosfyGrammar.Bound<BoundEffect> BindEffect(Token verbToken, IReadOnlyList<NosfyGrammar.BlockLine> lines)
+        {
+            var verb = verbToken.Text;
+            var restrict = verb == "restrict";
+            var require = verb == "require";
+            var context = restrict ? ConditionContext.Restrict : ConditionContext.Effect;
+            var segments = ConditionBinder.Segments(lines);
+
+            // The conditions before the first `in` or `to` describe the occurrence; that keyword takes the rest.
+            var locateAt = segments.FindIndex(s => s is NosfyGrammar.LocateSyntax);
+            var locate = locateAt >= 0 && segments[locateAt] is NosfyGrammar.LocateSyntax firstLocate ? firstLocate : null;
+            var occurrence = locateAt >= 0 ? segments.GetRange(0, locateAt) : segments;
+
+            // The first attribute, modifier, name test or file decides what the occurrence is.
+            // Name tests side by side make up one name.
+            var attachedIndexes = Enumerable.Range(0, occurrence.Count)
+                .Where(i => ConditionBinder.Attached(occurrence[i]) != null)
+                .ToList();
+            var first = attachedIndexes.Count > 0 ? ConditionBinder.Attached(occurrence[attachedIndexes[0]]) : null;
+            var attribute = first as NosfyGrammar.AttributePrimarySyntax;
+            var modifier = first as NosfyGrammar.ModifierPrimarySyntax;
+            var file = first as NosfyGrammar.FilePrimarySyntax;
+            var nameIndexes = first is NosfyGrammar.NameTestSyntax ? attachedIndexes.Where(i => ConditionBinder.Attached(occurrence[i]) is NosfyGrammar.NameTestSyntax).ToList() : new List<int>();
+            var nameTests = nameIndexes.Select(i => (NosfyGrammar.NameTestSyntax)ConditionBinder.Attached(occurrence[i])!).ToList();
+            var keyword = modifier == null ? null : ModifierText(modifier.Node);
+            var attached = attribute != null ? $"attribute {attribute.TypeRef}"
+                : modifier != null ? $"modifier {keyword}"
+                : nameTests.Count > 0 ? string.Join(" ", nameTests.Select(NameBinder.Describe))
+                : file != null ? $"file \"{file.String?.Text}\""
+                : null;
+            TextSpan attachedSpan = attribute != null ? attribute.Node.Span
+                : modifier != null ? modifier.Node.Span
+                : file != null ? file.Node.Span
+                : nameTests.Count > 0 ? TextSpan.FromBounds(nameTests[0].Node.Span.Start, nameTests[nameTests.Count - 1].Node.Span.End)
+                : default;
+            var problems = attachedIndexes.Skip(1).Except(nameIndexes)
+                .Select(extra => Error(ConditionBinder.SpanOf(occurrence[extra]), $"An occurrence is one attribute, modifier, name or file, and this effect's is '{attached}'"))
+                .ToList();
+
+            // `X as Y` makes the occurrence a conversion: X tests the type converted from, Y the type
+            // converted to, and the other conditions test the converted-from type where it is.
+            var conversions = occurrence.Select(s => s is ConditionBinder.ConversionSegment c ? c : null).OfType<ConditionBinder.ConversionSegment>().ToList();
+            var conversion = conversions.FirstOrDefault();
+            problems.AddRange(conversions.Skip(1)
+                .Select(extra => Error(Keyword(extra.Conversion.Node).Span, "An occurrence is one conversion, and this effect already has an 'as'; put this check in a rule of its own")));
+            if (conversion != null && attached != null)
+            {
+                problems.Add(Error(Keyword(conversion.Conversion.Node).Span, $"An occurrence is one attribute, modifier, name, file or conversion, and this effect's is '{attached}'"));
+            }
+
+            var occurrenceIndexes = attribute != null || modifier != null || file != null ? new List<int> { attachedIndexes[0] } : nameIndexes;
+            var conditions = occurrence.Where((s, i) => !occurrenceIndexes.Contains(i) && s is not ConditionBinder.ConversionSegment).ToList();
+            var occurs = attribute != null ? "an attribute" : modifier != null ? "a modifier" : nameTests.Count > 0 ? "a name" : file != null ? "a file" : null;
+            var bound = Conditions.BindOperands(conditions, context with { AttachedOccurrence = occurs, Conversion = conversion != null });
+
+            // An attribute without its type has a syntax error, so it fails.
+            var attributeType = attribute == null ? NosfyGrammar.Bound<BoundAttributeType>.Absent
+                : attribute.TypeRef is { } typeName ? References.BindAttributeType(typeName)
+                : NosfyGrammar.Bound<BoundAttributeType>.Failed;
+            var shape = nameTests.Count > 0 ? NameBinder.BindNameShape(nameTests) : NosfyGrammar.Bound<BoundNameShape>.Absent;
+            var glob = file != null ? NameBinder.BindFileGlob(file) : NosfyGrammar.Bound<string>.Absent;
+            var (source, converted) = conversion != null
+                ? Conditions.BindConversionParts(conversion)
+                : (NosfyGrammar.Bound<BoundPredicate>.Absent, NosfyGrammar.Bound<BoundPredicate>.Absent);
+            problems.AddRange(bound.Problems.Concat(attributeType.Problems).Concat(shape.Problems).Concat(glob.Problems).Concat(source.Problems).Concat(converted.Problems));
+
+            // What a `require` or `restrict` lacks, in order; each fails the effect.
+            var lacks = new List<Problem?>
+            {
+                require && conversion != null
+                    ? Error(Keyword(conversion.Conversion.Node).Span, "'as' makes the occurrence a conversion, which 'forbid' and 'restrict' report; a 'require' needs what each declaration must have, such as 'modifier sealed'")
+                    : null,
+                require && conversion == null && attached == null
+                    ? Error(verbToken.Span, "A 'require' needs what each declaration must have, such as 'modifier sealed', 'attribute Serializable', 'suffix \"Async\"' or 'file \"{name}.cs\"'")
+                    : null,
+                require && glob.TryGet(out var requiredGlob) && requiredGlob.IndexOfAny(new[] { '*', '?' }) >= 0
+                    ? Error(file!.String!.Span, "A 'require file' with a wildcard can't say which file name would satisfy it; give the whole name, as in 'file \"{name}.cs\"'")
+                    : null,
+                require && nameTests.FirstOrDefault(t => NameBinder.NameKeyword(t).Text == "word") is { } word
+                    ? Error(NameBinder.NameKeyword(word).Span, "A 'require' with 'word' can't say which name would satisfy it; require a 'prefix' or 'suffix', or use 'word' in a 'forbid'")
+                    : null,
+                require && attached != null && conditions.Count == 0 && locate == null
+                    ? Error(verbToken.Span, $"A 'require' needs a condition that says which declarations must have '{attached}', such as a kind, a selector or 'in', as in 'class' on the line after 'require modifier sealed'")
+                    : null,
+                require && keyword == "const"
+                    ? Error(attachedSpan, "A const needs a constant value, so adding the keyword can't meet 'require modifier const'; use 'forbid' for the declarations that must not be const")
+                    : null,
+            };
+
+            var where = NosfyGrammar.Bound<BoundPredicate>.Absent;
+            var allowed = NosfyGrammar.Bound<BoundPredicate>.Absent;
+            if (restrict)
+            {
+                if (locate == null)
+                {
+                    lacks.Add(Error(verbToken.Span, "A 'restrict' needs 'to' and where the occurrence is allowed, as in 'restrict Infrastructure to Contoso.**.Composition'"));
+                }
+                else if (Keyword(locate.Node) is { Text: not "to" } locateKeyword)
+                {
+                    lacks.Add(Error(locateKeyword.Span, $"A 'restrict' says where the occurrence is allowed with 'to'; '{locateKeyword.Text}' can't come before it"));
+                }
+                else
+                {
+                    // Like `in`'s operand, `to`'s tests declarations, each on its own.
+                    allowed = Conditions.BindConditions(segments, locateAt + 1, ConditionContext.Symbol);
+                    lacks.AddRange(allowed.Problems);
+                }
+
+                if (conditions.Count == 0 && attached == null && conversion == null)
+                {
+                    lacks.Add(Error(verbToken.Span, "A 'restrict' needs an occurrence before 'to', such as a name or a selector"));
+                }
+            }
+            else if (locate != null)
+            {
+                where = Conditions.BindLocate(locate, segments, locateAt + 1, context);
+                lacks.AddRange(where.Problems);
+            }
+
+            var lacking = lacks.OfType<Problem>().ToList();
+
+            problems.AddRange(lacking);
+
+            // The effect fails when it lacks something, beyond what is wrong inside `to` or `in`.
+            var failed = !bound.HasValue || attributeType.IsFailed() || shape.IsFailed() || glob.IsFailed() || allowed.IsFailed() || where.IsFailed()
+                || (conversion != null && (!source.HasValue || !converted.HasValue || conversions.Count > 1 || attached != null))
+                || lacking.Count > allowed.Problems.Count + where.Problems.Count;
+            if (failed)
+            {
+                return Fail<BoundEffect>(problems);
+            }
+
+            var tested = All(bound.Value.Select(b => (BoundPredicate?)b).ToArray());
+            if (conversion != null)
+            {
+                // A conversion gets no allowance for matching its own conditions: those test a type,
+                // and `to` tests the declarations around the conversion.
+                BoundPredicate? place = restrict ? new BoundNotPredicate(new BoundInPredicate(allowed.Value))
+                    : where.TryGet(out var at) ? at
+                    : (BoundPredicate?)null;
+                var occurring = All(new BoundPredicate?[] { source.Value }.Concat(bound.Value.Select(b => (BoundPredicate?)b)).Append(place).ToArray());
+                return NosfyGrammar.Bound<BoundEffect>.Of(new BoundForbidConversion(source.Value, converted.Value, occurring)).With(problems);
+            }
+
+            if (attached != null)
+            {
+                // An attached occurrence gets no allowance for matching its own conditions: the
+                // declaration carrying it always does.
+                var declaration = restrict
+                    ? All(tested, new BoundNotPredicate(new BoundInPredicate(allowed.Value)))
+                    : All(tested, where.TryGet(out var located) ? located : (BoundPredicate?)null);
+                if ((keyword != null || glob.HasValue) && CheckCanCarry(declaration, keyword, attachedSpan) is { } cannot)
+                {
+                    problems.Add(cannot);
+                }
+
+                BoundEffect effect = shape.TryGet(out var name) ? (require ? new BoundRequireName(name, declaration) : new BoundForbidName(name, declaration))
+                    : glob.TryGet(out var fileGlob) ? (require ? new BoundRequireFile(fileGlob, declaration) : new BoundForbidFile(fileGlob, declaration))
+                    : (require, keyword) switch
+                    {
+                        (true, null) => new BoundRequireAttribute(attributeType.Value, declaration),
+                        (true, _) => new BoundRequireModifier(keyword, declaration),
+                        (false, null) => new BoundForbidAttribute(attributeType.Value, declaration),
+                        (false, _) => new BoundForbidModifier(keyword, declaration),
+                    };
+                return NosfyGrammar.Bound<BoundEffect>.Of(effect).With(problems);
+            }
+
+            // A reference is allowed where `to` holds, and where its own conditions hold around
+            // it, so infrastructure may use infrastructure.
+            var target = restrict
+                ? All(tested, new BoundNotPredicate(new BoundInPredicate(new BoundOrPredicate(ImmutableArray.Create(allowed.Value, tested)))))
+                : All(tested, where.TryGet(out var reached) ? reached : (BoundPredicate?)null);
+            return NosfyGrammar.Bound<BoundEffect>.Of(new BoundForbidUse(target)).With(problems).With(UnnamedCustomWarnings(target));
+        }
+
+        /// <summary>
+        /// A modifier occurrence whose declarations can't spell the keyword, as far as their
+        /// kinds tell: `require modifier sealed` on namespaces could never report.
+        /// </summary>
+        /// <param name="keyword">The modifier; null for a `file` occurrence, which only types carry.</param>
+        private Problem? CheckCanCarry(BoundPredicate declaration, string? keyword, TextSpan span)
+        {
+            var kinds = DeclarationKindsOf.Of(declaration, name => Selectors.ConditionOf(name));
+            if (keyword == null)
+            {
+                return (kinds & DeclarationKinds.Type) == 0
+                    ? Error(span, $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, and 'file' checks the documents that top-level types are declared in, so it would never report")
+                    : null;
+            }
+
+            var spelling = DeclarationKindsOf.Spelling(keyword);
+            return (kinds & spelling) == 0
+                ? Error(span, $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, which can't be '{keyword}', so it would never report; 'modifier {keyword}' goes on {DeclarationKindsOf.Describe(spelling)}")
+                : null;
+        }
+
+        /// <summary>
+        /// A warning for each `custom` that the target of a reference occurrence calls with
+        /// nothing beside it naming a type or member. The analyzer can't tell which names such a
+        /// target matches, so it binds every name in the code and calls the method on each
+        /// reference. A `custom` reached through a selector is reported at the selector's
+        /// reference.
+        /// </summary>
+        private IReadOnlyList<Problem> UnnamedCustomWarnings(BoundPredicate target) =>
+            UnnamedCustoms(target, null, new HashSet<string>())
+                .Select(found =>
+                {
+                    var (custom, through) = found;
+                    var place = through == null ? $"'custom {custom.Method}'" : $"'custom {custom.Method}' in selector {through.Name}";
+                    return Warning(
+                        NosfyDiagnostics.UnconstrainedCustom,
+                        through?.Span ?? custom.Span,
+                        $"{place} runs on every reference in the project. Refine the selection to reduce calls to the custom method.");
+                })
+                .ToList();
+
+        /// <summary>The `custom` tests in <paramref name="condition"/> that no name narrows, each with the outermost selector it is reached through.</summary>
+        private IEnumerable<(BoundCustomPredicate Custom, BoundSelectorPredicate? Through)> UnnamedCustoms(BoundPredicate condition, BoundSelectorPredicate? through, HashSet<string> seen) => condition switch
+        {
+            BoundCustomPredicate custom => new[] { (custom, through) },
+
+            // The operands of an AND are tested in order, but any one that names its symbols
+            // lets the analyzer skip every other name.
+            BoundAndPredicate and => and.Operands.Any(o => NamesItsSymbols(o, new HashSet<string>()))
+                ? Enumerable.Empty<(BoundCustomPredicate, BoundSelectorPredicate?)>()
+                : and.Operands.SelectMany(o => UnnamedCustoms(o, through, seen)).ToList(),
+            BoundOrPredicate or => or.Operands.SelectMany(o => UnnamedCustoms(o, through, seen)).ToList(),
+            BoundNotPredicate not => UnnamedCustoms(not.Operand, through, seen),
+            BoundInPredicate @in => UnnamedCustoms(@in.Operand, through, seen),
+            BoundRelationPredicate relation => UnnamedCustoms(relation.Operand, through, seen),
+            BoundViaPredicate via => UnnamedCustoms(via.Method, through, seen),
+            BoundSelectorPredicate selector => seen.Add(selector.Name) && Selectors.ConditionOf(selector.Name) is { } selected
+                ? UnnamedCustoms(selected, through ?? selector, seen)
+                : Enumerable.Empty<(BoundCustomPredicate, BoundSelectorPredicate?)>(),
+            _ => Enumerable.Empty<(BoundCustomPredicate, BoundSelectorPredicate?)>(),
+        };
+
+        /// <summary>
+        /// Whether <paramref name="condition"/> matches only symbols it names: a type or member, a
+        /// pattern with a name in it, all of the operands of an `or`, or any operand of an AND.
+        /// </summary>
+        private bool NamesItsSymbols(BoundPredicate condition, HashSet<string> seen) => condition switch
+        {
+            BoundSymbolPredicate => true,
+            BoundGlobPredicate glob => glob.Parts.Any(p => p != "*" && p != "**"),
+            BoundAndPredicate and => and.Operands.Any(o => NamesItsSymbols(o, seen)),
+            BoundOrPredicate or => or.Operands.All(o => NamesItsSymbols(o, seen)),
+            BoundSelectorPredicate selector => seen.Add(selector.Name) && Selectors.ConditionOf(selector.Name) is { } selected && NamesItsSymbols(selected, seen),
+            _ => false,
+        };
+
+        /// <summary>The conditions that are there, joined by AND: `any` for none, the condition itself for one.</summary>
+        private static BoundPredicate All(params BoundPredicate?[] conditions)
+        {
+            var present = conditions
+                .Where(c => c.HasValue)
+                .SelectMany(c => c!.Value is BoundAndPredicate and ? and.Operands : ImmutableArray.Create(c.Value))
+                .ToImmutableArray();
+            return present.Length switch
+            {
+                0 => new BoundKeywordPredicate("any"),
+                1 => present[0],
+                _ => new BoundAndPredicate(present),
+            };
+        }
+    }
+}

@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 
@@ -9,9 +7,6 @@ namespace Nosfy.Compiler.Language
     public sealed record ParseResult(NosfyGrammar.FileSyntax File, ImmutableArray<NosfyDiagnostic> Diagnostics)
     {
         public bool HasErrors => Diagnostics.Any(d => d.IsError);
-
-        /// <summary>Where each line the lexer couldn't read starts; such a line gets no other syntax errors.</summary>
-        internal ImmutableHashSet<int> LexicalLines { get; init; } = ImmutableHashSet<int>.Empty;
     }
 
     /// <summary>
@@ -26,23 +21,8 @@ namespace Nosfy.Compiler.Language
     {
         public static ParseResult Parse(string text)
         {
-            var diagnostics = new List<NosfyDiagnostic>();
-            var tokens = Lexer.Lex(text, diagnostics);
-            var lexical = diagnostics.Count;
-            var result = NosfyGrammar.Parse(tokens);
-            diagnostics.AddRange(result.Diagnostics.Select(d => new NosfyDiagnostic(NosfyDiagnostics.SyntaxError, d.Span, d.Message)));
-
-            // One error per mistake: a line the lexer couldn't read gets no parser errors as well.
-            var badLines = diagnostics.Take(lexical).Select(d => LineStart(text, d.Span.Start)).ToImmutableHashSet();
-            var kept = diagnostics.Where((d, i) => i < lexical || !badLines.Contains(LineStart(text, d.Span.Start)));
-            return new ParseResult(new NosfyGrammar.FileSyntax(result.Root), kept.OrderBy(d => d.Span.Start).ToImmutableArray())
-            {
-                LexicalLines = badLines,
-            };
+            var compilation = NosfyGrammar.Compile(text);
+            return new ParseResult(compilation.Syntax, compilation.Problems.Select(NosfyDiagnostics.From).ToImmutableArray());
         }
-
-        /// <summary>Where the line holding <paramref name="offset"/> starts.</summary>
-        internal static int LineStart(string text, int offset) =>
-            offset == 0 ? 0 : text.LastIndexOf('\n', Math.Min(offset, text.Length) - 1) + 1;
     }
 }

@@ -1,0 +1,110 @@
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using System.Text;
+using Microsoft.CodeAnalysis.Text;
+using Nosfy.Compiler.Language;
+using static Nosfy.Compiler.Binding.BoundProblems;
+using static Nosfy.Compiler.Language.TreeReading;
+using Kind = Nosfy.Compiler.Language.NosfyGrammar.Kind;
+using Node = Nosfy.Compiler.Language.NosfyGrammar.Node;
+
+namespace Nosfy.Compiler.Binding
+{
+    /// <summary>
+    /// Binds a file as a whole: its header, its namespace and class name, and its items in
+    /// order, each in the binder of its section.
+    /// </summary>
+    internal sealed class FileBinder : SectionBinder
+    {
+        public FileBinder(BindSession session)
+            : base(session)
+        {
+        }
+
+        public NosfyGrammar.Bound<BoundRuleSet> Bind(NosfyGrammar.FileSyntax syntax)
+        {
+            var facts = Session.Facts;
+            var className = facts.Options.ClassName;
+            var header = facts.Header;
+            var items = facts.Items;
+
+            // Only the first line can be a header.
+            var problems = facts.MisplacedHeaders
+                .Select(FirstToken)
+                .Select(keyword => SyntaxError(keyword.Span, $"Expected 'rule', 'selector', 'prelude', 'target' or 'package', found '{keyword.Text}'"))
+                .ToList();
+
+            // Errors about the file as a whole point at its namespace, or, without one, at its first using or item.
+            var headerSpan = header.Span ?? new TextSpan(
+                facts.UsingLines.Select(u => u.Node.Span.Start)
+                    .Concat(items.Where(i => i.Kind is Kind.Selector or Kind.Rule || (i.Kind is Kind.Prelude or Kind.Target or Kind.Package && i.ErrorAtEnd() == null)).Select(i => i.Span.Start))
+                    .DefaultIfEmpty(0)
+                    .Min(),
+                0);
+
+            if (facts.Namespace.Error is { } namespaceError)
+            {
+                problems.Add(Error(headerSpan, namespaceError));
+            }
+
+            // The file's name is the class's, so it has to be one C# accepts.
+            if (!Microsoft.CodeAnalysis.CSharp.SyntaxFacts.IsValidIdentifier(className)
+                || Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetKeywordKind(className) != Microsoft.CodeAnalysis.CSharp.SyntaxKind.None)
+            {
+                problems.Add(Error(headerSpan, $"A rules file's name is its analyzer's class name, so '{className}' must be a C# identifier that isn't a keyword; rename the file, as in '{Suggest(className)}.nosfy'"));
+            }
+
+            if (header.Version is { } version && version.Text != "1")
+            {
+                problems.Add(Error(version.Span, $"Unknown language version {version.Text}; this compiler understands version 1"));
+            }
+
+            // The facts kept the first of each alias, import and selector name; the file reports the rest.
+            problems.AddRange(facts.Usings.Errors.Concat(facts.Selectors.Errors));
+            var examples = ExampleSetupBinder.Bind(items, facts.Usings.Bound);
+
+            // Every selector binds, in file order, then every rule; a selector a condition refers to
+            // binds sooner. Each reports its own problems.
+            foreach (var selector in items.Where(i => i.Kind == Kind.Selector))
+            {
+                Session.Binding.Read<BoundPredicate>(selector);
+            }
+
+            var bound = items
+                .Where(item => item.Kind == Kind.Rule)
+                .Select(rule => Session.Binding.Read<BoundRule>(rule))
+                .Where(rule => rule.HasValue)
+                .Select(rule => rule.Value)
+                .ToImmutableArray();
+            return examples
+                .Select(setup => new BoundRuleSet(facts.Namespace.Name, className, Selectors.Ordered(), bound, setup))
+                .After(problems);
+        }
+
+        /// <summary>A class name like the file name: "unresolved-name" gives "UnresolvedName", "default" gives "Default".</summary>
+        private static string Suggest(string fileName)
+        {
+            var name = new StringBuilder();
+            var startOfWord = true;
+            foreach (var c in fileName)
+            {
+                if (!char.IsLetterOrDigit(c))
+                {
+                    startOfWord = true;
+                    continue;
+                }
+
+                name.Append(startOfWord ? char.ToUpperInvariant(c) : c);
+                startOfWord = false;
+            }
+
+            if (name.Length == 0)
+            {
+                return "Rules";
+            }
+
+            return char.IsDigit(name[0]) ? "_" + name : name.ToString();
+        }
+    }
+}

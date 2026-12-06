@@ -22,7 +22,6 @@ namespace Nosfy.Benchmarks
     {
         private RuleSetProject _project = null!;
         private SourceText _source = null!;
-        private ParseResult _parse = null!;
         private BoundRuleSet _bound = null!;
 
         [ParamsSource(nameof(RuleSets))]
@@ -35,7 +34,6 @@ namespace Nosfy.Benchmarks
         {
             _project = RuleSetProject.Load(RuleSet);
             _source = SourceText.From(_project.Text);
-            _parse = Parser.Parse(_project.Text);
             var result = NosfyGenerator.Compile(_project.Path, _project.Text, _project.Customs);
             _bound = result.RuleSet ?? throw new InvalidOperationException(
                 $"{RuleSet} has errors:\n" + string.Join("\n", result.Diagnostics.Select(d => d.Message)));
@@ -48,9 +46,10 @@ namespace Nosfy.Benchmarks
         [Benchmark]
         public ParseResult Parse() => Parser.Parse(_project.Text);
 
+        /// <summary>Lexes, parses and binds: binding runs inside Compile, on the tree it parses.</summary>
         [Benchmark]
-        public (BoundRuleSet?, ImmutableArray<NosfyDiagnostic>) Bind() =>
-            Binder.Bind(_parse.File, _project.ClassName, _project.Customs, source: _source);
+        public BoundRuleSet? Bind() =>
+            NosfyGrammar.Compile<BoundRuleSet>(_project.Text, new BindOptions(_project.ClassName, _project.Customs, Source: _source), sweep: true).Value;
 
         [Benchmark]
         public string Emit() => Emitter.Emit(_bound);

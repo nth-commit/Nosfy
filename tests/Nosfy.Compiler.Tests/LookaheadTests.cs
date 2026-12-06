@@ -15,10 +15,15 @@ namespace Nosfy.Compiler.Tests
     {
         private static readonly GrammarChecker Checker = GrammarChecker.Load(Repository.Read("nosfy.ebnf"));
 
-        /// <summary>The Lookahead the rules parser is generated with.</summary>
-        private static int K => (int)typeof(NosfyGrammar).GetCustomAttributesData()
-            .Single(a => a.AttributeType.Name == "GeneratedParserAttribute")
-            .NamedArguments.Single(a => a.MemberName == "Lookahead").TypedValue.Value!;
+        /// <summary>The Lookahead the rules parser is generated with: the attribute's, set or not.</summary>
+        private static int K
+        {
+            get
+            {
+                var attribute = typeof(NosfyGrammar).GetCustomAttributes(false).Single(a => a.GetType().Name == "GeneratedCompilerAttribute");
+                return (int)attribute.GetType().GetProperty("Lookahead")!.GetValue(attribute)!;
+            }
+        }
 
         [Fact]
         public void The_parser_s_lookahead_decides_every_choice() =>
@@ -69,6 +74,29 @@ namespace Nosfy.Compiler.Tests
                 new[] { "File, in 'b' 'c' | 'b' 'd': 'b' 'c' | 'b' 'd': both start 'b'" },
                 checker.LookaheadConflicts(1).Select(c => c.ToString()));
         }
+
+        /// <summary>
+        /// Two options that start with any number of the same expressions never part. However far
+        /// the analysis may look, it stops after a bounded number of places, and the conflict
+        /// names five of the sequences they share.
+        /// </summary>
+        [Fact]
+        public void A_choice_no_lookahead_decides_stays_bounded()
+        {
+            var checker = GrammarChecker.Load("File ::= Item* 'a' | Item* 'b'\nItem ::= Identifier | '(' Item ')'\n");
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+
+            var conflict = Assert.Single(checker.LookaheadConflicts(64));
+
+            Assert.True(watch.Elapsed < System.TimeSpan.FromSeconds(10), $"took {watch.Elapsed}");
+            Assert.Matches(@"^File: Item\* 'a' \| Item\* 'b': both start ('\(' |ident )+'\(', .*, and \d+ more$", conflict.ToString());
+        }
+
+        [Fact]
+        public void A_conflict_names_five_sequences_and_counts_the_rest() =>
+            Assert.Equal(
+                "C: x | y: both start 1, 2, 3, 4, 5, and 2 more",
+                new MiniDsl.LookaheadConflict("C", "x", "y", System.Collections.Immutable.ImmutableArray.Create("1", "2", "3", "4", "5", "6", "7")).ToString());
 
         [Fact]
         public void Sees_the_end_of_the_file()

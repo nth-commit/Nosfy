@@ -81,22 +81,9 @@ namespace Nosfy.Compiler
         /// </summary>
         public static CompileResult Compile(string path, string text, CustomMethods? customs = null, string? rootNamespace = null)
         {
-            var parse = Parser.Parse(text);
-            var (ruleSet, bound) = Binder.Bind(parse.File, System.IO.Path.GetFileNameWithoutExtension(path), customs, rootNamespace, Microsoft.CodeAnalysis.Text.SourceText.From(text));
-
-            // The Binder reports lines out of order as syntax errors. A line the lexer couldn't
-            // read gets none of them, as it gets no parser errors.
-            var diagnostics = bound.Where(d => d.Descriptor != NosfyDiagnostics.SyntaxError || !parse.LexicalLines.Contains(Parser.LineStart(text, d.Span.Start))).ToList();
-
-            // One error per mistake: a line with a syntax error gets no semantic errors as well.
-            var badLines = new HashSet<int>(parse.Diagnostics.Where(d => d.IsError)
-                .Concat(diagnostics.Where(d => d.Descriptor == NosfyDiagnostics.SyntaxError))
-                .Select(d => Parser.LineStart(text, d.Span.Start)));
-            var semantic = diagnostics.Where(d => d.Descriptor != NosfyDiagnostics.SemanticError || !badLines.Contains(Parser.LineStart(text, d.Span.Start)));
-            return new CompileResult(
-                parse.File,
-                parse.HasErrors ? null : ruleSet,
-                parse.Diagnostics.AddRange(semantic).OrderBy(d => d.Span.Start).ToImmutableArray());
+            var options = new BindOptions(System.IO.Path.GetFileNameWithoutExtension(path), customs, rootNamespace, SourceText.From(text));
+            var compilation = NosfyGrammar.Compile<BoundRuleSet>(text, options, sweep: true);
+            return new CompileResult(compilation.Syntax, compilation.Value, compilation.Problems.Select(NosfyDiagnostics.From).ToImmutableArray());
         }
     }
 

@@ -1,18 +1,22 @@
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis.Text;
-using Nosfy.ParserGenerator;
+using MiniDsl;
 
 namespace Nosfy.Compiler.Language
 {
     /// <summary>
     /// The parser generated from nosfy.ebnf, with the Token, TokenKind, keywords and
-    /// punctuation the lexer reads.
+    /// punctuation the lexer reads, and <c>Compile</c>, which runs <see cref="Lexer"/>, the
+    /// parser and the binding in Binding/Binder.cs.
     /// </summary>
-    [GeneratedParser(
+    [GeneratedCompiler(
         "nosfy.ebnf",
         Terminals = ["Identifier", "String", "Integer", "CodeBlock", "NEWLINE", "INDENT", "DEDENT"],
-        Lookahead = 2)]
+        Binds = typeof(global::Nosfy.Compiler.Binding.BoundItem),
+        Context = typeof(global::Nosfy.Compiler.Binding.FileFacts),
+        Input = typeof(global::Nosfy.Compiler.Binding.BindOptions),
+        Sections = ["File", "Selector", "Rule"])]
     public static partial class NosfyGrammar
     {
         /// <summary>
@@ -24,6 +28,19 @@ namespace Nosfy.Compiler.Language
             public static implicit operator TextSpan(Span span) => new(span.Start, span.Length);
 
             public static implicit operator Span(TextSpan span) => new(span.Start, span.Length);
+        }
+
+        /// <summary>Nosfy's <see cref="Lexer"/>; what it can't read is a lexical problem.</summary>
+        private static partial IReadOnlyList<Token> Lex(string text, Problems problems)
+        {
+            var errors = new List<NosfyDiagnostic>();
+            var tokens = Lexer.Lex(text, errors);
+            foreach (var error in errors)
+            {
+                problems.Error(error.Span, error.Message, error.Descriptor.Id);
+            }
+
+            return tokens;
         }
 
         /// <summary>

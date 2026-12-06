@@ -21,8 +21,16 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Nosfy.Compiler/Nosfy.Compiler.csproj" />
     <ProjectReference Include="../../src/Nosfy.ExampleRunner/Nosfy.ExampleRunner.csproj" />
-    <!-- The grammar tests use its EBNF reader and analysis, and run it as a generator on grammars of their own. -->
-    <ProjectReference Include="../../src/Nosfy.ParserGenerator/Nosfy.ParserGenerator.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      The grammar tests use MiniDsl's EBNF reader and analysis, and run it as a generator on
+      nosfy.ebnf. The package carries the assembly only as an analyzer, so the tests reference
+      that file, and the generator doesn't run on this project.
+    -->
+    <PackageReference Include="MiniDsl" ExcludeAssets="all" GeneratePathProperty="true" />
+    <Reference Include="MiniDsl" HintPath="$(PkgMiniDsl)/analyzers/dotnet/cs/MiniDsl.dll" />
   </ItemGroup>
 
   <ItemGroup>

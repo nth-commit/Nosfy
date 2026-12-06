@@ -8,6 +8,22 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace Nosfy.Compiler.Binding
 {
+    /// <summary>
+    /// What the caller gives a file's binding from outside the text. The file's name, without its
+    /// extension, is <paramref name="ClassName"/>.
+    /// </summary>
+    /// <param name="ClassName">The generated analyzer's class name: the rules file's name without its extension.</param>
+    /// <param name="Customs">
+    /// The methods in the rules project that `custom` may call. Without it, `custom` conditions
+    /// bind unchecked, as `static bool Name(ISymbol symbol)`.
+    /// </param>
+    /// <param name="RootNamespace">The rules project's RootNamespace: the namespace of a file without a `namespace` line.</param>
+    /// <param name="Source">The rules file's text, so a C# error in a template is reported where it is in the template.</param>
+    public sealed record BindOptions(string ClassName, CustomMethods? Customs = null, string? RootNamespace = null, SourceText? Source = null);
+
+    /// <summary>What a node that binds on its own binds to: the file, a selector's condition, or a rule.</summary>
+    public union BoundItem(BoundRuleSet, BoundPredicate, BoundRule);
+
     /// <param name="Selectors">Every selector, each after the selectors it refers to.</param>
     public sealed record BoundRuleSet(
         string Namespace,

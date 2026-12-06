@@ -13,64 +13,12 @@ using static VerifyXunit.Verifier;
 namespace Nosfy.Compiler.Tests
 {
     /// <summary>
-    /// The code the parser generator writes, kept in GeneratedCode/ as one snapshot per
+    /// The code MiniDsl writes for Nosfy, kept in GeneratedCode/ as one snapshot per
     /// generated file: X#Y.Parser.g.verified.cs. A change to the generator shows up there
     /// as a diff. Run with UPDATE_SNAPSHOTS=1 to accept the new code.
     /// </summary>
     public class GeneratedCodeTests
     {
-        private const string Calc = """
-            File   ::= Line ( NEWLINE Line )*
-            Line   ::= Let | Print
-            Let    ::= 'let' Name '=' Number
-            Print  ::= 'print' Name
-            """;
-
-        private const string CalcClass = """
-            using Nosfy.ParserGenerator;
-
-            namespace Demo
-            {
-                [GeneratedParser("calc.ebnf", Terminals = new[] { "Name", "Number", "NEWLINE" })]
-                internal static partial class Calc
-                {
-                    private static partial string? ExpectedLabel(Expectation at) => at switch
-                    {
-                        Kind.Line => "a statement",
-                        _ => null,
-                    };
-
-                    private static partial string? FoundLabel(Token token) => null;
-                }
-            }
-            """;
-
-        /// <summary>The class with the token types alone.</summary>
-        private const string CalcTokensClass = """
-            using Nosfy.ParserGenerator;
-
-            namespace Demo
-            {
-                [GeneratedLexer("calc.ebnf", Terminals = new[] { "Name", "Number", "NEWLINE" })]
-                internal static partial class Calc
-                {
-                }
-            }
-            """;
-
-        /// <summary>The token types alone, for a class that has its own lexer and parser.</summary>
-        [Fact]
-        public Task Calc_lexer() =>
-            VerifyGenerated(CalcTokensClass, "calc.ebnf", Calc, compiles: true);
-
-        /// <summary>
-        /// A small grammar, with a choice of productions, recovery by lines, a union for Line,
-        /// and the types the compiler needs for unions.
-        /// </summary>
-        [Fact]
-        public Task Calc_parser() =>
-            VerifyGenerated(CalcClass, "calc.ebnf", Calc, compiles: true);
-
         /// <summary>
         /// The parser Nosfy.Compiler builds from nosfy.ebnf. Nosfy.Compiler has the union
         /// types in its Polyfills.cs, so the generator adds none.
@@ -94,7 +42,7 @@ namespace Nosfy.Compiler.Tests
                 TestReferences.Platform.Add(MetadataReference.CreateFromFile(typeof(TextSpan).Assembly.Location)),
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
             var driver = CSharpGeneratorDriver.Create(
-                new[] { new Nosfy.ParserGenerator.ParserGenerator().AsSourceGenerator() },
+                new[] { new MiniDsl.ParserGenerator().AsSourceGenerator() },
                 ImmutableArray.Create<AdditionalText>(new Text("/repo/" + grammarName, grammar)),
                 parse);
             var run = driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);

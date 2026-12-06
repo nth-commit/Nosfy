@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 
@@ -22,7 +24,7 @@ namespace Nosfy.Compiler.Language
 
         public static readonly DiagnosticDescriptor NotSupported = new DiagnosticDescriptor(
             "NOSFY002", "Rules feature not supported yet",
-            "{0} is not supported by this version of the rules compiler", Category, DiagnosticSeverity.Error, true);
+            "{0}", Category, DiagnosticSeverity.Error, true);
 
         public static readonly DiagnosticDescriptor SemanticError = new DiagnosticDescriptor(
             "NOSFY003", "Invalid rule definition", "{0}", Category, DiagnosticSeverity.Error, true);
@@ -32,5 +34,22 @@ namespace Nosfy.Compiler.Language
 
         public static readonly DiagnosticDescriptor UnconstrainedCustom = new DiagnosticDescriptor(
             "NOSFY005", "Custom condition runs on every reference", "{0}", Category, DiagnosticSeverity.Warning, true);
+
+        private static readonly DiagnosticDescriptor[] Reported = { SyntaxError, NotSupported, SemanticError, UnconstrainedCustom };
+
+        /// <summary>One descriptor for each C# error ID a template has given, so the C# code shows in the rules file.</summary>
+        private static readonly ConcurrentDictionary<string, DiagnosticDescriptor> CSharpErrors = new ConcurrentDictionary<string, DiagnosticDescriptor>();
+
+        /// <summary>
+        /// A problem from <c>NosfyGrammar.Compile</c> as a diagnostic. Its code is a NOSFY ID or,
+        /// for an error in a template's C#, the C# ID. A parser error has none: it is NOSFY001.
+        /// </summary>
+        internal static NosfyDiagnostic From(NosfyGrammar.Problem problem)
+        {
+            var descriptor = problem.Code == null ? (problem.Stage == NosfyGrammar.Stage.Semantic ? SemanticError : SyntaxError)
+                : Reported.FirstOrDefault(d => d.Id == problem.Code)
+                    ?? CSharpErrors.GetOrAdd(problem.Code, id => new DiagnosticDescriptor(id, "C# error in a fix template", "{0}", Category, DiagnosticSeverity.Error, true));
+            return new NosfyDiagnostic(descriptor, problem.Span, problem.Message);
+        }
     }
 }

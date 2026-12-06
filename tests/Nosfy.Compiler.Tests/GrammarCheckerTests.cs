@@ -1,5 +1,5 @@
 using Nosfy.Compiler.Tests.Grammar;
-using Nosfy.ParserGenerator;
+using MiniDsl;
 
 namespace Nosfy.Compiler.Tests
 {

@@ -28,11 +28,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Generates NosfyGrammar, the parser for nosfy.ebnf, at build time only. -->
-    <ProjectReference Include="../Nosfy.ParserGenerator/Nosfy.ParserGenerator.csproj"
-                      OutputItemType="Analyzer"
-                      ReferenceOutputAssembly="false"
-                      PrivateAssets="all" />
+    <!-- MiniDsl generates NosfyGrammar, the parser for nosfy.ebnf, at build time only. -->
+    <PackageReference Include="MiniDsl" PrivateAssets="all" />
     <AdditionalFiles Include="../../nosfy.ebnf" Link="Language/nosfy.ebnf" />
   </ItemGroup>
 

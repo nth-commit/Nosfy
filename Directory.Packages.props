@@ -21,6 +21,8 @@
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
     <!-- The benchmarks compare the generated analyzers with BannedApiAnalyzers, on the same Roslyn. -->
     <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="4.14.0" />
+    <!-- MiniDsl generates NosfyGrammar from nosfy.ebnf. -->
+    <PackageVersion Include="MiniDsl" Version="1.0.0-beta.4" />
     <!-- Package versions come from version.json and the git history. -->
     <PackageVersion Include="Nerdbank.GitVersioning" Version="3.10.94" />
   </ItemGroup>

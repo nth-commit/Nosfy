@@ -228,5 +228,23 @@ namespace Nosfy.Compiler.Language
                 ? @case.Children.SkipWhile(c => c != keyword).Skip(1).FirstOrDefault() as Node
                 : null;
         }
+
+        /// <summary>
+        /// Whether a line or block failed: it holds a line the parser couldn't read, or one it
+        /// read out of place and reported. An empty Error where a rule's or case's block ended
+        /// early isn't a failure: it is the missing effect or case, which the Binder reports.
+        /// </summary>
+        public static bool Failed(Node node) =>
+            node.Children.Any(c => c is Node inner
+                && ((inner.Kind == Kind.Error && !(inner.Children.Count == 0 && NosfyGrammar.EndsBlock(node, inner)))
+                    || (inner.Kind == Kind.Misplaced && !(inner.Children.FirstOrDefault() is Node line && NosfyGrammar.IsRuleLine(node.Kind, line.Kind)))
+                    || Failed(inner)));
+
+        /// <summary>The keyword a node starts with.</summary>
+        public static Token Keyword(Node node) => ((Leaf)node.Children[0]).Token;
+
+        /// <summary>The modifier keyword in a node that holds a Modifier, as written; null when the parser found none.</summary>
+        public static string? ModifierText(Node node) =>
+            node.First(Kind.Modifier) is { } modifier ? modifier.Words() : null;
     }
 }
