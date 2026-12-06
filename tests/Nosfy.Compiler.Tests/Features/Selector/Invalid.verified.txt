@@ -2,11 +2,11 @@ error NOSFY003 (4,10): A selector named 'Controller' is already defined
    4 | selector Controller
      |          ^^^^^^^^^^
 
-error NOSFY003 (8,5): 'to' can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements' and 'returns', test a symbol on its own; use 'in' for the declarations around it
+error NOSFY003 (8,5): 'to' can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; use 'in' for the declarations around it
    8 |     to Contoso.Orders
      |     ^^
 
-error NOSFY003 (11,14): 'to' can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements' and 'returns', test a symbol on its own; use 'in' for the declarations around it
+error NOSFY003 (11,14): 'to' can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; use 'in' for the declarations around it
   11 |     derives (to class)
      |              ^^
 

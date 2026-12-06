@@ -21,13 +21,6 @@ rule REQ006 "at"
     require modifier sealed
         at class
 
-rule REQ007 "Mixed cases"
-    case
-        forbid modifier sealed
-    case
-        require modifier sealed
-            class
-
 rule REQ008 "Forbid on a kind that can't spell it"
     forbid modifier virtual
         either

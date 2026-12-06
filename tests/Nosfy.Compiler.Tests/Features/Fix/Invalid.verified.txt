@@ -1,4 +1,4 @@
-error NOSFY003 (4,9): This fix has no actions, so it is derived from the effect, and a 'forbid' of a reference has no fix to derive; give the fix a 'custom' action that calls a C# method in the rules project
+error NOSFY003 (4,9): There is no autofix for a rule that forbids a reference, as 'forbid System.Console'. The body of the fix must be defined
    4 |     fix "Remove the call"
      |         ^^^^^^^^^^^^^^^^^
 

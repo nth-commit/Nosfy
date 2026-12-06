@@ -121,3 +121,73 @@ rule CAS003 "No Obsolete without a replacement"
             [System.Obsolete]
             public class OldOrder { }
             ```
+
+// Cases may flag different kinds of occurrence. Each kind is checked on its own, so the
+// order of cases matters only among cases of one kind.
+rule CAS004 "Queries run asynchronously"
+    case
+        message "{symbol} is enumerated synchronously as {target}"
+        forbid System.Linq.IQueryable<> as System.Collections.IEnumerable
+
+        example ```
+            using System.Collections.Generic;
+            using System.Linq;
+
+            public class C
+            {
+                public List<int> M(IQueryable<int> q) => q.[|ToList|]();
+            }
+            ```
+
+        nonexample "the second case reports Count" ```
+            using System.Linq;
+
+            public class C
+            {
+                public int M(IQueryable<int> q) => q.Count();
+            }
+            ```
+
+    case
+        message "{target} runs the query synchronously"
+        forbid System.Linq.Queryable.Count
+
+        example ```
+            using System.Linq;
+
+            public class C
+            {
+                public int M(IQueryable<int> q) => q.[|Count|]();
+            }
+            ```
+
+        nonexample "the first case reports the conversion" ```
+            using System.Collections.Generic;
+            using System.Linq;
+
+            public class C
+            {
+                public List<int> M(IQueryable<int> q) => q.ToList();
+            }
+            ```
+
+// Where two kinds meet at one place, each reports. The attribute below is an attribute
+// occurrence and a reference to its type.
+rule CAS005 "No Obsolete"
+    case
+        message "{symbol} is marked obsolete"
+        forbid attribute System.Obsolete
+
+        example ```
+            [[|System.Obsolete|]]
+            public class OldOrder { }
+            ```
+
+    case
+        message "{target} is referenced"
+        forbid System.ObsoleteAttribute
+
+        example ```
+            [System.[|Obsolete|]]
+            public class OldOrder { }
+            ```

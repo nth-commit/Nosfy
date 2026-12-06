@@ -137,6 +137,20 @@ namespace Nosfy.Engine
         /// <summary>`custom Name`, for `static Func&lt;Reference, bool&gt; Name(Compilation compilation)`.</summary>
         public static SymbolPredicate CustomReferenceSetup(Func<Compilation, Func<Reference, bool>> setup) => new CustomReferencePredicate(setup);
 
+        /// <summary>
+        /// `expression`: the reference or conversion is inside a lambda that C# converts to an
+        /// expression tree, or inside a lambda nested in one. A symbol on its own has no place, so
+        /// the test fails there; the rules compiler allows it only among such an occurrence's conditions.
+        /// </summary>
+        public static SymbolPredicate InExpression() => new InExpressionPredicate();
+
+        /// <summary>
+        /// `via M`: the conversion's value is an argument of a method, constructor, indexer or
+        /// delegate that <paramref name="method"/> accepts, tested on its own. An extension
+        /// method's receiver is its first argument. A conversion that isn't an argument goes via nothing.
+        /// </summary>
+        public static SymbolPredicate Via(SymbolPredicate method) => new ViaPredicate(method);
+
         /// <summary>Whether the test reads its scope argument; when it doesn't, callers can skip computing it.</summary>
         public virtual bool UsesScope => false;
 
@@ -458,6 +472,35 @@ namespace Nosfy.Engine
             {
                 var test = _setup(binding.Compilation);
                 return (symbol, _, reference, _) => reference != null && test(new Reference(symbol, reference));
+            }
+        }
+
+        private sealed class InExpressionPredicate : SymbolPredicate
+        {
+            public override bool UsesReference => true;
+
+            internal override SymbolTest Bind(Binding binding) => (_, _, reference, _) => reference != null && reference.InExpressionTree;
+        }
+
+        private sealed class ViaPredicate : SymbolPredicate
+        {
+            private readonly SymbolPredicate _method;
+
+            public ViaPredicate(SymbolPredicate method) => _method = method;
+
+            public override bool UsesReference => true;
+
+            internal override bool CallsCustom => _method.CallsCustom;
+
+            internal override SymbolTest Bind(Binding binding)
+            {
+                if (_method.CandidatesIn(binding).IsNone)
+                {
+                    return (_, _, _, _) => false;
+                }
+
+                var method = _method.Bind(binding);
+                return (_, _, reference, _) => reference?.Via is { } receiver && method(receiver, receiver.ContainingSymbol, null, null);
             }
         }
 

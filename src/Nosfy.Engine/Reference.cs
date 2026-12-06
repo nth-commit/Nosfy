@@ -1,6 +1,7 @@
 using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 
 namespace Nosfy.Engine
 {
@@ -53,6 +54,8 @@ namespace Nosfy.Engine
     {
         private IOperation? _operation;
         private bool _operationFound;
+        private bool _inExpressionTree;
+        private bool _inExpressionTreeFound;
         private ISymbol? _site;
         private bool _siteFound;
 
@@ -61,6 +64,14 @@ namespace Nosfy.Engine
             Syntax = syntax;
             SemanticModel = semanticModel;
             CancellationToken = cancellationToken;
+        }
+
+        /// <summary>A place whose operation is known: a conversion, at the expression converted.</summary>
+        public ReferenceContext(SyntaxNode syntax, IOperation operation, SemanticModel semanticModel, CancellationToken cancellationToken)
+            : this(syntax, semanticModel, cancellationToken)
+        {
+            _operation = operation;
+            _operationFound = true;
         }
 
         public SyntaxNode Syntax { get; }
@@ -86,6 +97,51 @@ namespace Nosfy.Engine
 
                 return _operation;
             }
+        }
+
+        /// <summary>
+        /// Whether the place is inside a lambda that C# converts to an expression tree, or inside a
+        /// lambda nested in one: a query clause's too. A provider such as Entity Framework
+        /// translates such code, and never runs it. A declaration's signature is in no lambda.
+        /// </summary>
+        public bool InExpressionTree
+        {
+            get
+            {
+                if (!_inExpressionTreeFound)
+                {
+                    for (var operation = Operation; operation != null && !_inExpressionTree; operation = operation.Parent)
+                    {
+                        _inExpressionTree = operation is IAnonymousFunctionOperation { Parent: IConversionOperation { Type: { } type } } && IsExpressionTree(type);
+                    }
+
+                    _inExpressionTreeFound = true;
+                }
+
+                return _inExpressionTree;
+            }
+        }
+
+        /// <summary>
+        /// For a conversion, the method, constructor, indexer or delegate invoke method its value is
+        /// an argument of, as written in source; an extension method's receiver is its first
+        /// argument. Null for a conversion that isn't an argument, and for any other place.
+        /// </summary>
+        public ISymbol? Via =>
+            Operation is IConversionOperation { Parent: IArgumentOperation { Parameter.ContainingSymbol: { } receiver } } ? receiver : null;
+
+        /// <summary>System.Linq.Expressions.Expression, or a type deriving from it, as Expression&lt;TDelegate&gt;.</summary>
+        private static bool IsExpressionTree(ITypeSymbol type)
+        {
+            for (var current = type; current != null; current = current.BaseType)
+            {
+                if (current is { Name: "Expression", ContainingNamespace: { Name: "Expressions", ContainingNamespace: { Name: "Linq", ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } } } })
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool IsSignature(SyntaxNode node) =>

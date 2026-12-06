@@ -228,6 +228,21 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
+        /// <c>OrExpr 'as' Factor</c> in a <c>forbid</c> or <c>restrict</c>: a value
+        /// whose type matches OrExpr converts implicitly or explicitly to a type
+        /// that matches Factor and not OrExpr. Both test the types on their own.
+        /// Conversions include arguments, assignments, returns, casts, an
+        /// extension method's receiver and a foreach collection (its
+        /// GetEnumerator's type). The diagnostic's <c>{symbol}</c> is the
+        /// value's type and <c>{target}</c> the converted-to type. Other
+        /// lines of the effect test the value's type where the conversion
+        /// occurs. See docs/rules.md, Conversions.
+        /// </remarks>
+        public sealed partial class ConversionSyntax
+        {
+        }
+
+        /// <remarks>
         /// A bare modifier tests what the symbol is, not which keywords
         /// its declaration spells out:
         /// <code>
@@ -448,6 +463,29 @@ namespace Nosfy.Compiler.Language
         /// escape hatch; see docs/custom.md
         /// </remarks>
         public sealed partial class CustomPrimarySyntax
+        {
+        }
+
+        /// <remarks>
+        /// the occurrence is inside a lambda
+        /// converted to an expression tree
+        /// (System.Linq.Expressions.Expression
+        /// or a type derived from it), at any
+        /// depth. Occurrences only
+        /// </remarks>
+        public sealed partial class ExpressionPrimarySyntax
+        {
+        }
+
+        /// <remarks>
+        /// a conversion's value is an argument of
+        /// a method, constructor, indexer or
+        /// delegate that the operand matches, on
+        /// its own. An extension method's receiver
+        /// is its first argument. Only in an effect
+        /// with 'as'
+        /// </remarks>
+        public sealed partial class ViaPrimarySyntax
         {
         }
 

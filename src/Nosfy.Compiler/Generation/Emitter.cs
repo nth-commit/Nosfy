@@ -141,6 +141,7 @@ namespace Nosfy.Compiler.Generation
         private static string Effect(BoundEffect effect) => effect switch
         {
             BoundForbidUse forbid => $"new {Engine}.ForbidUse({Predicate(forbid.Target)})",
+            BoundForbidConversion forbid => $"new {Engine}.ForbidConversion({Predicate(forbid.Source)}, {Predicate(forbid.Target)}, {Predicate(forbid.Occurrence)})",
             BoundForbidAttribute forbid => $"new {Engine}.ForbidAttribute({Predicate(forbid.Declaration)}, {Names(forbid.Attribute.Reference, forbid.Attribute.Imports)})",
             BoundForbidModifier forbid => $"new {Engine}.ForbidModifier({Predicate(forbid.Declaration)}, {Literal(forbid.Keyword)})",
             BoundRequireModifier require => $"new {Engine}.RequireModifier({Predicate(require.Declaration)}, {Literal(require.Keyword)})",
@@ -173,6 +174,8 @@ namespace Nosfy.Compiler.Generation
             BoundModifierPredicate modifier => $"{Engine}.SymbolPredicate.Modifier({Literal(modifier.Keyword)})",
             BoundNamePredicate name => $"{Engine}.SymbolPredicate.Named({Shape(name.Shape)})",
             BoundFilePredicate file => $"{Engine}.SymbolPredicate.File({Literal(file.Glob)})",
+            BoundExpressionPredicate => $"{Engine}.SymbolPredicate.InExpression()",
+            BoundViaPredicate via => $"{Engine}.SymbolPredicate.Via({Predicate(via.Method)})",
             BoundParametersPredicate parameters => $"{Engine}.SymbolPredicate.Parameters({(parameters.Contains ? "true" : "false")}{string.Concat(parameters.Types.Select(t => $", new {Engine}.TypeName({Names(t.Reference, t.Imports)})"))})",
         };
 

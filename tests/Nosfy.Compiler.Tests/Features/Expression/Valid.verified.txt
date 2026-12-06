@@ -1,0 +1,21 @@
+reported EXP001 (warning) (41,54): Run query operators asynchronously
+  41 |             public int Total(Shop db) => db.Orders.[|Count|]();
+     |                                                      ^^^^^
+
+reported EXP001 (warning) (43,64): Run query operators asynchronously
+  43 |             public bool Exists(Shop db, int id) => db.Orders.[|Any|](o => o.Id == id);
+     |                                                                ^^^
+
+reported EXP001 (warning) (46,66): Run query operators asynchronously
+  46 |             public Func<int> Later(Shop db) => () => db.Orders.[|Count|]();
+     |                                                                  ^^^^^
+
+reported EXP002 (warning) (94,87): Expression trees can't format
+  94 |             public IQueryable<string> Labels(Shop db) => db.Orders.Select(o => o.Id.[|ToString|]());
+     |                                                                                       ^^^^^^^^
+
+reported EXP003 (warning) (107,60): Don't enumerate a query synchronously
+ 107 |             public List<Order> All(Shop db) => db.Orders.[|ToList|]();
+     |                                                            ^^^^^^
+
+Examples: 8 passed, 0 failed.

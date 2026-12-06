@@ -162,6 +162,11 @@ rule ARCH004 "Infrastructure is used only by infrastructure and composition code
     restrict Infrastructure
         to Contoso.**.Composition
 
+rule EF001 "Don't enumerate a query synchronously"
+    forbid System.Linq.IQueryable as System.Collections.IEnumerable
+        not expression
+        not via System.Linq.Queryable.*
+
 rule STYLE003 "Awaitable methods end with Async"
     require suffix "Async"
         Awaitable
@@ -170,7 +175,7 @@ rule STYLE003 "Awaitable methods end with Async"
             **.Main
 ```
 
-An occurrence is a reference to a symbol, an attribute, a modifier, a name or a file name. A reference counts with or without a name in source: `var`, `new()`, user-defined operators, indexers, `foreach`, `await`, deconstruction and query clauses count as uses of the symbols behind them.
+An occurrence is a reference to a symbol, a conversion, an attribute, a modifier, a name or a file name. A reference counts with or without a name in source: `var`, `new()`, user-defined operators, indexers, `foreach`, `await`, deconstruction and query clauses count as uses of the symbols behind them. A conversion, `X as Y`, is a value of a type matching X used where a type matching Y is expected, as when `ToList()` takes an `IQueryable<T>` as an `IEnumerable<T>`. `expression` and `via` narrow it: `not expression` skips code that a LINQ provider translates, and `not via System.Linq.Queryable.*` skips values passed to Queryable's own operators.
 
 A rule sets its severity, message, category, description and help link. Each rule has its own diagnostic ID. Several checks can share one ID as cases, each with its own message and fixes.
 
@@ -420,7 +425,7 @@ dotnet_diagnostic.ARCH001.severity = warning
 | [Integration](docs/integration.md) | Projects, packaging, standard tooling |
 | [Architecture](docs/architecture.md) | Scope, layout, pipeline, decision register |
 
-The syntax is in [nosfy.ebnf](nosfy.ebnf). [samples/Architecture.nosfy](samples/Architecture.nosfy) and [samples/Style.nosfy](samples/Style.nosfy) use most of the language.
+The syntax is in [nosfy.ebnf](nosfy.ebnf). [samples/Architecture.nosfy](samples/Architecture.nosfy) and [samples/Style.nosfy](samples/Style.nosfy) use most of the language. [samples/EfCore.nosfy](samples/EfCore.nosfy) bans blocking Entity Framework Core queries with `as`, `expression`, `via` and a `package`.
 
 ## Building
 

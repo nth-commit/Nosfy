@@ -146,7 +146,7 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <summary>The words the grammar quotes, in ordinal order. A lexer reads these as keywords.</summary>
-        public static global::System.Collections.Generic.IReadOnlyList<string> Keywords { get; } = new string[] { "abstract", "add", "any", "assembly", "async", "attribute", "because", "becomes", "camel", "case", "category", "class", "const", "constructor", "contains", "custom", "delegate", "derives", "either", "enum", "error", "event", "example", "field", "file", "fix", "forbid", "help", "hidden", "implements", "in", "info", "interface", "internal", "is", "local", "local_function", "lower_snake", "member", "message", "method", "modifier", "namespace", "neither", "nested", "nonexample", "not", "on", "or", "override", "package", "parameter", "parameters", "partial", "pascal", "prefix", "prelude", "private", "property", "protected", "public", "readonly", "record", "remove", "require", "restrict", "returns", "rule", "sealed", "selector", "severity", "site", "statement", "static", "struct", "substitute", "suffix", "symbol", "target", "to", "todo", "type", "typeparam", "upper_snake", "using", "version", "virtual", "warning", "word" };
+        public static global::System.Collections.Generic.IReadOnlyList<string> Keywords { get; } = new string[] { "abstract", "add", "any", "as", "assembly", "async", "attribute", "because", "becomes", "camel", "case", "category", "class", "const", "constructor", "contains", "custom", "delegate", "derives", "either", "enum", "error", "event", "example", "expression", "field", "file", "fix", "forbid", "help", "hidden", "implements", "in", "info", "interface", "internal", "is", "local", "local_function", "lower_snake", "member", "message", "method", "modifier", "namespace", "neither", "nested", "nonexample", "not", "on", "or", "override", "package", "parameter", "parameters", "partial", "pascal", "prefix", "prelude", "private", "property", "protected", "public", "readonly", "record", "remove", "require", "restrict", "returns", "rule", "sealed", "selector", "severity", "site", "statement", "static", "struct", "substitute", "suffix", "symbol", "target", "to", "todo", "type", "typeparam", "upper_snake", "using", "version", "via", "virtual", "warning", "word" };
 
         /// <summary>The punctuation the grammar quotes, longest first, so that a lexer that tries them in order reads the longest.</summary>
         public static global::System.Collections.Generic.IReadOnlyList<string> Punctuation { get; } = new string[] { "**", "(", ")", "*", ",", ".", "<", "=", ">" };
@@ -203,6 +203,7 @@ namespace Nosfy.Compiler.Language
             Block,
             Body,
             Case,
+            Conversion,
             Effect,
             Example,
             Factor,
@@ -316,6 +317,12 @@ namespace Nosfy.Compiler.Language
 
             /// <summary>Case ::= ... | 'lower_snake' ^</summary>
             Case_LowerSnake,
+
+            /// <summary>Conversion ::= 'as' ^ Factor</summary>
+            Conversion_As,
+
+            /// <summary>Conversion ::= 'as' Factor ^</summary>
+            Conversion_Factor,
 
             /// <summary>Effect ::= ( 'forbid' | 'require' | 'restrict' ) ^ Body</summary>
             Effect_Choice,
@@ -650,10 +657,13 @@ namespace Nosfy.Compiler.Language
             /// <summary>Where Line chooses one of its options.</summary>
             Line_Choice,
 
-            /// <summary>Line ::= OrExpr ^ Locate? | ...</summary>
+            /// <summary>Line ::= OrExpr ^ Conversion? Locate? | ...</summary>
             Line_OrExpr,
 
-            /// <summary>Line ::= OrExpr Locate? ^ | ...</summary>
+            /// <summary>Line ::= OrExpr Conversion? ^ Locate? | ...</summary>
+            Line_Conversion,
+
+            /// <summary>Line ::= OrExpr Conversion? Locate? ^ | ...</summary>
             Line_Locate,
 
             /// <summary>Line ::= ... | Locate ^</summary>
@@ -913,6 +923,15 @@ namespace Nosfy.Compiler.Language
 
             /// <summary>Primary ::= ... | 'custom' Identifier ^ | ...</summary>
             Primary_Custom_Identifier,
+
+            /// <summary>Primary ::= ... | 'expression' ^ | ...</summary>
+            Primary_Expression,
+
+            /// <summary>Primary ::= ... | 'via' ^ Factor | ...</summary>
+            Primary_Via,
+
+            /// <summary>Primary ::= ... | 'via' Factor ^ | ...</summary>
+            Primary_Via_Factor,
 
             /// <summary>Primary ::= ... | 'any' ^</summary>
             Primary_Any,
@@ -1757,6 +1776,22 @@ namespace Nosfy.Compiler.Language
             LowerSnake,
         }
 
+        /// <summary>A Conversion node: <c>'as' Factor</c></summary>
+        public sealed partial class ConversionSyntax
+        {
+            /// <summary>A view of <paramref name="node"/>, a Conversion node.</summary>
+            public ConversionSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
+
+            /// <summary>The node the view reads.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
+
+            /// <summary>The view of <paramref name="element"/> when it is a Conversion node; otherwise null.</summary>
+            public static ConversionSyntax? From(global::Nosfy.Compiler.Language.NosfyGrammar.Element? element) => element is global::Nosfy.Compiler.Language.NosfyGrammar.Node { Kind: global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Conversion } node ? new ConversionSyntax(node) : null;
+
+            /// <summary>The Factor at the ^ in <c>Conversion ::= 'as' Factor ^</c>. Null when the parser stopped before it.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.FactorSyntax? Factor => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Factor) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.FactorSyntax(n) : null;
+        }
+
         /// <summary>A Effect node: <c>( 'forbid' | 'require' | 'restrict' ) Body</c></summary>
         public sealed partial class EffectSyntax
         {
@@ -2434,7 +2469,7 @@ namespace Nosfy.Compiler.Language
         /// <summary>The option a Item node holds: <c>Selector | Prelude | Target | Package | Rule</c></summary>
         public union ItemChoice(SelectorSyntax, PreludeSyntax, TargetSyntax, PackageSyntax, RuleSyntax);
 
-        /// <summary>A Line node: <c>OrExpr Locate? | Locate</c></summary>
+        /// <summary>A Line node: <c>OrExpr Conversion? Locate? | Locate</c></summary>
         public sealed partial class LineSyntax
         {
             /// <summary>A view of <paramref name="node"/>, a Line node.</summary>
@@ -2446,10 +2481,13 @@ namespace Nosfy.Compiler.Language
             /// <summary>The view of <paramref name="element"/> when it is a Line node; otherwise null.</summary>
             public static LineSyntax? From(global::Nosfy.Compiler.Language.NosfyGrammar.Element? element) => element is global::Nosfy.Compiler.Language.NosfyGrammar.Node { Kind: global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Line } node ? new LineSyntax(node) : null;
 
-            /// <summary>The OrExpr at the ^ in <c>Line ::= OrExpr ^ Locate? | ...</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The OrExpr at the ^ in <c>Line ::= OrExpr ^ Conversion? Locate? | ...</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.OrExprSyntax? OrExpr => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.OrExpr) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.OrExprSyntax(n) : null;
 
-            /// <summary>The Locate at the ^ in <c>Line ::= OrExpr Locate? ^ | Locate ^</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The Conversion at the ^ in <c>Line ::= OrExpr Conversion? ^ Locate? | ...</c>. Null when the parser stopped before it.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.ConversionSyntax? Conversion => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Conversion) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.ConversionSyntax(n) : null;
+
+            /// <summary>The Locate at the ^ in <c>Line ::= OrExpr Conversion? Locate? ^ | Locate ^</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.LocateSyntax? Locate => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Locate) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.LocateSyntax(n) : null;
         }
 
@@ -2815,7 +2853,7 @@ namespace Nosfy.Compiler.Language
             public global::Nosfy.Compiler.Language.NosfyGrammar.CodeBlockToken? CodeBlock => Node.Find("CodeBlock") is { } leaf ? new global::Nosfy.Compiler.Language.NosfyGrammar.CodeBlockToken(leaf) : null;
         }
 
-        /// <summary>A Primary node: <c>'(' Line ')' | Identifier | Pattern | SymbolKind | Modifier | 'is' SymbolRef | 'derives' Factor | 'implements' Factor | 'returns' Factor | 'parameters' 'contains'? ParameterList | 'nested' | 'assembly' AssemblyName | 'attribute' TypeRef | 'modifier' Modifier | NameTest | 'file' String | 'either' Block | 'neither' Block | 'custom' Identifier | 'any'</c></summary>
+        /// <summary>A Primary node: <c>'(' Line ')' | Identifier | Pattern | SymbolKind | Modifier | 'is' SymbolRef | 'derives' Factor | 'implements' Factor | 'returns' Factor | 'parameters' 'contains'? ParameterList | 'nested' | 'assembly' AssemblyName | 'attribute' TypeRef | 'modifier' Modifier | NameTest | 'file' String | 'either' Block | 'neither' Block | 'custom' Identifier | 'expression' | 'via' Factor | 'any'</c></summary>
         public sealed partial class PrimarySyntax
         {
             /// <summary>A view of <paramref name="node"/>, a Primary node.</summary>
@@ -2927,6 +2965,16 @@ namespace Nosfy.Compiler.Language
                         return new global::Nosfy.Compiler.Language.NosfyGrammar.PrimaryChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.CustomPrimarySyntax(Node));
                     }
 
+                    if (Node.HasLeaf(0, "'expression'"))
+                    {
+                        return new global::Nosfy.Compiler.Language.NosfyGrammar.PrimaryChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.ExpressionPrimarySyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'via'"))
+                    {
+                        return new global::Nosfy.Compiler.Language.NosfyGrammar.PrimaryChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.ViaPrimarySyntax(Node));
+                    }
+
                     if (Node.HasLeaf(0, "'any'"))
                     {
                         return new global::Nosfy.Compiler.Language.NosfyGrammar.PrimaryChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.AnyPrimarySyntax(Node));
@@ -2937,8 +2985,8 @@ namespace Nosfy.Compiler.Language
             }
         }
 
-        /// <summary>The option a Primary node holds: <c>'(' Line ')' | Identifier | Pattern | SymbolKind | Modifier | 'is' SymbolRef | 'derives' Factor | 'implements' Factor | 'returns' Factor | 'parameters' 'contains'? ParameterList | 'nested' | 'assembly' AssemblyName | 'attribute' TypeRef | 'modifier' Modifier | NameTest | 'file' String | 'either' Block | 'neither' Block | 'custom' Identifier | 'any'</c></summary>
-        public union PrimaryChoice(ParenthesizedPrimarySyntax, IdentifierToken, PatternSyntax, SymbolKind, Modifier, IsPrimarySyntax, DerivesPrimarySyntax, ImplementsPrimarySyntax, ReturnsPrimarySyntax, ParametersPrimarySyntax, NestedPrimarySyntax, AssemblyPrimarySyntax, AttributePrimarySyntax, ModifierPrimarySyntax, NameTestSyntax, FilePrimarySyntax, EitherPrimarySyntax, NeitherPrimarySyntax, CustomPrimarySyntax, AnyPrimarySyntax);
+        /// <summary>The option a Primary node holds: <c>'(' Line ')' | Identifier | Pattern | SymbolKind | Modifier | 'is' SymbolRef | 'derives' Factor | 'implements' Factor | 'returns' Factor | 'parameters' 'contains'? ParameterList | 'nested' | 'assembly' AssemblyName | 'attribute' TypeRef | 'modifier' Modifier | NameTest | 'file' String | 'either' Block | 'neither' Block | 'custom' Identifier | 'expression' | 'via' Factor | 'any'</c></summary>
+        public union PrimaryChoice(ParenthesizedPrimarySyntax, IdentifierToken, PatternSyntax, SymbolKind, Modifier, IsPrimarySyntax, DerivesPrimarySyntax, ImplementsPrimarySyntax, ReturnsPrimarySyntax, ParametersPrimarySyntax, NestedPrimarySyntax, AssemblyPrimarySyntax, AttributePrimarySyntax, ModifierPrimarySyntax, NameTestSyntax, FilePrimarySyntax, EitherPrimarySyntax, NeitherPrimarySyntax, CustomPrimarySyntax, ExpressionPrimarySyntax, ViaPrimarySyntax, AnyPrimarySyntax);
 
         /// <summary>A Primary node of the option <c>'(' Line ')'</c>.</summary>
         public sealed partial class ParenthesizedPrimarySyntax
@@ -3120,6 +3168,29 @@ namespace Nosfy.Compiler.Language
 
             /// <summary>The Identifier at the ^ in <c>Primary ::= ... | 'custom' Identifier ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.IdentifierToken? Identifier => Node.Find("Identifier") is { } leaf ? new global::Nosfy.Compiler.Language.NosfyGrammar.IdentifierToken(leaf) : null;
+        }
+
+        /// <summary>A Primary node of the option <c>'expression'</c>.</summary>
+        public sealed partial class ExpressionPrimarySyntax
+        {
+            /// <summary>A view of <paramref name="node"/>, a Primary node.</summary>
+            public ExpressionPrimarySyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
+
+            /// <summary>The node the view reads.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
+        }
+
+        /// <summary>A Primary node of the option <c>'via' Factor</c>.</summary>
+        public sealed partial class ViaPrimarySyntax
+        {
+            /// <summary>A view of <paramref name="node"/>, a Primary node.</summary>
+            public ViaPrimarySyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
+
+            /// <summary>The node the view reads.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
+
+            /// <summary>The Factor at the ^ in <c>Primary ::= ... | 'via' Factor ^ | ...</c>. Null when the parser stopped before it.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.FactorSyntax? Factor => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Factor) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.FactorSyntax(n) : null;
         }
 
         /// <summary>A Primary node of the option <c>'any'</c>.</summary>
@@ -3833,7 +3904,7 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <summary>The view of any node: one per production, and Error and Misplaced.</summary>
-        public union Syntax(ErrorSyntax, MisplacedSyntax, AccessibilitySyntax, AssemblyNameSyntax, BlockSyntax, BodySyntax, CaseSyntax, EffectSyntax, ExampleSyntax, FactorSyntax, FileSyntax, FileBodySyntax, FileNameSyntax, FixSyntax, FixActionSyntax, FixBodySyntax, FixExampleSyntax, FixTargetSyntax, GenericSuffixSyntax, HeaderSyntax, ItemSyntax, LineSyntax, LocateSyntax, ModifierSyntax, NamePartSyntax, NameTestSyntax, OrExprSyntax, PackageSyntax, ParameterListSyntax, PatternSyntax, PatternPartSyntax, PreludeSyntax, PrimarySyntax, QualifiedNameSyntax, RuleSyntax, RuleBodySyntax, RuleCaseSyntax, SelectorSyntax, SelectorBlockSyntax, SelectorItemSyntax, SettingSyntax, SeveritySyntax, StringSetSyntax, SymbolKindSyntax, SymbolRefSyntax, TargetSyntax, TemplateSyntax, TermSyntax, TypeRefSyntax, UsingSyntax)
+        public union Syntax(ErrorSyntax, MisplacedSyntax, AccessibilitySyntax, AssemblyNameSyntax, BlockSyntax, BodySyntax, CaseSyntax, ConversionSyntax, EffectSyntax, ExampleSyntax, FactorSyntax, FileSyntax, FileBodySyntax, FileNameSyntax, FixSyntax, FixActionSyntax, FixBodySyntax, FixExampleSyntax, FixTargetSyntax, GenericSuffixSyntax, HeaderSyntax, ItemSyntax, LineSyntax, LocateSyntax, ModifierSyntax, NamePartSyntax, NameTestSyntax, OrExprSyntax, PackageSyntax, ParameterListSyntax, PatternSyntax, PatternPartSyntax, PreludeSyntax, PrimarySyntax, QualifiedNameSyntax, RuleSyntax, RuleBodySyntax, RuleCaseSyntax, SelectorSyntax, SelectorBlockSyntax, SelectorItemSyntax, SettingSyntax, SeveritySyntax, StringSetSyntax, SymbolKindSyntax, SymbolRefSyntax, TargetSyntax, TemplateSyntax, TermSyntax, TypeRefSyntax, UsingSyntax)
         {
             /// <summary>The view of <paramref name="node"/>, by its kind.</summary>
             public static Syntax From(Node node)
@@ -3847,6 +3918,7 @@ namespace Nosfy.Compiler.Language
                     case Kind.Block: return new Syntax(new BlockSyntax(node));
                     case Kind.Body: return new Syntax(new BodySyntax(node));
                     case Kind.Case: return new Syntax(new CaseSyntax(node));
+                    case Kind.Conversion: return new Syntax(new ConversionSyntax(node));
                     case Kind.Effect: return new Syntax(new EffectSyntax(node));
                     case Kind.Example: return new Syntax(new ExampleSyntax(node));
                     case Kind.Factor: return new Syntax(new FactorSyntax(node));
@@ -4605,7 +4677,7 @@ namespace Nosfy.Compiler.Language
                                     catch (Failure failure)
                                     {
                                         var misplaced3 = Recover(failure, children, from3, mark3, depth3, Kind.Block);
-                                        if (!misplaced3 || !At(0, "NEWLINE") || _depth != depth3 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
+                                        if (!misplaced3 || !At(0, "NEWLINE") || _depth != depth3 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'via'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
                                         {
                                             break;
                                         }
@@ -4640,7 +4712,7 @@ namespace Nosfy.Compiler.Language
                                             catch (Failure failure)
                                             {
                                                 var misplaced5 = Recover(failure, children, from5, mark5, depth5, Kind.Block);
-                                                if (!misplaced5 || !At(0, "NEWLINE") || _depth != depth5 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
+                                                if (!misplaced5 || !At(0, "NEWLINE") || _depth != depth5 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'via'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
                                                 {
                                                     break;
                                                 }
@@ -4693,7 +4765,7 @@ namespace Nosfy.Compiler.Language
                 var children = new global::System.Collections.Generic.List<Element>();
                 try
                 {
-                    if (At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'in'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'to'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier"))
+                    if (At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'in'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'to'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'via'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier"))
                     {
                         {
                             var from6 = _pos;
@@ -4805,6 +4877,24 @@ namespace Nosfy.Compiler.Language
                 }
 
                 into.Add(Make(Kind.Case, children, from));
+            }
+
+            // Conversion ::= 'as' Factor
+            private void Parse_Conversion(global::System.Collections.Generic.List<Element> into, Position? at)
+            {
+                var from = _pos;
+                var children = new global::System.Collections.Generic.List<Element>();
+                try
+                {
+                    Expect(children, "'as'", Position.Conversion_As);
+                    Parse_Factor(children, Position.Conversion_Factor);
+                }
+                catch (Failure failure) when (Unwind(failure, from, Kind.Conversion, at, children))
+                {
+                    throw;
+                }
+
+                into.Add(Make(Kind.Conversion, children, from));
             }
 
             // Effect ::= ( 'forbid' | 'require' | 'restrict' ) Body
@@ -4919,7 +5009,7 @@ namespace Nosfy.Compiler.Language
                         Expect(children, "'not'", Position.Factor_Not);
                         Parse_Factor(children, Position.Factor_Factor);
                     }
-                    else if (At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier"))
+                    else if (At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'via'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier"))
                     {
                         Parse_Primary(children, Position.Factor_Primary);
                     }
@@ -6166,16 +6256,20 @@ namespace Nosfy.Compiler.Language
                 into.Add(Make(Kind.Item, children, from));
             }
 
-            // Line ::= OrExpr Locate? | Locate
+            // Line ::= OrExpr Conversion? Locate? | Locate
             private void Parse_Line(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
                 try
                 {
-                    if (At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier"))
+                    if (At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'via'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier"))
                     {
                         Parse_OrExpr(children, Position.Line_OrExpr);
+                        if (At(0, "'as'"))
+                        {
+                            Parse_Conversion(children, Position.Line_Conversion);
+                        }
                         if (At(0, "'in'") || At(0, "'to'"))
                         {
                             Parse_Locate(children, Position.Line_Locate);
@@ -6570,7 +6664,7 @@ namespace Nosfy.Compiler.Language
                 into.Add(Make(Kind.Prelude, children, from));
             }
 
-            // Primary ::= '(' Line ')' | Identifier | Pattern | SymbolKind | Modifier | 'is' SymbolRef | 'derives' Factor | 'implements' Factor | 'returns' Factor | 'parameters' 'contains'? ParameterList | 'nested' | 'assembly' AssemblyName | 'attribute' TypeRef | 'modifier' Modifier | NameTest | 'file' String | 'either' Block | 'neither' Block | 'custom' Identifier | 'any'
+            // Primary ::= '(' Line ')' | Identifier | Pattern | SymbolKind | Modifier | 'is' SymbolRef | 'derives' Factor | 'implements' Factor | 'returns' Factor | 'parameters' 'contains'? ParameterList | 'nested' | 'assembly' AssemblyName | 'attribute' TypeRef | 'modifier' Modifier | NameTest | 'file' String | 'either' Block | 'neither' Block | 'custom' Identifier | 'expression' | 'via' Factor | 'any'
             private void Parse_Primary(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
@@ -6583,7 +6677,7 @@ namespace Nosfy.Compiler.Language
                         Parse_Line(children, Position.Primary_Line);
                         Expect(children, "')'", Position.Primary_CloseParen);
                     }
-                    else if ((At(0, "Identifier") && (At(1, "'('") || At(1, "')'") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'or'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "DEDENT") || At(1, "INDENT") || At(1, "Identifier") || At(1, "NEWLINE") || At(1, "end of file"))))
+                    else if ((At(0, "Identifier") && (At(1, "'('") || At(1, "')'") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'as'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'or'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'via'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "DEDENT") || At(1, "INDENT") || At(1, "Identifier") || At(1, "NEWLINE") || At(1, "end of file"))))
                     {
                         Expect(children, "Identifier", Position.Primary_Identifier);
                     }
@@ -6703,6 +6797,15 @@ namespace Nosfy.Compiler.Language
                         Expect(children, "'custom'", Position.Primary_Custom);
                         Expect(children, "Identifier", Position.Primary_Custom_Identifier);
                     }
+                    else if (At(0, "'expression'"))
+                    {
+                        Expect(children, "'expression'", Position.Primary_Expression);
+                    }
+                    else if (At(0, "'via'"))
+                    {
+                        Expect(children, "'via'", Position.Primary_Via);
+                        Parse_Factor(children, Position.Primary_Via_Factor);
+                    }
                     else if (At(0, "'any'"))
                     {
                         Expect(children, "'any'", Position.Primary_Any);
@@ -6736,6 +6839,8 @@ namespace Nosfy.Compiler.Language
                                 labels.Add(Label(Position.Primary_Either, "'either'"));
                                 labels.Add(Label(Position.Primary_Neither, "'neither'"));
                                 labels.Add(Label(Position.Primary_Custom, "'custom'"));
+                                labels.Add(Label(Position.Primary_Expression, "'expression'"));
+                                labels.Add(Label(Position.Primary_Via, "'via'"));
                                 labels.Add(Label(Position.Primary_Any, "'any'"));
                             }));
                         }
@@ -7314,7 +7419,7 @@ namespace Nosfy.Compiler.Language
                             RecoverPart(failure, children, from64, mark64, depth64, block: false);
                         }
                     }
-                    if (At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'in'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'to'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier"))
+                    if (At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'in'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'to'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'via'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier"))
                     {
                         {
                             var from65 = _pos;
@@ -7413,7 +7518,7 @@ namespace Nosfy.Compiler.Language
                                     catch (Failure failure)
                                     {
                                         var misplaced68 = Recover(failure, children, from68, mark68, depth68, Kind.SelectorBlock);
-                                        if (!misplaced68 || !At(0, "NEWLINE") || _depth != depth68 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
+                                        if (!misplaced68 || !At(0, "NEWLINE") || _depth != depth68 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'via'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
                                         {
                                             break;
                                         }
@@ -7448,7 +7553,7 @@ namespace Nosfy.Compiler.Language
                                             catch (Failure failure)
                                             {
                                                 var misplaced70 = Recover(failure, children, from70, mark70, depth70, Kind.SelectorBlock);
-                                                if (!misplaced70 || !At(0, "NEWLINE") || _depth != depth70 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
+                                                if (!misplaced70 || !At(0, "NEWLINE") || _depth != depth70 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'via'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
                                                 {
                                                     break;
                                                 }
@@ -7501,7 +7606,7 @@ namespace Nosfy.Compiler.Language
                 var children = new global::System.Collections.Generic.List<Element>();
                 try
                 {
-                    if (At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'in'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'to'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier"))
+                    if (At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'in'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'to'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'via'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier"))
                     {
                         {
                             var from71 = _pos;
@@ -7516,7 +7621,7 @@ namespace Nosfy.Compiler.Language
                                 catch (Failure failure)
                                 {
                                     var misplaced71 = Recover(failure, children, from71, mark71, depth71, Kind.SelectorItem);
-                                    if (!misplaced71 || !At(0, "NEWLINE") || _depth != depth71 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
+                                    if (!misplaced71 || !At(0, "NEWLINE") || _depth != depth71 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'via'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
                                     {
                                         break;
                                     }
@@ -7545,7 +7650,7 @@ namespace Nosfy.Compiler.Language
                                 catch (Failure failure)
                                 {
                                     var misplaced72 = Recover(failure, children, from72, mark72, depth72, Kind.SelectorItem);
-                                    if (!misplaced72 || !At(0, "NEWLINE") || _depth != depth72 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
+                                    if (!misplaced72 || !At(0, "NEWLINE") || _depth != depth72 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'abstract'") || At(1, "'any'") || At(1, "'assembly'") || At(1, "'async'") || At(1, "'attribute'") || At(1, "'case'") || At(1, "'class'") || At(1, "'const'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'delegate'") || At(1, "'derives'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'implements'") || At(1, "'in'") || At(1, "'interface'") || At(1, "'internal'") || At(1, "'is'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'neither'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'override'") || At(1, "'parameter'") || At(1, "'parameters'") || At(1, "'partial'") || At(1, "'prefix'") || At(1, "'private'") || At(1, "'property'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'to'") || At(1, "'type'") || At(1, "'typeparam'") || At(1, "'via'") || At(1, "'virtual'") || At(1, "'word'") || At(1, "Identifier"))))
                                     {
                                         break;
                                     }
@@ -7911,7 +8016,7 @@ namespace Nosfy.Compiler.Language
                     while (true)
                     {
                         var before74 = _pos;
-                        if (At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier"))
+                        if (At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'via'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier"))
                         {
                             Parse_Factor(children, Position.Term_Factor);
                         }
@@ -8050,7 +8155,7 @@ namespace Nosfy.Compiler.Language
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'in'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'to'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier")) && TryLine(from, depth, children => Parse_Line(children, null)) is { } line6)
+                    if ((At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'in'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'to'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'via'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier")) && TryLine(from, depth, children => Parse_Line(children, null)) is { } line6)
                     {
                         return line6;
                     }
@@ -8110,7 +8215,7 @@ namespace Nosfy.Compiler.Language
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'example'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'in'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'nonexample'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'to'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier")) && TryLine(from, depth, children => Parse_SelectorItem(children, null)) is { } line16)
+                    if ((At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'abstract'") || At(0, "'any'") || At(0, "'assembly'") || At(0, "'async'") || At(0, "'attribute'") || At(0, "'case'") || At(0, "'class'") || At(0, "'const'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'delegate'") || At(0, "'derives'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'example'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'implements'") || At(0, "'in'") || At(0, "'interface'") || At(0, "'internal'") || At(0, "'is'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'neither'") || At(0, "'nested'") || At(0, "'nonexample'") || At(0, "'not'") || At(0, "'override'") || At(0, "'parameter'") || At(0, "'parameters'") || At(0, "'partial'") || At(0, "'prefix'") || At(0, "'private'") || At(0, "'property'") || At(0, "'protected'") || At(0, "'public'") || At(0, "'readonly'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'to'") || At(0, "'type'") || At(0, "'typeparam'") || At(0, "'via'") || At(0, "'virtual'") || At(0, "'word'") || At(0, "Identifier")) && TryLine(from, depth, children => Parse_SelectorItem(children, null)) is { } line16)
                     {
                         return line16;
                     }
@@ -8673,6 +8778,8 @@ namespace Nosfy.Compiler.Language
                         labels.Add(Label(Position.Primary_Either, "'either'"));
                         labels.Add(Label(Position.Primary_Neither, "'neither'"));
                         labels.Add(Label(Position.Primary_Custom, "'custom'"));
+                        labels.Add(Label(Position.Primary_Expression, "'expression'"));
+                        labels.Add(Label(Position.Primary_Via, "'via'"));
                         labels.Add(Label(Position.Primary_Any, "'any'"));
                     }
                 }

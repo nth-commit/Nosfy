@@ -55,7 +55,7 @@ A setup method runs once per compilation, for work such as looking up a type, an
 | Member | Value |
 |---|---|
 | `Symbol` | The referenced symbol |
-| `Syntax` | The name, or for a use without a name, the node that causes it, such as a `foreach` statement or an operator's binary expression |
+| `Syntax` | The name, or for a use without a name, the node that causes it, such as a `foreach` statement or the C# binary expression around an operator |
 | `SemanticModel` | The semantic model of the reference's document |
 | `Operation` | The innermost operation around `Syntax`: for `task.Result`, the property reference. Null in a declaration's signature |
 | `Site` | The declaration the reference is written in or attached to, where `in` starts. Lambdas are not declarations |

@@ -42,9 +42,9 @@ other analyzer's. See [Integration](integration.md#standard-analyzer-tooling).
 
 | Placeholder | Value |
 |---|---|
-| `{symbol}` | The symbol the diagnostic is about: the referenced symbol for a reference, otherwise the declaration |
-| `{target}` | References: the referenced symbol. Attributes: the attribute type. Modifiers: the keyword. Names: the name. Files: the document's file name |
-| `{site}` | References: the member containing the reference. Attributes: the declaration carrying it |
+| `{symbol}` | The symbol the diagnostic is about: the referenced symbol for a reference, the converted value's type for a conversion, otherwise the declaration |
+| `{target}` | References: the referenced symbol. Conversions: the type the value converts to. Attributes: the attribute type. Modifiers: the keyword. Names: the name. Files: the document's file name |
+| `{site}` | References and conversions: the member containing them. Attributes: the declaration carrying it |
 | `{rule}` | The rule's title |
 | `{expected}` | For `require` with name tests or `file`: the name or file name that would satisfy the rule. See [Names](names-and-files.md#expected) |
 
@@ -54,6 +54,7 @@ Any other placeholder is an error. Fix titles take the same placeholders.
 
 ```text
 forbid  <occurrence> [in <declarations>]
+forbid  <types> as <types> [in <declarations>]
 require <occurrence> <declarations> [in <declarations>]
 restrict <occurrence> to <declarations>
 ```
@@ -88,6 +89,7 @@ The occurrence is one of these:
 | Occurrence | Written | The other conditions test |
 |---|---|---|
 | A reference | Any condition on a symbol: `System.Console`, `type Infrastructure`, a selector | The referenced symbol |
+| A conversion | `X as Y`. See [Conversions](#conversions) | The converted value's type |
 | An attribute | `attribute T` | The declaration it is attached to |
 | A modifier | `modifier M` | The declaration that writes it |
 | A name | `prefix`, `suffix`, `case`, `word` | The declaration that declares it |
@@ -158,7 +160,7 @@ A reference is a use of a symbol in source, with or without a name:
 | `var` | The type it infers and that type's type arguments, except those the initializer names |
 | `new[] { … }` | The element type it infers, with the same exception |
 | `M(x)` | A generic method's type arguments that the call infers, at `M`, with the same exception |
-| Operators and conversions | A user-defined operator or conversion, at the operator or the converted expression. A built-in operator references nothing |
+| Operators and conversions | A user-defined operator or conversion, at the operator or the converted value. A built-in operator references nothing |
 | `x[i]` | The indexer, at the brackets. `x[^i]` also references the `Length` or `Count` it counts back from |
 | `foreach` | `GetEnumerator`, `MoveNext`, `Current`, `Dispose` and a user-defined element conversion, at `foreach` |
 | `await` | `GetAwaiter`, `IsCompleted` and `GetResult`, at `await` |
@@ -171,11 +173,33 @@ A reference is a use of a symbol in source, with or without a name:
 - Out of reach: `dynamic`, which binds at run time; reflection; the types of implicitly typed lambda parameters; the `Dispose` behind `using`; and generated code, which the analyzer skips.
 - Names in documentation comments, as in `<see cref="Store"/>`, are not references.
 
+## Conversions
+
+```text
+forbid System.Linq.IQueryable as System.Collections.IEnumerable
+    not expression
+    not via System.Linq.Queryable.*
+```
+
+`X as Y` flags a value whose type matches X where it converts to a type that matches Y and doesn't match X. The example above flags an `IQueryable<T>` passed where an `IEnumerable<T>` is expected, as in `db.Orders.ToList()`. A query that stays a query, as in `db.Orders.Where(…)`, converts to a type that still matches X, so it isn't flagged. Neither is a conversion to the non-generic `IQueryable`, since that type matches X itself.
+
+- X and Y test a type on their own, as the operands of `in` and `implements` do. X may join conditions with `or`, and Y is a single condition: `class Query or interface IQuery as not object`.
+- The effect's other conditions test the value's type where the conversion occurs, so `in`, `expression` and `custom` conditions apply to the place of the conversion.
+- `via M` holds when the value is an argument of a method, constructor, indexer or delegate that matches M, tested on its own. An extension method's receiver is its first argument, so `db.Orders.ToList()` goes via `System.Linq.Enumerable.ToList`. A conversion that isn't an argument, as in an assignment, a return, a cast or a `foreach`, goes via nothing: `via M` doesn't hold for it and `not via M` does. Above, `not via System.Linq.Queryable.*` leaves alone the sequences that `Join`, `Union` and the other Queryable operators take as `IEnumerable<T>` and translate to SQL.
+- `via` belongs to an effect with `as`. In any other effect, in a selector and in the operand of another condition, it is an error.
+- A conversion is any implicit or explicit conversion the compiler applies to a value whose type differs from its target type: an argument, an extension method's receiver, an assignment, a return, a cast, an initializer, a collection element. A `foreach` converts its collection to the type that declares the `GetEnumerator` it calls.
+- When the compiler stacks conversions on one value, the outermost one counts: its source is the value's own type.
+- A user-defined conversion is also a [reference](#what-counts-as-a-reference) to its operator.
+- `as` belongs to `forbid` and `restrict`. In `require`, in a selector, inside parentheses, `not`, `either`, `neither` or the operand of another condition, it is an error. So is a second `as`, or `as` with an attribute, modifier, name test or `file`.
+- `restrict X as Y to P` reports a conversion outside P. It has no allowance for code that matches X's own conditions.
+- A conversion has no derived fix, and `substitute` isn't supported for one yet. `todo` and `custom` fixes work.
+
 ## Where diagnostics are reported
 
 | Occurrence | Location |
 |---|---|
 | Reference | The name. For a use without a name, the place the table above gives |
+| Conversion | The converted value. For an extension method's receiver, the method's name, as in `db.Orders.[|ToList|]()` |
 | Attribute | The attribute (`forbid`), the declaration's identifier (`require`) |
 | Modifier | The keyword (`forbid`), the declaration's identifier (`require`) |
 | Name, file | The declaration's identifier |
@@ -210,8 +234,8 @@ The full rule is in [samples/Architecture.nosfy](../samples/Architecture.nosfy).
 
 - The descriptor settings (ID, title, severity, category, `because`, `help`) belong to the rule. A case may set only `message`, once, before its effect. It replaces the rule's message as a whole. No placeholder names the case.
 - A rule has one effect or two or more cases, never both. In a rule with cases, effects, fixes and examples go inside a case.
-- A rule's cases all flag one kind of occurrence: references, attributes, modifiers, names, or declarations that lack an attribute or modifier.
-- An occurrence that several cases match is reported once, by the first matching case.
+- A rule's cases may flag different kinds of occurrence: references, conversions, attributes, modifiers, names, files, or declarations that lack something.
+- An occurrence that several cases match is reported once, by the first matching case. Cases of different kinds flag different occurrences, so each kind reports on its own. Where two kinds meet at one place, the rule reports there once for each: `[Obsolete]` is an attribute and a reference to `ObsoleteAttribute`.
 - A case's examples are checked against that case's diagnostics only, so a case's nonexample may hold an occurrence another case reports.
 - The code fix offers only the reporting case's fixes.
 - Each case has a descriptor of its own, with the rule's ID and settings and the case's message, or the rule's when the case has none. It carries the custom tag `RulesCase:n`, where `n` is the case's number from 1.

@@ -64,8 +64,10 @@ Body            ::= Line Block?
 
 Block           ::= INDENT Line ( NEWLINE Line )* DEDENT
 
-Line            ::= OrExpr Locate?
+Line            ::= OrExpr Conversion? Locate?
                   | Locate
+
+Conversion      ::= 'as' Factor
 
 OrExpr          ::= Term ( 'or' Term )*
 
@@ -125,6 +127,8 @@ Primary         ::= '(' Line ')' /*= Parenthesized */
                   | 'either' Block
                   | 'neither' Block
                   | 'custom' Identifier
+                  | 'expression'
+                  | 'via' Factor
                   | 'any'
 
 SymbolKind      ::= 'namespace'

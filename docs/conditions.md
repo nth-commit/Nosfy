@@ -65,11 +65,13 @@ A `custom` condition runs after the conditions beside it, whatever order they ar
 | `prefix`, `suffix`, `case`, `word` | A name of that shape. See [Names](names-and-files.md) |
 | `file "G"` | A symbol declared in a document whose name matches. See [Files](names-and-files.md#files) |
 | `custom Name` | A C# method in the analyzers project returns true. See [Custom code](custom.md) |
+| `expression` | An occurrence inside an expression tree. See [Expression trees](#expression-trees) |
+| `via M` | A conversion whose value is passed to a member matching `M`. See [Conversions](rules.md#conversions) |
 | `any` | Anything |
 | `in P` | A symbol inside, or attached to, a declaration matching `P`. See [`in` and `to`](#in-and-to) |
 | `assembly Contoso.*` | A symbol declared in an assembly whose name matches. Not supported yet (NOSFY002) |
 
-The operand of `derives`, `implements` and `returns` is a condition on its own: `derives Microsoft.AspNetCore.Mvc.ControllerBase`, `returns either …`, `implements MediatR.IRequestHandler<,>`.
+The operand of `derives`, `implements` and `returns` is a condition on its own: `derives Microsoft.AspNetCore.Mvc.ControllerBase`, `returns either …`, `implements MediatR.IRequestHandler<,>`. So are both sides of a [conversion](rules.md#conversions), `X as Y`, and the operand of `via`.
 
 ### Symbol names
 
@@ -217,7 +219,21 @@ Lambdas are not declarations; their parameters are. The global namespace is not 
 
 `to P` belongs to `restrict`: the occurrence is allowed `in P`. See [restrict](rules.md#restrict).
 
-Inside a selector, and inside the operand of `derives`, `implements` and `returns`, conditions test a symbol: `in P` means one of the symbol's containing declarations matches `P`. `to` is an error there.
+Inside a selector, and inside the operand of `derives`, `implements`, `returns`, `as` and `via`, conditions test a symbol: `in P` means one of the symbol's containing declarations matches `P`. `to` is an error there.
+
+## Expression trees
+
+`expression` holds for an occurrence inside a lambda that the compiler converts to an expression tree: `Expression<TDelegate>`, `LambdaExpression` or another type deriving from `System.Linq.Expressions.Expression`. The lambda may enclose the occurrence at any depth, through other lambdas and query clauses. Code in an expression tree doesn't run as written: a LINQ provider such as Entity Framework Core translates it.
+
+```text
+forbid QueryOperator
+    not expression
+```
+
+With `not expression`, the rule flags `db.Orders.Count()` and skips the `Count` in `db.Orders.Select(o => db.Lines.Count(l => l.OrderId == o.Id))`, which runs in the database. See [samples/EfCore.nosfy](../samples/EfCore.nosfy).
+
+- `expression` tests where a reference or conversion occurs. In a selector, inside the operand of another condition, and in an effect whose occurrence is an attribute, modifier, name or file, it is an error.
+- A lambda converted to a delegate is not an expression tree: `orders.Where(o => o.Lines.Any())` over a `List<Order>` runs as written. Inside a lambda that is an expression tree, it is part of that tree, so `expression` holds for what it contains.
 
 ## Selectors
 

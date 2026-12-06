@@ -22,12 +22,8 @@ error NOSFY001 (22,9): Leave out 'at': an effect's conditions on an attribute, m
   22 |         at class
      |         ^^
 
-error NOSFY003 (27,5): This case flags declarations that lack something, and the rule's first case flags modifiers; a rule's cases all flag one kind of occurrence, so put this check in a rule of its own
-  27 |     case
-     |     ^^^^
-
-error NOSFY003 (32,12): This rule's declarations are classes and structs, which can't be 'virtual', so it would never report; 'modifier virtual' goes on methods, properties and events
-  32 |     forbid modifier virtual
+error NOSFY003 (25,12): This rule's declarations are classes and structs, which can't be 'virtual', so it would never report; 'modifier virtual' goes on methods, properties and events
+  25 |     forbid modifier virtual
      |            ^^^^^^^^^^^^^^^^
 
 No analyzer generated.

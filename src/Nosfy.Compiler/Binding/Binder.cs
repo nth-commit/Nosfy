@@ -79,6 +79,9 @@ namespace Nosfy.Compiler.Binding
         /// </summary>
         private string? _attachedOccurrence;
 
+        /// <summary>Whether the conditions being bound belong to an effect whose occurrence is a conversion, where `via` belongs.</summary>
+        private bool _conversionOccurrence;
+
         /// <summary>The ID of the rule being bound, for the TODO markers its fixes write.</summary>
         private string _ruleId = "";
 
@@ -889,10 +892,9 @@ namespace Nosfy.Compiler.Binding
                     || Failed(inner)));
 
         /// <summary>
-        /// Each case is a check of its own, with its own message or the rule's. An occurrence is
-        /// a reference, an attribute, a modifier or a declaration that lacks one, and a rule's
-        /// cases all flag one kind, so the first case
-        /// that matches an occurrence is the one that reports it.
+        /// Each case is a check of its own, with its own message or the rule's. Of the cases that
+        /// flag one kind of occurrence, the first that matches an occurrence reports it. Cases of
+        /// different kinds flag different occurrences, so they report independently.
         /// </summary>
         /// <param name="ruleMessage">The rule's message format; null when it has errors.</param>
         /// <param name="ruleMessageText">The rule's `message`; null when it has none.</param>
@@ -900,23 +902,10 @@ namespace Nosfy.Compiler.Binding
         {
             var bound = ImmutableArray.CreateBuilder<BoundCase>(cases.Count);
             var ok = true;
-            string? flags = null;
             foreach (var @case in cases)
             {
                 var message = @case.Message is { } caseMessage ? BindMessage(caseMessage) : ruleMessage;
                 var (effect, fixes) = BindBody(@case.Body);
-                if (effect is { } boundEffect)
-                {
-                    var kind = Flags(boundEffect);
-                    if (flags != null && flags != kind)
-                    {
-                        Error(@case.Keyword.Span, $"This case flags {kind}, and the rule's first case flags {flags}; a rule's cases all flag one kind of occurrence, so put this check in a rule of its own");
-                        ok = false;
-                    }
-
-                    flags ??= kind;
-                }
-
                 if (effect is { } e && fixes is { } f && message != null && CheckExpected(@case.Message ?? ruleMessageText, e, "message", "case"))
                 {
                     bound.Add(new BoundCase(message, e, f));
@@ -934,6 +923,7 @@ namespace Nosfy.Compiler.Binding
         private static string Flags(BoundEffect effect) => effect switch
         {
             BoundForbidUse => "references",
+            BoundForbidConversion => "conversions",
             BoundForbidAttribute => "attributes",
             BoundForbidModifier => "modifiers",
             BoundRequireModifier or BoundRequireAttribute => "declarations that lack something",
@@ -1022,13 +1012,16 @@ namespace Nosfy.Compiler.Binding
                     case BoundForbidName { Name: var shape } when !shape.Prefixes.IsEmpty || !shape.Suffixes.IsEmpty:
                         return new BoundDerivedFix(effect.Value);
                     case BoundForbidFile:
-                        Error(title.Span, "This fix has no actions, so it is derived from the effect, and a 'forbid file' has no fix to derive, since the file's right name is up to a person; give the fix a 'custom' action that calls a C# method in the rules project");
+                        Error(title.Span, "There is no autofix for a rule 'forbid file …'. The body of the fix must be defined");
+                        return null;
+                    case BoundForbidConversion:
+                        Error(title.Span, "There is no autofix for a rule 'forbid … as …'. The body of the fix must be defined");
                         return null;
                     case BoundForbidName:
-                        Error(title.Span, "This fix has no actions, so it is derived from the effect, and a 'forbid' of a name without a prefix or suffix has no fix to derive, since a better name needs a person; give the fix a 'custom' action that calls a C# method in the rules project");
+                        Error(title.Span, "There is no autofix for a rule 'forbid case …' or 'forbid word …'. The body of the fix must be defined");
                         return null;
                     default:
-                        Error(title.Span, "This fix has no actions, so it is derived from the effect, and a 'forbid' of a reference has no fix to derive; give the fix a 'custom' action that calls a C# method in the rules project");
+                        Error(title.Span, "There is no autofix for a rule that forbids a reference, as 'forbid System.Console'. The body of the fix must be defined");
                         return null;
                 }
             }
@@ -1180,11 +1173,12 @@ namespace Nosfy.Compiler.Binding
                 return null;
             }
 
-            var references = bound.Value is BoundForbidUse;
+            // A conversion, like a reference, is in a member's code.
+            var references = bound.Value is BoundForbidUse or BoundForbidConversion;
             switch (target)
             {
                 case NosfyGrammar.FixTargetKind.Symbol when references:
-                    NotSupported(span, $"'{action} … on symbol' for a rule that flags references");
+                    NotSupported(span, $"'{action} … on symbol' for a rule that flags {Flags(bound)}");
                     return null;
                 case NosfyGrammar.FixTargetKind.Site or NosfyGrammar.FixTargetKind.SiteType when !references:
                     Error(span, $"'on site' and 'on site type' are for a rule that flags references, and this rule flags {Flags(bound)}; leave the target out to change the flagged declaration");
@@ -1229,6 +1223,9 @@ namespace Nosfy.Compiler.Binding
             {
                 case BoundForbidAttribute or BoundForbidModifier:
                     Error(span, $"'substitute' replaces a flagged reference or renames a flagged declaration, and this rule flags {Flags(effect.Value)}");
+                    return null;
+                case BoundForbidConversion:
+                    NotSupported(span, "'substitute' for a rule that flags conversions");
                     return null;
                 case { } bound when bound.Value is not BoundForbidUse:
                     return BindRename(template, bound);
@@ -1731,17 +1728,40 @@ namespace Nosfy.Compiler.Binding
                 Error(SpanOf(occurrence[extra]), $"An occurrence is one attribute, modifier, name or file, and this effect's is '{attached}'");
             }
 
+            // `X as Y` makes the occurrence a conversion: X tests the type converted from, Y the type
+            // converted to, and the other conditions test the converted-from type where it is.
+            var conversions = occurrence.Select(s => s is ConversionSegment c ? c : null).OfType<ConversionSegment>().ToList();
+            var conversion = conversions.FirstOrDefault();
+            foreach (var extra in conversions.Skip(1))
+            {
+                Error(Keyword(extra.Conversion.Node).Span, "An occurrence is one conversion, and this effect already has an 'as'; put this check in a rule of its own");
+            }
+
+            if (conversion != null && attached != null)
+            {
+                Error(Keyword(conversion.Conversion.Node).Span, $"An occurrence is one attribute, modifier, name, file or conversion, and this effect's is '{attached}'");
+            }
+
             var occurrenceIndexes = attribute != null || modifier != null || file != null ? new List<int> { attachedIndexes[0] } : nameIndexes;
-            var conditions = occurrence.Where((_, i) => !occurrenceIndexes.Contains(i)).ToList();
+            var conditions = occurrence.Where((s, i) => !occurrenceIndexes.Contains(i) && s is not ConversionSegment).ToList();
             _attachedOccurrence = attribute != null ? "an attribute" : modifier != null ? "a modifier" : nameTests.Count > 0 ? "a name" : file != null ? "a file" : null;
+            _conversionOccurrence = conversion != null;
             var bound = BindOperands(conditions, context);
             _attachedOccurrence = null;
+            _conversionOccurrence = false;
             var attributeType = attribute?.TypeRef is { } attributeName ? BindAttributeType(attributeName) : null;
             var shape = nameTests.Count > 0 ? BindNameShape(nameTests) : null;
             var glob = file != null ? BindFileGlob(file) : null;
-            var ok = bound != null && (attribute == null || attributeType != null) && (nameTests.Count == 0 || shape != null) && (file == null || glob != null);
+            var (source, converted) = conversion != null ? BindConversionParts(conversion) : (null, null);
+            var ok = bound != null && (attribute == null || attributeType != null) && (nameTests.Count == 0 || shape != null) && (file == null || glob != null)
+                && (conversion == null || (source != null && converted != null && conversions.Count == 1 && attached == null));
 
-            if (require && attached == null)
+            if (require && conversion != null)
+            {
+                Error(Keyword(conversion.Conversion.Node).Span, "'as' makes the occurrence a conversion, which 'forbid' and 'restrict' report; a 'require' needs what each declaration must have, such as 'modifier sealed'");
+                ok = false;
+            }
+            else if (require && attached == null)
             {
                 Error(verbToken.Span, "A 'require' needs what each declaration must have, such as 'modifier sealed', 'attribute Serializable', 'suffix \"Async\"' or 'file \"{name}.cs\"'");
                 ok = false;
@@ -1792,7 +1812,7 @@ namespace Nosfy.Compiler.Binding
                     ok &= allowed != null;
                 }
 
-                if (conditions.Count == 0 && attached == null)
+                if (conditions.Count == 0 && attached == null && conversion == null)
                 {
                     Error(verbToken.Span, "A 'restrict' needs an occurrence before 'to', such as a name or a selector");
                     ok = false;
@@ -1810,6 +1830,16 @@ namespace Nosfy.Compiler.Binding
             }
 
             var tested = All(bound!.Value.Select(b => (BoundPredicate?)b).ToArray());
+            if (conversion != null)
+            {
+                // A conversion gets no allowance for matching its own conditions: those test a type,
+                // and `to` tests the declarations around the conversion.
+                var others = bound!.Value.Select(b => (BoundPredicate?)b);
+                BoundPredicate? place = restrict ? new BoundNotPredicate(new BoundInPredicate(allowed!.Value)) : where;
+                var occurring = All(new[] { source }.Concat(others).Append(place).ToArray());
+                return new BoundForbidConversion(source!.Value, converted!.Value, occurring);
+            }
+
             if (attached != null)
             {
                 // An attached occurrence gets no allowance for matching its own conditions: the
@@ -1907,6 +1937,7 @@ namespace Nosfy.Compiler.Binding
             BoundNotPredicate not => UnnamedCustoms(not.Operand, through, seen),
             BoundInPredicate @in => UnnamedCustoms(@in.Operand, through, seen),
             BoundRelationPredicate relation => UnnamedCustoms(relation.Operand, through, seen),
+            BoundViaPredicate via => UnnamedCustoms(via.Method, through, seen),
             BoundSelectorPredicate selector => seen.Add(selector.Name) && _boundSelectors.TryGetValue(selector.Name, out var bound) && bound.Condition is { } selected
                 ? UnnamedCustoms(selected, through ?? selector, seen)
                 : Enumerable.Empty<(BoundCustomPredicate, BoundSelectorPredicate?)>(),
@@ -1962,7 +1993,16 @@ namespace Nosfy.Compiler.Binding
         /// keyword, or a line that didn't parse. Juxtaposed factors join the lines' AND, so
         /// `type X` then `to Y` is all(type, X, to(Y)).
         /// </summary>
-        private union Segment(NosfyGrammar.FactorSyntax, NosfyGrammar.OrExprSyntax, NosfyGrammar.LocateSyntax, Unread);
+        private union Segment(NosfyGrammar.FactorSyntax, NosfyGrammar.OrExprSyntax, NosfyGrammar.LocateSyntax, ConversionSegment, Unread);
+
+        /// <summary>
+        /// `X as Y`: a line's conditions before `as`, which test the type converted from, and the
+        /// conversion. Only an effect's own lines may hold one: it makes the occurrence a conversion.
+        /// </summary>
+        private sealed record ConversionSegment(NosfyGrammar.OrExprSyntax? Source, NosfyGrammar.ConversionSyntax Conversion)
+        {
+            public TextSpan Span => TextSpan.FromBounds(Source?.Node.Span.Start ?? Conversion.Node.Span.Start, Conversion.Node.Span.End);
+        }
 
         /// <summary>
         /// A line the parser couldn't read or read out of place, or conditions it found none of.
@@ -2004,10 +2044,18 @@ namespace Nosfy.Compiler.Binding
             return segments;
         }
 
-        // Line ::= OrExpr Locate? | Locate, and Locate ::= 'in' OrExpr Locate? | 'to' OrExpr Locate?
+        // Line ::= OrExpr Conversion? Locate? | Locate, and Locate ::= 'in' OrExpr Locate? | 'to' OrExpr Locate?
         private static void AddLine(NosfyGrammar.LineSyntax line, List<Segment> segments)
         {
-            AddOr(line.OrExpr, segments);
+            if (line.Conversion is { } conversion)
+            {
+                segments.Add(new ConversionSegment(line.OrExpr, conversion));
+            }
+            else
+            {
+                AddOr(line.OrExpr, segments);
+            }
+
             for (var locate = line.Locate; locate != null; locate = locate.Locate)
             {
                 segments.Add(locate);
@@ -2130,6 +2178,7 @@ namespace Nosfy.Compiler.Binding
             NosfyGrammar.FactorSyntax factor => factor.Node.Span,
             NosfyGrammar.OrExprSyntax or => or.Node.Span,
             NosfyGrammar.LocateSyntax locate => locate.Node.Span,
+            ConversionSegment conversion => conversion.Span,
             Unread => default,
         };
 
@@ -2176,9 +2225,28 @@ namespace Nosfy.Compiler.Binding
             // A locate keyword is bound with the conditions after it, in BindConditions.
             NosfyGrammar.LocateSyntax => null,
 
+            // An effect binds its own conversion, in BindEffect; anywhere else it is misplaced.
+            ConversionSegment conversion => MisplacedConversion(conversion, context),
+
             // The parser reported why the line is broken; nothing more to say about it.
             Unread => null,
         };
+
+        /// <summary>Reports an `as` that isn't on one of an effect's own lines, and what is wrong inside it.</summary>
+        private BoundPredicate? MisplacedConversion(ConversionSegment conversion, Context context)
+        {
+            var keyword = Keyword(conversion.Conversion.Node);
+            Error(keyword.Span, context == Context.Symbol
+                ? "'as' makes an effect's occurrence a conversion, so it can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own"
+                : "'as' makes the effect's occurrence a conversion, so it goes on one of the effect's own lines, outside parentheses, 'either' and 'neither'");
+            BindConversionParts(conversion);
+            return null;
+        }
+
+        /// <summary>The conditions on the two sides of `as`, each testing a type on its own.</summary>
+        private (BoundPredicate? Source, BoundPredicate? Target) BindConversionParts(ConversionSegment conversion) =>
+            (conversion.Source is { } source ? BindOr(source, Context.Symbol) : null,
+             conversion.Conversion.Factor is { } target ? BindFactor(target, Context.Symbol) : null);
 
         // OrExpr ::= Term ( 'or' Term )*
         private BoundPredicate? BindOr(NosfyGrammar.OrExprSyntax or, Context context)
@@ -2244,6 +2312,8 @@ namespace Nosfy.Compiler.Binding
                     ? new BoundNotPredicate(new BoundOrPredicate(operands))
                     : null,
                 NosfyGrammar.CustomPrimarySyntax custom => custom.Identifier is { } method ? BindCustom(method, context) : null,
+                NosfyGrammar.ExpressionPrimarySyntax => BindExpression(span, context),
+                NosfyGrammar.ViaPrimarySyntax via => BindVia(via, span, context),
                 null => null,
             };
         }
@@ -2284,7 +2354,7 @@ namespace Nosfy.Compiler.Binding
 
             if (context == Context.Symbol)
             {
-                Error(keyword.Span, $"'{keyword.Text}' can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements' and 'returns', test a symbol on its own; use 'in' for the declarations around it");
+                Error(keyword.Span, $"'{keyword.Text}' can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; use 'in' for the declarations around it");
             }
             else
             {
@@ -2336,7 +2406,7 @@ namespace Nosfy.Compiler.Binding
             {
                 if (context == Context.Symbol)
                 {
-                    Error(method.Span, $"'custom {name}' takes a Reference, but selectors, and the operands of 'in', 'to', 'derives', 'implements' and 'returns', test a symbol on its own; take an ISymbol instead");
+                    Error(method.Span, $"'custom {name}' takes a Reference, but selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; take an ISymbol instead");
                     return null;
                 }
 
@@ -2348,6 +2418,50 @@ namespace Nosfy.Compiler.Binding
             }
 
             return new BoundCustomPredicate(name, form, method.Span);
+        }
+
+        /// <summary>
+        /// `expression` tests whether a reference or conversion is in an expression tree, so it can only be one of such an
+        /// occurrence's conditions.
+        /// </summary>
+        private BoundPredicate? BindExpression(TextSpan span, Context context)
+        {
+            if (context == Context.Symbol)
+            {
+                Error(span, "'expression' tests whether an occurrence is inside an expression tree, but selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; put it among the effect's conditions");
+                return null;
+            }
+
+            if (_attachedOccurrence is { } attached)
+            {
+                Error(span, $"'expression' tests whether a reference or conversion is inside an expression tree, and this effect's occurrence is {attached}, which a declaration carries");
+                return null;
+            }
+
+            return BoundExpressionPredicate.Instance;
+        }
+
+        /// <summary>
+        /// `via M` tests the member a conversion's value is passed to, so it can only be one of a
+        /// conversion occurrence's conditions. Its operand tests the member on its own.
+        /// </summary>
+        private BoundPredicate? BindVia(NosfyGrammar.ViaPrimarySyntax via, TextSpan span, Context context)
+        {
+            var keyword = Keyword(via.Node).Span;
+            var ok = true;
+            if (context == Context.Symbol)
+            {
+                Error(keyword, "'via' tests the method a converted value is passed to, but selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; put it among the effect's conditions");
+                ok = false;
+            }
+            else if (!_conversionOccurrence)
+            {
+                Error(keyword, "'via' tests the method a converted value is passed to, so it belongs to an effect with 'as', as in 'forbid System.Linq.IQueryable as System.Collections.IEnumerable not via System.Linq.Queryable.*'");
+                ok = false;
+            }
+
+            var operand = via.Factor != null ? BindFactor(via.Factor, Context.Symbol) : null;
+            return ok && operand is { } method ? new BoundViaPredicate(method) : null;
         }
 
         private BoundPredicate? BindRelation(BoundRelation kind, NosfyGrammar.FactorSyntax? operand) =>

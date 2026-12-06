@@ -1,0 +1,53 @@
+error NOSFY003 (4,30): 'as' makes an effect's occurrence a conversion, so it can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own
+   4 |     System.Linq.IQueryable<> as System.Collections.IEnumerable
+     |                              ^^
+
+error NOSFY003 (8,34): An occurrence is one conversion, and this effect already has an 'as'; put this check in a rule of its own
+   8 |         System.Linq.IQueryable<> as object
+     |                                  ^^
+
+error NOSFY003 (11,38): 'as' makes the occurrence a conversion, which 'forbid' and 'restrict' report; a 'require' needs what each declaration must have, such as 'modifier sealed'
+  11 |     require System.Linq.IQueryable<> as System.Collections.IEnumerable
+     |                                      ^^
+
+error NOSFY003 (15,34): An occurrence is one attribute, modifier, name, file or conversion, and this effect's is 'attribute System.ObsoleteAttribute'
+  15 |         System.Linq.IQueryable<> as System.Collections.IEnumerable
+     |                                  ^^
+
+error NOSFY003 (19,34): 'as' makes the effect's occurrence a conversion, so it goes on one of the effect's own lines, outside parentheses, 'either' and 'neither'
+  19 |         System.Linq.IQueryable<> as System.Collections.IEnumerable
+     |                                  ^^
+
+error NOSFY003 (25,9): There is no autofix for a rule 'forbid … as …'. The body of the fix must be defined
+  25 |     fix "Make it async"
+     |         ^^^^^^^^^^^^^^^
+
+error NOSFY002 (31,9): 'substitute' for a rule that flags conversions is not supported by this version of the rules compiler
+  31 |         substitute "ToListAsync"
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY001 (34,39): Expected a condition, found the end of the line
+  34 |     forbid System.Linq.IQueryable<> as
+     |                                       ^
+
+error NOSFY003 (38,13): 'via' tests the method a converted value is passed to, so it belongs to an effect with 'as', as in 'forbid System.Linq.IQueryable as System.Collections.IEnumerable not via System.Linq.Queryable.*'
+  38 |         not via System.Linq.Queryable.*
+     |             ^^^
+
+error NOSFY003 (42,12): 'via' tests the method a converted value is passed to, but selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; put it among the effect's conditions
+  42 |         in via System.Linq.Queryable.*
+     |            ^^^
+
+error NOSFY003 (46,9): 'via' tests the method a converted value is passed to, so it belongs to an effect with 'as', as in 'forbid System.Linq.IQueryable as System.Collections.IEnumerable not via System.Linq.Queryable.*'
+  46 |         via System.Linq.Queryable.*
+     |         ^^^
+
+error NOSFY001 (50,16): Expected a condition, found the end of the line
+  50 |         not via
+     |                ^
+
+error NOSFY003 (53,5): 'via' tests the method a converted value is passed to, but selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; put it among the effect's conditions
+  53 |     via System.Linq.Queryable.*
+     |     ^^^
+
+No analyzer generated.

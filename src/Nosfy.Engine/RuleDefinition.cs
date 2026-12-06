@@ -57,6 +57,34 @@ namespace Nosfy.Engine
     }
 
     /// <summary>
+    /// `forbid X as Y`: each place where an expression whose type matches <see cref="Source"/> is
+    /// used as a type that matches <see cref="Target"/> and doesn't match <see cref="Source"/>:
+    /// a conversion, implicit or written, or the collection of a `foreach`, used as the type
+    /// whose GetEnumerator it calls.
+    /// </summary>
+    public sealed class ForbidConversion : RuleEffect
+    {
+        /// <param name="source">Tests the type converted from, on its own.</param>
+        /// <param name="target">Tests the type converted to, on its own.</param>
+        /// <param name="occurrence">
+        /// Tests the type converted from where the conversion is: <paramref name="source"/>, and
+        /// the effect's other conditions, whose `in` starts at the declaration the conversion is in.
+        /// </param>
+        public ForbidConversion(SymbolPredicate source, SymbolPredicate target, SymbolPredicate occurrence)
+        {
+            Source = source;
+            Target = target;
+            Occurrence = occurrence;
+        }
+
+        public SymbolPredicate Source { get; }
+
+        public SymbolPredicate Target { get; }
+
+        public SymbolPredicate Occurrence { get; }
+    }
+
+    /// <summary>
     /// `forbid attribute T`: any attribute whose class is, or derives from, the attribute type
     /// <see cref="Attribute"/> names, on a declaration that matches <see cref="Declaration"/>.
     /// </summary>

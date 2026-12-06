@@ -13,4 +13,4 @@
 | [Integration](integration.md) | Analyzers projects, use in an app or library, packaging, and standard analyzer tooling |
 | [Architecture](architecture.md) | Scope, project layout, the build pipeline and the decision register |
 
-The syntax is in [nosfy.ebnf](../nosfy.ebnf). The rule sets in [samples](../samples) use most features, and their examples run in the tests.
+The syntax is in [nosfy.ebnf](../nosfy.ebnf). The rule sets in [samples](../samples) use most features, and their examples run in the tests. The examples of [EfCore.nosfy](../samples/EfCore.nosfy) need a NuGet restore of Entity Framework Core, so the tests only parse that file.

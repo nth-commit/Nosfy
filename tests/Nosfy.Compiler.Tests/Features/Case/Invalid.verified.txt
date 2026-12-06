@@ -1,9 +1,5 @@
-error NOSFY003 (6,5): This case flags references, and the rule's first case flags attributes; a rule's cases all flag one kind of occurrence, so put this check in a rule of its own
-   6 |     case
-     |     ^^^^
-
-error NOSFY003 (12,17): Unknown placeholder '{nope}' in message; use {symbol}, {target}, {site}, {rule} or {expected}
-  12 |         message "{nope} is used"
+error NOSFY003 (4,17): Unknown placeholder '{nope}' in message; use {symbol}, {target}, {site}, {rule} or {expected}
+   4 |         message "{nope} is used"
      |                 ^^^^^^^^^^^^^^^^
 
 No analyzer generated.

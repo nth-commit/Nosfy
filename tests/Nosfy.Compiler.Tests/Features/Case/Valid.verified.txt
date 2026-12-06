@@ -42,4 +42,36 @@ reported CAS003 (warning) (121,14): OldOrder is an obsolete type; delete it inst
  121 |             [System.Obsolete]
      |              ^^^^^^^^^^^^^^^
 
-Examples: 10 passed, 0 failed.
+reported CAS004 (warning) (138,62): System.Linq.IQueryable<int> is enumerated synchronously as System.Collections.Generic.IEnumerable<int>
+ 138 |                 public List<int> M(IQueryable<int> q) => q.[|ToList|]();
+     |                                                              ^^^^^^
+
+reported CAS004 (warning) (147,54): System.Linq.IQueryable<int>.Count<int>() runs the query synchronously
+ 147 |                 public int M(IQueryable<int> q) => q.Count();
+     |                                                      ^^^^^
+
+reported CAS004 (warning) (160,56): System.Linq.IQueryable<int>.Count<int>() runs the query synchronously
+ 160 |                 public int M(IQueryable<int> q) => q.[|Count|]();
+     |                                                        ^^^^^
+
+reported CAS004 (warning) (170,60): System.Linq.IQueryable<int> is enumerated synchronously as System.Collections.Generic.IEnumerable<int>
+ 170 |                 public List<int> M(IQueryable<int> q) => q.ToList();
+     |                                                            ^^^^^^
+
+reported CAS005 (warning) (182,16): OldOrder is marked obsolete
+ 182 |             [[|System.Obsolete|]]
+     |                ^^^^^^^^^^^^^^^
+
+reported CAS005 (warning) (182,23): System.ObsoleteAttribute is referenced
+ 182 |             [[|System.Obsolete|]]
+     |                       ^^^^^^^^
+
+reported CAS005 (warning) (191,14): OldOrder is marked obsolete
+ 191 |             [System.[|Obsolete|]]
+     |              ^^^^^^^^^^^^^^^^^
+
+reported CAS005 (warning) (191,23): System.ObsoleteAttribute is referenced
+ 191 |             [System.[|Obsolete|]]
+     |                       ^^^^^^^^
+
+Examples: 16 passed, 0 failed.

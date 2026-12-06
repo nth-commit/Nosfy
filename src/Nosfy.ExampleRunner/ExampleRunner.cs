@@ -941,6 +941,7 @@ namespace Nosfy.ExampleRunner
         private static BoundPredicate Condition(BoundEffect effect) => effect switch
         {
             BoundForbidUse forbid => forbid.Target,
+            BoundForbidConversion forbid => new BoundAndPredicate(ImmutableArray.Create(forbid.Target, forbid.Occurrence)),
             BoundForbidAttribute forbid => new BoundAndPredicate(ImmutableArray.Create<BoundPredicate>(new BoundAttributePredicate(forbid.Attribute), forbid.Declaration)),
             BoundForbidModifier forbid => forbid.Declaration,
             BoundRequireModifier require => require.Declaration,
@@ -975,8 +976,9 @@ namespace Nosfy.ExampleRunner
             BoundOrPredicate or => or.Operands.SelectMany(Names),
             BoundAndPredicate and => and.Operands.SelectMany(Names),
             BoundNotPredicate not => Names(not.Operand),
-            BoundKeywordPredicate or BoundSelectorPredicate or BoundGlobPredicate or BoundCustomPredicate or BoundModifierPredicate or BoundNamePredicate or BoundFilePredicate => Enumerable.Empty<Name>(),
+            BoundKeywordPredicate or BoundSelectorPredicate or BoundGlobPredicate or BoundCustomPredicate or BoundModifierPredicate or BoundNamePredicate or BoundFilePredicate or BoundExpressionPredicate => Enumerable.Empty<Name>(),
             BoundRelationPredicate relation => Names(relation.Operand),
+            BoundViaPredicate via => Names(via.Method),
             BoundInPredicate @in => Names(@in.Operand),
         };
 
@@ -988,8 +990,9 @@ namespace Nosfy.ExampleRunner
             BoundAndPredicate and => and.Operands.SelectMany(SelectorReferences),
             BoundNotPredicate not => SelectorReferences(not.Operand),
             BoundRelationPredicate relation => SelectorReferences(relation.Operand),
+            BoundViaPredicate via => SelectorReferences(via.Method),
             BoundInPredicate @in => SelectorReferences(@in.Operand),
-            BoundSymbolPredicate or BoundKeywordPredicate or BoundGlobPredicate or BoundAttributePredicate or BoundCustomPredicate or BoundParametersPredicate or BoundModifierPredicate or BoundNamePredicate or BoundFilePredicate => Enumerable.Empty<string>(),
+            BoundSymbolPredicate or BoundKeywordPredicate or BoundGlobPredicate or BoundAttributePredicate or BoundCustomPredicate or BoundParametersPredicate or BoundModifierPredicate or BoundNamePredicate or BoundFilePredicate or BoundExpressionPredicate => Enumerable.Empty<string>(),
         };
 
         private static bool IsNamespace(Compilation compilation, string name) => SymbolResolver.Namespace(compilation, name) != null;

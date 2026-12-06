@@ -82,14 +82,14 @@ A fix's actions apply in order, as one code action. Each action gets the diagnos
 
 ### substitute
 
-On a rule that flags references, `substitute` replaces the expression the reference writes: a call with its arguments, a member access with its receiver, and a type name with what qualifies it. It isn't offered in a using directive or after `?.`.
+On a rule that flags references, `substitute` replaces the code the reference writes: a call with its arguments, a member access with its receiver, and a type name with what qualifies it. It isn't offered in a using directive or after `?.`.
 
 ```text
 fix "Use JsonSerializer.Serialize"
     substitute "global::System.Text.Json.JsonSerializer.Serialize($todo(\"Pass the value to serialize\"))"
 ```
 
-After placeholders are filled in and each `$todo` is written as its comment, the template parses as an expression, or as a type when the reference is a type name where only a type can go.
+After placeholders are filled in and each `$todo` is written as its comment, the template parses as a C# expression, or as a type when the reference is a type name where only a type can go.
 
 On a rule that flags declarations by what they lack or by their names, `substitute` renames the declaration across the solution. The template is the new name, with `{name}` the current one, and can't have a `$todo`:
 

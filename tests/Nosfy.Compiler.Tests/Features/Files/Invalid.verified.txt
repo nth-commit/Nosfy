@@ -18,7 +18,7 @@ error NOSFY003 (18,5): A 'require' needs a condition that says which declaration
   18 |     require file "{name}.cs"
      |     ^^^^^^^
 
-error NOSFY003 (24,9): This fix has no actions, so it is derived from the effect, and a 'forbid file' has no fix to derive, since the file's right name is up to a person; give the fix a 'custom' action that calls a C# method in the rules project
+error NOSFY003 (24,9): There is no autofix for a rule 'forbid file …'. The body of the fix must be defined
   24 |     fix "Rename"
      |         ^^^^^^^^
 

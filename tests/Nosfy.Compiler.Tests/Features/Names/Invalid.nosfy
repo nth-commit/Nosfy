@@ -41,14 +41,6 @@ rule NIN010 "No fix to derive"
 
     fix "Rename"
 
-rule NIN011 "Mixed cases"
-    case
-        forbid word "Manager"
-            class
-    case
-        forbid modifier sealed
-            class
-
 rule NIN012 "Two prefixes in a selector"
     forbid Prefixed
 

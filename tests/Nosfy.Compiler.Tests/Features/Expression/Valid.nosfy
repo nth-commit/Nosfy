@@ -1,0 +1,117 @@
+// `expression` holds for a reference or conversion inside a lambda that C# converts to an
+// expression tree, or inside a lambda nested in one. A query provider translates that code,
+// and never runs it.
+target "net8.0"
+
+prelude ```
+    global using System;
+    global using System.Collections.Generic;
+    global using System.Linq;
+    global using System.Linq.Expressions;
+
+    public class Order
+    {
+        public int Id { get; set; }
+        public int CustomerId { get; set; }
+    }
+
+    // A query source that, like Entity Framework's DbSet, implements GetEnumerator only explicitly.
+    public sealed class Table<T> : IQueryable<T>
+    {
+        public Type ElementType => typeof(T);
+        public Expression Expression => Expression.Constant(this);
+        public IQueryProvider Provider => throw new NotSupportedException();
+        IEnumerator<T> IEnumerable<T>.GetEnumerator() => throw new NotSupportedException();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => throw new NotSupportedException();
+    }
+
+    public class Shop
+    {
+        public Table<Order> Orders { get; } = new Table<Order>();
+    }
+    ```
+
+rule EXP001 "Run query operators asynchronously"
+    forbid System.Linq.Queryable.Count or System.Linq.Queryable.Any
+        not expression
+
+    example ```
+        public class Orders
+        {
+            public int Total(Shop db) => db.Orders.[|Count|]();
+
+            public bool Exists(Shop db, int id) => db.Orders.[|Any|](o => o.Id == id);
+
+            // A delegate is run, not translated.
+            public Func<int> Later(Shop db) => () => db.Orders.[|Count|]();
+        }
+        ```
+
+    nonexample "a subquery in a lambda" ```
+        public class Orders
+        {
+            public IQueryable<int> Siblings(Shop db) =>
+                db.Orders.Select(o => db.Orders.Count(p => p.CustomerId == o.CustomerId));
+        }
+        ```
+
+    nonexample "a subquery in a query clause" ```
+        public class Orders
+        {
+            public IQueryable<Order> Repeats(Shop db) =>
+                from o in db.Orders
+                where db.Orders.Any(p => p.CustomerId == o.CustomerId && p.Id != o.Id)
+                select o;
+        }
+        ```
+
+    nonexample "a delegate lambda nested in an expression tree" ```
+        public class Orders
+        {
+            public IQueryable<Order> Busy(Shop db, int[] limits) =>
+                db.Orders.Where(o => limits.Any(limit => db.Orders.Count() > limit));
+        }
+        ```
+
+    nonexample "expression trees of every type" ```
+        public class Orders
+        {
+            public Expression<Func<int>> Typed(Shop db) => () => db.Orders.Count();
+
+            public LambdaExpression Cast(Shop db) => (Expression<Func<int>>)(() => db.Orders.Count());
+
+            public Expression Natural(Shop db) => () => db.Orders.Count();
+        }
+        ```
+
+rule EXP002 "Expression trees can't format"
+    forbid System.Object.ToString
+        expression
+
+    example ```
+        public class Orders
+        {
+            public IQueryable<string> Labels(Shop db) => db.Orders.Select(o => o.Id.[|ToString|]());
+
+            public string Label(Order order) => order.Id.ToString();
+        }
+        ```
+
+rule EXP003 "Don't enumerate a query synchronously"
+    forbid System.Linq.IQueryable<> as System.Collections.IEnumerable
+        not expression
+
+    example ```
+        public class Orders
+        {
+            public List<Order> All(Shop db) => db.Orders.[|ToList|]();
+        }
+        ```
+
+    nonexample "a collection in a projection" ```
+        public class Orders
+        {
+            public IQueryable<List<Order>> Groups(Shop db) =>
+                db.Orders.Select(o => db.Orders.Where(p => p.CustomerId == o.CustomerId).ToList());
+        }
+        ```

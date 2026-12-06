@@ -10,6 +10,7 @@ namespace Nosfy.Compiler.Tests
         [Theory]
         [InlineData("samples/Architecture.nosfy")]
         [InlineData("samples/Style.nosfy")]
+        [InlineData("samples/EfCore.nosfy")]
         [InlineData("samples/Minimal/Rules/Minimal.nosfy")]
         public void Parses_every_sample_without_diagnostics(string path)
         {
@@ -62,6 +63,10 @@ namespace Nosfy.Compiler.Tests
         [InlineData("forbid X.Y\n        parameters contains (int, string)", "lines(X.Y; parameters contains)")]
         [InlineData("forbid prefix (\"I\" or \"T\") case pascal", "all(prefix, case)")]
         [InlineData("forbid assembly Contoso.*", "assembly Contoso.*")]
+        [InlineData("forbid System.Linq.IQueryable<> as System.Collections.IEnumerable", "as(System.Linq.IQueryable<>, System.Collections.IEnumerable)")]
+        [InlineData("forbid class Query as not object in method", "all(as(all(class, Query), not(object)), in(method))")]
+        [InlineData("forbid System.Linq.Queryable.Count\n        not expression", "lines(System.Linq.Queryable.Count; not(expression))")]
+        [InlineData("forbid System.Linq.IQueryable as System.Collections.IEnumerable\n        not via System.Linq.Queryable.*", "lines(as(System.Linq.IQueryable, System.Collections.IEnumerable); not(via(System.Linq.Queryable.*)))")]
         public void Reads_conditions(string effect, string expected)
         {
             Assert.Equal(expected, Show(ParseEffect(effect)));
@@ -365,9 +370,21 @@ namespace Nosfy.Compiler.Tests
 
         private static string Show(NosfyGrammar.BlockLine line) => line switch
         {
-            NosfyGrammar.LineSyntax read => Show(read.OrExpr, read.Locate),
+            NosfyGrammar.LineSyntax read => Show(read),
             NosfyGrammar.ErrorSyntax or NosfyGrammar.MisplacedSyntax => "error",
         };
+
+        /// <summary>A line: `X as Y` as as(X, Y), with its locate after it.</summary>
+        private static string Show(NosfyGrammar.LineSyntax line)
+        {
+            if (line.Conversion is not { } conversion)
+            {
+                return Show(line.OrExpr, line.Locate);
+            }
+
+            var shown = $"as({(line.OrExpr is { } or ? Show(or) : "error")}, {(conversion.Factor is { } factor ? Show(factor) : "error")})";
+            return line.Locate is { } locate ? $"all({shown}, {Show(null, locate)})" : shown;
+        }
 
         /// <summary>A line, or what follows a locate keyword: juxtaposed conditions and the locate after them, joined by all.</summary>
         private static string Show(NosfyGrammar.OrExprSyntax? or, NosfyGrammar.LocateSyntax? locate)
@@ -405,7 +422,7 @@ namespace Nosfy.Compiler.Tests
 
         private static string Show(NosfyGrammar.PrimarySyntax primary) => primary.Choice switch
         {
-            NosfyGrammar.ParenthesizedPrimarySyntax parenthesized => Show(parenthesized.Line!.OrExpr, parenthesized.Line.Locate),
+            NosfyGrammar.ParenthesizedPrimarySyntax parenthesized => Show(parenthesized.Line!),
             NosfyGrammar.IdentifierToken name => name.Text,
             NosfyGrammar.PatternSyntax pattern => pattern.ToString(),
             NosfyGrammar.SymbolKind or NosfyGrammar.Modifier => primary.Node.Words(),
@@ -424,6 +441,8 @@ namespace Nosfy.Compiler.Tests
             NosfyGrammar.EitherPrimarySyntax either => $"either({Show(either.Block!)})",
             NosfyGrammar.NeitherPrimarySyntax neither => $"neither({Show(neither.Block!)})",
             NosfyGrammar.CustomPrimarySyntax custom => $"custom {custom.Identifier!.Text}",
+            NosfyGrammar.ExpressionPrimarySyntax => "expression",
+            NosfyGrammar.ViaPrimarySyntax via => $"via({Show(via.Factor!)})",
             null => "error",
         };
 
@@ -431,7 +450,7 @@ namespace Nosfy.Compiler.Tests
         private static string Show(NosfyGrammar.BlockSyntax block) =>
             string.Join(", ", block.Lines.Select(line =>
                 line.Value is NosfyGrammar.LineSyntax read && read.Node.ErrorAtEnd() == null
-                    ? Show(read.OrExpr, read.Locate)
+                    ? Show(read)
                     : "error"));
     }
 }

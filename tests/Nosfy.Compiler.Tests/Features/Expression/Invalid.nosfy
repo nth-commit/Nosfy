@@ -1,0 +1,15 @@
+namespace Contoso.Expression
+
+selector Translated
+    expression
+
+rule BAD001 "Expression in the operand of in"
+    forbid System.Console
+        in expression
+
+rule BAD002 "Expression with an attribute occurrence"
+    forbid attribute System.ObsoleteAttribute
+        expression
+
+rule BAD003 "Expression on a side of as"
+    forbid System.Linq.IQueryable<> as not expression

@@ -1,0 +1,165 @@
+// Sample rule set: Entity Framework Core queries run asynchronously. See docs/README.md for the language.
+//
+// EF001 flags a query that runs on the calling thread. Its first case flags a query used as a
+// sequence, and its second the operators that run a query and return its result. Code inside an
+// expression tree is translated to SQL and never runs, so both cases skip it with `not expression`.
+// Queryable's own operators take some sequences as IEnumerable, as Join and Union take their
+// second, and translate them to SQL too, so the first case skips those with `not via`.
+
+namespace Contoso.Data
+
+using System.Linq
+
+target "net8.0"
+package "Microsoft.EntityFrameworkCore" "8.0.10"
+
+prelude ```
+    global using System.Collections.Generic;
+    global using System.Linq;
+    global using System.Threading.Tasks;
+    global using Microsoft.EntityFrameworkCore;
+
+    public class Order
+    {
+        public int Id { get; set; }
+        public int CustomerId { get; set; }
+    }
+
+    public class Line
+    {
+        public int Id { get; set; }
+        public int OrderId { get; set; }
+    }
+
+    public class Shop : DbContext
+    {
+        public DbSet<Order> Orders => Set<Order>();
+        public DbSet<Line> Lines => Set<Line>();
+    }
+    ```
+
+// Operators that run the query and return its result. The ones that return IQueryable only build it.
+selector QueryOperator
+    either
+        Queryable.First or Queryable.FirstOrDefault
+        Queryable.Single or Queryable.SingleOrDefault
+        Queryable.Last or Queryable.LastOrDefault
+        Queryable.ElementAt or Queryable.ElementAtOrDefault
+        Queryable.Any or Queryable.All
+        Queryable.Count or Queryable.LongCount
+        Queryable.Contains
+        Queryable.Min or Queryable.Max
+        Queryable.Sum or Queryable.Average
+
+rule EF001 "Run queries asynchronously"
+    because "A query that runs synchronously blocks the calling thread until the database answers."
+
+    case
+        message "{symbol} is enumerated synchronously as {target}; use ToListAsync or AsAsyncEnumerable"
+        forbid System.Linq.IQueryable as System.Collections.IEnumerable
+            not expression
+            not via System.Linq.Queryable.*
+
+        example ```
+            public class Orders
+            {
+                public List<Order> All(Shop db) => db.Orders.[|ToList|]();
+
+                public List<Order> Copy(Shop db) => new List<Order>([|db.Orders|]);
+
+                public void Print(Shop db)
+                {
+                    foreach (var order in [|db.Orders|])
+                    {
+                    }
+                }
+            }
+            ```
+
+        nonexample "Async enumeration" ```
+            public class Orders
+            {
+                public Task<List<Order>> All(Shop db) => db.Orders.ToListAsync();
+
+                public async Task Print(Shop db)
+                {
+                    await foreach (var order in db.Orders.AsAsyncEnumerable())
+                    {
+                    }
+                }
+            }
+            ```
+
+        nonexample "A collection in a projection is translated to SQL" ```
+            public class Orders
+            {
+                public IQueryable<List<Line>> LinesPerOrder(Shop db) =>
+                    db.Orders.Select(o => db.Lines.Where(l => l.OrderId == o.Id).ToList());
+            }
+            ```
+
+        nonexample "Queryable operators that take a second sequence translate it to SQL" ```
+            public class Orders
+            {
+                public IQueryable<Order> WithLines(Shop db) =>
+                    db.Orders.Join(db.Lines, o => o.Id, l => l.OrderId, (o, l) => o);
+
+                public IQueryable<int> Ids(Shop db) =>
+                    db.Orders.Select(o => o.Id).Union(db.Lines.Select(l => l.OrderId));
+
+                public IQueryable<Order> Same(Shop db) => db.Orders.AsQueryable();
+            }
+            ```
+
+        nonexample "The non-generic IQueryable is a query" ```
+            public class Orders
+            {
+                public string Sql(Shop db) => db.Orders.Where(o => o.Id > 0).ToQueryString();
+            }
+            ```
+
+        nonexample "Other IEnumerables" ```
+            public class Orders
+            {
+                public List<int> Ids(List<Order> orders) => orders.Select(o => o.Id).ToList();
+            }
+            ```
+
+    case
+        message "{target} runs the query synchronously; use its Async counterpart"
+        forbid QueryOperator
+            not expression
+
+        example ```
+            public class Orders
+            {
+                public int Total(Shop db) => db.Orders.[|Count|]();
+
+                public Order? Find(Shop db, int id) => db.Orders.[|FirstOrDefault|](o => o.Id == id);
+            }
+            ```
+
+        nonexample "Async counterparts" ```
+            public class Orders
+            {
+                public Task<int> Total(Shop db) => db.Orders.CountAsync();
+            }
+            ```
+
+        nonexample "A subquery in a lambda is translated to SQL" ```
+            public class Orders
+            {
+                public IQueryable<int> SiblingCounts(Shop db) =>
+                    db.Orders.Select(o => db.Orders.Count(p => p.CustomerId == o.CustomerId));
+            }
+            ```
+
+        nonexample "A subquery in a query clause is translated to SQL" ```
+            public class Orders
+            {
+                public IQueryable<Order> Repeats(Shop db) =>
+                    from o in db.Orders
+                    where db.Orders.Any(p => p.CustomerId == o.CustomerId && p.Id != o.Id)
+                    select o;
+            }
+            ```

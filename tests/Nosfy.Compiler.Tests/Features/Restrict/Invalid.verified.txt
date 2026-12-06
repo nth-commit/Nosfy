@@ -14,7 +14,7 @@ error NOSFY003 (11,14): 'to' goes at the top level of a 'restrict', after the oc
   11 |         not (to Contoso.Cli)
      |              ^^
 
-error NOSFY003 (15,24): 'to' can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements' and 'returns', test a symbol on its own; use 'in' for the declarations around it
+error NOSFY003 (15,24): 'to' can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; use 'in' for the declarations around it
   15 |         to Contoso.Cli to Contoso.Web
      |                        ^^
 

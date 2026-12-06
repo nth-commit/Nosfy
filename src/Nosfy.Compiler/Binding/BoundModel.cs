@@ -105,13 +105,24 @@ namespace Nosfy.Compiler.Binding
     /// <summary>`custom Name`: a static method on the analyzer's partial class.</summary>
     public sealed record BoundCustomFix(string Method);
 
-    public union BoundEffect(BoundForbidUse, BoundForbidAttribute, BoundForbidModifier, BoundRequireModifier, BoundRequireAttribute, BoundForbidName, BoundRequireName, BoundForbidFile, BoundRequireFile);
+    public union BoundEffect(BoundForbidUse, BoundForbidAttribute, BoundForbidModifier, BoundRequireModifier, BoundRequireAttribute, BoundForbidName, BoundRequireName, BoundForbidFile, BoundRequireFile, BoundForbidConversion);
 
     /// <summary>
     /// `forbid Target`, where the occurrence is a reference. A `restrict` lowers to this too:
     /// `restrict X to P` is `forbid X` where neither P nor X holds around the reference.
     /// </summary>
     public sealed record BoundForbidUse(BoundPredicate Target);
+
+    /// <summary>
+    /// `forbid X as Y`, where the occurrence is a conversion: an expression whose type matches
+    /// <paramref name="Source"/>, used as a type that matches <paramref name="Target"/> and doesn't
+    /// match <paramref name="Source"/>. <paramref name="Occurrence"/> is everything the effect
+    /// tests at the conversion: <paramref name="Source"/>, the effect's other conditions and its
+    /// `in` or `to`, over the type converted from. A `restrict` lowers to this too.
+    /// </summary>
+    /// <param name="Source">X: tests the type converted from, on its own.</param>
+    /// <param name="Target">Y: tests the type converted to, on its own.</param>
+    public sealed record BoundForbidConversion(BoundPredicate Source, BoundPredicate Target, BoundPredicate Occurrence);
 
     /// <summary>
     /// `forbid attribute T`, where the occurrence is the attribute. <paramref name="Declaration"/>
@@ -187,7 +198,9 @@ namespace Nosfy.Compiler.Binding
         BoundParametersPredicate,
         BoundModifierPredicate,
         BoundNamePredicate,
-        BoundFilePredicate);
+        BoundFilePredicate,
+        BoundExpressionPredicate,
+        BoundViaPredicate);
 
     /// <summary>A name: a namespace, a type and the types deriving from it, or a member and its overrides.</summary>
     /// <param name="Reference">
@@ -264,4 +277,21 @@ namespace Nosfy.Compiler.Binding
     /// <summary>`file "G"` as a test: a declaration of the symbol is in a document whose name matches.</summary>
     /// <param name="Glob">`*` and `?` wildcards, and {name} for the symbol's simple name.</param>
     public sealed record BoundFilePredicate(string Glob);
+
+    /// <summary>
+    /// `expression`: the occurrence is inside a lambda that C# converts to an expression tree, or
+    /// inside a lambda nested in one. Only a reference or a conversion has a place to test.
+    /// </summary>
+    public sealed record BoundExpressionPredicate
+    {
+        public static readonly BoundExpressionPredicate Instance = new BoundExpressionPredicate();
+    }
+
+    /// <summary>
+    /// `via M`: a conversion's value is passed to a method, constructor, indexer or delegate
+    /// matching <paramref name="Method"/>, an extension method's receiver included. A conversion
+    /// that isn't an argument, as in an assignment or a return, goes via nothing.
+    /// </summary>
+    /// <param name="Method">Tests the receiving member on its own.</param>
+    public sealed record BoundViaPredicate(BoundPredicate Method);
 }

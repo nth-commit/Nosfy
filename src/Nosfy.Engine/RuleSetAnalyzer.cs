@@ -86,6 +86,7 @@ namespace Nosfy.Engine
             // One binding for every rule, so each selector resolves its names once.
             var binding = new SymbolPredicate.Binding(context.Compilation);
             var useRules = new List<UseRule>();
+            var conversionRules = new List<ConversionRule>();
             var attributeRules = new List<AttributeRule>();
             var modifierRules = new List<ModifierRule>();
             var requireRules = new List<RequireRule>();
@@ -93,8 +94,9 @@ namespace Nosfy.Engine
             var fileRules = new List<FileRule>();
             foreach (var rule in _rules)
             {
-                // A rule's cases are all of one kind; the rules compiler sees to that.
+                // A rule's cases go to the analysis of their kind. Of one kind, the first that matches reports.
                 var useCases = new List<UseCase>();
+                var conversionCases = new List<ConversionCase>();
                 var attributeCases = new List<AttributeCase>();
                 var modifierCases = new List<ModifierCase>();
                 var requireCases = new List<RequireCase>();
@@ -118,6 +120,22 @@ namespace Nosfy.Engine
                             if (!candidates.IsNone)
                             {
                                 useCases.Add(new UseCase(i + 1, @case.Descriptor, forbidUse.Target.Bind(binding), forbidUse.Target.UsesScope, forbidUse.Target.UsesReference, candidates));
+                            }
+
+                            break;
+                        case ForbidConversion forbidConversion:
+                            // A source type the compilation can't have, as one from a library the
+                            // project doesn't reference, is never converted.
+                            if (!forbidConversion.Source.CandidatesIn(binding).IsNone)
+                            {
+                                conversionCases.Add(new ConversionCase(
+                                    i + 1,
+                                    @case.Descriptor,
+                                    forbidConversion.Source.Bind(binding),
+                                    forbidConversion.Target.Bind(binding),
+                                    forbidConversion.Occurrence.Bind(binding),
+                                    forbidConversion.Occurrence.UsesScope,
+                                    forbidConversion.Occurrence.UsesReference));
                             }
 
                             break;
@@ -183,6 +201,11 @@ namespace Nosfy.Engine
                     useRules.Add(new UseRule(rule, useCases.ToArray()));
                 }
 
+                if (conversionCases.Count > 0)
+                {
+                    conversionRules.Add(new ConversionRule(rule, conversionCases.ToArray()));
+                }
+
                 if (attributeCases.Count > 0)
                 {
                     attributeRules.Add(new AttributeRule(rule, attributeCases.ToArray()));
@@ -202,6 +225,12 @@ namespace Nosfy.Engine
                         c => AnalyzeOperation(c.ReportDiagnostic, c.Operation, bound, c.CancellationToken),
                         scan.OperationKinds);
                 }
+            }
+
+            if (conversionRules.Count > 0)
+            {
+                var bound = conversionRules.ToArray();
+                context.RegisterOperationAction(c => AnalyzeConversion(c, bound), OperationKind.Conversion, OperationKind.Loop);
             }
 
             if (attributeRules.Count > 0)
@@ -872,6 +901,135 @@ namespace Nosfy.Engine
             Report(report, model, syntax, location, candidates.OfType<ISymbol>().ToList(), rules, cancellationToken);
         }
 
+        /// <summary>
+        /// Reports an expression used as another type: a conversion, implicit or written, or the
+        /// collection of a `foreach`, used as the type whose GetEnumerator the loop calls. The type
+        /// converted from is the expression's own: of conversions nested at one place, only the
+        /// outermost is a use.
+        /// </summary>
+        private static void AnalyzeConversion(OperationAnalysisContext context, ConversionRule[] rules)
+        {
+            var operation = context.Operation;
+            var model = operation.SemanticModel;
+            if (model == null)
+            {
+                return;
+            }
+
+            IOperation converted;
+            ITypeSymbol? target;
+            Location location;
+            switch (operation)
+            {
+                case IConversionOperation conversion:
+                    if ((conversion.Parent is IForEachLoopOperation owner && owner.Collection == conversion)
+                        || (conversion.Parent is IConversionOperation outer && outer.Syntax == conversion.Syntax))
+                    {
+                        return;
+                    }
+
+                    converted = conversion.Operand;
+                    while (converted is IConversionOperation inner && inner.Syntax == conversion.Syntax)
+                    {
+                        converted = inner.Operand;
+                    }
+
+                    target = conversion.Type;
+                    location = ConversionLocation(conversion);
+                    break;
+                case IForEachLoopOperation { Syntax: CommonForEachStatementSyntax statement } loop:
+                    converted = loop.Collection;
+                    while (converted is IConversionOperation { IsImplicit: true } implicitConversion)
+                    {
+                        converted = implicitConversion.Operand;
+                    }
+
+                    target = model.GetForEachStatementInfo(statement).GetEnumeratorMethod?.ContainingType;
+                    location = converted.Syntax.GetLocation();
+                    break;
+                default:
+                    return;
+            }
+
+            var source = converted.Type;
+            if (source == null || target == null || SymbolEqualityComparer.Default.Equals(source, target))
+            {
+                return;
+            }
+
+            var cancellationToken = context.CancellationToken;
+            var at = converted.Syntax;
+            string? site = null;
+            ISymbol? scope = null;
+            var scopeFound = false;
+            ReferenceContext? reference = null;
+            var place = Place.Of(at.SyntaxTree);
+            foreach (var rule in rules)
+            {
+                // The first case that matches reports, with that case's message.
+                foreach (var @case in rule.Cases)
+                {
+                    // The conversion leaves the source: a target that still matches it is no use as another type.
+                    if (!@case.Target(target, target.ContainingSymbol, null, null) || @case.Source(target, target.ContainingSymbol, null, null))
+                    {
+                        continue;
+                    }
+
+                    if (@case.UsesScope && !scopeFound)
+                    {
+                        scope = DeclarationAround(model, at, cancellationToken);
+                        scopeFound = true;
+                    }
+
+                    if (@case.UsesReference)
+                    {
+                        reference ??= new ReferenceContext(at, operation is IForEachLoopOperation forEach ? forEach.Collection : operation, model, cancellationToken);
+                    }
+
+                    if (!@case.Occurrence(source, scope, reference, place))
+                    {
+                        continue;
+                    }
+
+                    site ??= DescribeSite(model.GetEnclosingSymbol(at.SpanStart, cancellationToken));
+                    var from = source.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+                    var to = target.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+                    context.ReportDiagnostic(Diagnostic.Create(
+                        @case.Descriptor,
+                        location,
+                        DiagnosticArguments.Properties(@case.Number, from, to, site, rule.Rule.Title),
+                        from,
+                        to,
+                        site,
+                        rule.Rule.Title));
+                    break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Where a conversion is reported: at the expression converted, except that an extension
+        /// method's receiver, as in `query.ToList()`, reports at the method's name.
+        /// </summary>
+        private static Location ConversionLocation(IConversionOperation conversion)
+        {
+            if (conversion.Parent is IArgumentOperation { Parameter.Ordinal: 0, Parent: IInvocationOperation { TargetMethod.IsExtensionMethod: true, Syntax: InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } } })
+            {
+                var receiver = access.Expression;
+                while (receiver is ParenthesizedExpressionSyntax parenthesized)
+                {
+                    receiver = parenthesized.Expression;
+                }
+
+                if (receiver == conversion.Syntax || access.Expression == conversion.Syntax)
+                {
+                    return access.Name.GetLocation();
+                }
+            }
+
+            return conversion.Syntax.GetLocation();
+        }
+
         private static SyntaxToken? OperatorToken(SyntaxNode syntax) => syntax switch
         {
             PrefixUnaryExpressionSyntax prefix => prefix.OperatorToken,
@@ -1292,6 +1450,51 @@ namespace Nosfy.Engine
             public RuleDefinition Rule { get; }
 
             public UseCase[] Cases { get; }
+        }
+
+        /// <summary>A rule's `forbid X as Y` cases, bound to a compilation.</summary>
+        private sealed class ConversionRule
+        {
+            public ConversionRule(RuleDefinition rule, ConversionCase[] cases)
+            {
+                Rule = rule;
+                Cases = cases;
+            }
+
+            public RuleDefinition Rule { get; }
+
+            public ConversionCase[] Cases { get; }
+        }
+
+        private sealed class ConversionCase
+        {
+            public ConversionCase(int number, DiagnosticDescriptor descriptor, SymbolTest source, SymbolTest target, SymbolTest occurrence, bool usesScope, bool usesReference)
+            {
+                Number = number;
+                Descriptor = descriptor;
+                Source = source;
+                Target = target;
+                Occurrence = occurrence;
+                UsesScope = usesScope;
+                UsesReference = usesReference;
+            }
+
+            public int Number { get; }
+
+            public DiagnosticDescriptor Descriptor { get; }
+
+            /// <summary>X: tests a type on its own.</summary>
+            public SymbolTest Source { get; }
+
+            /// <summary>Y: tests a type on its own.</summary>
+            public SymbolTest Target { get; }
+
+            /// <summary>Tests the type converted from where the conversion is.</summary>
+            public SymbolTest Occurrence { get; }
+
+            public bool UsesScope { get; }
+
+            public bool UsesReference { get; }
         }
 
         private sealed class UseCase

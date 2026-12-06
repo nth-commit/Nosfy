@@ -1,0 +1,295 @@
+// `X as Y` makes the occurrence a conversion: an expression whose type matches X, used as a
+// type that matches Y and doesn't match X. A foreach uses its collection as the type whose
+// GetEnumerator it calls.
+target "net8.0"
+
+prelude ```
+    global using System;
+    global using System.Collections.Generic;
+    global using System.Linq;
+    global using System.Linq.Expressions;
+
+    public class Order
+    {
+        public int Id { get; set; }
+        public int CustomerId { get; set; }
+    }
+
+    // A query source that, like Entity Framework's DbSet, implements GetEnumerator only explicitly.
+    public sealed class Table<T> : IQueryable<T>
+    {
+        public Type ElementType => typeof(T);
+        public Expression Expression => Expression.Constant(this);
+        public IQueryProvider Provider => throw new NotSupportedException();
+        IEnumerator<T> IEnumerable<T>.GetEnumerator() => throw new NotSupportedException();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => throw new NotSupportedException();
+    }
+
+    public class Shop
+    {
+        public Table<Order> Orders { get; } = new Table<Order>();
+    }
+    ```
+
+selector Query
+    System.Linq.IQueryable<>
+
+rule CONV001 "Don't enumerate a query synchronously"
+    message "{symbol} is used as {target} in {site}"
+
+    forbid System.Linq.IQueryable<> as System.Collections.IEnumerable
+
+    example "every way a query becomes a sequence" ```
+        public class Orders
+        {
+            public List<Order> All(Shop db) => db.Orders.[|ToList|]();
+
+            public int Total(Shop db) => Enumerable.Count([|db.Orders|]);
+
+            public List<Order> Copy(Shop db) => new List<Order>([|db.Orders|]);
+
+            public string Ids(Shop db) => string.Join(", ", [|db.Orders.Select(o => o.Id)|]);
+
+            public IEnumerable<Order> Returned(Shop db) => [|db.Orders|];
+
+            public IEnumerable<Order> Cast(Shop db) => [|(IEnumerable<Order>)db.Orders|];
+
+            public void Print(Shop db)
+            {
+                foreach (var order in [|db.Orders|])
+                {
+                }
+            }
+
+            public void Print(IQueryable<Order> query)
+            {
+                foreach (var order in [|query|])
+                {
+                }
+            }
+        }
+        ```
+
+    nonexample "a query that stays a query" ```
+        public class Orders
+        {
+            public IQueryable<Order> Recent(Shop db) => db.Orders.Where(o => o.Id > 10).OrderBy(o => o.Id);
+
+            public IQueryable<int> Ids(IOrderedQueryable<Order> ordered) => ordered.Select(o => o.Id);
+        }
+        ```
+
+    nonexample "a type that doesn't match Y" ```
+        public class Orders
+        {
+            public object Boxed(Shop db) => db.Orders;
+        }
+        ```
+
+    nonexample "in-memory sequences" ```
+        public class Orders
+        {
+            public List<int> Ids(List<Order> orders) => orders.Select(o => o.Id).ToList();
+
+            public void Print(List<Order> orders)
+            {
+                foreach (var order in orders)
+                {
+                }
+            }
+        }
+        ```
+
+rule CONV002 "Only reports enumerate queries"
+    message "{site} enumerates {symbol}"
+
+    // Selectors on either side; `to` tests the declarations around the conversion.
+    restrict Query as System.Collections.Generic.IEnumerable<>
+        to Reports.**
+
+    example ```
+        namespace Reports
+        {
+            public class Daily
+            {
+                public List<Order> All(Shop db) => db.Orders.ToList();
+            }
+        }
+
+        namespace Pages
+        {
+            public class Home
+            {
+                public List<Order> All(Shop db) => db.Orders.[|ToList|]();
+            }
+        }
+        ```
+
+rule CONV003 "Queries in pages only"
+    // The other conditions test the type converted from, and `in` where the conversion is.
+    forbid System.Linq.IQueryable<> as System.Collections.IEnumerable
+        not System.Linq.IOrderedQueryable<>
+        in Pages.**
+
+    example ```
+        namespace Pages
+        {
+            public class Home
+            {
+                public List<Order> All(Shop db) => db.Orders.[|ToList|]();
+
+                public List<Order> Sorted(Shop db) => db.Orders.OrderBy(o => o.Id).ToList();
+            }
+        }
+        ```
+
+    nonexample ```
+        namespace Reports
+        {
+            public class Daily
+            {
+                public List<Order> All(Shop db) => db.Orders.ToList();
+            }
+        }
+        ```
+
+// `via M` tests the method, constructor, indexer or delegate the value is passed to, an
+// extension method's receiver included. A conversion that isn't an argument goes via nothing.
+// The non-generic IQueryable implements IEnumerable, but is a query too, so naming it as the
+// source leaves conversions to it alone.
+rule CONV004 "Queries stay queries inside Queryable"
+    message "{symbol} is used as {target}"
+
+    forbid System.Linq.IQueryable as System.Collections.IEnumerable
+        not via System.Linq.Queryable.*
+
+    example ```
+        public class Orders
+        {
+            public List<Order> All(Shop shop) => shop.Orders.[|ToList|]();
+
+            public List<Order> Copy(Shop shop) => new List<Order>([|shop.Orders|]);
+
+            public IEnumerable<Order> Return(Shop shop) => [|shop.Orders|];
+
+            public string Join(Shop shop) => string.Join(",", [|shop.Orders|]);
+        }
+        ```
+
+    nonexample "Queryable's own IEnumerable parameters" ```
+        public class Orders
+        {
+            public IQueryable<Order> Joined(Shop shop, IQueryable<Order> other) =>
+                other.Join(shop.Orders, a => a.Id, b => b.Id, (a, b) => a);
+
+            public IQueryable<Order> Both(Shop shop, IQueryable<Order> other) =>
+                other.Union(shop.Orders).Concat(shop.Orders);
+
+            public IQueryable<Order> Again(IQueryable<Order> query) => query.AsQueryable();
+
+            public IQueryable<Order> Clause(Shop shop) =>
+                from a in shop.Orders
+                join b in shop.Orders on a.Id equals b.Id
+                select a;
+        }
+        ```
+
+    nonexample "The non-generic IQueryable is a query" ```
+        public class Orders
+        {
+            public IQueryable Untyped(Shop shop) => shop.Orders;
+
+            public string Describe(Shop shop) => Text(shop.Orders);
+
+            private static string Text(IQueryable query) => query.Expression.ToString();
+        }
+        ```
+
+// `via` selects conversions too: an extension method's receiver goes via the method.
+rule CONV005 "Copy queries asynchronously"
+    forbid System.Linq.IQueryable as System.Collections.IEnumerable
+        via System.Linq.Enumerable.ToList
+
+    example ```
+        public class Orders
+        {
+            public List<Order> All(Shop shop) => shop.Orders.[|ToList|]();
+        }
+        ```
+
+    nonexample "other methods and constructors" ```
+        public class Orders
+        {
+            public List<Order> Copy(Shop shop) => new List<Order>(shop.Orders);
+
+            public Order[] Array(Shop shop) => shop.Orders.ToArray();
+        }
+        ```
+
+// The operand is a condition on its own, so it takes `or` in parentheses, and constructors.
+rule CONV006 "Don't copy queries"
+    forbid System.Linq.IQueryable as System.Collections.IEnumerable
+        via (System.String.Join or constructor)
+
+    example ```
+        public class Orders
+        {
+            public string Join(Shop shop) => string.Join(",", [|shop.Orders|]);
+
+            public List<Order> Copy(Shop shop) => new List<Order>([|shop.Orders|]);
+        }
+        ```
+
+    nonexample ```
+        public class Orders
+        {
+            public List<Order> All(Shop shop) => shop.Orders.ToList();
+
+            public IEnumerable<Order> Return(Shop shop) => shop.Orders;
+        }
+        ```
+
+// The operand of `via` takes globs over full names. `*` is exactly one segment, so
+// System.*.Join matches System.String.Join and not System.Linq.Queryable.Join.
+rule CONV007 "Don't join a query in one segment"
+    forbid System.Linq.IQueryable as System.Collections.IEnumerable
+        via System.*.Join
+
+    example ```
+        public class Orders
+        {
+            public string Join(Shop shop) => string.Join(",", [|shop.Orders|]);
+        }
+        ```
+
+    nonexample "Queryable.Join is two segments below System" ```
+        public class Orders
+        {
+            public IQueryable<Order> Joined(Shop shop, IQueryable<Order> other) =>
+                other.Join(shop.Orders, a => a.Id, b => b.Id, (a, b) => a);
+        }
+        ```
+
+// `**` is any number of segments, so **.Join matches both.
+rule CONV008 "Don't join a query anywhere"
+    forbid System.Linq.IQueryable as System.Collections.IEnumerable
+        via **.Join
+
+    example ```
+        public class Orders
+        {
+            public string Join(Shop shop) => string.Join(",", [|shop.Orders|]);
+
+            public IQueryable<Order> Joined(Shop shop, IQueryable<Order> other) =>
+                other.Join([|shop.Orders|], a => a.Id, b => b.Id, (a, b) => a);
+        }
+        ```
+
+    nonexample "other methods" ```
+        public class Orders
+        {
+            public List<Order> All(Shop shop) => shop.Orders.ToList();
+
+            public IQueryable<Order> Both(Shop shop, IQueryable<Order> other) => other.Union(shop.Orders);
+        }
+        ```

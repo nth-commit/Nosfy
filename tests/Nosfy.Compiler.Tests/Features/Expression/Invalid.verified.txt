@@ -1,0 +1,17 @@
+error NOSFY003 (4,5): 'expression' tests whether an occurrence is inside an expression tree, but selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; put it among the effect's conditions
+   4 |     expression
+     |     ^^^^^^^^^^
+
+error NOSFY003 (8,12): 'expression' tests whether an occurrence is inside an expression tree, but selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; put it among the effect's conditions
+   8 |         in expression
+     |            ^^^^^^^^^^
+
+error NOSFY003 (12,9): 'expression' tests whether a reference or conversion is inside an expression tree, and this effect's occurrence is an attribute, which a declaration carries
+  12 |         expression
+     |         ^^^^^^^^^^
+
+error NOSFY003 (15,44): 'expression' tests whether an occurrence is inside an expression tree, but selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; put it among the effect's conditions
+  15 |     forbid System.Linq.IQueryable<> as not expression
+     |                                            ^^^^^^^^^^
+
+No analyzer generated.
