@@ -115,6 +115,27 @@ namespace Nosfy.ExampleRunner
             return results.MoveToImmutable();
         }
 
+        /// <summary>
+        /// Checks a rules file's code without its analyzer, for an editor: the packages restore,
+        /// the preludes compile, the names resolve, and each example's blocks compile. These are
+        /// the problems the first two stages and the compiles of the third find, at the same places
+        /// and under the same IDs. Nothing runs an analyzer, so no example passes or fails its
+        /// check. A file with compile errors gives none, as in a full run.
+        /// </summary>
+        public async Task<ImmutableArray<RunnerDiagnostic>> CompileFileAsync(string path, string text, CancellationToken cancellationToken = default)
+        {
+            var compiled = NosfyGenerator.Compile(path, text, rootNamespace: _rootNamespace);
+            if (compiled.RuleSet is not { } ruleSet)
+            {
+                return ImmutableArray<RunnerDiagnostic>.Empty;
+            }
+
+            // Other calls may share the restore, so a cancelled call stops waiting and leaves it running.
+            var packages = await _packages.ResolveAsync(ruleSet.Examples.Target, ruleSet.Examples.Packages).WaitAsync(cancellationToken);
+            var run = new FileRun(this, path, SourceText.From(text), compileOnly: true, cancellationToken);
+            return (await run.RunAsync(compiled, Task.FromResult(packages))).Failures;
+        }
+
         /// <summary>The state of one file's run.</summary>
         private sealed class FileRun
         {
@@ -125,14 +146,19 @@ namespace Nosfy.ExampleRunner
             private readonly ImmutableArray<ExampleReport>.Builder _reports = ImmutableArray.CreateBuilder<ExampleReport>();
             private readonly ImmutableArray<ExampleFix>.Builder _fixes = ImmutableArray.CreateBuilder<ExampleFix>();
             private readonly ImmutableArray<SelectorMatch>.Builder _matches = ImmutableArray.CreateBuilder<SelectorMatch>();
+            private readonly bool _compileOnly;
+            private readonly CancellationToken _cancellationToken;
             private int _passed;
             private int _failed;
 
-            public FileRun(ExampleRunner runner, string path, SourceText source)
+            /// <param name="compileOnly">Compiles each example's blocks and stops there; see <see cref="CompileFileAsync"/>.</param>
+            public FileRun(ExampleRunner runner, string path, SourceText source, bool compileOnly = false, CancellationToken cancellationToken = default)
             {
                 _runner = runner;
                 _path = path;
                 _source = source;
+                _compileOnly = compileOnly;
+                _cancellationToken = cancellationToken;
             }
 
             /// <param name="restore">The file's package restore, started with every other file's; null for a file with compile errors.</param>
@@ -183,6 +209,12 @@ namespace Nosfy.ExampleRunner
                 var resolvedRules = new HashSet<string>(ruleSet.Rules
                     .Where(r => CheckNames(setup, ruleSet.Examples, new BoundAndPredicate(r.Cases.Select(c => Condition(c.Effect)).ToImmutableArray()), resolvedSelectors))
                     .Select(r => r.Id));
+
+                if (_compileOnly)
+                {
+                    CompileExamples(setup, syntax, resolvedSelectors, resolvedRules);
+                    return;
+                }
 
                 var selectors = SelectorSource(ruleSet);
                 foreach (var item in syntax.Items)
@@ -318,15 +350,8 @@ namespace Nosfy.ExampleRunner
                     return;
                 }
 
-                // A rule's examples, or each case's, with the case named in failures. A case's
-                // examples check what that case reports: an earlier case may report the same code.
-                var bodies = rule.RuleBody is { } ruleBody
-                    ? new[] { (Case: (int?)null, Body: ruleBody) }
-                    : rule.RuleCases
-                        .Select((c, i) => (Case: (int?)(i + 1), Body: c.RuleBody!))
-                        .ToArray();
-
-                foreach (var (caseNumber, body) in bodies)
+                // A case's examples check what that case reports: an earlier case may report the same code.
+                foreach (var (caseNumber, body) in Bodies(rule))
                 {
                     var checkedId = caseNumber is { } n ? $"{id} case {n}" : id;
                     // The body's examples, with whether each passed, for a fix's `example N`.
@@ -367,6 +392,87 @@ namespace Nosfy.ExampleRunner
                                 var name = $"{checkedId} {fixName} {Describe(example.String?.Token)}";
                                 Count(await CheckFixAsync(setup, id, caseNumber, i + 1, name, analyzers, example, example.Before!.Value, example.Path?.Text, checkBefore: true));
                             }
+                        }
+                    }
+                }
+            }
+
+            /// <summary>A rule's body, or each case's, with the case's number to name it in failures.</summary>
+            private static (int? Case, NosfyGrammar.RuleBodySyntax Body)[] Bodies(NosfyGrammar.RuleSyntax rule) =>
+                rule.RuleBody is { } ruleBody
+                    ? new[] { (Case: (int?)null, Body: ruleBody) }
+                    : rule.RuleCases
+                        .Select((c, i) => (Case: (int?)(i + 1), Body: c.RuleBody!))
+                        .ToArray();
+
+            /// <summary>
+            /// Compiles every code block of the examples of the selectors and rules whose names
+            /// resolved, as a full run would before its checks: an example's block, a fix example's
+            /// first block, and each `becomes` block, which may leave a rule's TODO markers.
+            /// </summary>
+            private void CompileExamples(ExampleSetup setup, NosfyGrammar.FileSyntax syntax, HashSet<string> selectors, HashSet<string> rules)
+            {
+                foreach (var item in syntax.Items)
+                {
+                    switch (item.Choice?.Value)
+                    {
+                        case NosfyGrammar.SelectorSyntax selector when selectors.Contains(selector.Identifier!.Text):
+                            foreach (var example in selector.Examples)
+                            {
+                                _cancellationToken.ThrowIfCancellationRequested();
+                                Compile(setup, $"{selector.Identifier.Text} {Describe(example)}", example.CodeBlock!.Token, Path(example), example.Kind == NosfyGrammar.ExampleKind.Example, example.Node.Span);
+                            }
+
+                            break;
+                        case NosfyGrammar.RuleSyntax rule when rules.Contains(rule.Identifier!.Text):
+                            CompileExamples(setup, rule);
+                            break;
+                    }
+                }
+            }
+
+            private void CompileExamples(ExampleSetup setup, NosfyGrammar.RuleSyntax rule)
+            {
+                var id = rule.Identifier!.Text;
+                foreach (var (caseNumber, body) in Bodies(rule))
+                {
+                    var checkedId = caseNumber is { } n ? $"{id} case {n}" : id;
+                    foreach (var example in body.Examples)
+                    {
+                        _cancellationToken.ThrowIfCancellationRequested();
+                        var violation = example.Kind == NosfyGrammar.ExampleKind.Example;
+                        Compile(setup, $"{checkedId} {Describe(example)}", example.CodeBlock!.Token, Path(example), violation, example.Node.Span);
+                    }
+
+                    var violations = body.Examples.Where(e => e.Kind == NosfyGrammar.ExampleKind.Example).ToList();
+                    var fixes = body.Fixes;
+                    for (var i = 0; i < fixes.Count; i++)
+                    {
+                        var fixName = fixes.Count > 1 ? $"fix {i + 1}" : "fix";
+                        foreach (var example in fixes[i].FixBody?.FixExamples ?? Array.Empty<NosfyGrammar.FixExampleSyntax>())
+                        {
+                            _cancellationToken.ThrowIfCancellationRequested();
+                            string name;
+                            string? path;
+                            if (example.Integer is { } reference)
+                            {
+                                // The referenced example compiled with the body's examples.
+                                var referenced = violations[int.Parse(reference.Text) - 1];
+                                var label = referenced.String is { } l ? $" (\"{l.Text}\")" : "";
+                                name = $"{checkedId} {fixName} example {reference.Text}{label}";
+                                path = Path(referenced);
+                            }
+                            else
+                            {
+                                name = $"{checkedId} {fixName} {Describe(example.String?.Token)}";
+                                path = example.Path?.Text;
+                                if (Compile(setup, name, example.Before!.Value, path, canMark: true, example.Node.Span) == null)
+                                {
+                                    continue;
+                                }
+                            }
+
+                            Compile(setup, $"{name}, its 'becomes' block", example.After!.Value, example.AfterPath?.Text ?? path, canMark: false, example.Node.Span, todoRule: id);
                         }
                     }
                 }

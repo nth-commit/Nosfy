@@ -19,6 +19,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../Nosfy.Compiler/Nosfy.Compiler.csproj" />
+    <!-- Compiles the files' C# blocks and restores their packages, as the build's example run does. -->
+    <ProjectReference Include="../Nosfy.ExampleRunner/Nosfy.ExampleRunner.csproj" />
   </ItemGroup>
 
   <ItemGroup>
