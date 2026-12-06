@@ -193,24 +193,7 @@ namespace Nosfy.Engine
             {
                 var bound = useRules.ToArray();
                 var scan = new UseScan(bound, context.Compilation);
-                if (scan.ScansDocuments)
-                {
-                    context.RegisterSemanticModelAction(scan.AnalyzeTree);
-                }
-                else
-                {
-                    // Every name has to be bound, which Roslyn does faster name by name.
-                    context.RegisterSyntaxNodeAction(
-                        c => AnalyzeName(c.ReportDiagnostic, c.SemanticModel, (SimpleNameSyntax)c.Node, bound, c.CancellationToken),
-                        SyntaxKind.IdentifierName,
-                        SyntaxKind.GenericName);
-                    if (scan.SyntaxKinds.Length > 0)
-                    {
-                        context.RegisterSyntaxNodeAction(
-                            c => AnalyzeImplicitSyntax(c.ReportDiagnostic, c.SemanticModel, c.Node, bound, c.CancellationToken),
-                            scan.SyntaxKinds);
-                    }
-                }
+                context.RegisterSemanticModelAction(scan.AnalyzeTree);
 
                 // Operations cost a tree for every body, so only the kinds that can call a candidate.
                 if (scan.OperationKinds.Length > 0)
@@ -635,15 +618,16 @@ namespace Nosfy.Engine
         /// attribute name, and the type arguments a generic method call infers. `var` stands for
         /// its inferred type.
         /// </summary>
-        private static void AnalyzeName(Action<Diagnostic> report, SemanticModel model, SimpleNameSyntax name, UseRule[] rules, CancellationToken cancellationToken)
+        private static void AnalyzeName(Action<Diagnostic> report, NameSymbols symbols, SimpleNameSyntax name, UseRule[] rules, CancellationToken cancellationToken)
         {
+            var model = symbols.Model;
             if (name is IdentifierNameSyntax { IsVar: true } var)
             {
-                AnalyzeVar(report, model, var, rules, cancellationToken);
+                AnalyzeVar(report, symbols, var, rules, cancellationToken);
                 return;
             }
 
-            var symbol = model.GetSymbolInfo(name, cancellationToken).Symbol;
+            var symbol = symbols.SymbolOf(name);
             if (symbol == null || symbol.Kind == SymbolKind.Namespace)
             {
                 return;
@@ -659,8 +643,8 @@ namespace Nosfy.Engine
             var outermost = OutermostName(name);
             var created = outermost.Parent switch
             {
-                ObjectCreationExpressionSyntax creation when creation.Type == outermost => model.GetSymbolInfo(creation, cancellationToken).Symbol,
-                AttributeSyntax attribute when attribute.Name == outermost => model.GetSymbolInfo(attribute, cancellationToken).Symbol,
+                ObjectCreationExpressionSyntax creation when creation.Type == outermost => symbols.SymbolOf(creation),
+                AttributeSyntax attribute when attribute.Name == outermost => symbols.SymbolOf(attribute),
                 _ => null,
             };
             if (created != null && !candidates.Contains(created, SymbolEqualityComparer.Default))
@@ -674,7 +658,7 @@ namespace Nosfy.Engine
                 var invocation = outermost.Parent is MemberAccessExpressionSyntax access && access.Name == outermost
                     ? access.Parent as InvocationExpressionSyntax
                     : outermost.Parent as InvocationExpressionSyntax;
-                candidates.AddRange(Unnamed(model, method.TypeArguments.SelectMany(Components), invocation?.ArgumentList, cancellationToken));
+                candidates.AddRange(Unnamed(symbols.SymbolOf, method.TypeArguments.SelectMany(Components), invocation?.ArgumentList));
             }
 
             Report(report, model, name, name.GetLocation(), candidates, rules, cancellationToken);
@@ -684,18 +668,19 @@ namespace Nosfy.Engine
         /// `var` stands for the type the compiler infers for it. A type that the initializer
         /// names is reported there, so `var` reports only the types the code doesn't name.
         /// </summary>
-        private static void AnalyzeVar(Action<Diagnostic> report, SemanticModel model, IdentifierNameSyntax var, UseRule[] rules, CancellationToken cancellationToken)
+        private static void AnalyzeVar(Action<Diagnostic> report, NameSymbols symbols, IdentifierNameSyntax var, UseRule[] rules, CancellationToken cancellationToken)
         {
+            var model = symbols.Model;
             IEnumerable<ITypeSymbol> types;
             SyntaxNode? source;
             switch (var.Parent)
             {
                 case VariableDeclarationSyntax declaration when declaration.Type == var:
-                    types = new[] { model.GetTypeInfo(var, cancellationToken).Type! };
+                    types = new[] { symbols.TypeOfVar(var)! };
                     source = declaration.Variables.FirstOrDefault()?.Initializer?.Value;
                     break;
                 case ForEachStatementSyntax forEach when forEach.Type == var:
-                    types = new[] { model.GetTypeInfo(var, cancellationToken).Type! };
+                    types = new[] { symbols.TypeOfVar(var)! };
                     source = forEach.Expression;
                     break;
                 case DeclarationExpressionSyntax declaration when declaration.Type == var:
@@ -712,7 +697,7 @@ namespace Nosfy.Engine
                     return;
             }
 
-            var candidates = Unnamed(model, types.SelectMany(Components), source, cancellationToken).ToList();
+            var candidates = Unnamed(symbols.SymbolOf, types.SelectMany(Components), source).ToList();
             Report(report, model, var, var.GetLocation(), candidates, rules, cancellationToken);
         }
 
@@ -877,7 +862,7 @@ namespace Nosfy.Engine
                     location = implicitCreation.NewKeyword.GetLocation();
                     break;
                 case IArrayCreationOperation { Type: IArrayTypeSymbol array } when syntax is ImplicitArrayCreationExpressionSyntax implicitArray:
-                    candidates = Unnamed(model, Components(array.ElementType), implicitArray.Initializer, cancellationToken);
+                    candidates = Unnamed(node => model.GetSymbolInfo(node, cancellationToken).Symbol, Components(array.ElementType), implicitArray.Initializer);
                     location = implicitArray.NewKeyword.GetLocation();
                     break;
                 default:
@@ -960,7 +945,7 @@ namespace Nosfy.Engine
         /// source is reported where it's written, so an inferred type is reported only when no
         /// name in the expression it came from stands for it.
         /// </summary>
-        private static IEnumerable<ITypeSymbol> Unnamed(SemanticModel model, IEnumerable<ITypeSymbol> types, SyntaxNode? source, System.Threading.CancellationToken cancellationToken)
+        private static IEnumerable<ITypeSymbol> Unnamed(Func<SyntaxNode, ISymbol?> symbolOf, IEnumerable<ITypeSymbol> types, SyntaxNode? source)
         {
             var list = types.ToList();
             if (list.Count == 0 || source == null)
@@ -972,7 +957,7 @@ namespace Nosfy.Engine
             foreach (var node in source.DescendantNodesAndSelf())
             {
                 if (node is SimpleNameSyntax or PredefinedTypeSyntax
-                    && model.GetSymbolInfo(node, cancellationToken).Symbol is { } symbol)
+                    && symbolOf(node) is { } symbol)
                 {
                     named.Add(symbol.OriginalDefinition);
                     if (symbol is IMethodSymbol { MethodKind: MethodKind.Constructor } constructor)
@@ -1339,9 +1324,13 @@ namespace Nosfy.Engine
         /// <summary>
         /// Finds the references `forbid` tests, in one pass over each document. A name is bound
         /// only when its spelling can refer to a candidate, so a document that names none is never
-        /// bound for these rules. References without a name of their own (operators, indexers,
-        /// conversions, the members behind `foreach`, `await`, queries and collection
-        /// initializers) are bound only when a candidate has a name C# gives such a member.
+        /// bound for these rules. A name in executable code takes its symbol from its body's
+        /// operation tree (<see cref="NameSymbols"/>), so a rule whose candidates any name can
+        /// spell, such as a type others derive from, costs about one operation tree per body.
+        /// References without a name of their own (operators, indexers, conversions, the members
+        /// behind `foreach`, `await`, queries and collection initializers) are bound only when a
+        /// candidate has a name C# gives such a member. Names in documentation comments are not
+        /// references.
         /// </summary>
         private sealed class UseScan
         {
@@ -1432,50 +1421,18 @@ namespace Nosfy.Engine
                     kinds.Add(OperationKind.RecursivePattern);
                 }
 
-                ScansDocuments = candidates.Types != null && candidates.Members != null && candidates.Constructed != null && !candidates.InferredTypes;
-                var syntaxKinds = new List<SyntaxKind>();
-                if (!ScansDocuments)
-                {
-                    // The scan finds these from syntax; Roslyn's callbacks find them as operations.
-                    AddIf(kinds, _collectionExpressions, OperationKind.CollectionExpression);
-                    AddIf(kinds, _implicitCreations, OperationKind.ObjectCreation);
-                    AddIf(kinds, _implicitArrays, OperationKind.ArrayCreation);
-                    AddIf(syntaxKinds, _forEach, SyntaxKind.ForEachStatement);
-                    AddIf(syntaxKinds, _forEach, SyntaxKind.ForEachVariableStatement);
-                    AddIf(syntaxKinds, _await, SyntaxKind.AwaitExpression);
-                    AddIf(syntaxKinds, _deconstruction, SyntaxKind.SimpleAssignmentExpression);
-                }
-
                 OperationKinds = kinds.ToArray();
-                SyntaxKinds = syntaxKinds.ToArray();
             }
-
-            private static void AddIf<T>(List<T> list, bool condition, T item)
-            {
-                if (condition)
-                {
-                    list.Add(item);
-                }
-            }
-
-            /// <summary>
-            /// Whether to find references in one pass over each document, binding only the names
-            /// that can refer to a candidate. When any name can, Roslyn's own callbacks for each
-            /// name and operation do the same work faster.
-            /// </summary>
-            public bool ScansDocuments { get; }
 
             /// <summary>The operations to analyze as Roslyn finds them.</summary>
             public OperationKind[] OperationKinds { get; }
-
-            /// <summary>Without <see cref="ScansDocuments"/>, the statements and expressions to analyze for the members they call.</summary>
-            public SyntaxKind[] SyntaxKinds { get; }
 
             public void AnalyzeTree(SemanticModelAnalysisContext context)
             {
                 var model = context.SemanticModel;
                 var cancellationToken = context.CancellationToken;
                 var report = new Action<Diagnostic>(context.ReportDiagnostic);
+                var symbols = new NameSymbols(model, cancellationToken);
                 HashSet<string>? aliases = null;
                 foreach (var node in model.SyntaxTree.GetRoot(cancellationToken).DescendantNodes(n => !IsGeneratedDeclaration(n)))
                 {
@@ -1488,7 +1445,7 @@ namespace Nosfy.Engine
                         case SimpleNameSyntax name:
                             if (MayBind(name, aliases))
                             {
-                                AnalyzeName(report, model, name, _rules, cancellationToken);
+                                AnalyzeName(report, symbols, name, _rules, cancellationToken);
                             }
 
                             break;

@@ -167,25 +167,18 @@ namespace Nosfy.Engine
         /// </summary>
         internal virtual Candidates CandidatesIn(Binding binding) => Candidates.Any;
 
-        /// <summary>The declarations around <paramref name="scope"/>, innermost first, up to the global namespace.</summary>
-        public static IEnumerable<ISymbol> Around(ISymbol? scope)
+        /// <summary>
+        /// The declaration at <paramref name="symbol"/>: the symbol itself, or for an accessor, its
+        /// property or event. Null at the global namespace, a module or an assembly. The
+        /// declarations around a scope are this declaration of the scope, then of each one's
+        /// containing symbol, innermost first.
+        /// </summary>
+        public static ISymbol? DeclarationAt(ISymbol? symbol) => symbol switch
         {
-            for (var current = scope; current != null; current = current.ContainingSymbol)
-            {
-                if (current is INamespaceSymbol { IsGlobalNamespace: true } || current is IModuleSymbol || current is IAssemblySymbol)
-                {
-                    yield break;
-                }
-
-                // An accessor belongs to its property or event, which is the declaration around it.
-                if (current is IMethodSymbol { AssociatedSymbol: { } associated })
-                {
-                    current = associated;
-                }
-
-                yield return current;
-            }
-        }
+            null or INamespaceSymbol { IsGlobalNamespace: true } or IModuleSymbol or IAssemblySymbol => null,
+            IMethodSymbol { AssociatedSymbol: { } associated } => associated,
+            _ => symbol,
+        };
 
         /// <summary>Whether <paramref name="type"/> is <paramref name="target"/>, a construction of it, or derives from or implements it.</summary>
         internal static bool IsOrInherits(ITypeSymbol type, INamedTypeSymbol target)
@@ -198,8 +191,20 @@ namespace Nosfy.Engine
                 }
             }
 
-            return target.TypeKind == TypeKind.Interface
-                && type.AllInterfaces.Any(i => SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, target));
+            if (target.TypeKind != TypeKind.Interface)
+            {
+                return false;
+            }
+
+            foreach (var @interface in type.AllInterfaces)
+            {
+                if (SymbolEqualityComparer.Default.Equals(@interface.OriginalDefinition, target))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static IEnumerable<ITypeSymbol> DerivesFrom(ISymbol symbol)
@@ -521,7 +526,7 @@ namespace Nosfy.Engine
                 return (_, scope, _, place) =>
                 {
                     var around = place?.Around();
-                    foreach (var declaration in Around(scope))
+                    for (var declaration = DeclarationAt(scope); declaration != null; declaration = DeclarationAt(declaration.ContainingSymbol))
                     {
                         if (operand(declaration, declaration.ContainingSymbol, null, around))
                         {
@@ -620,9 +625,25 @@ namespace Nosfy.Engine
                         // Namespaces from different assemblies are different symbols with one name.
                         return !namespaces.IsEmpty && namespaces.Contains(ns.ToDisplayString());
                     case ITypeSymbol type:
-                        return !types.IsEmpty && types.Any(t => IsOrInherits(type, t));
+                        foreach (var target in types)
+                        {
+                            if (IsOrInherits(type, target))
+                            {
+                                return true;
+                            }
+                        }
+
+                        return false;
                     default:
-                        return !members.IsEmpty && members.Any(m => IsOrOverrides(symbol, m));
+                        foreach (var target in members)
+                        {
+                            if (IsOrOverrides(symbol, target))
+                            {
+                                return true;
+                            }
+                        }
+
+                        return false;
                 }
             }
 

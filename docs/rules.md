@@ -169,6 +169,7 @@ A reference is a use of a symbol in source, with or without a name:
 - One place is reported once per rule, naming the first symbol there that matches.
 - A member's reference is not a reference to its type. `store.Save()` is a reference to `Save`, so `forbid type Store` doesn't report it.
 - Out of reach: `dynamic`, which binds at run time; reflection; the types of implicitly typed lambda parameters; the `Dispose` behind `using`; and generated code, which the analyzer skips.
+- Names in documentation comments, as in `<see cref="Store"/>`, are not references.
 
 ## Where diagnostics are reported
 

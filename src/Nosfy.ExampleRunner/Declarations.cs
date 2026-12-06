@@ -105,7 +105,7 @@ namespace Nosfy.ExampleRunner
             var kind = Kind(symbol);
             if (symbol is IParameterSymbol or ITypeParameterSymbol or ILocalSymbol or IMethodSymbol { MethodKind: MethodKind.LocalFunction })
             {
-                var container = SymbolPredicate.Around(symbol.ContainingSymbol).FirstOrDefault();
+                var container = SymbolPredicate.DeclarationAt(symbol.ContainingSymbol);
                 var where = container == null ? "" : $" in {Display(container)}";
                 return $"{kind} {symbol.Name}{where}";
             }

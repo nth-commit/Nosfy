@@ -1,0 +1,32 @@
+// The APIs Banned.nosfy bans, for Microsoft.CodeAnalysis.BannedApiAnalyzers. A documentation
+// comment ID names one overload, so a method lists each of its overloads.
+
+// Types
+T:System.Console
+T:System.Activator
+T:System.Reflection.Emit.ILGenerator
+T:System.Data.DataTable
+T:System.Collections.Hashtable
+T:System.Text.StringBuilder
+T:System.Threading.Interlocked
+T:System.Convert
+T:System.Diagnostics.Debug
+T:Microsoft.CodeAnalysis.SymbolEqualityComparer
+
+// Properties
+P:System.DateTime.Now
+P:System.DateTime.UtcNow
+P:System.Environment.NewLine
+P:System.StringComparer.Ordinal
+P:System.Threading.Tasks.Task`1.Result
+
+// Methods
+M:System.GC.SuppressFinalize(System.Object)
+M:System.Type.GetTypeFromHandle(System.RuntimeTypeHandle)
+M:System.Array.Empty``1
+M:System.Linq.Enumerable.ToList``1(System.Collections.Generic.IEnumerable{``0})
+M:System.Linq.Enumerable.ToArray``1(System.Collections.Generic.IEnumerable{``0})
+M:System.Threading.Tasks.Task.ConfigureAwait(System.Boolean)
+M:System.Threading.Tasks.Task.ConfigureAwait(System.Threading.Tasks.ConfigureAwaitOptions)
+M:System.Threading.Tasks.Task`1.ConfigureAwait(System.Boolean)
+M:System.Threading.Tasks.Task`1.ConfigureAwait(System.Threading.Tasks.ConfigureAwaitOptions)

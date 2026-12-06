@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -27,9 +28,9 @@ namespace Nosfy.Engine
             var buffer = new char[size];
             for (var start = 0; start < text.Length; start += size - (Opening.Length - 1))
             {
-                var count = System.Math.Min(size, text.Length - start);
+                var count = Math.Min(size, text.Length - start);
                 text.CopyTo(start, buffer, 0, count);
-                if (new string(buffer, 0, count).IndexOf(Opening, System.StringComparison.Ordinal) >= 0)
+                if (buffer.AsSpan(0, count).IndexOf(Opening.AsSpan()) >= 0)
                 {
                     return true;
                 }

@@ -1,0 +1,42 @@
+// The APIs BannedSymbols.txt bans, as one rule. BannedApiBenchmarks runs this rule set
+// and Microsoft.CodeAnalysis.BannedApiAnalyzers over the same corpora.
+
+namespace Nosfy.Benchmarks
+
+selector BannedType
+    either
+        System.Console
+        System.Activator
+        System.Reflection.Emit.ILGenerator
+        System.Data.DataTable
+        System.Collections.Hashtable
+        System.Text.StringBuilder
+        System.Threading.Interlocked
+        System.Convert
+        System.Diagnostics.Debug
+        Microsoft.CodeAnalysis.SymbolEqualityComparer
+
+selector Banned
+    either
+        // BannedApiAnalyzers bans a type's members with the type.
+        BannedType
+        in BannedType
+        // Properties
+        System.DateTime.Now
+        System.DateTime.UtcNow
+        System.Environment.NewLine
+        System.StringComparer.Ordinal
+        System.Threading.Tasks.Task<>.Result
+        // Methods, with every overload
+        System.GC.SuppressFinalize
+        System.Type.GetTypeFromHandle
+        System.Array.Empty
+        System.Linq.Enumerable.ToList
+        System.Linq.Enumerable.ToArray
+        System.Threading.Tasks.Task.ConfigureAwait
+        System.Threading.Tasks.Task<>.ConfigureAwait
+
+rule BAN001 "Do not use banned APIs"
+    message "{target} is banned"
+
+    forbid Banned

@@ -1,3 +1,9 @@
 [submodule "benchmarks/corpora/Dapper"]
 	path = benchmarks/corpora/Dapper
 	url = https://github.com/DapperLib/Dapper.git
+[submodule "benchmarks/corpora/Polly"]
+	path = benchmarks/corpora/Polly
+	url = https://github.com/App-vNext/Polly.git
+[submodule "benchmarks/corpora/Newtonsoft.Json"]
+	path = benchmarks/corpora/Newtonsoft.Json
+	url = https://github.com/JamesNK/Newtonsoft.Json.git

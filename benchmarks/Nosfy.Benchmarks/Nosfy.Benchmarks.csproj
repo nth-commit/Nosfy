@@ -18,6 +18,15 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <!-- The generated analyzers' code fix providers need Workspaces to load. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
+    <!--
+      BannedApiBenchmarks loads these analyzers itself, from BannedApiAnalyzers/ in the output,
+      so they don't analyze this project.
+    -->
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" IncludeAssets="none" PrivateAssets="all" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="$(PkgMicrosoft_CodeAnalysis_BannedApiAnalyzers)/analyzers/dotnet/cs/*.dll" Link="BannedApiAnalyzers/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>

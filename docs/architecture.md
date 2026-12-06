@@ -89,7 +89,7 @@ The generator writes nothing for a file with errors. See [Errors](errors.md) for
 
 `Nosfy.Engine` targets `netstandard2.0`. `build/Nosfy.targets` compiles its source into each rule set, from the package's `src/Nosfy.Engine` or from a checkout, so the analyzer ships as one DLL with no dependencies beyond Roslyn.
 
-- `RuleSetAnalyzer` registers only the callbacks its rules need. It resolves the names its rules mention once per compilation. It then makes one pass per document, binding only names whose text, alias or `var` could refer to one of them, and adds operation callbacks only for uses without a name. A rule whose targets it can't narrow, such as a bare `custom`, falls back to a callback per name.
+- `RuleSetAnalyzer` registers only the callbacks its rules need. It resolves the names its rules mention once per compilation. It then makes one pass per document, binding only names whose text, alias or `var` could refer to one of them, and adds operation callbacks only for uses without a name. A name in executable code takes its symbol from its body's operation tree, built once per body; other names, and names the tree doesn't account for, go to the semantic model. A rule whose targets it can't narrow, such as a bare `custom`, binds every name this way.
 - `SymbolResolver` resolves names. The example runner uses it too, so the runner's name checks match the analyzer.
 - `Reference` is what a `custom` reference condition receives.
 - The code fix support applies derived fixes and fix actions, and runs solution-wide renames.
@@ -148,6 +148,8 @@ Dates are in 2026. Each entry gives the decision, the reason, and the alternativ
 | A10 | 12-05 | Rename the project to Nosfy, with `.nosfy` files and NOSFY IDs | No NuGet package had the name | |
 | A11 | 12-05 | Push a prerelease package from each commit to `main`, versioned `1.0.0-beta.{height}` by Nerdbank.GitVersioning. The commit hash goes in the package's repository metadata | NuGet ignores build metadata, so `1.0.0-beta+<hash>` would give every commit the same version. The git height rises with each commit and is reproducible locally | `1.0.0-beta+<hash>`, the CI run number, MinVer (versions from tags), GitVersion (more configuration) |
 | A12 | 12-05 | Publish one package, `Nosfy`, that carries the build files, the compiler under `analyzers/`, the engine's source and the published example runner under `tools/`. It depends on the Roslyn packages. `build/Nosfy.props` tells a checkout from the package by whether the compiler's project exists | One reference sets up an analyzers project, and users don't need the .NET 11 SDK. The parser generator is used only to build Nosfy, so it isn't published | A git submodule only, publishing the parser generator |
+| A13 | 12-06 | Take the symbol of a name in executable code from its body's operation tree, and ask the semantic model only about other names and names the tree doesn't account for | `GetSymbolInfo` on each name in a body allocated about 8 KB per name; one operation tree per body costs far less. A rule whose candidates any name can spell (a type others derive from, a type `var` can stand for, `in`) bound every name in the project. Over Dapper, the ban list's analyzer time fell from 325 ms to 134 ms, and a build's allocations from 216 MB to 119 MB. The diagnostics stayed the same, except the 12 in documentation comments, which only the callbacks reached | Roslyn's callbacks for each name, which the engine used when names couldn't narrow the search |
+| A14 | 12-06 | Match symbols against a predicate's targets with loops, without lambdas or iterators | A ban list's `either` tests each entry separately, and `in` tests them again at each declaration around a name, so matching ran about 3.5 million times on Newtonsoft.Json. Each call allocated a closure, and usually a delegate. A build there fell from 379 ms to 335 ms and from 471 MB to 224 MB, with the same diagnostics | |
 
 ### Parser generator
 
@@ -214,6 +216,9 @@ Dates are in 2026. Each entry gives the decision, the reason, and the alternativ
 | T2 | 12-04 | A grammar checker that interprets `nosfy.ebnf` on its own | Catches drift between the grammar and the parser | Trusting the generated parser |
 | T3 | 12-04 | Port the grammar checker from Python to C# | One toolchain. `dotnet test` runs it | A Python script |
 | T4 | 12-05 | Benchmarks over real code, with Dapper as a submodule | Measures the analyzers on code they didn't come from | |
+| T5 | 12-06 | Benchmark a ban list against BannedApiAnalyzers 4.14.0, with the same APIs in `BannedSymbols.txt` and a `.nosfy` file | Nosfy started as its successor. The benchmark measures both on the same job, and `report` lists where their diagnostics differ | |
+| T6 | 12-06 | Add Polly.Core 8.9.1 as a corpus | Modern async code, with generics, records, pattern matching and lambdas, which Dapper and the engine have little of | Newtonsoft.Json, whose sources need its `HAVE_*` symbols for each target framework |
+| T7 | 12-06 | Add Newtonsoft.Json 13.0.4 as a corpus, compiled with its net8.0 `HAVE_*` symbols | Several times the other corpora's size, with deep class hierarchies and many uses of the banned APIs | |
 
 ## Open questions
 
