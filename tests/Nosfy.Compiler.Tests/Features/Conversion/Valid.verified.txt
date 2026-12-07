@@ -18,9 +18,9 @@ reported CONV001 (warning) (53,62): Table<Order> is used as System.Collections.G
   53 |             public IEnumerable<Order> Returned(Shop db) => [|db.Orders|];
      |                                                              ^^^^^^^^^
 
-reported CONV001 (warning) (55,58): Table<Order> is used as System.Collections.Generic.IEnumerable<Order> in Orders.Cast(Shop)
-  55 |             public IEnumerable<Order> Cast(Shop db) => [|(IEnumerable<Order>)db.Orders|];
-     |                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+reported CONV001 (warning) (55,78): Table<Order> is used as System.Collections.Generic.IEnumerable<Order> in Orders.Cast(Shop)
+  55 |             public IEnumerable<Order> Cast(Shop db) => (IEnumerable<Order>)[|db.Orders|];
+     |                                                                              ^^^^^^^^^
 
 reported CONV001 (warning) (59,41): Table<Order> is used as System.Collections.Generic.IEnumerable<Order> in Orders.Print(Shop)
   59 |                 foreach (var order in [|db.Orders|])

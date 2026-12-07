@@ -34,9 +34,9 @@ reported REF001 (warning) (86,35): Checkout.Total(Store) uses Contoso.Infra.Stor
   86 |                     int count = [|store|];
      |                                   ^^^^^
 
-reported REF001 (warning) (87,37): Checkout.Total(Store) uses Contoso.Infra.Store.explicit operator string(Contoso.Infra.Store)
-  87 |                     string text = [|(string)store|];
-     |                                     ^^^^^^^^^^^^^
+reported REF001 (warning) (87,45): Checkout.Total(Store) uses Contoso.Infra.Store.explicit operator string(Contoso.Infra.Store)
+  87 |                     string text = (string)[|store|];
+     |                                             ^^^^^
 
 reported REF001 (warning) (102,46): Checkout uses Contoso.Infra.Store
  102 |                 public async Task<int> Run([|Store|] store)

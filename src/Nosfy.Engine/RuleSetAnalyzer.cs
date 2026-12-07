@@ -895,9 +895,9 @@ namespace Nosfy.Engine
                     candidates = new[] { method };
                     location = OperatorToken(syntax)?.GetLocation() ?? syntax.GetLocation();
                     break;
-                case IConversionOperation { OperatorMethod: { } method }:
+                case IConversionOperation { OperatorMethod: { } method } conversion:
                     candidates = new[] { method };
-                    location = syntax.GetLocation();
+                    location = ConvertedValue(conversion).GetLocation();
                     break;
                 case IPropertyReferenceOperation { Property.IsIndexer: true } indexer when Brackets(syntax) is { } brackets:
                     candidates = new[] { indexer.Property };
@@ -1039,7 +1039,8 @@ namespace Nosfy.Engine
 
         /// <summary>
         /// Where a conversion is reported: at the expression converted, except that an extension
-        /// method's receiver, as in `query.ToList()`, reports at the method's name.
+        /// method's receiver, as in `query.ToList()`, reports at the method's name. A cast reports
+        /// at its operand: `(Money)[|amount|]`.
         /// </summary>
         private static Location ConversionLocation(IConversionOperation conversion)
         {
@@ -1057,7 +1058,28 @@ namespace Nosfy.Engine
                 }
             }
 
-            return conversion.Syntax.GetLocation();
+            return ConvertedValue(conversion).GetLocation();
+        }
+
+        /// <summary>
+        /// The value a conversion converts: the operand of a cast or an `as`, otherwise the
+        /// expression itself, since an implicit conversion has its operand's syntax.
+        /// </summary>
+        private static SyntaxNode ConvertedValue(IConversionOperation conversion) => conversion.Syntax switch
+        {
+            CastExpressionSyntax cast => Unparenthesized(cast.Expression),
+            BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.AsExpression) => Unparenthesized(binary.Left),
+            var syntax => syntax,
+        };
+
+        private static ExpressionSyntax Unparenthesized(ExpressionSyntax expression)
+        {
+            while (expression is ParenthesizedExpressionSyntax parenthesized)
+            {
+                expression = parenthesized.Expression;
+            }
+
+            return expression;
         }
 
         private static SyntaxToken? OperatorToken(SyntaxNode syntax) => syntax switch

@@ -199,7 +199,7 @@ forbid System.Linq.IQueryable as System.Collections.IEnumerable
 | Occurrence | Location |
 |---|---|
 | Reference | The name. For a use without a name, the place the table above gives |
-| Conversion | The converted value. For an extension method's receiver, the method's name, as in `db.Orders.[|ToList|]()` |
+| Conversion | The converted value. For a cast or `as`, its operand, as in `(IEnumerable<Order>)[|db.Orders|]`. For an extension method's receiver, the method's name, as in `db.Orders.[|ToList|]()` |
 | Attribute | The attribute (`forbid`), the declaration's identifier (`require`) |
 | Modifier | The keyword (`forbid`), the declaration's identifier (`require`) |
 | Name, file | The declaration's identifier |

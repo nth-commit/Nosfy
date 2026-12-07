@@ -52,7 +52,7 @@ rule CONV001 "Don't enumerate a query synchronously"
 
             public IEnumerable<Order> Returned(Shop db) => [|db.Orders|];
 
-            public IEnumerable<Order> Cast(Shop db) => [|(IEnumerable<Order>)db.Orders|];
+            public IEnumerable<Order> Cast(Shop db) => (IEnumerable<Order>)[|db.Orders|];
 
             public void Print(Shop db)
             {

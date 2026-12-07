@@ -84,7 +84,7 @@ rule REF001 "The app doesn't use infrastructure"
                     sum [|+=|] store;
                     [|Store|] negated = [|-|]store;
                     int count = [|store|];
-                    string text = [|(string)store|];
+                    string text = (string)[|store|];
                     return first + last + count + text.Length;
                 }
             }
