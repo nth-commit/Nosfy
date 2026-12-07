@@ -1,16 +1,16 @@
-reported RST001 (warning) (39,36): OrderEndpoint uses Contoso.Orders.Infrastructure.SqlOrderStore
+reported RST001 (warning) (39,36): Contoso.Orders.Api.OrderEndpoint uses Contoso.Orders.Infrastructure.SqlOrderStore
   39 |                 private readonly [|SqlOrderStore|] _store = new [|SqlOrderStore|]();
      |                                    ^^^^^^^^^^^^^
 
-reported RST001 (warning) (39,67): OrderEndpoint._store uses Contoso.Orders.Infrastructure.SqlOrderStore
+reported RST001 (warning) (39,67): Contoso.Orders.Api.OrderEndpoint._store uses Contoso.Orders.Infrastructure.SqlOrderStore
   39 |                 private readonly [|SqlOrderStore|] _store = new [|SqlOrderStore|]();
      |                                                                   ^^^^^^^^^^^^^
 
-reported RST001 (warning) (94,23): OrderEndpoint.Save() uses Contoso.Orders.Infrastructure.SqlOrderStore
+reported RST001 (warning) (94,23): Contoso.Orders.Api.OrderEndpoint.Save() uses Contoso.Orders.Infrastructure.SqlOrderStore
   94 |                     [|var|] store = Contoso.Orders.Composition.Stores.Create();
      |                       ^^^
 
-reported RST001 (warning) (95,29): OrderEndpoint.Save() uses Contoso.Orders.Infrastructure.SqlOrderStore.Save()
+reported RST001 (warning) (95,29): Contoso.Orders.Api.OrderEndpoint.Save() uses Contoso.Orders.Infrastructure.SqlOrderStore.Save()
   95 |                     store.[|Save|]();
      |                             ^^^^
 

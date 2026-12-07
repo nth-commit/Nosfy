@@ -18,15 +18,15 @@ reported CAS001 (warning) (51,51): System.Console.WriteLine(string?) writes a st
   51 |                 public void M() => System.Console.WriteLine("x");
      |                                                   ^^^^^^^^^
 
-reported CAS002 (warning) (66,55): Order.Forget() uses System.IO.File in the domain
+reported CAS002 (warning) (66,55): Contoso.Domain.Order.Forget() uses System.IO.File in the domain
   66 |                     public void Forget() => System.IO.File.[|Delete|]("order.json");
      |                                                       ^^^^
 
-reported CAS002 (warning) (66,62): Order.Forget() deletes a file; only Contoso.Infrastructure may
+reported CAS002 (warning) (66,62): Contoso.Domain.Order.Forget() deletes a file; only Contoso.Infrastructure may
   66 |                     public void Forget() => System.IO.File.[|Delete|]("order.json");
      |                                                              ^^^^^^
 
-reported CAS002 (warning) (91,56): Order.Saved() uses System.IO.File in the domain
+reported CAS002 (warning) (91,56): Contoso.Domain.Order.Saved() uses System.IO.File in the domain
   91 |                     public bool Saved() => System.IO.[|File|].Exists("order.json");
      |                                                        ^^^^
 

@@ -48,6 +48,8 @@ other analyzer's. See [Integration](integration.md#standard-analyzer-tooling).
 | `{rule}` | The rule's title |
 | `{expected}` | For `require` with name tests or `file`: the name or file name that would satisfy the rule. See [Names](names-and-files.md#expected) |
 
+`{symbol}`, `{target}` and `{site}` write a symbol in full, as the C# compiler's own error messages do: `Contoso.App.Checkout.Total(Contoso.Infra.Store)`. A parameter, local or type parameter is written by its name alone.
+
 Any other placeholder is an error. Fix titles take the same placeholders.
 
 ## Effects

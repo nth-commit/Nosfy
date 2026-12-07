@@ -1283,7 +1283,7 @@ namespace Nosfy.Engine
                 symbol = associated;
             }
 
-            return symbol?.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat) ?? "<unknown>";
+            return symbol?.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat) ?? "<unknown>";
         }
 
         /// <summary>A rule's `forbid attribute` cases, bound to a compilation.</summary>

@@ -26,11 +26,11 @@ reported CONV001 (warning) (59,41): Table<Order> is used as System.Collections.G
   59 |                 foreach (var order in [|db.Orders|])
      |                                         ^^^^^^^^^
 
-reported CONV001 (warning) (66,41): System.Linq.IQueryable<Order> is used as System.Collections.Generic.IEnumerable<Order> in Orders.Print(IQueryable<Order>)
+reported CONV001 (warning) (66,41): System.Linq.IQueryable<Order> is used as System.Collections.Generic.IEnumerable<Order> in Orders.Print(System.Linq.IQueryable<Order>)
   66 |                 foreach (var order in [|query|])
      |                                         ^^^^^
 
-reported CONV002 (warning) (123,64): Home.All(Shop) enumerates Table<Order>
+reported CONV002 (warning) (123,64): Pages.Home.All(Shop) enumerates Table<Order>
  123 |                 public List<Order> All(Shop db) => db.Orders.[|ToList|]();
      |                                                                ^^^^^^
 
