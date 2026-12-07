@@ -20,7 +20,7 @@ namespace Nosfy.LanguageServer
     /// Its check is the example runner's first two stages and the compiles of its third: the
     /// packages restore, the preludes compile, the names resolve, and each example's C# compiles.
     /// </summary>
-    public static class NosfyLanguage
+    public sealed class NosfyLanguage
     {
         /// <summary>
         /// The class name the server compiles each file as, whatever the file's name. The runner
@@ -28,14 +28,61 @@ namespace Nosfy.LanguageServer
         /// </summary>
         private const string ClassName = "Rules";
 
-        /// <summary>
-        /// Without an analyzer, the runner only compiles. One runner serves every file, so a
-        /// target and set of packages restore once.
-        /// </summary>
-        private static readonly ExampleRunner.ExampleRunner Runner = new(ImmutableArray<DiagnosticAnalyzer>.Empty);
+        /// <summary>The experimental client capability that says the client answers <c>nuget/download</c> and <c>nuget/versions</c>.</summary>
+        public const string ClientPackages = "nugetPackages";
 
-        public static DslLanguage Create() =>
-            GeneratedLanguage.Create(typeof(NosfyGrammar), "nosfy", Compile) with
+        private readonly NosfyHost _host;
+        private readonly object _lock = new();
+        private ExampleRunner.ExampleRunner? _runner;
+        private PackageRestore? _packages;
+        private bool _packagesMade;
+
+        /// <summary>The services of the workspace a run's fixes run in, from the host.</summary>
+        private readonly System.Lazy<Microsoft.CodeAnalysis.Host.HostServices> _fixWorkspace;
+
+        private NosfyLanguage(NosfyHost host)
+        {
+            _host = host;
+            _fixWorkspace = new(host.FixWorkspace);
+        }
+
+        /// <summary>
+        /// The packages' restore, made for the client at the first check or run, and shared by
+        /// every check and run, so a target and set of packages restore once. A client with
+        /// <see cref="ClientPackages"/> downloads the packages (see <see cref="ClientFeed"/>), and
+        /// the host says what resolves them. Null for another client: the runner's default restore.
+        /// </summary>
+        private PackageRestore? PackagesFor(MiniDsl.LanguageServer.Server.DslClient client)
+        {
+            lock (_lock)
+            {
+                if (!_packagesMade)
+                {
+                    _packages = client.Supports(ClientPackages)
+                        ? new PackageRestore(System.IO.Path.Combine(ClientFeed.Directory, "lists"), _host.ClientPackages(ClientFeed.For(client)))
+                        : null;
+                    _packagesMade = true;
+                }
+
+                return _packages;
+            }
+        }
+
+        /// <summary>The runner for checks: without an analyzer, it only compiles.</summary>
+        private ExampleRunner.ExampleRunner RunnerFor(MiniDsl.LanguageServer.Server.DslClient client)
+        {
+            var packages = PackagesFor(client);
+            lock (_lock)
+            {
+                return _runner ??= new ExampleRunner.ExampleRunner(ImmutableArray<DiagnosticAnalyzer>.Empty, packages: packages);
+            }
+        }
+
+        /// <summary>Nosfy's language, for a server in <paramref name="host"/>; each language keeps its own restore and runner.</summary>
+        public static DslLanguage Create(NosfyHost host)
+        {
+            var language = new NosfyLanguage(host);
+            return GeneratedLanguage.Create(typeof(NosfyGrammar), "nosfy", Compile) with
             {
                 SymbolKindOf = node => node.Kind switch
                 {
@@ -45,8 +92,10 @@ namespace Nosfy.LanguageServer
                 },
                 Classify = Classify,
                 CompleteTerminal = (terminal, analysis, offset) => terminal == "Identifier" ? Selectors(analysis) : Enumerable.Empty<CompletionItem>(),
-                Check = CheckAsync,
+                Check = language.CheckAsync,
+                Run = language.RunAsync,
             };
+        }
 
         /// <summary>Compiles a file as the generator does, with a sweep, as a rule set named Rules.</summary>
         private static object Compile(string text) =>
@@ -57,10 +106,44 @@ namespace Nosfy.LanguageServer
         /// <c>restore</c> for a package that doesn't restore, and <c>examples</c> for a name that
         /// doesn't resolve. A file with compile errors gives none.
         /// </summary>
-        private static async Task<ImmutableArray<TextProblem>> CheckAsync(CheckRequest request, CancellationToken cancellationToken)
+        private async Task<ImmutableArray<TextProblem>> CheckAsync(CheckRequest request, CancellationToken cancellationToken)
         {
-            var found = await Runner.CompileFileAsync($"{ClassName}.nosfy", request.Text, cancellationToken);
+            var found = await RunnerFor(request.Client).CompileFileAsync($"{ClassName}.nosfy", request.Text, cancellationToken);
             return found.Select(d => new TextProblem(StageOf(d.Id), new MiniDsl.LanguageServer.TextSpan(d.Span.Start, d.Span.Length), d.Message, IsError: true, d.Id)).ToImmutableArray();
+        }
+
+        /// <summary>
+        /// Runs the file's examples, as the build's example run does: builds the file's analyzer
+        /// (see <see cref="RuleSetBuild"/>), then checks each example against it with the runner.
+        /// The run fails when an example fails or anything else the runner finds is wrong. The
+        /// analyzer's C# files are the C# files the client has open, as a playground opens an
+        /// example's, or else those the host finds for the file's project (see <see cref="NosfyHost"/>).
+        /// </summary>
+        private async Task<RunResult> RunAsync(RunRequest request, CancellationToken cancellationToken)
+        {
+            var path = request.Path;
+            var packages = PackagesFor(request.Client);
+            var open = request.OtherFiles
+                .Where(f => f.LanguageId == "csharp")
+                .Select(f => new RuleSetBuild.CSharpFile(f.Path, f.Text))
+                .ToImmutableArray();
+            var (files, rootNamespace) = open.IsEmpty ? _host.RulesProject(path) : (open, null);
+            var input = new RuleSetBuild.Input(path, request.Text, files, rootNamespace);
+            var built = await Task.Run(() => RuleSetBuild.Build(input, cancellationToken), cancellationToken);
+            if (built.Analyzer is not { } analyzer)
+            {
+                return new RunResult(string.Join("\n", built.Problems.Insert(0, built.Heading)), Succeeded: false);
+            }
+
+            // A runner of its own: the runner finds the analyzer by its type's name, which every build of the file shares.
+            var result = await new ExampleRunner.ExampleRunner(ImmutableArray.Create(analyzer), rootNamespace, packages, workspaceHost: _fixWorkspace.Value).RunFileAsync(path, request.Text);
+            var counts = $"{result.Passed} passed, {result.Failed} failed.";
+            var failures = result.Failures
+                .OrderBy(f => f.Span.Start)
+                .Select(f => $"Line {f.Start.Line + 1}: {f.Id}: {f.Message}");
+            return new RunResult(
+                string.Join("\n", result.Failures.IsEmpty ? new[] { counts } : failures.Prepend("").Prepend(counts)),
+                Succeeded: result.Failures.IsEmpty);
         }
 
         private static string StageOf(string id) =>

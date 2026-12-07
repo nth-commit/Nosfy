@@ -15,7 +15,8 @@ namespace Nosfy.Compiler.Tests
     /// <list type="bullet">
     /// <item>nuget.config, which clears every other source and keeps restored packages beside it;</item>
     /// <item>feed/, with Contoso.Clocks 1.0.0, which depends on Contoso.Clocks.Abstractions 1.0.0,
-    /// and Contoso.Modern 1.0.0, which has assemblies for net8.0 only;</item>
+    /// Contoso.Modern 1.0.0, which has assemblies for net8.0 only, and Contoso.Bridge 1.0.0, a
+    /// netstandard2.0 package that depends on Contoso.Modern;</item>
     /// <item>cache/, the <see cref="Restore"/>'s cache directory.</item>
     /// </list>
     /// The folder's name carries <see cref="Revision"/>: change it when the packages change, since
@@ -23,7 +24,7 @@ namespace Nosfy.Compiler.Tests
     /// </summary>
     internal static class TestPackages
     {
-        private const string Revision = "1";
+        private const string Revision = "2";
 
         private static readonly Lazy<string> RootFolder = new Lazy<string>(Create);
 
@@ -88,7 +89,16 @@ namespace Nosfy.Compiler.Tests
 
             Pack(feed, "Contoso.Clocks.Abstractions", "netstandard2.0", abstractions);
             Pack(feed, "Contoso.Clocks", "netstandard2.0", clocks, ("Contoso.Clocks.Abstractions", "1.0.0"));
+            var bridge = Compile("Contoso.Bridge", "netstandard2.0", """
+                namespace Contoso.Bridge
+                {
+                    public static class Marker
+                    {
+                    }
+                }
+                """);
             Pack(feed, "Contoso.Modern", "net8.0", modern);
+            Pack(feed, "Contoso.Bridge", "netstandard2.0", bridge, ("Contoso.Modern", "1.0.0"));
             return root;
         }
 

@@ -1,0 +1,30 @@
+// The examples compile against Microsoft.Extensions.Logging and the packages it
+// depends on. With "Packages from this browser" on, the page downloads each one
+// from nuget.org and hands it to the server; see the Packages panel.
+namespace Contoso version 1
+
+using System
+
+target "net8.0"
+
+package "Microsoft.Extensions.Logging" "8.0.0"
+
+rule LOG001 "Log through an ILogger"
+    forbid is Console
+        in method
+
+    example ```
+        public class Orders
+        {
+            public void Place() => System.[|Console|].WriteLine("placed");
+        }
+        ```
+
+    nonexample ```
+        using Microsoft.Extensions.Logging;
+
+        public class Orders(ILogger<Orders> logger)
+        {
+            public void Place() => logger.LogInformation("placed");
+        }
+        ```

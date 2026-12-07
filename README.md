@@ -431,7 +431,7 @@ The syntax is in [nosfy.ebnf](nosfy.ebnf). [samples/Architecture.nosfy](samples/
 
 Building Nosfy needs the .NET 11 SDK pinned in [global.json](global.json), since the compiler uses C# preview union types. The package's compiler is built, so using the package doesn't need it.
 
-The compiler's parser comes from [MiniDsl](https://github.com/nth-commit/MiniDsl), a parser generator in a repository of its own. The build takes it from its NuGet package; [Directory.Packages.props](Directory.Packages.props) pins its version.
+The compiler's parser comes from [MiniDsl](https://github.com/nth-commit/MiniDsl), a parser generator in a repository of its own. The build takes it, and the language server and playground that MiniDsl hosts, from its NuGet packages; [Directory.Packages.props](Directory.Packages.props) pins their version.
 
 ```bash
 dotnet test

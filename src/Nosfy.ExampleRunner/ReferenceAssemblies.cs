@@ -2,7 +2,9 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Basic.Reference.Assemblies;
 using Microsoft.CodeAnalysis;
 
@@ -21,16 +23,50 @@ namespace Nosfy.ExampleRunner
         /// <param name="target">A target framework moniker from <see cref="Targets"/>.</param>
         public static ImmutableArray<MetadataReference> For(string target) => Cache.GetOrAdd(target, Load);
 
-        private static ImmutableArray<MetadataReference> Load(string target) => target switch
+        /// <summary>
+        /// Each target's references come from a package of their own, read in a method of its
+        /// own, so a host may leave out the packages of targets it doesn't offer, as the browser
+        /// playground does: only the target asked for loads its assembly.
+        /// </summary>
+        private static ImmutableArray<MetadataReference> Load(string target)
         {
-            "netstandard2.0" => Of(NetStandard20.References.All),
-            "netstandard2.1" => Of(NetStandard21.References.All),
-            "net472" => Of(Net472.References.All),
-            "net8.0" => Of(Net80.References.All),
-            "net9.0" => Of(Net90.References.All),
-            "net10.0" => Of(Net100.References.All),
-            _ => throw new ArgumentException($"No reference assemblies for target '{target}'.", nameof(target)),
-        };
+            try
+            {
+                return target switch
+                {
+                    "netstandard2.0" => NetStandard20References(),
+                    "netstandard2.1" => NetStandard21References(),
+                    "net472" => Net472References(),
+                    "net8.0" => Net80References(),
+                    "net9.0" => Net90References(),
+                    "net10.0" => Net100References(),
+                    _ => throw new ArgumentException($"No reference assemblies for target '{target}'.", nameof(target)),
+                };
+            }
+            catch (FileNotFoundException)
+            {
+                // No inner exception: a caller that reports the base exception names the target, not the package.
+                throw new ArgumentException($"This host has no reference assemblies for target '{target}'.", nameof(target));
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static ImmutableArray<MetadataReference> NetStandard20References() => Of(NetStandard20.References.All);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static ImmutableArray<MetadataReference> NetStandard21References() => Of(NetStandard21.References.All);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static ImmutableArray<MetadataReference> Net472References() => Of(Net472.References.All);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static ImmutableArray<MetadataReference> Net80References() => Of(Net80.References.All);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static ImmutableArray<MetadataReference> Net90References() => Of(Net90.References.All);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static ImmutableArray<MetadataReference> Net100References() => Of(Net100.References.All);
 
         private static ImmutableArray<MetadataReference> Of(IEnumerable<PortableExecutableReference> references) =>
             references.Cast<MetadataReference>().ToImmutableArray();

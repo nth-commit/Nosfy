@@ -9,6 +9,8 @@ using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Host;
+using Microsoft.CodeAnalysis.Host.Mef;
 using Microsoft.CodeAnalysis.Text;
 using Nosfy.Compiler;
 using Nosfy.Compiler.Binding;
@@ -79,14 +81,17 @@ namespace Nosfy.ExampleRunner
         private readonly ImmutableArray<DiagnosticAnalyzer> _analyzers;
         private readonly string? _rootNamespace;
         private readonly PackageRestore _packages;
+        private readonly HostServices _workspaceHost;
 
         /// <param name="rootNamespace">The rules project's RootNamespace, which a file without a `namespace` line takes.</param>
         /// <param name="packages">Restores the files' `package` items; by default into <see cref="PackageRestore.DefaultCacheDirectory"/>.</param>
-        public ExampleRunner(ImmutableArray<DiagnosticAnalyzer> analyzers, string? rootNamespace = null, PackageRestore? packages = null)
+        /// <param name="workspaceHost">The services of the workspace a fix runs in; by default Roslyn's own.</param>
+        public ExampleRunner(ImmutableArray<DiagnosticAnalyzer> analyzers, string? rootNamespace = null, PackageRestore? packages = null, HostServices? workspaceHost = null)
         {
             _analyzers = analyzers;
             _rootNamespace = rootNamespace;
             _packages = packages ?? new PackageRestore(PackageRestore.DefaultCacheDirectory);
+            _workspaceHost = workspaceHost ?? MefHostServices.DefaultHost;
         }
 
         public async Task<FileResult> RunFileAsync(string path, string text) => (await RunFilesAsync(new[] { (path, text) }))[0];
@@ -789,7 +794,7 @@ namespace Nosfy.ExampleRunner
                 }
 
                 var marked = Markup.Parse(before.Text);
-                var (result, resultPath, offered, error) = await ApplyFixAsync(setup, id, caseNumber, fixNumber, analyzers, provider, marked.Code, path ?? "Example.cs");
+                var (result, resultPath, offered, error) = await ApplyFixAsync(_runner._workspaceHost, setup, id, caseNumber, fixNumber, analyzers, provider, marked.Code, path ?? "Example.cs");
                 var tree = ExampleSetup.Parse(marked.Code, path ?? "Example.cs");
                 foreach (var (span, title) in offered)
                 {
@@ -839,6 +844,7 @@ namespace Nosfy.ExampleRunner
             /// couldn't be applied; and the fix's title at each diagnostic in the unchanged code.
             /// </returns>
             private static async Task<(string? Code, string? Path, List<(TextSpan Span, string Title)> Offered, string? Error)> ApplyFixAsync(
+                HostServices host,
                 ExampleSetup setup,
                 string id,
                 int? caseNumber,
@@ -848,7 +854,7 @@ namespace Nosfy.ExampleRunner
                 string code,
                 string path)
             {
-                using var workspace = new AdhocWorkspace();
+                using var workspace = new AdhocWorkspace(host);
                 var compilation = setup.Compilation;
                 var project = workspace.AddProject(ProjectInfo.Create(
                     ProjectId.CreateNewId(),

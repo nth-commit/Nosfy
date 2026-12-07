@@ -19,21 +19,31 @@ using Nosfy.Compiler.Binding;
 namespace Nosfy.ExampleRunner
 {
     /// <summary>
-    /// One restore with NuGet's libraries, as `dotnet restore` runs it for a project with only
+    /// Restores with NuGet's libraries, as `dotnet restore` runs it for a project with only
     /// these package references, but without MSBuild: the request is built here, and nothing is
     /// written beside it. The packages themselves still land in the global packages folder.
     /// Kept apart from <see cref="PackageRestore"/> so a run that only reads remembered lists
-    /// never loads NuGet.
+    /// never loads NuGet: only this class's methods use its types.
     /// </summary>
-    internal static class NuGetRestore
+    public sealed class NuGetRestore : IPackageResolver
     {
         private static int _credentialsSetUp;
 
-        public static async Task<PackageResolution> RestoreAsync(string target, IReadOnlyList<BoundPackage> packages, string directory)
+        private readonly PackageFeed? _feed;
+
+        /// <param name="feed">The only source, with its own packages folder; null for nuget.config's.</param>
+        public NuGetRestore(PackageFeed? feed = null) => _feed = feed;
+
+        public async Task<PackageResolution> ResolveAsync(string target, IReadOnlyList<BoundPackage> packages, string directory)
         {
             try
             {
-                return await RestoreCoreAsync(target, packages, directory);
+                if (_feed != null)
+                {
+                    await _feed.FillAsync(target, packages);
+                }
+
+                return await RestoreCoreAsync(target, packages, directory, _feed);
             }
             catch (Exception e) when (e is not OutOfMemoryException)
             {
@@ -42,11 +52,11 @@ namespace Nosfy.ExampleRunner
             }
         }
 
-        private static async Task<PackageResolution> RestoreCoreAsync(string target, IReadOnlyList<BoundPackage> packages, string directory)
+        private static async Task<PackageResolution> RestoreCoreAsync(string target, IReadOnlyList<BoundPackage> packages, string directory, PackageFeed? feed)
         {
             var settings = Settings.LoadDefaultSettings(directory);
             var framework = NuGetFramework.Parse(target);
-            var globalPackages = SettingsUtility.GetGlobalPackagesFolder(settings);
+            var globalPackages = feed?.PackagesFolder ?? SettingsUtility.GetGlobalPackagesFolder(settings);
             var logger = NullLogger.Instance;
 
             // Feeds that need a credential provider (Azure Artifacts, GitHub) work as in a
@@ -80,9 +90,9 @@ namespace Nosfy.ExampleRunner
                     ProjectStyle = ProjectStyle.PackageReference,
                     OutputPath = Path.Combine(directory, "obj"),
                     PackagesPath = globalPackages,
-                    Sources = SettingsUtility.GetEnabledSources(settings).ToList(),
+                    Sources = feed != null ? new List<PackageSource> { new PackageSource(feed.Folder) } : SettingsUtility.GetEnabledSources(settings).ToList(),
                     ConfigFilePaths = settings.GetConfigFilePaths().ToList(),
-                    FallbackFolders = SettingsUtility.GetFallbackPackageFolders(settings).ToList(),
+                    FallbackFolders = feed != null ? new List<string>() : SettingsUtility.GetFallbackPackageFolders(settings).ToList(),
                     OriginalTargetFrameworks = new List<string> { target },
                     TargetFrameworks = new List<ProjectRestoreMetadataFrameworkInfo> { new ProjectRestoreMetadataFrameworkInfo(framework) { TargetAlias = target } },
                     CacheFilePath = Path.Combine(directory, "obj", "project.nuget.cache"),

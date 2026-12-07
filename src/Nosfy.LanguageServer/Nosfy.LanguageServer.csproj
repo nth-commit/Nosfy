@@ -10,6 +10,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Nosfy.LanguageServer</RootNamespace>
     <IsPackable>false</IsPackable>
+    <!-- RuleSetBuild reads Roslyn's metadata in memory. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
@@ -25,6 +27,15 @@
 
   <ItemGroup>
     <PackageReference Include="MiniDsl.LanguageServer" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nosfy.LanguageServer.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- A run builds the file's analyzer with the engine's sources, as build/Nosfy.targets does (see RuleSetBuild). -->
+    <EmbeddedResource Include="../Nosfy.Engine/*.cs" LogicalName="Nosfy.Engine/%(Filename)%(Extension)" Visible="false" />
   </ItemGroup>
 
 </Project>

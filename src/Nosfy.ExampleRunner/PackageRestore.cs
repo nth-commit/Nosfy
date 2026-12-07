@@ -20,11 +20,11 @@ namespace Nosfy.ExampleRunner
     public sealed record PackageResolution(ImmutableArray<string> Paths, ImmutableArray<PackageError> Errors, bool Restored);
 
     /// <summary>
-    /// Restores a rules file's `package` items for its target, with NuGet's own restore, in this
-    /// process. nuget.config, feeds, credential providers and the global packages folder work as
-    /// in a build. Each target and set of packages restores once: the compile assemblies' paths
-    /// are kept in a folder of their own under the cache directory, and later runs read that list
-    /// without loading NuGet.
+    /// Restores a rules file's `package` items for its target, in this process, with a resolver:
+    /// by default NuGet's own restore (<see cref="NuGetRestore"/>), where nuget.config, feeds,
+    /// credential providers and the global packages folder work as in a build. Each target and
+    /// set of packages restores once: the compile assemblies' paths are kept in a folder of their
+    /// own under the cache directory, and later runs read that list without loading NuGet.
     /// </summary>
     public sealed class PackageRestore
     {
@@ -34,6 +34,7 @@ namespace Nosfy.ExampleRunner
         private const string ListFile = "references.txt";
 
         private readonly string _cacheDirectory;
+        private readonly IPackageResolver _resolver;
         private readonly ConcurrentDictionary<string, Lazy<Task<PackageResolution>>> _resolved =
             new ConcurrentDictionary<string, Lazy<Task<PackageResolution>>>();
 
@@ -41,9 +42,11 @@ namespace Nosfy.ExampleRunner
         /// Where the lists of assemblies go. A build passes a folder under the rules project's
         /// obj/. NuGet looks for nuget.config from there up.
         /// </param>
-        public PackageRestore(string cacheDirectory)
+        /// <param name="resolver">What finds the assemblies; by default NuGet's restore with nuget.config's feeds.</param>
+        public PackageRestore(string cacheDirectory, IPackageResolver? resolver = null)
         {
             _cacheDirectory = Path.GetFullPath(cacheDirectory);
+            _resolver = resolver ?? new NuGetRestore();
         }
 
         /// <summary>Under the system's temporary folder, for a runner started without one.</summary>
@@ -77,7 +80,7 @@ namespace Nosfy.ExampleRunner
             return string.Concat(hash.Take(8).Select(b => b.ToString("x2")));
         }
 
-        private static async Task<PackageResolution> ResolveUncachedAsync(string target, IReadOnlyList<BoundPackage> packages, string directory)
+        private async Task<PackageResolution> ResolveUncachedAsync(string target, IReadOnlyList<BoundPackage> packages, string directory)
         {
             var list = Path.Combine(directory, ListFile);
             if (File.Exists(list))
@@ -91,8 +94,8 @@ namespace Nosfy.ExampleRunner
 
             Directory.CreateDirectory(directory);
 
-            // NuGet's assemblies load here, the first time a run has something to restore.
-            var result = await NuGetRestore.RestoreAsync(target, packages, directory);
+            // NuGet's restore assemblies load here, the first time a run has something to restore.
+            var result = await _resolver.ResolveAsync(target, packages, directory);
             if (result.Errors.IsEmpty)
             {
                 // Written whole, then moved, so a run that stops halfway leaves no partial list.

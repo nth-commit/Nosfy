@@ -1,0 +1,55 @@
+name: Playground
+
+# Publishes the playground (src/Nosfy.Playground) and deploys it to GitHub Pages, at
+# https://<owner>.github.io/Nosfy/. The repository's Pages settings must deploy from GitHub Actions.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time; a newer run replaces one that is waiting.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_NOLOGO: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Nerdbank.GitVersioning counts commits for the version.
+          fetch-depth: 0
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          dotnet-version: 10.0.x
+      # The site is publish/wwwroot: the page, the examples and .NET's _framework folder.
+      - name: Publish
+        run: dotnet publish src/Nosfy.Playground -c Release -o publish
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: publish/wwwroot
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

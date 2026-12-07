@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+  <!--
+    Nosfy's playground: MiniDsl.Playground with Nosfy's language server, as a static site whose
+    server runs in the browser. `dotnet run` serves it; `dotnet publish -c Release` writes it to
+    bin/Release/net10.0/publish/wwwroot, which .github/workflows/playground.yml deploys to GitHub Pages.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <PlaygroundLanguage>nosfy</PlaygroundLanguage>
+    <PlaygroundName>Nosfy</PlaygroundName>
+    <PlaygroundCreate>Nosfy.Playground.PlaygroundLanguage.Create</PlaygroundCreate>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Nosfy.LanguageServer/Nosfy.LanguageServer.csproj" />
+    <!-- The page and the worker's host. NuGet imports its build/MiniDsl.Playground.targets, which reads the properties above. -->
+    <PackageReference Include="MiniDsl.Playground" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PlaygroundExample Include="../../samples/Style.nosfy" />
+    <PlaygroundExample Include="../../samples/Architecture.nosfy" />
+    <!-- Architecture's `custom` fix is C# of the rules project's; a run builds it with the file. -->
+    <PlaygroundCompanion Include="../../samples/Architecture.cs" Example="Architecture.nosfy" />
+    <PlaygroundExample Include="../../samples/EfCore.nosfy" />
+    <PlaygroundExample Include="../Nosfy.LanguageServer/examples/packages.nosfy" />
+    <PlaygroundExample Include="../Nosfy.LanguageServer/examples/broken.nosfy" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      The site carries the reference assemblies of netstandard2.0 and net8.0, which the examples
+      use, and of net10.0, which a run builds the file's analyzer against. It leaves out the other
+      targets' (about 10 MB each). A file with another target gets an error that names it:
+      ReferenceAssemblies reads each target's package on its own.
+    -->
+    <PackageReference Include="Basic.Reference.Assemblies.NetStandard21" ExcludeAssets="runtime" />
+    <PackageReference Include="Basic.Reference.Assemblies.Net472" ExcludeAssets="runtime" />
+    <PackageReference Include="Basic.Reference.Assemblies.Net90" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <!--
+    A run compiles the file's analyzer against the metadata of Roslyn's assemblies as they load here
+    (see RuleSetBuild in Nosfy.LanguageServer). The trim copies Roslyn as it is, but it would trim
+    System.Composition.AttributedModel and point its types at System.Private.CoreLib, where a compile
+    can't find them; a rule set with fixes needs its ExportAttribute. So the trim copies it too.
+  -->
+  <Target Name="KeepAttributedModelWhole" AfterTargets="PrepareForILLink">
+    <ItemGroup>
+      <ManagedAssemblyToLink Condition="'%(Filename)' == 'System.Composition.AttributedModel'" IsTrimmable="false" />
+    </ItemGroup>
+  </Target>
+
+</Project>

@@ -100,4 +100,6 @@ After a rule set builds, `build/Nosfy.targets` runs `Nosfy.ExampleRunner` over e
 
 The runner prints problems in MSBuild's error format, at their exact place in the `.nosfy` file. That includes C# errors in preludes, examples and fix templates, which keep their own `CS` IDs. The runner runs only on files the compiler accepted.
 
+The language server runs one file's examples the same way on request, from an editor's Run command, without a build: it builds the file's analyzer in memory. See [Language server](architecture.md#language-server).
+
 Set `RunRuleExamples=false` to skip the runner. The runner reruns only when a `.nosfy` file or the rule set's assembly changes. It restores a file's packages only when their target or list changed since the last restore.

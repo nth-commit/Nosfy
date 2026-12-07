@@ -8,9 +8,11 @@
     <Project Path="src/Nosfy.Engine/Nosfy.Engine.csproj" />
     <Project Path="src/Nosfy.ExampleRunner/Nosfy.ExampleRunner.csproj" />
     <Project Path="src/Nosfy.LanguageServer/Nosfy.LanguageServer.csproj" />
+    <Project Path="src/Nosfy.Playground/Nosfy.Playground.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Nosfy.Compiler.Tests/Nosfy.Compiler.Tests.csproj" />
+    <Project Path="tests/Nosfy.LanguageServer.Tests/Nosfy.LanguageServer.Tests.csproj" />
   </Folder>
   <Folder Name="/benchmarks/">
     <Project Path="benchmarks/Nosfy.Benchmarks/Nosfy.Benchmarks.csproj" />
