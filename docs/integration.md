@@ -33,7 +33,7 @@ Put `.nosfy` files anywhere in the project. The package:
 
 - adds every `**/*.nosfy` file as an `AdditionalFiles` item;
 - runs the Nosfy compiler as a source generator, which writes one analyzer class per file;
-- compiles Nosfy's engine source into the library, so the analyzer is one assembly with no dependencies beyond Roslyn;
+- adds Nosfy's engine source to the library, through the same generator, so the analyzer is one assembly with no dependencies beyond Roslyn. The source is generated code, so the project's own analyzers and code style rules skip it. It is null-safe, and compiles with nullable checking on whatever the project's `Nullable` setting;
 - brings in `Microsoft.CodeAnalysis.CSharp` and `Microsoft.CodeAnalysis.CSharp.Workspaces` 4.14.0, private to the library;
 - runs the [examples](examples.md) after each build.
 
@@ -69,8 +69,7 @@ The import builds the compiler and the example runner from source, so it needs t
 | `RunRuleExamples` | `true` | Set to `false` to skip the example runner |
 | `NosfyRoslynVersion` | `4.14.0` | From a checkout, the Roslyn packages' version. With central package management, it applies only when set. An analyzer must not reference a newer Roslyn than the compiler that loads it |
 | `RootNamespace` | The project's | The analyzer's namespace for a `.nosfy` file without a `namespace` header |
-| `LangVersion` | `latest` | Set only when the project doesn't set it |
-| `Nullable` | `enable` | Set only when the project doesn't set it |
+| `LangVersion` | `latest` | Set only when the project doesn't set it. The engine needs a newer C# than `netstandard2.0`'s default, 7.3 |
 
 Nosfy suppresses RS2008 (analyzer release tracking): the `.nosfy` file is the record of its rule IDs. It also suppresses RS1038, since the code fix shares the analyzer's assembly. It adds both to `NoWarn` just before compiling, so a project that sets `NoWarn` without `$(NoWarn)` keeps them. See [Where the code fix lives](fixes.md#where-the-code-fix-lives).
 

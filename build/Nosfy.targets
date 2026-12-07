@@ -3,7 +3,8 @@
   <!--
     Makes a netstandard2.0 class library an analyzers project: every .nosfy file in the
     project compiles to a DiagnosticAnalyzer in the library's assembly, and the examples in
-    the .nosfy files run after each build.
+    the .nosfy files run after each build. The compiler, a source generator, also adds the
+    engine's source, so the analyzer is one assembly.
 
     The Nosfy package imports this file. From a checkout, import it in the project body.
 
@@ -33,12 +34,6 @@
   </ItemGroup>
 
   <ItemGroup>
-
-    <!-- The engine is compiled into the analyzers project, so the analyzer is one assembly. -->
-    <Compile Include="$(NosfyRoot)src/Nosfy.Engine/**/*.cs"
-             Exclude="$(NosfyRoot)src/Nosfy.Engine/bin/**;$(NosfyRoot)src/Nosfy.Engine/obj/**"
-             Link="Nosfy.Engine/%(RecursiveDir)%(Filename)%(Extension)"
-             Visible="false" />
 
     <AdditionalFiles Include="**/*.nosfy" Exclude="$(DefaultItemExcludes)" />
 

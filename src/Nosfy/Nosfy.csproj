@@ -3,8 +3,8 @@
   <!--
     The Nosfy package. It has no code of its own: it carries what an analyzers project needs.
       build/              Nosfy.props and Nosfy.targets, which NuGet imports
-      analyzers/dotnet/cs Nosfy.Compiler, the source generator that compiles .nosfy files
-      src/Nosfy.Engine    the engine's source, compiled into each analyzers project
+      analyzers/dotnet/cs Nosfy.Compiler, the source generator that compiles .nosfy files and
+                          adds the engine's source to each analyzers project
       tools/runner        Nosfy.ExampleRunner's published output, run after each build
     It depends on the Roslyn packages the generated analyzer and code fix compile against.
   -->
@@ -52,7 +52,6 @@
     <None Include="README.md" Pack="true" PackagePath="/" />
     <None Include="../../assets/logo.png" Pack="true" PackagePath="/" Visible="false" />
     <None Include="../../build/Nosfy.props;../../build/Nosfy.targets" Pack="true" PackagePath="build/" />
-    <None Include="../Nosfy.Engine/**/*.cs" Exclude="../Nosfy.Engine/bin/**;../Nosfy.Engine/obj/**" Pack="true" PackagePath="src/Nosfy.Engine/%(RecursiveDir)" Visible="false" />
   </ItemGroup>
 
   <!-- Builds the compiler and publishes the runner, and adds them to the package. -->

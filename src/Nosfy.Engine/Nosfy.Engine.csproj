@@ -1,9 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The rule engine's sources are compiled into every generated rule-set analyzer
-    (see build/Nosfy.targets), so each analyzer is one self-contained assembly.
-    This project builds the same sources on their own, for development and tests.
+    The rule engine's sources are compiled into every generated rule-set analyzer: the
+    rules compiler adds them as generated code (see EngineSource), so each analyzer is one
+    self-contained assembly. This project builds the same sources on their own, for
+    development and tests, with nullable warnings as errors, so the engine is null-safe.
   -->
 
   <PropertyGroup>

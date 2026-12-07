@@ -10,6 +10,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
+using Nosfy.Compiler.Generation;
 using Nosfy.ExampleRunner;
 
 namespace Nosfy.Compiler.Tests
@@ -22,18 +23,9 @@ namespace Nosfy.Compiler.Tests
             .Select(t => (MetadataReference)MetadataReference.CreateFromFile(t.Assembly.Location))
             .ToImmutableArray();
 
-        /// <summary>The engine's sources, which build/Nosfy.targets compiles into every rule set.</summary>
-        private static readonly Lazy<ImmutableArray<SyntaxTree>> EngineTrees = new Lazy<ImmutableArray<SyntaxTree>>(() =>
-            Directory.GetFiles(Repository.Path("src/Nosfy.Engine"), "*.cs", SearchOption.TopDirectoryOnly)
-                .OrderBy(p => p, StringComparer.Ordinal)
-                .Select(p => CSharpSyntaxTree.ParseText(File.ReadAllText(p), path: p))
-                .ToImmutableArray());
-
-        /// <summary>A rules project's own sources: the engine, and the project's code if it has any.</summary>
-        private static ImmutableArray<SyntaxTree> ProjectTrees(IReadOnlyList<string>? code) =>
-            code == null
-                ? EngineTrees.Value
-                : EngineTrees.Value.AddRange(code.Select((c, i) => CSharpSyntaxTree.ParseText(c, path: $"Project{i}.cs")));
+        /// <summary>A rules project's own sources: the project's code if it has any. The generator adds the engine.</summary>
+        private static IEnumerable<SyntaxTree> ProjectTrees(IReadOnlyList<string>? code) =>
+            code?.Select((c, i) => CSharpSyntaxTree.ParseText(c, path: $"Project{i}.cs")) ?? Enumerable.Empty<SyntaxTree>();
 
         /// <summary>The C# files beside a rules file, which its rules project compiles with it; null when there are none.</summary>
         /// <summary>The C# beside a rules file, as its rules project would compile it.</summary>
@@ -233,50 +225,60 @@ namespace Nosfy.Compiler.Tests
 
         /// <summary>
         /// Runs the generator as a rules project would: over the rules file, in a compilation with the
-        /// project's own <paramref name="code"/>, where `custom` methods live, and the engine it uses.
+        /// project's own <paramref name="code"/>, where `custom` methods live. Gives the rule set's
+        /// source, without the engine's, which the generator adds to every project.
         /// </summary>
         /// <param name="rootNamespace">The project's RootNamespace, as build/Nosfy.targets passes it to the generator.</param>
         internal static (ImmutableArray<string> Sources, ImmutableArray<Diagnostic> Diagnostics) GenerateText(string path, string text, IReadOnlyList<string>? code = null, string? rootNamespace = null)
         {
-            var driver = CSharpGeneratorDriver.Create(
-                new[] { new NosfyGenerator().AsSourceGenerator() },
-                ImmutableArray.Create<AdditionalText>(new RulesText(path, text)),
-                optionsProvider: new BuildProperties(rootNamespace));
-            // Without code of its own, the project has nothing `custom` could call; leaving the engine out
-            // keeps the many generator runs in these tests fast.
-            var compilation = code == null
-                ? CSharpCompilation.Create("Rules", references: PlatformReferences)
-                : CSharpCompilation.Create("Rules", ProjectTrees(code), PlatformReferences.Concat(RoslynReferences));
-
-            var result = driver.RunGenerators(compilation).GetRunResult();
-            return (result.GeneratedTrees.Select(t => t.ToString()).ToImmutableArray(), result.Diagnostics);
+            // Without code of its own, the project has nothing `custom` could call, so it needs no Roslyn references.
+            var compilation = CSharpCompilation.Create("Rules", ProjectTrees(code), code == null ? PlatformReferences : PlatformReferences.AddRange(RoslynReferences));
+            var result = Driver(path, text, rootNamespace).RunGenerators(compilation).GetRunResult();
+            var sources = result.Results.Single().GeneratedSources
+                .Where(s => !s.HintName.StartsWith(EngineSource.HintPrefix, StringComparison.Ordinal))
+                .Select(s => s.SourceText.ToString())
+                .ToImmutableArray();
+            return (sources, result.Diagnostics);
         }
 
-        /// <summary>Compiles the generated source with the engine, as build/Nosfy.targets does, and loads the analyzer.</summary>
+        /// <summary>Compiles the generated source with the engine, as a rules project's build does, and loads the analyzer.</summary>
         internal static DiagnosticAnalyzer BuildAnalyzer(string rulesPath) =>
             BuildAnalyzerFromText(Repository.Path(rulesPath), Repository.Read(rulesPath), ProjectCode(rulesPath));
 
+        /// <summary>
+        /// Builds the analyzer as a rules project's build does: the generator's output, the engine
+        /// included, compiled with the project's code and nullable checking on. The generated code
+        /// must compile without warnings, since a project may treat them as errors.
+        /// </summary>
         internal static DiagnosticAnalyzer BuildAnalyzerFromText(string path, string text, IReadOnlyList<string>? code = null, string? rootNamespace = null)
         {
-            var (generated, diagnostics) = GenerateText(path, text, code, rootNamespace);
+            var compilation = CSharpCompilation.Create(
+                "RuleSet" + Guid.NewGuid().ToString("N"),
+                ProjectTrees(code),
+                PlatformReferences.Concat(RoslynReferences),
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+            Driver(path, text, rootNamespace).RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
             // Warnings, such as NOSFY005, still generate an analyzer; the feature snapshots show them.
             Assert.Empty(diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error));
 
-            var trees = ProjectTrees(code).Concat(generated.Select(s => CSharpSyntaxTree.ParseText(s))).ToList();
-            var compilation = CSharpCompilation.Create(
-                "RuleSet" + Guid.NewGuid().ToString("N"),
-                trees,
-                PlatformReferences.Concat(RoslynReferences),
-                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
-
             using var stream = new MemoryStream();
-            var emit = compilation.Emit(stream);
+            var emit = output.Emit(stream);
             Assert.True(emit.Success, string.Join("\n", emit.Diagnostics));
+            var generated = output.SyntaxTrees.Except(compilation.SyntaxTrees).ToImmutableHashSet();
+            Assert.Empty(emit.Diagnostics
+                .Where(d => d.Severity == DiagnosticSeverity.Warning && d.Location.SourceTree is { } tree && generated.Contains(tree))
+                .Select(d => d.ToString()));
 
             var assembly = Assembly.Load(stream.ToArray());
             var type = assembly.GetTypes().Single(t => typeof(DiagnosticAnalyzer).IsAssignableFrom(t) && !t.IsAbstract);
             return (DiagnosticAnalyzer)Activator.CreateInstance(type)!;
         }
+
+        private static GeneratorDriver Driver(string path, string text, string? rootNamespace) =>
+            CSharpGeneratorDriver.Create(
+                new[] { new NosfyGenerator().AsSourceGenerator() },
+                ImmutableArray.Create<AdditionalText>(new RulesText(path, text)),
+                optionsProvider: new BuildProperties(rootNamespace));
 
         internal static Task<ImmutableArray<Diagnostic>> Analyze(DiagnosticAnalyzer analyzer, string code) =>
             Analyze(analyzer, ("", code));

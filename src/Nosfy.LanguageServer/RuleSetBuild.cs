@@ -18,7 +18,7 @@ namespace Nosfy.LanguageServer
     /// <summary>
     /// Builds a rules file's analyzer in memory, as build/Nosfy.targets builds a rule-set project:
     /// the rules compiler's C# compiled with the engine's sources and the project's own C# into
-    /// one assembly. The engine's sources are resources of this assembly.
+    /// one assembly. The engine's sources come from the rules compiler (see EngineSource).
     /// </summary>
     internal static class RuleSetBuild
     {
@@ -28,21 +28,8 @@ namespace Nosfy.LanguageServer
         /// </summary>
         private const string Target = "net10.0";
 
-        private const string EngineResources = "Nosfy.Engine/";
-
         private static readonly Lazy<ImmutableArray<SyntaxTree>> EngineTrees = new(() =>
-        {
-            var assembly = typeof(RuleSetBuild).Assembly;
-            return assembly.GetManifestResourceNames()
-                .Where(name => name.StartsWith(EngineResources, StringComparison.Ordinal))
-                .OrderBy(name => name, StringComparer.Ordinal)
-                .Select(name =>
-                {
-                    using var reader = new StreamReader(assembly.GetManifestResourceStream(name)!);
-                    return CSharpSyntaxTree.ParseText(reader.ReadToEnd(), path: name);
-                })
-                .ToImmutableArray();
-        });
+            EngineSource.Files.Select(file => CSharpSyntaxTree.ParseText(file.Text, path: file.HintName)).ToImmutableArray());
 
         /// <summary>
         /// The platform's reference assemblies, then Roslyn's. Roslyn's come from the assemblies
@@ -155,7 +142,7 @@ namespace Nosfy.LanguageServer
         private static string Line(Diagnostic diagnostic)
         {
             var span = diagnostic.Location.GetLineSpan();
-            var where = span.IsValid && !span.Path.StartsWith(EngineResources, StringComparison.Ordinal) && !span.Path.EndsWith(".g.cs", StringComparison.Ordinal)
+            var where = span.IsValid && !span.Path.StartsWith(EngineSource.HintPrefix, StringComparison.Ordinal) && !span.Path.EndsWith(".g.cs", StringComparison.Ordinal)
                 ? $"{System.IO.Path.GetFileName(span.Path)} line {span.StartLinePosition.Line + 1}: "
                 : "";
             return $"{where}{diagnostic.Id}: {diagnostic.GetMessage()}";

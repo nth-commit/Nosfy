@@ -57,8 +57,8 @@ namespace Nosfy.Benchmarks
     }
 
     /// <summary>
-    /// A rules project: a rules file, the C# beside it, and the engine sources that
-    /// build/Nosfy.targets compiles into every rule set. The rules files are the samples' and
+    /// A rules project: a rules file, the C# beside it, and the engine sources that the
+    /// generator adds to every rule set. The rules files are the samples' and
     /// Banned/Banned.nosfy, which <see cref="BannedApiBenchmarks"/> compares with BannedApiAnalyzers.
     /// </summary>
     internal sealed class RuleSetProject
@@ -75,10 +75,10 @@ namespace Nosfy.Benchmarks
 
         private static readonly ConcurrentDictionary<string, RuleSetProject> Cache = new ConcurrentDictionary<string, RuleSetProject>();
 
+        /// <summary>The engine's source, as the generator adds it to a rules project.</summary>
         private static readonly Lazy<ImmutableArray<SyntaxTree>> EngineTrees = new Lazy<ImmutableArray<SyntaxTree>>(() =>
-            Directory.GetFiles(Repository.Path("src/Nosfy.Engine"), "*.cs", SearchOption.TopDirectoryOnly)
-                .OrderBy(p => p, StringComparer.Ordinal)
-                .Select(p => CSharpSyntaxTree.ParseText(File.ReadAllText(p), References.ParseOptions, path: p))
+            EngineSource.Files
+                .Select(file => CSharpSyntaxTree.ParseText(file.Text, References.ParseOptions, path: file.HintName))
                 .ToImmutableArray());
 
         private RuleSetProject(string name, string path, string text, CSharpCompilation compilation)
@@ -116,13 +116,13 @@ namespace Nosfy.Benchmarks
                 .Select(p => CSharpSyntaxTree.ParseText(File.ReadAllText(p), References.ParseOptions, path: p));
             var compilation = CSharpCompilation.Create(
                 "Rules",
-                EngineTrees.Value.AddRange(code),
+                code,
                 References.PlatformAndRoslyn,
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
             return new RuleSetProject(n, path, File.ReadAllText(path), compilation);
         });
 
-        /// <summary>Compiles the rules file, then builds and loads its analyzer as build/Nosfy.targets would.</summary>
+        /// <summary>Compiles the rules file, then builds and loads its analyzer, with the engine, as a rules project's build would.</summary>
         public DiagnosticAnalyzer BuildAnalyzer()
         {
             var result = NosfyGenerator.Compile(Path, Text, Customs);
@@ -133,6 +133,7 @@ namespace Nosfy.Benchmarks
 
             var compilation = Compilation
                 .WithAssemblyName("RuleSet" + Guid.NewGuid().ToString("N"))
+                .AddSyntaxTrees(EngineTrees.Value)
                 .AddSyntaxTrees(CSharpSyntaxTree.ParseText(Emitter.Emit(result.RuleSet), References.ParseOptions, path: ClassName + ".g.cs"));
 
             using var stream = new MemoryStream();

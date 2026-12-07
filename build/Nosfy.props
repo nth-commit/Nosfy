@@ -15,9 +15,9 @@
     <IsRoslynComponent>true</IsRoslynComponent>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <RunRuleExamples Condition="'$(RunRuleExamples)' == ''">true</RunRuleExamples>
-    <!-- The engine's source compiles into the analyzers project, and it uses nullable annotations. -->
+    <!-- The engine's source compiles into the analyzers project, and needs a newer C# than
+         netstandard2.0's default, 7.3. It sets its own nullable context. -->
     <LangVersion Condition="'$(LangVersion)' == ''">latest</LangVersion>
-    <Nullable Condition="'$(Nullable)' == ''">enable</Nullable>
     <!-- From a checkout: the Roslyn version to reference. Analyzers must not reference a newer
          Roslyn than the compiler that loads them. The package depends on this version itself. -->
     <!-- With central package management, only a version the project gives overrides Directory.Packages.props. -->

@@ -11,14 +11,24 @@ using Nosfy.Compiler.Language;
 namespace Nosfy.Compiler
 {
     /// <summary>
-    /// Compiles each .nosfy file in AdditionalFiles to a DiagnosticAnalyzer. Problems
-    /// in a rules file are reported as NOSFY diagnostics at their place in that file.
+    /// Compiles each .nosfy file in AdditionalFiles to a DiagnosticAnalyzer, and adds the engine's
+    /// source, which the analyzers derive from. Problems in a rules file are reported as NOSFY
+    /// diagnostics at their place in that file.
     /// </summary>
     [Generator(LanguageNames.CSharp)]
     public sealed class NosfyGenerator : IIncrementalGenerator
     {
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
+            // The engine, which every generated analyzer derives from, compiles into the analyzers project.
+            context.RegisterPostInitializationOutput(output =>
+            {
+                foreach (var (hintName, text) in EngineSource.Files)
+                {
+                    output.AddSource(hintName, SourceText.From(text, System.Text.Encoding.UTF8));
+                }
+            });
+
             var files = context.AdditionalTextsProvider
                 .Where(file => file.Path.EndsWith(".nosfy", StringComparison.OrdinalIgnoreCase));
 
