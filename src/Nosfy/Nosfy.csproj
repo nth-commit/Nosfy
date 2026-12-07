@@ -5,8 +5,9 @@
       build/              Nosfy.props and Nosfy.targets, which NuGet imports
       analyzers/dotnet/cs Nosfy.Compiler, the source generator that compiles .nosfy files and
                           adds the engine's source to each analyzers project
+      build/workspaces    The Workspaces assemblies the code fix compiles against (see below)
       tools/runner        Nosfy.ExampleRunner's published output, run after each build
-    It depends on the Roslyn packages the generated analyzer and code fix compile against.
+    It depends on Microsoft.CodeAnalysis.CSharp, which the generated analyzer compiles against.
   -->
 
   <PropertyGroup>
@@ -32,10 +33,19 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Dependencies of every analyzers project: the generated analyzer and code fix compile against these. -->
+    <!-- A dependency of every analyzers project: the generated analyzer compiles against it. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
     <PackageReference Include="Nerdbank.GitVersioning" PrivateAssets="all" />
+    <!--
+      The code fix compiles against Workspaces, which the package carries as assemblies, not as a
+      dependency. Microsoft.CodeAnalysis.CSharp.Workspaces requires exactly its own version of
+      Microsoft.CodeAnalysis.CSharp, so a dependency on it fails restore with NU1608 in a project
+      on a newer Roslyn. Nosfy.targets references the assemblies at build time, after restore.
+      An assembly built against them loads with any newer Workspaces.
+    -->
+    <PackageDownload Include="Microsoft.CodeAnalysis.Workspaces.Common;Microsoft.CodeAnalysis.CSharp.Workspaces" Version="[$(RoslynVersion)]" />
+    <!-- [ExportCodeFixProvider] derives from its ExportAttribute. Workspaces 4.14 depends on 9.0.0. -->
+    <PackageDownload Include="System.Composition.AttributedModel" Version="[9.0.0]" />
   </ItemGroup>
 
   <!-- Restored and built with this project. Their output goes into the package, not into a reference. -->
@@ -69,6 +79,10 @@
       <_NosfyRunnerFiles Include="$(_NosfyRunnerDir)**/*" Exclude="$(_NosfyRunnerDir)**/*.pdb" />
       <TfmSpecificPackageFile Include="@(_NosfyCompiler)" PackagePath="analyzers/dotnet/cs" />
       <TfmSpecificPackageFile Include="@(_NosfyRunnerFiles)" PackagePath="tools/runner/%(RecursiveDir)" />
+      <TfmSpecificPackageFile Include="$(NuGetPackageRoot)microsoft.codeanalysis.workspaces.common/$(RoslynVersion)/lib/netstandard2.0/Microsoft.CodeAnalysis.Workspaces.dll;
+                                       $(NuGetPackageRoot)microsoft.codeanalysis.csharp.workspaces/$(RoslynVersion)/lib/netstandard2.0/Microsoft.CodeAnalysis.CSharp.Workspaces.dll;
+                                       $(NuGetPackageRoot)system.composition.attributedmodel/9.0.0/lib/netstandard2.0/System.Composition.AttributedModel.dll"
+                              PackagePath="build/workspaces" />
     </ItemGroup>
   </Target>
 

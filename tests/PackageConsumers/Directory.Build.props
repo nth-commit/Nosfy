@@ -1,0 +1,15 @@
+<Project>
+
+  <!-- Stops the repository's Directory.Build.props: these projects stand for a user's, outside it. -->
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)../../samples/Minimal/Rules/Minimal.nosfy" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../samples/Minimal/Rules/BlockingCalls.cs" />
+  </ItemGroup>
+
+</Project>

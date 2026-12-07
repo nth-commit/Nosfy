@@ -37,6 +37,16 @@ jobs:
         run: dotnet build samples/Minimal/Rules -c Release -p:NosfyRoslynVersion=4.12.0
       - name: Build the Minimal rules against Roslyn 5.0
         run: dotnet build samples/Minimal/Rules -c Release -p:NosfyRoslynVersion=5.0.0
+      # Analyzers projects that reference the packed package, as users' do, each on its own Roslyn
+      # (decision A18). Warnings are errors, so restore fails on NU1608.
+      - name: Pack
+        run: dotnet pack src/Nosfy -c Release -o artifacts/packages
+      - name: Build the package consumers
+        run: |
+          version=$(basename artifacts/packages/Nosfy.*.nupkg .nupkg | sed 's/^Nosfy\.//')
+          for project in Default Plain Central OwnWorkspaces; do
+            dotnet build tests/PackageConsumers/$project -c Release -p:NosfyVersion=$version
+          done
 
   prerelease:
     needs: test

@@ -16,7 +16,8 @@
 
   <Import Project="Nosfy.props" Condition="'$(NosfyPropsImported)' != 'true'" />
 
-  <!-- From a checkout, the project references Roslyn itself. The package depends on it. -->
+  <!-- From a checkout, the project references Roslyn itself. The package depends on
+       Microsoft.CodeAnalysis.CSharp and carries Workspaces (see _NosfyWorkspacesReferences). -->
   <ItemGroup Condition="'$(NosfyFromSource)' == 'true' and '$(ManagePackageVersionsCentrally)' == 'true' and '$(_NosfyRoslynVersionGiven)' != 'true'">
     <!-- With central package management, Directory.Packages.props gives these versions. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
@@ -32,6 +33,25 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="$(NosfyRoslynVersion)" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="$(NosfyRoslynVersion)" PrivateAssets="all" />
   </ItemGroup>
+
+  <!--
+    From the package: the Workspaces assemblies the code fix compiles against, at the version of
+    the package's Microsoft.CodeAnalysis.CSharp dependency. They are references, not a package
+    dependency, so restore never pins Microsoft.CodeAnalysis.CSharp to their version, and a
+    project may reference any newer Microsoft.CodeAnalysis.CSharp. An assembly built against
+    them loads with any newer Workspaces. A project that gets an assembly of the same name from
+    a package, such as one that references Microsoft.CodeAnalysis.CSharp.Workspaces itself,
+    keeps its own. Runs after package assets become references, and before conflict resolution.
+  -->
+  <Target Name="_NosfyWorkspacesReferences" AfterTargets="ResolveLockFileReferences" Condition="'$(NosfyFromSource)' != 'true'">
+    <ItemGroup>
+      <_NosfyWorkspacesAssembly Include="@(Reference->'%(Filename)')" />
+      <_NosfyWorkspacesBundled Include="$(NosfyRoot)build/workspaces/*.dll" />
+      <_NosfyWorkspacesBundledName Include="@(_NosfyWorkspacesBundled->'%(Filename)')" Path="%(FullPath)" />
+      <_NosfyWorkspacesBundledName Remove="@(_NosfyWorkspacesAssembly)" />
+      <Reference Include="@(_NosfyWorkspacesBundledName->'%(Path)')" Private="false" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
 

@@ -34,23 +34,24 @@ Put `.nosfy` files anywhere in the project. The package:
 - adds every `**/*.nosfy` file as an `AdditionalFiles` item;
 - runs the Nosfy compiler as a source generator, which writes one analyzer class per file;
 - adds Nosfy's engine source to the library, through the same generator, so the analyzer is one assembly with no dependencies beyond Roslyn. The source is generated code, so the project's own analyzers and code style rules skip it. It is null-safe, and compiles with nullable checking on whatever the project's `Nullable` setting;
-- brings in `Microsoft.CodeAnalysis.CSharp` and `Microsoft.CodeAnalysis.CSharp.Workspaces` 4.14.0, private to the library;
+- brings in `Microsoft.CodeAnalysis.CSharp` 4.14.0, private to the library, and references the Workspaces assemblies it carries, at the same version;
 - runs the [examples](examples.md) after each build.
 
 ### A newer Roslyn
 
-The analyzers project may reference a newer Roslyn than 4.14, up to the compiler that loads the analyzer. Reference `Microsoft.CodeAnalysis.CSharp` and `Microsoft.CodeAnalysis.CSharp.Workspaces` at the same version:
+The analyzers project may reference a newer Roslyn than 4.14, up to the compiler that loads the analyzer. Reference `Microsoft.CodeAnalysis.CSharp` at that version:
 
 ```xml
 <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.3.0" PrivateAssets="all" />
-<PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.3.0" PrivateAssets="all" />
 ```
 
-With only `Microsoft.CodeAnalysis.CSharp` raised, the package's `Microsoft.CodeAnalysis.CSharp.Workspaces` 4.14.0 stays, and it requires exactly 4.14.0 of the other Roslyn packages. Restore then warns NU1608, which fails it under `TreatWarningsAsErrors`.
+The code fix compiles against the Workspaces assemblies that the package carries, at 4.14.0. The package references them at build time and doesn't depend on `Microsoft.CodeAnalysis.CSharp.Workspaces`, which requires exactly its own version of the other Roslyn packages. So restore doesn't hold `Microsoft.CodeAnalysis.CSharp` at 4.14.0 or warn NU1608. A code fix built against Workspaces 4.14 loads with any newer Workspaces.
+
+To use newer Workspaces APIs in a [`custom`](custom.md) fix, reference `Microsoft.CodeAnalysis.CSharp.Workspaces` too, at the same version as `Microsoft.CodeAnalysis.CSharp`. The project then compiles against its own Workspaces, and the package's assemblies stay out.
 
 The example runner loads the analyzer with Roslyn 5.12.0, so it runs an analyzer built against that version or an older one. An analyzer built against a newer one fails with NOSFY013, which names both versions. The engine compiles against Roslyn 4.12 or later, so an analyzers project can use any Roslyn from 4.12 to 5.12.
 
-The package is about 30 MB. Most of it is the reference assemblies that the example runner compiles examples against. NuGet's libraries, which restore [`package`](files.md#packages) items, are about 2 MB of it.
+The package is about 33 MB. Most of it is the reference assemblies that the example runner compiles examples against. The Workspaces assemblies are about 3 MB of it, and NuGet's libraries, which restore [`package`](files.md#packages) items, about 2 MB.
 
 ### From a checkout
 

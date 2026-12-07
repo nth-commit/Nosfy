@@ -1,0 +1,3 @@
+<Project>
+  <!-- Stops the repository's Directory.Packages.props. Only Central manages versions centrally, in its own. -->
+</Project>
