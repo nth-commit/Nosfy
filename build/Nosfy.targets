@@ -60,6 +60,20 @@
   </ItemGroup>
 
   <!--
+    Warnings the compiler suppresses, set in a target so that the project body can't overwrite them.
+    Both the package's .props and a checkout's import come before the end of the project body.
+
+    RS2008: the .nosfy file is the release record for its rule IDs.
+    RS1038: the code fix provider shares the analyzer's assembly. The analyzer never touches
+    Workspaces types, so the compiler loads it without them.
+  -->
+  <Target Name="_NosfyNoWarn" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <NoWarn>$(NoWarn);RS2008;RS1038</NoWarn>
+    </PropertyGroup>
+  </Target>
+
+  <!--
     The stamp path is spelled out in the target: from a checkout, this file is imported in
     the project body, before the SDK sets IntermediateOutputPath, so a top-level property
     would see it empty. A target's attributes and tasks see final values.

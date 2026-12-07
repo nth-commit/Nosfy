@@ -59,7 +59,7 @@ The import builds the compiler and the example runner from source, so it needs t
 | `LangVersion` | `latest` | Set only when the project doesn't set it |
 | `Nullable` | `enable` | Set only when the project doesn't set it |
 
-Nosfy suppresses RS2008 (analyzer release tracking): the `.nosfy` file is the record of its rule IDs. It also suppresses RS1038, since the code fix shares the analyzer's assembly. See [Where the code fix lives](fixes.md#where-the-code-fix-lives).
+Nosfy suppresses RS2008 (analyzer release tracking): the `.nosfy` file is the record of its rule IDs. It also suppresses RS1038, since the code fix shares the analyzer's assembly. It adds both to `NoWarn` just before compiling, so a project that sets `NoWarn` without `$(NoWarn)` keeps them. See [Where the code fix lives](fixes.md#where-the-code-fix-lives).
 
 ## In an app
 
