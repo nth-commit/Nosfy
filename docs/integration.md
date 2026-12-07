@@ -37,6 +37,19 @@ Put `.nosfy` files anywhere in the project. The package:
 - brings in `Microsoft.CodeAnalysis.CSharp` and `Microsoft.CodeAnalysis.CSharp.Workspaces` 4.14.0, private to the library;
 - runs the [examples](examples.md) after each build.
 
+### A newer Roslyn
+
+The analyzers project may reference a newer Roslyn than 4.14, up to the compiler that loads the analyzer. Reference `Microsoft.CodeAnalysis.CSharp` and `Microsoft.CodeAnalysis.CSharp.Workspaces` at the same version:
+
+```xml
+<PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.3.0" PrivateAssets="all" />
+<PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.3.0" PrivateAssets="all" />
+```
+
+With only `Microsoft.CodeAnalysis.CSharp` raised, the package's `Microsoft.CodeAnalysis.CSharp.Workspaces` 4.14.0 stays, and it requires exactly 4.14.0 of the other Roslyn packages. Restore then warns NU1608, which fails it under `TreatWarningsAsErrors`.
+
+The example runner loads the analyzer with Roslyn 5.12.0, so it runs an analyzer built against that version or an older one. An analyzer built against a newer one fails with NOSFY013, which names both versions.
+
 The package is about 30 MB. Most of it is the reference assemblies that the example runner compiles examples against. NuGet's libraries, which restore [`package`](files.md#packages) items, are about 2 MB of it.
 
 ### From a checkout

@@ -11,11 +11,11 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="Verify.Xunit" />
-    <!-- A .NET 11 build of Roslyn, from the dotnet-tools feed, newer than the 4.14 the generator builds against: the
+    <!-- The example runner's Roslyn, newer than the 4.14 the generator builds against: the
          generator tests compile the code it writes, which uses union types. Workspaces, which
          the example runner brings in, has to match the compiler. -->
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="5.9.0-1.26381.105" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" VersionOverride="5.9.0-1.26381.105" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="$(RunnerRoslynVersion)" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" VersionOverride="$(RunnerRoslynVersion)" />
   </ItemGroup>
 
   <ItemGroup>

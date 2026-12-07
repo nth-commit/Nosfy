@@ -1,4 +1,10 @@
 <Project>
+  <PropertyGroup>
+    <!-- The example runner and the language server load each analyzers project's assembly in their
+         own process, so their Roslyn may be newer than any compiler's. An analyzer built against
+         this version or an older one loads in them. -->
+    <RunnerRoslynVersion>5.12.0</RunnerRoslynVersion>
+  </PropertyGroup>
   <ItemGroup>
     <!-- Analyzers and generators must not reference a newer Roslyn than the compiler
          that loads them. 4.14 is older than the compiler in SDK 9.0.300+ and 10.0. -->

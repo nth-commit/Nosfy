@@ -130,6 +130,7 @@ MiniDsl is a source generator that reads a W3C EBNF grammar from `AdditionalFile
 ## Build constraints
 
 - The analyzer, generator and engine target `netstandard2.0` and reference Roslyn 4.14. An analyzer must not reference a newer Roslyn than the compiler that loads it, and 4.14 ships with .NET SDK 9.0.300 and Visual Studio 17.14.
+- The example runner and the language server load analyzers in their own process, so they reference the newest Roslyn, `RunnerRoslynVersion` in `Directory.Packages.props`. An analyzers project built against any Roslyn up to it runs its examples. The compiler tests take the same version, since they compile what the generator writes, which uses union types.
 - The compiler and parser generator use C# preview union types, so building Nosfy needs the .NET 11 SDK that [global.json](../global.json) pins. The generated analyzer and the engine have no unions, so the package works with the .NET 10 SDK. The engine uses no unions or records, since it compiles into each rule set with the rule set's language version.
 - A switch over a union that misses a case is an error (CS8509).
 - Package versions are managed centrally in `Directory.Packages.props`.

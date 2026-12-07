@@ -14,6 +14,7 @@ The compiler reports problems in a `.nosfy` file as build diagnostics, at their 
 | NOSFY010 | Error | Example runner | An example or nonexample failed its check, or its code made the analyzer throw |
 | NOSFY011 | Error | Example runner | A name that doesn't resolve in the examples' compilation |
 | NOSFY012 | Error | Example runner | A [`package`](files.md#packages) restore that failed without a NuGet error, for example because `dotnet` couldn't start |
+| NOSFY013 | Error | Example runner | The analyzer assembly didn't load, most often because it references a newer Roslyn than the runner's. See [A newer Roslyn](integration.md#a-newer-roslyn) |
 | NOSFY020 | Error | The generated analyzer | A name that an [`assembly`](files.md#assemblies) item says the analyzed project provides, and that its source doesn't declare. Also a glob or `provides N.**` line that matches nothing its source declares |
 | `NU....` | Error | Example runner | A [`package`](files.md#packages) that doesn't restore, under NuGet's own ID |
 | `CS....` | Error | Both | A C# error in a fix template (compiler), or in a prelude, example or `becomes` block (runner), under its own ID |

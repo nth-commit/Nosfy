@@ -20,9 +20,10 @@
     <ProjectReference Include="../Nosfy.Compiler/Nosfy.Compiler.csproj" />
     <!-- Name checks resolve names exactly as the generated analyzers do. -->
     <ProjectReference Include="../Nosfy.Engine/Nosfy.Engine.csproj" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <!-- The newest Roslyn, so that an analyzers project may reference any Roslyn up to it. See RunnerRoslynVersion. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="$(RunnerRoslynVersion)" />
     <!-- Applies the rule sets' code fixes for `example fix` blocks. -->
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" VersionOverride="$(RunnerRoslynVersion)" />
     <PackageReference Include="Basic.Reference.Assemblies.NetStandard20" />
     <PackageReference Include="Basic.Reference.Assemblies.NetStandard21" />
     <PackageReference Include="Basic.Reference.Assemblies.Net472" />

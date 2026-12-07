@@ -15,8 +15,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Nosfy.Compiler keeps Roslyn private; its binder needs it at run time. -->
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <!-- Nosfy.Compiler keeps Roslyn private; its binder needs it at run time. The example runner's version. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="$(RunnerRoslynVersion)" />
   </ItemGroup>
 
   <ItemGroup>
