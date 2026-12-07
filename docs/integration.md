@@ -71,7 +71,7 @@ The import builds the compiler and the example runner from source, so it needs t
 | `RootNamespace` | The project's | The analyzer's namespace for a `.nosfy` file without a `namespace` header |
 | `LangVersion` | `latest` | Set only when the project doesn't set it. The engine needs a newer C# than `netstandard2.0`'s default, 7.3 |
 
-Nosfy suppresses RS2008 (analyzer release tracking): the `.nosfy` file is the record of its rule IDs. It also suppresses RS1038, since the code fix shares the analyzer's assembly. It adds both to `NoWarn` just before compiling, so a project that sets `NoWarn` without `$(NoWarn)` keeps them. See [Where the code fix lives](fixes.md#where-the-code-fix-lives).
+Nosfy suppresses RS1038, since the code fix shares the analyzer's assembly. It adds it to `NoWarn` just before compiling, so a project that sets `NoWarn` without `$(NoWarn)` keeps it. RS2008 (analyzer release tracking) doesn't report on the generated rules, so Nosfy leaves it alone: it reports only on an analyzer written by hand in the project. See [Where the code fix lives](fixes.md#where-the-code-fix-lives).
 
 ## In an app
 

@@ -61,16 +61,16 @@
   </ItemGroup>
 
   <!--
-    Warnings the compiler suppresses, set in a target so that the project body can't overwrite them.
+    A warning the compiler suppresses, set in a target so that the project body can't overwrite it.
     Both the package's .props and a checkout's import come before the end of the project body.
 
-    RS2008: the .nosfy file is the release record for its rule IDs.
     RS1038: the code fix provider shares the analyzer's assembly. The analyzer never touches
-    Workspaces types, so the compiler loads it without them.
+    Workspaces types, so the compiler loads it without them. Microsoft.CodeAnalysis.Analyzers
+    reports it on the generated rule set class, in a project that references that package.
   -->
   <Target Name="_NosfyNoWarn" BeforeTargets="CoreCompile">
     <PropertyGroup>
-      <NoWarn>$(NoWarn);RS2008;RS1038</NoWarn>
+      <NoWarn>$(NoWarn);RS1038</NoWarn>
     </PropertyGroup>
   </Target>
 
