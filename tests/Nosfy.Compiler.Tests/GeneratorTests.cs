@@ -89,7 +89,7 @@ namespace Nosfy.Compiler.Tests
             var result = await runner.RunFileAsync("Minimal.nosfy", Repository.Read("samples/Minimal/Rules/Minimal.nosfy"));
 
             Assert.Empty(result.Failures.Select(f => f.ToString()));
-            Assert.Equal(10, result.Passed);
+            Assert.Equal(11, result.Passed);
         }
 
         [Fact]
@@ -282,10 +282,14 @@ namespace Nosfy.Compiler.Tests
             Analyze(analyzer, ("", code));
 
         /// <summary>Analyzes a compilation of several documents, each with its file path.</summary>
-        internal static async Task<ImmutableArray<Diagnostic>> Analyze(DiagnosticAnalyzer analyzer, params (string Path, string Code)[] documents)
+        internal static async Task<ImmutableArray<Diagnostic>> Analyze(DiagnosticAnalyzer analyzer, params (string Path, string Code)[] documents) =>
+            await AnalyzeAssembly(analyzer, "Consumer", documents);
+
+        /// <summary>Analyzes a compilation of several documents, as the assembly <paramref name="assemblyName"/>.</summary>
+        internal static async Task<ImmutableArray<Diagnostic>> AnalyzeAssembly(DiagnosticAnalyzer analyzer, string assemblyName, params (string Path, string Code)[] documents)
         {
             var compilation = CSharpCompilation.Create(
-                "Consumer",
+                assemblyName,
                 documents.Select(d => CSharpSyntaxTree.ParseText(d.Code, path: d.Path)),
                 PlatformReferences,
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));

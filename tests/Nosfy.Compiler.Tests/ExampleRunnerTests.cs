@@ -15,19 +15,19 @@ namespace Nosfy.Compiler.Tests
         [InlineData(
             "public System.DateTime Read() => System.DateTime.[|Now|];",
             "public System.DateTime Read() => [|System|].DateTime.Now;",
-            "Minimal.nosfy(26,5): error NOSFY010: MIN001 example: expected MIN001 at 'System' (3,38), but it was reported at 'Now' (3,54)")]
+            "Minimal.nosfy(28,5): error NOSFY010: MIN001 example: expected MIN001 at 'System' (3,38), but it was reported at 'Now' (3,54)")]
         [InlineData(
             "public System.DateTime Read() => System.DateTime.[|Now|];",
             "public System.DateTime Read() => [|default|];",
-            "Minimal.nosfy(26,5): error NOSFY010: MIN001 example: expected MIN001 at 'default' (3,38), but it wasn't reported")]
+            "Minimal.nosfy(28,5): error NOSFY010: MIN001 example: expected MIN001 at 'default' (3,38), but it wasn't reported")]
         [InlineData(
             "public System.DateTimeOffset Read(System.TimeProvider time) => time.GetUtcNow();",
             "public System.DateTimeOffset Read(System.TimeProvider time) => [|time|].GetUtcNow();",
-            "Minimal.nosfy(33,5): error NOSFY010: MIN001 nonexample \"TimeProvider is the replacement\": a nonexample can't mark spans with [| |]")]
+            "Minimal.nosfy(35,5): error NOSFY010: MIN001 nonexample \"TimeProvider is the replacement\": a nonexample can't mark spans with [| |]")]
         [InlineData(
             "public System.DateTimeOffset Read(System.TimeProvider time) => time.GetUtcNow();",
             "public System.DateTimeOffset Read(System.TimeProvider time) => tme.GetUtcNow();",
-            "Minimal.nosfy(36,76): error CS0103: MIN001 nonexample \"TimeProvider is the replacement\": The name 'tme' does not exist in the current context")]
+            "Minimal.nosfy(38,76): error CS0103: MIN001 nonexample \"TimeProvider is the replacement\": The name 'tme' does not exist in the current context")]
         public async Task A_failing_example_names_the_rule_the_example_and_the_reason(string original, string replacement, string expected)
         {
             var text = Minimal.Replace(original, replacement);
@@ -48,7 +48,7 @@ namespace Nosfy.Compiler.Tests
 
             var result = await Run(text);
 
-            Assert.Equal(new[] { "Minimal.nosfy(26,5): error NOSFY010: MIN001 example \"unmarked\": expected MIN001, but it wasn't reported" }, result.Failures.Select(f => f.ToString()));
+            Assert.Equal(new[] { "Minimal.nosfy(28,5): error NOSFY010: MIN001 example \"unmarked\": expected MIN001, but it wasn't reported" }, result.Failures.Select(f => f.ToString()));
         }
 
         [Fact]
@@ -71,7 +71,7 @@ namespace Nosfy.Compiler.Tests
             var found = await new ExampleRunner.ExampleRunner(ImmutableArray<Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzer>.Empty).CompileFileAsync(Path, text);
 
             Assert.Equal(
-                "Minimal.nosfy(36,76): error CS0103: MIN001 nonexample \"TimeProvider is the replacement\": The name 'tme' does not exist in the current context",
+                "Minimal.nosfy(38,76): error CS0103: MIN001 nonexample \"TimeProvider is the replacement\": The name 'tme' does not exist in the current context",
                 Assert.Single(found).ToString());
         }
 

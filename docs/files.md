@@ -5,17 +5,16 @@ A `.nosfy` file is one rule set. It compiles to one analyzer class.
 ```text
 namespace Contoso version 1        header (optional)
 
-using Microsoft.EntityFrameworkCore     usings
-using Mvc = Microsoft.AspNetCore.Mvc
+alias Mvc Microsoft.AspNetCore.Mvc aliases
 
-target "net8.0"                    items: target, packages, preludes, selectors, rules
+target "net8.0"                    items: target, packages, assemblies, preludes, selectors, rules
 package "Microsoft.EntityFrameworkCore" "8.0.0"
 prelude ``` ... ```
 selector Handler ...
 rule ARCH001 "..." ...
 ```
 
-The order is fixed: the header, then the usings, then the items. Items may come in any order.
+The order is fixed: the header, then the aliases, then the items. Items may come in any order.
 
 ## Header
 
@@ -30,14 +29,23 @@ version 1
 - `version` is the language version. Only version 1 exists, and it is the default.
 - The header must be the file's first line.
 
-## Usings
+## Aliases
 
 ```text
-using Microsoft.EntityFrameworkCore
-using Mvc = Microsoft.AspNetCore.Mvc
+alias Mvc Microsoft.AspNetCore.Mvc
+alias Queryable System.Linq.Queryable
 ```
 
-A `using` imports a namespace or declares an alias, as a C# using directive does. Usings come after the header and before any item. See [Name resolution](conditions.md#name-resolution) for how names use them.
+A short name for a namespace or type. `Mvc.ControllerBase` then stands for `Microsoft.AspNetCore.Mvc.ControllerBase`, and `Mvc.**` for `Microsoft.AspNetCore.Mvc.**`.
+
+- Aliases come after the header and before any item.
+- The target is a full name. Other aliases don't apply to it.
+- Aliases and selectors share one set of names, each used once. A C# type keyword can't be an alias.
+- An alias works in the names of conditions, fixes and `provides` lines. It doesn't apply to C# code, in examples, preludes or fix templates.
+- Nothing checks the target itself. A name that starts with the alias is checked in full, and a pattern isn't checked, as without an alias.
+- An alias on its own isn't a condition. `forbid DbContext` needs a selector, as in `selector DbContext Microsoft.EntityFrameworkCore.DbContext`.
+
+Nosfy has no `using`. A `using` line is an error that shows the `alias` to write. See [Name resolution](conditions.md#name-resolution).
 
 ## Target
 
@@ -67,6 +75,33 @@ A NuGet package that the preludes and examples compile against, so its types nee
 The first build after adding a package needs the package's feed, unless the package is already in the global packages folder. With the packages already downloaded, a restore adds about 0.2 s to that build. Builds after it take no longer than without packages, and don't load NuGet.
 
 A package and a prelude can be used together: the preludes see the packages' types.
+
+## Assemblies
+
+```text
+assembly "Contoso.Orders"
+    provides Contoso.Orders.**
+
+assembly "Contoso.Orders.Api"
+    provides Contoso.Orders.Api.**
+    provides Contoso.Startup
+```
+
+Says which project declares a name that the examples can't see. The analyzers project can't reference the projects it checks, so without this, a rule that names one of their types needs a stub in a prelude. The stub is copied from the rule, so a typo in the rule still resolves.
+
+- The string is the project's assembly name, compared without case. It is quoted because it isn't a symbol name: it may hold hyphens, as in `"my-app.api"`, and aliases don't apply to it. Each assembly appears once.
+- `provides N` covers the name N. `provides N.**` covers N and everything under it. Other wildcards are errors, `provides N.*` included.
+- Assemblies may overlap. The longest name that covers a reference decides its assembly, whatever the order in the file. Above, `Contoso.Orders.Order` belongs to `Contoso.Orders`, and `Contoso.Orders.Api.Startup` to `Contoso.Orders.Api`. If `Contoso.Orders` declares a type in the `Contoso.Orders.Api` namespace, give it an exact line, as in `provides Contoso.Orders.Api.Extensions`. The same line twice is an error.
+- The example runner accepts a provided name that doesn't resolve in the examples. An example whose own code uses the type still needs a stub.
+- When the analyzer runs on the assembly, each exact name in a rule or selector that the assembly provides, and each `provides N` line, must be declared in its source. One that isn't is NOSFY020.
+- Each glob in a rule or selector that only the assembly can match, and each `provides N.**` line, must match at least one namespace, type or member its source declares. One that doesn't is NOSFY020 too.
+- Only one assembly can match a glob when that assembly provides everything under the names before the first wildcard, and no other assembly provides a name under them. Above, `Contoso.Orders.Api.**` is checked. `Contoso.Orders.**.Startup` may match in either assembly and `Contoso.**.Infrastructure` in any, so they aren't.
+- A rule can't ban a provided name or glob before the code exists, or after the last of it is deleted: the check fails until the rule goes too.
+- Names that start with an alias are covered by their full names, in rules and in `provides` lines.
+
+[samples/Minimal](../samples/Minimal) has an example: MIN005 names a class of the app's, and renaming the class fails the app's build.
+
+The check runs only where the analyzer does. An assembly name that no project has, or a project that doesn't reference the analyzers, leaves its names unchecked. The check runs at the end of a compilation, so it shows in a build, and in an IDE only when that analyzes the whole solution.
 
 ## Preludes
 

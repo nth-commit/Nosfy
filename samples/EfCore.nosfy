@@ -8,7 +8,7 @@
 
 namespace Contoso.Data
 
-using System.Linq
+alias Queryable System.Linq.Queryable
 
 target "net8.0"
 package "Microsoft.EntityFrameworkCore" "8.0.10"

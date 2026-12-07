@@ -12,6 +12,8 @@
 //     rules and for selectors
 //   - `custom`, calling a method in this project (BlockingCalls.cs), as a
 //     condition and as a fix, with an example inside the fix that checks it
+//   - `assembly`, for a rule that names a type of the app's, which this
+//     project can't reference
 
 namespace Contoso
 
@@ -152,3 +154,23 @@ rule MIN004 "Await tasks in async code"
                 }
             }
             ```
+
+// Names under Contoso.Minimal.Consumer are the app's. This project can't see them, so the
+// examples don't need to have them. The app's own build checks that it declares the ones the
+// rules name: rename its OrderIds class, and the build fails with NOSFY020.
+assembly "Contoso.Minimal.Consumer"
+    provides Contoso.Minimal.Consumer.**
+
+rule MIN005 "Create IDs in OrderIds"
+    severity warning
+    message "{site} creates an ID; call OrderIds.Next instead"
+
+    restrict System.Guid.NewGuid
+        to Contoso.Minimal.Consumer.OrderIds
+
+    example ```
+        public class Orders
+        {
+            public System.Guid Place() => System.Guid.[|NewGuid|]();
+        }
+        ```

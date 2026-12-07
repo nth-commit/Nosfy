@@ -4,18 +4,19 @@
 
 File            ::= ( Header ( NEWLINE FileBody )? | FileBody )?
 
-FileBody        ::= Using ( NEWLINE Using )* ( NEWLINE Item )*
+FileBody        ::= Alias ( NEWLINE Alias )* ( NEWLINE Item )*
                   | Item ( NEWLINE Item )*
 
 Header          ::= 'namespace' QualifiedName ( 'version' Integer )?
                   | 'version' Integer
 
-Using           ::= 'using' ( Identifier '=' )? QualifiedName
+Alias           ::= 'alias' Identifier QualifiedName
 
 Item            ::= Selector
                   | Prelude
                   | Target
                   | Package
+                  | Assembly
                   | Rule
 
 Selector        ::= 'selector' Identifier ( Line SelectorBlock? | SelectorBlock )
@@ -30,6 +31,10 @@ Prelude         ::= 'prelude' String? CodeBlock
 Target          ::= 'target' String
 
 Package         ::= 'package' String String
+
+Assembly        ::= 'assembly' String INDENT Provides ( NEWLINE Provides )* DEDENT
+
+Provides        ::= 'provides' PatternPart ( '.' PatternPart )*
 
 
 /* ------------------------------------------------------------------ */

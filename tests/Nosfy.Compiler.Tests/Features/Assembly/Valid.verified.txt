@@ -1,0 +1,5 @@
+reported ASM002 (warning) (19,48): Console only in the printer
+  19 |         class Order { void Print() => System.[|Console|].WriteLine(); }
+     |                                                ^^^^^^^
+
+Examples: 1 passed, 0 failed.

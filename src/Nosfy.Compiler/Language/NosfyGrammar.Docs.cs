@@ -626,6 +626,24 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
+        /// A project the rules run on, by its assembly name. Names it
+        /// provides needn't resolve in the examples. The analyzer checks
+        /// them when it runs on that assembly instead.
+        /// </remarks>
+        public sealed partial class AssemblySyntax
+        {
+        }
+
+        /// <remarks>
+        /// An exact name, or one followed by <c>.**</c> for the name and
+        /// everything under it. The longest name that covers a reference
+        /// decides its assembly.
+        /// </remarks>
+        public sealed partial class ProvidesSyntax
+        {
+        }
+
+        /// <remarks>
         /// C# with placeholders in braces, as in messages, titles and
         /// file globs:
         /// <code>
@@ -665,10 +683,10 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// Namespace import or alias, resolved like a C# using directive;
-        /// see docs/conditions.md, Name resolution.
+        /// A short name for a namespace or type, which other names can
+        /// start with; see docs/conditions.md, Name resolution.
         /// </remarks>
-        public sealed partial class UsingSyntax
+        public sealed partial class AliasSyntax
         {
         }
     }

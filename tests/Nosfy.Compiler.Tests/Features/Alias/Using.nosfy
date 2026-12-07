@@ -1,0 +1,10 @@
+// C# using directives, which `alias` takes the place of.
+using System.Collections.Generic
+using Mvc = Microsoft.AspNetCore.Mvc
+using System;
+using
+
+rule USE001 "Placeholder"
+    forbid System.Console
+
+using static System.Math

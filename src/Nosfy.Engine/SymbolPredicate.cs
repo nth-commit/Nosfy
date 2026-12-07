@@ -52,11 +52,9 @@ namespace Nosfy.Engine
         /// <summary>
         /// A name: a namespace, a type (and types deriving from or implementing it), or a member
         /// (and its overrides). <paramref name="reference"/> is a dotted name using metadata arity
-        /// for generics, e.g. "System.Collections.Generic.List`1". <paramref name="imports"/> are
-        /// the rules file's `using` namespaces, searched when the reference doesn't resolve as
-        /// written.
+        /// for generics, e.g. "System.Collections.Generic.List`1".
         /// </summary>
-        public static SymbolPredicate Symbol(string reference, params string[] imports) => new SymbolReferencePredicate(reference, imports);
+        public static SymbolPredicate Symbol(string reference) => new SymbolReferencePredicate(reference);
 
         public static SymbolPredicate Or(params SymbolPredicate[] operands) => new CombinedPredicate(operands, any: true);
 
@@ -107,14 +105,14 @@ namespace Nosfy.Engine
         /// type definition such as "System.Collections.Generic.List`1". It may match as declared
         /// or as used, so `List&lt;int&gt;.Add` has a parameter of type int.
         /// </summary>
-        public static SymbolPredicate Parameters(bool contains, params TypeName[] types) => new ParametersPredicate(contains, types);
+        public static SymbolPredicate Parameters(bool contains, params string[] types) => new ParametersPredicate(contains, types);
 
         /// <summary>
         /// `attribute T`: a declaration with an attribute whose class is, or derives from, the
         /// attribute type <paramref name="reference"/> names. The name may leave out the
-        /// "Attribute" suffix, as in C#. <paramref name="imports"/> work as for <see cref="Symbol"/>.
+        /// "Attribute" suffix, as in C#.
         /// </summary>
-        public static SymbolPredicate Attribute(string reference, params string[] imports) => new AttributePredicate(reference, imports);
+        public static SymbolPredicate Attribute(string reference) => new AttributePredicate(reference);
 
         /// <summary>
         /// `custom Name`, for `static bool Name(ISymbol symbol)` in the rules project. The
@@ -317,12 +315,11 @@ namespace Nosfy.Engine
             }
 
             /// <summary>What a reference resolves to, resolved once however many conditions ask.</summary>
-            public ImmutableArray<ISymbol> Resolve(string reference, string[] imports)
+            public ImmutableArray<ISymbol> Resolve(string reference)
             {
-                var key = reference + "|" + string.Join(",", imports);
-                if (!_resolved.TryGetValue(key, out var symbols))
+                if (!_resolved.TryGetValue(reference, out var symbols))
                 {
-                    symbols = _resolved[key] = SymbolResolver.Resolve(Compilation, reference, imports);
+                    symbols = _resolved[reference] = SymbolResolver.Resolve(Compilation, reference);
                 }
 
                 return symbols;
@@ -612,17 +609,15 @@ namespace Nosfy.Engine
         private sealed class SymbolReferencePredicate : SymbolPredicate
         {
             private readonly string _reference;
-            private readonly string[] _imports;
 
-            public SymbolReferencePredicate(string reference, string[] imports)
+            public SymbolReferencePredicate(string reference)
             {
                 _reference = reference;
-                _imports = imports;
             }
 
             internal override SymbolTest Bind(Binding binding)
             {
-                var targets = binding.Resolve(_reference, _imports);
+                var targets = binding.Resolve(_reference);
                 if (targets.IsEmpty)
                 {
                     // The referenced library isn't part of this compilation: nothing can use it.
@@ -642,7 +637,7 @@ namespace Nosfy.Engine
             /// </summary>
             internal override Candidates CandidatesIn(Binding binding)
             {
-                var targets = binding.Resolve(_reference, _imports);
+                var targets = binding.Resolve(_reference);
                 var types = targets.OfType<INamedTypeSymbol>().ToList();
                 var members = targets.Where(t => !(t is INamedTypeSymbol)).ToList();
                 var inheritable = types.Any(t => t.TypeKind is TypeKind.Interface || (t.TypeKind is TypeKind.Class && !t.IsSealed && !t.IsStatic));
@@ -717,6 +712,9 @@ namespace Nosfy.Engine
             };
         }
 
+        /// <summary>Whether a glob, as for <see cref="Glob"/>, matches a namespace, type or member that <paramref name="assembly"/> declares.</summary>
+        internal static bool GlobMatchesAny(string[] parts, IAssemblySymbol assembly) => new GlobPredicate(parts).MatchesAny(assembly.GlobalNamespace, 0);
+
         private sealed class GlobPredicate : SymbolPredicate
         {
             private readonly (string Name, int Arity)[] _parts;
@@ -731,7 +729,7 @@ namespace Nosfy.Engine
                     return (_, _, _, _) => false;
                 }
 
-                return (symbol, _, _, _) => QualifiedName(symbol) is { } name && Matches(0, name, 0);
+                return (symbol, _, _, _) => IsMatch(symbol);
             }
 
             /// <summary>
@@ -790,6 +788,23 @@ namespace Nosfy.Engine
 
                 return true;
             }
+
+            /// <summary>
+            /// Whether the glob matches a symbol inside <paramref name="container"/>, whose own name
+            /// has <paramref name="depth"/> segments. Namespaces and types that the glob's leading
+            /// names rule out are skipped.
+            /// </summary>
+            public bool MatchesAny(INamespaceOrTypeSymbol container, int depth)
+            {
+                // Null from the first wildcard on, where any name may match.
+                var leading = depth < _parts.Length && _parts.Take(depth + 1).All(p => p.Name != "*" && p.Name != "**") ? _parts[depth].Name : null;
+                return container.GetMembers().Any(member =>
+                    member is INamespaceOrTypeSymbol inner
+                        ? (leading == null || inner.Name == leading) && (IsMatch(inner) || MatchesAny(inner, depth + 1))
+                        : IsMatch(member));
+            }
+
+            private bool IsMatch(ISymbol symbol) => QualifiedName(symbol) is { } name && Matches(0, name, 0);
 
             private bool Matches(int part, List<(string Name, int Arity)> name, int segment)
             {
@@ -862,9 +877,9 @@ namespace Nosfy.Engine
         private sealed class ParametersPredicate : SymbolPredicate
         {
             private readonly bool _contains;
-            private readonly TypeName[] _types;
+            private readonly string[] _types;
 
-            public ParametersPredicate(bool contains, TypeName[] types)
+            public ParametersPredicate(bool contains, string[] types)
             {
                 _contains = contains;
                 _types = types;
@@ -873,7 +888,7 @@ namespace Nosfy.Engine
             internal override SymbolTest Bind(Binding binding)
             {
                 var types = _types
-                    .Select(t => SymbolResolver.Resolve(binding.Compilation, t.Reference, t.Imports).OfType<ITypeSymbol>().ToImmutableArray())
+                    .Select(t => SymbolResolver.Resolve(binding.Compilation, t).OfType<ITypeSymbol>().ToImmutableArray())
                     .ToArray();
                 if (types.Any(t => t.IsEmpty))
                 {
@@ -888,7 +903,7 @@ namespace Nosfy.Engine
             /// <summary>Methods, constructors and indexers have parameters; types don't.</summary>
             internal override Candidates CandidatesIn(Binding binding)
             {
-                if (_types.Any(t => !binding.Resolve(t.Reference, t.Imports).OfType<ITypeSymbol>().Any()))
+                if (_types.Any(t => !binding.Resolve(t).OfType<ITypeSymbol>().Any()))
                 {
                     return Candidates.None;
                 }
@@ -948,17 +963,15 @@ namespace Nosfy.Engine
         private sealed class AttributePredicate : SymbolPredicate
         {
             private readonly string _reference;
-            private readonly string[] _imports;
 
-            public AttributePredicate(string reference, string[] imports)
+            public AttributePredicate(string reference)
             {
                 _reference = reference;
-                _imports = imports;
             }
 
             internal override SymbolTest Bind(Binding binding)
             {
-                var types = SymbolResolver.ResolveAttribute(binding.Compilation, _reference, _imports);
+                var types = SymbolResolver.ResolveAttribute(binding.Compilation, _reference);
                 if (types.IsEmpty)
                 {
                     return (_, _, _, _) => false;
@@ -968,7 +981,7 @@ namespace Nosfy.Engine
             }
 
             internal override Candidates CandidatesIn(Binding binding) =>
-                SymbolResolver.ResolveAttribute(binding.Compilation, _reference, _imports).IsEmpty ? Candidates.None : Candidates.Any;
+                SymbolResolver.ResolveAttribute(binding.Compilation, _reference).IsEmpty ? Candidates.None : Candidates.Any;
         }
     }
 }

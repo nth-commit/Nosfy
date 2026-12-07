@@ -3,14 +3,12 @@
 // from nuget.org and hands it to the server; see the Packages panel.
 namespace Contoso version 1
 
-using System
-
 target "net8.0"
 
 package "Microsoft.Extensions.Logging" "8.0.0"
 
 rule LOG001 "Log through an ILogger"
-    forbid is Console
+    forbid System.Console
         in method
 
     example ```

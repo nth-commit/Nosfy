@@ -1,4 +1,4 @@
-using Contoso.Annotations
+alias Annotations Contoso.Annotations
 
 // An attribute name must resolve to exactly one attribute type, with or
 // without the "Attribute" suffix.
@@ -13,13 +13,13 @@ prelude ```
     ```
 
 rule ATT001 "Unknown"
-    forbid attribute Missing
+    forbid attribute Annotations.Missing
 
 rule ATT002 "Not an attribute type"
-    forbid attribute Plain
+    forbid attribute Annotations.Plain
 
 rule ATT003 "Ambiguous with and without the suffix"
-    forbid attribute Flag
+    forbid attribute Annotations.Flag
 
 selector Marked
     attribute System.Nope

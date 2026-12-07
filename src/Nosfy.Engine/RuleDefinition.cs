@@ -92,18 +92,15 @@ namespace Nosfy.Engine
     {
         /// <param name="declaration">Tests the declaration the attribute is attached to; its `in` starts at that declaration.</param>
         /// <param name="attribute">The attribute type's name, as for <see cref="SymbolPredicate.Attribute"/>.</param>
-        public ForbidAttribute(SymbolPredicate declaration, string attribute, params string[] imports)
+        public ForbidAttribute(SymbolPredicate declaration, string attribute)
         {
             Declaration = declaration;
             Attribute = attribute;
-            Imports = imports;
         }
 
         public SymbolPredicate Declaration { get; }
 
         public string Attribute { get; }
-
-        public string[] Imports { get; }
     }
 
     /// <summary>`forbid modifier M`: the keyword, as written, on a declaration that matches <see cref="Declaration"/>.</summary>
@@ -145,18 +142,15 @@ namespace Nosfy.Engine
     public sealed class RequireAttribute : RuleEffect
     {
         /// <param name="attribute">The attribute type's name, as for <see cref="SymbolPredicate.Attribute"/>.</param>
-        public RequireAttribute(SymbolPredicate declaration, string attribute, params string[] imports)
+        public RequireAttribute(SymbolPredicate declaration, string attribute)
         {
             Declaration = declaration;
             Attribute = attribute;
-            Imports = imports;
         }
 
         public SymbolPredicate Declaration { get; }
 
         public string Attribute { get; }
-
-        public string[] Imports { get; }
     }
 
     /// <summary>

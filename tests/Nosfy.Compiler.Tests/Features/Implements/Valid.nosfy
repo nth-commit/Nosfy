@@ -1,4 +1,4 @@
-using Contoso.Zoo
+alias Zoo Contoso.Zoo
 
 target "net8.0"
 
@@ -22,7 +22,7 @@ prelude ```
 // `implements`: an interface the type implements, directly or not, matches the operand.
 
 selector Walkers
-    implements is IWalker
+    implements Zoo.IWalker
 
     // Directly, through another interface, or through a base class. An
     // interface that extends IWalker implements it too, and so does a type
@@ -46,7 +46,7 @@ selector Walkers
         ```
 
 selector Handlers
-    implements is IHandler<,>
+    implements Zoo.IHandler<,>
     not abstract
 
     // An open generic matches every construction. This is the sample's Handler
@@ -70,7 +70,7 @@ selector Handlers
         ```
 
 selector AnyHandler
-    implements is IHandler<,>
+    implements Zoo.IHandler<,>
 
     example ```
         using Contoso.Zoo;

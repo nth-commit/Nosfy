@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis.Text;
 
 namespace Nosfy.Compiler.Language
@@ -125,10 +126,30 @@ namespace Nosfy.Compiler.Language
                     }
 
                     var bad = _text.Substring(start, _pos - start);
+                    var lineStart = _text.LastIndexOf('\n', start) + 1;
+                    if (AliasLine.Match(_text, lineStart, _text.Length - lineStart) is { Success: true } line)
+                    {
+                        // The '=' or ';' of a C# using directive, or an '=' in an alias.
+                        Error(line.Index, line.Groups["keyword"].Length, AliasLineError(line));
+                    }
+
                     Error(start, bad.Length, bad.Length == 1 ? $"Unexpected character '{bad}'" : $"Unexpected characters '{bad}'");
                     Add(TokenKind.Error, bad, start);
                 }
             }
+        }
+
+        private static readonly Regex AliasLine = new Regex(
+            @"\G(?:(?<keyword>using)[ ]+(?:static[ ]+)?(?:(?<name>\w+)[ ]*=[ ]*)?|(?<keyword>alias)[ ]+(?<name>\w+)[ ]*=[ ]*)(?<target>\w+(?:\.\w+)*)",
+            RegexOptions.CultureInvariant);
+
+        private static string AliasLineError(Match line)
+        {
+            var name = line.Groups["name"].Success ? line.Groups["name"].Value : null;
+            var target = line.Groups["target"].Value;
+            return line.Groups["keyword"].Value == "using"
+                ? NosfyGrammar.UsingError(name, target)
+                : $"An 'alias' has no '='; write 'alias {name} {target}'";
         }
 
         private string? MatchPunctuation()

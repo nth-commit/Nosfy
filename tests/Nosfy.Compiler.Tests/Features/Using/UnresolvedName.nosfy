@@ -1,4 +1,0 @@
-using System.Data
-
-rule USE001 "DbContext isn't in System.Data"
-    forbid is DbContext

@@ -1,4 +1,4 @@
-FileBody, at ( NEWLINE Using )*: NEWLINE Using | what follows: both start NEWLINE
+FileBody, at ( NEWLINE Alias )*: NEWLINE Alias | what follows: both start NEWLINE
 FixAction: 'add' 'attribute' Template FixTarget? | 'add' Modifier FixTarget?: both start 'add'
 FixAction: 'remove' 'attribute' TypeRef FixTarget? | 'remove' 'statement': both start 'remove'
 FixAction: 'remove' 'attribute' TypeRef FixTarget? | 'remove' Modifier FixTarget?: both start 'remove'
@@ -8,4 +8,3 @@ FixTarget, in 'symbol' | 'site' | 'site' 'type': 'site' | 'site' 'type': both st
 GenericSuffix: '<' ','* '>' | '<' TypeRef ( ',' TypeRef )* '>': both start '<'
 Primary: Identifier | Pattern: both start Identifier
 RuleBody, at ( NEWLINE Example )*: NEWLINE Example | what follows: both start NEWLINE
-Using, at ( Identifier '=' )?: Identifier '=' | what follows: both start Identifier

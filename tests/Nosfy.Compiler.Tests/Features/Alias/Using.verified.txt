@@ -1,0 +1,21 @@
+error NOSFY001 (2,1): There is no 'using'; write names in full, or shorten them with 'alias', as in 'alias Generic System.Collections.Generic'
+   2 | using System.Collections.Generic
+     | ^^^^^
+
+error NOSFY001 (3,1): There is no 'using'; write names in full, or shorten them with 'alias', as in 'alias Mvc Microsoft.AspNetCore.Mvc'
+   3 | using Mvc = Microsoft.AspNetCore.Mvc
+     | ^^^^^
+
+error NOSFY001 (4,1): There is no 'using'; write names in full, or shorten them with 'alias', as in 'alias Mvc Microsoft.AspNetCore.Mvc'
+   4 | using System;
+     | ^^^^^
+
+error NOSFY001 (5,1): There is no 'using'; write names in full, or shorten them with 'alias', as in 'alias Mvc Microsoft.AspNetCore.Mvc'
+   5 | using
+     | ^^^^^
+
+error NOSFY001 (10,1): There is no 'using'; write names in full, or shorten them with 'alias', as in 'alias Math System.Math'
+  10 | using static System.Math
+     | ^^^^^
+
+No analyzer generated.

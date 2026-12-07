@@ -11,7 +11,7 @@ using Node = Nosfy.Compiler.Language.NosfyGrammar.Node;
 namespace Nosfy.Compiler.Binding
 {
     /// <summary>
-    /// What a file says before anything binds: its lines, its namespace, its usings, its
+    /// What a file says before anything binds: its lines, its namespace, its aliases, its
     /// selectors' names and its rules' IDs. <see cref="NosfyGrammar"/>'s Prepare reads it from the
     /// syntax alone, once, so every node sees the same facts whichever binds first. A fact the
     /// file gives twice keeps the first, and the rest are problems that the node that owns the
@@ -23,20 +23,20 @@ namespace Nosfy.Compiler.Binding
             BindOptions options,
             (string? Namespace, TextSpan? Span, Token? Version, Node? Line) header,
             ImmutableArray<Node> misplacedHeaders,
-            ImmutableArray<NosfyGrammar.UsingSyntax> usingLines,
+            ImmutableArray<NosfyGrammar.AliasSyntax> aliasLines,
             ImmutableArray<Node> items,
             (string Name, string? Error) ruleSetNamespace,
-            UsingFacts usings,
+            AliasFacts aliases,
             SelectorFacts selectors,
             ImmutableDictionary<string, Node> firstRuleWithId)
         {
             Options = options;
             Header = header;
             MisplacedHeaders = misplacedHeaders;
-            UsingLines = usingLines;
+            AliasLines = aliasLines;
             Items = items;
             Namespace = ruleSetNamespace;
-            Usings = usings;
+            Aliases = aliases;
             Selectors = selectors;
             FirstRuleWithId = firstRuleWithId;
         }
@@ -50,10 +50,10 @@ namespace Nosfy.Compiler.Binding
         /// <summary>Header lines after the first, which only the first line can be.</summary>
         public ImmutableArray<Node> MisplacedHeaders { get; }
 
-        /// <summary>The usings the parser read whole, in file order.</summary>
-        public ImmutableArray<NosfyGrammar.UsingSyntax> UsingLines { get; }
+        /// <summary>The aliases the parser read whole, in file order.</summary>
+        public ImmutableArray<NosfyGrammar.AliasSyntax> AliasLines { get; }
 
-        /// <summary>The file's items in order: selectors, rules, preludes, targets and packages.</summary>
+        /// <summary>The file's items in order: selectors, rules, preludes, targets, packages and assemblies.</summary>
         public ImmutableArray<Node> Items { get; }
 
         /// <summary>The rule set's namespace, empty when there is none, and the error that says why.</summary>
@@ -62,7 +62,7 @@ namespace Nosfy.Compiler.Binding
         /// <summary>The generated analyzer's full name, whose partial class holds `custom` methods.</summary>
         public string AnalyzerType => Namespace.Name + "." + Options.ClassName;
 
-        public UsingFacts Usings { get; }
+        public AliasFacts Aliases { get; }
 
         public SelectorFacts Selectors { get; }
 
@@ -78,10 +78,10 @@ namespace Nosfy.Compiler.Binding
                 .Select(line => Unwrap(line.Node.Children.OfType<Node>().First()).Node)
                 .ToImmutableArray();
 
-            // A directive the parser stopped in has its error.
-            var usingLines = lines
-                .Where(line => line.Node.Kind == Kind.Using && line.Node.ErrorAtEnd() == null)
-                .Select(line => new NosfyGrammar.UsingSyntax(line.Node))
+            // An alias the parser stopped in has its error.
+            var aliasLines = lines
+                .Where(line => line.Node.Kind == Kind.Alias && line.Node.ErrorAtEnd() == null)
+                .Select(line => new NosfyGrammar.AliasSyntax(line.Node))
                 .ToImmutableArray();
 
             // The parser reported a header it read out of place.
@@ -93,15 +93,16 @@ namespace Nosfy.Compiler.Binding
                 .Where(rule => RuleBinder.IsRuleId(rule.Id))
                 .Aggregate(ImmutableDictionary<string, Node>.Empty, (first, rule) => first.ContainsKey(rule.Id) ? first : first.Add(rule.Id, rule.Rule));
 
+            var aliases = AliasFacts.Of(aliasLines);
             return new FileFacts(
                 options,
                 header,
                 misplacedHeaders,
-                usingLines,
+                aliasLines,
                 items,
                 NamespaceOf(header.Namespace, options.RootNamespace),
-                UsingFacts.Of(usingLines),
-                SelectorFacts.Of(items),
+                aliases,
+                SelectorFacts.Of(items, aliases),
                 firstRuleWithId);
         }
 
@@ -114,42 +115,41 @@ namespace Nosfy.Compiler.Binding
     }
 
     /// <summary>
-    /// A file's usings: `using Alias = Name` gives an alias, `using Name` an import. Whether each
-    /// names a real namespace or type is up to the compilation: the example runner checks it.
+    /// A file's aliases: `alias Name Target` stands for the target where a name starts with it.
+    /// Nothing checks the target itself, only the full names that start with it.
     /// </summary>
-    internal sealed record UsingFacts(
-        ImmutableDictionary<string, string> Aliases,
-        ImmutableArray<string> Imports,
-        ImmutableArray<BoundUsing> Bound,
+    internal sealed record AliasFacts(
+        ImmutableDictionary<string, string> Targets,
         ImmutableArray<NosfyGrammar.Problem> Errors)
     {
-        public static UsingFacts Of(IEnumerable<NosfyGrammar.UsingSyntax> usings) =>
-            usings.Aggregate(
-                new UsingFacts(ImmutableDictionary<string, string>.Empty, ImmutableArray<string>.Empty, ImmutableArray<BoundUsing>.Empty, ImmutableArray<NosfyGrammar.Problem>.Empty),
-                (read, directive) => read.With(directive));
+        public static AliasFacts Of(IEnumerable<NosfyGrammar.AliasSyntax> aliases) =>
+            aliases.Aggregate(
+                new AliasFacts(ImmutableDictionary<string, string>.Empty, ImmutableArray<NosfyGrammar.Problem>.Empty),
+                (read, alias) => read.With(alias));
 
-        private UsingFacts With(NosfyGrammar.UsingSyntax directive)
+        /// <summary>
+        /// The parts of a name or pattern in full. Only a first part without type parameters can
+        /// be an alias, since a generic one carries its arity.
+        /// </summary>
+        public ImmutableArray<string> Expand(ImmutableArray<string> parts) =>
+            !parts.IsEmpty && Targets.TryGetValue(parts[0], out var target) ? parts.RemoveAt(0).InsertRange(0, target.Split('.')) : parts;
+
+        private AliasFacts With(NosfyGrammar.AliasSyntax alias)
         {
             // A missing name was reported by the parser.
-            if (directive.QualifiedName is not { } qualified)
+            if (alias.Identifier is not { } name || alias.QualifiedName is not { } qualified)
             {
                 return this;
             }
 
-            var name = string.Join(".", qualified.Identifiers.Select(i => i.Text));
-            var bound = Bound.Add(new BoundUsing(directive.Identifier?.Text, name, qualified.Node.Span));
-            return directive.Identifier switch
-            {
-                { } alias when ReferenceBinder.CSharpTypeNames.ContainsKey(alias.Text) =>
-                    this with { Errors = Errors.Add(BoundProblems.Error(alias.Span, $"'{alias.Text}' is a C# type keyword, so it can't be an alias")) },
-                { } alias when Aliases.ContainsKey(alias.Text) =>
-                    this with { Errors = Errors.Add(BoundProblems.Error(alias.Span, $"An alias named '{alias.Text}' is already defined")) },
-                { } alias => this with { Aliases = Aliases.Add(alias.Text, name), Bound = bound },
-                null when Imports.Contains(name) =>
-                    this with { Errors = Errors.Add(BoundProblems.Error(qualified.Node.Span, $"'{name}' is already imported")) },
-                null => this with { Imports = Imports.Add(name), Bound = bound },
-            };
+            var target = string.Join(".", qualified.Identifiers.Select(i => i.Text));
+            return ReferenceBinder.CSharpTypeNames.ContainsKey(name.Text) ? Reporting(name, $"'{name.Text}' is a C# type keyword, so it can't be an alias")
+                : Targets.ContainsKey(name.Text) ? Reporting(name, $"An alias named '{name.Text}' is already defined")
+                : this with { Targets = Targets.Add(name.Text, target) };
         }
+
+        private AliasFacts Reporting(NosfyGrammar.IdentifierToken name, string message) =>
+            this with { Errors = Errors.Add(BoundProblems.Error(name.Span, message)) };
     }
 
     /// <summary>
@@ -161,7 +161,7 @@ namespace Nosfy.Compiler.Binding
         ImmutableDictionary<Node, string> Names,
         ImmutableArray<NosfyGrammar.Problem> Errors)
     {
-        public static SelectorFacts Of(IEnumerable<Node> items)
+        public static SelectorFacts Of(IEnumerable<Node> items, AliasFacts aliases)
         {
             var named = items
                 .Where(item => item.Kind == Kind.Selector)
@@ -171,6 +171,9 @@ namespace Nosfy.Compiler.Binding
             var errors = named
                 .Where(selector => byName[selector.Name.Text] != selector.Node)
                 .Select(selector => BoundProblems.Error(selector.Name.Span, $"A selector named '{selector.Name.Text}' is already defined"))
+                .Concat(named
+                    .Where(selector => aliases.Targets.ContainsKey(selector.Name.Text))
+                    .Select(selector => BoundProblems.Error(selector.Name.Span, $"An alias is already named '{selector.Name.Text}'; a selector needs a name of its own")))
                 .ToImmutableArray();
             return new SelectorFacts(byName, byName.ToImmutableDictionary(pair => pair.Value, pair => pair.Key), errors);
         }

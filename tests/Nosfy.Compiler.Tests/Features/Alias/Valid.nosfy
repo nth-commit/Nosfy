@@ -1,0 +1,53 @@
+// `alias` gives a namespace or type a short name, which other names can start with.
+alias Gen System.Collections.Generic
+alias Io System.IO
+alias Out System.Console
+alias Obsolete System.ObsoleteAttribute
+
+rule ALI001 "Through a namespace alias"
+    forbid Gen.List<>
+
+    example ```
+        public class C
+        {
+            public object M() => new System.Collections.Generic.[|List<int>|]();
+        }
+        ```
+
+rule ALI002 "Through a type alias"
+    forbid Out.WriteLine
+
+    example ```
+        public class C
+        {
+            public void M() => System.Console.[|WriteLine|]();
+        }
+        ```
+
+rule ALI003 "In a pattern"
+    forbid Io.**
+
+    example ```
+        public class C
+        {
+            public void M() => System.IO.[|File|].[|Delete|]("x");
+        }
+        ```
+
+rule ALI004 "The whole name, where a name is expected"
+    forbid attribute Obsolete
+
+    example ```
+        [[|System.Obsolete|]]
+        public class C { }
+        ```
+
+rule ALI005 "Full names still resolve as written"
+    forbid System.Environment.Exit
+
+    example ```
+        public class C
+        {
+            public void M() => System.Environment.[|Exit|](1);
+        }
+        ```

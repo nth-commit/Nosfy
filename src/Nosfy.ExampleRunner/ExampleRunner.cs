@@ -62,8 +62,7 @@ namespace Nosfy.ExampleRunner
     /// runs only when the one before it passed, since its errors would only repeat them:
     /// <list type="number">
     /// <item>The packages restore for the target, and the preludes compile against both.</item>
-    /// <item>Each `using` names a namespace (or, for an alias, a namespace or type), and each
-    /// name in a selector or rule resolves to one namespace, type or member.</item>
+    /// <item>Each name in a selector or rule resolves to one namespace, type or member.</item>
     /// <item>Each example compiles and raises its rule where marked; each nonexample
     /// doesn't. A selector's examples check which declarations it matches. A selector or rule
     /// with a name that didn't resolve, or that uses such a selector, skips this stage.</item>
@@ -196,7 +195,7 @@ namespace Nosfy.ExampleRunner
                     Fail(MapToPrelude(error.Location, prelude), error.Id, $"{name}: {error.GetMessage()}");
                 }
 
-                if (!setup.Errors.IsEmpty || !CheckUsings(setup, ruleSet.Examples))
+                if (!setup.Errors.IsEmpty)
                 {
                     return;
                 }
@@ -205,14 +204,14 @@ namespace Nosfy.ExampleRunner
                 var resolvedSelectors = new HashSet<string>();
                 foreach (var selector in ruleSet.Selectors)
                 {
-                    if (CheckNames(setup, ruleSet.Examples, selector.Condition, resolvedSelectors))
+                    if (CheckNames(setup, ruleSet, selector.Condition, resolvedSelectors))
                     {
                         resolvedSelectors.Add(selector.Name);
                     }
                 }
 
                 var resolvedRules = new HashSet<string>(ruleSet.Rules
-                    .Where(r => CheckNames(setup, ruleSet.Examples, new BoundAndPredicate(r.Cases.Select(c => Condition(c.Effect)).ToImmutableArray()), resolvedSelectors))
+                    .Where(r => CheckNames(setup, ruleSet, new BoundAndPredicate(r.Cases.Select(c => BoundNames.Condition(c.Effect)).ToImmutableArray()), resolvedSelectors))
                     .Select(r => r.Id));
 
                 if (_compileOnly)
@@ -253,42 +252,25 @@ namespace Nosfy.ExampleRunner
                 return (name, compilation) => (Func<ISymbol, bool>?)method.Invoke(analyzer, new object[] { name, compilation });
             }
 
-            /// <returns>Whether every `using` names something the examples can see.</returns>
-            private bool CheckUsings(ExampleSetup setup, BoundExamples examples)
-            {
-                var ok = true;
-                foreach (var directive in examples.Usings)
-                {
-                    var found = IsNamespace(setup.Compilation, directive.Name) ||
-                        (directive.Alias != null && SymbolResolver.Resolve(setup.Compilation, directive.Name).Any(s => s is INamedTypeSymbol));
-                    if (!found)
-                    {
-                        var what = directive.Alias == null ? "a namespace" : "a namespace or type";
-                        Fail(directive.NameSpan, NameId, $"'{directive.Name}' isn't {what} in {Where(examples)}");
-                        ok = false;
-                    }
-                }
-
-                return ok;
-            }
-
             /// <returns>
             /// Whether every name in <paramref name="condition"/> resolves to one namespace, type or
-            /// member, and every selector it uses is among <paramref name="resolvedSelectors"/>. A
-            /// selector's own names are reported where the selector is written.
+            /// member, or is one that an `assembly` provides, and every selector it uses is among
+            /// <paramref name="resolvedSelectors"/>. A selector's own names are reported where the
+            /// selector is written.
             /// </returns>
-            private bool CheckNames(ExampleSetup setup, BoundExamples examples, BoundPredicate condition, HashSet<string> resolvedSelectors)
+            private bool CheckNames(ExampleSetup setup, BoundRuleSet ruleSet, BoundPredicate condition, HashSet<string> resolvedSelectors)
             {
                 var ok = SelectorReferences(condition).All(resolvedSelectors.Contains);
 
-                // A `restrict` tests its occurrence's conditions twice; report each name once.
-                foreach (var name in Names(condition).GroupBy(n => n.Span).Select(g => g.First()))
+                // A glob that matches nothing in the examples may match the analyzed code.
+                foreach (var name in BoundNames.In(condition).Where(name => name.Kind != BoundNameKind.Glob))
                 {
-                    var written = _source.ToString(name.Span);
-                    var candidates = name.Kind == NameKind.Attribute
-                        ? SymbolResolver.ResolveAttribute(setup.Compilation, name.Reference, name.Imports).Select(t => t.ToDisplayString()).ToList()
+                    var candidates = name.Kind == BoundNameKind.Attribute
+                        ? SymbolResolver.ResolveAttribute(setup.Compilation, name.Reference).Select(t => t.ToDisplayString()).ToList()
                         : Candidates(setup.Compilation, name);
-                    if (candidates.Count == 1)
+
+                    // The analyzer checks a provided name in its own assembly, so the examples needn't have it.
+                    if (candidates.Count == 1 || (candidates.Count == 0 && BoundAssembly.Providing(ruleSet.Assemblies, name.Reference) != null))
                     {
                         continue;
                     }
@@ -297,47 +279,41 @@ namespace Nosfy.ExampleRunner
                     if (candidates.Count > 1)
                     {
                         // As in C#, [X] is ambiguous when both X and XAttribute are attributes; only the suffix tells them apart.
-                        var advice = name.Kind == NameKind.Attribute && candidates.Any(c => c.EndsWith("Attribute"))
+                        var advice = name.Kind == BoundNameKind.Attribute && candidates.Any(c => c.EndsWith("Attribute"))
                             ? "write the full name, with the 'Attribute' suffix for the type that has it"
                             : "write the full name";
-                        Fail(name.Span, NameId, $"'{written}' is ambiguous between {string.Join(" and ", candidates)}; {advice}");
+                        Fail(name.Span, NameId, $"'{_source.ToString(name.Span)}' is ambiguous between {string.Join(" and ", candidates)}; {advice}");
                     }
                     else
                     {
                         var what = name.Kind switch
                         {
-                            NameKind.Attribute => "an attribute type",
-                            NameKind.Type => "a type",
+                            BoundNameKind.Attribute => "an attribute type",
+                            BoundNameKind.Type => "a type",
                             _ => "a namespace, type or member",
                         };
-                        var imports = name.Imports.IsEmpty ? "" : $", directly or through 'using {string.Join("', 'using ", name.Imports)}'";
-                        Fail(name.Span, NameId, $"'{written}' doesn't name {what} in {Where(examples)}{imports}");
+                        Fail(name.Span, NameId, $"{Written(name)} doesn't name {what} in {Where(ruleSet.Examples)}");
                     }
                 }
 
                 return ok;
             }
 
-            /// <summary>
-            /// What a name resolves to as written, or else through each import; one entry for each
-            /// distinct symbol. A name that must be a type counts only types.
-            /// </summary>
-            private static List<string> Candidates(Compilation compilation, Name name)
+            /// <summary>A name as written, and in full when it starts with an alias, where a mistake may be in the alias.</summary>
+            private string Written(BoundName name)
             {
-                IEnumerable<ISymbol> Kept(IEnumerable<ISymbol> symbols) => name.Kind == NameKind.Type ? symbols.OfType<ITypeSymbol>() : symbols;
-
-                var direct = Kept(SymbolResolver.Resolve(compilation, name.Reference)).ToList();
-                if (direct.Count > 0)
-                {
-                    return new List<string> { direct[0].ToDisplayString() };
-                }
-
-                return name.Imports
-                    .SelectMany(import => Kept(SymbolResolver.ResolveImported(compilation, import, name.Reference)).Take(1))
-                    .Select(s => s.ToDisplayString())
-                    .Distinct()
-                    .ToList();
+                var written = _source.ToString(name.Span);
+                var full = SymbolResolver.Display(name.Reference);
+                return string.Concat(written.Where(c => c != '@' && !char.IsWhiteSpace(c))) == full ? $"'{written}'" : $"'{written}' ({full})";
             }
+
+            /// <summary>What a name resolves to: one entry, since a member's overloads share a name. A name that must be a type counts only types.</summary>
+            private static List<string> Candidates(Compilation compilation, BoundName name) =>
+                SymbolResolver.Resolve(compilation, name.Reference)
+                    .Where(symbol => name.Kind != BoundNameKind.Type || symbol is ITypeSymbol)
+                    .Take(1)
+                    .Select(symbol => symbol.ToDisplayString())
+                    .ToList();
 
             /// <summary>
             /// Runs a rule's examples. The file has no syntax errors, so the rule's lines stand in
@@ -1049,51 +1025,6 @@ namespace Nosfy.ExampleRunner
                 + (examples.Preludes.IsEmpty ? "" : " or preludes");
         }
 
-        /// <summary>Everything an effect tests, as one condition: an attribute effect's attribute joins its declaration's conditions.</summary>
-        private static BoundPredicate Condition(BoundEffect effect) => effect switch
-        {
-            BoundForbidUse forbid => forbid.Target,
-            BoundForbidConversion forbid => new BoundAndPredicate(ImmutableArray.Create(forbid.Target, forbid.Occurrence)),
-            BoundForbidAttribute forbid => new BoundAndPredicate(ImmutableArray.Create<BoundPredicate>(new BoundAttributePredicate(forbid.Attribute), forbid.Declaration)),
-            BoundForbidModifier forbid => forbid.Declaration,
-            BoundRequireModifier require => require.Declaration,
-            BoundRequireAttribute require => new BoundAndPredicate(ImmutableArray.Create<BoundPredicate>(new BoundAttributePredicate(require.Attribute), require.Declaration)),
-            BoundForbidName forbid => forbid.Declaration,
-            BoundRequireName require => require.Declaration,
-            BoundForbidFile forbid => forbid.Declaration,
-            BoundRequireFile require => require.Declaration,
-        };
-
-        private enum NameKind
-        {
-            /// <summary>A namespace, type or member.</summary>
-            Symbol,
-
-            /// <summary>An attribute type, which may leave out the "Attribute" suffix.</summary>
-            Attribute,
-
-            /// <summary>A type, as in a parameter list.</summary>
-            Type,
-        }
-
-        /// <summary>A name a condition mentions.</summary>
-        private sealed record Name(string Reference, ImmutableArray<string> Imports, TextSpan Span, NameKind Kind);
-
-        /// <summary>The names in a condition, not counting those inside the selectors it uses. Globs match names as patterns, so they resolve nothing.</summary>
-        private static IEnumerable<Name> Names(BoundPredicate predicate) => predicate switch
-        {
-            BoundSymbolPredicate symbol => new[] { new Name(symbol.Reference, symbol.Imports, symbol.Span, NameKind.Symbol) },
-            BoundAttributePredicate attribute => new[] { new Name(attribute.Attribute.Reference, attribute.Attribute.Imports, attribute.Attribute.Span, NameKind.Attribute) },
-            BoundParametersPredicate parameters => parameters.Types.Select(t => new Name(t.Reference, t.Imports, t.Span, NameKind.Type)),
-            BoundOrPredicate or => or.Operands.SelectMany(Names),
-            BoundAndPredicate and => and.Operands.SelectMany(Names),
-            BoundNotPredicate not => Names(not.Operand),
-            BoundKeywordPredicate or BoundSelectorPredicate or BoundGlobPredicate or BoundCustomPredicate or BoundModifierPredicate or BoundNamePredicate or BoundFilePredicate or BoundExpressionPredicate => Enumerable.Empty<Name>(),
-            BoundRelationPredicate relation => Names(relation.Operand),
-            BoundViaPredicate via => Names(via.Method),
-            BoundInPredicate @in => Names(@in.Operand),
-        };
-
         /// <summary>The selectors a condition uses directly.</summary>
         private static IEnumerable<string> SelectorReferences(BoundPredicate predicate) => predicate switch
         {
@@ -1106,8 +1037,6 @@ namespace Nosfy.ExampleRunner
             BoundInPredicate @in => SelectorReferences(@in.Operand),
             BoundSymbolPredicate or BoundKeywordPredicate or BoundGlobPredicate or BoundAttributePredicate or BoundCustomPredicate or BoundParametersPredicate or BoundModifierPredicate or BoundNamePredicate or BoundFilePredicate or BoundExpressionPredicate => Enumerable.Empty<string>(),
         };
-
-        private static bool IsNamespace(Compilation compilation, string name) => SymbolResolver.Namespace(compilation, name) != null;
 
         /// <summary>An example as failures name it: <c>example "label"</c>, or <c>nonexample</c>.</summary>
         private static string Describe(NosfyGrammar.ExampleSyntax example)

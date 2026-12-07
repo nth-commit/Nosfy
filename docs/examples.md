@@ -95,7 +95,7 @@ After a rule set builds, `build/Nosfy.targets` runs `Nosfy.ExampleRunner` over e
 
 1. The [packages](files.md#packages) restore for the file's `target`. A package that doesn't is reported at its line under NuGet's own `NU` ID.
 2. The preludes compile against the reference assemblies of the file's `target` and the packages' assemblies. Their C# errors are reported at their place in the `.nosfy` file, under their own `CS` IDs.
-3. Every `using`, and every name a selector or rule mentions, resolves in that compilation. A name that doesn't is NOSFY011. The runner resolves names with the engine's own resolver, so it matches what the analyzer does.
+3. Every name a selector or rule mentions resolves in that compilation. A name that doesn't is NOSFY011, unless an [`assembly`](files.md#assemblies) provides it. The runner resolves names with the engine's own resolver, so it matches what the analyzer does.
 4. The examples run. A rule's examples run only once the rule's own names resolve. A selector's examples, and those of every selector and rule that uses it, run only once the selector's names resolve. A failing example is NOSFY010.
 
 The runner prints problems in MSBuild's error format, at their exact place in the `.nosfy` file. That includes C# errors in preludes, examples and fix templates, which keep their own `CS` IDs. The runner runs only on files the compiler accepted.

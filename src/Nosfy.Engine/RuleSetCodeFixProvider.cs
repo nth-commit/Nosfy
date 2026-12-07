@@ -216,7 +216,6 @@ namespace Nosfy.Engine
     public sealed class RemoveAttributeFix : FixAction
     {
         private readonly string? _attribute;
-        private readonly string[] _imports = Array.Empty<string>();
         private readonly FixPlace _place;
 
         /// <summary>The derived fix: removes the attribute the diagnostic is on.</summary>
@@ -226,11 +225,10 @@ namespace Nosfy.Engine
 
         /// <summary>`remove attribute A`: removes each A on the declaration at <paramref name="place"/>.</summary>
         /// <param name="attribute">The attribute type's name, as for <see cref="SymbolPredicate.Attribute"/>.</param>
-        public RemoveAttributeFix(string attribute, FixPlace place, params string[] imports)
+        public RemoveAttributeFix(string attribute, FixPlace place)
         {
             _attribute = attribute;
             _place = place;
-            _imports = imports;
         }
 
         /// <summary>
@@ -273,7 +271,7 @@ namespace Nosfy.Engine
                 return document;
             }
 
-            var types = SymbolResolver.ResolveAttribute(model.Compilation, _attribute, _imports);
+            var types = SymbolResolver.ResolveAttribute(model.Compilation, _attribute);
             var matching = Written(declaration)
                 .Where(a => model.GetTypeInfo(a, cancellationToken).Type is INamedTypeSymbol type && types.Any(t => SymbolPredicate.IsOrInherits(type, t)))
                 .ToList();

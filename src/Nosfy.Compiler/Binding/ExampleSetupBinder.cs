@@ -25,7 +25,7 @@ namespace Nosfy.Compiler.Binding
             RegexOptions.CultureInvariant);
 
         /// <summary>The setup the file's items give its examples: each prelude, target and package, in file order.</summary>
-        public static NosfyGrammar.Bound<BoundExamples> Bind(IEnumerable<Node> items, ImmutableArray<BoundUsing> usings)
+        public static NosfyGrammar.Bound<BoundExamples> Bind(IEnumerable<Node> items)
         {
             // A prelude, target or package the parser stopped in has its error.
             var setup = items.Where(item => item.ErrorAtEnd() == null).Aggregate(Setup.Empty, (read, item) => item.Kind switch
@@ -35,7 +35,7 @@ namespace Nosfy.Compiler.Binding
                 Kind.Package => BindPackage(read, new NosfyGrammar.PackageSyntax(item)),
                 _ => read,
             });
-            return NosfyGrammar.Bound<BoundExamples>.Of(new BoundExamples(setup.Target?.String!.Text ?? TargetFrameworks.Default, setup.Packages, setup.Preludes, usings))
+            return NosfyGrammar.Bound<BoundExamples>.Of(new BoundExamples(setup.Target?.String!.Text ?? TargetFrameworks.Default, setup.Packages, setup.Preludes))
                 .With(setup.Problems);
         }
 

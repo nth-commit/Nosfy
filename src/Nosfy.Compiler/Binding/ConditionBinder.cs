@@ -266,7 +266,7 @@ namespace Nosfy.Compiler.Binding
             {
                 NosfyGrammar.ParenthesizedPrimarySyntax parenthesized => parenthesized.Line is { } line ? BindConditions(Segments(line), 0, context) : failed,
                 NosfyGrammar.IdentifierToken name => BindSelectorReference(name),
-                NosfyGrammar.PatternSyntax { HasWildcards: true } pattern => ReferenceBinder.BindGlob(pattern),
+                NosfyGrammar.PatternSyntax { HasWildcards: true } pattern => References.BindGlob(pattern),
                 NosfyGrammar.PatternSyntax pattern => References.BindSymbol(pattern.PatternParts.Select(p => p.Choice?.Value).OfType<NosfyGrammar.NamePartSyntax>().ToList(), pattern.Node.Span),
 
                 // A symbol kind or a bare modifier.
@@ -435,8 +435,8 @@ namespace Nosfy.Compiler.Binding
                 {
                     var parts = type.NameParts;
                     return parts.Count == 1 && parts[0].GenericSuffix == null && ReferenceBinder.CSharpTypeNames.TryGetValue(parts[0].Identifier?.Text ?? "", out var metadataName)
-                        ? NosfyGrammar.Bound<BoundTypeName>.Of(new BoundTypeName(metadataName, ImmutableArray<string>.Empty, type.Node.Span))
-                        : References.BindName(parts).Select(name => new BoundTypeName(name.Reference, name.Imports, type.Node.Span));
+                        ? NosfyGrammar.Bound<BoundTypeName>.Of(new BoundTypeName(metadataName, type.Node.Span))
+                        : References.BindName(parts).Select(name => new BoundTypeName(name, type.Node.Span));
                 })
                 .SelectMany(types => parameters.Contains && types.Count == 0
                     ? Fail<BoundPredicate>(Error(parameters.Node.Span, "'parameters contains ()' holds for every method; list the types to look for, as in 'parameters contains (string)'"))
@@ -448,11 +448,13 @@ namespace Nosfy.Compiler.Binding
         {
             if (ReferenceBinder.CSharpTypeNames.TryGetValue(reference.Text, out var metadataName))
             {
-                return Of(new BoundSymbolPredicate(metadataName, ImmutableArray<string>.Empty, reference.Span));
+                return Of(new BoundSymbolPredicate(metadataName, reference.Span));
             }
 
             return Selectors.Refer(reference) switch
             {
+                (false, _) when Session.Facts.Aliases.Targets.TryGetValue(reference.Text, out var target) =>
+                    Fail<BoundPredicate>(Error(reference.Span, $"'{reference.Text}' is an alias, which shortens other names; to use it as a condition, replace the alias with a selector, as in 'selector {reference.Text} {target}'")),
                 (false, _) => Fail<BoundPredicate>(Error(reference.Span, $"No selector is named '{reference.Text}'; a single name must be a selector or a C# type keyword such as 'bool'")),
                 (true, { } loop) => Of(new BoundSelectorPredicate(reference.Text, reference.Span)).With(loop),
                 (true, null) => Of(new BoundSelectorPredicate(reference.Text, reference.Span)),

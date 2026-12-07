@@ -12,8 +12,9 @@ The compiler reports problems in a `.nosfy` file as build diagnostics, at their 
 | NOSFY004 | Error | Compiler | The compiler threw. This is a bug in Nosfy |
 | NOSFY005 | Warning | Compiler | A `custom` condition that no name narrows. See [Narrowing](custom.md#narrowing) |
 | NOSFY010 | Error | Example runner | An example or nonexample failed its check, or its code made the analyzer throw |
-| NOSFY011 | Error | Example runner | A `using` or name that doesn't resolve in the examples' compilation |
+| NOSFY011 | Error | Example runner | A name that doesn't resolve in the examples' compilation |
 | NOSFY012 | Error | Example runner | A [`package`](files.md#packages) restore that failed without a NuGet error, for example because `dotnet` couldn't start |
+| NOSFY020 | Error | The generated analyzer | A name that an [`assembly`](files.md#assemblies) item says the analyzed project provides, and that its source doesn't declare. Also a glob or `provides N.**` line that matches nothing its source declares |
 | `NU....` | Error | Example runner | A [`package`](files.md#packages) that doesn't restore, under NuGet's own ID |
 | `CS....` | Error | Both | A C# error in a fix template (compiler), or in a prelude, example or `becomes` block (runner), under its own ID |
 
@@ -51,7 +52,11 @@ The grammar accepts a rule's or selector's lines in any order, so that a misplac
 - `A rule's examples come before its fixes; an example of a fix goes inside the fix, with a 'becomes' block` (`A case's` in a case)
 - `A fix's actions come before its examples`
 - `A selector's conditions come before its examples`
-- `'using' directives must come before other items`
+- `An 'alias' must come before other items`
+
+### `using`
+
+`using` was removed from the language, and [`alias`](files.md#aliases) shortens names in its place. The compiler reports each `using` line with the alias to write, as in `There is no 'using'; write names in full, or shorten them with 'alias', as in 'alias Mvc Microsoft.AspNetCore.Mvc'`. An `=` in an `alias` is an error that shows the line without it.
 
 ### `at`
 

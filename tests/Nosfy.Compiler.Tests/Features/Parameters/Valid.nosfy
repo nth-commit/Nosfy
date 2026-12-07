@@ -1,7 +1,7 @@
 // `parameters (T, …)` picks overloads by their parameter types, exactly and in
 // order. `parameters contains (T, …)` needs each type among the parameters.
 // A C# type keyword stands for its System type.
-using System.Collections.Generic
+alias Generic System.Collections.Generic
 
 target "net8.0"
 
@@ -86,7 +86,7 @@ rule PAR003 "Each type among the parameters"
 
 rule PAR004 "A generic type definition matches each construction"
     forbid System.String.Join
-        parameters (string, IEnumerable<>)
+        parameters (string, Generic.IEnumerable<>)
 
     example "as declared, IEnumerable<string> and IEnumerable<T>" ```
         using System.Collections.Generic;

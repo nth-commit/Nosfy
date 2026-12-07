@@ -1,4 +1,4 @@
-using Contoso.Annotations
+alias Annotations Contoso.Annotations
 
 target "net8.0"
 
@@ -32,7 +32,7 @@ prelude ```
 rule ATT001 "Every place an attribute goes"
     message "[{target}] on {symbol}"
 
-    forbid attribute Audit
+    forbid attribute Annotations.Audit
 
     example "a field's attribute belongs to its first variable, an accessor's to its property, a lambda's to the declaration around it" ```
         using System;
@@ -95,7 +95,7 @@ rule ATT001 "Every place an attribute goes"
         ```
 
 rule ATT002 "With the suffix written"
-    forbid attribute AuditAttribute
+    forbid attribute Annotations.AuditAttribute
 
     example "the occurrence is the whole attribute, arguments included" ```
         using Contoso.Annotations;
@@ -115,7 +115,7 @@ rule ATT002 "With the suffix written"
         ```
 
 rule ATT003 "An attribute class without the suffix"
-    forbid attribute Generated
+    forbid attribute Annotations.Generated
 
     example ```
         using Contoso.Annotations;
@@ -130,7 +130,7 @@ rule ATT003 "An attribute class without the suffix"
 rule ATT004 "Audited methods need a review"
     message "{symbol} is audited but not reviewed"
 
-    forbid attribute Audit method not attribute Reviewed
+    forbid attribute Annotations.Audit method not attribute Annotations.Reviewed
 
     example ```
         using Contoso.Annotations;
@@ -150,7 +150,7 @@ rule ATT004 "Audited methods need a review"
         ```
 
 rule ATT005 "Audits inside classes"
-    forbid attribute Audit
+    forbid attribute Annotations.Audit
         in class
 
     example "the declaration itself, and every one around it" ```
@@ -175,7 +175,7 @@ selector Service
     derives is Contoso.Services.ServiceBase
 
 rule ATT006 "Audits belong on services"
-    restrict attribute Audit
+    restrict attribute Annotations.Audit
         to Service
 
     example "an attribute gets no allowance from the declaration that carries it" ```
@@ -202,7 +202,7 @@ rule ATT006 "Audits belong on services"
         ```
 
 selector Audited
-    attribute Audit
+    attribute Annotations.Audit
 
     example "declarations that carry the attribute, or one deriving from it" ```
         using Contoso.Annotations;
@@ -244,7 +244,7 @@ rule ATT007 "References to audited code go through a selector"
 
 rule ATT008 "Console inside audited code"
     forbid System.Console
-        in attribute Audit
+        in attribute Annotations.Audit
 
     example ```
         using Contoso.Annotations;

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Linq;
 using Microsoft.CodeAnalysis.Text;
 
 // The checked form of a rule set: the features the compiler can generate code
@@ -25,12 +26,64 @@ namespace Nosfy.Compiler.Binding
     public union BoundItem(BoundRuleSet, BoundPredicate, BoundRule);
 
     /// <param name="Selectors">Every selector, each after the selectors it refers to.</param>
+    /// <param name="Assemblies">The file's `assembly` items, in file order.</param>
+    /// <param name="Provided">The names the analyzer checks when it runs on the assembly that provides them.</param>
     public sealed record BoundRuleSet(
         string Namespace,
         string ClassName,
         ImmutableArray<BoundSelector> Selectors,
         ImmutableArray<BoundRule> Rules,
-        BoundExamples Examples);
+        BoundExamples Examples,
+        ImmutableArray<BoundAssembly> Assemblies,
+        ImmutableArray<BoundProvidedName> Provided);
+
+    /// <summary>`assembly "Name"`: a project the rules run on, and the names its source declares.</summary>
+    public sealed record BoundAssembly(string Name, ImmutableArray<BoundProvides> Provides)
+    {
+        /// <summary>
+        /// The assembly that provides <paramref name="reference"/>, a name in metadata form: the one
+        /// with the exact name, or else the longest name that <paramref name="reference"/> is under.
+        /// Null when there is none.
+        /// </summary>
+        public static BoundAssembly? Providing(ImmutableArray<BoundAssembly> assemblies, string reference) =>
+            assemblies
+                .SelectMany(assembly => assembly.Provides.Select(provides => (Assembly: assembly, Provides: provides)))
+                .Where(line => line.Provides.Covers(reference))
+                .OrderByDescending(line => line.Provides.Name.Length)
+                .ThenBy(line => line.Provides.Below)
+                .Select(line => line.Assembly)
+                .FirstOrDefault();
+
+        /// <summary>
+        /// The only assembly that can declare what a pattern matches: the one that provides
+        /// everything under the names before the pattern's first wildcard. Null when there is
+        /// none, or when another assembly provides a name under them.
+        /// </summary>
+        public static BoundAssembly? ProvidingAll(ImmutableArray<BoundAssembly> assemblies, string pattern)
+        {
+            var under = string.Join(".", pattern.Split('.').TakeWhile(part => part != "*" && part != "**"));
+            return Providing(assemblies, under + ".*") is { } owner
+                && !assemblies.Any(other => other != owner && other.Provides.Any(provides => provides.Name.StartsWith(under + ".", System.StringComparison.Ordinal)))
+                ? owner
+                : null;
+        }
+    }
+
+    /// <summary>`provides N` or `provides N.**`.</summary>
+    /// <param name="Name">N in metadata form, as for <see cref="BoundSymbolPredicate.Reference"/>.</param>
+    /// <param name="Below">Whether the line covers every name under N too.</param>
+    /// <param name="Span">Where the name is written in the rules file.</param>
+    public sealed record BoundProvides(string Name, bool Below, TextSpan Span)
+    {
+        public bool Covers(string reference) =>
+            reference == Name || (Below && reference.StartsWith(Name + ".", System.StringComparison.Ordinal));
+
+        public override string ToString() => Below ? Name + ".**" : Name;
+    }
+
+    /// <summary>A name that the source of the assembly <paramref name="Assembly"/> must declare, or a pattern that must match something it declares.</summary>
+    /// <param name="Position">Where the rules file first writes the name.</param>
+    public sealed record BoundProvidedName(string Assembly, string Reference, BoundNameKind Kind, LinePosition Position);
 
     /// <summary>`selector Name`: a named condition that rules and other selectors share.</summary>
     public sealed record BoundSelector(string Name, BoundPredicate Condition);
@@ -39,7 +92,7 @@ namespace Nosfy.Compiler.Binding
     /// <param name="Target">A member of <see cref="TargetFrameworks.Supported"/>.</param>
     /// <param name="Packages">In file order, each ID once.</param>
     /// <param name="Preludes">In file order.</param>
-    public sealed record BoundExamples(string Target, ImmutableArray<BoundPackage> Packages, ImmutableArray<BoundPrelude> Preludes, ImmutableArray<BoundUsing> Usings);
+    public sealed record BoundExamples(string Target, ImmutableArray<BoundPackage> Packages, ImmutableArray<BoundPrelude> Preludes);
 
     /// <summary>`package "Id" "Version"`: a NuGet package the examples compile against.</summary>
     /// <param name="Span">The `package` line in the rules file.</param>
@@ -49,11 +102,6 @@ namespace Nosfy.Compiler.Binding
     /// <param name="Code">The code block's content.</param>
     /// <param name="CodeSpan">The code block token's span in the rules file, fences included.</param>
     public sealed record BoundPrelude(string? AssemblyName, string Code, TextSpan CodeSpan);
-
-    /// <param name="Alias">Null for a namespace import.</param>
-    /// <param name="Name">The imported namespace, or the alias's namespace or type.</param>
-    /// <param name="NameSpan">Where <paramref name="Name"/> is written in the rules file.</param>
-    public sealed record BoundUsing(string? Alias, string Name, TextSpan NameSpan);
 
     /// <param name="Severity">A Microsoft.CodeAnalysis.DiagnosticSeverity member name.</param>
     /// <param name="Cases">
@@ -191,8 +239,7 @@ namespace Nosfy.Compiler.Binding
 
     /// <summary>An attribute type's name, which may leave out the "Attribute" suffix.</summary>
     /// <param name="Reference">As for <see cref="BoundSymbolPredicate.Reference"/>.</param>
-    /// <param name="Imports">As for <see cref="BoundSymbolPredicate.Imports"/>.</param>
-    public sealed record BoundAttributeType(string Reference, ImmutableArray<string> Imports, TextSpan Span);
+    public sealed record BoundAttributeType(string Reference, TextSpan Span);
 
     /// <summary>
     /// A test over a symbol. Effect conditions test the referenced symbol, except under `in`,
@@ -221,14 +268,10 @@ namespace Nosfy.Compiler.Binding
     /// <summary>A name: a namespace, a type and the types deriving from it, or a member and its overrides.</summary>
     /// <param name="Reference">
     /// Dotted metadata-style name, e.g. "System.Collections.Generic.List`1", with any
-    /// `using` alias already expanded.
-    /// </param>
-    /// <param name="Imports">
-    /// Namespaces from `using` directives, searched in order when <paramref name="Reference"/>
-    /// doesn't resolve as written. Empty when the reference starts with an alias.
+    /// `alias` already expanded.
     /// </param>
     /// <param name="Span">Where the reference is written in the rules file.</param>
-    public sealed record BoundSymbolPredicate(string Reference, ImmutableArray<string> Imports, TextSpan Span);
+    public sealed record BoundSymbolPredicate(string Reference, TextSpan Span);
 
     public sealed record BoundOrPredicate(ImmutableArray<BoundPredicate> Operands);
 
@@ -262,7 +305,8 @@ namespace Nosfy.Compiler.Binding
 
     /// <summary>A dotted pattern with wildcards, matched against fully qualified names.</summary>
     /// <param name="Parts">Each a name ("IHandler`2" for an open generic), "*" or "**".</param>
-    public sealed record BoundGlobPredicate(ImmutableArray<string> Parts);
+    /// <param name="Span">Where the pattern is written in the rules file.</param>
+    public sealed record BoundGlobPredicate(ImmutableArray<string> Parts, TextSpan Span);
 
     /// <summary>`attribute T`: the declaration has an attribute of type T, or of a type deriving from it.</summary>
     public sealed record BoundAttributePredicate(BoundAttributeType Attribute);
@@ -276,8 +320,7 @@ namespace Nosfy.Compiler.Binding
 
     /// <summary>A type's name, as in a parameter list.</summary>
     /// <param name="Reference">As for <see cref="BoundSymbolPredicate.Reference"/>.</param>
-    /// <param name="Imports">As for <see cref="BoundSymbolPredicate.Imports"/>.</param>
-    public sealed record BoundTypeName(string Reference, ImmutableArray<string> Imports, TextSpan Span);
+    public sealed record BoundTypeName(string Reference, TextSpan Span);
 
     /// <summary>`custom Name`: a static method on the generated analyzer's partial class.</summary>
     /// <param name="Form">How the method is called, by its signature.</param>

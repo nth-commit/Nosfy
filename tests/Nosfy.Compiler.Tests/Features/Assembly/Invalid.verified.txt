@@ -1,0 +1,45 @@
+error NOSFY003 (1,10): '' isn't an assembly name; give the project's AssemblyName, as in "Contoso.Orders"
+   1 | assembly ""
+     |          ^^
+
+error NOSFY003 (5,14): 'provides' takes an exact name, or one followed by '.**' for everything under it, as in 'Contoso.Orders.**'
+   5 |     provides Contoso.Orders.*
+     |              ^^^^^^^^^^^^^^^^
+
+error NOSFY003 (6,14): 'provides' takes an exact name, or one followed by '.**' for everything under it, as in 'Contoso.Orders.**'
+   6 |     provides **.Order
+     |              ^^^^^^^^
+
+error NOSFY003 (7,14): 'provides' takes an exact name, or one followed by '.**' for everything under it, as in 'Contoso.Orders.**'
+   7 |     provides **
+     |              ^^
+
+error NOSFY002 (8,22): A closed generic type reference is not supported by this version of the rules compiler
+   8 |     provides Contoso.List<int>
+     |                      ^^^^^^^^^
+
+error NOSFY001 (9,13): Expected a name, found the end of the line
+   9 |     provides
+     |             ^
+
+error NOSFY001 (10,5): Expected 'provides', found 'require'
+  10 |     require Contoso
+     |     ^^^^^^^
+
+error NOSFY003 (13,10): The assembly 'contoso.orders' is already described; put its 'provides' lines together
+  13 | assembly "contoso.orders"
+     |          ^^^^^^^^^^^^^^^^
+
+error NOSFY003 (14,14): 'Contoso.Orders.**' is already provided by the assembly 'Contoso.Orders'
+  14 |     provides Contoso.Orders.**
+     |              ^^^^^^^^^^^^^^^^^
+
+error NOSFY001 (16,25): Expected what the assembly provides, indented on the lines below, as in 'provides Contoso.Orders.**', found the end of the line
+  16 | assembly "Contoso.Empty"
+     |                         ^
+
+error NOSFY001 (18,9): Expected an assembly name, as in "Contoso.Orders", found the end of the line
+  18 | assembly
+     |         ^
+
+No analyzer generated.

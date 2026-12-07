@@ -95,7 +95,7 @@ namespace Nosfy.LanguageServer.Tests
         {
             var result = await RunAsync(Sample("Architecture.nosfy"), "/playground/Architecture.nosfy", new OpenFile("/playground/Other.cs", "csharp", "namespace Contoso { partial class Architecture { } }"));
 
-            Assert.StartsWith("The file's `custom` methods don't match its C# files (Other.cs), so it can't run.\nLine 229: NOSFY003: ", result.Output);
+            Assert.StartsWith("The file's `custom` methods don't match its C# files (Other.cs), so it can't run.\nLine 228: NOSFY003: ", result.Output);
             Assert.False(result.Succeeded);
         }
 

@@ -1,0 +1,4 @@
+alias Data System.Data
+
+rule ALI001 "DbContext isn't in System.Data"
+    forbid Data.DbContext

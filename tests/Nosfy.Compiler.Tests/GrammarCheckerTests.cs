@@ -53,7 +53,7 @@ namespace Nosfy.Compiler.Tests
         [Theory]
         [InlineData("rule OK1 \"Title\"\n    forbid System.Console\n")]
         [InlineData("version 1\nrule OK1 \"Title\"\n    forbid System.Console\n")]
-        [InlineData("using System\nrule OK1 \"Title\"\n    forbid Console\n")]
+        [InlineData("alias Out System.Console\nrule OK1 \"Title\"\n    forbid Out.Write\n")]
         public void A_file_needs_no_namespace_line(string rules) =>
             Assert.Equal(CheckOutcome.Ok, Checker.Check(rules).Outcome);
 

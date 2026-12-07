@@ -21,6 +21,19 @@ namespace Contoso.Minimal.Consumer
             "Hello, " + (name ?? Environment.GetEnvironmentVariable("USER"));   // MIN003
     }
 
+    public class Orders
+    {
+        public Guid Place() => OrderIds.Next();
+
+        public Guid Copy() => Guid.NewGuid();   // MIN005
+    }
+
+    // MIN005 allows this class by name. If it's renamed here and not in Minimal.nosfy, the build fails with NOSFY020.
+    public static class OrderIds
+    {
+        public static Guid Next() => Guid.NewGuid();
+    }
+
     public class Loader
     {
         public async Task<string> Load(Task<string> name)

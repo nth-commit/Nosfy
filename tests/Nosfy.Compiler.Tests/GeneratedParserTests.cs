@@ -35,9 +35,9 @@ namespace Nosfy.Compiler.Tests
             Assert.Equal("Contoso", string.Join(".", Assert.IsType<NosfyGrammar.NamespaceHeaderSyntax>(file.Header!.Choice?.Value).QualifiedName!.Identifiers.Select(i => i.Text)));
 
             var rules = file.FileBody!.Items.Select(i => i.Choice?.Value).OfType<NosfyGrammar.RuleSyntax>().ToList();
-            Assert.Equal(new[] { "MIN001", "MIN002", "MIN003", "MIN004" }, rules.Select(r => r.Identifier!.Text));
+            Assert.Equal(new[] { "MIN001", "MIN002", "MIN003", "MIN004", "MIN005" }, rules.Select(r => r.Identifier!.Text));
             Assert.Equal(
-                new NosfyGrammar.Severity?[] { NosfyGrammar.Severity.Warning, NosfyGrammar.Severity.Error, NosfyGrammar.Severity.Warning, NosfyGrammar.Severity.Warning },
+                new NosfyGrammar.Severity?[] { NosfyGrammar.Severity.Warning, NosfyGrammar.Severity.Error, NosfyGrammar.Severity.Warning, NosfyGrammar.Severity.Warning, NosfyGrammar.Severity.Warning },
                 rules.Select(r => r.Settings.Select(s => s.Choice?.Value).OfType<NosfyGrammar.SeveritySettingSyntax>().Single().Severity));
             Assert.Equal(NosfyGrammar.EffectKind.Forbid, rules[0].RuleBody!.Effect!.Kind);
             Assert.Equal(
@@ -104,6 +104,7 @@ namespace Nosfy.Compiler.Tests
                 NosfyGrammar.PreludeSyntax => "prelude",
                 NosfyGrammar.TargetSyntax => "target",
                 NosfyGrammar.PackageSyntax => "package",
+                NosfyGrammar.AssemblySyntax => "assembly",
                 NosfyGrammar.RuleSyntax r => "rule " + r.Identifier!.Text + ": " + string.Join(", ", r.Settings.Select(Show)),
                 null => "none",
             });
@@ -117,6 +118,8 @@ namespace Nosfy.Compiler.Tests
                     "selector EntryPoint",
                     "rule MIN003: severity Warning, message",
                     "rule MIN004: severity Warning, message",
+                    "assembly",
+                    "rule MIN005: severity Warning, message",
                 },
                 items);
 
@@ -286,7 +289,7 @@ namespace Nosfy.Compiler.Tests
                 })
                 .Where(id => id != null);
 
-            Assert.Equal(new[] { "MIN001", "MIN002", "MIN003", "MIN004" }, ids);
+            Assert.Equal(new[] { "MIN001", "MIN002", "MIN003", "MIN004", "MIN005" }, ids);
         }
 
         private static IEnumerable<NosfyGrammar.Node> Nodes(NosfyGrammar.Node node) =>

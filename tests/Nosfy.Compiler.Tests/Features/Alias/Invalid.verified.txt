@@ -1,0 +1,37 @@
+error NOSFY003 (2,7): An alias named 'Gen' is already defined
+   2 | alias Gen System.Collections
+     |       ^^^
+
+error NOSFY003 (3,7): 'bool' is a C# type keyword, so it can't be an alias
+   3 | alias bool System.Boolean
+     |       ^^^^
+
+error NOSFY001 (6,11): Expected the full name of a namespace or type, found the end of the line
+   6 | alias Gen2
+     |           ^
+
+error NOSFY001 (7,6): Expected an alias name, found the end of the line
+   7 | alias
+     |      ^
+
+error NOSFY001 (8,13): Expected the full name of a namespace or type, found '.'
+   8 | alias System.IO
+     |             ^
+
+error NOSFY001 (9,1): An 'alias' has no '='; write 'alias Io System.IO'
+   9 | alias Io = System.IO
+     | ^^^^^
+
+error NOSFY003 (13,12): 'Out' is an alias, which shortens other names; to use it as a condition, replace the alias with a selector, as in 'selector Out System.Console'
+  13 |     forbid Out
+     |            ^^^
+
+error NOSFY003 (15,10): An alias is already named 'Orders'; a selector needs a name of its own
+  15 | selector Orders
+     |          ^^^^^^
+
+error NOSFY001 (18,1): An 'alias' must come before other items
+  18 | alias Text System.Text
+     | ^^^^^
+
+No analyzer generated.

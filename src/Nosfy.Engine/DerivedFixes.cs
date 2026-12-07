@@ -149,13 +149,11 @@ namespace Nosfy.Engine
         private const string Suffix = "Attribute";
 
         private readonly string _attribute;
-        private readonly string[] _imports;
 
         /// <param name="attribute">The attribute type's name, as for <see cref="SymbolPredicate.Attribute"/>.</param>
-        public AddAttributeFix(string attribute, params string[] imports)
+        public AddAttributeFix(string attribute)
         {
             _attribute = attribute;
-            _imports = imports;
         }
 
         public override async Task<Document> ApplyAsync(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)
@@ -167,7 +165,7 @@ namespace Nosfy.Engine
                 return document;
             }
 
-            var type = SymbolResolver.ResolveAttribute(model.Compilation, _attribute, _imports).FirstOrDefault();
+            var type = SymbolResolver.ResolveAttribute(model.Compilation, _attribute).FirstOrDefault();
             if (type == null)
             {
                 return document;

@@ -1,5 +1,4 @@
-using Microsoft.AspNetCore.Mvc
-using Microsoft.EntityFrameworkCore
+alias Mvc Microsoft.AspNetCore.Mvc
 
 target "net8.0"
 
@@ -28,7 +27,7 @@ selector ApiController
         ```
 
 selector Controller
-    derives is ControllerBase
+    derives Mvc.ControllerBase
 
     example "direct and indirect controllers" ```
         using Microsoft.AspNetCore.Mvc;
@@ -47,8 +46,8 @@ selector Controller
 
 selector DataAccess
     either
-        is DbContext
-        is System.Data.IDbConnection
+        Microsoft.EntityFrameworkCore.DbContext
+        System.Data.IDbConnection
 
     // A marked reference checks the symbol it refers to.
     example ```

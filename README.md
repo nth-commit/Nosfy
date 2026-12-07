@@ -7,15 +7,13 @@
 Nosfy is a declarative language for writing Roslyn analyzers as rules. A `.nosfy` file holds a rule set: diagnostics, the code they flag, fixes, and examples. The examples double as documentation and tests.
 
 ````text
-using Microsoft.EntityFrameworkCore
-
 selector Controller
     derives Microsoft.AspNetCore.Mvc.ControllerBase
 
 selector DataAccess
     either
-        is DbContext
-        is System.Data.IDbConnection
+        Microsoft.EntityFrameworkCore.DbContext
+        System.Data.IDbConnection
 
 rule ARCH001 "Controllers must not use data access directly"
     severity error
@@ -69,7 +67,7 @@ A selector names a set of symbols. Rules use selectors, and selectors use other 
 | Select by | Example |
 |---|---|
 | Name | `System.Console`, `System.DateTime.Now`, `MediatR.IRequestHandler<,>` |
-| Name brought in by `using` | `is DbContext` |
+| Name shortened by `alias Mvc Microsoft.AspNetCore.Mvc` | `Mvc.ControllerBase`, `Mvc.**` |
 | Glob over full names | `Contoso.**.Infrastructure`, `**.Main` |
 | Kind | `class`, `interface`, `method`, `property`, `parameter`, `local_function` |
 | Modifier and accessibility | `static`, `abstract`, `async`, `public`, `private` |
@@ -116,7 +114,7 @@ selector Legacy
 | and | The default. Conditions side by side on one line, or on lines of their own, all hold. There is no `and` keyword | <pre>class static</pre><pre>method<br>attribute Xunit.Fact</pre> |
 | `not` | Negates the one condition after it. Parentheses negate several | <pre>not abstract</pre><pre>not (static public)</pre> |
 | `or` | Either condition holds, within one line. It binds looser than and, so `a b or c` means `(a b) or c` | <pre>System.DateTime.Now or System.DateTime.UtcNow</pre> |
-| `either` | A list of `or`s, one condition per line, indented under it | <pre>either<br>    is DbContext<br>    is System.Data.IDbConnection</pre> |
+| `either` | A list of `or`s, one condition per line, indented under it | <pre>either<br>    Microsoft.EntityFrameworkCore.DbContext<br>    System.Data.IDbConnection</pre> |
 | `neither` | None of the lines below it holds | <pre>neither<br>    TestMethod<br>    \*\*.Main</pre> |
 
 #### Custom conditions
@@ -180,6 +178,68 @@ An occurrence is a reference to a symbol, a conversion, an attribute, a modifier
 A rule sets its severity, message, category, description and help link. Each rule has its own diagnostic ID. Several checks can share one ID as cases, each with its own message and fixes.
 
 See [Rules](docs/rules.md).
+
+### Name resolution
+
+Rules refer to types and members by their full names. The analyzers project doesn't reference the projects it checks, or the libraries they use, so a `.nosfy` file says where its names come from:
+
+| Source | Declared with | Use it for |
+|---|---|---|
+| The framework | `target "net8.0"` | .NET's own types. The default is `netstandard2.0` |
+| A NuGet package | `package "Microsoft.EntityFrameworkCore" "8.0.0"` | A library's real types. The analyzers project's build restores the package with NuGet's own libraries (`NuGet.Commands`) and your `nuget.config`, and later builds reuse the result |
+| A stub | `prelude`, with C# that declares the type | Types that examples use and no package has, or a library you don't want to restore |
+| An assembly the analyzers check | `assembly "Contoso.Orders"`, with `provides` lines | Types declared in an assembly you want to check, most likely one of your own projects, without a stub |
+
+````text
+alias Orders Contoso.Orders
+
+target "net8.0"
+package "Microsoft.EntityFrameworkCore" "8.0.0"
+
+assembly "Contoso.Orders"
+    provides Orders.**
+
+prelude ```
+    namespace Contoso.Messaging { public interface IBus { } }
+    ```
+
+rule DATA001 "Only the order store uses the database"
+    restrict Microsoft.EntityFrameworkCore.DbContext
+        to Orders.OrderStore
+
+rule BUS001 "Only the outbox uses the bus"
+    restrict Contoso.Messaging.IBus
+        to Orders.Outbox
+````
+
+These lines only affect how names are checked and how examples compile. They add no dependency to the analyzer, which looks names up in whichever project it runs on. A name that project can't see matches nothing there.
+
+An `alias` is shorthand and brings nothing in. `Orders.Outbox` is checked as `Contoso.Orders.Outbox`.
+
+#### When names are checked
+
+| When | What is checked | Error |
+|---|---|---|
+| The analyzers project builds | Each package restores | NuGet's own `NU` ID |
+| | The preludes compile | C#'s own `CS` ID |
+| | Each name is in the framework, a package or a prelude, unless an `assembly` provides it | NOSFY011 |
+| A project named by an `assembly` builds with the analyzers | Each name it provides is declared in its source, and each glob under those names matches something there | NOSFY020 |
+
+`provides` is a promise that the project declares the name. The analyzers project's build accepts the promise, and the project's own build checks it. Renaming `OrderStore` without updating the rule fails the build of `Contoso.Orders`:
+
+```text
+error NOSFY020: 'Contoso.Orders.OrderStore' in Data.nosfy(15,12) isn't declared in Contoso.Orders
+```
+
+Some mistakes aren't caught:
+
+- A stub is only as accurate as you write it. If the stub and the rule share a typo, the name passes. Prefer a package or an `assembly` where you can.
+- A glob is checked only when one `assembly` provides everything it can match, as with `Orders.Legacy.**`. `Contoso.**.Infrastructure` may match in any project, so it isn't checked.
+- A promise is never checked if no project has the assembly's name, or if the project doesn't reference the analyzers.
+
+An example is ordinary C#, so it can't use a type that only an `assembly` provides. Add a stub for the types that examples use. The analyzer still checks the rule's name in the real project.
+
+See [Files and layout](docs/files.md#packages) and [Conditions](docs/conditions.md#name-resolution).
 
 ### Testing rules
 
@@ -261,10 +321,10 @@ selector Handler
 The tests run every time the analyzers project builds, against the analyzer the build produced. A failing test fails the build with an error at its line in the `.nosfy` file, so it shows in the IDE's error list:
 
 ```text
-Minimal.nosfy(33,5): error NOSFY010: MIN001 nonexample "TimeProvider is the replacement": expected no MIN001, but it was reported: (3,54) MIN001 System.DateTime.UtcNow reads the system clock; inject a TimeProvider instead
+Minimal.nosfy(35,5): error NOSFY010: MIN001 nonexample "TimeProvider is the replacement": expected no MIN001, but it was reported: (3,54) MIN001 System.DateTime.UtcNow reads the system clock; inject a TimeProvider instead
 ```
 
-Snippets compile against the reference assemblies of the file's `target`, with the NuGet packages it names (`package "Microsoft.EntityFrameworkCore" "8.0.0"`) and stub types from its preludes. C# errors in them are reported at their place in the `.nosfy` file under their own `CS` IDs. A name in a rule that doesn't resolve in the snippets is an error too (NOSFY011).
+Snippets compile against the reference assemblies of the file's `target`, with the NuGet packages it names (`package "Microsoft.EntityFrameworkCore" "8.0.0"`) and stub types from its preludes. C# errors in them are reported at their place in the `.nosfy` file under their own `CS` IDs. The names in rules are checked too. See [Name resolution](#name-resolution).
 
 Fixes have their own tests, which show the code a fix writes. See [Fixes](#fixes) and [Examples](docs/examples.md).
 
@@ -414,7 +474,7 @@ dotnet_diagnostic.ARCH001.severity = warning
 
 | Doc | Covers |
 |---|---|
-| [Files and layout](docs/files.md) | Header, usings, target, packages, preludes, indentation |
+| [Files and layout](docs/files.md) | Header, aliases, target, packages, assemblies, preludes, indentation |
 | [Rules](docs/rules.md) | Settings, placeholders, effects, occurrences, cases |
 | [Conditions](docs/conditions.md) | Symbol names, patterns, kinds, modifiers, `in`, selectors |
 | [Names and files](docs/names-and-files.md) | `prefix`, `suffix`, `case`, `word`, `file` |
@@ -443,7 +503,7 @@ Snapshot tests use [Verify](https://github.com/VerifyTests/Verify). To accept ev
 UPDATE_SNAPSHOTS=1 dotnet test
 ```
 
-The Minimal consumer breaks each Minimal rule on purpose, so its build shows MIN001 to MIN004:
+The Minimal consumer breaks each Minimal rule on purpose, so its build shows MIN001 to MIN005:
 
 ```bash
 dotnet build samples/Minimal/Consumer

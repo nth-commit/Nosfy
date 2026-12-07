@@ -70,7 +70,16 @@ namespace Nosfy.Compiler.Generation
             source.Append("            ), ");
             source.Append($"global::System.Collections.Immutable.ImmutableArray.Create<{Engine}.SymbolPredicate>(");
             source.Append(string.Join(", ", ruleSet.Selectors.Select(f => SelectorField(f.Name))));
-            source.AppendLine("))");
+            source.Append(")");
+            if (!ruleSet.Provided.IsEmpty)
+            {
+                source.AppendLine($", global::System.Collections.Immutable.ImmutableArray.Create<{Engine}.ProvidedName>(");
+                source.Append(string.Join(",\n", ruleSet.Provided.Select(name =>
+                    $"                new {Engine}.ProvidedName({Literal(name.Assembly)}, {Literal(name.Reference)}, {Engine}.ProvidedNameKind.{name.Kind}, {Literal($"{ruleSet.ClassName}.nosfy({name.Position.Line + 1},{name.Position.Character + 1})")})")));
+                source.Append(")");
+            }
+
+            source.AppendLine(")");
             source.AppendLine("        {");
             source.AppendLine("        }");
             EmitFixes(source, ruleSet);
@@ -122,7 +131,7 @@ namespace Nosfy.Compiler.Generation
                 BoundForbidAttribute => $"new {Engine}.RemoveAttributeFix()",
                 BoundForbidModifier => $"new {Engine}.RemoveModifierFix()",
                 BoundRequireModifier require => $"new {Engine}.AddModifierFix({Literal(require.Keyword)})",
-                BoundRequireAttribute require => $"new {Engine}.AddAttributeFix({Names(require.Attribute.Reference, require.Attribute.Imports)})",
+                BoundRequireAttribute require => $"new {Engine}.AddAttributeFix({Literal(require.Attribute.Reference)})",
                 BoundRequireName require => $"new {Engine}.RenameToExpectedFix({Shape(require.Name)})",
                 BoundForbidName forbid => $"new {Engine}.RemoveAffixFix({Shape(forbid.Name)})",
                 BoundRequireFile => $"new {Engine}.RenameDocumentFix()",
@@ -131,7 +140,7 @@ namespace Nosfy.Compiler.Generation
             BoundSubstituteFix substitute => $"new {Engine}.SubstituteFix({Literal(substitute.Code)})",
             BoundRenameFix rename => $"new {Engine}.TemplateRenameFix({Literal(rename.Format)})",
             BoundAddAttributeFix add => $"new {Engine}.AddAttributeTemplateFix({Literal(add.Attribute)}, {Engine}.FixPlace.{add.Place})",
-            BoundRemoveAttributeFix remove => $"new {Engine}.RemoveAttributeFix({Literal(remove.Attribute.Reference)}, {Engine}.FixPlace.{remove.Place}{string.Concat(remove.Attribute.Imports.Select(i => ", " + Literal(i)))})",
+            BoundRemoveAttributeFix remove => $"new {Engine}.RemoveAttributeFix({Literal(remove.Attribute.Reference)}, {Engine}.FixPlace.{remove.Place})",
             BoundModifierFix { Add: true } add => $"new {Engine}.AddModifierFix({Literal(add.Keyword)}, {Engine}.FixPlace.{add.Place})",
             BoundModifierFix remove => $"new {Engine}.RemoveModifierFix({Literal(remove.Keyword)}, {Engine}.FixPlace.{remove.Place})",
             BoundSequenceFix sequence => $"new {Engine}.SequenceFix({string.Join(", ", sequence.Actions.Select(FixAction))})",
@@ -142,10 +151,10 @@ namespace Nosfy.Compiler.Generation
         {
             BoundForbidUse forbid => $"new {Engine}.ForbidUse({Predicate(forbid.Target)})",
             BoundForbidConversion forbid => $"new {Engine}.ForbidConversion({Predicate(forbid.Source)}, {Predicate(forbid.Target)}, {Predicate(forbid.Occurrence)})",
-            BoundForbidAttribute forbid => $"new {Engine}.ForbidAttribute({Predicate(forbid.Declaration)}, {Names(forbid.Attribute.Reference, forbid.Attribute.Imports)})",
+            BoundForbidAttribute forbid => $"new {Engine}.ForbidAttribute({Predicate(forbid.Declaration)}, {Literal(forbid.Attribute.Reference)})",
             BoundForbidModifier forbid => $"new {Engine}.ForbidModifier({Predicate(forbid.Declaration)}, {Literal(forbid.Keyword)})",
             BoundRequireModifier require => $"new {Engine}.RequireModifier({Predicate(require.Declaration)}, {Literal(require.Keyword)})",
-            BoundRequireAttribute require => $"new {Engine}.RequireAttribute({Predicate(require.Declaration)}, {Names(require.Attribute.Reference, require.Attribute.Imports)})",
+            BoundRequireAttribute require => $"new {Engine}.RequireAttribute({Predicate(require.Declaration)}, {Literal(require.Attribute.Reference)})",
             BoundForbidName forbid => $"new {Engine}.ForbidName({Predicate(forbid.Declaration)}, {Shape(forbid.Name)})",
             BoundRequireName require => $"new {Engine}.RequireName({Predicate(require.Declaration)}, {Shape(require.Name)})",
             BoundForbidFile forbid => $"new {Engine}.ForbidFile({Predicate(forbid.Declaration)}, new {Engine}.FileGlob({Literal(forbid.Glob)}))",
@@ -160,7 +169,7 @@ namespace Nosfy.Compiler.Generation
 
         private static string Predicate(BoundPredicate predicate) => predicate switch
         {
-            BoundSymbolPredicate symbol => $"{Engine}.SymbolPredicate.Symbol({Names(symbol.Reference, symbol.Imports)})",
+            BoundSymbolPredicate symbol => $"{Engine}.SymbolPredicate.Symbol({Literal(symbol.Reference)})",
             BoundOrPredicate or => $"{Engine}.SymbolPredicate.Or({string.Join(", ", or.Operands.Select(Predicate))})",
             BoundAndPredicate and => $"{Engine}.SymbolPredicate.And({string.Join(", ", and.Operands.Select(Predicate))})",
             BoundNotPredicate not => $"{Engine}.SymbolPredicate.Not({Predicate(not.Operand)})",
@@ -169,14 +178,14 @@ namespace Nosfy.Compiler.Generation
             BoundRelationPredicate relation => $"{Engine}.SymbolPredicate.{relation.Relation}({Predicate(relation.Operand)})",
             BoundInPredicate @in => $"{Engine}.SymbolPredicate.In({Predicate(@in.Operand)})",
             BoundGlobPredicate glob => $"{Engine}.SymbolPredicate.Glob({string.Join(", ", glob.Parts.Select(Literal))})",
-            BoundAttributePredicate attribute => $"{Engine}.SymbolPredicate.Attribute({Names(attribute.Attribute.Reference, attribute.Attribute.Imports)})",
+            BoundAttributePredicate attribute => $"{Engine}.SymbolPredicate.Attribute({Literal(attribute.Attribute.Reference)})",
             BoundCustomPredicate custom => $"{Engine}.SymbolPredicate.{CustomFactory(custom.Form)}({Identifier(custom.Method)})",
             BoundModifierPredicate modifier => $"{Engine}.SymbolPredicate.Modifier({Literal(modifier.Keyword)})",
             BoundNamePredicate name => $"{Engine}.SymbolPredicate.Named({Shape(name.Shape)})",
             BoundFilePredicate file => $"{Engine}.SymbolPredicate.File({Literal(file.Glob)})",
             BoundExpressionPredicate => $"{Engine}.SymbolPredicate.InExpression()",
             BoundViaPredicate via => $"{Engine}.SymbolPredicate.Via({Predicate(via.Method)})",
-            BoundParametersPredicate parameters => $"{Engine}.SymbolPredicate.Parameters({(parameters.Contains ? "true" : "false")}{string.Concat(parameters.Types.Select(t => $", new {Engine}.TypeName({Names(t.Reference, t.Imports)})"))})",
+            BoundParametersPredicate parameters => $"{Engine}.SymbolPredicate.Parameters({(parameters.Contains ? "true" : "false")}{string.Concat(parameters.Types.Select(t => ", " + Literal(t.Reference)))})",
         };
 
         /// <summary>The factory for a `custom` method's form. The method is on this partial class, so its name is enough.</summary>
@@ -187,10 +196,6 @@ namespace Nosfy.Compiler.Generation
             CustomForm.Reference => "CustomReference",
             _ => "CustomReferenceSetup",
         };
-
-        /// <summary>A name and the imports searched for it, as literal arguments.</summary>
-        private static string Names(string reference, System.Collections.Immutable.ImmutableArray<string> imports) =>
-            string.Join(", ", new[] { reference }.Concat(imports).Select(Literal));
 
         /// <summary>
         /// The field holding a selector. The prefix keeps it apart from the rule descriptors, whose

@@ -2,8 +2,7 @@
 
 namespace Contoso version 1
 
-using Microsoft.AspNetCore.Mvc
-using Microsoft.EntityFrameworkCore
+alias Mvc Microsoft.AspNetCore.Mvc
 
 target "net8.0"
 
@@ -52,7 +51,7 @@ prelude ```
 // marked with [| |], and no other declaration in the block.
 
 selector Controller
-    derives Microsoft.AspNetCore.Mvc.ControllerBase
+    derives Mvc.ControllerBase
 
     example "direct and indirect controllers" ```
         using Microsoft.AspNetCore.Mvc;
@@ -67,8 +66,8 @@ selector Controller
 
 selector DataAccess
     either
-        is DbContext
-        is System.Data.IDbConnection
+        Microsoft.EntityFrameworkCore.DbContext
+        System.Data.IDbConnection
 
     // A marked reference checks the symbol it refers to.
     example ```
@@ -196,7 +195,7 @@ rule ARCH002 "Request handlers must be sealed"
 rule ARCH003 "[ApiController] belongs on controllers only"
     severity error
 
-    restrict attribute ApiController
+    restrict attribute Mvc.ApiController
         to Controller
 
     example ```

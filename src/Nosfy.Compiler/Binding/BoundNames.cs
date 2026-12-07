@@ -1,0 +1,68 @@
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using Microsoft.CodeAnalysis.Text;
+
+namespace Nosfy.Compiler.Binding
+{
+    /// <summary>What a name in a condition must resolve to. The members match Nosfy.Engine.ProvidedNameKind's.</summary>
+    public enum BoundNameKind
+    {
+        /// <summary>A namespace, type or member.</summary>
+        Symbol,
+
+        /// <summary>An attribute type, which may leave out the "Attribute" suffix.</summary>
+        Attribute,
+
+        /// <summary>A type, as in a parameter list.</summary>
+        Type,
+
+        /// <summary>A pattern with wildcards, which matches any number of symbols.</summary>
+        Glob,
+    }
+
+    /// <summary>A name or pattern a condition mentions.</summary>
+    /// <param name="Reference">As for <see cref="BoundSymbolPredicate.Reference"/>.</param>
+    public sealed record BoundName(string Reference, TextSpan Span, BoundNameKind Kind);
+
+    /// <summary>Finds the names and patterns that conditions and effects mention.</summary>
+    public static class BoundNames
+    {
+        /// <summary>Everything an effect tests, as one condition: an attribute effect's attribute joins its declaration's conditions.</summary>
+        public static BoundPredicate Condition(BoundEffect effect) => effect switch
+        {
+            BoundForbidUse forbid => forbid.Target,
+            BoundForbidConversion forbid => new BoundAndPredicate(ImmutableArray.Create(forbid.Target, forbid.Occurrence)),
+            BoundForbidAttribute forbid => new BoundAndPredicate(ImmutableArray.Create<BoundPredicate>(new BoundAttributePredicate(forbid.Attribute), forbid.Declaration)),
+            BoundForbidModifier forbid => forbid.Declaration,
+            BoundRequireModifier require => require.Declaration,
+            BoundRequireAttribute require => new BoundAndPredicate(ImmutableArray.Create<BoundPredicate>(new BoundAttributePredicate(require.Attribute), require.Declaration)),
+            BoundForbidName forbid => forbid.Declaration,
+            BoundRequireName require => require.Declaration,
+            BoundForbidFile forbid => forbid.Declaration,
+            BoundRequireFile require => require.Declaration,
+        };
+
+        /// <summary>
+        /// The names in a condition, each place once, not counting those inside the selectors it
+        /// uses. A `restrict` tests its occurrence's conditions twice.
+        /// </summary>
+        public static IEnumerable<BoundName> In(BoundPredicate predicate) =>
+            All(predicate).GroupBy(name => name.Span).Select(place => place.First());
+
+        private static IEnumerable<BoundName> All(BoundPredicate predicate) => predicate switch
+        {
+            BoundSymbolPredicate symbol => new[] { new BoundName(symbol.Reference, symbol.Span, BoundNameKind.Symbol) },
+            BoundAttributePredicate attribute => new[] { new BoundName(attribute.Attribute.Reference, attribute.Attribute.Span, BoundNameKind.Attribute) },
+            BoundParametersPredicate parameters => parameters.Types.Select(t => new BoundName(t.Reference, t.Span, BoundNameKind.Type)),
+            BoundGlobPredicate glob => new[] { new BoundName(string.Join(".", glob.Parts), glob.Span, BoundNameKind.Glob) },
+            BoundOrPredicate or => or.Operands.SelectMany(All),
+            BoundAndPredicate and => and.Operands.SelectMany(All),
+            BoundNotPredicate not => All(not.Operand),
+            BoundKeywordPredicate or BoundSelectorPredicate or BoundCustomPredicate or BoundModifierPredicate or BoundNamePredicate or BoundFilePredicate or BoundExpressionPredicate => Enumerable.Empty<BoundName>(),
+            BoundRelationPredicate relation => All(relation.Operand),
+            BoundViaPredicate via => All(via.Method),
+            BoundInPredicate @in => All(@in.Operand),
+        };
+    }
+}

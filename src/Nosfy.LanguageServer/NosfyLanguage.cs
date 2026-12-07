@@ -165,7 +165,7 @@ namespace Nosfy.LanguageServer
                 "Rule" => ((TokenClass)SemanticTokenType.EnumMember).With(SemanticTokenModifier.Declaration),
                 "Primary" or "FixAction" when Previous(path[^1], token) == "custom" => SemanticTokenType.Method,
                 "Primary" => SemanticTokenType.Function,
-                "QualifiedName" or "Using" => SemanticTokenType.Namespace,
+                "QualifiedName" or "Alias" => SemanticTokenType.Namespace,
                 "NamePart" => SemanticTokenType.Type,
                 _ => null,
             };

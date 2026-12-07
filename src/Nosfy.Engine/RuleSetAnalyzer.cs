@@ -28,6 +28,8 @@ namespace Nosfy.Engine
         /// <summary>For each rule's ID, the descriptor its TODO markers report with.</summary>
         private readonly ImmutableDictionary<string, DiagnosticDescriptor> _markers;
 
+        private readonly ImmutableArray<ProvidedName> _provided;
+
         protected RuleSetAnalyzer(ImmutableArray<RuleDefinition> rules)
             : this(rules, ImmutableArray<SymbolPredicate>.Empty)
         {
@@ -35,11 +37,20 @@ namespace Nosfy.Engine
 
         /// <param name="selectors">The rule set's selectors, made with <see cref="SymbolPredicate.Selector"/>.</param>
         protected RuleSetAnalyzer(ImmutableArray<RuleDefinition> rules, ImmutableArray<SymbolPredicate> selectors)
+            : this(rules, selectors, ImmutableArray<ProvidedName>.Empty)
         {
+        }
+
+        /// <param name="provided">The names to check when the analyzer runs on the assembly that provides them.</param>
+        protected RuleSetAnalyzer(ImmutableArray<RuleDefinition> rules, ImmutableArray<SymbolPredicate> selectors, ImmutableArray<ProvidedName> provided)
+        {
+            _provided = provided;
             _rules = rules;
             _selectors = selectors;
             _markers = rules.ToImmutableDictionary(r => r.Cases[0].Descriptor.Id, MarkerDescriptor);
-            SupportedDiagnostics = rules.SelectMany(r => r.Cases).Select(c => c.Descriptor).Concat(_markers.Values).ToImmutableArray();
+            SupportedDiagnostics = rules.SelectMany(r => r.Cases).Select(c => c.Descriptor).Concat(_markers.Values)
+                .Concat(provided.IsEmpty ? Enumerable.Empty<DiagnosticDescriptor>() : new[] { ProvidedName.Undeclared })
+                .ToImmutableArray();
         }
 
         /// <summary>
@@ -74,6 +85,25 @@ namespace Nosfy.Engine
             context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
             context.EnableConcurrentExecution();
             context.RegisterCompilationStartAction(OnCompilationStart);
+            if (!_provided.IsEmpty)
+            {
+                context.RegisterCompilationAction(CheckProvidedNames);
+            }
+        }
+
+        /// <summary>
+        /// Reports each name a rule uses that this assembly should declare and doesn't. In any other
+        /// assembly the names may be missing, since a project needn't reference every other.
+        /// </summary>
+        private void CheckProvidedNames(CompilationAnalysisContext context)
+        {
+            foreach (var name in _provided)
+            {
+                if (name.IsMissingFrom(context.Compilation))
+                {
+                    context.ReportDiagnostic(name.Missing());
+                }
+            }
         }
 
         private void OnCompilationStart(CompilationStartAnalysisContext context)
@@ -140,7 +170,7 @@ namespace Nosfy.Engine
 
                             break;
                         case ForbidAttribute forbidAttribute:
-                            var types = SymbolResolver.ResolveAttribute(context.Compilation, forbidAttribute.Attribute, forbidAttribute.Imports);
+                            var types = SymbolResolver.ResolveAttribute(context.Compilation, forbidAttribute.Attribute);
                             if (!types.IsEmpty)
                             {
                                 attributeCases.Add(new AttributeCase(i + 1, @case.Descriptor, types, forbidAttribute.Declaration.Bind(binding)));
@@ -154,7 +184,7 @@ namespace Nosfy.Engine
                             requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireModifier.Declaration.Bind(binding), requireModifier.Keyword, ImmutableArray<INamedTypeSymbol>.Empty));
                             break;
                         case RequireAttribute requireAttribute:
-                            var required = SymbolResolver.ResolveAttribute(context.Compilation, requireAttribute.Attribute, requireAttribute.Imports);
+                            var required = SymbolResolver.ResolveAttribute(context.Compilation, requireAttribute.Attribute);
                             if (!required.IsEmpty)
                             {
                                 requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireAttribute.Declaration.Bind(binding), null, required));

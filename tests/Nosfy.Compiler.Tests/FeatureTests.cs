@@ -55,7 +55,7 @@ namespace Nosfy.Compiler.Tests
 
             var actual = await Snapshot(Path.GetFileName(path), text, code);
 
-            // Beside the case: Features/Using/Valid.nosfy -> Features/Using/Valid.verified.txt.
+            // Beside the case: Features/Alias/Valid.nosfy -> Features/Alias/Valid.verified.txt.
             await Verify(actual)
                 .UseDirectory(Path.Combine("Features", Path.GetDirectoryName(name)!))
                 .UseFileName(Path.GetFileNameWithoutExtension(name));

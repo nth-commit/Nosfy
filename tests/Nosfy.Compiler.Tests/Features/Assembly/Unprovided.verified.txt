@@ -1,0 +1,13 @@
+error NOSFY011 (6,12): 'Contoso.Orders.Order.Total' doesn't name a namespace, type or member in the examples' references (netstandard2.0)
+   6 |     forbid Contoso.Orders.Order.Total or Contoso.Orders.Apis.Startup or System.Consol
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY011 (6,42): 'Contoso.Orders.Apis.Startup' doesn't name a namespace, type or member in the examples' references (netstandard2.0)
+   6 |     forbid Contoso.Orders.Order.Total or Contoso.Orders.Apis.Startup or System.Consol
+     |                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY011 (6,73): 'System.Consol' doesn't name a namespace, type or member in the examples' references (netstandard2.0)
+   6 |     forbid Contoso.Orders.Order.Total or Contoso.Orders.Apis.Startup or System.Consol
+     |                                                                         ^^^^^^^^^^^^^
+
+Examples: 0 passed, 0 failed.

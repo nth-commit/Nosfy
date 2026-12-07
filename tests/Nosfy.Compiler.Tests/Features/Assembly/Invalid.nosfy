@@ -1,0 +1,21 @@
+assembly ""
+    provides Contoso.A.**
+
+assembly "Contoso.Orders"
+    provides Contoso.Orders.*
+    provides **.Order
+    provides **
+    provides Contoso.List<int>
+    provides
+    require Contoso
+    provides Contoso.Orders.**
+
+assembly "contoso.orders"
+    provides Contoso.Orders.**
+
+assembly "Contoso.Empty"
+
+assembly
+
+rule ASM001 "No Console"
+    forbid System.Console

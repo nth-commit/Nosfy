@@ -32,13 +32,13 @@ namespace Nosfy.Compiler.Binding
             // Only the first line can be a header.
             var problems = facts.MisplacedHeaders
                 .Select(FirstToken)
-                .Select(keyword => SyntaxError(keyword.Span, $"Expected 'rule', 'selector', 'prelude', 'target' or 'package', found '{keyword.Text}'"))
+                .Select(keyword => SyntaxError(keyword.Span, $"Expected 'rule', 'selector', 'prelude', 'target', 'package' or 'assembly', found '{keyword.Text}'"))
                 .ToList();
 
-            // Errors about the file as a whole point at its namespace, or, without one, at its first using or item.
+            // Errors about the file as a whole point at its namespace, or, without one, at its first alias or item.
             var headerSpan = header.Span ?? new TextSpan(
-                facts.UsingLines.Select(u => u.Node.Span.Start)
-                    .Concat(items.Where(i => i.Kind is Kind.Selector or Kind.Rule || (i.Kind is Kind.Prelude or Kind.Target or Kind.Package && i.ErrorAtEnd() == null)).Select(i => i.Span.Start))
+                facts.AliasLines.Select(u => u.Node.Span.Start)
+                    .Concat(items.Where(i => i.Kind is Kind.Selector or Kind.Rule || (i.Kind is Kind.Prelude or Kind.Target or Kind.Package or Kind.Assembly && i.ErrorAtEnd() == null)).Select(i => i.Span.Start))
                     .DefaultIfEmpty(0)
                     .Min(),
                 0);
@@ -60,9 +60,9 @@ namespace Nosfy.Compiler.Binding
                 problems.Add(Error(version.Span, $"Unknown language version {version.Text}; this compiler understands version 1"));
             }
 
-            // The facts kept the first of each alias, import and selector name; the file reports the rest.
-            problems.AddRange(facts.Usings.Errors.Concat(facts.Selectors.Errors));
-            var examples = ExampleSetupBinder.Bind(items, facts.Usings.Bound);
+            // The facts kept the first of each alias and selector name; the file reports the rest.
+            problems.AddRange(facts.Aliases.Errors.Concat(facts.Selectors.Errors));
+            var examples = ExampleSetupBinder.Bind(items);
 
             // Every selector binds, in file order, then every rule; a selector a condition refers to
             // binds sooner. Each reports its own problems.
@@ -77,8 +77,12 @@ namespace Nosfy.Compiler.Binding
                 .Where(rule => rule.HasValue)
                 .Select(rule => rule.Value)
                 .ToImmutableArray();
+            var assemblies = AssemblyBinder.Bind(items, facts.Aliases);
+            problems.AddRange(assemblies.Problems);
+            var selectors = Selectors.Ordered();
+            var provided = AssemblyBinder.Provided(assemblies.Value, selectors, bound, Session.Source);
             return examples
-                .Select(setup => new BoundRuleSet(facts.Namespace.Name, className, Selectors.Ordered(), bound, setup))
+                .Select(setup => new BoundRuleSet(facts.Namespace.Name, className, selectors, bound, setup, assemblies.Value, provided))
                 .After(problems);
         }
 

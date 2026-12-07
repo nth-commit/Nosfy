@@ -76,8 +76,8 @@ namespace Nosfy.Compiler.Language
             TokenKind.CodeBlock => "a code block",
 
             Kind.Line or Kind.Body or Kind.Factor or Kind.Primary or Kind.SelectorItem => "a condition",
-            Kind.File => "'namespace', 'using', 'rule', 'selector', 'prelude', 'target' or 'package'",
-            Kind.Item => "'rule', 'selector', 'prelude', 'target' or 'package'",
+            Kind.File => "'namespace', 'alias', 'rule', 'selector', 'prelude', 'target', 'package' or 'assembly'",
+            Kind.Item => "'rule', 'selector', 'prelude', 'target', 'package' or 'assembly'",
             Kind.Setting => "a setting",
             Kind.Severity => "error, warning, info or hidden",
             Kind.FixAction => "a fix action ('add', 'remove', 'substitute', 'todo' or 'custom')",
@@ -88,11 +88,15 @@ namespace Nosfy.Compiler.Language
 
             Position.Header_QualifiedName => "the rule set's namespace",
             Position.Header_Version_Integer or Position.Header_Version_Integer2 => "a version number",
+            Position.Alias_Identifier => "an alias name",
+            Position.Alias_QualifiedName => "the full name of a namespace or type",
             Position.Selector_Identifier => "a selector name",
             Position.Selector_Choice => "a condition",
             Position.Target_String => "a target framework",
             Position.Package_Package_String => "a package ID, as in \"Microsoft.EntityFrameworkCore\"",
             Position.Package_String_String => "the package's version, as in \"8.0.0\"",
+            Position.Assembly_String => "an assembly name, as in \"Contoso.Orders\"",
+            Position.Assembly_Indent => "what the assembly provides, indented on the lines below, as in 'provides Contoso.Orders.**'",
             Position.Rule_Identifier => "a rule ID",
             Position.Rule_String => "a rule title",
             Position.Rule_Indent => "the rule's settings and effect, indented on the lines below",
@@ -140,7 +144,7 @@ namespace Nosfy.Compiler.Language
         /// <summary>
         /// Rewords the parser's errors where the grammar's words say less than the language's:
         /// a rule's, case's or fix's line that didn't parse, a <c>becomes</c> block outside a fix,
-        /// a header or <c>using</c> out of place, and a name that needs a dot. Drops the error
+        /// a header or <c>alias</c> out of place, a <c>using</c>, and a name that needs a dot. Drops the error
         /// where a rule's or case's block ended early, and where a fix's example failed before
         /// its <c>becomes</c> block: the Binder reports the first, and the example's error
         /// covers the second.
@@ -333,8 +337,9 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <summary>
-        /// A line out of place elsewhere: a <c>becomes</c> block in a selector, and a header or
-        /// <c>using</c> after the file's first line or its items.
+        /// A line out of place elsewhere: a <c>becomes</c> block in a selector, and a <c>using</c>,
+        /// which the language dropped for <c>alias</c>, and a header or <c>alias</c> after the
+        /// file's first line or its items.
         /// </summary>
         private static Diagnostic OtherLineError(Diagnostic error, Node parent, Token first)
         {
@@ -345,6 +350,11 @@ namespace Nosfy.Compiler.Language
                 return error.With(first.Span, BecomesOutsideFix);
             }
 
+            if (first.Text == "using" && parent.Kind is Kind.File or Kind.FileBody)
+            {
+                return error.With(first.Span, UsingError(null, string.Join(".", TreeReading.Leaves(error.Node).Select(l => l.Token).Skip(1).Where(t => t.Kind == TokenKind.Identifier).Select(t => t.Text))));
+            }
+
             if (error.Node.Kind != Kind.Misplaced || parent.Kind is not (Kind.File or Kind.FileBody))
             {
                 return error;
@@ -352,10 +362,21 @@ namespace Nosfy.Compiler.Language
 
             return error.Node.Children.OfType<Node>().FirstOrDefault() switch
             {
-                { Kind: Kind.Header } => error.With(first.Span, $"Expected 'rule', 'selector', 'prelude', 'target' or 'package', found '{first.Text}'"),
-                { Kind: Kind.Using } directive when directive.ErrorAtEnd() == null => error.With(first.Span, "'using' directives must come before other items"),
+                { Kind: Kind.Header } => error.With(first.Span, $"Expected 'rule', 'selector', 'prelude', 'target', 'package' or 'assembly', found '{first.Text}'"),
+                { Kind: Kind.Alias } alias when alias.ErrorAtEnd() == null => error.With(first.Span, "An 'alias' must come before other items"),
                 _ => error,
             };
+        }
+
+        /// <summary>A C# using directive's error, with the <c>alias</c> to write in its place.</summary>
+        /// <param name="name">The directive's own alias; null without one.</param>
+        /// <param name="target">A namespace or type. One without a dot needs no alias, so the error shows another.</param>
+        internal static string UsingError(string? name, string target)
+        {
+            var alias = name != null || target.Contains('.')
+                ? $"{name ?? target.Substring(target.LastIndexOf('.') + 1)} {target}"
+                : "Mvc Microsoft.AspNetCore.Mvc";
+            return $"There is no 'using'; write names in full, or shorten them with 'alias', as in 'alias {alias}'";
         }
 
         public sealed partial class FileSyntax

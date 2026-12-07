@@ -1,0 +1,25 @@
+reported ALI001 (warning) (13,67): Through a namespace alias
+  13 |             public object M() => new System.Collections.Generic.[|List<int>|]();
+     |                                                                   ^^^^^^^^^
+
+reported ALI002 (warning) (23,49): Through a type alias
+  23 |             public void M() => System.Console.[|WriteLine|]();
+     |                                                 ^^^^^^^^^
+
+reported ALI003 (warning) (33,44): In a pattern
+  33 |             public void M() => System.IO.[|File|].[|Delete|]("x");
+     |                                            ^^^^
+
+reported ALI003 (warning) (33,53): In a pattern
+  33 |             public void M() => System.IO.[|File|].[|Delete|]("x");
+     |                                                     ^^^^^^
+
+reported ALI004 (warning) (41,12): The whole name, where a name is expected
+  41 |         [[|System.Obsolete|]]
+     |            ^^^^^^^^^^^^^^^
+
+reported ALI005 (warning) (51,53): Full names still resolve as written
+  51 |             public void M() => System.Environment.[|Exit|](1);
+     |                                                     ^^^^
+
+Examples: 5 passed, 0 failed.

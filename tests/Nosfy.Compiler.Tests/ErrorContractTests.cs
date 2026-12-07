@@ -131,7 +131,7 @@ namespace Nosfy.Compiler.Tests
 
             var result = Parser.Parse(text);
 
-            Assert.Equal(new[] { "NOSFY001 1:1 'ruleset' Expected 'namespace', 'using', 'rule', 'selector', 'prelude', 'target' or 'package', found identifier 'ruleset'" }, Describe(text, result));
+            Assert.Equal(new[] { "NOSFY001 1:1 'ruleset' Expected 'namespace', 'alias', 'rule', 'selector', 'prelude', 'target', 'package' or 'assembly', found identifier 'ruleset'" }, Describe(text, result));
             Assert.Equal("BAD1", Assert.Single(result.File.Rules).Identifier!.Text);
         }
 
@@ -160,23 +160,23 @@ namespace Nosfy.Compiler.Tests
             "selector S\n    example ```\n        class [|C|] { }\n        ```\n",
             "NOSFY001 2:5 '' Expected at least one condition before the examples")]
         [InlineData(
-            "rule BAD1 \"Title\"\n    forbid System.Console\nusing System\n",
-            "NOSFY001 3:1 'using' 'using' directives must come before other items")]
+            "rule BAD1 \"Title\"\n    forbid System.Console\nalias Io System.IO\n",
+            "NOSFY001 3:1 'alias' An 'alias' must come before other items")]
         public void A_selectors_or_files_line_out_of_place_is_one_error(string text, string expected)
         {
             Assert.Equal(new[] { expected }, Describe(text, ParserTests.SyntaxErrors(text)));
         }
 
         [Fact]
-        public void A_using_after_an_item_that_didnt_parse_is_out_of_place()
+        public void An_alias_after_an_item_that_didnt_parse_is_out_of_place()
         {
-            var text = "prelude\nusing System\n";
+            var text = "prelude\nalias Io System.IO\n";
 
             Assert.Equal(
                 new[]
                 {
                     "NOSFY001 1:8 '' Expected a code block, found the end of the line",
-                    "NOSFY001 2:1 'using' 'using' directives must come before other items",
+                    "NOSFY001 2:1 'alias' An 'alias' must come before other items",
                 },
                 Describe(text, ParserTests.SyntaxErrors(text)));
         }
@@ -184,10 +184,10 @@ namespace Nosfy.Compiler.Tests
         [Fact]
         public void A_line_the_lexer_couldnt_read_gets_no_order_errors()
         {
-            var text = "namespace Contoso.Broken\nrule BAD1 \"Title\"\n    forbid System.Console\n    severity error ~\nusing System ~\n";
+            var text = "namespace Contoso.Broken\nrule BAD1 \"Title\"\n    forbid System.Console\n    severity error ~\nalias Io System ~\n";
 
             Assert.Equal(
-                new[] { "NOSFY001 4:20 '~' Unexpected character '~'", "NOSFY001 5:14 '~' Unexpected character '~'" },
+                new[] { "NOSFY001 4:20 '~' Unexpected character '~'", "NOSFY001 5:17 '~' Unexpected character '~'" },
                 Describe(text, NosfyGenerator.Compile("Test.nosfy", text).Diagnostics));
         }
 

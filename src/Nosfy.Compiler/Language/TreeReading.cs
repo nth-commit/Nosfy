@@ -140,7 +140,7 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <summary>
-        /// The file's lines in order: the header, the usings and items of the file's body, and
+        /// The file's lines in order: the header, the aliases and items of the file's body, and
         /// the lines the parser couldn't read or read out of place.
         /// </summary>
         public static IEnumerable<Node> FileLines(NosfyGrammar.FileSyntax file) =>

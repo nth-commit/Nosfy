@@ -5,8 +5,8 @@ Conditions describe symbols and declarations. Effects and selectors are made of 
 ```text
 selector DataAccess
     either
-        is DbContext
-        is System.Data.IDbConnection
+        Microsoft.EntityFrameworkCore.DbContext
+        System.Data.IDbConnection
 
 rule ARCH001 "Controllers must not use data access directly"
     forbid DataAccess
@@ -21,7 +21,7 @@ Tightest first:
 |---|---|
 | `not C` | `C` doesn't hold. Applies to the one condition after it: `not static` |
 | `A B`, or `A` and `B` on lines of their own | Both hold (AND) |
-| `A or B` | Either holds. Within a line: `is DbContext or is System.Data.IDbConnection` |
+| `A or B` | Either holds. Within a line: `System.Console or System.Diagnostics.Debug` |
 | `( … )` | Grouping. A parenthesized condition may span lines |
 
 Lists, one condition per line, indented under the keyword:
@@ -49,7 +49,7 @@ A `custom` condition runs after the conditions beside it, whatever order they ar
 |---|---|
 | `Contoso.Orders.Order` | That symbol. See [Symbol names](#symbol-names) |
 | `Contoso.**.Infrastructure` | A namespace, type or member whose full name matches. See [Patterns](#patterns) |
-| `is DbContext` | That symbol, for a name brought in by `using` |
+| `is Program` | That symbol, for a type outside any namespace, or an alias on its own |
 | `Handler` | The selector of that name |
 | `int`, `string`, … | That C# type |
 | `class`, `method`, … | A symbol of that kind. See [Kinds](#kinds) |
@@ -82,19 +82,19 @@ A dotted name without wildcards names a symbol, resolved like a C# `cref`: the l
 - A namespace matches itself, not the namespaces inside it. `in Contoso.Orders` covers those.
 - A method name matches every overload. Narrow it with `parameters`: `System.Console.WriteLine parameters (string)`.
 - An open generic matches every construction of its definition: `MediatR.IRequestHandler<,>`. A closed generic, such as `IHandler<Foo, Bar>`, is not supported yet (NOSFY002).
-- A single identifier is always a selector or a C# type keyword (`bool`, `byte`, `sbyte`, `char`, `decimal`, `double`, `float`, `int`, `uint`, `nint`, `nuint`, `long`, `ulong`, `short`, `ushort`, `object`, `string`, `void`). A type imported with `using` needs `is`: `is DbContext`.
+- A single identifier is always a selector or a C# type keyword (`bool`, `byte`, `sbyte`, `char`, `decimal`, `double`, `float`, `int`, `uint`, `nint`, `nuint`, `long`, `ulong`, `short`, `ushort`, `object`, `string`, `void`). A type outside any namespace needs `is`: `is Program`.
 - A parenthesized condition right after a name, as in `System.Console.WriteLine(string)`, is an error that suggests `parameters (string)`.
 
 ### Name resolution
 
 Names without wildcards (a dotted name, the operand of `is`, and the type after `attribute`) resolve like this:
 
-- A name whose first part is an alias stands for the alias's namespace or type, followed by the rest of the name. Aliases are unique, and a C# type keyword can't be one.
-- Any other name resolves as written first. If that finds nothing, each imported namespace is tried. As in C#, an import brings in its types but not the namespaces inside it, so the name's first part must be a type in the imported namespace. A namespace is imported at most once.
+- A name whose first part is an [alias](files.md#aliases) stands for the alias's namespace or type, followed by the rest of the name.
+- Any other name is a full name.
 - After `attribute`, the name may also resolve with `Attribute` appended to its last part, and only types deriving from `System.Attribute` count. As in C#, `attribute Flag` is ambiguous when both `Flag` and `FlagAttribute` are attribute types.
 - C# keyword aliases (`void`, `bool`, `int`, `string`, `object`, …) resolve to their `System` types.
 
-The [example runner](examples.md#when-examples-run) checks every `using` and every name against the examples' compilation. A `using` must name a namespace (an alias may also name a type). A name must resolve to exactly one namespace, type or member, and a name found through two imports is ambiguous. After `attribute`, it must resolve to exactly one attribute type. A name that doesn't resolve is NOSFY011. The generated analyzer matches every candidate, since the code it analyzes may differ from the examples.
+The [example runner](examples.md#when-examples-run) checks every name against the examples' compilation, in full when it starts with an alias. A name must resolve to a namespace, type or member. After `attribute`, it must resolve to exactly one attribute type. A name that doesn't resolve is NOSFY011, unless an [`assembly`](files.md#assemblies) provides it. With two attribute types, the generated analyzer matches both, since the code it analyzes may differ from the examples.
 
 ### Patterns
 
@@ -111,12 +111,13 @@ Contoso.**.Infrastructure
 Contoso.**            Contoso and every namespace below it
 ```
 
-- A glob matches the full name as written, so `using` doesn't apply, and a type doesn't match through its base types.
+- A glob matches full names. Its first part may be an [alias](files.md#aliases): with `alias Mvc Microsoft.AspNetCore.Mvc`, `Mvc.**` is `Microsoft.AspNetCore.Mvc.**`.
+- A type doesn't match through its base types.
 - Only namespaces, types and members have a full name. Parameters, locals, type parameters, local functions, lambdas and accessors never match.
 - A constructor is named after its type (`**.Order.Order`). An explicit interface implementation is named after the member it implements.
 - A part with a generic suffix (`IHandler<,>`) matches that arity only. A part without one matches the name at any arity.
 - A lone `*` or `**` is an error that suggests `any`.
-- The example runner doesn't check globs, since a glob that matches nothing in the examples may match the analyzed code.
+- The example runner doesn't check globs, since a glob that matches nothing in the examples may match the analyzed code. A glob under a name that an [`assembly`](files.md#assemblies) provides is checked when that assembly builds.
 
 ### Kinds
 

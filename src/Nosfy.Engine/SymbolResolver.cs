@@ -62,42 +62,12 @@ namespace Nosfy.Engine
             return ImmutableArray<ISymbol>.Empty;
         }
 
-        /// <summary>
-        /// Resolves <paramref name="reference"/> as written, or else through the namespaces a
-        /// rules file imports. An import brings in its namespace's types, as a C# using
-        /// directive does, so <c>DbContext</c> under <c>using Microsoft.EntityFrameworkCore</c>
-        /// resolves to <c>Microsoft.EntityFrameworkCore.DbContext</c>.
-        /// </summary>
-        /// <returns>
-        /// What the first successful step finds: the reference as written, or else every
-        /// import that resolves it. More than one import is an ambiguity; the example runner
-        /// reports it, and the analyzer matches all of them.
-        /// </returns>
-        public static ImmutableArray<ISymbol> Resolve(Compilation compilation, string reference, IReadOnlyList<string> imports)
+        /// <summary>A reference as a rules file writes it: <c>Cache&lt;,&gt;</c> for <c>Cache`2</c>.</summary>
+        public static string Display(string reference) => string.Join(".", reference.Split('.').Select(part =>
         {
-            var direct = Resolve(compilation, reference);
-            if (!direct.IsEmpty || imports.Count == 0)
-            {
-                return direct;
-            }
-
-            return imports
-                .SelectMany(import => ResolveImported(compilation, import, reference))
-                .Distinct(SymbolEqualityComparer.Default)
-                .ToImmutableArray()!;
-        }
-
-        /// <summary>
-        /// Resolves <paramref name="reference"/> through one imported namespace: its first part
-        /// must be a type in <paramref name="import"/>, since an import brings in types but not
-        /// nested namespaces.
-        /// </summary>
-        public static ImmutableArray<ISymbol> ResolveImported(Compilation compilation, string import, string reference)
-        {
-            var parts = reference.Split('.');
-            var type = compilation.GetTypeByMetadataName(import + "." + parts[0]);
-            return type == null ? ImmutableArray<ISymbol>.Empty : Walk(type, parts, 1);
-        }
+            var (name, arity) = SplitArity(part);
+            return arity == 0 ? name : $"{name}<{new string(',', arity - 1)}>";
+        }));
 
         private static ImmutableArray<ISymbol> Walk(INamedTypeSymbol type, string[] parts, int index)
         {
@@ -125,15 +95,14 @@ namespace Nosfy.Engine
 
         /// <summary>
         /// Resolves the attribute type <paramref name="reference"/> names, as C# resolves the name in
-        /// <c>[X]</c>: X, or X with the "Attribute" suffix, as written or through
-        /// <paramref name="imports"/>.
+        /// <c>[X]</c>: X, or X with the "Attribute" suffix.
         /// </summary>
         /// <returns>Every attribute type found. More than one is an ambiguity, as in C#; the example runner reports it.</returns>
-        public static ImmutableArray<INamedTypeSymbol> ResolveAttribute(Compilation compilation, string reference, IReadOnlyList<string> imports)
+        public static ImmutableArray<INamedTypeSymbol> ResolveAttribute(Compilation compilation, string reference)
         {
             var attribute = compilation.GetTypeByMetadataName("System.Attribute");
             return new[] { reference, WithAttributeSuffix(reference) }
-                .SelectMany(name => Resolve(compilation, name, imports))
+                .SelectMany(name => Resolve(compilation, name))
                 .OfType<INamedTypeSymbol>()
                 .Where(type => attribute != null && InheritsFrom(type, attribute))
                 .Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default)
