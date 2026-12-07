@@ -16,10 +16,16 @@
   <Import Project="Nosfy.props" Condition="'$(NosfyPropsImported)' != 'true'" />
 
   <!-- From a checkout, the project references Roslyn itself. The package depends on it. -->
-  <ItemGroup Condition="'$(NosfyFromSource)' == 'true' and '$(ManagePackageVersionsCentrally)' == 'true'">
+  <ItemGroup Condition="'$(NosfyFromSource)' == 'true' and '$(ManagePackageVersionsCentrally)' == 'true' and '$(_NosfyRoslynVersionGiven)' != 'true'">
     <!-- With central package management, Directory.Packages.props gives these versions. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(NosfyFromSource)' == 'true' and '$(ManagePackageVersionsCentrally)' == 'true' and '$(_NosfyRoslynVersionGiven)' == 'true'">
+    <!-- A NosfyRoslynVersion the project gives overrides Directory.Packages.props. CI builds the
+         Minimal sample this way, at each end of the supported range. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="$(NosfyRoslynVersion)" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" VersionOverride="$(NosfyRoslynVersion)" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup Condition="'$(NosfyFromSource)' == 'true' and '$(ManagePackageVersionsCentrally)' != 'true'">
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="$(NosfyRoslynVersion)" PrivateAssets="all" />

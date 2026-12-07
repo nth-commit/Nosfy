@@ -48,7 +48,7 @@ The analyzers project may reference a newer Roslyn than 4.14, up to the compiler
 
 With only `Microsoft.CodeAnalysis.CSharp` raised, the package's `Microsoft.CodeAnalysis.CSharp.Workspaces` 4.14.0 stays, and it requires exactly 4.14.0 of the other Roslyn packages. Restore then warns NU1608, which fails it under `TreatWarningsAsErrors`.
 
-The example runner loads the analyzer with Roslyn 5.12.0, so it runs an analyzer built against that version or an older one. An analyzer built against a newer one fails with NOSFY013, which names both versions.
+The example runner loads the analyzer with Roslyn 5.12.0, so it runs an analyzer built against that version or an older one. An analyzer built against a newer one fails with NOSFY013, which names both versions. The engine compiles against Roslyn 4.12 or later, so an analyzers project can use any Roslyn from 4.12 to 5.12.
 
 The package is about 30 MB. Most of it is the reference assemblies that the example runner compiles examples against. NuGet's libraries, which restore [`package`](files.md#packages) items, are about 2 MB of it.
 
@@ -60,14 +60,14 @@ To build Nosfy from source with the analyzers project, add this repository to yo
 <Import Project="../nosfy/build/Nosfy.targets" />
 ```
 
-The import builds the compiler and the example runner from source, so it needs the .NET 11 SDK. It references the Roslyn packages itself, at `NosfyRoslynVersion`. With central package management (`ManagePackageVersionsCentrally`), it references them without versions: add `PackageVersion` entries for `Microsoft.CodeAnalysis.CSharp` and `Microsoft.CodeAnalysis.CSharp.Workspaces` to `Directory.Packages.props`, at 4.14.0 or another version no newer than the oldest compiler that loads the analyzer.
+The import builds the compiler and the example runner from source, so it needs the .NET 11 SDK. It references the Roslyn packages itself, at `NosfyRoslynVersion`. With central package management (`ManagePackageVersionsCentrally`), it references them without versions: add `PackageVersion` entries for `Microsoft.CodeAnalysis.CSharp` and `Microsoft.CodeAnalysis.CSharp.Workspaces` to `Directory.Packages.props`, at 4.14.0 or another version no newer than the oldest compiler that loads the analyzer. A `NosfyRoslynVersion` the project sets overrides those entries.
 
 ### Properties
 
 | Property | Default | Meaning |
 |---|---|---|
 | `RunRuleExamples` | `true` | Set to `false` to skip the example runner |
-| `NosfyRoslynVersion` | `4.14.0` | From a checkout, the Roslyn packages' version. An analyzer must not reference a newer Roslyn than the compiler that loads it |
+| `NosfyRoslynVersion` | `4.14.0` | From a checkout, the Roslyn packages' version. With central package management, it applies only when set. An analyzer must not reference a newer Roslyn than the compiler that loads it |
 | `RootNamespace` | The project's | The analyzer's namespace for a `.nosfy` file without a `namespace` header |
 | `LangVersion` | `latest` | Set only when the project doesn't set it |
 | `Nullable` | `enable` | Set only when the project doesn't set it |

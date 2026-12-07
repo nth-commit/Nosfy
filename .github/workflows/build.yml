@@ -32,6 +32,11 @@ jobs:
         run: dotnet test Nosfy.slnx -c Release --no-build
       - name: Build the Minimal sample
         run: dotnet build samples/Minimal/Consumer -c Release
+      # An analyzers project may use Roslyn 4.12 to 5.x (decision A16). The build runs the examples.
+      - name: Build the Minimal rules against Roslyn 4.12
+        run: dotnet build samples/Minimal/Rules -c Release -p:NosfyRoslynVersion=4.12.0
+      - name: Build the Minimal rules against Roslyn 5.0
+        run: dotnet build samples/Minimal/Rules -c Release -p:NosfyRoslynVersion=5.0.0
 
   prerelease:
     needs: test
