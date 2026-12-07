@@ -2,8 +2,8 @@
   <PropertyGroup>
     <LangVersion>preview</LangVersion>
     <Nullable>enable</Nullable>
-    <!-- A switch over a union that misses a case fails the build. -->
-    <WarningsAsErrors>$(WarningsAsErrors);CS8509</WarningsAsErrors>
+    <!-- Nullable warnings fail the build, as does a switch over a union that misses a case. -->
+    <WarningsAsErrors>$(WarningsAsErrors);CS8509;nullable</WarningsAsErrors>
     <ImplicitUsings>disable</ImplicitUsings>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>

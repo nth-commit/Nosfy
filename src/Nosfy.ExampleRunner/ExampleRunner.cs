@@ -473,10 +473,11 @@ namespace Nosfy.ExampleRunner
 
             private void RunSelectorExamples(ExampleSetup setup, NosfyGrammar.SelectorSyntax selector, Func<string, Compilation, Func<ISymbol, bool>?> selectors)
             {
+                var id = selector.Identifier!.Text;
                 foreach (var example in selector.Examples)
                 {
-                    var name = $"{selector.Identifier.Text} {Describe(example)}";
-                    Count(CheckSelector(setup, selector.Identifier.Text, name, selectors, example.CodeBlock!.Token, Path(example), expectMatch: example.Kind == NosfyGrammar.ExampleKind.Example, example.Node.Span));
+                    var name = $"{id} {Describe(example)}";
+                    Count(CheckSelector(setup, id, name, selectors, example.CodeBlock!.Token, Path(example), expectMatch: example.Kind == NosfyGrammar.ExampleKind.Example, example.Node.Span));
                 }
             }
 
