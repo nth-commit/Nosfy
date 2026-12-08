@@ -21,7 +21,7 @@
     <PackageTags>roslyn;analyzer;code-fix;dsl;architecture;source-generator</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>logo.png</PackageIcon>
-    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/nth-commit/Nosfy</RepositoryUrl>
     <PackageProjectUrl>https://github.com/nth-commit/Nosfy</PackageProjectUrl>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>

@@ -513,4 +513,4 @@ Benchmarks are in [benchmarks/Nosfy.Benchmarks](benchmarks/Nosfy.Benchmarks/READ
 
 ## License
 
-Nosfy is licensed under the [GNU General Public License v3.0](LICENSE).
+Nosfy is licensed under the [MIT License](LICENSE).

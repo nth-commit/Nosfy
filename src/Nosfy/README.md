@@ -42,4 +42,4 @@ Building the analyzers project needs the .NET 10 SDK or later, which runs the ex
 
 See the [README](https://github.com/nth-commit/Nosfy#readme) and the [docs](https://github.com/nth-commit/Nosfy/tree/main/docs) for the language.
 
-Nosfy is licensed under the [GNU General Public License v3.0](https://github.com/nth-commit/Nosfy/blob/main/LICENSE).
+Nosfy is licensed under the [MIT License](https://github.com/nth-commit/Nosfy/blob/main/LICENSE).
