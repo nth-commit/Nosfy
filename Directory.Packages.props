@@ -9,7 +9,7 @@
          package depends on this Microsoft.CodeAnalysis.CSharp and carries this Workspaces. -->
     <RoslynVersion>4.14.0</RoslynVersion>
     <!-- MiniDsl's generator, language server and playground ship together, at one version. -->
-    <MiniDslVersion>1.0.0-beta.14</MiniDslVersion>
+    <MiniDslVersion>1.0.0-beta.19</MiniDslVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="$(RoslynVersion)" />
