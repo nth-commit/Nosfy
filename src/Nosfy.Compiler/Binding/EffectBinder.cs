@@ -6,7 +6,6 @@ using Microsoft.CodeAnalysis.Text;
 using Nosfy.Compiler.Language;
 using static Nosfy.Compiler.Binding.BoundProblems;
 using static Nosfy.Compiler.Language.TreeReading;
-using Problem = Nosfy.Compiler.Language.NosfyGrammar.Problem;
 
 namespace Nosfy.Compiler.Binding
 {
@@ -42,7 +41,7 @@ namespace Nosfy.Compiler.Binding
         /// </summary>
         /// <param name="verbToken">forbid, require or restrict.</param>
         /// <param name="lines">The lines of the effect's conditions, joined by AND.</param>
-        public NosfyGrammar.Bound<BoundEffect> BindEffect(Token verbToken, IReadOnlyList<NosfyGrammar.BlockLine> lines)
+        public Bound<BoundEffect> BindEffect(Token verbToken, IReadOnlyList<NosfyGrammar.BlockLine> lines)
         {
             var verb = verbToken.Text;
             var restrict = verb == "restrict";
@@ -98,14 +97,14 @@ namespace Nosfy.Compiler.Binding
             var bound = Conditions.BindOperands(conditions, context with { AttachedOccurrence = occurs, Conversion = conversion != null });
 
             // An attribute without its type has a syntax error, so it fails.
-            var attributeType = attribute == null ? NosfyGrammar.Bound<BoundAttributeType>.Absent
+            var attributeType = attribute == null ? Bound<BoundAttributeType>.Absent
                 : attribute.TypeRef is { } typeName ? References.BindAttributeType(typeName)
-                : NosfyGrammar.Bound<BoundAttributeType>.Failed;
-            var shape = nameTests.Count > 0 ? NameBinder.BindNameShape(nameTests) : NosfyGrammar.Bound<BoundNameShape>.Absent;
-            var glob = file != null ? NameBinder.BindFileGlob(file) : NosfyGrammar.Bound<string>.Absent;
+                : Bound<BoundAttributeType>.Failed;
+            var shape = nameTests.Count > 0 ? NameBinder.BindNameShape(nameTests) : Bound<BoundNameShape>.Absent;
+            var glob = file != null ? NameBinder.BindFileGlob(file) : Bound<string>.Absent;
             var (source, converted) = conversion != null
                 ? Conditions.BindConversionParts(conversion)
-                : (NosfyGrammar.Bound<BoundPredicate>.Absent, NosfyGrammar.Bound<BoundPredicate>.Absent);
+                : (Bound<BoundPredicate>.Absent, Bound<BoundPredicate>.Absent);
             problems.AddRange(bound.Problems.Concat(attributeType.Problems).Concat(shape.Problems).Concat(glob.Problems).Concat(source.Problems).Concat(converted.Problems));
 
             // What a `require` or `restrict` lacks, in order; each fails the effect.
@@ -131,8 +130,8 @@ namespace Nosfy.Compiler.Binding
                     : null,
             };
 
-            var where = NosfyGrammar.Bound<BoundPredicate>.Absent;
-            var allowed = NosfyGrammar.Bound<BoundPredicate>.Absent;
+            var where = Bound<BoundPredicate>.Absent;
+            var allowed = Bound<BoundPredicate>.Absent;
             if (restrict)
             {
                 if (locate == null)
@@ -183,7 +182,7 @@ namespace Nosfy.Compiler.Binding
                     : where.TryGet(out var at) ? at
                     : (BoundPredicate?)null;
                 var occurring = All(new BoundPredicate?[] { source.Value }.Concat(bound.Value.Select(b => (BoundPredicate?)b)).Append(place).ToArray());
-                return NosfyGrammar.Bound<BoundEffect>.Of(new BoundForbidConversion(source.Value, converted.Value, occurring)).With(problems);
+                return Bound<BoundEffect>.Of(new BoundForbidConversion(source.Value, converted.Value, occurring)).With(problems);
             }
 
             if (attached != null)
@@ -207,7 +206,7 @@ namespace Nosfy.Compiler.Binding
                         (false, null) => new BoundForbidAttribute(attributeType.Value, declaration),
                         (false, _) => new BoundForbidModifier(keyword, declaration),
                     };
-                return NosfyGrammar.Bound<BoundEffect>.Of(effect).With(problems);
+                return Bound<BoundEffect>.Of(effect).With(problems);
             }
 
             // A reference is allowed where `to` holds, and where its own conditions hold around
@@ -215,7 +214,7 @@ namespace Nosfy.Compiler.Binding
             var target = restrict
                 ? All(tested, new BoundNotPredicate(new BoundInPredicate(new BoundOrPredicate(ImmutableArray.Create(allowed.Value, tested)))))
                 : All(tested, where.TryGet(out var reached) ? reached : (BoundPredicate?)null);
-            return NosfyGrammar.Bound<BoundEffect>.Of(new BoundForbidUse(target)).With(problems).With(UnnamedCustomWarnings(target));
+            return Bound<BoundEffect>.Of(new BoundForbidUse(target)).With(problems).With(UnnamedCustomWarnings(target));
         }
 
         /// <summary>

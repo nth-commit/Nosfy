@@ -8,7 +8,7 @@ using Nosfy.Compiler;
 using Nosfy.Compiler.Binding;
 using Nosfy.Compiler.Generation;
 using Nosfy.Compiler.Language;
-using Token = Nosfy.Compiler.Language.NosfyGrammar.Token;
+using Token = Nosfy.Compiler.Language.NosfyLexer.Token;
 
 namespace Nosfy.Benchmarks
 {
@@ -49,7 +49,7 @@ namespace Nosfy.Benchmarks
         /// <summary>Lexes, parses and binds: binding runs inside Compile, on the tree it parses.</summary>
         [Benchmark]
         public BoundRuleSet? Bind() =>
-            NosfyGrammar.Compile<BoundRuleSet>(_project.Text, new BindOptions(_project.ClassName, _project.Customs, Source: _source), sweep: true).Value;
+            NosfyCompiler.Compile<BoundRuleSet>(_project.Text, new BindOptions(_project.ClassName, _project.Customs, Source: _source), sweep: true).Value;
 
         [Benchmark]
         public string Emit() => Emitter.Emit(_bound);

@@ -5,191 +5,30 @@ namespace Nosfy.Compiler.Language
 {
     static partial class NosfyGrammar
     {
-        /// <summary>What a token is. A lexer for the grammar gives each token one of these.</summary>
-        public enum TokenKind
+        private static global::Nosfy.Compiler.Language.NosfyLexer.TokenKind KindOf(global::Nosfy.Compiler.Language.NosfyLexer.Token token) => token.Kind;
+
+        private static string TextOf(global::Nosfy.Compiler.Language.NosfyLexer.Token token) => token.Text;
+
+        /// <summary>
+        /// The token as a syntax error names it: "Expected ..., found <i>this</i>".
+        /// <see cref="FoundLabel"/> can word it; this is the wording when that gives null.
+        /// </summary>
+        public static string Describe(global::Nosfy.Compiler.Language.NosfyLexer.Token token) => FoundLabel(token) ?? token.Kind switch
         {
-            /// <summary>The end of the input. The token list ends with one.</summary>
-            EndOfFile,
+            global::Nosfy.Compiler.Language.NosfyLexer.TokenKind.EndOfFile => "the end of the input",
+            global::Nosfy.Compiler.Language.NosfyLexer.TokenKind.Newline => "the end of the line",
+            global::Nosfy.Compiler.Language.NosfyLexer.TokenKind.Indent => "an indented line",
+            global::Nosfy.Compiler.Language.NosfyLexer.TokenKind.Dedent => "the end of the line",
+            global::Nosfy.Compiler.Language.NosfyLexer.TokenKind.Error or global::Nosfy.Compiler.Language.NosfyLexer.TokenKind.Keyword or global::Nosfy.Compiler.Language.NosfyLexer.TokenKind.Punctuation => $"'{token.Text}'",
+            _ => $"{token.Kind} '{token.Text}'",
+        };
 
-            /// <summary>Text the lexer couldn't read and has reported. A line with one gets no syntax error.</summary>
-            Error,
+        private static bool IsEnd(global::Nosfy.Compiler.Language.NosfyLexer.Token token) => KindOf(token) == global::Nosfy.Compiler.Language.NosfyLexer.TokenKind.EndOfFile;
 
-            /// <summary>A word the grammar quotes, such as 'let': one of <see cref="Keywords"/>.</summary>
-            Keyword,
+        private static bool IsError(global::Nosfy.Compiler.Language.NosfyLexer.Token token) => KindOf(token) == global::Nosfy.Compiler.Language.NosfyLexer.TokenKind.Error;
 
-            /// <summary>Punctuation the grammar quotes, such as '(': one of <see cref="Punctuation"/>.</summary>
-            Punctuation,
-
-            /// <summary>A token the grammar reads as <c>CodeBlock ::= '```' ( 'csharp' | 'cs' )? Newline CodeLine* FenceIndent '```'</c>.</summary>
-            CodeBlock,
-
-            /// <summary>A token the grammar reads as DEDENT.</summary>
-            Dedent,
-
-            /// <summary>A token the grammar reads as <c>Identifier ::= '@'? IdentStart IdentPart*</c>.</summary>
-            Identifier,
-
-            /// <summary>A token the grammar reads as INDENT.</summary>
-            Indent,
-
-            /// <summary>A token the grammar reads as <c>Integer ::= [0-9]+</c>.</summary>
-            Integer,
-
-            /// <summary>A token the grammar reads as NEWLINE.</summary>
-            Newline,
-
-            /// <summary>A token the grammar reads as <c>String ::= '"' ( [^"\\#xA] | Escape )* '"'</c>.</summary>
-            String,
-        }
-
-        /// <summary>A span of the input: where something starts, and how long it is.</summary>
-        public readonly partial struct Span : global::System.IEquatable<Span>
-        {
-            public Span(int start, int length)
-            {
-                Start = start;
-                Length = length;
-            }
-
-            /// <summary>Where the span starts in the input.</summary>
-            public int Start { get; }
-
-            /// <summary>How long the span is.</summary>
-            public int Length { get; }
-
-            /// <summary>Where the span ends in the input: the first position after it.</summary>
-            public int End => Start + Length;
-
-            /// <summary>The span from <paramref name="start"/> up to <paramref name="end"/>.</summary>
-            public static Span FromBounds(int start, int end) => new Span(start, end - start);
-
-            public bool Equals(Span other) => Start == other.Start && Length == other.Length;
-
-            public override bool Equals(object? obj) => obj is Span other && Equals(other);
-
-            public override int GetHashCode()
-            {
-                unchecked
-                {
-                    return Start * 31 + Length;
-                }
-            }
-
-            public static bool operator ==(Span left, Span right) => left.Equals(right);
-
-            public static bool operator !=(Span left, Span right) => !left.Equals(right);
-
-            public override string ToString() => $"[{Start}..{End})";
-        }
-
-        /// <summary>A token of the input: what it is, its text, and where it is.</summary>
-        public readonly partial struct Token : global::System.IEquatable<Token>
-        {
-            private readonly string? _text;
-
-            public Token(TokenKind kind, string text, Span span)
-            {
-                Kind = kind;
-                _text = text;
-                Span = span;
-            }
-
-            public TokenKind Kind { get; }
-
-            /// <summary>The token's text. A keyword or punctuation token matches a quoted literal with this text. Empty in a default Token.</summary>
-            public string Text => _text ?? "";
-
-            /// <summary>Where the token is in the input.</summary>
-            public Span Span { get; }
-
-            /// <summary>Whether the token is of <paramref name="kind"/> and reads <paramref name="text"/>.</summary>
-            public bool Is(TokenKind kind, string text) => Kind == kind && Text == text;
-
-            /// <summary>Whether the token is the keyword <paramref name="text"/>.</summary>
-            public bool IsKeyword(string text) => Is(TokenKind.Keyword, text);
-
-            /// <summary>Whether the token is the punctuation <paramref name="text"/>.</summary>
-            public bool IsPunctuation(string text) => Is(TokenKind.Punctuation, text);
-
-            /// <summary>
-            /// The token as a syntax error names it: "Expected ..., found <i>this</i>". The grammar's
-            /// <c>FoundLabel</c> can word it; this is the wording when that gives null.
-            /// </summary>
-            public string Describe() => FoundLabel(this) ?? Kind switch
-            {
-                TokenKind.EndOfFile => "the end of the input",
-                TokenKind.Newline => "the end of the line",
-                TokenKind.Indent => "an indented line",
-                TokenKind.Dedent => "the end of the line",
-                TokenKind.Error or TokenKind.Keyword or TokenKind.Punctuation => $"'{Text}'",
-                _ => $"{Kind} '{Text}'",
-            };
-
-            public bool Equals(Token other) =>
-                Kind == other.Kind && Span == other.Span && string.Equals(Text, other.Text);
-
-            public override bool Equals(object? obj) => obj is Token other && Equals(other);
-
-            public override int GetHashCode()
-            {
-                unchecked
-                {
-                    return (((int)Kind * 31) + Span.GetHashCode()) * 31 + Text.GetHashCode();
-                }
-            }
-
-            public static bool operator ==(Token left, Token right) => left.Equals(right);
-
-            public static bool operator !=(Token left, Token right) => !left.Equals(right);
-
-            public override string ToString() => $"{Kind} '{Text}' {Span}";
-        }
-
-        /// <summary>The words the grammar quotes, in ordinal order. A lexer reads these as keywords.</summary>
-        public static global::System.Collections.Generic.IReadOnlyList<string> Keywords { get; } = new string[] { "abstract", "add", "alias", "any", "as", "assembly", "async", "attribute", "because", "becomes", "camel", "case", "category", "class", "const", "constructor", "contains", "custom", "delegate", "derives", "either", "enum", "error", "event", "example", "expression", "field", "file", "fix", "forbid", "help", "hidden", "implements", "in", "info", "interface", "internal", "is", "local", "local_function", "lower_snake", "member", "message", "method", "modifier", "namespace", "neither", "nested", "nonexample", "not", "on", "or", "override", "package", "parameter", "parameters", "partial", "pascal", "prefix", "prelude", "private", "property", "protected", "provides", "public", "readonly", "record", "remove", "require", "restrict", "returns", "rule", "sealed", "selector", "severity", "site", "statement", "static", "struct", "substitute", "suffix", "symbol", "target", "to", "todo", "type", "typeparam", "upper_snake", "version", "via", "virtual", "warning", "word" };
-
-        /// <summary>The punctuation the grammar quotes, longest first, so that a lexer that tries them in order reads the longest.</summary>
-        public static global::System.Collections.Generic.IReadOnlyList<string> Punctuation { get; } = new string[] { "**", "(", ")", "*", ",", ".", "<", ">" };
-
-        private static readonly global::System.Collections.Generic.HashSet<string> KeywordSet = new global::System.Collections.Generic.HashSet<string>(Keywords, global::System.StringComparer.Ordinal);
-
-        /// <summary>Whether <paramref name="word"/> is one of <see cref="Keywords"/>.</summary>
-        public static bool IsKeyword(string word) => KeywordSet.Contains(word);
-
-        private static TokenKind KindOf(Token token) => token.Kind;
-
-        private static string TextOf(Token token) => token.Text;
-
-        private static string Describe(Token token) => token.Describe();
-
-        private static bool IsEnd(Token token) => KindOf(token) == TokenKind.EndOfFile;
-
-        private static bool IsError(Token token) => KindOf(token) == TokenKind.Error;
-
-        /// <summary>Whether <paramref name="token"/> is <paramref name="terminal"/>: a quoted literal such as 'x', or a named terminal.</summary>
-        private static bool Matches(Token token, string terminal)
-        {
-            switch (terminal)
-            {
-                case "CodeBlock": return KindOf(token) == TokenKind.CodeBlock;
-                case "DEDENT": return KindOf(token) == TokenKind.Dedent;
-                case "INDENT": return KindOf(token) == TokenKind.Indent;
-                case "Identifier": return KindOf(token) == TokenKind.Identifier;
-                case "Integer": return KindOf(token) == TokenKind.Integer;
-                case "NEWLINE": return KindOf(token) == TokenKind.Newline;
-                case "String": return KindOf(token) == TokenKind.String;
-                default:
-                    if (terminal.Length < 2 || terminal[0] != '\'')
-                    {
-                        return false;
-                    }
-
-                    var text = TextOf(token);
-                    return (KindOf(token) == TokenKind.Keyword || KindOf(token) == TokenKind.Punctuation)
-                        && terminal.Length == text.Length + 2
-                        && string.CompareOrdinal(terminal, 1, text, 0, text.Length) == 0;
-            }
-        }
+        /// <summary>Whether <paramref name="token"/> is <paramref name="terminal"/>, as the lexer tests it.</summary>
+        private static bool Matches(global::Nosfy.Compiler.Language.NosfyLexer.Token token, string terminal) => global::Nosfy.Compiler.Language.NosfyLexer.Matches(token, terminal);
 
         /// <summary>What a node is: a production of the grammar, or a line that failed to parse.</summary>
         public enum Kind
@@ -1267,7 +1106,7 @@ namespace Nosfy.Compiler.Language
         /// What a syntax error expected: a place in the grammar, a production, or a kind of
         /// token. <see cref="ExpectedLabel"/> words it.
         /// </summary>
-        public union Expectation(Position, Kind, TokenKind);
+        public union Expectation(Position, Kind, global::Nosfy.Compiler.Language.NosfyLexer.TokenKind);
 
         /// <summary>
         /// The words a syntax error uses for what it expected at <paramref name="at"/>, or null
@@ -1280,29 +1119,29 @@ namespace Nosfy.Compiler.Language
         /// The words a syntax error uses for the token it found, or null to keep the generator's
         /// wording.
         /// </summary>
-        private static partial string? FoundLabel(Token token);
+        private static partial string? FoundLabel(global::Nosfy.Compiler.Language.NosfyLexer.Token token);
 
         /// <summary>A node or a token of the tree. The span leaves out layout tokens.</summary>
         public abstract class Element
         {
             /// <summary>Where the element is in the input.</summary>
-            public abstract Span Span { get; }
+            public abstract global::Nosfy.Compiler.Language.NosfyLexer.Span Span { get; }
         }
 
         /// <summary>A token, and the terminal it was read as; null in an error node.</summary>
         public sealed class Leaf : Element
         {
-            public Leaf(Token token, string? terminal)
+            public Leaf(global::Nosfy.Compiler.Language.NosfyLexer.Token token, string? terminal)
             {
                 Token = token;
                 Terminal = terminal;
             }
 
-            public Token Token { get; }
+            public global::Nosfy.Compiler.Language.NosfyLexer.Token Token { get; }
 
             public string? Terminal { get; }
 
-            public override Span Span => Token.Span;
+            public override global::Nosfy.Compiler.Language.NosfyLexer.Span Span => Token.Span;
 
             public override string ToString() => Describe(Token);
         }
@@ -1310,9 +1149,9 @@ namespace Nosfy.Compiler.Language
         /// <summary>A production, with the tokens and productions it read, in order.</summary>
         public sealed class Node : Element
         {
-            private readonly Span _span;
+            private readonly global::Nosfy.Compiler.Language.NosfyLexer.Span _span;
 
-            public Node(Kind kind, global::System.Collections.Generic.IReadOnlyList<Element> children, Span span)
+            public Node(Kind kind, global::System.Collections.Generic.IReadOnlyList<Element> children, global::Nosfy.Compiler.Language.NosfyLexer.Span span)
             {
                 Kind = kind;
                 Children = children;
@@ -1323,7 +1162,7 @@ namespace Nosfy.Compiler.Language
 
             public global::System.Collections.Generic.IReadOnlyList<Element> Children { get; }
 
-            public override Span Span => _span;
+            public override global::Nosfy.Compiler.Language.NosfyLexer.Span Span => _span;
 
             /// <summary>The first child token read as <paramref name="terminal"/>.</summary>
             public Leaf? Find(string terminal)
@@ -1466,7 +1305,7 @@ namespace Nosfy.Compiler.Language
         /// <summary>A syntax error: "Expected ..., found ...", at a span of the text.</summary>
         public sealed class Diagnostic
         {
-            public Diagnostic(Span span, string message, Node node, int token, Position? at, string expected, string found, Diagnostic? inner = null)
+            public Diagnostic(global::Nosfy.Compiler.Language.NosfyLexer.Span span, string message, Node node, int token, Position? at, string expected, string found, Diagnostic? inner = null)
             {
                 Span = span;
                 Message = message;
@@ -1479,7 +1318,7 @@ namespace Nosfy.Compiler.Language
             }
 
             /// <summary>Where the error is in the input.</summary>
-            public Span Span { get; }
+            public global::Nosfy.Compiler.Language.NosfyLexer.Span Span { get; }
 
             public string Message { get; }
 
@@ -1512,7 +1351,7 @@ namespace Nosfy.Compiler.Language
                 new Diagnostic(Span, $"Expected {expected}, found {Found}", Node, Token, At, expected, Found, Inner) { Path = Path };
 
             /// <summary>The error with another message, at <paramref name="span"/>.</summary>
-            public Diagnostic With(Span span, string message) =>
+            public Diagnostic With(global::Nosfy.Compiler.Language.NosfyLexer.Span span, string message) =>
                 new Diagnostic(span, message, Node, Token, At, Expected, Found, Inner) { Path = Path };
 
             public override string ToString() => $"{Span}: {Message}";
@@ -1536,7 +1375,32 @@ namespace Nosfy.Compiler.Language
         /// Parses a whole input as File. A line that fails becomes an Error node, and
         /// parsing goes on after it.
         /// </summary>
-        public static Result Parse(global::System.Collections.Generic.IReadOnlyList<Token> tokens) => new Parser(tokens).Run();
+        public static Result Parse(global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyLexer.Token> tokens) => new Parser(tokens).Run();
+
+        /// <summary>
+        /// Lexes <paramref name="text"/> with NosfyLexer, which reports what it can't
+        /// read in <paramref name="problems"/>, then parses the tokens.
+        /// </summary>
+        public static Result Parse(string text, global::Nosfy.Compiler.Language.NosfyLexer.Problems problems) => Parse(global::Nosfy.Compiler.Language.NosfyLexer.Lex(text, problems));
+
+        /// <summary>
+        /// The terminals the grammar lets stand at the first token of <paramref name="text"/>
+        /// that starts at <paramref name="offset"/> or after it, layout aside: see
+        /// <see cref="ExpectedAt(global::System.Collections.Generic.IReadOnlyList{global::Nosfy.Compiler.Language.NosfyLexer.Token}, int)"/>.
+        /// An editor gives it the text up to the cursor and the word being typed there.
+        /// </summary>
+        public static global::System.Collections.Generic.IReadOnlyList<string> ExpectedAt(string text, int offset)
+        {
+            var tokens = global::Nosfy.Compiler.Language.NosfyLexer.Lex(text, new global::Nosfy.Compiler.Language.NosfyLexer.Problems { Stage = global::Nosfy.Compiler.Language.NosfyLexer.Stage.Lexical });
+            var index = 0;
+            while (index < tokens.Count - 1
+                && (tokens[index].Span.Start < offset || Matches(tokens[index], "NEWLINE") || Matches(tokens[index], "INDENT") || Matches(tokens[index], "DEDENT")))
+            {
+                index++;
+            }
+
+            return ExpectedAt(tokens, index);
+        }
 
         /// <summary>
         /// The terminals the grammar lets stand at token <paramref name="index"/>, as the
@@ -1546,14 +1410,14 @@ namespace Nosfy.Compiler.Language
         /// with that token read as one the lexer couldn't read, up to the first line that
         /// fails there: they hold for the tokens before it. An editor completes with them.
         /// </summary>
-        public static global::System.Collections.Generic.IReadOnlyList<string> ExpectedAt(global::System.Collections.Generic.IReadOnlyList<Token> tokens, int index)
+        public static global::System.Collections.Generic.IReadOnlyList<string> ExpectedAt(global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyLexer.Token> tokens, int index)
         {
             // The token there reads as one the lexer couldn't read, which matches nothing, so
             // every choice tests each of its options there.
-            var read = new global::System.Collections.Generic.List<Token>(tokens);
+            var read = new global::System.Collections.Generic.List<global::Nosfy.Compiler.Language.NosfyLexer.Token>(tokens);
             if (index >= 0 && index < read.Count - 1)
             {
-                read[index] = new Token(TokenKind.Error, read[index].Text, read[index].Span);
+                read[index] = new global::Nosfy.Compiler.Language.NosfyLexer.Token(global::Nosfy.Compiler.Language.NosfyLexer.TokenKind.Error, read[index].Text, read[index].Span);
             }
 
             var parser = new Parser(read, index);
@@ -1635,13 +1499,13 @@ namespace Nosfy.Compiler.Language
             public Leaf Leaf { get; }
 
             /// <summary>The token.</summary>
-            public Token Token => Leaf.Token;
+            public global::Nosfy.Compiler.Language.NosfyLexer.Token Token => Leaf.Token;
 
             /// <summary>The token's text.</summary>
             public string Text => Leaf.Token.Text;
 
             /// <summary>Where the token is in the input.</summary>
-            public Span Span => Leaf.Token.Span;
+            public global::Nosfy.Compiler.Language.NosfyLexer.Span Span => Leaf.Token.Span;
 
             public override string ToString() => Text;
         }
@@ -1659,13 +1523,13 @@ namespace Nosfy.Compiler.Language
             public Leaf Leaf { get; }
 
             /// <summary>The token.</summary>
-            public Token Token => Leaf.Token;
+            public global::Nosfy.Compiler.Language.NosfyLexer.Token Token => Leaf.Token;
 
             /// <summary>The token's text.</summary>
             public string Text => Leaf.Token.Text;
 
             /// <summary>Where the token is in the input.</summary>
-            public Span Span => Leaf.Token.Span;
+            public global::Nosfy.Compiler.Language.NosfyLexer.Span Span => Leaf.Token.Span;
 
             public override string ToString() => Text;
         }
@@ -1683,13 +1547,13 @@ namespace Nosfy.Compiler.Language
             public Leaf Leaf { get; }
 
             /// <summary>The token.</summary>
-            public Token Token => Leaf.Token;
+            public global::Nosfy.Compiler.Language.NosfyLexer.Token Token => Leaf.Token;
 
             /// <summary>The token's text.</summary>
             public string Text => Leaf.Token.Text;
 
             /// <summary>Where the token is in the input.</summary>
-            public Span Span => Leaf.Token.Span;
+            public global::Nosfy.Compiler.Language.NosfyLexer.Span Span => Leaf.Token.Span;
 
             public override string ToString() => Text;
         }
@@ -1707,13 +1571,13 @@ namespace Nosfy.Compiler.Language
             public Leaf Leaf { get; }
 
             /// <summary>The token.</summary>
-            public Token Token => Leaf.Token;
+            public global::Nosfy.Compiler.Language.NosfyLexer.Token Token => Leaf.Token;
 
             /// <summary>The token's text.</summary>
             public string Text => Leaf.Token.Text;
 
             /// <summary>Where the token is in the input.</summary>
-            public Span Span => Leaf.Token.Span;
+            public global::Nosfy.Compiler.Language.NosfyLexer.Span Span => Leaf.Token.Span;
 
             public override string ToString() => Text;
         }
@@ -4143,766 +4007,6 @@ namespace Nosfy.Compiler.Language
             }
         }
 
-        /// <summary>
-        /// The binding of a part of a node: whether there is a value, whether something is
-        /// wrong, and the problems binding the part found.
-        /// <list type="bullet">
-        /// <item>Ok: a value, and no errors.</item>
-        /// <item>Recovered: a value, a stand-in for what didn't bind, and errors. It is on the Ok path: <see cref="TryGet"/>, <see cref="Select{TResult}"/> and <see cref="SelectMany{TNext, TResult}"/> go on with it.</item>
-        /// <item>Failed: no value, and errors.</item>
-        /// <item>Absent: no value, and no errors; the text leaves the part out.</item>
-        /// </list>
-        /// Errors are values: <see cref="Problems"/> holds them, and composing carries them
-        /// along, so a value built from a failed or recovered part has its errors too. A part
-        /// can be wrong with no problems of its own, when the error is someone else's: the
-        /// parser's, for a part it stopped in, or another node's, read with
-        /// <c>Binding.Read</c>. Bind independent parts first, then compose them in a query, so
-        /// each part's errors are kept. A boundary decides what errors mean: it reads the
-        /// result with <see cref="TryGetWithoutErrors"/> to drop a part that has any, or with
-        /// <see cref="TryGet"/> to keep a recovered value.
-        /// </summary>
-        public readonly struct Bound<T>
-            where T : notnull
-        {
-            private readonly T _value;
-
-            private readonly global::System.Collections.Generic.IReadOnlyList<Problem>? _problems;
-
-            private Bound(bool hasValue, bool hasErrors, T value, global::System.Collections.Generic.IReadOnlyList<Problem>? problems)
-            {
-                HasValue = hasValue;
-                HasErrors = hasErrors;
-                _value = value;
-                _problems = problems is { Count: > 0 } ? problems : null;
-            }
-
-            /// <summary>The part is left out.</summary>
-            public static Bound<T> Absent => default;
-
-            /// <summary>The part didn't bind, and the error is someone else's: the parser's, or another node's.</summary>
-            public static Bound<T> Failed => new Bound<T>(false, true, default!, null);
-
-            /// <summary>Whether there is a value: Ok or recovered.</summary>
-            public bool HasValue { get; }
-
-            /// <summary>Whether something is wrong: failed or recovered.</summary>
-            public bool HasErrors { get; }
-
-            /// <summary>Whether the text leaves the part out.</summary>
-            public bool IsAbsent => !HasValue && !HasErrors;
-
-            /// <summary>The errors and warnings binding the part found, in the order found; not those of other nodes it read.</summary>
-            public global::System.Collections.Generic.IReadOnlyList<Problem> Problems => _problems ?? global::System.Array.Empty<Problem>();
-
-            /// <summary>The value, a stand-in when the part recovered; only when <see cref="HasValue"/>.</summary>
-            public T Value => HasValue ? _value : throw new global::System.InvalidOperationException(IsAbsent ? "The part is absent" : "The part failed");
-
-            /// <summary>A value that bound without errors.</summary>
-            public static Bound<T> Of(T value) => new Bound<T>(true, false, value, null);
-
-            /// <summary>A stand-in for a part that didn't bind, when the error is someone else's. Add one of its own with <see cref="WithError"/>.</summary>
-            public static Bound<T> Recovered(T value) => new Bound<T>(true, true, value, null);
-
-            /// <summary>A part that didn't bind, with the error that says why.</summary>
-            public static Bound<T> Error(Span span, string message, string? code = null) =>
-                Failed.WithError(span, message, code);
-
-            /// <summary>The same, with an error: a value stays, as recovered.</summary>
-            public Bound<T> WithError(Span span, string message, string? code = null) =>
-                With(new Problem(Stage.Semantic, span, message, true, code));
-
-            /// <summary>The same, with a warning: what is wrong doesn't change.</summary>
-            public Bound<T> WithWarning(Span span, string message, string? code = null) =>
-                With(new Problem(Stage.Semantic, span, message, false, code));
-
-            /// <summary>The same, with <paramref name="problem"/>; an error makes it wrong, and a value stays, as recovered.</summary>
-            public Bound<T> With(Problem problem) =>
-                new Bound<T>(HasValue, HasErrors || problem.IsError, _value, Concat(_problems, new[] { problem }));
-
-            /// <summary>The same, with <paramref name="problems"/> after its own, in order.</summary>
-            public Bound<T> With(global::System.Collections.Generic.IEnumerable<Problem> problems)
-            {
-                var added = new global::System.Collections.Generic.List<Problem>(problems);
-                return new Bound<T>(HasValue, HasErrors || added.Exists(problem => problem.IsError), _value, Concat(_problems, added));
-            }
-
-            /// <summary>
-            /// The same, with <paramref name="problems"/> before its own: for checks that ran
-            /// before it bound, so the problems stay in the order they were found.
-            /// </summary>
-            public Bound<T> After(global::System.Collections.Generic.IEnumerable<Problem> problems)
-            {
-                var added = new global::System.Collections.Generic.List<Problem>(problems);
-                return new Bound<T>(HasValue, HasErrors || added.Exists(problem => problem.IsError), _value, Concat(added, _problems));
-            }
-
-            /// <summary>
-            /// The same, with <paramref name="problems"/> after its own, when they hold no
-            /// error; with an error, it has no value: for checks of the value that fail it.
-            /// </summary>
-            public Bound<T> Unless(global::System.Collections.Generic.IEnumerable<Problem> problems)
-            {
-                var added = new global::System.Collections.Generic.List<Problem>(problems);
-                var fails = added.Exists(problem => problem.IsError);
-                return new Bound<T>(HasValue && !fails, HasErrors || fails, fails ? default! : _value, Concat(_problems, added));
-            }
-
-            /// <summary>The value, when there is one: Ok or recovered.</summary>
-            public bool TryGet(out T value)
-            {
-                value = _value;
-                return HasValue;
-            }
-
-            /// <summary>
-            /// The value, when it bound without errors. A boundary that keeps only such values,
-            /// such as a declaration that is dropped when any of its parts has an error, reads
-            /// its result with this; one that keeps recovered values reads it with <see cref="TryGet"/>.
-            /// </summary>
-            public bool TryGetWithoutErrors(out T value)
-            {
-                value = _value;
-                return HasValue && !HasErrors;
-            }
-
-            /// <summary>The value mapped by <paramref name="map"/>; the same problems, and no value when there is none.</summary>
-            public Bound<TResult> Select<TResult>(global::System.Func<T, TResult> map)
-                where TResult : notnull =>
-                new Bound<TResult>(HasValue, HasErrors, HasValue ? map(_value) : default!, _problems);
-
-            /// <summary>
-            /// Binds what depends on the value with <paramref name="bind"/>. The result has the
-            /// problems of both, and a value when both have one. Without a value, <paramref name="bind"/>
-            /// doesn't run: bind independent parts before composing them.
-            /// </summary>
-            public Bound<TNext> SelectMany<TNext>(global::System.Func<T, Bound<TNext>> bind)
-                where TNext : notnull =>
-                SelectMany(bind, (_, next) => next);
-
-            /// <inheritdoc cref="SelectMany{TNext}"/>
-            public Bound<TResult> SelectMany<TNext, TResult>(global::System.Func<T, Bound<TNext>> bind, global::System.Func<T, TNext, TResult> result)
-                where TNext : notnull
-                where TResult : notnull
-            {
-                if (!HasValue)
-                {
-                    return new Bound<TResult>(false, HasErrors, default!, _problems);
-                }
-
-                var next = bind(_value);
-                return new Bound<TResult>(
-                    next.HasValue,
-                    HasErrors || next.HasErrors,
-                    next.HasValue ? result(_value, next._value) : default!,
-                    Concat(_problems, next._problems));
-            }
-
-            /// <summary>
-            /// This and <paramref name="other"/>, both bound already, joined by <paramref name="join"/>:
-            /// a value when both have one, and the problems of each, this one's first. Unlike
-            /// <see cref="SelectMany{TNext}"/>, the other's problems are kept when this has no value.
-            /// </summary>
-            public Bound<TResult> Zip<TOther, TResult>(Bound<TOther> other, global::System.Func<T, TOther, TResult> join)
-                where TOther : notnull
-                where TResult : notnull =>
-                new Bound<TResult>(
-                    HasValue && other.HasValue,
-                    HasErrors || other.HasErrors,
-                    HasValue && other.HasValue ? join(_value, other._value) : default!,
-                    Concat(_problems, other._problems));
-
-            /// <summary>The same value and state, without its problems: what a node that reads this one gets, since the problems are this one's to report.</summary>
-            internal Bound<T> WithoutProblems() => new Bound<T>(HasValue, HasErrors, _value, null);
-
-            internal static global::System.Collections.Generic.IReadOnlyList<Problem>? Concat(global::System.Collections.Generic.IReadOnlyList<Problem>? first, global::System.Collections.Generic.IReadOnlyList<Problem>? second)
-            {
-                if (first is not { Count: > 0 })
-                {
-                    return second;
-                }
-
-                if (second is not { Count: > 0 })
-                {
-                    return first;
-                }
-
-                var both = new global::System.Collections.Generic.List<Problem>(first);
-                both.AddRange(second);
-                return both;
-            }
-
-            internal static Bound<T> Make(bool hasValue, bool hasErrors, T value, global::System.Collections.Generic.IReadOnlyList<Problem>? problems) =>
-                new Bound<T>(hasValue, hasErrors, value, problems);
-
-            public override string ToString() =>
-                HasValue ? (HasErrors ? $"Recovered({_value})" : $"Ok({_value})") : HasErrors ? "Failed" : "Absent";
-        }
-
-        /// <summary>Makes a <see cref="Bound{T}"/> from a bind.</summary>
-        public static class Bound
-        {
-            /// <summary>A part that is there: Ok, or failed when its bind gave null.</summary>
-            public static Bound<T> From<T>(T? value)
-                where T : class =>
-                value is null ? Bound<T>.Failed : Bound<T>.Of(value);
-
-            /// <inheritdoc cref="From{T}(T)"/>
-            public static Bound<T> From<T>(T? value)
-                where T : struct =>
-                value is { } bound ? Bound<T>.Of(bound) : Bound<T>.Failed;
-
-            /// <summary>Binds a part when the text has it; absent when <paramref name="syntax"/> is null.</summary>
-            public static Bound<T> Optional<TSyntax, T>(TSyntax? syntax, global::System.Func<TSyntax, T?> bind)
-                where TSyntax : class
-                where T : class =>
-                syntax is null ? Bound<T>.Absent : From(bind(syntax));
-
-            /// <inheritdoc cref="Optional{TSyntax, T}(TSyntax, global::System.Func{TSyntax, T})"/>
-            public static Bound<T> Optional<TSyntax, T>(TSyntax? syntax, global::System.Func<TSyntax, T?> bind)
-                where TSyntax : class
-                where T : struct =>
-                syntax is null ? Bound<T>.Absent : From(bind(syntax));
-
-            /// <summary>
-            /// Binds every item, so each finds its problems, and gives their values in order. It
-            /// has the problems of every item, and a value when every item has one.
-            /// </summary>
-            public static Bound<global::System.Collections.Generic.IReadOnlyList<T>> All<TItem, T>(global::System.Collections.Generic.IEnumerable<TItem> items, global::System.Func<TItem, Bound<T>> bind)
-                where T : notnull
-            {
-                var values = new global::System.Collections.Generic.List<T>();
-                var hasValue = true;
-                var hasErrors = false;
-                global::System.Collections.Generic.IReadOnlyList<Problem>? problems = null;
-                foreach (var item in items)
-                {
-                    var part = bind(item);
-                    hasErrors |= part.HasErrors;
-                    problems = Bound<T>.Concat(problems, part.Problems);
-                    if (part.TryGet(out var value))
-                    {
-                        values.Add(value);
-                    }
-                    else
-                    {
-                        hasValue = false;
-                    }
-                }
-
-                return Bound<global::System.Collections.Generic.IReadOnlyList<T>>.Make(hasValue, hasErrors, hasValue ? values : default!, problems);
-            }
-        }
-
-        /// <summary>
-        /// A section of the tree that binds on demand. Its processor runs the first time
-        /// <see cref="Value"/> is read, and only once; every later read gives the same
-        /// result. A node that other nodes refer to, such as a declaration, is a section; the
-        /// nodes inside it bind directly, in its processor. Make one with <see cref="Sections.Add{TResult}"/>.
-        /// </summary>
-        public sealed class Section<TResult>
-            where TResult : notnull
-        {
-            private readonly Sections _sections;
-
-            private global::System.Func<Bound<TResult>>? _process;
-
-            private Bound<TResult> _value;
-
-            internal Section(Sections sections, Node node, global::System.Func<Bound<TResult>> process)
-            {
-                _sections = sections;
-                _process = process;
-                Node = node;
-            }
-
-            /// <summary>The node the section binds.</summary>
-            public Node Node { get; }
-
-            /// <summary>
-            /// Whether its processor is running, so reading <see cref="Value"/> now would be a
-            /// cycle. A processor that reads another section checks this first, and reports the
-            /// cycle with <see cref="Sections.Evaluating"/>.
-            /// </summary>
-            public bool IsEvaluating { get; private set; }
-
-            /// <summary>Whether its processor has run.</summary>
-            public bool IsEvaluated => _process == null && !IsEvaluating;
-
-            /// <summary>The section's binding: its processor runs on the first read.</summary>
-            public Bound<TResult> Value
-            {
-                get
-                {
-                    Evaluate();
-                    return _value;
-                }
-            }
-
-            internal void Evaluate()
-            {
-                if (IsEvaluating)
-                {
-                    throw new global::System.InvalidOperationException("The section is being evaluated, so reading its value is a cycle; check IsEvaluating first");
-                }
-
-                if (_process is not { } process)
-                {
-                    return;
-                }
-
-                _process = null;
-                IsEvaluating = true;
-                _sections.Enter(Node);
-                try
-                {
-                    _value = process();
-                }
-                finally
-                {
-                    IsEvaluating = false;
-                    _sections.Leave();
-                }
-            }
-        }
-
-        /// <summary>
-        /// The sections of one binding. Each binds when it is first read, and
-        /// <see cref="EvaluateAll"/> binds the ones nothing read, so every section reports its
-        /// errors, once. It is the one part of binding that changes as binding goes on.
-        /// </summary>
-        public sealed class Sections
-        {
-            private readonly global::System.Collections.Generic.List<global::System.Action> _added = new global::System.Collections.Generic.List<global::System.Action>();
-
-            private readonly global::System.Collections.Generic.List<Node> _evaluating = new global::System.Collections.Generic.List<Node>();
-
-            private readonly global::System.Collections.Generic.List<Node> _evaluated = new global::System.Collections.Generic.List<Node>();
-
-            /// <summary>The nodes of the sections being evaluated, outermost first: the path of a cycle.</summary>
-            public global::System.Collections.Generic.IReadOnlyList<Node> Evaluating => _evaluating;
-
-            /// <summary>
-            /// The nodes of the sections evaluated so far, in the order they finished: each after
-            /// the sections it read, outside a cycle. Code that needs each declaration after the
-            /// ones it uses can take this order.
-            /// </summary>
-            public global::System.Collections.Generic.IReadOnlyList<Node> Evaluated => _evaluated;
-
-            /// <summary>A section of <paramref name="node"/> that binds with <paramref name="process"/> when it is first read.</summary>
-            public Section<TResult> Add<TResult>(Node node, global::System.Func<Bound<TResult>> process)
-                where TResult : notnull
-            {
-                var section = new Section<TResult>(this, node, process);
-                _added.Add(section.Evaluate);
-                return section;
-            }
-
-            /// <summary>Binds every section nothing has read yet, in the order they were added, and any they add.</summary>
-            public void EvaluateAll()
-            {
-                if (_evaluating.Count > 0)
-                {
-                    throw new global::System.InvalidOperationException("EvaluateAll runs once the processors are added, not inside one");
-                }
-
-                for (var i = 0; i < _added.Count; i++)
-                {
-                    _added[i]();
-                }
-            }
-
-            internal void Enter(Node node) => _evaluating.Add(node);
-
-            internal void Leave()
-            {
-                _evaluated.Add(_evaluating[_evaluating.Count - 1]);
-                _evaluating.RemoveAt(_evaluating.Count - 1);
-            }
-        }
-
-        /// <summary>
-        /// The stage of <see cref="Compile{TResult}"/> that reported a problem. A line with an
-        /// error from one stage gets no problems from the stages after it, so one mistake
-        /// reports one error.
-        /// </summary>
-        public enum Stage
-        {
-            /// <summary>Reported by <see cref="Lex"/>.</summary>
-            Lexical,
-
-            /// <summary>Reported by the parser, or by a binder that checks what the grammar leaves to it.</summary>
-            Syntax,
-
-            /// <summary>Reported by the binder.</summary>
-            Semantic,
-        }
-
-        /// <summary>An error or warning in the text, from one stage of <see cref="Compile{TResult}"/>.</summary>
-        public sealed class Problem
-        {
-            public Problem(Stage stage, Span span, string message, bool isError = true, string? code = null)
-            {
-                Stage = stage;
-                Span = span;
-                Message = message;
-                IsError = isError;
-                Code = code;
-            }
-
-            public Stage Stage { get; }
-
-            /// <summary>Where the problem is in the text.</summary>
-            public Span Span { get; }
-
-            public string Message { get; }
-
-            /// <summary>Whether it is an error; false for a warning.</summary>
-            public bool IsError { get; }
-
-            /// <summary>The reporter's own code for the problem, for a tool that sorts problems by kind; null for none.</summary>
-            public string? Code { get; }
-
-            public override string ToString() => $"{Span}: {Message}";
-        }
-
-        /// <summary>
-        /// Where <see cref="Lex"/> and a binder report problems, at the stage that is running.
-        /// A new one is at the semantic stage, to run a binder on its own.
-        /// </summary>
-        public sealed class Problems
-        {
-            private readonly global::System.Collections.Generic.List<Problem> _reported = new global::System.Collections.Generic.List<Problem>();
-
-            /// <summary>The stage that is running.</summary>
-            public Stage Stage { get; internal set; } = Stage.Semantic;
-
-            /// <summary>The problems reported so far, in the order they were reported.</summary>
-            public global::System.Collections.Generic.IReadOnlyList<Problem> Reported => _reported;
-
-            public void Error(Span span, string message, string? code = null) => Report(new Problem(Stage, span, message, true, code));
-
-            public void Warning(Span span, string message, string? code = null) => Report(new Problem(Stage, span, message, false, code));
-
-            /// <summary>
-            /// An error in the form of the text that the grammar doesn't catch, such as a line out
-            /// of order. It is a syntax error, so the line gets no semantic errors.
-            /// </summary>
-            public void SyntaxError(Span span, string message, string? code = null) => Report(new Problem(Stage.Syntax, span, message, true, code));
-
-            public void Report(Problem problem) => _reported.Add(problem);
-        }
-
-        /// <summary>
-        /// The last stage of <see cref="Compile{TResult}"/>: turns the tree into
-        /// <typeparamref name="TResult"/>. It runs on every tree, broken or not, so every error
-        /// shows at once. Bind with switches over the views, and <see cref="All"/> for lists.
-        /// </summary>
-        public interface IBinder<TResult>
-        {
-            /// <summary>The result, or null when the binder reported an error.</summary>
-            TResult? Bind(FileSyntax root, Problems problems);
-        }
-
-        /// <summary>A place in the text that names a node: a name, and the node that declares it.</summary>
-        public sealed class Reference
-        {
-            public Reference(Span span, Node target)
-            {
-                Span = span;
-                Target = target;
-            }
-
-            /// <summary>Where the text names the node.</summary>
-            public Span Span { get; }
-
-            /// <summary>The node it names.</summary>
-            public Node Target { get; }
-
-            public override string ToString() => $"{Span} -> {Target}";
-        }
-
-        /// <summary>What <see cref="Compile{TResult}"/> gives: the tree, the binder's result, and the problems.</summary>
-        public sealed class Compilation<TResult>
-        {
-            public Compilation(FileSyntax syntax, TResult? value, global::System.Collections.Generic.IReadOnlyList<Problem> problems, global::System.Collections.Generic.IReadOnlyList<Reference>? references = null)
-            {
-                Syntax = syntax;
-                Value = value;
-                Problems = problems;
-                References = references ?? global::System.Array.Empty<Reference>();
-            }
-
-            /// <summary>The places the text names a node, in the order binding read them: each read that gave a span.</summary>
-            public global::System.Collections.Generic.IReadOnlyList<Reference> References { get; }
-
-            /// <summary>The tree, always there, with Error and Misplaced nodes where the text is broken.</summary>
-            public FileSyntax Syntax { get; }
-
-            /// <summary>The binder's result; null when there are errors.</summary>
-            public TResult? Value { get; }
-
-            /// <summary>One error per line at most, in the order of their position.</summary>
-            public global::System.Collections.Generic.IReadOnlyList<Problem> Problems { get; }
-
-            public bool HasErrors => global::System.Linq.Enumerable.Any(Problems, p => p.IsError);
-        }
-
-        /// <summary>
-        /// The first stage of <see cref="Compile{TResult}"/>: the tokens of
-        /// <paramref name="text"/>, ending with an EndOfFile token. A part it can't read is
-        /// reported in <paramref name="problems"/> and given as an Error token.
-        /// </summary>
-        private static partial global::System.Collections.Generic.IReadOnlyList<Token> Lex(string text, Problems problems);
-
-        /// <summary>Lexes and parses <paramref name="text"/>, then binds the tree with <paramref name="binder"/>.</summary>
-        public static Compilation<TResult> Compile<TResult>(string text, IBinder<TResult> binder) => Compile(text, binder.Bind);
-
-        /// <summary>Lexes and parses <paramref name="text"/>, with the tree as the result: for a language whose binder isn't written yet.</summary>
-        public static Compilation<FileSyntax> Compile(string text) => Compile<FileSyntax>(text, (root, _) => root);
-
-        /// <summary>
-        /// The terminals the grammar lets stand at the first token of <paramref name="text"/>
-        /// that starts at <paramref name="offset"/> or after it, layout aside: see
-        /// <see cref="ExpectedAt(global::System.Collections.Generic.IReadOnlyList{Token}, int)"/>.
-        /// An editor gives it the text up to the cursor and the word being typed there.
-        /// </summary>
-        public static global::System.Collections.Generic.IReadOnlyList<string> ExpectedAt(string text, int offset)
-        {
-            var tokens = Lex(text, new Problems { Stage = Stage.Lexical });
-            var index = 0;
-            while (index < tokens.Count - 1
-                && (tokens[index].Span.Start < offset || Matches(tokens[index], "NEWLINE") || Matches(tokens[index], "INDENT") || Matches(tokens[index], "DEDENT")))
-            {
-                index++;
-            }
-
-            return ExpectedAt(tokens, index);
-        }
-
-        private static Compilation<TResult> Compile<TResult>(string text, global::System.Func<FileSyntax, Problems, TResult?> bind, global::System.Collections.Generic.IReadOnlyList<Reference>? references = null)
-        {
-            var problems = new Problems { Stage = Stage.Lexical };
-            var parse = Parse(Lex(text, problems));
-            foreach (var error in parse.Diagnostics)
-            {
-                problems.Report(new Problem(Stage.Syntax, error.Span, error.Message));
-            }
-
-            var syntax = new FileSyntax(parse.Root);
-            problems.Stage = Stage.Semantic;
-            var value = bind(syntax, problems);
-            var kept = OnePerLine(text, problems.Reported);
-            return new Compilation<TResult>(syntax, global::System.Linq.Enumerable.Any(kept, p => p.IsError) ? default : value, kept, references);
-        }
-
-        /// <summary>
-        /// The problems that are first on their line: a line with an error from one stage gets
-        /// none from the stages after it. Sorted by position, in the order reported where two start together.
-        /// </summary>
-        private static global::System.Collections.Generic.IReadOnlyList<Problem> OnePerLine(string text, global::System.Collections.Generic.IReadOnlyList<Problem> problems)
-        {
-            var keep = new bool[problems.Count];
-            var broken = new global::System.Collections.Generic.HashSet<int>();
-            foreach (var stage in new[] { Stage.Lexical, Stage.Syntax, Stage.Semantic })
-            {
-                var lines = new global::System.Collections.Generic.List<int>();
-                for (var i = 0; i < problems.Count; i++)
-                {
-                    var line = LineStart(text, problems[i].Span.Start);
-                    if (problems[i].Stage == stage && !broken.Contains(line))
-                    {
-                        keep[i] = true;
-                        if (problems[i].IsError)
-                        {
-                            lines.Add(line);
-                        }
-                    }
-                }
-
-                broken.UnionWith(lines);
-            }
-
-            return global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.OrderBy(global::System.Linq.Enumerable.Where(problems, (p, i) => keep[i]), p => p.Span.Start));
-        }
-
-        /// <summary>Where the line holding <paramref name="offset"/> starts.</summary>
-        private static int LineStart(string text, int offset)
-        {
-            var before = global::System.Math.Min(offset, text.Length) - 1;
-            return before < 0 ? 0 : text.LastIndexOf('\n', before) + 1;
-        }
-
-        /// <summary>
-        /// The binding of <paramref name="node"/>, as a switch over the views, with the
-        /// problems it finds. Binding calls it once for each node it binds: the first time
-        /// something reads the node with <see cref="Binding.Read{T}"/>, or in the sweep. A node
-        /// its parent binds, such as an expression inside a statement, gives Absent, and its
-        /// parent binds it directly, with its problems.
-        /// </summary>
-        private static partial Bound<global::Nosfy.Compiler.Binding.BoundItem> Process(Syntax node, Binding binding);
-
-        /// <summary>
-        /// What every node's processor can read, built once from <paramref name="root"/> before
-        /// anything binds, such as the names the text declares; <see cref="Binding.Context"/>
-        /// gives it. Build it from the syntax alone: nothing has bound yet.
-        /// </summary>
-        private static partial global::Nosfy.Compiler.Binding.FileFacts Prepare(FileSyntax root, global::Nosfy.Compiler.Binding.BindOptions input);
-
-        /// <summary>
-        /// One binding of a tree with <see cref="Process"/>. A node binds the first time
-        /// something reads it, starting from the root; reading a node that is binding is a
-        /// cycle. Each node's problems are its own: a node that reads another gets its value,
-        /// and whether it is wrong, but not its problems, so each problem is reported once.
-        /// </summary>
-        public sealed class Binding
-        {
-            private readonly Sections _sections = new Sections();
-
-            private readonly global::System.Collections.Generic.Dictionary<Node, Section<global::Nosfy.Compiler.Binding.BoundItem>> _byNode =
-                new global::System.Collections.Generic.Dictionary<Node, Section<global::Nosfy.Compiler.Binding.BoundItem>>();
-
-            /// <summary>The nodes in the order they were first read, which is the order their problems are reported in: a node's before those of the nodes it reads.</summary>
-            private readonly global::System.Collections.Generic.List<Node> _read = new global::System.Collections.Generic.List<Node>();
-
-            private readonly global::System.Collections.Generic.List<Reference> _references = new global::System.Collections.Generic.List<Reference>();
-
-            private Binding(global::Nosfy.Compiler.Binding.FileFacts context) => Context = context;
-
-            /// <summary>What <see cref="Prepare"/> built from the tree, before anything bound.</summary>
-            internal global::Nosfy.Compiler.Binding.FileFacts Context { get; }
-            /// <summary>The nodes being bound, outermost first: the path of a cycle.</summary>
-            public global::System.Collections.Generic.IReadOnlyList<Node> Evaluating => _sections.Evaluating;
-
-            /// <summary>The nodes bound so far, in the order they finished: each after the nodes it read, outside a cycle.</summary>
-            public global::System.Collections.Generic.IReadOnlyList<Node> Evaluated => _sections.Evaluated;
-
-            /// <summary>
-            /// Binds the tree under <paramref name="root"/>: the root, and what it reads; with
-            /// <paramref name="sweep"/>, every other node that binds on its own too, in tree
-            /// order. Gives the root's binding as <typeparamref name="T"/>, and reports the
-            /// problems of every node that bound in <paramref name="problems"/>, and the places
-            /// the text named a node in <paramref name="references"/>.
-            /// </summary>
-            internal static Bound<T> Run<T>(FileSyntax root, global::Nosfy.Compiler.Binding.BindOptions input, bool sweep, Problems problems, global::System.Collections.Generic.List<Reference> references)
-                where T : notnull
-            {
-                var binding = new Binding(Prepare(root, input));
-                var bound = binding.Read<T>(root.Node);
-                if (sweep)
-                {
-                    binding.Sweep(root.Node);
-                }
-
-                foreach (var node in binding._read)
-                {
-                    foreach (var problem in binding._byNode[node].Value.Problems)
-                    {
-                        problems.Report(problem);
-                    }
-                }
-
-                references.AddRange(binding._references);
-                return bound;
-            }
-
-            /// <summary>
-            /// Reads <paramref name="node"/> if it binds on its own, then looks inside it if it
-            /// can hold a node that does, so the nodes bind in tree order.
-            /// </summary>
-            private void Sweep(Node node)
-            {
-                if (IsSection(node.Kind))
-                {
-                    Read<global::Nosfy.Compiler.Binding.BoundItem>(node);
-                }
-
-                if (HoldsSections(node.Kind))
-                {
-                    for (var i = 0; i < node.Children.Count; i++)
-                    {
-                        if (node.Children[i] is Node child)
-                        {
-                            Sweep(child);
-                        }
-                    }
-                }
-            }
-
-            /// <summary>Whether a node of <paramref name="kind"/> binds on its own, so the sweep reads it.</summary>
-            private static bool IsSection(Kind kind) => kind is Kind.File or Kind.Rule or Kind.Selector;
-
-            /// <summary>Whether a node of <paramref name="kind"/> can hold one that binds on its own, so the sweep looks inside it.</summary>
-            private static bool HoldsSections(Kind kind) => kind is Kind.Assembly or Kind.Block or Kind.Body or Kind.Conversion or Kind.Effect or Kind.Factor or Kind.File or Kind.FileBody or Kind.Fix or Kind.FixBody or Kind.Item or Kind.Line or Kind.Locate or Kind.OrExpr or Kind.Primary or Kind.Rule or Kind.RuleBody or Kind.RuleCase or Kind.Selector or Kind.SelectorBlock or Kind.SelectorItem or Kind.Term or Kind.Misplaced;
-
-            /// <summary>Whether <paramref name="node"/> is binding, so reading it now would be a cycle; <see cref="Evaluating"/> gives the path.</summary>
-            public bool IsEvaluating(Node node) => _byNode.TryGetValue(node, out var section) && section.IsEvaluating;
-
-            /// <summary>
-            /// The binding of <paramref name="node"/>: <see cref="Process"/> binds it now, or it
-            /// gives the result again. It has the node's value and whether it is wrong, but not
-            /// its problems, which are the node's to report. <typeparamref name="T"/> is the case
-            /// the node binds to, or a union that holds it. Reading a node that is binding
-            /// throws: where the language allows a cycle, check <see cref="IsEvaluating"/> first.
-            /// </summary>
-            public Bound<T> Read<T>(Node node)
-                where T : notnull
-            {
-                if (!_byNode.TryGetValue(node, out var section))
-                {
-                    section = _sections.Add(node, () => Process(Syntax.From(node), this));
-                    _byNode.Add(node, section);
-                    _read.Add(node);
-                }
-
-                return section.Value.WithoutProblems().Select(As<T>);
-            }
-
-            /// <summary>
-            /// Reads <paramref name="node"/> as <see cref="Read{T}(Node)"/> does, for a name in the
-            /// text at <paramref name="reference"/> that refers to it, such as a variable's use
-            /// and its declaration. <see cref="Compilation{TResult}.References"/> keeps the pair,
-            /// so an editor can go from the name to the node, and find the names of a node.
-            /// </summary>
-            public Bound<T> Read<T>(Node node, Span reference)
-                where T : notnull
-            {
-                _references.Add(new Reference(reference, node));
-                return Read<T>(node);
-            }
-
-            /// <summary>The value as <typeparamref name="T"/>, looking inside unions.</summary>
-            private static T As<T>(global::Nosfy.Compiler.Binding.BoundItem bound)
-            {
-                object? value = bound;
-                while (value is not T)
-                {
-                    value = value is global::System.Runtime.CompilerServices.IUnion union
-                        ? union.Value
-                        : throw new global::System.InvalidOperationException($"The node bound to {bound}, which isn't a {typeof(T).Name}");
-                }
-
-                return (T)value;
-            }
-        }
-
-        /// <summary>
-        /// Lexes and parses <paramref name="text"/>, then binds the tree with
-        /// <see cref="Process"/>, from the root. The result is what the root binds to, as
-        /// <typeparamref name="T"/>.
-        /// </summary>
-        /// <param name="input">What <see cref="Prepare"/> builds the context with, from outside the text.</param>
-        /// <param name="sweep">
-        /// Whether to bind every node that binds on its own, so every node's problems are
-        /// reported, as an editor does. Without it, a node binds only when the root reads it,
-        /// directly or through others, so a part nothing uses isn't checked.
-        /// </param>
-        public static Compilation<T> Compile<T>(string text, global::Nosfy.Compiler.Binding.BindOptions input, bool sweep)
-            where T : notnull
-        {
-            var references = new global::System.Collections.Generic.List<Reference>();
-            return Compile<T>(text, (root, problems) => Binding.Run<T>(root, input, sweep, problems, references).TryGet(out var value) ? value : default, references);
-        }
-
         /// <summary>A syntax error that abandons the line: what was expected at a token.</summary>
         private sealed class Failure : global::System.Exception
         {
@@ -4948,7 +4052,7 @@ namespace Nosfy.Compiler.Language
         private sealed class Parser
         {
             private const string EndOfLine = "the end of the line";
-            private readonly global::System.Collections.Generic.IReadOnlyList<Token> _tokens;
+            private readonly global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyLexer.Token> _tokens;
             private readonly global::System.Collections.Generic.List<Diagnostic> _diagnostics = new global::System.Collections.Generic.List<Diagnostic>();
             private int _pos;
             private int _depth;
@@ -4973,7 +4077,7 @@ namespace Nosfy.Compiler.Language
                 }
             }
 
-            public Parser(global::System.Collections.Generic.IReadOnlyList<Token> tokens, int watch = -1)
+            public Parser(global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyLexer.Token> tokens, int watch = -1)
             {
                 _tokens = tokens;
                 _watch = watch;
@@ -5081,7 +4185,7 @@ namespace Nosfy.Compiler.Language
                 return false;
             }
 
-            private Token Peek(int k) => _tokens[global::System.Math.Min(_pos + k, _tokens.Count - 1)];
+            private global::Nosfy.Compiler.Language.NosfyLexer.Token Peek(int k) => _tokens[global::System.Math.Min(_pos + k, _tokens.Count - 1)];
 
             private bool At(int k, string terminal)
             {
@@ -5093,10 +4197,10 @@ namespace Nosfy.Compiler.Language
                 return terminal == "end of file" ? IsEnd(Peek(k)) : Matches(Peek(k), terminal);
             }
 
-            private static bool IsLayout(Token token) =>
+            private static bool IsLayout(global::Nosfy.Compiler.Language.NosfyLexer.Token token) =>
                 IsEnd(token) || Matches(token, "NEWLINE") || Matches(token, "INDENT") || Matches(token, "DEDENT");
 
-            private Token Advance()
+            private global::Nosfy.Compiler.Language.NosfyLexer.Token Advance()
             {
                 var token = _tokens[_pos];
                 if (IsEnd(token))
@@ -5172,7 +4276,7 @@ namespace Nosfy.Compiler.Language
                     }
                 }
 
-                return new Node(kind, children, start is { } s ? Span.FromBounds(s, end) : new Span(EndOfPrevious(from), 0));
+                return new Node(kind, children, start is { } s ? global::Nosfy.Compiler.Language.NosfyLexer.Span.FromBounds(s, end) : new global::Nosfy.Compiler.Language.NosfyLexer.Span(EndOfPrevious(from), 0));
             }
 
             /// <summary>
@@ -5416,12 +4520,12 @@ namespace Nosfy.Compiler.Language
                 }
 
                 var token = _tokens[failure.Index];
-                Span span;
+                global::Nosfy.Compiler.Language.NosfyLexer.Span span;
                 string found;
                 if (Matches(token, "INDENT") && failure.Expected != EndOfLine)
                 {
                     // The line ended before what was expected; the indented line after it isn't the mistake.
-                    (span, found) = (new Span(EndOfPrevious(failure.Index), 0), EndOfLine);
+                    (span, found) = (new global::Nosfy.Compiler.Language.NosfyLexer.Span(EndOfPrevious(failure.Index), 0), EndOfLine);
                 }
                 else if (Matches(token, "INDENT"))
                 {
@@ -5431,7 +4535,7 @@ namespace Nosfy.Compiler.Language
                 }
                 else if (IsLayout(token))
                 {
-                    (span, found) = (new Span(EndOfPrevious(failure.Index), 0), Describe(token));
+                    (span, found) = (new global::Nosfy.Compiler.Language.NosfyLexer.Span(EndOfPrevious(failure.Index), 0), Describe(token));
                 }
                 else
                 {
@@ -5467,7 +4571,7 @@ namespace Nosfy.Compiler.Language
                 if (into.Count == mark + 1 && into[mark] is Node line)
                 {
                     var children = new global::System.Collections.Generic.List<Element>(line.Children) { node };
-                    into[mark] = new Node(line.Kind, children, Span.FromBounds(line.Span.Start, global::System.Math.Max(line.Span.End, node.Span.End)));
+                    into[mark] = new Node(line.Kind, children, global::Nosfy.Compiler.Language.NosfyLexer.Span.FromBounds(line.Span.Start, global::System.Math.Max(line.Span.End, node.Span.End)));
                 }
                 else
                 {
@@ -5538,14 +4642,14 @@ namespace Nosfy.Compiler.Language
             {
                 switch (terminal)
                 {
-                    case "CodeBlock": return ExpectedLabel(TokenKind.CodeBlock) ?? "CodeBlock";
-                    case "DEDENT": return ExpectedLabel(TokenKind.Dedent) ?? "the end of the line";
-                    case "INDENT": return ExpectedLabel(TokenKind.Indent) ?? "an indented line";
-                    case "Identifier": return ExpectedLabel(TokenKind.Identifier) ?? "Identifier";
-                    case "Integer": return ExpectedLabel(TokenKind.Integer) ?? "Integer";
-                    case "NEWLINE": return ExpectedLabel(TokenKind.Newline) ?? "the end of the line";
-                    case "String": return ExpectedLabel(TokenKind.String) ?? "String";
-                    case "end of file": return ExpectedLabel(TokenKind.EndOfFile) ?? "the end of the file";
+                    case "CodeBlock": return ExpectedLabel(global::Nosfy.Compiler.Language.NosfyLexer.TokenKind.CodeBlock) ?? "CodeBlock";
+                    case "DEDENT": return ExpectedLabel(global::Nosfy.Compiler.Language.NosfyLexer.TokenKind.Dedent) ?? "the end of the line";
+                    case "INDENT": return ExpectedLabel(global::Nosfy.Compiler.Language.NosfyLexer.TokenKind.Indent) ?? "an indented line";
+                    case "Identifier": return ExpectedLabel(global::Nosfy.Compiler.Language.NosfyLexer.TokenKind.Identifier) ?? "Identifier";
+                    case "Integer": return ExpectedLabel(global::Nosfy.Compiler.Language.NosfyLexer.TokenKind.Integer) ?? "Integer";
+                    case "NEWLINE": return ExpectedLabel(global::Nosfy.Compiler.Language.NosfyLexer.TokenKind.Newline) ?? "the end of the line";
+                    case "String": return ExpectedLabel(global::Nosfy.Compiler.Language.NosfyLexer.TokenKind.String) ?? "String";
+                    case "end of file": return ExpectedLabel(global::Nosfy.Compiler.Language.NosfyLexer.TokenKind.EndOfFile) ?? "the end of the file";
                     default: return terminal;
                 }
             }

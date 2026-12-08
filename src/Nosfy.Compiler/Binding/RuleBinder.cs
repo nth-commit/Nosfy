@@ -9,7 +9,6 @@ using static Nosfy.Compiler.Binding.BoundProblems;
 using static Nosfy.Compiler.Language.TreeReading;
 using Kind = Nosfy.Compiler.Language.NosfyGrammar.Kind;
 using Node = Nosfy.Compiler.Language.NosfyGrammar.Node;
-using Problem = Nosfy.Compiler.Language.NosfyGrammar.Problem;
 
 namespace Nosfy.Compiler.Binding
 {
@@ -29,7 +28,7 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>Binds a rule, and checks its ID. No value when the rule has errors.</summary>
-        public NosfyGrammar.Bound<BoundRule> Bind(NosfyGrammar.RuleSyntax rule)
+        public Bound<BoundRule> Bind(NosfyGrammar.RuleSyntax rule)
         {
             var id = RuleId(rule);
             return BindRule(rule, id, Session.AnalyzerType).After(CheckRuleId(rule, id) is { } problem ? new[] { problem } : Array.Empty<Problem>());
@@ -37,7 +36,7 @@ namespace Nosfy.Compiler.Binding
 
         /// <summary>A rule's ID, or a missing one after 'rule' when the parser found none; the parser reported that.</summary>
         public static Token RuleId(NosfyGrammar.RuleSyntax rule) =>
-            rule.Identifier?.Token ?? new Token(TokenKind.Identifier, "", new TextSpan(FirstToken(rule.Node).Span.End, 0));
+            rule.Identifier?.Token ?? new Token(TokenKind.Identifier, "", new Span(FirstToken(rule.Node).Span.End, 0));
 
         /// <summary>Whether an ID has a rule ID's form.</summary>
         public static bool IsRuleId(string id) => RuleIdPattern.IsMatch(id);
@@ -82,7 +81,7 @@ namespace Nosfy.Compiler.Binding
         /// parser's error, and no other.
         /// </summary>
         // Rule ::= 'rule' Identifier String INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT
-        private NosfyGrammar.Bound<BoundRule> BindRule(NosfyGrammar.RuleSyntax rule, Token id, string defaultCategory)
+        private Bound<BoundRule> BindRule(NosfyGrammar.RuleSyntax rule, Token id, string defaultCategory)
         {
             var droppedAt = DroppedAtErrorsIn(rule.Node);
 
@@ -172,7 +171,7 @@ namespace Nosfy.Compiler.Binding
             var title = rule.String?.Text ?? "";
             var message = messageText is { } text
                 ? MessageBinder.BindMessage(text)
-                : NosfyGrammar.Bound<string>.Of(MessageBinder.EscapeFormat(title));
+                : Bound<string>.Of(MessageBinder.EscapeFormat(title));
             var cases = ruleCases.Count == 0
                 ? BindOnlyBody(body, message, messageText)
                 : BindCases(ruleCases, message, messageText);
@@ -337,14 +336,14 @@ namespace Nosfy.Compiler.Binding
         /// <summary>A rule without cases: its body is its one case, with the rule's message.</summary>
         /// <param name="message">The rule's message format; its problems are the rule's.</param>
         /// <param name="messageText">The rule's `message`; null when it has none.</param>
-        private NosfyGrammar.Bound<ImmutableArray<BoundCase>> BindOnlyBody(Body body, NosfyGrammar.Bound<string> message, Token? messageText)
+        private Bound<ImmutableArray<BoundCase>> BindOnlyBody(Body body, Bound<string> message, Token? messageText)
         {
             var (effect, fixes) = BindBody(body);
             var parts = effect.Zip(fixes, (e, f) => (Effect: e, Fixes: f));
             return parts
                 .SelectMany(bound => message.TryGet(out var format)
-                    ? NosfyGrammar.Bound<ImmutableArray<BoundCase>>.Of(ImmutableArray.Create(new BoundCase(format, bound.Effect, bound.Fixes)))
-                    : NosfyGrammar.Bound<ImmutableArray<BoundCase>>.Failed)
+                    ? Bound<ImmutableArray<BoundCase>>.Of(ImmutableArray.Create(new BoundCase(format, bound.Effect, bound.Fixes)))
+                    : Bound<ImmutableArray<BoundCase>>.Failed)
                 .Unless(parts.TryGet(out var bound) && message.HasValue && MessageBinder.CheckExpected(messageText, bound.Effect, "message", "rule") is { } expected
                     ? new[] { expected }
                     : Array.Empty<Problem>());
@@ -357,13 +356,13 @@ namespace Nosfy.Compiler.Binding
         /// </summary>
         /// <param name="ruleMessage">The rule's message format; its problems are the rule's.</param>
         /// <param name="ruleMessageText">The rule's `message`; null when it has none.</param>
-        private NosfyGrammar.Bound<ImmutableArray<BoundCase>> BindCases(List<Case> cases, NosfyGrammar.Bound<string> ruleMessage, Token? ruleMessageText)
+        private Bound<ImmutableArray<BoundCase>> BindCases(List<Case> cases, Bound<string> ruleMessage, Token? ruleMessageText)
         {
-            var ruleFormat = ruleMessage.TryGet(out var format) ? NosfyGrammar.Bound<string>.Of(format) : NosfyGrammar.Bound<string>.Failed;
+            var ruleFormat = ruleMessage.TryGet(out var format) ? Bound<string>.Of(format) : Bound<string>.Failed;
             var bound = cases
                 .Select(@case => (Case: @case, Message: @case.Message is { } caseMessage ? MessageBinder.BindMessage(caseMessage) : ruleFormat, Body: BindBody(@case.Body)))
                 .ToList();
-            return NosfyGrammar.Bound.All(bound, b =>
+            return Bound.All(bound, b =>
                 {
                     var parts = b.Message.Zip(b.Body.Effect.Zip(b.Body.Fixes, (e, f) => (Effect: e, Fixes: f)), (m, body) => new BoundCase(m, body.Effect, body.Fixes));
                     var expected = parts.TryGet(out var boundCase) ? MessageBinder.CheckExpected(b.Case.Message ?? ruleMessageText, boundCase.Effect, "message", "case") : null;
@@ -373,12 +372,12 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>A body's effect, and its fixes, which fail when a fix refers to an example the body hasn't.</summary>
-        private (NosfyGrammar.Bound<BoundEffect> Effect, NosfyGrammar.Bound<ImmutableArray<BoundFix>> Fixes) BindBody(Body body)
+        private (Bound<BoundEffect> Effect, Bound<ImmutableArray<BoundFix>> Fixes) BindBody(Body body)
         {
             // An effect that is missing, or didn't parse, has its error already.
             var effect = body.Effect is { Kind: Kind.Effect } node && new NosfyGrammar.EffectSyntax(node) is var syntax
                 ? Effects.BindEffect(FirstToken(node), syntax.Body?.ConditionLines ?? Array.Empty<NosfyGrammar.BlockLine>())
-                : NosfyGrammar.Bound<BoundEffect>.Failed;
+                : Bound<BoundEffect>.Failed;
             var fixes = Fixes.BindFixes(body.Fixes, body.Owner, effect);
             return (effect, fixes.Unless(ExampleReferenceErrors(body)));
         }

@@ -82,7 +82,7 @@ namespace Nosfy.LanguageServer
         public static DslLanguage Create(NosfyHost host)
         {
             var language = new NosfyLanguage(host);
-            return GeneratedLanguage.Create(typeof(NosfyGrammar), "nosfy", Compile) with
+            return GeneratedLanguage.Create(typeof(NosfyCompiler), "nosfy", Compile) with
             {
                 SymbolKindOf = node => node.Kind switch
                 {
@@ -99,7 +99,7 @@ namespace Nosfy.LanguageServer
 
         /// <summary>Compiles a file as the generator does, with a sweep, as a rule set named Rules.</summary>
         private static object Compile(string text) =>
-            NosfyGrammar.Compile<BoundRuleSet>(text, new BindOptions(ClassName, Source: SourceText.From(text)), sweep: true);
+            NosfyCompiler.Compile<BoundRuleSet>(text, new BindOptions(ClassName, Source: SourceText.From(text)), sweep: true);
 
         /// <summary>
         /// The runner's problems, each in a stage of its own: <c>c#</c> for a compiler error,

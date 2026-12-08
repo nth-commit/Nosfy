@@ -21,7 +21,7 @@ namespace Nosfy.Compiler.Language
     {
         public static ParseResult Parse(string text)
         {
-            var compilation = NosfyGrammar.Compile(text);
+            var compilation = NosfyCompiler.Compile(text);
             return new ParseResult(compilation.Syntax, compilation.Problems.Select(NosfyDiagnostics.From).ToImmutableArray());
         }
     }

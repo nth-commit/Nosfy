@@ -8,7 +8,6 @@ using Nosfy.Compiler.Language;
 using static Nosfy.Compiler.Binding.BoundProblems;
 using Kind = Nosfy.Compiler.Language.NosfyGrammar.Kind;
 using Node = Nosfy.Compiler.Language.NosfyGrammar.Node;
-using Problem = Nosfy.Compiler.Language.NosfyGrammar.Problem;
 
 namespace Nosfy.Compiler.Binding
 {
@@ -21,7 +20,7 @@ namespace Nosfy.Compiler.Binding
         /// <summary>Letters, digits and '_', in parts joined by '.' or '-'.</summary>
         private static readonly Regex NamePattern = new Regex(@"^\w+([.-]\w+)*$", RegexOptions.CultureInvariant);
 
-        public static NosfyGrammar.Bound<ImmutableArray<BoundAssembly>> Bind(IEnumerable<Node> items, AliasFacts aliases)
+        public static Bound<ImmutableArray<BoundAssembly>> Bind(IEnumerable<Node> items, AliasFacts aliases)
         {
             var problems = new List<Problem>();
             var assemblies = ImmutableArray.CreateBuilder<BoundAssembly>();
@@ -68,11 +67,11 @@ namespace Nosfy.Compiler.Binding
                 assemblies.Add(new BoundAssembly(name.Text, provides.ToImmutable()));
             }
 
-            return NosfyGrammar.Bound<ImmutableArray<BoundAssembly>>.Of(assemblies.ToImmutable()).With(problems);
+            return Bound<ImmutableArray<BoundAssembly>>.Of(assemblies.ToImmutable()).With(problems);
         }
 
         /// <summary>An exact name, or one followed by `.**`, so that the longest name is always the closest.</summary>
-        private static NosfyGrammar.Bound<BoundProvides> BindProvides(NosfyGrammar.ProvidesSyntax line, AliasFacts aliases)
+        private static Bound<BoundProvides> BindProvides(NosfyGrammar.ProvidesSyntax line, AliasFacts aliases)
         {
             var parts = line.PatternParts;
             var span = TextSpan.FromBounds(parts[0].Node.Span.Start, parts[parts.Count - 1].Node.Span.End);

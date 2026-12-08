@@ -22,7 +22,7 @@ namespace Nosfy.Compiler.Binding
         {
         }
 
-        public NosfyGrammar.Bound<BoundRuleSet> Bind(NosfyGrammar.FileSyntax syntax)
+        public Bound<BoundRuleSet> Bind(NosfyGrammar.FileSyntax syntax)
         {
             var facts = Session.Facts;
             var className = facts.Options.ClassName;
@@ -68,12 +68,12 @@ namespace Nosfy.Compiler.Binding
             // binds sooner. Each reports its own problems.
             foreach (var selector in items.Where(i => i.Kind == Kind.Selector))
             {
-                Session.Binding.Read<BoundPredicate>(selector);
+                Session.Binding.Read<BoundPredicate>(new NosfyGrammar.SelectorSyntax(selector));
             }
 
             var bound = items
                 .Where(item => item.Kind == Kind.Rule)
-                .Select(rule => Session.Binding.Read<BoundRule>(rule))
+                .Select(rule => Session.Binding.Read<BoundRule>(new NosfyGrammar.RuleSyntax(rule)))
                 .Where(rule => rule.HasValue)
                 .Select(rule => rule.Value)
                 .ToImmutableArray();

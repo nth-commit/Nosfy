@@ -5,7 +5,6 @@ using System.Text;
 using Microsoft.CodeAnalysis.Text;
 using Nosfy.Compiler.Language;
 using static Nosfy.Compiler.Binding.BoundProblems;
-using Problem = Nosfy.Compiler.Language.NosfyGrammar.Problem;
 
 namespace Nosfy.Compiler.Binding
 {
@@ -38,12 +37,12 @@ namespace Nosfy.Compiler.Binding
         };
 
         /// <summary>A template's C#, written out.</summary>
-        public NosfyGrammar.Bound<TemplateCode> Expand(Token template)
+        public Bound<TemplateCode> Expand(Token template)
         {
             var code = new TemplateCode();
             return ExpandTemplate(template, template.Text, 0, code, nested: false, out _) is { } problem
                 ? Fail<TemplateCode>(problem)
-                : NosfyGrammar.Bound<TemplateCode>.Of(code);
+                : Bound<TemplateCode>.Of(code);
         }
 
         /// <summary>
@@ -61,7 +60,7 @@ namespace Nosfy.Compiler.Binding
             int[] map) =>
             diagnostics
                 .Where(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error)
-                .Select(error => new Problem(NosfyGrammar.Stage.Semantic, TemplatePlace(template, error.Span, before, length, map), error.Message, true, error.Id))
+                .Select(error => new Problem(Stage.Semantic, TemplatePlace(template, error.Span, before, length, map), error.Message, true, error.Id))
                 .ToList();
 
         /// <summary>

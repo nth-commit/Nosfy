@@ -120,11 +120,11 @@ namespace Nosfy.Compiler.Binding
     /// </summary>
     internal sealed record AliasFacts(
         ImmutableDictionary<string, string> Targets,
-        ImmutableArray<NosfyGrammar.Problem> Errors)
+        ImmutableArray<Problem> Errors)
     {
         public static AliasFacts Of(IEnumerable<NosfyGrammar.AliasSyntax> aliases) =>
             aliases.Aggregate(
-                new AliasFacts(ImmutableDictionary<string, string>.Empty, ImmutableArray<NosfyGrammar.Problem>.Empty),
+                new AliasFacts(ImmutableDictionary<string, string>.Empty, ImmutableArray<Problem>.Empty),
                 (read, alias) => read.With(alias));
 
         /// <summary>
@@ -159,7 +159,7 @@ namespace Nosfy.Compiler.Binding
     internal sealed record SelectorFacts(
         ImmutableDictionary<string, Node> ByName,
         ImmutableDictionary<Node, string> Names,
-        ImmutableArray<NosfyGrammar.Problem> Errors)
+        ImmutableArray<Problem> Errors)
     {
         public static SelectorFacts Of(IEnumerable<Node> items, AliasFacts aliases)
         {

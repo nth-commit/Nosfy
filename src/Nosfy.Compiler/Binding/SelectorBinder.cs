@@ -6,7 +6,6 @@ using Microsoft.CodeAnalysis.Text;
 using Nosfy.Compiler.Language;
 using static Nosfy.Compiler.Binding.BoundProblems;
 using static Nosfy.Compiler.Language.TreeReading;
-using Problem = Nosfy.Compiler.Language.NosfyGrammar.Problem;
 using Kind = Nosfy.Compiler.Language.NosfyGrammar.Kind;
 using Node = Nosfy.Compiler.Language.NosfyGrammar.Node;
 
@@ -38,21 +37,21 @@ namespace Nosfy.Compiler.Binding
             }
 
             var binding = Session.Binding;
-            if (binding.IsEvaluating(selector))
+            if (binding.IsEvaluating(new NosfyGrammar.SelectorSyntax(selector)))
             {
                 var path = binding.Evaluating;
-                var loop = path.Skip(IndexOf(path, selector)).Select(n => new NosfyGrammar.SelectorSyntax(n).Identifier!.Text).Append(reference.Text);
+                var loop = path.Skip(IndexOf(path, selector)).Select(unit => new NosfyGrammar.SelectorSyntax(unit.Node).Identifier!.Text).Append(reference.Text);
                 return (true, Error(reference.Span, $"Selector '{reference.Text}' refers to itself: {string.Join(" -> ", loop)}"));
             }
 
             // The reference's span lets an editor go from the name to the selector.
-            binding.Read<BoundPredicate>(selector, reference.Span);
+            binding.Read<BoundPredicate>(new NosfyGrammar.SelectorSyntax(selector), reference.Span);
             return (true, null);
         }
 
         /// <summary>A selector's condition, binding it if nothing has; null for one that failed, is binding, or doesn't exist.</summary>
         public BoundPredicate? ConditionOf(string name) =>
-            ByName.TryGetValue(name, out var selector) && !Session.Binding.IsEvaluating(selector) && Session.Binding.Read<BoundPredicate>(selector).TryGet(out var condition)
+            ByName.TryGetValue(name, out var selector) && !Session.Binding.IsEvaluating(new NosfyGrammar.SelectorSyntax(selector)) && Session.Binding.Read<BoundPredicate>(new NosfyGrammar.SelectorSyntax(selector)).TryGet(out var condition)
                 ? condition
                 : (BoundPredicate?)null;
 
@@ -62,21 +61,21 @@ namespace Nosfy.Compiler.Binding
         /// </summary>
         public ImmutableArray<BoundSelector> Ordered() =>
             Session.Binding.Evaluated
-                .Where(Session.Facts.Selectors.Names.ContainsKey)
-                .Select(node => (Name: Session.Facts.Selectors.Names[node], Condition: Session.Binding.Read<BoundPredicate>(node)))
+                .Where(unit => Session.Facts.Selectors.Names.ContainsKey(unit.Node))
+                .Select(unit => (Name: Session.Facts.Selectors.Names[unit.Node], Condition: Session.Binding.Read<BoundPredicate>(unit)))
                 .Where(selector => selector.Condition.HasValue)
                 .Select(selector => new BoundSelector(selector.Name, selector.Condition.Value))
                 .ToImmutableArray();
 
         /// <summary>A selector's lines, then its condition.</summary>
-        public NosfyGrammar.Bound<BoundPredicate> Bind(NosfyGrammar.SelectorSyntax selector) =>
+        public Bound<BoundPredicate> Bind(NosfyGrammar.SelectorSyntax selector) =>
             Conditions.BindConditions(ConditionBinder.Segments(selector.ConditionLines), 0, ConditionContext.Symbol).After(CheckSelectorLines(selector));
 
-        private static int IndexOf(IReadOnlyList<Node> path, Node node)
+        private static int IndexOf(IReadOnlyList<BindingUnit> path, Node node)
         {
             for (var i = 0; i < path.Count; i++)
             {
-                if (path[i] == node)
+                if (path[i].Node == node)
                 {
                     return i;
                 }

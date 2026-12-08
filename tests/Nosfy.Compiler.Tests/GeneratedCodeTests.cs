@@ -20,8 +20,8 @@ namespace Nosfy.Compiler.Tests
     public class GeneratedCodeTests
     {
         /// <summary>
-        /// The parser Nosfy.Compiler builds from nosfy.ebnf. Nosfy.Compiler has the union
-        /// types in its Polyfills.cs, so the generator adds none.
+        /// The lexer's tokens, the parser and the compiler Nosfy.Compiler builds from nosfy.ebnf.
+        /// Nosfy.Compiler has the union types in its Polyfills.cs, so the generator adds none.
         /// </summary>
         [Fact]
         public Task Nosfy_parser() =>
@@ -30,6 +30,8 @@ namespace Nosfy.Compiler.Tests
                 "nosfy.ebnf",
                 Repository.Read("nosfy.ebnf"),
                 compiles: false,
+                Repository.Read("src/Nosfy.Compiler/Language/NosfyLexer.cs"),
+                Repository.Read("src/Nosfy.Compiler/Language/NosfyCompiler.cs"),
                 Repository.Read("src/Nosfy.Compiler/Polyfills.cs"));
 
         /// <param name="compiles">Whether the source and the generated code compile on their own, which the test checks.</param>
@@ -54,9 +56,9 @@ namespace Nosfy.Compiler.Tests
                 Assert.Empty(output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString()));
             }
 
-            // The attributes' source is the same for every grammar.
+            // The attributes' source, and Roslyn's [Embedded] that marks them, are the same for every grammar.
             var targets = result.GeneratedSources
-                .Where(s => s.HintName != "GeneratedAttributes.g.cs")
+                .Where(s => s.HintName is not ("MiniDslAttributes.g.cs" or "Microsoft.CodeAnalysis.EmbeddedAttribute.cs"))
                 .OrderBy(s => s.HintName, System.StringComparer.Ordinal)
                 .Select(s => new Target("cs", s.SourceText.ToString(), Path.GetFileNameWithoutExtension(s.HintName)));
             return Verify(targets).UseDirectory("GeneratedCode");

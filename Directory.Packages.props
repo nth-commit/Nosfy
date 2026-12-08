@@ -8,6 +8,8 @@
          that loads them. 4.14 is older than the compiler in SDK 9.0.300+ and 10.0. The Nosfy
          package depends on this Microsoft.CodeAnalysis.CSharp and carries this Workspaces. -->
     <RoslynVersion>4.14.0</RoslynVersion>
+    <!-- MiniDsl's generator, language server and playground ship together, at one version. -->
+    <MiniDslVersion>1.0.0-beta.14</MiniDslVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="$(RoslynVersion)" />
@@ -29,10 +31,10 @@
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
     <!-- The benchmarks compare the generated analyzers with BannedApiAnalyzers, on the same Roslyn. -->
     <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="4.14.0" />
-    <!-- MiniDsl generates NosfyGrammar from nosfy.ebnf. Its language server and playground host Nosfy's. -->
-    <PackageVersion Include="MiniDsl" Version="1.0.0-beta.4" />
-    <PackageVersion Include="MiniDsl.LanguageServer" Version="1.0.0-beta.4" />
-    <PackageVersion Include="MiniDsl.Playground" Version="1.0.0-beta.4" />
+    <!-- MiniDsl generates NosfyLexer, NosfyGrammar and NosfyCompiler from nosfy.ebnf. Its language server and playground host Nosfy's. -->
+    <PackageVersion Include="MiniDsl" Version="$(MiniDslVersion)" />
+    <PackageVersion Include="MiniDsl.LanguageServer" Version="$(MiniDslVersion)" />
+    <PackageVersion Include="MiniDsl.Playground" Version="$(MiniDslVersion)" />
     <!-- Package versions come from version.json and the git history. -->
     <PackageVersion Include="Nerdbank.GitVersioning" Version="3.10.94" />
   </ItemGroup>

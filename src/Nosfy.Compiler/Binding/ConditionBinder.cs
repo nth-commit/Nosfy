@@ -6,7 +6,6 @@ using Microsoft.CodeAnalysis.Text;
 using Nosfy.Compiler.Language;
 using static Nosfy.Compiler.Binding.BoundProblems;
 using static Nosfy.Compiler.Language.TreeReading;
-using Problem = Nosfy.Compiler.Language.NosfyGrammar.Problem;
 using Kind = Nosfy.Compiler.Language.NosfyGrammar.Kind;
 using Node = Nosfy.Compiler.Language.NosfyGrammar.Node;
 
@@ -184,7 +183,7 @@ namespace Nosfy.Compiler.Binding
         /// Lowers the conditions from <paramref name="from"/> on, joined by AND. An `in` or `to`
         /// takes every condition after it as its operand.
         /// </summary>
-        public NosfyGrammar.Bound<BoundPredicate> BindConditions(List<Segment> segments, int from, ConditionContext context)
+        public Bound<BoundPredicate> BindConditions(List<Segment> segments, int from, ConditionContext context)
         {
             var at = segments.FindIndex(from, s => s is NosfyGrammar.LocateSyntax);
             var operands = segments.GetRange(from, (at >= 0 ? at : segments.Count) - from);
@@ -200,23 +199,23 @@ namespace Nosfy.Compiler.Binding
         private static BoundPredicate And(ImmutableArray<BoundPredicate> predicates) =>
             predicates.Length == 1 ? predicates[0] : new BoundAndPredicate(predicates);
 
-        private NosfyGrammar.Bound<BoundPredicate> BindSegment(Segment segment, ConditionContext context) => segment switch
+        private Bound<BoundPredicate> BindSegment(Segment segment, ConditionContext context) => segment switch
         {
             NosfyGrammar.FactorSyntax factor => BindFactor(factor, context),
             NosfyGrammar.OrExprSyntax or => BindOr(or, context),
 
             // A locate keyword is bound with the conditions after it, in BindConditions.
-            NosfyGrammar.LocateSyntax => NosfyGrammar.Bound<BoundPredicate>.Failed,
+            NosfyGrammar.LocateSyntax => Bound<BoundPredicate>.Failed,
 
             // An effect binds its own conversion, in EffectBinder; anywhere else it is misplaced.
             ConversionSegment conversion => MisplacedConversion(conversion, context),
 
             // The parser reported why the line is broken; nothing more to say about it.
-            Unread => NosfyGrammar.Bound<BoundPredicate>.Failed,
+            Unread => Bound<BoundPredicate>.Failed,
         };
 
         /// <summary>Reports an `as` that isn't on one of an effect's own lines, and what is wrong inside it.</summary>
-        private NosfyGrammar.Bound<BoundPredicate> MisplacedConversion(ConversionSegment conversion, ConditionContext context)
+        private Bound<BoundPredicate> MisplacedConversion(ConversionSegment conversion, ConditionContext context)
         {
             var keyword = Keyword(conversion.Conversion.Node);
             var misplaced = Error(keyword.Span, context.Place == ConditionPlace.Symbol
@@ -227,19 +226,19 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>The conditions on the two sides of `as`, each testing a type on its own.</summary>
-        public (NosfyGrammar.Bound<BoundPredicate> Source, NosfyGrammar.Bound<BoundPredicate> Target) BindConversionParts(ConversionSegment conversion) =>
-            (conversion.Source is { } source ? BindOr(source, ConditionContext.Symbol) : NosfyGrammar.Bound<BoundPredicate>.Failed,
-             conversion.Conversion.Factor is { } target ? BindFactor(target, ConditionContext.Symbol) : NosfyGrammar.Bound<BoundPredicate>.Failed);
+        public (Bound<BoundPredicate> Source, Bound<BoundPredicate> Target) BindConversionParts(ConversionSegment conversion) =>
+            (conversion.Source is { } source ? BindOr(source, ConditionContext.Symbol) : Bound<BoundPredicate>.Failed,
+             conversion.Conversion.Factor is { } target ? BindFactor(target, ConditionContext.Symbol) : Bound<BoundPredicate>.Failed);
 
         // OrExpr ::= Term ( 'or' Term )*
-        private NosfyGrammar.Bound<BoundPredicate> BindOr(NosfyGrammar.OrExprSyntax or, ConditionContext context) =>
+        private Bound<BoundPredicate> BindOr(NosfyGrammar.OrExprSyntax or, ConditionContext context) =>
             or.Terms.Count == 1
                 ? BindTerm(or.Terms[0], context)
                 : BindJoined(or.Terms, t => Factors(t) is { Count: 1 } one ? NameTestOf(one[0]) : null, t => BindTerm(t, context))
                     .Select(operands => (BoundPredicate)new BoundOrPredicate(operands));
 
         // Term ::= Factor+
-        private NosfyGrammar.Bound<BoundPredicate> BindTerm(NosfyGrammar.TermSyntax term, ConditionContext context)
+        private Bound<BoundPredicate> BindTerm(NosfyGrammar.TermSyntax term, ConditionContext context)
         {
             var factors = Factors(term);
             return factors.Count == 1
@@ -248,19 +247,19 @@ namespace Nosfy.Compiler.Binding
         }
 
         // Factor ::= 'not' Factor | Primary
-        private NosfyGrammar.Bound<BoundPredicate> BindFactor(NosfyGrammar.FactorSyntax factor, ConditionContext context) => factor.Choice switch
+        private Bound<BoundPredicate> BindFactor(NosfyGrammar.FactorSyntax factor, ConditionContext context) => factor.Choice switch
         {
             NosfyGrammar.NotFactorSyntax not => not.Factor is { } operand
                 ? BindFactor(operand, context).Select(bound => (BoundPredicate)new BoundNotPredicate(bound))
-                : NosfyGrammar.Bound<BoundPredicate>.Failed,
+                : Bound<BoundPredicate>.Failed,
             NosfyGrammar.PrimarySyntax primary => BindPrimary(primary, context),
-            null => NosfyGrammar.Bound<BoundPredicate>.Failed,
+            null => Bound<BoundPredicate>.Failed,
         };
 
         /// <summary>Lowers the conditions the engine can test.</summary>
-        private NosfyGrammar.Bound<BoundPredicate> BindPrimary(NosfyGrammar.PrimarySyntax primary, ConditionContext context)
+        private Bound<BoundPredicate> BindPrimary(NosfyGrammar.PrimarySyntax primary, ConditionContext context)
         {
-            var failed = NosfyGrammar.Bound<BoundPredicate>.Failed;
+            var failed = Bound<BoundPredicate>.Failed;
             TextSpan span = primary.Node.Span;
             return primary.Choice switch
             {
@@ -299,10 +298,10 @@ namespace Nosfy.Compiler.Binding
             };
         }
 
-        private static NosfyGrammar.Bound<BoundPredicate> Of(BoundPredicate predicate) => NosfyGrammar.Bound<BoundPredicate>.Of(predicate);
+        private static Bound<BoundPredicate> Of(BoundPredicate predicate) => Bound<BoundPredicate>.Of(predicate);
 
         /// <summary>The lines of an `either` or `neither` block: one operand each.</summary>
-        private NosfyGrammar.Bound<ImmutableArray<BoundPredicate>> BindBlock(NosfyGrammar.BlockSyntax block, ConditionContext context)
+        private Bound<ImmutableArray<BoundPredicate>> BindBlock(NosfyGrammar.BlockSyntax block, ConditionContext context)
         {
             // A line the parser couldn't read, or read out of place, is reported already.
             var lines = block.Node.Children.OfType<NosfyGrammar.Node>()
@@ -311,7 +310,7 @@ namespace Nosfy.Compiler.Binding
             return BindJoined(
                 lines,
                 segments => segments is { Count: 1 } one ? NameTestOf(one[0]) : null,
-                segments => segments == null ? NosfyGrammar.Bound<BoundPredicate>.Failed : BindConditions(segments, 0, context));
+                segments => segments == null ? Bound<BoundPredicate>.Failed : BindConditions(segments, 0, context));
         }
 
         /// <summary>
@@ -319,7 +318,7 @@ namespace Nosfy.Compiler.Binding
         /// is bound with its effect, so any `to` here is misplaced.
         /// </summary>
         /// <param name="from">Where the locate's operand starts: every condition after the keyword.</param>
-        public NosfyGrammar.Bound<BoundPredicate> BindLocate(NosfyGrammar.LocateSyntax locate, List<Segment> segments, int from, ConditionContext context)
+        public Bound<BoundPredicate> BindLocate(NosfyGrammar.LocateSyntax locate, List<Segment> segments, int from, ConditionContext context)
         {
             var keyword = Keyword(locate.Node);
             if (keyword.Text == "in")
@@ -343,7 +342,7 @@ namespace Nosfy.Compiler.Binding
         /// signature. A method that takes a Reference tests a reference, so it can only be one of a
         /// reference occurrence's conditions.
         /// </summary>
-        private NosfyGrammar.Bound<BoundPredicate> BindCustom(NosfyGrammar.IdentifierToken method, ConditionContext context)
+        private Bound<BoundPredicate> BindCustom(NosfyGrammar.IdentifierToken method, ConditionContext context)
         {
             var name = method.Text;
             if (Session.Customs == null)
@@ -389,7 +388,7 @@ namespace Nosfy.Compiler.Binding
         /// `expression` tests whether a reference or conversion is in an expression tree, so it can only be one of such an
         /// occurrence's conditions.
         /// </summary>
-        private static NosfyGrammar.Bound<BoundPredicate> BindExpression(TextSpan span, ConditionContext context)
+        private static Bound<BoundPredicate> BindExpression(TextSpan span, ConditionContext context)
         {
             if (context.Place == ConditionPlace.Symbol)
             {
@@ -408,7 +407,7 @@ namespace Nosfy.Compiler.Binding
         /// `via M` tests the member a conversion's value is passed to, so it can only be one of a
         /// conversion occurrence's conditions. Its operand tests the member on its own.
         /// </summary>
-        private NosfyGrammar.Bound<BoundPredicate> BindVia(NosfyGrammar.ViaPrimarySyntax via, ConditionContext context)
+        private Bound<BoundPredicate> BindVia(NosfyGrammar.ViaPrimarySyntax via, ConditionContext context)
         {
             var keyword = Keyword(via.Node).Span;
             var misplaced = context.Place == ConditionPlace.Symbol
@@ -416,26 +415,26 @@ namespace Nosfy.Compiler.Binding
                 : !context.Conversion
                     ? Error(keyword, "'via' tests the method a converted value is passed to, so it belongs to an effect with 'as', as in 'forbid System.Linq.IQueryable as System.Collections.IEnumerable not via System.Linq.Queryable.*'")
                     : null;
-            var operand = via.Factor != null ? BindFactor(via.Factor, ConditionContext.Symbol) : NosfyGrammar.Bound<BoundPredicate>.Failed;
+            var operand = via.Factor != null ? BindFactor(via.Factor, ConditionContext.Symbol) : Bound<BoundPredicate>.Failed;
             return misplaced == null
                 ? operand.Select(method => (BoundPredicate)new BoundViaPredicate(method))
                 : Fail<BoundPredicate>(new[] { misplaced }.Concat(operand.Problems));
         }
 
-        private NosfyGrammar.Bound<BoundPredicate> BindRelation(BoundRelation kind, NosfyGrammar.FactorSyntax? operand) =>
+        private Bound<BoundPredicate> BindRelation(BoundRelation kind, NosfyGrammar.FactorSyntax? operand) =>
             operand != null
                 ? BindFactor(operand, ConditionContext.Symbol).Select(bound => (BoundPredicate)new BoundRelationPredicate(kind, bound))
-                : NosfyGrammar.Bound<BoundPredicate>.Failed;
+                : Bound<BoundPredicate>.Failed;
 
         /// <summary>`parameters (T, …)`: each name must be a type, so a C# type keyword stands for its System type.</summary>
-        private NosfyGrammar.Bound<BoundPredicate> BindParameters(NosfyGrammar.ParametersPrimarySyntax parameters)
+        private Bound<BoundPredicate> BindParameters(NosfyGrammar.ParametersPrimarySyntax parameters)
         {
             var list = parameters.ParameterList?.TypeRefs ?? Array.Empty<NosfyGrammar.TypeRefSyntax>();
-            return NosfyGrammar.Bound.All(list, type =>
+            return Bound.All(list, type =>
                 {
                     var parts = type.NameParts;
                     return parts.Count == 1 && parts[0].GenericSuffix == null && ReferenceBinder.CSharpTypeNames.TryGetValue(parts[0].Identifier?.Text ?? "", out var metadataName)
-                        ? NosfyGrammar.Bound<BoundTypeName>.Of(new BoundTypeName(metadataName, type.Node.Span))
+                        ? Bound<BoundTypeName>.Of(new BoundTypeName(metadataName, type.Node.Span))
                         : References.BindName(parts).Select(name => new BoundTypeName(name, type.Node.Span));
                 })
                 .SelectMany(types => parameters.Contains && types.Count == 0
@@ -444,7 +443,7 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>A single name in a condition: a C# type keyword names that type; any other name is a selector.</summary>
-        private NosfyGrammar.Bound<BoundPredicate> BindSelectorReference(NosfyGrammar.IdentifierToken reference)
+        private Bound<BoundPredicate> BindSelectorReference(NosfyGrammar.IdentifierToken reference)
         {
             if (ReferenceBinder.CSharpTypeNames.TryGetValue(reference.Text, out var metadataName))
             {
@@ -465,7 +464,7 @@ namespace Nosfy.Compiler.Binding
         /// Operands that all hold. Name tests among them join into one test of the name, since
         /// the prefix and suffix come off before the case is checked.
         /// </summary>
-        public NosfyGrammar.Bound<ImmutableArray<BoundPredicate>> BindOperands(IReadOnlyList<Segment> operands, ConditionContext context) =>
+        public Bound<ImmutableArray<BoundPredicate>> BindOperands(IReadOnlyList<Segment> operands, ConditionContext context) =>
             BindJoined(operands, NameTestOf, o => BindSegment(o, context));
 
         /// <summary>
@@ -474,11 +473,11 @@ namespace Nosfy.Compiler.Binding
         /// operands the same way.
         /// </summary>
         /// <param name="nameTestOf">The name test an operand is on its own; null for any other operand.</param>
-        private static NosfyGrammar.Bound<ImmutableArray<BoundPredicate>> BindJoined<T>(IReadOnlyList<T> operands, Func<T, NosfyGrammar.NameTestSyntax?> nameTestOf, Func<T, NosfyGrammar.Bound<BoundPredicate>> bind)
+        private static Bound<ImmutableArray<BoundPredicate>> BindJoined<T>(IReadOnlyList<T> operands, Func<T, NosfyGrammar.NameTestSyntax?> nameTestOf, Func<T, Bound<BoundPredicate>> bind)
         {
             // The name tests bind together, where the first of them stands.
             var nameTests = operands.Select(nameTestOf).OfType<NosfyGrammar.NameTestSyntax>().ToList();
-            return NosfyGrammar.Bound.All(
+            return Bound.All(
                     operands.Where(o => nameTestOf(o) is not { } test || test.Node == nameTests[0].Node),
                     o => nameTestOf(o) == null
                         ? bind(o)

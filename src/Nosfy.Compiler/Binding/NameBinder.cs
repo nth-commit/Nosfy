@@ -4,7 +4,6 @@ using System.Linq;
 using Nosfy.Compiler.Language;
 using static Nosfy.Compiler.Binding.BoundProblems;
 using static Nosfy.Compiler.Language.TreeReading;
-using Problem = Nosfy.Compiler.Language.NosfyGrammar.Problem;
 
 namespace Nosfy.Compiler.Binding
 {
@@ -31,7 +30,7 @@ namespace Nosfy.Compiler.Binding
             set?.Strings.Select(s => s.Token).ToList() ?? new List<Token>();
 
         /// <summary>Name tests side by side, as one test: a prefix, a suffix, a case and a word, each at most once.</summary>
-        public static NosfyGrammar.Bound<BoundNameShape> BindNameShape(IReadOnlyList<NosfyGrammar.NameTestSyntax> tests)
+        public static Bound<BoundNameShape> BindNameShape(IReadOnlyList<NosfyGrammar.NameTestSyntax> tests)
         {
             // Each kind of test counts once: the first of a kind is the name's, and each test reports what is wrong with it.
             var firsts = tests.GroupBy(test => NameKeyword(test).Text).ToDictionary(kind => kind.Key, kind => kind.First());
@@ -53,7 +52,7 @@ namespace Nosfy.Compiler.Binding
                     _ => "LowerSnake",
                 }
                 : "None";
-            return NosfyGrammar.Bound<BoundNameShape>.Of(new BoundNameShape(Values("prefix"), Values("suffix"), @case, Values("word")));
+            return Bound<BoundNameShape>.Of(new BoundNameShape(Values("prefix"), Values("suffix"), @case, Values("word")));
         }
 
         /// <summary>What is wrong with a name test: a second test of its kind, or an empty string.</summary>
@@ -78,11 +77,11 @@ namespace Nosfy.Compiler.Binding
         /// A file glob matches a document's name without its directories, and holds no
         /// placeholder but {name}.
         /// </summary>
-        public static NosfyGrammar.Bound<string> BindFileGlob(NosfyGrammar.FilePrimarySyntax file)
+        public static Bound<string> BindFileGlob(NosfyGrammar.FilePrimarySyntax file)
         {
             if (file.String is not { } token)
             {
-                return NosfyGrammar.Bound<string>.Failed;
+                return Bound<string>.Failed;
             }
 
             var glob = token.Text;
@@ -92,7 +91,7 @@ namespace Nosfy.Compiler.Binding
             return glob.Length == 0 ? Fail<string>(Error(token.Span, "A file glob needs a file name to match, as in \"{name}.cs\""))
                 : glob.IndexOfAny(new[] { '/', '\\' }) >= 0 ? Fail<string>(Error(token.Span, "A file glob matches a document's file name, and directories aren't compared; leave out the directories"))
                 : unknown != null ? Fail<string>(Error(token.Span, $"Unknown placeholder '{unknown.Value}' in a file glob; use {{name}}, the symbol's simple name"))
-                : NosfyGrammar.Bound<string>.Of(glob);
+                : Bound<string>.Of(glob);
         }
 
         /// <summary>A name test as written, as in `prefix ("Is" or "Has")`, for messages.</summary>

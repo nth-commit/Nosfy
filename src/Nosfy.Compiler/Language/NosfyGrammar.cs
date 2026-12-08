@@ -1,48 +1,17 @@
 using System.Collections.Generic;
 using System.Linq;
-using Microsoft.CodeAnalysis.Text;
 using MiniDsl;
 
 namespace Nosfy.Compiler.Language
 {
     /// <summary>
-    /// The parser generated from nosfy.ebnf, with the Token, TokenKind, keywords and
-    /// punctuation the lexer reads, and <c>Compile</c>, which runs <see cref="Lexer"/>, the
-    /// parser and the binding in Binding/Binder.cs.
+    /// The parser generated from nosfy.ebnf, which reads <see cref="NosfyLexer"/>'s tokens, with
+    /// the hooks that put its errors in the language's words. <see cref="NosfyCompiler"/> binds
+    /// the trees it makes.
     /// </summary>
-    [GeneratedCompiler(
-        "nosfy.ebnf",
-        Terminals = ["Identifier", "String", "Integer", "CodeBlock", "NEWLINE", "INDENT", "DEDENT"],
-        Binds = typeof(global::Nosfy.Compiler.Binding.BoundItem),
-        Context = typeof(global::Nosfy.Compiler.Binding.FileFacts),
-        Input = typeof(global::Nosfy.Compiler.Binding.BindOptions),
-        Sections = ["File", "Selector", "Rule"])]
+    [GeneratedParser(typeof(NosfyLexer))]
     public static partial class NosfyGrammar
     {
-        /// <summary>
-        /// A span of a .nosfy file. This part converts it to and from Roslyn's
-        /// <see cref="TextSpan"/>, which diagnostics use.
-        /// </summary>
-        public readonly partial struct Span
-        {
-            public static implicit operator TextSpan(Span span) => new(span.Start, span.Length);
-
-            public static implicit operator Span(TextSpan span) => new(span.Start, span.Length);
-        }
-
-        /// <summary>Nosfy's <see cref="Lexer"/>; what it can't read is a lexical problem.</summary>
-        private static partial IReadOnlyList<Token> Lex(string text, Problems problems)
-        {
-            var errors = new List<NosfyDiagnostic>();
-            var tokens = Lexer.Lex(text, errors);
-            foreach (var error in errors)
-            {
-                problems.Error(error.Span, error.Message, error.Descriptor.Id);
-            }
-
-            return tokens;
-        }
-
         /// <summary>
         /// The words a syntax error uses for the token it found. Text is keyword or punctuation
         /// text; an identifier's name without '@'; a string's decoded content; an integer's

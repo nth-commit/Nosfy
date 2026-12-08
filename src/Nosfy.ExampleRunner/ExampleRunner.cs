@@ -17,7 +17,7 @@ using Nosfy.Compiler.Binding;
 using Nosfy.Compiler.Generation;
 using Nosfy.Compiler.Language;
 using Nosfy.Engine;
-using Token = Nosfy.Compiler.Language.NosfyGrammar.Token;
+using Token = Nosfy.Compiler.Language.NosfyLexer.Token;
 
 namespace Nosfy.ExampleRunner
 {

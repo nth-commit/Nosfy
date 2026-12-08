@@ -7,11 +7,11 @@ namespace Nosfy.Compiler.Binding
     /// One node's binding: the file's facts, the binding that reads other nodes, and the binder
     /// of each section of the file. Each node binds in a session of its own, which holds nothing
     /// that changes: the binders return their problems with their values, in
-    /// <see cref="NosfyGrammar.Bound{T}"/>.
+    /// <see cref="Bound{T}"/>.
     /// </summary>
     internal sealed class BindSession
     {
-        private BindSession(NosfyGrammar.Binding binding, string ruleId)
+        private BindSession(NosfyCompiler.Binding binding, string ruleId)
         {
             Binding = binding;
             Facts = binding.Context;
@@ -30,7 +30,7 @@ namespace Nosfy.Compiler.Binding
         public FileFacts Facts { get; }
 
         /// <summary>The binding that calls <see cref="Process"/>, to read other nodes.</summary>
-        public NosfyGrammar.Binding Binding { get; }
+        public NosfyCompiler.Binding Binding { get; }
 
         /// <summary>The ID of the rule this node is, for the TODO markers its fixes write; empty for any other node.</summary>
         public string RuleId { get; }
@@ -61,15 +61,14 @@ namespace Nosfy.Compiler.Binding
         public ConditionBinder Conditions { get; }
 
         /// <summary>
-        /// The binding of <paramref name="node"/>: the file, a selector or a rule binds on its own,
+        /// The binding of <paramref name="unit"/>: the file, a selector or a rule binds on its own,
         /// and everything else binds inside one of them.
         /// </summary>
-        public static NosfyGrammar.Bound<BoundItem> Process(NosfyGrammar.Syntax node, NosfyGrammar.Binding binding) => node switch
+        public static Bound<BoundItem> Process(NosfyCompiler.BindingUnit unit, NosfyCompiler.Binding binding) => unit switch
         {
             NosfyGrammar.FileSyntax file => new BindSession(binding, "").File.Bind(file).Select(set => (BoundItem)set),
             NosfyGrammar.SelectorSyntax selector => new BindSession(binding, "").Selectors.Bind(selector).Select(condition => (BoundItem)condition),
             NosfyGrammar.RuleSyntax rule => new BindSession(binding, RuleBinder.RuleId(rule).Text).Rules.Bind(rule).Select(r => (BoundItem)r),
-            _ => NosfyGrammar.Bound<BoundItem>.Absent,
         };
     }
 }

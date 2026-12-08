@@ -25,7 +25,7 @@ namespace Nosfy.Compiler.Binding
             RegexOptions.CultureInvariant);
 
         /// <summary>The setup the file's items give its examples: each prelude, target and package, in file order.</summary>
-        public static NosfyGrammar.Bound<BoundExamples> Bind(IEnumerable<Node> items)
+        public static Bound<BoundExamples> Bind(IEnumerable<Node> items)
         {
             // A prelude, target or package the parser stopped in has its error.
             var setup = items.Where(item => item.ErrorAtEnd() == null).Aggregate(Setup.Empty, (read, item) => item.Kind switch
@@ -35,7 +35,7 @@ namespace Nosfy.Compiler.Binding
                 Kind.Package => BindPackage(read, new NosfyGrammar.PackageSyntax(item)),
                 _ => read,
             });
-            return NosfyGrammar.Bound<BoundExamples>.Of(new BoundExamples(setup.Target?.String!.Text ?? TargetFrameworks.Default, setup.Packages, setup.Preludes))
+            return Bound<BoundExamples>.Of(new BoundExamples(setup.Target?.String!.Text ?? TargetFrameworks.Default, setup.Packages, setup.Preludes))
                 .With(setup.Problems);
         }
 
@@ -104,11 +104,11 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>The setup read so far: the preludes and their names, the target, the packages, and their problems.</summary>
-        private sealed record Setup(ImmutableArray<BoundPrelude> Preludes, ImmutableHashSet<string> PreludeNames, NosfyGrammar.TargetSyntax? Target, ImmutableArray<BoundPackage> Packages, ImmutableArray<NosfyGrammar.Problem> Problems)
+        private sealed record Setup(ImmutableArray<BoundPrelude> Preludes, ImmutableHashSet<string> PreludeNames, NosfyGrammar.TargetSyntax? Target, ImmutableArray<BoundPackage> Packages, ImmutableArray<Problem> Problems)
         {
-            public static readonly Setup Empty = new Setup(ImmutableArray<BoundPrelude>.Empty, ImmutableHashSet<string>.Empty, null, ImmutableArray<BoundPackage>.Empty, ImmutableArray<NosfyGrammar.Problem>.Empty);
+            public static readonly Setup Empty = new Setup(ImmutableArray<BoundPrelude>.Empty, ImmutableHashSet<string>.Empty, null, ImmutableArray<BoundPackage>.Empty, ImmutableArray<Problem>.Empty);
 
-            public Setup Reporting(NosfyGrammar.Problem problem) => this with { Problems = Problems.Add(problem) };
+            public Setup Reporting(Problem problem) => this with { Problems = Problems.Add(problem) };
         }
 
         /// <summary>Identifiers joined by dots, as in Contoso.Stubs.</summary>

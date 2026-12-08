@@ -20,7 +20,7 @@ namespace Nosfy.Compiler.Tests
         {
             get
             {
-                var attribute = typeof(NosfyGrammar).GetCustomAttributes(false).Single(a => a.GetType().Name == "GeneratedCompilerAttribute");
+                var attribute = typeof(NosfyGrammar).GetCustomAttributes(false).Single(a => a.GetType().Name == "GeneratedParserAttribute");
                 return (int)attribute.GetType().GetProperty("Lookahead")!.GetValue(attribute)!;
             }
         }

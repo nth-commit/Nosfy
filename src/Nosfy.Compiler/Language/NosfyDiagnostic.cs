@@ -41,12 +41,12 @@ namespace Nosfy.Compiler.Language
         private static readonly ConcurrentDictionary<string, DiagnosticDescriptor> CSharpErrors = new ConcurrentDictionary<string, DiagnosticDescriptor>();
 
         /// <summary>
-        /// A problem from <c>NosfyGrammar.Compile</c> as a diagnostic. Its code is a NOSFY ID or,
+        /// A problem from <c>NosfyCompiler.Compile</c> as a diagnostic. Its code is a NOSFY ID or,
         /// for an error in a template's C#, the C# ID. A parser error has none: it is NOSFY001.
         /// </summary>
-        internal static NosfyDiagnostic From(NosfyGrammar.Problem problem)
+        internal static NosfyDiagnostic From(Problem problem)
         {
-            var descriptor = problem.Code == null ? (problem.Stage == NosfyGrammar.Stage.Semantic ? SemanticError : SyntaxError)
+            var descriptor = problem.Code == null ? (problem.Stage == Stage.Semantic ? SemanticError : SyntaxError)
                 : Reported.FirstOrDefault(d => d.Id == problem.Code)
                     ?? CSharpErrors.GetOrAdd(problem.Code, id => new DiagnosticDescriptor(id, "C# error in a fix template", "{0}", Category, DiagnosticSeverity.Error, true));
             return new NosfyDiagnostic(descriptor, problem.Span, problem.Message);

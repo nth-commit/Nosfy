@@ -6,7 +6,6 @@ using Microsoft.CodeAnalysis.Text;
 using Nosfy.Compiler.Language;
 using static Nosfy.Compiler.Binding.BoundProblems;
 using static Nosfy.Compiler.Language.TreeReading;
-using Problem = Nosfy.Compiler.Language.NosfyGrammar.Problem;
 
 namespace Nosfy.Compiler.Binding
 {
@@ -24,8 +23,8 @@ namespace Nosfy.Compiler.Binding
         /// <summary>A body's fixes, in order. A fix's examples are checked by the example runner.</summary>
         /// <param name="owner">"rule" or "case", for messages.</param>
         /// <param name="effect">The body's effect; a failed one fails each fix with no error of its own.</param>
-        public NosfyGrammar.Bound<ImmutableArray<BoundFix>> BindFixes(IReadOnlyList<NosfyGrammar.FixSyntax> fixes, string owner, NosfyGrammar.Bound<BoundEffect> effect) =>
-            NosfyGrammar.Bound.All(fixes, fix =>
+        public Bound<ImmutableArray<BoundFix>> BindFixes(IReadOnlyList<NosfyGrammar.FixSyntax> fixes, string owner, Bound<BoundEffect> effect) =>
+            Bound.All(fixes, fix =>
                 {
                     // A fix whose first line didn't parse isn't in the body, so the title is there.
                     var fixTitle = fix.String!.Token;
@@ -33,7 +32,7 @@ namespace Nosfy.Compiler.Binding
                         .Zip(BindFixAction(fix, fixTitle, effect), (title, action) => (Title: title, Action: action))
                         .SelectMany(bound => effect.TryGet(out var flagged) && MessageBinder.CheckExpected(fixTitle, flagged, "fix title", owner, bound.Action.Value is BoundDerivedFix) is { } expected
                             ? Fail<BoundFix>(expected)
-                            : NosfyGrammar.Bound<BoundFix>.Of(new BoundFix(bound.Title, bound.Action)));
+                            : Bound<BoundFix>.Of(new BoundFix(bound.Title, bound.Action)));
                 })
                 .Select(bound => bound.ToImmutableArray());
 
@@ -42,20 +41,20 @@ namespace Nosfy.Compiler.Binding
         /// what the code should be. Of the actions, only `custom` is built: other changes are
         /// written in C# until the language earns them.
         /// </summary>
-        private NosfyGrammar.Bound<BoundFixAction> BindFixAction(NosfyGrammar.FixSyntax fix, Token title, NosfyGrammar.Bound<BoundEffect> effect)
+        private Bound<BoundFixAction> BindFixAction(NosfyGrammar.FixSyntax fix, Token title, Bound<BoundEffect> effect)
         {
             if (fix.Derived)
             {
                 if (!effect.TryGet(out var bound))
                 {
-                    return NosfyGrammar.Bound<BoundFixAction>.Failed;
+                    return Bound<BoundFixAction>.Failed;
                 }
 
                 switch (bound)
                 {
                     case BoundForbidAttribute or BoundForbidModifier or BoundRequireModifier or BoundRequireAttribute or BoundRequireName or BoundRequireFile:
                     case BoundForbidName { Name: var shape } when !shape.Prefixes.IsEmpty || !shape.Suffixes.IsEmpty:
-                        return NosfyGrammar.Bound<BoundFixAction>.Of(new BoundDerivedFix(bound));
+                        return Bound<BoundFixAction>.Of(new BoundDerivedFix(bound));
                     case BoundForbidFile:
                         return Fail<BoundFixAction>(Error(title.Span, "There is no autofix for a rule 'forbid file …'. The body of the fix must be defined"));
                     case BoundForbidConversion:
@@ -71,18 +70,18 @@ namespace Nosfy.Compiler.Binding
             if (actions.Count == 0)
             {
                 // The parser reported the body's errors.
-                return NosfyGrammar.Bound<BoundFixAction>.Failed;
+                return Bound<BoundFixAction>.Failed;
             }
 
             // Several actions apply in order, as one code action.
-            return NosfyGrammar.Bound.All(actions, a => BindAction(a, effect))
+            return Bound.All(actions, a => BindAction(a, effect))
                 .Select(bound => bound.Count == 1 ? bound[0] : new BoundSequenceFix(bound.ToImmutableArray()));
         }
 
         /// <summary>One action of a fix. An action whose parts are missing has a syntax error, and binds to nothing.</summary>
-        private NosfyGrammar.Bound<BoundFixAction> BindAction(NosfyGrammar.FixActionSyntax action, NosfyGrammar.Bound<BoundEffect> effect)
+        private Bound<BoundFixAction> BindAction(NosfyGrammar.FixActionSyntax action, Bound<BoundEffect> effect)
         {
-            var failed = NosfyGrammar.Bound<BoundFixAction>.Failed;
+            var failed = Bound<BoundFixAction>.Failed;
             switch (action.Choice)
             {
                 case NosfyGrammar.CustomFixActionSyntax custom:
@@ -132,10 +131,10 @@ namespace Nosfy.Compiler.Binding
         /// references it goes on the member around the reference (`on site`, the default) or its
         /// type (`on site type`); otherwise on the flagged declaration (`on symbol`).
         /// </summary>
-        private NosfyGrammar.Bound<BoundFixAction> BindAddAttribute(Token template, NosfyGrammar.FixTargetKind? target, TextSpan span, NosfyGrammar.Bound<BoundEffect> effect) =>
+        private Bound<BoundFixAction> BindAddAttribute(Token template, NosfyGrammar.FixTargetKind? target, TextSpan span, Bound<BoundEffect> effect) =>
             Templates.Expand(template).SelectMany(code => BindAddAttribute(template, code, target, span, effect));
 
-        private NosfyGrammar.Bound<BoundFixAction> BindAddAttribute(Token template, TemplateBinder.TemplateCode code, NosfyGrammar.FixTargetKind? target, TextSpan span, NosfyGrammar.Bound<BoundEffect> effect)
+        private Bound<BoundFixAction> BindAddAttribute(Token template, TemplateBinder.TemplateCode code, NosfyGrammar.FixTargetKind? target, TextSpan span, Bound<BoundEffect> effect)
         {
             var (text, map) = code.Trimmed();
 
@@ -203,11 +202,11 @@ namespace Nosfy.Compiler.Binding
         /// A failed effect fails it, with no error of its own.
         /// </summary>
         /// <param name="target">The action's 'on' target; null without one.</param>
-        private static NosfyGrammar.Bound<string> BindPlace(NosfyGrammar.FixTargetKind? target, NosfyGrammar.Bound<BoundEffect> effect, TextSpan span, string action)
+        private static Bound<string> BindPlace(NosfyGrammar.FixTargetKind? target, Bound<BoundEffect> effect, TextSpan span, string action)
         {
             if (!effect.TryGet(out var bound))
             {
-                return NosfyGrammar.Bound<string>.Failed;
+                return Bound<string>.Failed;
             }
 
             // A conversion, like a reference, is in a member's code.
@@ -218,10 +217,10 @@ namespace Nosfy.Compiler.Binding
                     Fail<string>(NotSupported(span, $"'{action} … on symbol' for a rule that flags {EffectBinder.Flags(bound)}")),
                 NosfyGrammar.FixTargetKind.Site or NosfyGrammar.FixTargetKind.SiteType when !references =>
                     Fail<string>(Error(span, $"'on site' and 'on site type' are for a rule that flags references, and this rule flags {EffectBinder.Flags(bound)}; leave the target out to change the flagged declaration")),
-                NosfyGrammar.FixTargetKind.SiteType => NosfyGrammar.Bound<string>.Of("SiteType"),
-                NosfyGrammar.FixTargetKind.Site => NosfyGrammar.Bound<string>.Of("Site"),
-                null when references => NosfyGrammar.Bound<string>.Of("Site"),
-                _ => NosfyGrammar.Bound<string>.Of("Declaration"),
+                NosfyGrammar.FixTargetKind.SiteType => Bound<string>.Of("SiteType"),
+                NosfyGrammar.FixTargetKind.Site => Bound<string>.Of("Site"),
+                null when references => Bound<string>.Of("Site"),
+                _ => Bound<string>.Of("Declaration"),
             };
         }
 
@@ -231,7 +230,7 @@ namespace Nosfy.Compiler.Binding
         /// marker comment. Placeholders such as `{name}` aren't built yet.
         /// </summary>
         /// <param name="span">The action's line, for errors about the action as a whole.</param>
-        private NosfyGrammar.Bound<BoundFixAction> BindSubstitute(Token template, TextSpan span, NosfyGrammar.Bound<BoundEffect> effect)
+        private Bound<BoundFixAction> BindSubstitute(Token template, TextSpan span, Bound<BoundEffect> effect)
         {
             if (effect.TryGet(out var flagged))
             {
@@ -268,8 +267,8 @@ namespace Nosfy.Compiler.Binding
                 }
 
                 return effect.HasValue
-                    ? NosfyGrammar.Bound<BoundFixAction>.Of(new BoundSubstituteFix(TemplateBinder.ToFormat(text)))
-                    : NosfyGrammar.Bound<BoundFixAction>.Failed;
+                    ? Bound<BoundFixAction>.Of(new BoundSubstituteFix(TemplateBinder.ToFormat(text)))
+                    : Bound<BoundFixAction>.Failed;
             });
         }
 
@@ -278,7 +277,7 @@ namespace Nosfy.Compiler.Binding
         /// renames the declaration across the solution: T is the new name, with {name} for the
         /// current one.
         /// </summary>
-        private NosfyGrammar.Bound<BoundFixAction> BindRename(Token template, BoundEffect effect) =>
+        private Bound<BoundFixAction> BindRename(Token template, BoundEffect effect) =>
             Templates.Expand(template).SelectMany(code =>
             {
                 var (text, _) = code.Trimmed();
@@ -290,23 +289,23 @@ namespace Nosfy.Compiler.Binding
                         : null;
                 return problem != null
                     ? Fail<BoundFixAction>(Error(template.Span, $"'substitute' on a rule that flags {EffectBinder.Flags(effect)} renames the declaration, so its template is the new name, as in \"{{name}}Async\"; {problem}"))
-                    : NosfyGrammar.Bound<BoundFixAction>.Of(new BoundRenameFix(TemplateBinder.ToFormat(text)));
+                    : Bound<BoundFixAction>.Of(new BoundRenameFix(TemplateBinder.ToFormat(text)));
             });
 
         /// <summary>`custom Name` as a fix action binds to a static method on the analyzer's partial class.</summary>
-        private NosfyGrammar.Bound<BoundFixAction> BindCustomFix(Token method)
+        private Bound<BoundFixAction> BindCustomFix(Token method)
         {
             var name = method.Text;
             var signature = $"static Task<Document> {name}(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)";
             if (Session.Customs == null)
             {
-                return NosfyGrammar.Bound<BoundFixAction>.Of(new BoundCustomFix(name));
+                return Bound<BoundFixAction>.Of(new BoundCustomFix(name));
             }
 
             var overloads = Session.Customs.Find(Session.AnalyzerType, name);
             return overloads.IsEmpty ? Fail<BoundFixAction>(Error(method.Span, $"'custom {name}' calls a static method {name} on the partial class {Session.AnalyzerType}, and it has none; add '{signature}'"))
                 : !overloads.Any(o => o.Form == CustomForm.Fix) ? Fail<BoundFixAction>(Error(method.Span, $"A fix's 'custom {name}' can't call {overloads[0].Signature}; it calls '{signature}'"))
-                : NosfyGrammar.Bound<BoundFixAction>.Of(new BoundCustomFix(name));
+                : Bound<BoundFixAction>.Of(new BoundCustomFix(name));
         }
     }
 }

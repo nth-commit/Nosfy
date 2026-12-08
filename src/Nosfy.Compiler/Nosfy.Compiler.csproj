@@ -33,7 +33,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- MiniDsl generates NosfyGrammar, the parser for nosfy.ebnf, at build time only. -->
+    <!--
+      MiniDsl generates NosfyLexer, NosfyGrammar and NosfyCompiler from nosfy.ebnf, at build time
+      only. The generated code needs only the base class library.
+    -->
     <PackageReference Include="MiniDsl" PrivateAssets="all" />
     <AdditionalFiles Include="../../nosfy.ebnf" Link="Language/nosfy.ebnf" />
   </ItemGroup>

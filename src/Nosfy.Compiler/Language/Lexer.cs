@@ -154,7 +154,7 @@ namespace Nosfy.Compiler.Language
 
         private string? MatchPunctuation()
         {
-            foreach (var punctuation in NosfyGrammar.Punctuation)
+            foreach (var punctuation in NosfyLexer.Punctuation)
             {
                 if (StartsWith(punctuation))
                 {
@@ -302,7 +302,7 @@ namespace Nosfy.Compiler.Language
             }
             else
             {
-                Add(NosfyGrammar.IsKeyword(word) ? TokenKind.Keyword : TokenKind.Identifier, word, start);
+                Add(NosfyLexer.IsKeyword(word) ? TokenKind.Keyword : TokenKind.Identifier, word, start);
             }
         }
 

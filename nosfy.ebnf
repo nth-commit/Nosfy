@@ -213,8 +213,8 @@ Identifier      ::= '@'? IdentStart IdentPart*
 IdentStart      ::= [A-Za-z_] | UnicodeLetter
 IdentPart       ::= IdentStart | [0-9]
 
-String          ::= '"' ( [^"\\#xA] | Escape )* '"'
-Escape          ::= '\\' ( '"' | '\\' | 'n' | 't' )
+String          ::= '"' ( [^"\#xA] | Escape )* '"'
+Escape          ::= '\' ( '"' | '\' | 'n' | 't' )
 
 Integer         ::= [0-9]+
 

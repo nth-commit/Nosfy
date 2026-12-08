@@ -77,7 +77,7 @@ namespace Nosfy.Compiler.Tests
         {
             Assert.Equal(
                 Checker.Keywords.OrderBy(k => k, StringComparer.Ordinal),
-                NosfyGrammar.Keywords.OrderBy(k => k, StringComparer.Ordinal));
+                NosfyLexer.Keywords.OrderBy(k => k, StringComparer.Ordinal));
         }
 
         /// <summary>The compiler's lexer reads exactly the punctuation the grammar quotes.</summary>
@@ -86,7 +86,7 @@ namespace Nosfy.Compiler.Tests
         {
             Assert.Equal(
                 Checker.Punctuation.OrderBy(p => p, StringComparer.Ordinal),
-                NosfyGrammar.Punctuation.OrderBy(p => p, StringComparer.Ordinal));
+                NosfyLexer.Punctuation.OrderBy(p => p, StringComparer.Ordinal));
         }
 
         /// <summary>The "line:column:" a checker error starts with.</summary>

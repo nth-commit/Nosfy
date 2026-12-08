@@ -92,7 +92,7 @@ namespace Nosfy.Compiler
         public static CompileResult Compile(string path, string text, CustomMethods? customs = null, string? rootNamespace = null)
         {
             var options = new BindOptions(System.IO.Path.GetFileNameWithoutExtension(path), customs, rootNamespace, SourceText.From(text));
-            var compilation = NosfyGrammar.Compile<BoundRuleSet>(text, options, sweep: true);
+            var compilation = NosfyCompiler.Compile<BoundRuleSet>(text, options, sweep: true);
             return new CompileResult(compilation.Syntax, compilation.Value, compilation.Problems.Select(NosfyDiagnostics.From).ToImmutableArray());
         }
     }

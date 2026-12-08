@@ -3,7 +3,6 @@ using System.Linq;
 using System.Text;
 using Nosfy.Compiler.Language;
 using static Nosfy.Compiler.Binding.BoundProblems;
-using Problem = Nosfy.Compiler.Language.NosfyGrammar.Problem;
 
 namespace Nosfy.Compiler.Binding
 {
@@ -20,7 +19,7 @@ namespace Nosfy.Compiler.Binding
         /// doubling every other brace.
         /// </summary>
         /// <param name="what">What the text is, for errors: "message" or "fix title".</param>
-        public static NosfyGrammar.Bound<string> BindMessage(Token message, string what = "message")
+        public static Bound<string> BindMessage(Token message, string what = "message")
         {
             var text = message.Text;
             var result = new StringBuilder();
@@ -67,7 +66,7 @@ namespace Nosfy.Compiler.Binding
                 }
             }
 
-            return problems.Count == 0 ? NosfyGrammar.Bound<string>.Of(result.ToString()) : Fail<string>(problems);
+            return problems.Count == 0 ? Bound<string>.Of(result.ToString()) : Fail<string>(problems);
         }
 
         /// <summary>
