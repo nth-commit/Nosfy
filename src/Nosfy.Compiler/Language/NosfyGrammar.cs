@@ -171,13 +171,41 @@ namespace Nosfy.Compiler.Language
             {
                 report = report.With(report.Span, $"{report.Message}; a type variable such as '$T' stands for a type argument, as in 'IHandler<$T>'");
             }
-            else if (word is "on" or "inside" or "outside" or "via" or "where" && InTests(error))
+            else if (error.At is Position.Facet_Prefix_Equals or Position.Facet_Suffix_Equals or Position.Facet_Word_Equals or Position.Facet_Capitalization_Equals
+                    or Position.Part_Equals or Position.Test_Equals or Position.FileName_Equals or Position.Package_Equals or Position.PreludeAssembly_Equals
+                && TokenBefore(error) is { } key)
+            {
+                var value = key.Text switch
+                {
+                    "capitalization" => "pascal_case",
+                    "file" => "\"{name}.cs\"",
+                    "version" => "\"8.0.0\"",
+                    "assembly" => "\"Contoso.Clocks\"",
+                    _ => "\"Async\"",
+                };
+                report = report.With(report.Span, $"{report.Message}; write '{key.Text}=' and the value, with nothing between, as in '{key.Text}={value}'");
+            }
+            else if (error.At == Position.Effect_Choice2 && report.Found == "the end of the line" && FirstKeyword(error) is { } verb)
+            {
+                report = report.With(report.Span, verb == "require"
+                    ? "A 'require' needs the part each declaration must have, as in 'require modifier sealed', with 'on class' under it"
+                    : "A 'forbid' needs what it forbids, as in 'forbid reference System.Console'; to forbid every reference in a place, write 'forbid reference any' with 'inside Contoso.Domain' under it");
+            }
+            else if (word is "on" or "inside" or "outside" or "via" or "where" && (InTests(error) || error.Path[error.Path.Count - 1].Kind is Kind.Effect or Kind.EffectLine))
             {
                 report = report.With(report.Span, ClauseInTests(word, error));
             }
             else if (word != null && Replaced(word, error) is { } hint)
             {
                 report = report.With(report.Span, $"{report.Message}; {hint}");
+            }
+            else if (error.At == Position.Parameter_Choice && report.Found != "the end of the line")
+            {
+                report = report.With(report.Span, $"{report.Message}; a parameter list holds parameter types and '..', as in 'Join(.., char, ..)'");
+            }
+            else if (error.At == Position.Occurrence_Choice && report.Found == "'custom'")
+            {
+                report = report.With(report.Span, $"{report.Message}; to test a reference with a method that takes a Reference, write 'where custom M'; to test the symbol it refers to, put 'reference' on a line of its own under the verb, with its tests indented under it");
             }
             else if (error.At == Position.Occurrence_Choice && report.Found.StartsWith("identifier '", System.StringComparison.Ordinal))
             {
@@ -187,7 +215,23 @@ namespace Nosfy.Compiler.Language
             {
                 report = report.With(report.Span, $"{report.Message}; '{list.Text}' takes the lines indented under it, one test on each, as in '{list.Text}' over 'public' and 'protected'");
             }
-            else if (AfterTest(error) && word != null && char.IsLetter(word[0]))
+            else if (TokenBefore(error) is { Kind: TokenKind.Identifier } removed && Replaced(removed.Text, error) is { } replacedHint)
+            {
+                // A word the language no longer has reads as a name, so the error lands on the word after it.
+                report = report.With(removed.Span, $"'{removed.Text}' is not a test; {replacedHint}");
+            }
+            else if (AfterTest(error) && word != null && ClauseOf(error) is { } placeClause && word is not ("or" or "not"))
+            {
+                report = report.With(report.Span, $"{report.Message}; for either of two places, join them with 'or', as in '{placeClause} Contoso.Cli or Contoso.Web'");
+            }
+            else if (word != null && report.Found != "the end of the line"
+                && (error.At == Position.Selector_SelectorBlock2
+                    || (error.Node.Kind == Kind.Error && error.Path.Count > 0 && error.Path[error.Path.Count - 1] is { Kind: Kind.Selector } selector
+                        && TreeReading.Leaves(selector).Any(l => l.Token.Text == "=" && l.Token.Span.End <= error.Span.Start))))
+            {
+                report = report.With(report.Span, $"{report.Message}; a selector written with '=' has its test on that line; for two or more tests, leave out the '=' and put each on a line of its own under the selector's name");
+            }
+            else if (AfterTest(error) && word != null && (char.IsLetter(word[0]) || word is "*" or "**" or "["))
             {
                 report = report.With(report.Span, $"{report.Message}; each test goes on a line of its own, so put it on the line under, indented, where it refines the line above, as in 'type' over 'not nested'");
             }
@@ -217,6 +261,17 @@ namespace Nosfy.Compiler.Language
                 && line.First(Kind.Occurrence) is { } occurrence
                 && TreeReading.FirstLeaf(occurrence)?.Token is { Kind: TokenKind.Keyword, Text: "reference" or "conversion" });
 
+        /// <summary>The clause word of the 'inside', 'outside' or 'via' clause a parser's error stands in; null in any other place.</summary>
+        private static string? ClauseOf(Diagnostic error) =>
+            error.Path.LastOrDefault(n => n.Kind == Kind.Clause) is { } clause
+            && TreeReading.Leaves(clause).Select(l => l.Token).FirstOrDefault(t => t.Text is "inside" or "outside" or "via") is { } word
+                ? word.Text
+                : null;
+
+        /// <summary>The keyword the node a parser's error stands in starts with; null when it starts with something else.</summary>
+        private static string? FirstKeyword(Diagnostic error) =>
+            error.Path.Count > 0 && TreeReading.FirstLeaf(error.Path[error.Path.Count - 1])?.Token is { Kind: TokenKind.Keyword } token ? token.Text : null;
+
         /// <summary>The last token before a parser's error in the node it stands in, past the layout tokens; null when there is none.</summary>
         private static Token? TokenBefore(Diagnostic error) =>
             error.Path.Count == 0
@@ -237,7 +292,8 @@ namespace Nosfy.Compiler.Language
                     : $"'{word}' is a clause of an effect, and a selector tests a symbol on its own";
             }
 
-            return $"'{word}' is a clause, so it goes on a line of its own under the verb, at the same indentation as the occurrence; to test the declarations around a symbol, write 'declared in'";
+            var clause = $"'{word}' is a clause, so it goes on a line of its own under the verb, at the same indentation as the occurrence";
+            return word is "inside" or "on" ? $"{clause}; to test the declarations around a symbol, write 'declared in'" : clause;
         }
 
         /// <summary>
@@ -263,7 +319,11 @@ namespace Nosfy.Compiler.Language
             "substitute" => "write 'rename to \"…\"' for a declaration's name, or 'replace with `…`' for a reference's code",
             "todo" => "write '$todo(\"note\")' inside a template",
             "site" => "write 'to member' or 'to type'",
-            "case" when error.Path.Any(n => n.Kind is Kind.Tests or Kind.Test or Kind.Part or Kind.Occurrence) => "write 'capitalization=pascal_case', or another style",
+            "on" when error.Path.Any(n => n.Kind == Kind.FixAction) => error.Path.Any(n => n.Kind == Kind.FixAction && TreeReading.FirstLeaf(n)?.Token.Text == "remove")
+                ? "write 'from member' or 'from type'"
+                : "write 'to member' or 'to type'",
+            "declared" when error.Path.Any(n => n.Kind is Kind.Effect or Kind.EffectLine) && !InTests(error) => "'declared in' tests the declarations around a symbol; for where an occurrence is written, write 'inside X'",
+            "case" when error.Path.Any(n => n.Kind is Kind.Tests or Kind.Test or Kind.Part or Kind.Occurrence or Kind.Effect or Kind.EffectLine) => "write 'capitalization=pascal_case', or another style",
             "prefix" or "suffix" or "word" or "capitalization" when error.At is Position.Facet_Prefix_Equals or Position.Facet_Suffix_Equals or Position.Facet_Word_Equals or Position.Facet_Capitalization_Equals => $"write '{word}=' and the value, as in '{word}={(word == "capitalization" ? "pascal_case" : "\"Async\"")}'",
             "(" => "parentheses only hold a parameter list after a name or kind; to group tests, put them on lines of their own, indented under the line they refine",
             "expression" => "write 'inside expression' or 'outside expression' as a clause",
@@ -428,7 +488,12 @@ namespace Nosfy.Compiler.Language
 
             if (first.Text == "using" && parent.Kind is Kind.File or Kind.FileBody)
             {
-                return error.With(first.Span, UsingError(null, string.Join(".", TreeReading.Leaves(error.Node).Select(l => l.Token).Skip(1).Where(t => t.Kind == TokenKind.Identifier).Select(t => t.Text))));
+                // 'using Mvc = Microsoft.AspNetCore.Mvc' names its alias before the '='.
+                var tokens = TreeReading.Leaves(error.Node).Select(l => l.Token).Skip(1).ToList();
+                var equals = tokens.FindIndex(t => t.Text == "=");
+                var name = equals > 0 && tokens.Take(equals).Where(t => t.Kind == TokenKind.Identifier).Select(t => t.Text).LastOrDefault() is { } alias ? alias : null;
+                var target = string.Join(".", tokens.Skip(equals + 1).Where(t => t.Kind == TokenKind.Identifier).Select(t => t.Text));
+                return error.With(first.Span, UsingError(name, target));
             }
 
             if (error.Node.Kind != Kind.Misplaced || parent.Kind is not (Kind.File or Kind.FileBody))

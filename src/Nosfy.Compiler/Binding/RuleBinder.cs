@@ -145,7 +145,8 @@ namespace Nosfy.Compiler.Binding
                 }
                 else if (StartsBodyLine(first))
                 {
-                    lines.AddRange(BodyLine(body, inner, lineFailed));
+                    // After a line that didn't parse, the lines below get no order errors.
+                    lines.AddRange(BodyLine(body, inner, lineFailed || earlierFailed));
                 }
 
                 earlierFailed |= lineFailed || broken;
@@ -213,6 +214,7 @@ namespace Nosfy.Compiler.Binding
             // The message the grammar allows is part of the case's node.
             var message = new NosfyGrammar.RuleCaseSyntax(node).String?.Token;
             var brokenMessage = BrokenMessage(node);
+            var earlierFailed = false;
             foreach (var line in BlockLines(node))
             {
                 var (inner, misplaced) = Unwrap(line);
@@ -236,7 +238,7 @@ namespace Nosfy.Compiler.Binding
                     {
                         var again = message != null || body.Started;
                         message ??= inner.Find("String")?.Token;
-                        if (again && !lineFailed)
+                        if (again && !lineFailed && !earlierFailed)
                         {
                             problems.Add(SyntaxError(first.Span, "A case's 'message' comes once, before its effect"));
                         }
@@ -244,8 +246,10 @@ namespace Nosfy.Compiler.Binding
                 }
                 else if (StartsBodyLine(first))
                 {
-                    problems.AddRange(BodyLine(body, inner, lineFailed));
+                    problems.AddRange(BodyLine(body, inner, lineFailed || earlierFailed));
                 }
+
+                earlierFailed |= lineFailed || broken;
             }
 
             if (body.Effect == null && !problems.HasSyntaxErrors() && !Failed(node))

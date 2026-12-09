@@ -17,8 +17,9 @@ namespace Nosfy.Compiler.Binding
             new Problem(Stage.Semantic, span, message, true, NosfyDiagnostics.SemanticError.Id);
 
         /// <summary>Something the grammar allows but the compiler can't generate yet (NOSFY002).</summary>
-        public static Problem NotSupported(TextSpan span, string feature) =>
-            new Problem(Stage.Semantic, span, $"{feature} is not supported by this version of the rules compiler", true, NosfyDiagnostics.NotSupported.Id);
+        /// <param name="instead">What to write meanwhile, after the message; null for nothing.</param>
+        public static Problem NotSupported(TextSpan span, string feature, string? instead = null) =>
+            new Problem(Stage.Semantic, span, $"{feature} is not supported by this version of the rules compiler{(instead == null ? "" : "; " + instead)}", true, NosfyDiagnostics.NotSupported.Id);
 
         public static Problem Warning(Microsoft.CodeAnalysis.DiagnosticDescriptor descriptor, TextSpan span, string message) =>
             new Problem(Stage.Semantic, span, message, false, descriptor.Id);

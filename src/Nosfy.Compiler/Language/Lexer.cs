@@ -107,6 +107,14 @@ namespace Nosfy.Compiler.Language
                     // pair of brackets doesn't end them.
                     LexAttributeCode();
                 }
+                else if (c == '[' && _tokens.Count > 0 && _tokens[_tokens.Count - 1] is { Kind: TokenKind.AttributeCode } before && !LineBreakBetween(before.Span.End, _pos))
+                {
+                    // A second pair of brackets after `add [A]`: one pair holds every attribute.
+                    // The Error token keeps the parser from reporting the line again.
+                    LexAttributeCode();
+                    Error(start, _pos - start, "Write the attributes in one pair of brackets, separated by commas, as in 'add [System.Obsolete, System.Serializable]'");
+                    Add(TokenKind.Error, "", _pos);
+                }
                 else if (char.IsDigit(c))
                 {
                     while (char.IsDigit(Current))

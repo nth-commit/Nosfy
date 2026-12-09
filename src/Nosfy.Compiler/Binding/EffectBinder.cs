@@ -132,7 +132,7 @@ namespace Nosfy.Compiler.Binding
 
         /// <summary>
         /// A clause's `not` goes before `via` only: `not inside` and `inside not …` are `outside`,
-        /// and `not outside` is `inside`.
+        /// and `not outside` and `outside not …` are `inside`.
         /// </summary>
         private static Problem? CheckClause(NosfyGrammar.ClauseSyntax clause)
         {
@@ -153,6 +153,11 @@ namespace Nosfy.Compiler.Binding
             if (word == NosfyGrammar.ClauseWord.Inside && line?.Tests is { Tests: { Count: 1 } tests } && tests[0].Choice?.Value is NosfyGrammar.NotTestTestSyntax { Test: { } operand })
             {
                 return Error(TextSpan.FromBounds(clause.Node.Span.Start, tests[0].Node.Span.End), $"'inside not …' would hold inside any declaration that doesn't match, such as a namespace around it; write 'outside {Written(operand.Node)}' for no declaration around it to match");
+            }
+
+            if (word == NosfyGrammar.ClauseWord.Outside && line?.Tests is { Tests: { Count: 1 } outsideTests } && outsideTests[0].Choice?.Value is NosfyGrammar.NotTestTestSyntax { Test: { } outsideOperand })
+            {
+                return Error(TextSpan.FromBounds(clause.Node.Span.Start, outsideTests[0].Node.Span.End), $"'outside not …' would need every declaration around the occurrence to match, the namespaces around it too; write 'inside {Written(outsideOperand.Node)}' for a declaration around it to match");
             }
 
             return null;
@@ -386,7 +391,7 @@ namespace Nosfy.Compiler.Binding
                 }
 
                 case NosfyGrammar.BasePartPartSyntax when !require:
-                    return Fail<BoundEffect>(problems.Append(NotSupported(FirstToken(part.Node).Span, "'forbid base'; to forbid a base type, write 'forbid reference' with the type, or test 'base' under 'on'")));
+                    return Fail<BoundEffect>(problems.Append(NotSupported(FirstToken(part.Node).Span, "'forbid base'", "to flag where a type is used as a base, write 'forbid reference' with the type, or test 'base' under 'on'")));
 
                 case NosfyGrammar.BasePartPartSyntax { Tests: { Count: > 0 } bases }:
                 {
@@ -539,7 +544,13 @@ namespace Nosfy.Compiler.Binding
             string? previous = null;
             foreach (var leaf in Leaves(node))
             {
-                var token = leaf.Token.Text;
+                var token = leaf.Token.Kind switch
+                {
+                    TokenKind.String => "\"" + leaf.Token.Text.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"",
+                    TokenKind.InlineCode => "`" + leaf.Token.Text + "`",
+                    TokenKind.AttributeCode => "[" + leaf.Token.Text + "]",
+                    _ => leaf.Token.Text,
+                };
                 if (token.Length == 0)
                 {
                     continue;

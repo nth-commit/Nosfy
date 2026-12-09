@@ -238,7 +238,7 @@ namespace Nosfy.Compiler.Binding
                 switch (flagged)
                 {
                     case BoundForbidConversion:
-                        return Fail<BoundFixAction>(NotSupported(span, "'replace with' for a rule that flags conversions"));
+                        return Fail<BoundFixAction>(NotSupported(span, "'replace with' for a rule that flags conversions", "write the change in C#, as a 'custom' fix"));
                     case var bound when bound.Value is not BoundForbidUse:
                         return Fail<BoundFixAction>(Error(span, $"'replace with' replaces a flagged reference, and this rule flags {EffectBinder.Flags(bound)}; to rename a flagged declaration, write 'rename to \"{{name}}…\"'"));
                 }
