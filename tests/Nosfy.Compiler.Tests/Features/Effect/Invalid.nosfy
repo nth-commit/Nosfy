@@ -75,3 +75,10 @@ rule EFF017 "The old 'in'"
 
 rule EFF018 "The old 'restrict'"
     restrict System.Console
+
+rule EFF019 "The old 'as'"
+    forbid System.Linq.IQueryable as System.Collections.IEnumerable
+
+rule EFF020 "The old 'at'"
+    forbid modifier sealed
+        at method

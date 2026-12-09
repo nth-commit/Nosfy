@@ -4,7 +4,7 @@ Nosfy is a declarative language for writing Roslyn analyzers as rules. A `.nosfy
 
 ```text
 rule MIN001 "Read the time through TimeProvider"
-    forbid System.DateTime.Now or System.DateTime.UtcNow
+    forbid reference System.DateTime.Now or System.DateTime.UtcNow
 
     example ```
         public class Clock

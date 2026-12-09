@@ -38,7 +38,7 @@ error NOSFY001 (43,48): Expected 'to' and the type converted to, as in 'conversi
   43 |     forbid conversion System.Linq.IQueryable<_>
      |                                                ^
 
-error NOSFY001 (47,16): 'via' is a clause, so it goes on a line of its own under the verb, at the same indentation as the occurrence
+error NOSFY001 (47,16): 'via' is a clause, so it goes on a line of its own, indented under the verb
   47 |         inside via System.Linq.Queryable.*
      |                ^^^
 

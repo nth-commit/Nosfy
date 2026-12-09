@@ -18,7 +18,7 @@ error NOSFY003 (19,9): 'not outside' is 'inside'; write 'inside Contoso.Cli'
   19 |         not outside Contoso.Cli
      |         ^^^
 
-error NOSFY001 (22,37): 'inside' is a clause, so it goes on a line of its own under the verb, at the same indentation as the occurrence; to test the declarations around a symbol, write 'declared in'
+error NOSFY001 (22,37): 'inside' is a clause, so it goes on a line of its own, indented under the verb; to test the declarations around a symbol, write 'declared in'
   22 |     forbid reference System.Console inside method
      |                                     ^^^^^^
 

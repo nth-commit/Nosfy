@@ -34,3 +34,9 @@ rule AIN007 "Remove takes from"
 
     fix "Unmark"
         remove [System.Obsolete] to type
+
+rule AIN008 "The old 'remove statement'"
+    forbid reference System.DateTime.Now
+
+    fix "Drop it"
+        remove statement

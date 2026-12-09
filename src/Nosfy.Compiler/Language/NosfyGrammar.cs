@@ -207,6 +207,15 @@ namespace Nosfy.Compiler.Language
             {
                 report = report.With(report.Span, $"{report.Message}; to test a reference with a method that takes a Reference, write 'where custom M'; to test the symbol it refers to, put 'reference' on a line of its own under the verb, with its tests indented under it");
             }
+            else if (error.At == Position.Occurrence_Choice && word != null && error.Path.Count > 0
+                && TreeReading.Leaves(error.Path[error.Path.Count - 1]).Concat(TreeReading.Leaves(error.Node)).Any(l => l.Token.Text == "as"))
+            {
+                report = report.With(report.Span, $"{report.Message}; write a conversion as 'conversion X to Y'");
+            }
+            else if (error.At == Position.Occurrence_Choice && word is "at")
+            {
+                report = report.With(report.Span, $"{report.Message}; leave out 'at', and write the declaration's test under 'on'");
+            }
             else if (error.At == Position.Occurrence_Choice && report.Found.StartsWith("identifier '", System.StringComparison.Ordinal))
             {
                 report = report.With(report.Span, $"{report.Message}; to report where a symbol is used, write 'reference' before it, as in 'forbid reference System.Console'");
@@ -292,7 +301,7 @@ namespace Nosfy.Compiler.Language
                     : $"'{word}' is a clause of an effect, and a selector tests a symbol on its own";
             }
 
-            var clause = $"'{word}' is a clause, so it goes on a line of its own under the verb, at the same indentation as the occurrence";
+            var clause = $"'{word}' is a clause, so it goes on a line of its own, indented under the verb";
             return word is "inside" or "on" ? $"{clause}; to test the declarations around a symbol, write 'declared in'" : clause;
         }
 
@@ -309,9 +318,10 @@ namespace Nosfy.Compiler.Language
             "in" => "write 'inside X' for where an occurrence is written, or 'declared in X' for the declarations around a symbol",
             "to" => "'to' only follows a conversion's types, as in 'conversion A to B'; for where an occurrence may be, write 'outside P'",
             "as" => "write a conversion as 'conversion X to Y'",
-            "neither" => "'neither' is now 'except'",
-            "typeparam" => "write 'type_parameter'",
-            "localfunction" or "local function" => "write 'local_function'",
+            "neither" or "typeparam" or "localfunction" => RemovedTestWord(word),
+            "local function" => "write 'local_function'",
+            "statement" when error.Path.Any(n => n.Kind == Kind.FixAction) || TokenBefore(error) is { Text: "remove" } => "'remove statement' is gone; write the change with 'replace with', or as a 'custom' fix",
+            "assembly" when InTests(error) => "the 'assembly' test is gone; test the namespace instead, as in 'Contoso.Orders.**'",
             "derives" or "implements" => "write 'base X', which holds when a base class or interface, at any depth, matches X",
             "is" => "write 'any X' for X and the types deriving from or implementing it, or 'base X' for those types alone",
             "attribute" => "write an attribute in brackets, as in '[System.Obsolete]'",
@@ -327,6 +337,15 @@ namespace Nosfy.Compiler.Language
             "prefix" or "suffix" or "word" or "capitalization" when error.At is Position.Facet_Prefix_Equals or Position.Facet_Suffix_Equals or Position.Facet_Word_Equals or Position.Facet_Capitalization_Equals => $"write '{word}=' and the value, as in '{word}={(word == "capitalization" ? "pascal_case" : "\"Async\"")}'",
             "(" => "parentheses only hold a parameter list after a name or kind; to group tests, put them on lines of their own, indented under the line they refine",
             "expression" => "write 'inside expression' or 'outside expression' as a clause",
+            _ => null,
+        };
+
+        /// <summary>What replaced a test word of the language's earlier syntax that now reads as a name; null for any other word.</summary>
+        internal static string? RemovedTestWord(string word) => word switch
+        {
+            "neither" => "'neither' is now 'except'",
+            "typeparam" => "write 'type_parameter'",
+            "localfunction" => "write 'local_function'",
             _ => null,
         };
 

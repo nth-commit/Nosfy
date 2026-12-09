@@ -217,6 +217,8 @@ namespace Nosfy.Compiler.Binding
             {
                 (false, _) when Session.Facts.Aliases.Targets.ContainsKey(reference.Text) =>
                     References.BindSymbol(new[] { part }, reference.Span),
+                (false, _) when NosfyGrammar.RemovedTestWord(reference.Text) is { } removed =>
+                    Fail<BoundPredicate>(Error(reference.Span, $"'{reference.Text}' is not a test; {removed}")),
                 (false, _) => Fail<BoundPredicate>(Error(reference.Span, $"No selector or alias is named '{reference.Text}'; write a symbol's full name, as in 'Contoso.Orders.{reference.Text}', or declare a selector, as in 'selector {reference.Text} = class'")),
                 (true, { } loop) => Of(new BoundSelectorPredicate(reference.Text, reference.Span)).With(loop),
                 (true, null) => Of(new BoundSelectorPredicate(reference.Text, reference.Span)),

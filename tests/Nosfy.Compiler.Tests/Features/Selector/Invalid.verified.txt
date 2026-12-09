@@ -30,4 +30,16 @@ error NOSFY001 (22,20): Expected a test, such as a name, a kind or a modifier, f
   22 | selector Grouped = (class or struct)
      |                    ^
 
+error NOSFY003 (25,5): 'neither' is not a test; 'neither' is now 'except'
+  25 |     neither
+     |     ^^^^^^^
+
+error NOSFY003 (29,5): 'typeparam' is not a test; write 'type_parameter'
+  29 |     typeparam
+     |     ^^^^^^^^^
+
+error NOSFY001 (32,5): Expected a test, such as a name, a kind or a modifier, found 'assembly'; the 'assembly' test is gone; test the namespace instead, as in 'Contoso.Orders.**'
+  32 |     assembly Contoso.*
+     |     ^^^^^^^^
+
 No analyzer generated.
