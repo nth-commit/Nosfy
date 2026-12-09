@@ -727,12 +727,13 @@ namespace Nosfy.Compiler.Language
             public int OpenArity => TypeArguments.Count > 0 ? 0 : 1 + Node.FindAll("','").Count();
         }
 
-        /// <summary>TypeArgument ::= TypeRef | 'any' TypeRef | '$' Identifier</summary>
+        /// <summary>TypeArgument ::= TypeRef | '..' | 'any' TypeRef | '$' Identifier</summary>
         public sealed partial class TypeArgumentSyntax
         {
             public override string ToString() => Choice?.Value switch
             {
                 TypeRefSyntax type => type.ToString(),
+                AnyTypeArgumentsTypeArgumentSyntax => "..",
                 AnyTypeArgumentTypeArgumentSyntax any => $"any {any.TypeRef}",
                 VariableTypeArgumentSyntax variable => variable.ToString(),
                 _ => "",

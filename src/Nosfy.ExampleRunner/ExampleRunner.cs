@@ -312,7 +312,14 @@ namespace Nosfy.ExampleRunner
                             BoundNameKind.Type => "a type",
                             _ => "a namespace, type or member",
                         };
-                        Fail(name.Span, NameId, $"{Written(name)} doesn't name {what} in {Where(ruleSet.Examples)}");
+                        // A plain name is the type without type arguments, so a name only generic types have names nothing.
+                        var generic = name.Kind != BoundNameKind.Attribute && !name.Reference.Contains('`')
+                            ? SymbolResolver.Resolve(setup.Compilation, name.Reference + "`*").OfType<INamedTypeSymbol>().OrderBy(t => t.Arity).FirstOrDefault()
+                            : null;
+                        var written = _source.ToString(name.Span);
+                        Fail(name.Span, NameId, generic != null
+                            ? $"{Written(name)} names only generic types, as {generic.ToDisplayString()}, and a name without type arguments is a type without them; write '{written}<{string.Join(", ", generic.TypeParameters.Select(_ => "_"))}>' for that arity, or '{written}<..>' for every arity"
+                            : $"{Written(name)} doesn't name {what} in {Where(ruleSet.Examples)}");
                     }
                 }
 
@@ -323,11 +330,12 @@ namespace Nosfy.ExampleRunner
             /// NOSFY014: a type name without type arguments is that type alone, so `returns
             /// System.Threading.Tasks.Task` misses `Task&lt;int&gt;`. The warning goes on a name of a
             /// non-generic type that has generic types of the same name beside it, unless the
-            /// condition also names them, or takes the name with `any` and they derive from it.
+            /// condition also names them, as `Task&lt;..&gt;` does, or takes the name with `any` and
+            /// they derive from it.
             /// </summary>
             private void CheckGenericSiblings(Compilation compilation, BoundName name, BoundPredicate condition)
             {
-                if (name.Kind == BoundNameKind.Attribute || name.Reference.Contains('[')
+                if (name.Kind == BoundNameKind.Attribute || name.Reference.Contains('[') || name.Reference.Contains('`')
                     || SymbolResolver.Resolve(compilation, name.Reference).FirstOrDefault() is not INamedTypeSymbol { Arity: 0 } type)
                 {
                     return;
@@ -347,7 +355,7 @@ namespace Nosfy.ExampleRunner
                 // 'base X' holds for a type deriving from X<T> when X<T> derives from X, as 'any X' does.
                 var named = BoundNames.In(condition).Select(n => n.Reference).ToHashSet();
                 var withAny = BoundNames.WithAny(condition).Concat(BoundNames.UnderBase(condition)).Any(n => n.Span == name.Span);
-                if (siblings.Count == 0 || siblings.Any(sibling => named.Contains($"{name.Reference}`{sibling.Arity}"))
+                if (siblings.Count == 0 || named.Contains($"{name.Reference}`*") || siblings.Any(sibling => named.Contains($"{name.Reference}`{sibling.Arity}"))
                     || (withAny && siblings.All(sibling => DerivesFrom(sibling, type))))
                 {
                     return;
@@ -356,8 +364,8 @@ namespace Nosfy.ExampleRunner
                 var written = _source.ToString(name.Span);
                 var first = siblings[0];
                 var others = siblings.Count == 1 ? "" : $" or the {siblings.Count - 1} other generic types of its name";
-                Warn(name.Span, GenericSiblingId, $"'{written}' is {type.ToDisplayString()} alone, not {first.ToDisplayString()}{others}; "
-                    + (DerivesFrom(first, type) ? $"write 'any {written}' for both" : $"write '{written} or {written}<{string.Join(", ", first.TypeParameters.Select(_ => "_"))}>' for both"));
+                Warn(name.Span, GenericSiblingId, $"'{written}' is {type.ToDisplayString()} alone, not {first.ToDisplayString()}{others}; write '{written}<..>' for every arity"
+                    + (siblings.All(sibling => DerivesFrom(sibling, type)) ? $", or 'any {written}' to take the types derived from it as well" : ""));
             }
 
             private static bool DerivesFrom(INamedTypeSymbol type, INamedTypeSymbol @base)

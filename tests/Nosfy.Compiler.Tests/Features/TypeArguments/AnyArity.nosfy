@@ -1,0 +1,83 @@
+target "net8.0"
+
+// '..' among type arguments stands for any run of them, none included, as it does
+// in a parameter list. 'System.Action<..>' is every Action, the non-generic one
+// too, and 'System.Func<.., bool>' every Func whose last type argument is bool.
+
+rule ARI001 "Every arity, none included"
+    forbid reference System.Action<..>
+
+    example ```
+        public class C
+        {
+            System.[|Action|] a;
+            System.[|Action<int>|] b;
+            System.[|Action<int, string>|] c;
+            System.Func<int> d;
+        }
+        ```
+
+selector Predicates
+    method
+    returns System.Func<.., bool>
+
+    example "a run before the last argument" ```
+        public class C
+        {
+            public System.Func<bool> [|Always|]() => null;
+            public System.Func<int, bool> [|IsEven|]() => null;
+            public System.Func<int, string, bool> [|Matches|]() => null;
+            public System.Func<int> Count() => null;
+            public System.Func<bool, int> Convert() => null;
+        }
+        ```
+
+selector GenericActions
+    method
+    returns System.Action<_, ..>
+
+    example "'_' before '..' needs one argument at least" ```
+        public class C
+        {
+            public System.Action Plain() => null;
+            public System.Action<int> [|One|]() => null;
+            public System.Action<int, int> [|Two|]() => null;
+        }
+        ```
+
+selector TakesAnAction = method(System.Action<..>)
+
+    example "in a parameter list" ```
+        public class C
+        {
+            public void [|Plain|](System.Action a) { }
+            public void [|Typed|](System.Action<int> a) { }
+            public void Other(System.Func<int> f) { }
+        }
+        ```
+
+selector TaskOfPredicate
+    method
+    returns System.Threading.Tasks.Task<System.Func<.., bool>>
+
+    example "inside a type argument" ```
+        public class C
+        {
+            public System.Threading.Tasks.Task<System.Func<int, bool>> [|Load|]() => null;
+            public System.Threading.Tasks.Task<System.Func<int>> Count() => null;
+        }
+        ```
+
+// Naming every arity keeps NOSFY014 quiet.
+selector EveryTask
+    method
+    returns System.Threading.Tasks.Task<..>
+
+    example ```
+        public class C
+        {
+            public System.Threading.Tasks.Task [|Run|]() => null;
+            public System.Threading.Tasks.Task<int> [|Load|]() => null;
+            public void Stop() { }
+        }
+        ```

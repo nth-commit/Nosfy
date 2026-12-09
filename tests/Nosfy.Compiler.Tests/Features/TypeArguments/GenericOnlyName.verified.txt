@@ -1,0 +1,5 @@
+error NOSFY011 (6,22): 'System.Collections.Generic.List' names only generic types, as System.Collections.Generic.List<T>, and a name without type arguments is a type without them; write 'System.Collections.Generic.List<_>' for that arity, or 'System.Collections.Generic.List<..>' for every arity
+   6 |     forbid reference System.Collections.Generic.List
+     |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Examples: 0 passed, 0 failed.

@@ -48,6 +48,10 @@ namespace Nosfy.Engine
         private static ImmutableArray<ISymbol> ResolveTypeOrMember(Compilation compilation, string reference)
         {
             var parts = reference.Split('.');
+            if (SplitArity(parts[parts.Length - 1]) is (var last, AnyArity))
+            {
+                return EveryArity(compilation, parts, last);
+            }
 
             for (var prefix = parts.Length; prefix >= 1; prefix--)
             {
@@ -68,6 +72,27 @@ namespace Nosfy.Engine
         }
 
         /// <summary>
+        /// The types, or a type's generic methods, of a name at every arity, none included, for a
+        /// reference whose last part's arity is <c>*</c>, as in <c>System.Action`*</c>.
+        /// </summary>
+        private static ImmutableArray<ISymbol> EveryArity(Compilation compilation, string[] parts, string name)
+        {
+            if (parts.Length == 1)
+            {
+                return compilation.GlobalNamespace.GetTypeMembers(name).CastArray<ISymbol>();
+            }
+
+            var container = string.Join(".", parts, 0, parts.Length - 1);
+            if (ResolveTypeOrMember(compilation, container).OfType<INamedTypeSymbol>().FirstOrDefault() is { } type)
+            {
+                return type.GetTypeMembers(name).CastArray<ISymbol>()
+                    .AddRange(type.GetMembers(name).OfType<IMethodSymbol>());
+            }
+
+            return Namespace(compilation, container)?.GetTypeMembers(name).CastArray<ISymbol>() ?? ImmutableArray<ISymbol>.Empty;
+        }
+
+        /// <summary>
         /// A reference as a rules file writes it: <c>Cache&lt;_, _&gt;</c> for <c>Cache`2</c>, and
         /// <c>Cache&lt;string, _&gt;</c> for <c>Cache`2[System.String,_]</c>.
         /// </summary>
@@ -84,8 +109,8 @@ namespace Nosfy.Engine
                 }
 
                 var written = i == parts.Length - 1 && arguments != null
-                    ? arguments.Select(argument => argument == TypeArguments.Any ? argument : Display(argument))
-                    : Enumerable.Repeat(TypeArguments.Any, arity);
+                    ? arguments.Select(argument => argument is TypeArguments.Any or TypeArguments.AnyRun ? argument : Display(argument))
+                    : arity == AnyArity ? new[] { TypeArguments.AnyRun } : Enumerable.Repeat(TypeArguments.Any, arity);
                 return $"{name}<{string.Join(", ", written)}>";
             }));
         }
@@ -107,7 +132,7 @@ namespace Nosfy.Engine
             if (index == parts.Length - 1)
             {
                 return type.GetMembers(name)
-                    .Where(m => !(m is IMethodSymbol method) || arity == 0 || method.Arity == arity)
+                    .Where(m => !(m is IMethodSymbol method) || arity <= 0 || method.Arity == arity)
                     .ToImmutableArray();
             }
 
@@ -153,11 +178,16 @@ namespace Nosfy.Engine
             return false;
         }
 
-        /// <summary>"List`1" to ("List", 1); "Console" to ("Console", 0).</summary>
+        /// <summary>The arity <see cref="SplitArity"/> gives a part written with <c>..</c> among its type arguments: any.</summary>
+        internal const int AnyArity = -1;
+
+        /// <summary>"List`1" to ("List", 1); "Console" to ("Console", 0); "Action`*" to ("Action", <see cref="AnyArity"/>).</summary>
         internal static (string Name, int Arity) SplitArity(string part)
         {
             var tick = part.IndexOf('`');
-            return tick < 0 ? (part, 0) : (part.Substring(0, tick), int.Parse(part.Substring(tick + 1)));
+            return tick < 0 ? (part, 0)
+                : part.Substring(tick + 1) == "*" ? (part.Substring(0, tick), AnyArity)
+                : (part.Substring(0, tick), int.Parse(part.Substring(tick + 1)));
         }
     }
 }

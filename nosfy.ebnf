@@ -203,6 +203,7 @@ GenericSuffix   ::= '<' ','* '>'
                   | '<' TypeArgument ( ',' TypeArgument )* '>'
 
 TypeArgument    ::= TypeRef
+                  | '..' /*= AnyTypeArguments */
                   | 'any' TypeRef /*= AnyTypeArgument */
                   | '$' Identifier /*= Variable */
 

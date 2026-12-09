@@ -1,12 +1,12 @@
-warning NOSFY014 (7,13): 'System.Threading.Tasks.Task' is System.Threading.Tasks.Task alone, not System.Threading.Tasks.Task<TResult>; write 'any System.Threading.Tasks.Task' for both
+warning NOSFY014 (7,13): 'System.Threading.Tasks.Task' is System.Threading.Tasks.Task alone, not System.Threading.Tasks.Task<TResult>; write 'System.Threading.Tasks.Task<..>' for every arity, or 'any System.Threading.Tasks.Task' to take the types derived from it as well
    7 |     returns System.Threading.Tasks.Task
      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-warning NOSFY014 (30,32): 'System.Action' is System.Action alone, not System.Action<T> or the 15 other generic types of its name; write 'System.Action or System.Action<_>' for both
+warning NOSFY014 (30,32): 'System.Action' is System.Action alone, not System.Action<T> or the 15 other generic types of its name; write 'System.Action<..>' for every arity
   30 | selector ActionAlone = returns System.Action
      |                                ^^^^^^^^^^^^^
 
-warning NOSFY014 (42,29): 'System.Action' is System.Action alone, not System.Action<T> or the 15 other generic types of its name; write 'System.Action or System.Action<_>' for both
+warning NOSFY014 (42,29): 'System.Action' is System.Action alone, not System.Action<T> or the 15 other generic types of its name; write 'System.Action<..>' for every arity
   42 | selector ActionTypes = base System.Action
      |                             ^^^^^^^^^^^^^
 

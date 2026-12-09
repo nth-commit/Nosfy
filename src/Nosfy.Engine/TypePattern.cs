@@ -95,16 +95,23 @@ namespace Nosfy.Engine
     {
         public const string Any = "_";
 
-        /// <summary>Each argument's alternatives; null for <c>_</c> or a type variable.</summary>
+        /// <summary>Any run of type arguments, none included, as in <c>Func&lt;.., bool&gt;</c>.</summary>
+        public const string AnyRun = "..";
+
+        /// <summary>Each argument's alternatives; null for <c>_</c>, <c>..</c> or a type variable.</summary>
         private readonly ImmutableArray<TypePattern>?[] _arguments;
 
         /// <summary>Each argument's type variable, as in "$T"; null for any other argument.</summary>
         private readonly string?[] _variables;
 
-        private TypeArguments(ImmutableArray<TypePattern>?[] arguments, string?[] variables)
+        /// <summary>Whether each argument is <c>..</c>. The compiler allows no type variable beside one.</summary>
+        private readonly bool[] _runs;
+
+        private TypeArguments(ImmutableArray<TypePattern>?[] arguments, string?[] variables, bool[] runs)
         {
             _arguments = arguments;
             _variables = variables;
+            _runs = runs;
         }
 
         /// <summary>Whether a reference's argument is a type variable, as in "$T".</summary>
@@ -162,10 +169,17 @@ namespace Nosfy.Engine
 
             var arguments = new ImmutableArray<TypePattern>?[references.Length];
             var variables = new string?[references.Length];
+            var runs = new bool[references.Length];
             for (var i = 0; i < references.Length; i++)
             {
                 if (references[i] == Any)
                 {
+                    continue;
+                }
+
+                if (references[i] == AnyRun)
+                {
+                    runs[i] = true;
                     continue;
                 }
 
@@ -184,7 +198,7 @@ namespace Nosfy.Engine
                 arguments[i] = alternatives;
             }
 
-            resolved = new TypeArguments(arguments, variables);
+            resolved = new TypeArguments(arguments, variables, runs);
             return true;
         }
 
@@ -195,6 +209,11 @@ namespace Nosfy.Engine
         /// <param name="values">The types the variables are bound to; null treats each variable as <c>_</c>.</param>
         public bool Match(ImmutableArray<ITypeSymbol> types, TypeValues? values = null)
         {
+            if (_runs.Contains(true))
+            {
+                return MatchRuns(types, 0, 0);
+            }
+
             if (types.Length != _arguments.Length)
             {
                 return false;
@@ -225,6 +244,11 @@ namespace Nosfy.Engine
         /// <returns>False when the construction doesn't match; <paramref name="values"/> may then hold some of its bindings.</returns>
         public bool Bind(ImmutableArray<ITypeSymbol> types, TypeValues values)
         {
+            if (_runs.Contains(true))
+            {
+                return MatchRuns(types, 0, 0);
+            }
+
             if (types.Length != _arguments.Length)
             {
                 return false;
@@ -244,6 +268,32 @@ namespace Nosfy.Engine
             }
 
             return true;
+        }
+
+        /// <summary>Whether the types from <paramref name="at"/> on match the arguments from <paramref name="part"/> on, where a <c>..</c> takes any run of them.</summary>
+        private bool MatchRuns(ImmutableArray<ITypeSymbol> types, int at, int part)
+        {
+            if (part == _arguments.Length)
+            {
+                return at == types.Length;
+            }
+
+            if (_runs[part])
+            {
+                for (var next = at; next <= types.Length; next++)
+                {
+                    if (MatchRuns(types, next, part + 1))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+
+            return at < types.Length
+                && (_arguments[part] is not { } alternatives || MatchesAny(alternatives, types[at]))
+                && MatchRuns(types, at + 1, part + 1);
         }
 
         private static bool MatchesAny(ImmutableArray<TypePattern> alternatives, ITypeSymbol type)

@@ -1,6 +1,6 @@
 // A type name without type arguments is that type alone. When generic types of the
 // same name sit beside it, NOSFY014 warns, since a rule about Task likely means
-// Task<T> too. 'any Task' takes both, as Task<T> derives from Task.
+// Task<T> too. 'Task<..>' or 'any Task' takes both, as Task<T> derives from Task.
 
 selector TaskAlone
     method
@@ -26,7 +26,7 @@ selector EveryTask
         }
         ```
 
-// Action<T> doesn't derive from Action, so the warning asks for both by name.
+// Action<T> doesn't derive from Action, so the warning suggests Action<..> alone.
 selector ActionAlone = returns System.Action
 
 selector EveryAction = returns System.Action or System.Action<_>

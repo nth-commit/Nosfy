@@ -1,0 +1,6 @@
+target "net8.0"
+
+// A name without type arguments is the type without them, so a name that only
+// generic types have names nothing, and the error asks for type arguments.
+rule ARX001 "A name only generic types have"
+    forbid reference System.Collections.Generic.List

@@ -1,0 +1,53 @@
+reported ARI001 (warning) (13,22): Every arity, none included
+  13 |             System.[|Action|] a;
+     |                      ^^^^^^
+
+reported ARI001 (warning) (14,22): Every arity, none included
+  14 |             System.[|Action<int>|] b;
+     |                      ^^^^^^^^^^^
+
+reported ARI001 (warning) (15,22): Every arity, none included
+  15 |             System.[|Action<int, string>|] c;
+     |                      ^^^^^^^^^^^^^^^^^^^
+
+matched Predicates (27,40): method C.Always()
+  27 |             public System.Func<bool> [|Always|]() => null;
+     |                                        ^^^^^^
+
+matched Predicates (28,45): method C.IsEven()
+  28 |             public System.Func<int, bool> [|IsEven|]() => null;
+     |                                             ^^^^^^
+
+matched Predicates (29,53): method C.Matches()
+  29 |             public System.Func<int, string, bool> [|Matches|]() => null;
+     |                                                     ^^^^^^^
+
+matched GenericActions (43,41): method C.One()
+  43 |             public System.Action<int> [|One|]() => null;
+     |                                         ^^^
+
+matched GenericActions (44,46): method C.Two()
+  44 |             public System.Action<int, int> [|Two|]() => null;
+     |                                              ^^^
+
+matched TakesAnAction (53,27): method C.Plain(Action)
+  53 |             public void [|Plain|](System.Action a) { }
+     |                           ^^^^^
+
+matched TakesAnAction (54,27): method C.Typed(Action<int>)
+  54 |             public void [|Typed|](System.Action<int> a) { }
+     |                           ^^^^^
+
+matched TaskOfPredicate (66,74): method C.Load()
+  66 |             public System.Threading.Tasks.Task<System.Func<int, bool>> [|Load|]() => null;
+     |                                                                          ^^^^
+
+matched EveryTask (79,50): method C.Run()
+  79 |             public System.Threading.Tasks.Task [|Run|]() => null;
+     |                                                  ^^^
+
+matched EveryTask (80,55): method C.Load()
+  80 |             public System.Threading.Tasks.Task<int> [|Load|]() => null;
+     |                                                       ^^^^
+
+Examples: 6 passed, 0 failed.

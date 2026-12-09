@@ -1,0 +1,21 @@
+error NOSFY002 (12,35): '..' in the type arguments before a name's last part is not supported by this version of the rules compiler
+  12 |     forbid reference Contoso.Outer<..>.Inner
+     |                                   ^^^^
+
+error NOSFY002 (15,35): A type variable beside '..' is not supported by this version of the rules compiler
+  15 |     require base System.IEquatable<.., $T>
+     |                                   ^^^^^^^^
+
+error NOSFY003 (15,40): Nothing binds '$T'; bind it in a 'base' line under 'on', as in 'on class' with 'base IValidator<$T>' under it, or write '_' for any type
+  15 |     require base System.IEquatable<.., $T>
+     |                                        ^^
+
+error NOSFY002 (19,38): A type argument in a pattern with wildcards is not supported by this version of the rules compiler
+  19 |     forbid reference Contoso.**.Outer<..>
+     |                                      ^^^^
+
+error NOSFY002 (22,13): A type argument on an attribute type is not supported by this version of the rules compiler
+  22 |     forbid [Contoso.Tag<..>]
+     |             ^^^^^^^^^^^^^^^
+
+No analyzer generated.

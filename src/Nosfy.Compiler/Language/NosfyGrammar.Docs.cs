@@ -315,8 +315,8 @@ namespace Nosfy.Compiler.Language
         /// optional parameter list. Without wildcards, the name is resolved
         /// like a C# cref and matches that symbol only: a type, not its
         /// subtypes; a member, its overrides and its implementations; a namespace, not the
-        /// namespaces inside it. Without type arguments, a generic name
-        /// matches every arity.
+        /// namespaces inside it. Without type arguments, a name is the type
+        /// without them; <c>X&lt;..&gt;</c> matches every arity.
         /// </para>
         /// <para>
         /// A single identifier is a selector, an alias or a C# type keyword.
@@ -560,6 +560,13 @@ namespace Nosfy.Compiler.Language
         /// and a type variable such as <c>$T</c> binds. So
         /// <c>IHandler&lt;_, _&gt;</c> matches every construction of the
         /// definition.
+        /// </para>
+        /// <para>
+        /// <c>..</c> is any run of type arguments, none included, as in a
+        /// parameter list: <c>Action&lt;..&gt;</c> matches Action and each
+        /// Action&lt;…&gt;, and <c>Func&lt;.., bool&gt;</c> each Func whose last
+        /// argument is bool. A name without type arguments is the type without
+        /// them.
         /// </para>
         /// <para>
         /// <c>'&lt;' ','* '&gt;'</c>: the empty form, as in IHandler&lt;,&gt;, is an error that suggests IHandler&lt;_, _&gt;
