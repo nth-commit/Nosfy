@@ -20,7 +20,7 @@ rule ARCH001 "Controllers must not use data access directly"
 | One test on a line | The test holds |
 | Lines indented under a line | Each holds as well (AND). They refine the line above |
 | `A or B or C` | One of them holds. Only between single tests, on one line: `System.Console or System.Diagnostics.Debug` |
-| `not A` | `A` doesn't hold. `not` takes the one test after it: `not static` |
+| `not A` | `A` doesn't hold. `not` takes the one test after it: `not nested`, `type not nested` |
 | `either`, and lines indented under it | At least one of the lines holds |
 | `except`, and lines indented under it | None of the lines holds |
 
@@ -36,13 +36,12 @@ require suffix="Async"
 
 A keyword that takes a test may take `either` or `except`, and with it the lines under its line: `returns either`, `on either`, `not either`, `base except`. `either` and `except` can't be one side of `or`.
 
-Each line holds one test, with three exceptions, each of which reads as one item:
+A line holds one test, an `or` chain of single tests, or tests that take no operand. See [Tests that share a line](#tests-that-share-a-line).
 
-- A declaration header: attributes, a kind, and `modifier=` and `access=` tests. `[Xunit.Fact] method`, `field access=private`, `class access=public modifier=static`. See [Declaration headers](#declaration-headers).
-- An `or` chain of single tests: `System.DateTime.Now or System.DateTime.UtcNow`.
-- The facets of one name: `prefix="I" capitalization=pascal_case`. See [Names](names-and-files.md).
+- Tests that take no operand share a line, and each holds: a kind, `[A]`, `modifier=`, `access=`, `file=` and the facets of one name. `type not nested`, `class not modifier=abstract access=public`, `[Xunit.Fact] method`.
+- An `or` chain joins single tests: `System.DateTime.Now or System.DateTime.UtcNow`. A side of `or` can't be tests that share a line, since `method or property not modifier=static` would read two ways; write `either` with one alternative on each line.
 
-Everything else goes on a line of its own. `type not nested` is an error; write `type`, then `not nested` indented under it. Parentheses never group tests: they only hold a [parameter list](#parameter-lists).
+A test that takes an operand (`base`, `any`, `returns`, `declared in`), a name or pattern, `custom`, and a selector name each go on a line of their own. Parentheses never group tests: they only hold a [parameter list](#parameter-lists).
 
 A `custom` test runs after the tests beside it, whatever order they are written in, so it sees only symbols they accept. Two `custom` tests keep their written order.
 
@@ -59,7 +58,7 @@ A `custom` test runs after the tests beside it, whatever order they are written 
 | `class`, `method`, … | A symbol of that kind. See [Kinds](#kinds) |
 | `modifier=static` | A declaration that writes the keyword `static`. See [Modifiers and accessibility](#modifiers-and-accessibility) |
 | `access=public` | A symbol whose accessibility is public. See [Modifiers and accessibility](#modifiers-and-accessibility) |
-| `[Xunit.Fact] method access=public` | Each part of the header holds. See [Declaration headers](#declaration-headers) |
+| `[Xunit.Fact] method access=public`, `type not nested` | Each test on the line holds. See [Tests that share a line](#tests-that-share-a-line) |
 | `[T]` | A declaration with an attribute of type `T`, or of a type deriving from it |
 | `base T` | A type with a base class or interface, at any depth, that matches `T`. See [Base types and `any`](#base-types-and-any) |
 | `any T` | A symbol that matches `T`, or for which `base T` holds |
@@ -203,18 +202,21 @@ A symbol from a referenced assembly has no declaration to read. It writes a keyw
 
 Both take alternatives with `|`: `modifier=static|const`, `access=internal|private`. Either holds when one of the alternatives does.
 
-### Declaration headers
+### Tests that share a line
 
-Attributes, a kind, and `modifier=` and `access=` tests may share a line, and each holds:
+A kind, an attribute, `modifier=`, `access=`, `file=` and the facets of one name may share a line, in any order, and each holds:
 
 ```text
 [Xunit.Fact] method access=public
 field access=private modifier=static modifier=readonly
-class access=public modifier=static
-local modifier=const
+class not modifier=abstract access=public
+type not nested
+interface prefix="I" capitalization=pascal_case file="I*.cs"
 ```
 
-A parameter list may follow the last part: `access=public method(.., System.Threading.CancellationToken)`. Anything else on the line, such as a name, goes on a line of its own under it.
+`not` takes the one test after it: `not class access=public` holds for a public symbol that isn't a class. A name's facets are one test, since the capitalization is checked after the prefix comes off, so they stand side by side, and a `not` before the first takes them all: `type not prefix="I" capitalization=pascal_case`. Docs and samples write the kind first, then attributes, then `key=` tests.
+
+A parameter list may follow the last test, and goes with it: `access=public method(.., System.Threading.CancellationToken)`. Anything else, such as a name, goes on a line of its own under it.
 
 ### Base types and `any`
 
@@ -246,7 +248,7 @@ selector OrderParameters
 
 ## Declarations
 
-`[T]`, `modifier=K`, name facets, `file=` and `base T` describe a declaration. On the line of `forbid` or `require`, or as the first line under it, they are the [occurrence](rules.md#occurrences): what the rule flags. Anywhere else, such as on an `on` line, under `not` or in a selector, they test a declaration:
+`[T]`, `modifier=K`, `access=A`, name facets, `file=` and `base T` describe a declaration. On the line of `forbid` or `require` they are the [occurrence](rules.md#occurrences): what the rule flags, alone on that line. Anywhere else, such as on an `on` line, under `not` or in a selector, they test a declaration:
 
 ```text
 forbid [Contoso.Audit]

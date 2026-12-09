@@ -71,7 +71,7 @@ A selector names a set of symbols. Rules use selectors, and selectors use other 
 | Kind | `class`, `interface`, `method`, `property`, `parameter`, `local_function` |
 | Keyword as written | `modifier=static`, `modifier=static\|const`, `modifier=async` |
 | Accessibility, defaults included | `access=public`, `access=internal\|private` |
-| Declaration header | `class access=public modifier=static`, `[Xunit.Fact] method`, `field access=private` |
+| Tests that share a line | `class access=public modifier=static`, `[Xunit.Fact] method`, `type not nested` |
 | Base class or interface, at any depth | `base Microsoft.AspNetCore.Mvc.ControllerBase`, `base MediatR.IRequestHandler<_, _>` |
 | A type or what derives from it | `any System.Data.IDbConnection` |
 | Return or declared type | `returns bool`, `returns either …` |
@@ -111,8 +111,8 @@ Each line's indented lines refine it. What refining means depends on the line ab
 
 | Operation | Meaning | Example |
 |---|---|---|
-| and | The default. Lines of a selector, and the lines indented under a line, all hold. There is no `and` keyword. A C# declaration header shares one line, as C# writes it | <pre>static class</pre><pre>method<br>    not static</pre> |
-| `not` | Negates the one test after it | <pre>not abstract</pre> |
+| and | The default. Lines of a selector, and the lines indented under a line, all hold. There is no `and` keyword. Kinds, attributes and `key=` tests share a line, and each holds | <pre>class modifier=static</pre><pre>method not modifier=static</pre> |
+| `not` | Negates the one test after it | <pre>type not nested</pre> |
 | `or` | One of the tests holds. Only between single tests, on one line | <pre>System.DateTime.Now or System.DateTime.UtcNow</pre> |
 | `either` | A list of `or`s, one test per line, indented under it | <pre>either<br>    any Microsoft.EntityFrameworkCore.DbContext<br>    any System.Data.IDbConnection</pre> |
 | `except` | None of the lines below it holds | <pre>except<br>    TestMethod<br>    \*\*.Main</pre> |

@@ -78,7 +78,7 @@ require <part>
 | `forbid` | Each occurrence that matches |
 | `require` | Each declaration that `on` matches and that lacks the part |
 
-An effect is a verb, an occurrence, and clauses, one per line. The occurrence may sit on the verb's line. Then it takes no lines of its own, and the lines indented under the verb are clauses. When the occurrence needs lines of its own, the verb stands alone and the occurrence is the first line under it, with its tests indented under it and the clauses after it at its own indentation. An effect with no clauses is one line.
+An effect is a verb and an occurrence on one line, then the lines indented under the verb, in any order. A line that starts with `on`, `inside`, `outside`, `via`, `not via` or `where` is a clause. Any other line is a test that narrows the occurrence: the referenced symbol, a conversion's value type, or the base type of `require base`. A part of a declaration, such as a modifier, has nothing to narrow, so the lines under it are clauses only. An effect with no clauses is one line. One effect has one occurrence; for several checks under one ID, use [`case`](#cases).
 
 ```text
 forbid reference System.Console
@@ -96,14 +96,13 @@ require suffix="Async"
 forbid reference Infrastructure
     outside Contoso.**.Composition
 
-forbid
-    reference type
-        Contoso.Infrastructure.*
-        not modifier=static
+forbid reference type
+    Contoso.Infrastructure.*
+    not modifier=static
     inside Contoso.Domain.**
 ```
 
-Each clause takes [tests](conditions.md) after its word. Lines indented under a test hold as well (AND), and `or` joins single tests on one line. The clauses all hold (AND), in any order.
+Each clause takes [tests](conditions.md) after its word. Lines indented under a test hold as well (AND), and `or` joins single tests on one line. The clauses all hold (AND), in any order, and so do two clauses of one word: `inside Contoso.Api` and `inside method` hold when some declaration around the occurrence is in `Contoso.Api` and some declaration, maybe another, is a method. `outside A` and `outside B` hold when neither is around, as `outside A or B` does. The tests indented under a clause's line describe one declaration that matches all of them.
 
 | Clause | Holds when |
 |---|---|
@@ -131,7 +130,7 @@ The occurrence describes what the rule reports. It is one of these:
 | A file | `file="G"`, one glob. See [Files](names-and-files.md#files) | `forbid`, `require` |
 | A base type | `base X`, or `base X or base Y`. See [require](#require) | `require` |
 
-A reference's tests go after `reference` and on the lines under it, and all test the referenced symbol. A reference matches its symbol by name: a type name is that type alone, and a member name is that member, its overrides and, for an interface member, its implementations. `any X` includes the types that derive from or implement X. A conversion's tests test the two types, and the lines under it refine the value's type.
+A reference's tests go after `reference` and on the test lines under the verb, and all test the referenced symbol. A reference matches its symbol by name: a type name is that type alone, and a member name is that member, its overrides and, for an interface member, its implementations. `any X` includes the types that derive from or implement X. A conversion's tests test the two types, and the test lines under the verb refine the value's type.
 
 An attribute, modifier, name, file or base type is a part of a declaration, and `on` tests the declaration that owns it. A part takes no lines under it, except `base`. An attribute, `modifier=`, `access=`, name test or `file=` under `on`, `inside` or `outside`, or in a selector, is a test of a declaration. See [Conditions](conditions.md#declarations).
 

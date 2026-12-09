@@ -57,7 +57,7 @@ The grammar accepts a rule's or selector's lines in any order, so that a misplac
 
 After a line that didn't parse, the lines below it in the same rule or case get no order errors, since the broken line may have been meant as any of them.
 
-An effect's lines have an order of their own: the occurrence first, then the clauses. An occurrence after a clause is `The occurrence comes first under 'forbid', before the clauses`. When the occurrence is on the verb's line, a second one under it is `The occurrence is on the 'forbid' line, so the lines under it are clauses: 'on', 'inside', 'outside', 'via' or 'where'; to give the occurrence lines of its own, put 'forbid' alone on its line and the occurrence under it`. A clause word in the middle of a line is reported as `'inside' is a clause, so it goes on a line of its own, indented under the verb`.
+An effect's occurrence goes on the verb's line. A verb alone on its line is `A 'forbid' needs what it forbids on its line, as in 'forbid reference System.Console'`, and a second occurrence under the verb is `An effect has one occurrence, on the verb's line; for several checks under one ID, use 'case' blocks`. A clause word in the middle of a line is reported as `'inside' is a clause, so it goes on a line of its own, indented under the verb`.
 
 ### `using`
 

@@ -4,7 +4,7 @@
 |---|---|
 | [Files and layout](files.md) | The header, aliases, target, packages, assemblies, preludes, indentation, lexical elements and the grammar notation |
 | [Rules](rules.md) | Rule IDs, settings, message placeholders, effects, occurrences, `forbid`, `require`, type variables, references, conversions, diagnostic locations and cases |
-| [Conditions](conditions.md) | Lines and tests, symbol names, type arguments, name resolution, patterns, parameter lists, kinds, modifiers, declaration headers, `base`, `any`, `declared in`, `returns`, clauses (`on`, `inside`, `outside`, `via`, `where`) and selectors |
+| [Conditions](conditions.md) | Lines and tests, symbol names, type arguments, name resolution, patterns, parameter lists, kinds, modifiers, tests that share a line, `base`, `any`, `declared in`, `returns`, clauses (`on`, `inside`, `outside`, `via`, `where`) and selectors |
 | [Names and files](names-and-files.md) | Name facets (`prefix=`, `suffix=`, `word=`, `capitalization=`), `{expected}`, and `file=` |
 | [Fixes](fixes.md) | Derived fixes, fix actions, templates, TODO markers and fix-all |
 | [Examples](examples.md) | Rule, fix and selector examples, and when they run |
