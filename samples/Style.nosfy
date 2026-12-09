@@ -122,7 +122,7 @@ rule STYLE005 "Private instance fields are _camelCase"
     message "Field {declaration} should be named {expected}"
 
     require prefix="_" capitalization=camel_case
-        on field access=private not modifier=static|const
+        on field access=private|none not modifier=static|const
 
     nonexample "static and const fields are covered by other rules" ```
         public class Counter

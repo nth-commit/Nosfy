@@ -111,8 +111,11 @@ namespace Nosfy.Compiler.Language
             /// <summary>Access ::= ... | 'private_protected' ^ | ...</summary>
             Access_PrivateProtected,
 
-            /// <summary>Access ::= ... | 'protected_internal' ^</summary>
+            /// <summary>Access ::= ... | 'protected_internal' ^ | ...</summary>
             Access_ProtectedInternal,
+
+            /// <summary>Access ::= ... | 'none' ^</summary>
+            Access_None,
 
             /// <summary>Accesses ::= Access ^ ( '|' Access )*</summary>
             Accesses_Access,
@@ -1771,7 +1774,7 @@ namespace Nosfy.Compiler.Language
             public override string ToString() => Text;
         }
 
-        /// <summary>A Access node: <c>Accessibility | 'private_protected' | 'protected_internal'</c></summary>
+        /// <summary>A Access node: <c>Accessibility | 'private_protected' | 'protected_internal' | 'none'</c></summary>
         public sealed partial class AccessSyntax
         {
             /// <summary>A view of <paramref name="node"/>, a Access node.</summary>
@@ -1797,12 +1800,13 @@ namespace Nosfy.Compiler.Language
                     case "private": return global::Nosfy.Compiler.Language.NosfyGrammar.Access.Private;
                     case "private_protected": return global::Nosfy.Compiler.Language.NosfyGrammar.Access.PrivateProtected;
                     case "protected_internal": return global::Nosfy.Compiler.Language.NosfyGrammar.Access.ProtectedInternal;
+                    case "none": return global::Nosfy.Compiler.Language.NosfyGrammar.Access.None;
                     default: throw new global::System.InvalidOperationException("A Access node holds no keyword of Access: " + node.Words());
                 }
             }
         }
 
-        /// <summary>The keywords of Access: <c>Accessibility | 'private_protected' | 'protected_internal'</c></summary>
+        /// <summary>The keywords of Access: <c>Accessibility | 'private_protected' | 'protected_internal' | 'none'</c></summary>
         public enum Access
         {
             /// <summary><c>'public'</c></summary>
@@ -1817,6 +1821,8 @@ namespace Nosfy.Compiler.Language
             PrivateProtected,
             /// <summary><c>'protected_internal'</c></summary>
             ProtectedInternal,
+            /// <summary><c>'none'</c></summary>
+            None,
         }
 
         /// <summary>A Accesses node: <c>Access ( '|' Access )*</c></summary>
@@ -5273,7 +5279,7 @@ namespace Nosfy.Compiler.Language
                 }
             }
 
-            // Access ::= Accessibility | 'private_protected' | 'protected_internal'
+            // Access ::= Accessibility | 'private_protected' | 'protected_internal' | 'none'
             private void Parse_Access(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
@@ -5292,6 +5298,10 @@ namespace Nosfy.Compiler.Language
                     {
                         Expect(children, "'protected_internal'", Position.Access_ProtectedInternal);
                     }
+                    else if (At(0, "'none'"))
+                    {
+                        Expect(children, "'none'", Position.Access_None);
+                    }
                     else
                     {
                         throw new Failure(_pos, Position.Access_Choice, ExpectedLabel(Position.Access_Choice) ?? Join(static labels =>
@@ -5299,6 +5309,7 @@ namespace Nosfy.Compiler.Language
                             Expected_Accessibility(labels, Position.Access_Accessibility);
                             labels.Add(Label(Position.Access_PrivateProtected, "'private_protected'"));
                             labels.Add(Label(Position.Access_ProtectedInternal, "'protected_internal'"));
+                            labels.Add(Label(Position.Access_None, "'none'"));
                         }));
                     }
                 }

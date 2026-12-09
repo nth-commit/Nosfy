@@ -136,7 +136,7 @@ ModifierKeyword ::= 'static' | 'abstract' | 'sealed' | 'virtual' | 'override'
 
 Accesses        ::= Access ( '|' Access )*
 
-Access          ::= Accessibility | 'private_protected' | 'protected_internal'
+Access          ::= Accessibility | 'private_protected' | 'protected_internal' | 'none'
 
 Accessibility   ::= 'public' | 'internal' | 'protected' | 'private'
 

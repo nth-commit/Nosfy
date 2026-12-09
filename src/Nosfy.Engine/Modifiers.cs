@@ -29,6 +29,7 @@ namespace Nosfy.Engine
         public static SyntaxTokenList? ListOf(SyntaxNode declaration) => declaration switch
         {
             MemberDeclarationSyntax member => member.Modifiers,
+            AccessorDeclarationSyntax accessor => accessor.Modifiers,
             LocalFunctionStatementSyntax function => function.Modifiers,
 
             // A field's or field-like event's variables share their declaration's modifiers, and
@@ -95,11 +96,55 @@ namespace Nosfy.Engine
 
         /// <summary>
         /// Whether a declaration has what `require modifier=K` or `require access=A` asks for: the
-        /// keyword written, or the accessibility C# works out.
+        /// keyword written.
         /// </summary>
-        public static bool Has(ISymbol symbol, string keyword) => AccessibilityOf(keyword) is { } accessibility
-            ? symbol.DeclaredAccessibility == accessibility
+        public static bool Has(ISymbol symbol, string keyword) => AccessibilityOf(keyword) != null || keyword == "none"
+            ? WrittenAccess(symbol) == keyword
             : Spells(symbol, keyword);
+
+        /// <summary>
+        /// `access=A`: the accessibility keywords the symbol's declaration writes, as an `access=`
+        /// value: "private_protected" for `private protected`, and "none" when it writes none, as a
+        /// field with no keyword or any local. A symbol from a referenced assembly has no
+        /// declaration to read, so it writes what the compiler records, except where C# implies
+        /// it: an interface or enum member's public, and an accessor's own property's.
+        /// </summary>
+        public static string WrittenAccess(ISymbol symbol)
+        {
+            if (!symbol.DeclaringSyntaxReferences.IsEmpty)
+            {
+                if (symbol.IsImplicitlyDeclared)
+                {
+                    return "none";
+                }
+
+                var written = Lists(symbol).SelectMany(list => list).Select(token => token.Kind()).ToList();
+                var isPrivate = written.Contains(SyntaxKind.PrivateKeyword);
+                var isProtected = written.Contains(SyntaxKind.ProtectedKeyword);
+                var isInternal = written.Contains(SyntaxKind.InternalKeyword);
+                return written.Contains(SyntaxKind.PublicKeyword) ? "public"
+                    : isPrivate && isProtected ? "private_protected"
+                    : isProtected && isInternal ? "protected_internal"
+                    : isPrivate ? "private"
+                    : isProtected ? "protected"
+                    : isInternal ? "internal"
+                    : "none";
+            }
+
+            var implied = symbol is INamespaceSymbol or ILocalSymbol or IParameterSymbol or ITypeParameterSymbol
+                || (symbol.ContainingType is { TypeKind: TypeKind.Interface or TypeKind.Enum } && symbol.DeclaredAccessibility == Accessibility.Public)
+                || (symbol is IMethodSymbol { AssociatedSymbol: { } property } && property.DeclaredAccessibility == symbol.DeclaredAccessibility);
+            return implied ? "none" : symbol.DeclaredAccessibility switch
+            {
+                Accessibility.Public => "public",
+                Accessibility.Internal => "internal",
+                Accessibility.Protected => "protected",
+                Accessibility.Private => "private",
+                Accessibility.ProtectedAndInternal => "private_protected",
+                Accessibility.ProtectedOrInternal => "protected_internal",
+                _ => "none",
+            };
+        }
 
         /// <summary>The keyword's token kind; `partial` and `async` are contextual keywords.</summary>
         public static SyntaxKind KindOf(string keyword) => SyntaxFacts.GetKeywordKind(keyword) is var kind && kind != SyntaxKind.None

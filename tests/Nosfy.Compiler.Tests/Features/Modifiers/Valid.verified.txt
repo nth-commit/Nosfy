@@ -1,93 +1,109 @@
-matched Public (7,24): class Outer
-   7 |         public class [|Outer|]
+matched Public (8,24): class Outer
+   8 |         public class [|Outer|]
      |                        ^^^^^
 
-matched Public (9,26): field Outer.A
-   9 |             public int [|A|];
+matched Public (10,26): field Outer.A
+  10 |             public int [|A|];
      |                          ^
 
-matched Public (19,27): method Outer.M(int)
-  19 |             public void [|M|](int p) { }
+matched Public (20,27): method Outer.M(int)
+  20 |             public void [|M|](int p) { }
      |                           ^
 
-matched Public (24,20): method IPort.Open()
-  24 |             void [|Open|]();
-     |                    ^^^^
-
-matched Internal (38,28): field Outer.B
-  38 |             internal int [|B|];
+matched Internal (40,28): field Outer.B
+  40 |             internal int [|B|];
      |                            ^
 
-matched Internal (50,30): interface IPort
-  50 |         internal interface [|IPort|]
+matched Internal (52,30): interface IPort
+  52 |         internal interface [|IPort|]
      |                              ^^^^^
 
-matched Internal (55,17): class Hidden
-  55 |         class [|Hidden|] { }
-     |                 ^^^^^^
-
-matched Protected (67,29): field Outer.C
-  67 |             protected int [|C|];
+matched Protected (69,29): field Outer.C
+  69 |             protected int [|C|];
      |                             ^
 
-matched Private (96,27): field Outer.D
-  96 |             private int [|D|];
+matched Private (98,27): field Outer.D
+  98 |             private int [|D|];
      |                           ^
 
-matched Private (99,19): field Outer.G
-  99 |             int [|G|];
-     |                   ^
-
-matched Private (101,21): class Outer.Inner
- 101 |             class [|Inner|] { }
-     |                     ^^^^^
-
-matched ProtectedInternal (123,38): field Outer.E
- 123 |             protected internal int [|E|];
+matched ProtectedInternal (125,38): field Outer.E
+ 125 |             protected internal int [|E|];
      |                                      ^
 
-matched PrivateProtected (150,37): field Outer.F
- 150 |             private protected int [|F|];
+matched PrivateProtected (152,37): field Outer.F
+ 152 |             private protected int [|F|];
      |                                     ^
 
-matched NotPublic (173,28): field Outer.B
- 173 |             internal int [|B|];
+matched NotPublic (176,28): field Outer.B
+ 176 |             internal int [|B|];
      |                            ^
 
-matched NotPublic (174,29): field Outer.C
- 174 |             protected int [|C|];
+matched NotPublic (177,29): field Outer.C
+ 177 |             protected int [|C|];
      |                             ^
 
-matched NotPublic (175,27): field Outer.D
- 175 |             private int [|D|];
+matched NotPublic (178,27): field Outer.D
+ 178 |             private int [|D|];
      |                           ^
 
-matched NotPublic (176,38): field Outer.E
- 176 |             protected internal int [|E|];
+matched NotPublic (179,38): field Outer.E
+ 179 |             protected internal int [|E|];
      |                                      ^
 
-matched NotPublic (177,37): field Outer.F
- 177 |             private protected int [|F|];
+matched NotPublic (180,37): field Outer.F
+ 180 |             private protected int [|F|];
      |                                     ^
 
-matched NotPublic (178,19): field Outer.G
- 178 |             int [|G|];
+matched NotPublic (181,19): field Outer.G
+ 181 |             int [|G|];
      |                   ^
 
-matched NotPublic (180,21): class Outer.Inner
- 180 |             class [|Inner|] { }
+matched NotPublic (183,21): class Outer.Inner
+ 183 |             class [|Inner|] { }
      |                     ^^^^^
 
-matched NotPublic (182,33): parameter p in Outer.M(int)
- 182 |             public void M(int [|p|]) { }
+matched NotPublic (185,33): parameter p in Outer.M(int)
+ 185 |             public void M(int [|p|]) { }
      |                                 ^
 
-matched NotPublic (185,30): interface IPort
- 185 |         internal interface [|IPort|]
+matched NotPublic (188,30): interface IPort
+ 188 |         internal interface [|IPort|]
      |                              ^^^^^
 
-matched NotPublic (190,17): class Hidden
- 190 |         class [|Hidden|] { }
+matched NotPublic (190,20): method IPort.Open()
+ 190 |             void [|Open|]();
+     |                    ^^^^
+
+matched NotPublic (193,17): class Hidden
+ 193 |         class [|Hidden|] { }
      |                 ^^^^^^
 
-Examples: 7 passed, 0 failed.
+matched None (204,19): field Outer.G
+ 204 |             int [|G|];
+     |                   ^
+
+matched None (206,21): class Outer.Inner
+ 206 |             class [|Inner|] { }
+     |                     ^^^^^
+
+matched None (208,33): parameter p in Outer.M(int)
+ 208 |             public void M(int [|p|]) { }
+     |                                 ^
+
+matched None (213,20): method IPort.Open()
+ 213 |             void [|Open|]();
+     |                    ^^^^
+
+matched None (216,17): class Hidden
+ 216 |         class [|Hidden|] { }
+     |                 ^^^^^^
+
+matched PrivateToCSharp (228,27): field Outer.D
+ 228 |             private int [|D|];
+     |                           ^
+
+matched PrivateToCSharp (229,19): field Outer.G
+ 229 |             int [|G|];
+     |                   ^
+
+Examples: 9 passed, 0 failed.

@@ -33,10 +33,10 @@ namespace Nosfy.Engine
             "local_function" => symbol => symbol is IMethodSymbol { MethodKind: MethodKind.LocalFunction },
             "local" => symbol => symbol is ILocalSymbol,
 
-            // The accessibility C# works out, defaults included: a member without a keyword is
-            // private, and an interface member is public.
-            "public" or "internal" or "protected" or "private" or "private_protected" or "protected_internal" =>
-                symbol => symbol.DeclaredAccessibility == Modifiers.AccessibilityOf(keyword),
+            // The accessibility keywords the declaration writes: a field without one is 'none', not
+            // private. See Modifiers.WrittenAccess.
+            "public" or "internal" or "protected" or "private" or "private_protected" or "protected_internal" or "none" =>
+                symbol => Modifiers.WrittenAccess(symbol) == keyword,
 
             "nested" => symbol => symbol is INamedTypeSymbol { ContainingType: not null },
             "any" => _ => true,

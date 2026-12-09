@@ -13,6 +13,10 @@ rule VIN004 "A 'require' gives one accessibility"
     require access=public|internal
         on class
 
+rule VIN007 "'access=none' is the lack of a keyword"
+    require access=none
+        on field
+
 rule VIN005 "A modifier word is a value of 'modifier='"
     forbid reference System.Console
         inside static
