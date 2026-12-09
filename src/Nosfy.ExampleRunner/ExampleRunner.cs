@@ -357,12 +357,13 @@ namespace Nosfy.ExampleRunner
                         var fixName = fixes.Count > 1 ? $"fix {i + 1}" : "fix";
                         foreach (var example in fixes[i].FixBody?.FixExamples ?? Array.Empty<NosfyGrammar.FixExampleSyntax>())
                         {
-                            if (example.Before == null && example.String is { } reference)
+                            if (example.Integer is { } reference)
                             {
-                                // The binder checked the description. The example was checked as an
+                                // The binder checked the number. The example was checked as an
                                 // example already; when it failed, its failure stands for both.
-                                var (referenced, passed) = violations.First(v => v.Item1.String?.Text == reference.Text);
-                                var name = $"{checkedId} {fixName} example \"{reference.Text}\"";
+                                var (referenced, passed) = violations[int.Parse(reference.Text) - 1];
+                                var label = referenced.String is { } l ? $" (\"{l.Text}\")" : "";
+                                var name = $"{checkedId} {fixName} example {reference.Text}{label}";
                                 Count(passed == true
                                     ? await CheckFixAsync(setup, id, caseNumber, i + 1, name, analyzers, example, referenced.CodeBlock!.Token, Path(referenced), checkBefore: false)
                                     : null);
@@ -434,11 +435,12 @@ namespace Nosfy.ExampleRunner
                             _cancellationToken.ThrowIfCancellationRequested();
                             string name;
                             string? path;
-                            if (example.Before == null && example.String is { } reference)
+                            if (example.Integer is { } reference)
                             {
                                 // The referenced example compiled with the body's examples.
-                                var referenced = violations.First(v => v.String?.Text == reference.Text);
-                                name = $"{checkedId} {fixName} example \"{reference.Text}\"";
+                                var referenced = violations[int.Parse(reference.Text) - 1];
+                                var label = referenced.String is { } l ? $" (\"{l.Text}\")" : "";
+                                name = $"{checkedId} {fixName} example {reference.Text}{label}";
                                 path = Path(referenced);
                             }
                             else

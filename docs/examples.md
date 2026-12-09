@@ -59,17 +59,17 @@ fix "Seal {declaration}"
 example ["description"] [file="path"] <code block>
 becomes [file="path"] <code block>
 
-example "description"
+example N
 becomes [file="path"] <code block>
 ```
 
 - The first block is checked as an `example` is.
 - The fix is applied to every diagnostic of the rule (in a case, of the case) in the first block, one at a time. The result must equal the `becomes` block, and the `becomes` block must produce no diagnostic of the rule.
-- `example "description"` without a code block takes as its first block, with its path, the rule's `example` with that description (in a case, the case's). That example is checked once, as an example. When it fails, the fix's example isn't run. A description that no example of the rule or case has, or that two of them share, is an error.
+- `example N` takes as its first block, with its path, the Nth `example` of the rule (in a case, of the case). It counts from 1 and skips nonexamples. That example is checked once, as an example. When it fails, the fix's example isn't run.
 - `becomes file="path"` is the document's path once the fix has run. It defaults to the first block's path. The fixed document's path must equal it, so a fix that renames the document needs it.
 - When the fix has one code action per alternative, the example applies the first.
 - Only an example inside a fix has a `becomes` block. A fix has no nonexamples.
-- Two fixes that resolve the same code differently each repeat its first block, or each refer to it by its description.
+- Two fixes that resolve the same code differently each repeat its first block, or each refer to it with `example N`.
 
 A `becomes` block may have the compile errors that code left to a person causes, at the rule's [TODO markers](fixes.md#todo-markers): errors in the code after a marker, and a call's complaints about its arguments when a marker is among them (no argument for a required parameter, no overload or constructor that takes that many, a wrong argument type, type arguments it can't infer). Any other error, such as a misspelled name in the template, fails the example. The markers in a `becomes` block don't count as raising the rule. An example may mark a marker with `[| |]` to show that it raises the rule.
 

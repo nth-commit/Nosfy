@@ -30,7 +30,7 @@ rule FIX002 "No Serializable"
         ```
 
     fix "Remove [Serializable]"
-        example "marked in the wrong place"
+        example 1
         becomes ```
             public class Order { }
             ```
@@ -48,7 +48,7 @@ rule FIX003 "No NonSerialized"
         ```
 
     fix "Remove [NonSerialized]"
-        example "on a field"
+        example 1
         becomes ```
             public class Order
             {

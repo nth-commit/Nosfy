@@ -15,7 +15,7 @@ rule ARCH003 "[ApiController] belongs on controllers only"
         ```
 
     fix "Remove [ApiController]"
-        example "on a plain class"
+        example 1
         becomes ```
             using Microsoft.AspNetCore.Mvc;
 
@@ -26,7 +26,7 @@ rule ARCH003 "[ApiController] belongs on controllers only"
         add [global::Microsoft.AspNetCore.Mvc.Route("api/[controller]")]
         custom AddControllerBase
 
-        example "on a plain class"
+        example 1
         becomes ```
             using Microsoft.AspNetCore.Mvc;
 

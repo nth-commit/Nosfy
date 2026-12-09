@@ -96,6 +96,7 @@ namespace Nosfy.Compiler.Language
             Position.Test_Identifier => "a method name",
             Position.Test_In => "'in', as in 'declared in Contoso.Domain'",
             Position.Test_Literals or Position.Part_Literals or Position.FileName_String => "a file name, as in \"{name}.cs\"",
+            Position.FixExample_Choice => "a code block, or the number of one of the rule's examples, as in 'example 1'",
             Position.FixExample_Newline or Position.FixExample_Becomes => "'becomes' on the next line, at the same indentation as 'example', with the code once the fix has run",
             Position.Occurrence_To => "'to' and the type converted to, as in 'conversion System.Linq.IQueryable to System.Collections.IEnumerable'",
 
@@ -698,13 +699,13 @@ namespace Nosfy.Compiler.Language
             }
         }
 
-        /// <summary>FixExample ::= 'example' String? FileName? CodeBlock? NEWLINE 'becomes' FileName? CodeBlock</summary>
+        /// <summary>FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock</summary>
         public sealed partial class FixExampleSyntax
         {
             /// <summary>The first block's path, from <c>file="path"</c> before <c>becomes</c>.</summary>
             public Token? Path => Side(after: false).Path;
 
-            /// <summary>The first block; null for <c>example "description"</c>, which takes the body's example with that description.</summary>
+            /// <summary>The first block; null for <c>example N</c>, which takes the Nth of the body's examples.</summary>
             public Token? Before => Side(after: false).Code;
 
             /// <summary>The path after <c>becomes</c>: the document's once the fix has run.</summary>

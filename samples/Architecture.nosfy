@@ -184,7 +184,7 @@ rule ARCH002 "Request handlers must be sealed"
 
     // No body: derived from the effect (require modifier sealed -> add sealed).
     fix "Seal {declaration}"
-        example "an unsealed handler"
+        example 1
         becomes ```
             public sealed class GetOrderHandler : MediatR.IRequestHandler<int, string> { }
             ```
@@ -211,7 +211,7 @@ rule ARCH003 "[ApiController] belongs on controllers only"
 
     // Two fixes, each with its own examples.
     fix "Remove [ApiController]"
-        example "on a plain class"
+        example 1
         becomes ```
             using Microsoft.AspNetCore.Mvc;
 
@@ -224,7 +224,7 @@ rule ARCH003 "[ApiController] belongs on controllers only"
         add [global::Microsoft.AspNetCore.Mvc.Route("api/[controller]")]
         custom AddControllerBase
 
-        example "on a plain class"
+        example 1
         becomes ```
             using Microsoft.AspNetCore.Mvc;
 
@@ -315,7 +315,7 @@ rule ARCH005 "Serialize with System.Text.Json"
         fix "Use JsonSerializer.Serialize"
             replace with `global::System.Text.Json.JsonSerializer.Serialize($todo("Pass the value to serialize"))`
 
-            example "a call without settings"
+            example 1
             becomes ```
                 using System.Text.Json;
 
@@ -346,7 +346,7 @@ rule ARCH005 "Serialize with System.Text.Json"
         fix "Use JsonSerializer.Serialize (settings need translating)"
             replace with `global::System.Text.Json.JsonSerializer.Serialize($todo("Pass the value, and translate the JsonSerializerSettings to JsonSerializerOptions"))`
 
-            example "a call with settings"
+            example 1
             becomes ```
                 using System.Text.Json;
                 using Newtonsoft.Json;

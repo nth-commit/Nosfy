@@ -205,7 +205,7 @@ QualifiedName   ::= Identifier ( '.' Identifier )*
 Example         ::= 'example' String? FileName? CodeBlock
                   | 'nonexample' String? FileName? CodeBlock
 
-FixExample      ::= 'example' String? FileName? CodeBlock?
+FixExample      ::= 'example' ( String? FileName? CodeBlock | Integer )
                     NEWLINE
                     'becomes' FileName? CodeBlock
 

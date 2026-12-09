@@ -10,9 +10,9 @@ error NOSFY010 (27,5): FIX002 example "marked in the wrong place": expected FIX0
   27 |     example "marked in the wrong place" ```
      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY010 (51,9): FIX003 fix example "on a field": the fixed code differs from the 'becomes' block at line 3: expected '    private int count;', but the fix wrote '    private int _count;'
-  51 |         example "on a field"
-     |         ^^^^^^^^^^^^^^^^^^^^
+error NOSFY010 (51,9): FIX003 fix example 1 ("on a field"): the fixed code differs from the 'becomes' block at line 3: expected '    private int count;', but the fix wrote '    private int _count;'
+  51 |         example 1
+     |         ^^^^^^^^^
 
 error NOSFY010 (66,9): FIX004 fix example: the fix renamed the document to "OrderService.cs"; say so with 'becomes in "OrderService.cs"'
   66 |         example file="Service.cs" ```

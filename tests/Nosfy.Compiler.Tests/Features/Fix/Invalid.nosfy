@@ -38,71 +38,53 @@ rule FIX005 "A nonexample inside a fix"
             public class C { }
             ```
 
-rule FIX006 "A description no example of the rule has"
+rule FIX006 "A reference past the rule's examples"
     forbid [System.Obsolete]
 
-    example "on a class" ```
+    example ```
         [[|System.Obsolete|]]
         public class C { }
         ```
 
+    nonexample ```
+        public class C { }
+        ```
+
     fix "Remove [Obsolete]"
-        example "on a method"
+        example 2
         becomes ```
             public class C { }
             ```
 
-rule FIX007 "A description with no examples"
+rule FIX007 "A reference with no examples"
     forbid [System.Obsolete]
 
     fix "Remove [Obsolete]"
-        example "on a class"
+        example 1
         becomes ```
             public class C { }
             ```
 
-rule FIX008 "A description from another case"
+rule FIX008 "A reference past a case's examples"
     case
         forbid [System.Obsolete]
             on class
 
-        example "on a class" ```
+        example ```
             [[|System.Obsolete|]]
             public class C { }
             ```
 
+        example ```
+            [[|System.Obsolete|]]
+            public class D { }
+            ```
+
         fix "Remove [Obsolete]"
-            example "on a method"
+            example 3
             becomes ```
                 public class C { }
                 ```
 
     case
         forbid [System.Obsolete]
-
-        example "on a method" ```
-            public class C
-            {
-                [[|System.Obsolete|]]
-                public void M() { }
-            }
-            ```
-
-rule FIX009 "A description two examples have"
-    forbid [System.Obsolete]
-
-    example "obsolete" ```
-        [[|System.Obsolete|]]
-        public class C { }
-        ```
-
-    example "obsolete" ```
-        [[|System.Obsolete|]]
-        public class D { }
-        ```
-
-    fix "Remove [Obsolete]"
-        example "obsolete"
-        becomes ```
-            public class C { }
-            ```

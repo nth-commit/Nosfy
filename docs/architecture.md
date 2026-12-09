@@ -211,7 +211,7 @@ Dates are in 2026. Each entry gives the decision, the reason, and the alternativ
 | L14 | 12-04 | Bare modifiers test what a symbol is. `modifier M` tests the keyword as written | Interfaces are abstract and structs sealed whether or not they say so | Only keywords as written |
 | L15 | 12-04 | Cases share one ID. Only the message varies by case | Users configure severity and suppression per ID | `rulegroup`, an ID per check, a `{case}` placeholder, required case names, a string-building grammar |
 | L16 | 12-04 | Rule IDs have the form `[A-Z][A-Z0-9]*[0-9]`, checked in the binder | A clear error at the ID | A `RuleId` terminal |
-| L17 | 12-04 | Fix examples go inside the fix, with `becomes`. `example N` reuses a rule example. (Replaced by L38: an example has a description, and `example "description"` without a block reuses the rule's example with it.) | The fix and its proof stay together | Labels, IDs, numbering from 0 |
+| L17 | 12-04 | Fix examples go inside the fix, with `becomes`. `example N` reuses a rule example. | The fix and its proof stay together | Labels, IDs, numbering from 0 |
 | L18 | 12-04 | Fix actions are single verbs: `substitute`, `add`, `remove`, `custom`. (Replaced by L38: `rename to`, `replace with`, `add`, `remove`, `custom`.) | Short and regular | `replace with`, `rename to` |
 | L19 | 12-04 | `target "net8.0"` sets the examples' reference assemblies. The analyzer always targets `netstandard2.0` | Examples compile against a real framework | `examples target` |
 | L20 | 12-04 | References without a name count: `var`, `new()`, operators, indexers, `foreach`, `await`, deconstruction, collection initializers, queries | A ban shouldn't be avoidable by writing the use without a name | Names only |

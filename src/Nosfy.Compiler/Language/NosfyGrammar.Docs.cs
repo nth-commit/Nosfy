@@ -550,10 +550,10 @@ namespace Nosfy.Compiler.Language
 
         /// <remarks>
         /// An example inside a fix. Its first block is checked as an
-        /// <c>example</c> is. Without a block, <c>example "description"</c>
-        /// takes as its first block, with its file name, the rule's example
-        /// with that description (in a case, the case's). That example is
-        /// checked once, as an example; when it fails, the fix's example
+        /// <c>example</c> is. <c>example N</c> takes as its first block, with its
+        /// file name, the Nth <c>example</c> of the rule (in a case, of the
+        /// case), counting from 1 and skipping nonexamples. That example
+        /// is checked once, as an example; when it fails, the fix's example
         /// isn't run. The fix is applied to every diagnostic of this rule (in
         /// a case, of this case) in the first block, one at a time. The
         /// result must equal the <c>becomes</c> block, and that block must

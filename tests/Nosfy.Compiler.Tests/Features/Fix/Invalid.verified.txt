@@ -18,20 +18,16 @@ error NOSFY001 (37,9): A fix's examples show what it writes, so a fix has no non
   37 |         nonexample ```
      |         ^^^^^^^^^^
 
-error NOSFY003 (50,17): This rule has no example described "on a method"; its examples are "on a class"
-  50 |         example "on a method"
-     |                 ^^^^^^^^^^^^^
+error NOSFY003 (54,17): This rule has one example, so a fix refers to it as 'example 1'; nonexamples aren't counted
+  54 |         example 2
+     |                 ^
 
-error NOSFY003 (59,17): This rule has no example described "on a class" for the fix to take; give the fix's example a code block of its own
-  59 |         example "on a class"
-     |                 ^^^^^^^^^^^^
+error NOSFY003 (63,17): This rule has no examples for 'example 1' to refer to; give the fix's example a code block of its own
+  63 |         example 1
+     |                 ^
 
-error NOSFY003 (75,21): This case has no example described "on a method"; its examples are "on a class"
-  75 |             example "on a method"
-     |                     ^^^^^^^^^^^^^
-
-error NOSFY003 (105,17): This rule has 2 examples described "obsolete"; give each its own description
- 105 |         example "obsolete"
-     |                 ^^^^^^^^^^
+error NOSFY003 (84,21): This case has 2 examples, so 'example 3' refers to none; a fix refers to them as 'example 1' to 'example 2', counting the case's examples but not its nonexamples
+  84 |             example 3
+     |                     ^
 
 No analyzer generated.
