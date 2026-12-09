@@ -14,7 +14,8 @@ prelude ```
 rule IN001 "In a method"
     message "{site} uses {target}"
 
-    forbid System.Console
+    effect
+        forbid System.Console
         in method
 
     example "local functions and lambdas are inside the method" ```
@@ -39,7 +40,8 @@ rule IN001 "In a method"
         ```
 
 rule IN002 "In a property"
-    forbid System.Console
+    effect
+        forbid System.Console
         in property
 
     example "accessors belong to their property; an indexer is a property" ```
@@ -64,7 +66,8 @@ rule IN002 "In a property"
         ```
 
 rule IN003 "In a parameter"
-    forbid System.IO.TextWriter
+    effect
+        forbid System.IO.TextWriter
         in parameter
 
     example "a parameter's type belongs to the parameter" ```
@@ -83,7 +86,8 @@ rule IN003 "In a parameter"
         ```
 
 rule IN004 "In a field"
-    forbid System.IO.TextWriter
+    effect
+        forbid System.IO.TextWriter
         in field
 
     example "a field's type and initializer belong to the field" ```
@@ -102,7 +106,8 @@ rule IN004 "In a field"
         ```
 
 rule IN005 "In a local"
-    forbid System.IO.TextWriter
+    effect
+        forbid System.IO.TextWriter
         in local
 
     example "a local's type and initializer belong to the local; a foreach's collection doesn't" ```
@@ -123,7 +128,8 @@ rule IN005 "In a local"
         ```
 
 rule IN006 "In a class, however deep"
-    forbid System.Exception
+    effect
+        forbid System.Exception
         in class
 
     example "a base type belongs to the type; nested declarations are inside their outer ones" ```
@@ -146,7 +152,8 @@ rule IN006 "In a class, however deep"
         ```
 
 rule IN007 "In a namespace"
-    forbid System.Console
+    effect
+        forbid System.Console
         in Contoso.Orders
 
     example "namespaces inside it count" ```
@@ -186,7 +193,8 @@ selector OrdersApi
     class in Contoso.Orders
 
 rule IN009 "In a selector, and in conditions"
-    forbid System.Console
+    effect
+        forbid System.Console
         in OrdersApi
 
     example ```

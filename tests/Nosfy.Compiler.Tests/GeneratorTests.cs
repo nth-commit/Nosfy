@@ -207,8 +207,8 @@ namespace Nosfy.Compiler.Tests
 
         [Theory]
         [InlineData("    forbid Unknown\n", "NOSFY003", "No selector is named 'Unknown'")]
-        [InlineData("    require modifier sealed\n", "NOSFY003", "A 'require' needs a condition that says which declarations")]
-        [InlineData("    require modifier sealed\n        namespace\n", "NOSFY003", "This rule's declarations are namespaces")]
+        [InlineData("    require modifier sealed\n", "NOSFY003", "A 'require' needs 'when' or 'in' to say which declarations")]
+        [InlineData("    effect\n        require modifier sealed\n        when namespace\n", "NOSFY003", "This rule's declarations are namespaces")]
         [InlineData("    restrict System.Console\n", "NOSFY003", "A 'restrict' needs 'to'")]
         [InlineData("    forbid System.Threading.Tasks.Task<int>.Result\n", "NOSFY002", "A type argument before a name's last part is not supported")]
         [InlineData("    forbid System.Collections.Generic.List<>\n", "NOSFY003", "Write 'List<_>' for any type arguments")]

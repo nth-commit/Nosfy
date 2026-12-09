@@ -23,9 +23,11 @@ namespace Nosfy.Compiler.Tests
             const string rules = @"namespace Contoso.Checks
 
 rule TST001 ""Flags read as questions""
-    require prefix (""Is"" or ""Has"" or ""Can"") case pascal
-        property
-        returns bool
+    effect
+        require prefix (""Is"" or ""Has"" or ""Can"") case pascal
+        when
+            property
+            returns bool
 
     fix ""Rename to {expected}""
 ";
@@ -42,9 +44,11 @@ rule TST001 ""Flags read as questions""
             const string rules = @"namespace Contoso.Checks
 
 rule TST002 ""One type per file""
-    require file ""{name}.cs""
-        type
-        not nested
+    effect
+        require file ""{name}.cs""
+        when
+            type
+            not nested
 
     fix ""Rename file to {expected}""
 ";
@@ -58,8 +62,9 @@ rule TST002 ""One type per file""
             const string rules = @"namespace Contoso.Checks
 
 rule TST003 ""No I on classes""
-    forbid prefix ""I""
-        class
+    effect
+        forbid prefix ""I""
+        when class
 
     fix ""Rename to {expected}""
 

@@ -4,9 +4,11 @@
 // documents, so fix-all leaves it out.
 
 rule REN001 "Awaitable methods end with Async"
-    require suffix "Async"
-        method
-        returns System.Threading.Tasks.Task
+    effect
+        require suffix "Async"
+        when
+            method
+            returns System.Threading.Tasks.Task
 
     fix "Add Async to {symbol}"
         substitute "{name}Async"
@@ -35,8 +37,9 @@ selector Handler
     suffix "Handler"
 
 rule REN002 "Request handlers are sealed"
-    require modifier sealed
-        Handler
+    effect
+        require modifier sealed
+        when Handler
 
     fix "Call it a processor"
         substitute "{name}Processor"

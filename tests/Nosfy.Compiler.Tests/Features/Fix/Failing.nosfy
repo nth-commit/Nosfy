@@ -58,9 +58,11 @@ rule FIX003 "No NonSerialized"
 
 // A fix that renames the document needs 'becomes in' with the new name.
 rule FIX004 "One type per file"
-    require file "{name}.cs"
-        type
-        not nested
+    effect
+        require file "{name}.cs"
+        when
+            type
+            not nested
 
     fix "Rename file to {expected}"
         example in "Service.cs" ```

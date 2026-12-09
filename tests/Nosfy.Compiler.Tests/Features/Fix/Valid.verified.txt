@@ -14,24 +14,24 @@ reported FIX001 (warning) (34,61): No Obsolete
   34 |                 [System.ComponentModel.Browsable(false)] [[|System.Obsolete|]] public int Total { get; set; }
      |                                                             ^^^^^^^^^^^^^^^
 
-reported FIX002 (warning) (63,20): [Serializable] belongs on DTOs
-  63 |                 [[|System.Serializable|]]
+reported FIX002 (warning) (64,20): [Serializable] belongs on DTOs
+  64 |                 [[|System.Serializable|]]
      |                    ^^^^^^^^^^^^^^^^^^^
 
-reported FIX003 (warning) (83,20): OldOrder is an obsolete type; delete it
-  83 |                 [[|System.Obsolete|]]
+reported FIX003 (warning) (85,20): OldOrder is an obsolete type; delete it
+  85 |                 [[|System.Obsolete|]]
      |                    ^^^^^^^^^^^^^^^
 
-reported FIX003 (warning) (86,22): OldOrder.Save() is obsolete
-  86 |                     [System.Obsolete]
+reported FIX003 (warning) (88,22): OldOrder.Save() is obsolete
+  88 |                     [System.Obsolete]
      |                      ^^^^^^^^^^^^^^^
 
-reported FIX003 (warning) (93,22): OldOrder.Save() is obsolete
-  93 |                     [System.Obsolete]
+reported FIX003 (warning) (95,22): OldOrder.Save() is obsolete
+  95 |                     [System.Obsolete]
      |                      ^^^^^^^^^^^^^^^
 
-reported FIX003 (warning) (105,20): Order.Save() is obsolete
- 105 |                 [[|System.Obsolete|]]
+reported FIX003 (warning) (107,20): Order.Save() is obsolete
+ 107 |                 [[|System.Obsolete|]]
      |                    ^^^^^^^^^^^^^^^
 
 fixed FIX001 (13,16): Remove [Obsolete] from OldOrder
@@ -50,12 +50,12 @@ fixed FIX001 (34,61): Remove [Obsolete] from Order.Total
   34 |                 [System.ComponentModel.Browsable(false)] [[|System.Obsolete|]] public int Total { get; set; }
      |                                                             ^^^^^^^^^^^^^^^
 
-fixed FIX002 (63,20): Remove [Serializable]
-  63 |                 [[|System.Serializable|]]
+fixed FIX002 (64,20): Remove [Serializable]
+  64 |                 [[|System.Serializable|]]
      |                    ^^^^^^^^^^^^^^^^^^^
 
-fixed FIX003 (83,20): Remove [Obsolete]
-  83 |                 [[|System.Obsolete|]]
+fixed FIX003 (85,20): Remove [Obsolete]
+  85 |                 [[|System.Obsolete|]]
      |                    ^^^^^^^^^^^^^^^
 
 Examples: 6 passed, 0 failed.

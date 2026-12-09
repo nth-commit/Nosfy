@@ -4,7 +4,8 @@ A `fix` becomes a code fix in the IDE's light bulb. A rule can have several, aft
 
 ````text
 rule ARCH003 "[ApiController] belongs on controllers only"
-    restrict attribute ApiController
+    effect
+        restrict attribute ApiController
         to Controller
 
     example ```

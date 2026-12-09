@@ -25,7 +25,7 @@ namespace Nosfy.Compiler.Tests
 
             Assert.Equal(new[] { "NOSFY001 2:27 ',' Expected the end of the line, found ','" }, Describe(text, result));
             var first = result.File.Rules[0].RuleBody!;
-            Assert.Equal("error", ParserTests.Show(first.Effect!.Body!.ConditionLines));
+            Assert.Equal("error", ParserTests.Show(first.Effect!));
             Assert.Single(first.Examples);
             Assert.Equal("BAD2", result.File.Rules[1].Identifier!.Text);
         }
@@ -35,14 +35,16 @@ namespace Nosfy.Compiler.Tests
         {
             const string text =
                 "rule BAD1 \"Title\"\n" +
-                "    forbid System.Console\n" +
-                "        in ,\n" +
-                "        not abstract\n";
+                "    effect\n" +
+                "        forbid System.Console\n" +
+                "        in\n" +
+                "            ,\n" +
+                "            not abstract\n";
 
             var result = Parser.Parse(text);
 
-            Assert.Equal(new[] { "NOSFY001 3:12 ',' Expected a condition, found ','" }, Describe(text, result));
-            Assert.Equal("lines(System.Console; error; not(abstract))", ParserTests.Show(result.File.Rules[0].RuleBody!.Effect!.Body!.ConditionLines));
+            Assert.Equal(new[] { "NOSFY001 5:13 ',' Expected a condition, found ','" }, Describe(text, result));
+            Assert.Equal("lines(System.Console; in(lines(error; not(abstract))))", ParserTests.Show(result.File.Rules[0].RuleBody!.Effect!));
         }
 
         [Fact]
@@ -62,7 +64,7 @@ namespace Nosfy.Compiler.Tests
         }
 
         [Theory]
-        [InlineData("rule BAD1 \"Title\"\n    forbid\n", "NOSFY001 2:11 '' Expected a condition, found the end of the line")]
+        [InlineData("rule BAD1 \"Title\"\n    effect\n        forbid System.Console\n        in\n", "NOSFY001 4:11 '' Expected a condition, found the end of the line")]
         [InlineData("rule BAD1\n    forbid System.Console\n", "NOSFY001 1:10 '' Expected a rule title, found the end of the line")]
         [InlineData("rule BAD1 \"Title\"\n    forbid System.\n", "NOSFY001 2:19 '' Expected a name, found the end of the line")]
         public void A_missing_token_is_reported_after_the_token_before_it(string rules, string expected)
@@ -100,7 +102,7 @@ namespace Nosfy.Compiler.Tests
         [InlineData("    forbid System.Console /* open\n", "NOSFY001 2:27 '/*' Unterminated comment")]
         [InlineData("    message \"a\\qb\"\n    forbid System.Console\n", "NOSFY001 2:15 '\\q' Invalid escape sequence '\\q'")]
         [InlineData("    forbid System.Cons#%ole\n", "NOSFY001 2:23 '#%' Unexpected characters '#%'")]
-        [InlineData("    require implements Contoso.IHandler<$ T>\n        class implements Contoso.IValidator<$T>\n", "NOSFY001 2:41 '$' '$' starts a type variable, and its name follows with nothing between, as in 'IHandler<$T>'")]
+        [InlineData("    effect\n        require implements Contoso.IHandler<$ T>\n        when class implements Contoso.IValidator<$T>\n", "NOSFY001 3:45 '$' '$' starts a type variable, and its name follows with nothing between, as in 'IHandler<$T>'")]
         [InlineData("    forbid @ System.Console\n", "NOSFY001 2:12 '@' Expected an identifier after '@'")]
         [InlineData("    forbid System.Console\n    example ```python\n        x\n        ```\n", "NOSFY001 3:16 'python' Unexpected code block language 'python'; use csharp or cs")]
         [InlineData("    forbid System.Console\n    example ```\n        class C { }\n", "NOSFY001 3:13 '```' Unterminated code block; close it with ``` on a line of its own")]

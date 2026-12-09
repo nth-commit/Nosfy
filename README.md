@@ -19,7 +19,8 @@ rule ARCH001 "Controllers must not use data access directly"
     severity error
     message "{site} uses {target} directly; inject an application service instead"
 
-    forbid DataAccess
+    effect
+        forbid DataAccess
         in Controller
 
     example ```
@@ -145,19 +146,21 @@ A rule has one policy, its effect:
 | Effect | Reports |
 |---|---|
 | `forbid X` | Each occurrence of X |
-| `require X` | Each declaration that matches the other conditions and lacks X |
-| `restrict X to P` | Each occurrence of X outside P |
+| `require X` | Each declaration that matches `in` and `when` and lacks X |
+| `restrict X` with `to P` | Each occurrence of X outside P |
 
 ```text
 rule MIN001 "Read the time through TimeProvider"
     forbid System.DateTime.Now or System.DateTime.UtcNow
 
 rule ARCH002 "Request handlers must be sealed"
-    require modifier sealed
-        Handler
+    effect
+        require modifier sealed
+        when Handler
 
 rule ARCH004 "Infrastructure is used only by infrastructure and composition code"
-    restrict Infrastructure
+    effect
+        restrict Infrastructure
         to Contoso.**.Composition
 
 rule EF001 "Don't enumerate a query synchronously"
@@ -166,11 +169,13 @@ rule EF001 "Don't enumerate a query synchronously"
         not via System.Linq.Queryable.*
 
 rule STYLE003 "Awaitable methods end with Async"
-    require suffix "Async"
-        Awaitable
-        neither
-            TestMethod
-            **.Main
+    effect
+        require suffix "Async"
+        when
+            Awaitable
+            neither
+                TestMethod
+                **.Main
 ```
 
 An occurrence is a reference to a symbol, a conversion, an attribute, a modifier, a name or a file name. A reference counts with or without a name in source: `var`, `new()`, user-defined operators, indexers, `foreach`, `await`, deconstruction and query clauses count as uses of the symbols behind them. A conversion, `X as Y`, is a value of a type matching X used where a type matching Y is expected, as when `ToList()` takes an `IQueryable<T>` as an `IEnumerable<T>`. `expression` and `via` narrow it: `not expression` skips code that a LINQ provider translates, and `not via System.Linq.Queryable.*` skips values passed to Queryable's own operators.
@@ -204,11 +209,13 @@ prelude ```
     ```
 
 rule DATA001 "Only the order store uses the database"
-    restrict Microsoft.EntityFrameworkCore.DbContext
+    effect
+        restrict Microsoft.EntityFrameworkCore.DbContext
         to Orders.OrderStore
 
 rule BUS001 "Only the outbox uses the bus"
-    restrict Contoso.Messaging.IBus
+    effect
+        restrict Contoso.Messaging.IBus
         to Orders.Outbox
 ````
 
@@ -336,8 +343,9 @@ A fix holds its own examples. Each starts from code the rule reports, given inli
 
 ````text
 rule ARCH002 "Request handlers must be sealed"
-    require modifier sealed
-        Handler
+    effect
+        require modifier sealed
+        when Handler
 
     example ```
         public class [|GetOrderHandler|] : MediatR.IRequestHandler<int, string> { }

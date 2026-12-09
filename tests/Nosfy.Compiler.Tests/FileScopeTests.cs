@@ -13,7 +13,8 @@ namespace Nosfy.Compiler.Tests
         private const string Rules = @"namespace Contoso.Checks
 
 rule TST001 ""Console only in tests""
-    restrict System.Console
+    effect
+        restrict System.Console
         to file ""*Tests.cs""
 ";
 
@@ -50,7 +51,8 @@ selector TestCode
     file ""*Tests.cs""
 
 rule TST002 ""Console only in tests""
-    restrict System.Console
+    effect
+        restrict System.Console
         to TestCode
 ";
             var analyzer = GeneratorTests.BuildAnalyzerFromText("FileScope.nosfy", rules);

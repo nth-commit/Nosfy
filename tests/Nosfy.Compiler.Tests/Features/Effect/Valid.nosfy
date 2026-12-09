@@ -1,0 +1,165 @@
+// How an effect is written. With no clause, it is one line. With `in`, `to` or
+// `when`, it is an `effect` block: `forbid`, `require` or `restrict` first, then
+// `in` (or `to` in a `restrict`), then `when`, each on a line of its own and at
+// most once. Each line takes conditions after its keyword, or on the lines
+// indented under it.
+
+prelude ```
+    namespace Contoso.Api
+    {
+        public class Controller { }
+    }
+
+    namespace Contoso.Cli
+    {
+        public class Program { }
+    }
+    ```
+
+rule EFF001 "No clause: one line"
+    forbid System.Console
+
+    example ```
+        public class C
+        {
+            public void M() => System.[|Console|].WriteLine();
+        }
+        ```
+
+rule EFF002 "The verb, then 'in', then 'when'"
+    effect
+        forbid attribute System.ObsoleteAttribute
+        in Contoso.Api
+        when method
+
+    example ```
+        namespace Contoso.Api
+        {
+            public class Orders
+            {
+                [[|System.Obsolete|]]
+                public void Ship() { }
+
+                [System.Obsolete]
+                public int Count { get; set; }
+            }
+        }
+
+        public class Outside
+        {
+            [System.Obsolete]
+            public void Ship() { }
+        }
+        ```
+
+rule EFF003 "Conditions side by side all hold, and 'or' joins them"
+    effect
+        forbid System.Console.WriteLine or System.Console.Write
+        in class not static
+
+    example ```
+        public class Report
+        {
+            public void Print()
+            {
+                System.Console.[|WriteLine|]("a");
+                System.Console.[|Write|]("b");
+                System.Console.Beep();
+            }
+        }
+
+        public static class Log
+        {
+            public static void Print() => System.Console.WriteLine("c");
+        }
+        ```
+
+rule EFF004 "More lines of conditions go under their keyword"
+    effect
+        forbid
+            type System.IO.*
+            not System.IO.Path
+        in
+            method
+            not static
+
+    example ```
+        public class Files
+        {
+            public void Delete() => System.IO.[|File|].Delete("x");
+
+            public string Name() => System.IO.Path.GetFileName("x");
+
+            public static void Clear() => System.IO.File.Delete("x");
+        }
+        ```
+
+rule EFF005 "A first condition on the keyword's line, and more under it"
+    effect
+        require suffix "Async"
+        when method
+            returns System.Threading.Tasks.Task
+            not override
+
+    example ```
+        using System.Threading.Tasks;
+
+        public class Orders
+        {
+            public Task [|Save|]() => Task.CompletedTask;
+
+            public Task SaveAsync() => Task.CompletedTask;
+
+            public void Run() { }
+
+            public override string ToString() => "orders";
+        }
+        ```
+
+rule EFF006 "A 'forbid' with only 'in': every reference there"
+    message "{target} in the API"
+
+    effect
+        forbid
+        in Contoso.Api
+
+    example ```
+        namespace Contoso.Api
+        {
+            public class Orders
+            {
+                public Contoso.Cli.[|Program|] Program() => null;
+            }
+        }
+
+        namespace Contoso.Cli
+        {
+            public class Tool
+            {
+                public Contoso.Api.Controller Controller() => null;
+            }
+        }
+        ```
+
+rule EFF007 "A 'restrict': the verb, then 'to'"
+    effect
+        restrict System.Console
+        to Contoso.Cli
+
+    example ```
+        namespace Contoso.Cli
+        {
+            public class Prompt
+            {
+                public void Show() => System.Console.WriteLine("ready");
+            }
+        }
+
+        namespace Contoso.Api
+        {
+            public class Orders
+            {
+                public void Show() => System.[|Console|].WriteLine("ready");
+            }
+        }
+        ```

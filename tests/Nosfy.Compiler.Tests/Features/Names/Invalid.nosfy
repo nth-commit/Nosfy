@@ -1,43 +1,52 @@
 rule NIN001 "Require a word"
-    require word "Order"
-        class
+    effect
+        require word "Order"
+        when class
 
 rule NIN002 "Two prefixes"
-    require prefix "I" prefix "T"
-        interface
+    effect
+        require prefix "I" prefix "T"
+        when interface
 
 rule NIN003 "Two cases"
-    forbid case pascal case camel
-        class
+    effect
+        forbid case pascal case camel
+        when class
 
 rule NIN004 "An empty prefix"
-    require prefix ""
-        interface
+    effect
+        require prefix ""
+        when interface
 
 rule NIN005 "An empty word"
-    forbid word ("Manager" or "")
-        class
+    effect
+        forbid word ("Manager" or "")
+        when class
 
 rule NIN006 "Expected in a forbid of a name"
     message "{symbol} should be {expected}"
-    forbid word "Manager"
-        class
+    effect
+        forbid word "Manager"
+        when class
 
 rule NIN007 "Expected in a require of a modifier"
     message "{symbol} should be {expected}"
-    require modifier sealed
-        class
+    effect
+        require modifier sealed
+        when class
 
 rule NIN008 "A name and a modifier"
-    require prefix "I" modifier sealed
-        class
+    effect
+        require prefix "I" modifier sealed
+        when class
 
 rule NIN009 "Which declarations"
     require prefix "I"
 
 rule NIN010 "No fix to derive"
-    forbid word "Manager"
-        class
+    effect
+        forbid word "Manager"
+        when class
 
     fix "Rename"
 

@@ -206,7 +206,8 @@ rule WLD002 "Anything in System.IO"
         ```
 
 rule WLD003 "Console in a CLI namespace"
-    forbid System.Console
+    effect
+        forbid System.Console
         in Contoso.**.Cli
 
     example ```
@@ -228,7 +229,8 @@ rule WLD003 "Console in a CLI namespace"
         ```
 
 rule WLD004 "Console inside Main methods"
-    forbid System.Console
+    effect
+        forbid System.Console
         in **.Main
 
     example ```

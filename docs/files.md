@@ -137,7 +137,8 @@ Indentation is part of the syntax. A block is the lines indented under the line 
 ```text
 rule ARCH001 "Controllers don't touch the database"
     severity error
-    forbid DataAccess
+    effect
+        forbid DataAccess
         in Controller
 ```
 

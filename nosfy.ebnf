@@ -62,10 +62,24 @@ Severity        ::= 'error' | 'warning' | 'info' | 'hidden'
 /* Effects                                                             */
 /* ------------------------------------------------------------------ */
 
-Effect          ::= ( 'forbid' | 'require' | 'restrict' ) Body
+Effect          ::= Verb
+                  | 'effect' EffectBlock
 
-Body            ::= Line Block?
-                  | Block
+EffectBlock     ::= INDENT EffectLine ( NEWLINE EffectLine )* DEDENT
+
+EffectLine      ::= Verb
+                  | Clause
+
+Verb            ::= ( 'forbid' | 'require' | 'restrict' ) Conditions?
+
+Clause          ::= ( 'in' | 'to' | 'when' ) Conditions
+
+Conditions      ::= ConditionLine ConditionBlock?
+                  | ConditionBlock
+
+ConditionBlock  ::= INDENT ConditionLine ( NEWLINE ConditionLine )* DEDENT
+
+ConditionLine   ::= OrExpr Conversion?
 
 Block           ::= INDENT Line ( NEWLINE Line )* DEDENT
 
@@ -81,8 +95,8 @@ Term            ::= Factor+
 Factor          ::= 'not' Factor
                   | Primary
 
-Locate          ::= 'in' OrExpr Locate?
-                  | 'to' OrExpr Locate?
+Locate          ::= 'in' OrExpr
+                  | 'to' OrExpr
 
 
 /* ------------------------------------------------------------------ */

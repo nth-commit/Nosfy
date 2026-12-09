@@ -40,7 +40,9 @@ rule UNN003 "Through a selector, it warns at the reference"
     forbid Legacy
 
 rule UNN004 "Under 'in', it warns"
-    forbid in custom IsObsolete
+    effect
+        forbid
+        in custom IsObsolete
 
 rule UNN005 "After a name, it doesn't"
     forbid System.Console
@@ -54,11 +56,14 @@ rule UNN007 "In a selector that names its symbols, it doesn't"
     forbid LegacyConsole
 
 rule UNN008 "In a restrict, its occurrence names the symbols"
-    restrict Contoso.Infrastructure.** to custom IsObsolete
+    effect
+        restrict Contoso.Infrastructure.**
+        to custom IsObsolete
 
 rule UNN009 "On declarations, it doesn't"
-    forbid attribute System.ObsoleteAttribute
-        custom IsObsolete
+    effect
+        forbid attribute System.ObsoleteAttribute
+        when custom IsObsolete
 
 // A `custom` runs after the conditions beside it, wherever it is written, so
 // it sees only symbols that pass them. IsLedger casts to a type, and the

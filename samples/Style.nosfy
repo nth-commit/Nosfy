@@ -31,8 +31,9 @@ rule STYLE001 "Interfaces start with I"
     severity warning
     message "Interface {symbol} should be named {expected}"
 
-    require prefix "I" case pascal
-        interface
+    effect
+        require prefix "I" case pascal
+        when interface
 
     nonexample ```
         public interface IOrderRepository { }
@@ -50,8 +51,9 @@ rule STYLE002 "Type parameters start with T"
     severity warning
     message "Type parameter {symbol} should be named {expected}"
 
-    require prefix "T" case pascal
-        typeparam
+    effect
+        require prefix "T" case pascal
+        when typeparam
 
     nonexample ```
         public class Cache<T> { }
@@ -70,11 +72,13 @@ rule STYLE003 "Awaitable methods end with Async"
     severity warning
     message "{symbol} returns an awaitable; name it {expected}"
 
-    require suffix "Async"
-        Awaitable
-        neither
-            TestMethod
-            **.Main
+    effect
+        require suffix "Async"
+        when
+            Awaitable
+            neither
+                TestMethod
+                **.Main
 
     nonexample "test methods are exempt" ```
         using System.Threading.Tasks;
@@ -108,8 +112,9 @@ rule STYLE004 "Exception types end with Exception"
     severity warning
     message "{symbol} is an exception; name it {expected}"
 
-    require suffix "Exception"
-        derives System.Exception
+    effect
+        require suffix "Exception"
+        when derives System.Exception
 
     fix "Rename to {expected}"
         example ```
@@ -123,11 +128,13 @@ rule STYLE005 "Private instance fields are _camelCase"
     severity warning
     message "Field {symbol} should be named {expected}"
 
-    require prefix "_" case camel
-        private field
-        neither
-            static
-            const
+    effect
+        require prefix "_" case camel
+        when
+            private field
+            neither
+                static
+                const
 
     nonexample "static and const fields are covered by other rules" ```
         public class Counter
@@ -160,11 +167,13 @@ rule STYLE006 "Constants are PascalCase"
     severity warning
     message "Constant {symbol} should be named {expected}"
 
-    require case pascal
-        const
-        either
-            field
-            local
+    effect
+        require case pascal
+        when
+            const
+            either
+                field
+                local
 
     fix "Rename to {expected}"
         example ```
@@ -184,8 +193,9 @@ rule STYLE007 "Parameters and locals are camelCase"
     severity warning
     message "{symbol} should be named {expected}"
 
-    require case camel
-        either
+    effect
+        require case camel
+        when either
             parameter
             local not const
 
@@ -215,9 +225,11 @@ rule STYLE008 "Boolean properties read as questions"
     severity info
     message "{symbol} is a bool; consider {expected}"
 
-    require prefix ("Is" or "Has" or "Can") case pascal
-        property
-        returns bool
+    effect
+        require prefix ("Is" or "Has" or "Can") case pascal
+        when
+            property
+            returns bool
 
     nonexample ```
         public class Order
@@ -247,8 +259,9 @@ rule STYLE009 "Type names avoid vague words"
     severity info
     message "{symbol} contains a vague word; name it after what it does"
 
-    forbid word ("Manager" or "Helper" or "Util" or "Utils")
-        type
+    effect
+        forbid word ("Manager" or "Helper" or "Util" or "Utils")
+        when type
 
     // No fix: a better name needs a person.
 
@@ -266,9 +279,11 @@ rule STYLE010 "Top-level types live in a file named after them"
     severity info
     message "{symbol} should be declared in {expected}"
 
-    require file "{name}.cs"
-        type
-        not nested
+    effect
+        require file "{name}.cs"
+        when
+            type
+            not nested
 
     nonexample "nested types are exempt" in "Orders/OrderService.cs" ```
         namespace Contoso.Orders;

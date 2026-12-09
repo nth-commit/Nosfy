@@ -9,7 +9,8 @@ selector DataAccess
         System.Data.IDbConnection
 
 rule ARCH001 "Controllers must not use data access directly"
-    forbid DataAccess
+    effect
+        forbid DataAccess
         in Controller
 ```
 
@@ -32,14 +33,16 @@ Lists, one condition per line, indented under the keyword:
 | `neither` | No line holds |
 
 ```text
-require suffix "Async"
-    Awaitable
-    neither
-        TestMethod
-        **.Main
+effect
+    require suffix "Async"
+    when
+        Awaitable
+        neither
+            TestMethod
+            **.Main
 ```
 
-`in` and `to` take everything after them: the rest of their line, and the lines after it in the same body.
+In an effect, `in`, `to` and `when` each start a line of their own in an `effect` block. Each takes the rest of its line and the lines indented under it. See [Effects](rules.md#effects). Inside parentheses and in a selector, `in` takes everything after it: the rest of its line, and the lines after it in the same body.
 
 A `custom` condition runs after the conditions beside it, whatever order they are written in, so it sees only symbols they accept. Two `custom` conditions keep their written order.
 
@@ -105,7 +108,7 @@ A generic name writes a type argument for each of its type parameters: a type, `
 - A generic method's name takes its type arguments the same way: `System.Linq.Enumerable.Cast<int>` matches a call of `Cast<int>`.
 - Only a name's last part may have type arguments other than `_`: `Task<_>.Result` names the property on every construction, and `Task<int>.Result` is not supported yet (NOSFY002). Nor are type arguments other than `_` after `attribute` or in a pattern with wildcards.
 - The empty form, as in `IHandler<,>`, is an error that suggests `IHandler<_, _>`.
-- A type variable, as in `$T`, works in a `require implements` or `require derives`, where the declaration's `implements` and `derives` conditions bind it and the occurrence uses it. See [Type variables](rules.md#type-variables). Anywhere else it is not supported yet (NOSFY002).
+- A type variable, as in `$T`, works in a `require implements` or `require derives`, where the `implements` and `derives` conditions in `when` bind it and the occurrence uses it. See [Type variables](rules.md#type-variables). Anywhere else it is not supported yet (NOSFY002).
 - The [example runner](examples.md#when-examples-run) checks that each type argument names a type.
 
 ### Name resolution
@@ -210,12 +213,14 @@ Combinations follow from AND, as in C#: `protected internal` and `private protec
 
 ## Declarations
 
-`attribute T`, `modifier M`, name tests and `file` describe a declaration. Among an effect's top-level occurrence conditions, they make the occurrence an attribute, modifier, name or file (see [Occurrences](rules.md#occurrences)). Anywhere else, such as under `not` or in a selector, they test a declaration:
+`attribute T`, `modifier M`, name tests and `file` describe a declaration. On the line of `forbid`, `require` or `restrict` and the lines under it, outside `not`, `or`, `either` and `neither`, they make the occurrence an attribute, modifier, name or file (see [Occurrences](rules.md#occurrences)). Anywhere else, such as in `when`, under `not` or in a selector, they test a declaration:
 
 ```text
-forbid attribute Audit
-    method
-    not attribute Reviewed
+effect
+    forbid attribute Audit
+    when
+        method
+        not attribute Reviewed
 ```
 
 To flag references to symbols that carry an attribute, name it in a selector:
@@ -230,7 +235,7 @@ rule AUD001 "..."
 
 ## `in` and `to`
 
-`in` and `to` take the rest of their line and the lines after it in their body. Those conditions test declarations, each on its own.
+An effect's `in` or `to` takes the rest of its line and the lines indented under it. Those conditions test declarations, each on its own.
 
 `in P`: the occurrence is inside, or attached to, a declaration that matches `P`: any of its containing declarations, namespaces included. A reference belongs to the innermost declaration it is written in or attached to:
 
@@ -244,6 +249,21 @@ Lambdas are not declarations; their parameters are. The global namespace is not 
 `to P` belongs to `restrict`: the occurrence is allowed `in P`. See [restrict](rules.md#restrict).
 
 Inside a selector, and inside the operand of `derives`, `implements`, `returns`, `as` and `via`, conditions test a symbol: `in P` means one of the symbol's containing declarations matches `P`. `to` is an error there.
+
+## `when`
+
+`when` is the last line of an `effect` block. Its conditions test the declaration that carries an attribute, modifier, name or file occurrence, or the declaration that a `require` asks for a relation:
+
+```text
+effect
+    require modifier sealed
+    in Contoso.Orders
+    when
+        class
+        not abstract
+```
+
+A reference or conversion has no `when`: its conditions test the referenced symbol or the converted value's type, so they go with the occurrence, on the line of `forbid` or `restrict` or the lines under it. See [Occurrences](rules.md#occurrences).
 
 ## Expression trees
 

@@ -12,7 +12,8 @@ rule ASM001 "No legacy orders"
     forbid Legacy
 
 rule ASM002 "Console only in the printer"
-    restrict System.Console
+    effect
+        restrict System.Console
         to Contoso.Orders.Printer or attribute Contoso.Orders.Prints
 
     example ```

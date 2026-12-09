@@ -1,65 +1,65 @@
-reported REL001 (warning) (52,24): OnlyValidates must implement Requests.IHandler<_> or Requests.IHandler<_, _>
-  52 |         public class [|OnlyValidates|] : IValidator<Command> { }
+reported REL001 (warning) (53,24): OnlyValidates must implement Requests.IHandler<_> or Requests.IHandler<_, _>
+  53 |         public class [|OnlyValidates|] : IValidator<Command> { }
      |                        ^^^^^^^^^^^^^
 
-reported REL001 (warning) (54,24): WrongInterface must implement Requests.IHandler<_> or Requests.IHandler<_, _>
-  54 |         public class [|WrongInterface|] : IValidator<Command>, System.IDisposable
+reported REL001 (warning) (55,24): WrongInterface must implement Requests.IHandler<_> or Requests.IHandler<_, _>
+  55 |         public class [|WrongInterface|] : IValidator<Command>, System.IDisposable
      |                        ^^^^^^^^^^^^^^
 
-reported REL002 (warning) (86,24): QueryHandler must implement Contoso.Requests.IHandler<Contoso.Requests.Command>
-  86 |         public class [|QueryHandler|] : IHandler<Query> { }
+reported REL002 (warning) (89,24): QueryHandler must implement Contoso.Requests.IHandler<Contoso.Requests.Command>
+  89 |         public class [|QueryHandler|] : IHandler<Query> { }
      |                        ^^^^^^^^^^^^
 
-reported REL003 (warning) (100,24): SqlConnection must implement System.IDisposable
- 100 |         public class [|SqlConnection|] { }
+reported REL003 (warning) (104,24): SqlConnection must implement System.IDisposable
+ 104 |         public class [|SqlConnection|] { }
      |                        ^^^^^^^^^^^^^
 
-reported REL003 (warning) (102,25): RecordConnection must implement System.IDisposable
- 102 |         public record [|RecordConnection|];
+reported REL003 (warning) (106,25): RecordConnection must implement System.IDisposable
+ 106 |         public record [|RecordConnection|];
      |                         ^^^^^^^^^^^^^^^^
 
-reported REL003 (warning) (104,25): ValueConnection must implement System.IDisposable
- 104 |         public struct [|ValueConnection|] { }
+reported REL003 (warning) (108,25): ValueConnection must implement System.IDisposable
+ 108 |         public struct [|ValueConnection|] { }
      |                         ^^^^^^^^^^^^^^^
 
-reported REL003 (warning) (106,28): IConnection must implement System.IDisposable
- 106 |         public interface [|IConnection|] { }
+reported REL003 (warning) (110,28): IConnection must implement System.IDisposable
+ 110 |         public interface [|IConnection|] { }
      |                            ^^^^^^^^^^^
 
-reported REL004 (warning) (142,24): OrderAggregate must derive from Contoso.Domain.AggregateRoot
- 142 |         public class [|OrderAggregate|] { }
+reported REL004 (warning) (147,24): OrderAggregate must derive from Contoso.Domain.AggregateRoot
+ 147 |         public class [|OrderAggregate|] { }
      |                        ^^^^^^^^^^^^^^
 
-reported REL004 (warning) (144,24): CustomerAggregate must derive from Contoso.Domain.AggregateRoot
- 144 |         public class [|CustomerAggregate|] : Entity { }
+reported REL004 (warning) (149,24): CustomerAggregate must derive from Contoso.Domain.AggregateRoot
+ 149 |         public class [|CustomerAggregate|] : Entity { }
      |                        ^^^^^^^^^^^^^^^^^
 
-reported REL004 (warning) (146,32): InvoiceAggregate must derive from Contoso.Domain.AggregateRoot
- 146 |         public partial class [|InvoiceAggregate|] { }
+reported REL004 (warning) (151,32): InvoiceAggregate must derive from Contoso.Domain.AggregateRoot
+ 151 |         public partial class [|InvoiceAggregate|] { }
      |                                ^^^^^^^^^^^^^^^^
 
-reported REL005 (warning) (170,25): Order must derive from Contoso.Domain.Event
- 170 |         public record [|Order|];
+reported REL005 (warning) (176,25): Order must derive from Contoso.Domain.Event
+ 176 |         public record [|Order|];
      |                         ^^^^^
 
-reported REL006 (warning) (187,28): Contoso.Data.Reader must implement System.IDisposable
- 187 |             public class [|Reader|] { }
+reported REL006 (warning) (194,28): Contoso.Data.Reader must implement System.IDisposable
+ 194 |             public class [|Reader|] { }
      |                            ^^^^^^
 
-reported REL007 (warning) (205,24): OnlyValidates must implement Handler
- 205 |         public class [|OnlyValidates|] : IValidator<Command> { }
+reported REL007 (warning) (213,24): OnlyValidates must implement Handler
+ 213 |         public class [|OnlyValidates|] : IValidator<Command> { }
      |                        ^^^^^^^^^^^^^
 
-reported REL008 (warning) (221,32): Contoso.Data.Reader must implement System.IDisposable
- 221 |                 public class [|Reader|] { }
+reported REL008 (warning) (230,32): Contoso.Data.Reader must implement System.IDisposable
+ 230 |                 public class [|Reader|] { }
      |                                ^^^^^^
 
-reported REL008 (warning) (235,32): Contoso.Data.Reader must be 'sealed'
- 235 |                 public class [|Reader|] : System.IDisposable
+reported REL008 (warning) (245,32): Contoso.Data.Reader must be 'sealed'
+ 245 |                 public class [|Reader|] : System.IDisposable
      |                                ^^^^^^
 
-reported REL008 (warning) (245,37): Contoso.Data.Reader must implement System.IDisposable
- 245 |                 public sealed class Reader { }
+reported REL008 (warning) (255,37): Contoso.Data.Reader must implement System.IDisposable
+ 255 |                 public sealed class Reader { }
      |                                     ^^^^^^
 
 Examples: 15 passed, 0 failed.

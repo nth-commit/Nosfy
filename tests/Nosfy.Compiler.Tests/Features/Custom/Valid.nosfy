@@ -60,8 +60,9 @@ rule CUS001 "Methods with many parameters take a request object"
         ```
 
 rule CUS002 "Task types stay out of the domain"
-    forbid
-        custom IsTaskType
+    effect
+        forbid
+            custom IsTaskType
         in Contoso.**.Domain
 
     example "a setup method looks up Task once per compilation" ```

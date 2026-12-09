@@ -43,25 +43,30 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// Every line holds (AND).
+        /// Every line holds (AND): the line after the keyword, and the
+        /// lines indented under it.
         /// </remarks>
-        public sealed partial class BodySyntax
+        public sealed partial class ConditionsSyntax
         {
         }
 
         /// <remarks>
-        /// The conditions before the first <c>in</c> or <c>to</c> describe an
-        /// occurrence; that keyword and everything after it describe
-        /// where (the subject). See docs/rules.md, Occurrences.
+        /// A Verb's line alone, or an <c>effect</c> block: the Verb first,
+        /// then <c>in</c> (or <c>to</c> in a <c>restrict</c>), then
+        /// <c>when</c>, each at most once. See docs/rules.md, Effects.
         /// <code>
         /// forbid System.Console
-        /// forbid DataAccess
+        ///
+        /// effect
+        ///     forbid DataAccess
         ///     in Controller
-        /// require modifier sealed
-        ///     Handler
-        /// require implements System.IDisposable
-        ///     class suffix "Connection"
-        /// restrict Infrastructure
+        ///
+        /// effect
+        ///     require implements System.IDisposable
+        ///     when class suffix "Connection"
+        ///
+        /// effect
+        ///     restrict Infrastructure
         ///     to Contoso.**.Composition
         /// </code>
         /// </remarks>
@@ -212,8 +217,9 @@ namespace Nosfy.Compiler.Language
         /// </para>
         /// <para>
         /// <c>'$' Identifier</c>: a type variable, as in IHandler&lt;$T&gt;. A
-        /// <c>require implements</c> or <c>require derives</c> binds it in its
-        /// top-level <c>implements</c> and <c>derives</c> conditions, and the
+        /// <c>require implements</c> or <c>require derives</c> binds it in the
+        /// top-level <c>implements</c> and <c>derives</c> conditions under its
+        /// <c>when</c>, and the
         /// occurrence and <c>{$T}</c> use the bound type. Anywhere else it is
         /// not supported yet (NOSFY002).
         /// </para>
@@ -239,13 +245,39 @@ namespace Nosfy.Compiler.Language
 
         /// <remarks>
         /// <para>
-        /// <c>'in' OrExpr Locate?</c>: inside, or attached to, a matching declaration
+        /// <c>'in' OrExpr</c>: inside, or attached to, a matching declaration
         /// </para>
         /// <para>
-        /// <c>'to' OrExpr Locate?</c>: <c>restrict</c> only: where the occurrence is allowed
+        /// <c>'to' OrExpr</c>: <c>restrict</c> only: where the occurrence is allowed
+        /// </para>
+        /// <para>
+        /// A Line's Locate is the form inside parentheses and selectors. An
+        /// <c>effect</c> block's <c>in</c> and <c>to</c> are Clauses.
         /// </para>
         /// </remarks>
         public sealed partial class LocateSyntax
+        {
+        }
+
+        /// <remarks>
+        /// <para>
+        /// <c>'in' OrExpr</c>: inside, or attached to, a matching declaration.
+        /// <c>forbid</c> and <c>require</c> only.
+        /// </para>
+        /// <para>
+        /// <c>'to' OrExpr</c>: <c>restrict</c> only: where the occurrence is allowed.
+        /// </para>
+        /// <para>
+        /// <c>'when' OrExpr</c>: tests the declaration that carries an
+        /// attribute, modifier, name or file occurrence, or the declaration
+        /// a <c>require</c> asks for a relation. A reference or conversion
+        /// has none: its conditions go with the occurrence.
+        /// </para>
+        /// <para>
+        /// A clause is a line of an <c>effect</c> block, after the Verb.
+        /// </para>
+        /// </remarks>
+        public sealed partial class ClauseSyntax
         {
         }
 
@@ -256,9 +288,9 @@ namespace Nosfy.Compiler.Language
         /// Conversions include arguments, assignments, returns, casts, an
         /// extension method's receiver and a foreach collection (its
         /// GetEnumerator's type). The diagnostic's <c>{symbol}</c> is the
-        /// value's type and <c>{target}</c> the converted-to type. Other
-        /// lines of the effect test the value's type where the conversion
-        /// occurs. See docs/rules.md, Conversions.
+        /// value's type and <c>{target}</c> the converted-to type. The
+        /// occurrence's other conditions test the value's type where the
+        /// conversion occurs. See docs/rules.md, Conversions.
         /// </remarks>
         public sealed partial class ConversionSyntax
         {

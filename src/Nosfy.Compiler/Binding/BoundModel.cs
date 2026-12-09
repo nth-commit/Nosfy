@@ -174,7 +174,7 @@ namespace Nosfy.Compiler.Binding
 
     /// <summary>
     /// `forbid Target`, where the occurrence is a reference. A `restrict` lowers to this too:
-    /// `restrict X to P` is `forbid X` where neither P nor X holds around the reference.
+    /// `restrict X` with `to P` is `forbid X` where neither P nor X holds around the reference.
     /// </summary>
     public sealed record BoundForbidUse(BoundPredicate Target);
 

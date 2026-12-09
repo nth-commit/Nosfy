@@ -1,37 +1,45 @@
 rule FIN001 "A wildcard in a require"
-    require file "*.cs"
-        type
+    effect
+        require file "*.cs"
+        when type
 
 rule FIN002 "Directories"
-    forbid file "Orders/*.cs"
-        class
+    effect
+        forbid file "Orders/*.cs"
+        when class
 
 rule FIN003 "An unknown placeholder"
-    forbid file "{type}.cs"
-        class
+    effect
+        forbid file "{type}.cs"
+        when class
 
 rule FIN004 "Declarations that can't be in a file of their own"
-    require file "{name}.cs"
-        method
+    effect
+        require file "{name}.cs"
+        when method
 
 rule FIN005 "Which declarations"
     require file "{name}.cs"
 
 rule FIN006 "No fix to derive"
-    forbid file "*.g.cs"
-        class
+    effect
+        forbid file "*.g.cs"
+        when class
 
     fix "Rename"
 
 rule FIN007 "Expected in a forbid"
     message "{symbol} should be in {expected}"
-    forbid file "*.g.cs"
-        class
+    effect
+        forbid file "*.g.cs"
+        when class
 
 rule FIN008 "A file and a modifier"
-    forbid file "*.g.cs" modifier partial
-        class
+    effect
+        forbid file "*.g.cs" modifier partial
+        when class
 
 rule FIN009 "An empty glob"
-    forbid file ""
-        class
+    effect
+        forbid file ""
+        when class

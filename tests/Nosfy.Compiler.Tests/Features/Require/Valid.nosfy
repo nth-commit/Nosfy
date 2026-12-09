@@ -33,8 +33,9 @@ selector Handler
 rule REQ001 "Handlers are sealed"
     message "{symbol} must be '{target}'"
 
-    require modifier sealed
-        Handler
+    effect
+        require modifier sealed
+        when Handler
 
     example "the diagnostic is on the declaration's name" ```
         using Contoso.Handlers;
@@ -68,9 +69,10 @@ rule REQ001 "Handlers are sealed"
 rule REQ002 "Audited public methods"
     message "{symbol} needs [{target}]"
 
-    require attribute Annotations.Audit
-        public method
+    effect
+        require attribute Annotations.Audit
         in Contoso.Orders
+        when public method
 
     example "an attribute deriving from the one required meets it" ```
         using Contoso.Annotations;
@@ -105,8 +107,9 @@ rule REQ002 "Audited public methods"
         ```
 
 rule REQ003 "Private fields are readonly"
-    require modifier readonly
-        private field
+    effect
+        require modifier readonly
+        when private field
 
     example "a const field can't be readonly, and each variable of a field is reported" ```
         public class Order
@@ -119,8 +122,9 @@ rule REQ003 "Private fields are readonly"
         ```
 
 rule REQ004 "Kinds that can't carry the attribute"
-    require attribute Annotations.Audit
-        type
+    effect
+        require attribute Annotations.Audit
+        when type
 
     example "AttributeUsage allows [Audit] on classes only, among types" ```
         using Contoso.Annotations;

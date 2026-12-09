@@ -7,9 +7,10 @@
 // (`on site type`). A fix's actions apply in order, as one code action.
 
 rule ADD001 "DTOs are serializable"
-    require attribute System.Serializable
-        class
+    effect
+        require attribute System.Serializable
         in Contoso.Dtos.**
+        when class
 
     fix "Mark {symbol} [Serializable]"
         add attribute "global::System.Serializable"
@@ -31,7 +32,8 @@ rule ADD001 "DTOs are serializable"
             ```
 
 rule ADD002 "Console only in code the debugger skips"
-    restrict System.Console
+    effect
+        restrict System.Console
         to attribute System.Diagnostics.DebuggerNonUserCode
 
     fix "Mark {site}"
@@ -97,7 +99,8 @@ rule ADD003 "Read the clock in UTC"
             ```
 
 rule ADD004 "Console only in code the debugger steps over"
-    restrict System.Console
+    effect
+        restrict System.Console
         to attribute System.Diagnostics.DebuggerStepThrough
 
     fix "Mark {site}"
@@ -120,7 +123,8 @@ rule ADD004 "Console only in code the debugger steps over"
             ```
 
 rule ADD005 "Console only in code the debugger skips, said in brackets"
-    restrict System.Console
+    effect
+        restrict System.Console
         to attribute System.Diagnostics.DebuggerNonUserCode
 
     fix "Mark {site}"
@@ -144,8 +148,9 @@ rule ADD005 "Console only in code the debugger skips, said in brackets"
             ```
 
 rule ADD006 "Types say what they are"
-    require attribute System.ComponentModel.Description
-        class
+    effect
+        require attribute System.ComponentModel.Description
+        when class
 
     fix "Describe {symbol}"
         add attribute "global::System.ComponentModel.Description(\"The {name} type\")"

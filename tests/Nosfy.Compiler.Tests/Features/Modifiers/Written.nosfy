@@ -61,9 +61,11 @@ rule MOD001 "Sealed as written"
         ```
 
 rule MOD002 "Partial types outside generated code"
-    forbid modifier partial
-        type
-        not (in Contoso.Generated)
+    effect
+        forbid modifier partial
+        when
+            type
+            not (in Contoso.Generated)
 
     example "each declaration of a partial type spells the keyword" ```
         namespace Contoso.Orders
@@ -90,7 +92,9 @@ rule MOD002 "Partial types outside generated code"
         ```
 
 rule MOD003 "Static fields"
-    forbid modifier static field
+    effect
+        forbid modifier static
+        when field
 
     example "a field's variables share its modifiers, and the keyword is reported once" ```
         public class Order

@@ -31,7 +31,7 @@ namespace Nosfy.Compiler.Binding
 
         /// <summary>
         /// `X as Y`: a line's conditions before `as`, which test the type converted from, and the
-        /// conversion. Only an effect's own lines may hold one: it makes the occurrence a conversion.
+        /// conversion. Only an effect's verb lines may hold one: it makes the occurrence a conversion.
         /// </summary>
         public sealed record ConversionSegment(NosfyGrammar.OrExprSyntax? Source, NosfyGrammar.ConversionSyntax Conversion)
         {
@@ -46,6 +46,14 @@ namespace Nosfy.Compiler.Binding
         {
             public static readonly Unread Line = new Unread();
         }
+
+        /// <summary>An effect's conditions, as <see cref="Parts"/> reads them.</summary>
+        /// <param name="Occurrence">The conditions of each of the occurrence's lines: the effect's own line, if it has any, and the lines under it before the first clause.</param>
+        public sealed record EffectParts(ImmutableArray<ImmutableArray<Segment>> Occurrence, ImmutableArray<EffectClause> Clauses);
+
+        /// <summary>`in`, `to` or `when`, with its conditions, joined by AND.</summary>
+        /// <param name="Kind">Null when the parser stopped before the keyword.</param>
+        public sealed record EffectClause(Token Keyword, NosfyGrammar.ClauseKind? Kind, ImmutableArray<Segment> Segments);
 
         public static List<Segment> Segments(IReadOnlyList<NosfyGrammar.BlockLine> lines)
         {
@@ -71,6 +79,47 @@ namespace Nosfy.Compiler.Binding
             return segments;
         }
 
+        /// <summary>
+        /// An effect's conditions: its verb's, line by line, then each clause with the conditions
+        /// on its line and the lines under it. A line the parser couldn't read is an
+        /// <see cref="Unread"/> where it stands. A verb with no conditions has no occurrence, as in
+        /// a 'forbid' of everything in a place.
+        /// </summary>
+        public static EffectParts Parts(NosfyGrammar.VerbSyntax verb, IEnumerable<NosfyGrammar.ClauseSyntax> clauses) =>
+            new EffectParts(
+                verb.Conditions == null ? ImmutableArray<ImmutableArray<Segment>>.Empty : ConditionLines(verb.Conditions),
+                clauses.Select(clause => new EffectClause(Keyword(clause.Node), clause.Kind, ConditionLines(clause.Conditions).SelectMany(line => line).ToImmutableArray())).ToImmutableArray());
+
+        /// <summary>The segments of a verb's or clause's lines, one list per line. Missing conditions are one <see cref="Unread"/>.</summary>
+        private static ImmutableArray<ImmutableArray<Segment>> ConditionLines(NosfyGrammar.ConditionsSyntax? conditions)
+        {
+            if (conditions == null)
+            {
+                return ImmutableArray.Create(ImmutableArray.Create<Segment>(Unread.Line));
+            }
+
+            return conditions.Lines.Select(LineSegments).ToImmutableArray();
+        }
+
+        private static ImmutableArray<Segment> LineSegments(NosfyGrammar.ConditionBlockLine line)
+        {
+            var segments = new List<Segment>();
+            switch (line.Value)
+            {
+                case NosfyGrammar.ConditionLineSyntax read when read.Conversion is { } conversion:
+                    segments.Add(new ConversionSegment(read.OrExpr, conversion));
+                    break;
+                case NosfyGrammar.ConditionLineSyntax read:
+                    AddOr(read.OrExpr, segments);
+                    break;
+                default:
+                    segments.Add(Unread.Line);
+                    break;
+            }
+
+            return segments.ToImmutableArray();
+        }
+
         private static List<Segment> Segments(NosfyGrammar.LineSyntax line)
         {
             var segments = new List<Segment>();
@@ -78,7 +127,7 @@ namespace Nosfy.Compiler.Binding
             return segments;
         }
 
-        // Line ::= OrExpr Conversion? Locate? | Locate, and Locate ::= 'in' OrExpr Locate? | 'to' OrExpr Locate?
+        // Line ::= OrExpr Conversion? Locate? | Locate, and Locate ::= 'in' OrExpr | 'to' OrExpr
         private static void AddLine(NosfyGrammar.LineSyntax line, List<Segment> segments)
         {
             if (line.Conversion is { } conversion)
@@ -90,7 +139,7 @@ namespace Nosfy.Compiler.Binding
                 AddOr(line.OrExpr, segments);
             }
 
-            for (var locate = line.Locate; locate != null; locate = locate.Locate)
+            if (line.Locate is { } locate)
             {
                 segments.Add(locate);
                 AddOr(locate.OrExpr, segments);
@@ -111,47 +160,11 @@ namespace Nosfy.Compiler.Binding
                 return;
             }
 
-            foreach (var factor in Factors(or.Terms[0]))
+            foreach (var factor in or.Terms[0].Factors)
             {
                 segments.Add(factor);
             }
         }
-
-        /// <summary>
-        /// A term's factors, without the dropped word `at`: the grammar reads it as a name, and
-        /// <see cref="DroppedAtErrors"/> reports it. A term that is only `at` keeps it, as a name.
-        /// </summary>
-        public static IReadOnlyList<NosfyGrammar.FactorSyntax> Factors(NosfyGrammar.TermSyntax term)
-        {
-            var factors = term.Factors;
-            return factors.Count > 1 ? factors.Where(f => DroppedAt(f.Node) == null).ToList() : factors;
-        }
-
-        /// <summary>
-        /// Each `at` in a line of conditions, in its terms and in the lines nested in it. `at` was
-        /// dropped from the language; the grammar reads it as a name, and the Binder leaves it
-        /// out of a term with other factors. A term's `at` is reported once the term parses; a
-        /// nested line that didn't parse is its own error.
-        /// </summary>
-        public static IEnumerable<Problem> DroppedAtErrors(Node node)
-        {
-            if (node.Kind is Kind.Error or Kind.Misplaced || (node.Kind == Kind.Line && node.ErrorAtEnd() != null))
-            {
-                return Enumerable.Empty<Problem>();
-            }
-
-            var here = node.Kind == Kind.Term && node.Nodes(Kind.Factor).ToList() is { Count: > 1 } factors && !Failed(node)
-                ? factors.Select(DroppedAt).OfType<Token>().Select(at => SyntaxError(at.Span, "Leave out 'at': an effect's conditions on an attribute, modifier, name or file already test the declaration it's on"))
-                : Enumerable.Empty<Problem>();
-            return here.Concat(node.Children.OfType<Node>().SelectMany(DroppedAtErrors)).ToList();
-        }
-
-        /// <summary>The token of a factor that is the dropped word `at`, read as a name.</summary>
-        private static Token? DroppedAt(Node factor) =>
-            factor.Children.Count == 1 && factor.Children[0] is Node { Kind: Kind.Primary } primary
-                && primary.Children.Count == 1 && primary.Children[0] is NosfyGrammar.Leaf { Terminal: "Identifier", Token.Text: "at" } leaf
-                ? leaf.Token
-                : null;
 
         /// <summary>Where a segment is, for errors.</summary>
         public static TextSpan SpanOf(Segment segment) => segment switch
@@ -201,10 +214,18 @@ namespace Nosfy.Compiler.Binding
         /// Lowers the conditions from <paramref name="from"/> on, joined by AND. An `in` or `to`
         /// takes every condition after it as its operand.
         /// </summary>
-        public Bound<BoundPredicate> BindConditions(List<Segment> segments, int from, ConditionContext context)
+        public Bound<BoundPredicate> BindConditions(IReadOnlyList<Segment> segments, int from, ConditionContext context)
         {
-            var at = segments.FindIndex(from, s => s is NosfyGrammar.LocateSyntax);
-            var operands = segments.GetRange(from, (at >= 0 ? at : segments.Count) - from);
+            var at = -1;
+            for (var i = from; i < segments.Count && at < 0; i++)
+            {
+                if (segments[i] is NosfyGrammar.LocateSyntax)
+                {
+                    at = i;
+                }
+            }
+
+            var operands = segments.Skip(from).Take((at >= 0 ? at : segments.Count) - from).ToList();
             var bound = BindOperands(operands, context);
             if (at < 0 || segments[at] is not NosfyGrammar.LocateSyntax locate)
             {
@@ -232,13 +253,13 @@ namespace Nosfy.Compiler.Binding
             Unread => Bound<BoundPredicate>.Failed,
         };
 
-        /// <summary>Reports an `as` that isn't on one of an effect's own lines, and what is wrong inside it.</summary>
+        /// <summary>Reports an `as` that isn't on one of an effect's verb lines, and what is wrong inside it.</summary>
         private Bound<BoundPredicate> MisplacedConversion(ConversionSegment conversion, ConditionContext context)
         {
             var keyword = Keyword(conversion.Conversion.Node);
             var misplaced = Error(keyword.Span, context.Place == ConditionPlace.Symbol
                 ? "'as' makes an effect's occurrence a conversion, so it can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own"
-                : "'as' makes the effect's occurrence a conversion, so it goes on one of the effect's own lines, outside parentheses, 'either' and 'neither'");
+                : "'as' makes the effect's occurrence a conversion, so it goes on the lines of its 'forbid' or 'restrict', outside parentheses, 'either' and 'neither'");
             var (source, target) = BindConversionParts(conversion);
             return Fail<BoundPredicate>(new[] { misplaced }.Concat(source.Problems).Concat(target.Problems));
         }
@@ -252,13 +273,13 @@ namespace Nosfy.Compiler.Binding
         private Bound<BoundPredicate> BindOr(NosfyGrammar.OrExprSyntax or, ConditionContext context) =>
             or.Terms.Count == 1
                 ? BindTerm(or.Terms[0], context)
-                : BindJoined(or.Terms, t => Factors(t) is { Count: 1 } one ? NameTestOf(one[0]) : null, t => BindTerm(t, context))
+                : BindJoined(or.Terms, t => t.Factors is { Count: 1 } one ? NameTestOf(one[0]) : null, t => BindTerm(t, context))
                     .Select(operands => (BoundPredicate)new BoundOrPredicate(operands));
 
         // Term ::= Factor+
         private Bound<BoundPredicate> BindTerm(NosfyGrammar.TermSyntax term, ConditionContext context)
         {
-            var factors = Factors(term);
+            var factors = term.Factors;
             return factors.Count == 1
                 ? BindFactor(factors[0], context)
                 : BindJoined(factors, f => NameTestOf(f), f => BindFactor(f, context)).Select(operands => (BoundPredicate)new BoundAndPredicate(operands));
@@ -336,7 +357,7 @@ namespace Nosfy.Compiler.Binding
         /// is bound with its effect, so any `to` here is misplaced.
         /// </summary>
         /// <param name="from">Where the locate's operand starts: every condition after the keyword.</param>
-        public Bound<BoundPredicate> BindLocate(NosfyGrammar.LocateSyntax locate, List<Segment> segments, int from, ConditionContext context)
+        public Bound<BoundPredicate> BindLocate(NosfyGrammar.LocateSyntax locate, IReadOnlyList<Segment> segments, int from, ConditionContext context)
         {
             var keyword = Keyword(locate.Node);
             if (keyword.Text == "in")
@@ -348,7 +369,7 @@ namespace Nosfy.Compiler.Binding
             var misplaced = context.Place == ConditionPlace.Symbol
                 ? Error(keyword.Span, $"'{keyword.Text}' can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; use 'in' for the declarations around it")
                 : Error(keyword.Span, context.Place == ConditionPlace.Restrict
-                    ? "'to' goes at the top level of a 'restrict', after the occurrence, as in 'restrict Infrastructure to Contoso.**.Composition'"
+                    ? "'to' goes on a line of its own in an 'effect' block, after the 'restrict', as in 'to Contoso.**.Composition'"
                     : "'to' belongs to 'restrict'; use 'in' to say where an occurrence is");
 
             // Bind the operand only for what is wrong inside it.

@@ -43,8 +43,9 @@ prelude ```
 rule REL001 "Validators have a handler"
     message "{symbol} must implement {target}"
 
-    require implements (Requests.IHandler<_> or Requests.IHandler<_, _>)
-        class implements Requests.IValidator<_>
+    effect
+        require implements (Requests.IHandler<_> or Requests.IHandler<_, _>)
+        when class implements Requests.IValidator<_>
 
     example "a class with a validator and no handler" ```
         using Contoso.Requests;
@@ -76,9 +77,11 @@ rule REL001 "Validators have a handler"
 rule REL002 "Command handlers handle commands"
     message "{symbol} must implement {target}"
 
-    require implements Requests.IHandler<Requests.Command>
-        class implements Requests.IHandler<_>
-        not abstract
+    effect
+        require implements Requests.IHandler<Requests.Command>
+        when
+            class implements Requests.IHandler<_>
+            not abstract
 
     example "a concrete type argument must match" ```
         using Contoso.Requests;
@@ -93,8 +96,9 @@ rule REL002 "Command handlers handle commands"
 rule REL003 "Connections are disposable"
     message "{symbol} must implement {target}"
 
-    require implements System.IDisposable
-        suffix "Connection"
+    effect
+        require implements System.IDisposable
+        when suffix "Connection"
 
     example "classes, records, structs and interfaces are tested" ```
         public class [|SqlConnection|] { }
@@ -133,8 +137,9 @@ rule REL003 "Connections are disposable"
 rule REL004 "Aggregates derive from AggregateRoot"
     message "{symbol} must derive from {target}"
 
-    require derives Domain.AggregateRoot
-        class suffix "Aggregate"
+    effect
+        require derives Domain.AggregateRoot
+        when class suffix "Aggregate"
 
     example "the diagnostic is on the first declaration of a partial class, once" ```
         using Contoso.Domain;
@@ -161,8 +166,9 @@ rule REL004 "Aggregates derive from AggregateRoot"
 rule REL005 "Records are events"
     message "{symbol} must derive from {target}"
 
-    require derives Domain.Event
-        record
+    effect
+        require derives Domain.Event
+        when record
 
     example "a record class is a class; a record struct has no base class and isn't tested" ```
         using Contoso.Domain;
@@ -177,9 +183,10 @@ rule REL005 "Records are events"
 rule REL006 "In a namespace"
     message "{symbol} must implement {target}"
 
-    require implements System.IDisposable
-        class
+    effect
+        require implements System.IDisposable
         in Contoso.Data
+        when class
 
     example "'in' limits the declarations tested" ```
         namespace Contoso.Data
@@ -196,8 +203,9 @@ rule REL006 "In a namespace"
 rule REL007 "Selectors as the required type"
     message "{symbol} must implement {target}"
 
-    require implements Handler
-        class implements Requests.IValidator<_>
+    effect
+        require implements Handler
+        when class implements Requests.IValidator<_>
 
     example "{target} is the operand as written when it isn't one name" ```
         using Contoso.Requests;
@@ -211,9 +219,10 @@ rule REL008 "Cases"
     case
         message "{symbol} must implement {target}"
 
-        require implements System.IDisposable
-            class
+        effect
+            require implements System.IDisposable
             in Contoso.Data
+            when class
 
         example "the first case that matches reports, once" ```
             namespace Contoso.Data
@@ -225,9 +234,10 @@ rule REL008 "Cases"
     case
         message "{symbol} must be '{target}'"
 
-        require modifier sealed
-            class
+        effect
+            require modifier sealed
             in Contoso.Data
+            when class
 
         example "a class that is disposable and not sealed" ```
             namespace Contoso.Data

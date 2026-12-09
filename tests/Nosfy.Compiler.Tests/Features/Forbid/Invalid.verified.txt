@@ -6,9 +6,9 @@ error NOSFY003 (5,49): Write 'Dictionary<_, _>' for any type arguments; '_' stan
    5 |     forbid System.Collections.Generic.Dictionary<,>
      |                                                 ^^^
 
-error NOSFY001 (8,11): Expected a condition, found the end of the line
+error NOSFY003 (8,5): A 'forbid' needs what it forbids, such as a name or a selector, or an 'in' for everything in a place, as in 'forbid' and 'in Contoso.Domain' in an 'effect' block
    8 |     forbid
-     |           ^
+     |     ^^^^^^
 
 error NOSFY001 (11,27): Expected the end of the line, found ','
   11 |     forbid System.Console ,

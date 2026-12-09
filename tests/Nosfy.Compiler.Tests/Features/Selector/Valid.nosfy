@@ -65,7 +65,8 @@ selector DataAccess
 rule FLT001 "Controllers must not use data access directly"
     message "{site} uses {target} directly"
 
-    forbid DataAccess
+    effect
+        forbid DataAccess
         in Controller
 
     example ```

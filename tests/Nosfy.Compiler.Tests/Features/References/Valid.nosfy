@@ -66,7 +66,8 @@ selector Infra
 rule REF001 "The app doesn't use infrastructure"
     message "{site} uses {target}"
 
-    forbid Infra
+    effect
+        forbid Infra
         in Contoso.App.**
 
     example "operators, conversions and indexers" ```
@@ -153,7 +154,8 @@ rule REF001 "The app doesn't use infrastructure"
 rule REF002 "The app doesn't use infrastructure types"
     message "{site} uses {target}"
 
-    forbid type Infra
+    effect
+        forbid type Infra
         in Contoso.App.**
 
     example "var, new(), new[] and generic method calls infer a type" ```
@@ -224,7 +226,8 @@ rule REF002 "The app doesn't use infrastructure types"
 rule REF003 "The app doesn't construct stores"
     message "{site} uses {target}"
 
-    forbid **.Store.Store
+    effect
+        forbid **.Store.Store
         in Contoso.App.**
 
     example "new, new(), base(…) and a collection expression call a constructor" ```

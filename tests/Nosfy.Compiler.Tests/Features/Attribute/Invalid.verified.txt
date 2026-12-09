@@ -1,4 +1,4 @@
-error NOSFY003 (2,28): An occurrence is one attribute, modifier, name or file, and this effect's is 'attribute Audit'
+error NOSFY003 (2,28): Conditions on the declaration go in 'when', as in 'when method'
    2 |     forbid attribute Audit attribute Reviewed
      |                            ^^^^^^^^^^^^^^^^^^
 

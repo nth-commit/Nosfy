@@ -165,7 +165,8 @@ rule MIN005 "Create IDs in OrderIds"
     severity warning
     message "{site} creates an ID; call OrderIds.Next instead"
 
-    restrict System.Guid.NewGuid
+    effect
+        restrict System.Guid.NewGuid
         to Contoso.Minimal.Consumer.OrderIds
 
     example ```

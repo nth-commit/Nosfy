@@ -2,8 +2,8 @@ error NOSFY011 (6,13): 'Microsoft.AspNetCore.Mvc.ControllerBase' doesn't name a 
    6 |     derives Microsoft.AspNetCore.Mvc.ControllerBase
      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-matched Fine (34,24): class Order
-  34 |         public class [|Order|] { }
+matched Fine (35,24): class Order
+  35 |         public class [|Order|] { }
      |                        ^^^^^
 
 Examples: 1 passed, 0 failed.

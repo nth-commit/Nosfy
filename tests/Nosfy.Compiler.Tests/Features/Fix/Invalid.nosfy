@@ -67,8 +67,9 @@ rule FIX007 "A reference with no examples"
 
 rule FIX008 "A reference past a case's examples"
     case
-        forbid attribute System.Obsolete
-            class
+        effect
+            forbid attribute System.Obsolete
+            when class
 
         example ```
             [[|System.Obsolete|]]

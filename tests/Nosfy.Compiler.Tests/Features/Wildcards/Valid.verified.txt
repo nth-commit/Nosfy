@@ -26,16 +26,16 @@ reported WLD002 (warning) (204,69): Anything in System.IO
  204 |             public string Read(string path) => System.IO.[|File|].[|ReadAllText|](path);
      |                                                                     ^^^^^^^^^^^
 
-reported WLD003 (warning) (217,47): Console in a CLI namespace
- 217 |                 public void Run() => System.[|Console|].WriteLine("run");
+reported WLD003 (warning) (218,47): Console in a CLI namespace
+ 218 |                 public void Run() => System.[|Console|].WriteLine("run");
      |                                               ^^^^^^^
 
-reported WLD004 (warning) (241,19): Console inside Main methods
- 241 |                 [|Console|].WriteLine("start");
+reported WLD004 (warning) (243,19): Console inside Main methods
+ 243 |                 [|Console|].WriteLine("start");
      |                   ^^^^^^^
 
-reported WLD004 (warning) (242,38): Console inside Main methods
- 242 |                 Action log = () => [|Console|].WriteLine("lambda");
+reported WLD004 (warning) (244,38): Console inside Main methods
+ 244 |                 Action log = () => [|Console|].WriteLine("lambda");
      |                                      ^^^^^^^
 
 matched Infrastructure (13,29): namespace Contoso.Infrastructure

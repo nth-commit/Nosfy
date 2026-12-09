@@ -1,37 +1,37 @@
-error NOSFY003 (2,18): A 'require file' with a wildcard can't say which file name would satisfy it; give the whole name, as in 'file "{name}.cs"'
-   2 |     require file "*.cs"
-     |                  ^^^^^^
+error NOSFY003 (3,22): A 'require file' with a wildcard can't say which file name would satisfy it; give the whole name, as in 'file "{name}.cs"'
+   3 |         require file "*.cs"
+     |                      ^^^^^^
 
-error NOSFY003 (6,17): A file glob matches a document's file name, and directories aren't compared; leave out the directories
-   6 |     forbid file "Orders/*.cs"
-     |                 ^^^^^^^^^^^^^
+error NOSFY003 (8,21): A file glob matches a document's file name, and directories aren't compared; leave out the directories
+   8 |         forbid file "Orders/*.cs"
+     |                     ^^^^^^^^^^^^^
 
-error NOSFY003 (10,17): Unknown placeholder '{type}' in a file glob; use {name}, the symbol's simple name
-  10 |     forbid file "{type}.cs"
-     |                 ^^^^^^^^^^^
+error NOSFY003 (13,21): Unknown placeholder '{type}' in a file glob; use {name}, the symbol's simple name
+  13 |         forbid file "{type}.cs"
+     |                     ^^^^^^^^^^^
 
-error NOSFY003 (14,13): This rule's declarations are methods, and 'file' checks the documents that top-level types are declared in, so it would never report
-  14 |     require file "{name}.cs"
-     |             ^^^^^^^^^^^^^^^^
+error NOSFY003 (18,17): This rule's declarations are methods, and 'file' checks the documents that top-level types are declared in, so it would never report
+  18 |         require file "{name}.cs"
+     |                 ^^^^^^^^^^^^^^^^
 
-error NOSFY003 (18,5): A 'require' needs a condition that says which declarations must have 'file "{name}.cs"', such as a kind, a selector or 'in', as in 'class' on the line after 'require modifier sealed'
-  18 |     require file "{name}.cs"
+error NOSFY003 (22,5): A 'require' needs 'when' or 'in' to say which declarations must have 'file "{name}.cs"', as in 'require modifier sealed' and 'when class' in an 'effect' block
+  22 |     require file "{name}.cs"
      |     ^^^^^^^
 
-error NOSFY003 (24,9): There is no autofix for a rule 'forbid file …'. The body of the fix must be defined
-  24 |     fix "Rename"
+error NOSFY003 (29,9): There is no autofix for a rule 'forbid file …'. The body of the fix must be defined
+  29 |     fix "Rename"
      |         ^^^^^^^^
 
-error NOSFY003 (27,13): The '{expected}' placeholder is the name that a 'require' with name tests or 'file' asks for, and this message is for a rule that flags files
-  27 |     message "{symbol} should be in {expected}"
+error NOSFY003 (32,13): The '{expected}' placeholder is the name that a 'require' with name tests or 'file' asks for, and this message is for a rule that flags files
+  32 |     message "{symbol} should be in {expected}"
      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (32,26): An occurrence is one attribute, modifier, name or file, and this effect's is 'file "*.g.cs"'
-  32 |     forbid file "*.g.cs" modifier partial
-     |                          ^^^^^^^^^^^^^^^^
+error NOSFY003 (39,30): Conditions on the declaration go in 'when', as in 'when method'
+  39 |         forbid file "*.g.cs" modifier partial
+     |                              ^^^^^^^^^^^^^^^^
 
-error NOSFY003 (36,17): A file glob needs a file name to match, as in "{name}.cs"
-  36 |     forbid file ""
-     |                 ^^
+error NOSFY003 (44,21): A file glob needs a file name to match, as in "{name}.cs"
+  44 |         forbid file ""
+     |                     ^^
 
 No analyzer generated.

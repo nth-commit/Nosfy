@@ -8,7 +8,8 @@ target "net8.0"
 package "Microsoft.Extensions.Logging" "8.0.0"
 
 rule LOG001 "Log through an ILogger"
-    forbid System.Console
+    effect
+        forbid System.Console
         in method
 
     example ```

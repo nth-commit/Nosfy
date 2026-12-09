@@ -6,8 +6,9 @@ selector Awaitable
 
 rule DEMO001 "Awaitable methods end with Async"
     severity warnin
-    require suffix "Async"
-        Awaitable
+    effect
+        require suffix "Async"
+        when Awaitable
 
 rule DEMO002 "Async methods are awaitable"
     severity error

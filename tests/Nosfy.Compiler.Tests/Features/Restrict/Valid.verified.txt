@@ -1,37 +1,37 @@
-reported RST001 (warning) (39,36): Contoso.Orders.Api.OrderEndpoint uses Contoso.Orders.Infrastructure.SqlOrderStore
-  39 |                 private readonly [|SqlOrderStore|] _store = new [|SqlOrderStore|]();
+reported RST001 (warning) (40,36): Contoso.Orders.Api.OrderEndpoint uses Contoso.Orders.Infrastructure.SqlOrderStore
+  40 |                 private readonly [|SqlOrderStore|] _store = new [|SqlOrderStore|]();
      |                                    ^^^^^^^^^^^^^
 
-reported RST001 (warning) (39,67): Contoso.Orders.Api.OrderEndpoint._store uses Contoso.Orders.Infrastructure.SqlOrderStore
-  39 |                 private readonly [|SqlOrderStore|] _store = new [|SqlOrderStore|]();
+reported RST001 (warning) (40,67): Contoso.Orders.Api.OrderEndpoint._store uses Contoso.Orders.Infrastructure.SqlOrderStore
+  40 |                 private readonly [|SqlOrderStore|] _store = new [|SqlOrderStore|]();
      |                                                                   ^^^^^^^^^^^^^
 
-reported RST001 (warning) (94,23): Contoso.Orders.Api.OrderEndpoint.Save() uses Contoso.Orders.Infrastructure.SqlOrderStore
-  94 |                     [|var|] store = Contoso.Orders.Composition.Stores.Create();
+reported RST001 (warning) (95,23): Contoso.Orders.Api.OrderEndpoint.Save() uses Contoso.Orders.Infrastructure.SqlOrderStore
+  95 |                     [|var|] store = Contoso.Orders.Composition.Stores.Create();
      |                       ^^^
 
-reported RST001 (warning) (95,29): Contoso.Orders.Api.OrderEndpoint.Save() uses Contoso.Orders.Infrastructure.SqlOrderStore.Save()
-  95 |                     store.[|Save|]();
+reported RST001 (warning) (96,29): Contoso.Orders.Api.OrderEndpoint.Save() uses Contoso.Orders.Infrastructure.SqlOrderStore.Save()
+  96 |                     store.[|Save|]();
      |                             ^^^^
 
-reported RST002 (warning) (113,51): Only the system clock reads the time
- 113 |             public DateTime Stamp() => DateTime.[|UtcNow|];
+reported RST002 (warning) (115,51): Only the system clock reads the time
+ 115 |             public DateTime Stamp() => DateTime.[|UtcNow|];
      |                                                   ^^^^^^
 
-reported RST003 (warning) (144,48): Console belongs to entry points and the CLI
- 144 |                 public void Ship() => System.[|Console|].WriteLine("shipped");
+reported RST003 (warning) (147,48): Console belongs to entry points and the CLI
+ 147 |                 public void Ship() => System.[|Console|].WriteLine("shipped");
      |                                                ^^^^^^^
 
-reported RST004 (warning) (183,50): Internal types stay with internal code and the composition root
- 183 |                 public Contoso.Orders.Internal.[|PriceRules|] Rules = new Contoso.Orders.Internal.[|PriceRules|]();
+reported RST004 (warning) (187,50): Internal types stay with internal code and the composition root
+ 187 |                 public Contoso.Orders.Internal.[|PriceRules|] Rules = new Contoso.Orders.Internal.[|PriceRules|]();
      |                                                  ^^^^^^^^^^
 
-reported RST004 (warning) (183,101): Internal types stay with internal code and the composition root
- 183 |                 public Contoso.Orders.Internal.[|PriceRules|] Rules = new Contoso.Orders.Internal.[|PriceRules|]();
+reported RST004 (warning) (187,101): Internal types stay with internal code and the composition root
+ 187 |                 public Contoso.Orders.Internal.[|PriceRules|] Rules = new Contoso.Orders.Internal.[|PriceRules|]();
      |                                                                                                     ^^^^^^^^^^
 
-reported RST005 (warning) (218,52): Connections are used by repositories
- 218 |                 public OrderService(Contoso.Data.[|IConnection|] connection) => connection.Open();
+reported RST005 (warning) (223,52): Connections are used by repositories
+ 223 |                 public OrderService(Contoso.Data.[|IConnection|] connection) => connection.Open();
      |                                                    ^^^^^^^^^^^
 
 Examples: 12 passed, 0 failed.

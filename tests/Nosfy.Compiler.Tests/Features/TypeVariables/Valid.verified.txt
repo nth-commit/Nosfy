@@ -1,61 +1,61 @@
-reported MIN010 (warning) (40,58): Handler validates Contoso.Command but doesn't handle it
-  40 |         public class Handler : IOtherHandler<Command>, [|IValidator<Command>|] { }
+reported MIN010 (warning) (41,58): Handler validates Contoso.Command but doesn't handle it
+  41 |         public class Handler : IOtherHandler<Command>, [|IValidator<Command>|] { }
      |                                                          ^^^^^^^^^^^^^^^^^^^
 
-reported MIN010 (warning) (42,58): OtherHandler validates Contoso.OtherCommand but doesn't handle it
-  42 |         public class OtherHandler : IHandler<Command>, [|IValidator<OtherCommand>|] { }
+reported MIN010 (warning) (43,58): OtherHandler validates Contoso.OtherCommand but doesn't handle it
+  43 |         public class OtherHandler : IHandler<Command>, [|IValidator<OtherCommand>|] { }
      |                                                          ^^^^^^^^^^^^^^^^^^^^^^^^
 
-reported MIN010 (warning) (56,74): Handler validates Contoso.OtherCommand but doesn't handle it
-  56 |         public class Handler : IHandler<Command>, IValidator<Command>, [|IValidator<OtherCommand>|] { }
+reported MIN010 (warning) (57,74): Handler validates Contoso.OtherCommand but doesn't handle it
+  57 |         public class Handler : IHandler<Command>, IValidator<Command>, [|IValidator<OtherCommand>|] { }
      |                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^
 
-reported MIN010 (warning) (58,34): Neither validates Contoso.Command but doesn't handle it
-  58 |         public class Neither : [|IValidator<Command>|], [|IValidator<OtherCommand>|] { }
+reported MIN010 (warning) (59,34): Neither validates Contoso.Command but doesn't handle it
+  59 |         public class Neither : [|IValidator<Command>|], [|IValidator<OtherCommand>|] { }
      |                                  ^^^^^^^^^^^^^^^^^^^
 
-reported MIN010 (warning) (58,59): Neither validates Contoso.OtherCommand but doesn't handle it
-  58 |         public class Neither : [|IValidator<Command>|], [|IValidator<OtherCommand>|] { }
+reported MIN010 (warning) (59,59): Neither validates Contoso.OtherCommand but doesn't handle it
+  59 |         public class Neither : [|IValidator<Command>|], [|IValidator<OtherCommand>|] { }
      |                                                           ^^^^^^^^^^^^^^^^^^^^^^^^
 
-reported MIN010 (warning) (64,24): ThroughBase validates Contoso.Command but doesn't handle it
-  64 |         public class [|ThroughBase|] : ValidatorBase<Command> { }
+reported MIN010 (warning) (65,24): ThroughBase validates Contoso.Command but doesn't handle it
+  65 |         public class [|ThroughBase|] : ValidatorBase<Command> { }
      |                        ^^^^^^^^^^^
 
-reported MIN010 (warning) (66,24): ThroughInterface validates Contoso.Command but doesn't handle it
-  66 |         public class [|ThroughInterface|] : ICommandValidator<Command> { }
+reported MIN010 (warning) (67,24): ThroughInterface validates Contoso.Command but doesn't handle it
+  67 |         public class [|ThroughInterface|] : ICommandValidator<Command> { }
      |                        ^^^^^^^^^^^^^^^^
 
-reported MIN010 (warning) (76,42): Handler validates Contoso.OtherCommand but doesn't handle it
-  76 |         public partial class Handler : [|IValidator<OtherCommand>|] { }
+reported MIN010 (warning) (77,42): Handler validates Contoso.OtherCommand but doesn't handle it
+  77 |         public partial class Handler : [|IValidator<OtherCommand>|] { }
      |                                          ^^^^^^^^^^^^^^^^^^^^^^^^
 
-reported MIN011 (warning) (95,36): Converter converts Contoso.Command to itself but doesn't handle it
-  95 |         public class Converter : [|IConverter<Command, Command>|] { }
+reported MIN011 (warning) (97,36): Converter converts Contoso.Command to itself but doesn't handle it
+  97 |         public class Converter : [|IConverter<Command, Command>|] { }
      |                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-reported MIN012 (warning) (113,36): Validator validates Contoso.Command but doesn't convert it to itself
- 113 |         public class Validator : [|IValidator<Command>|], IConverter<Command, OtherCommand> { }
+reported MIN012 (warning) (116,36): Validator validates Contoso.Command but doesn't convert it to itself
+ 116 |         public class Validator : [|IValidator<Command>|], IConverter<Command, OtherCommand> { }
      |                                    ^^^^^^^^^^^^^^^^^^^
 
-reported MIN013 (warning) (132,32): Order has key int but no repository
- 132 |         public class Order : [|Entity<int>|] { }
+reported MIN013 (warning) (137,32): Order has key int but no repository
+ 137 |         public class Order : [|Entity<int>|] { }
      |                                ^^^^^^^^^^^
 
-reported MIN013 (warning) (136,24): Customer has key System.Guid but no repository
- 136 |         public class [|Customer|] : GuidEntity { }
+reported MIN013 (warning) (141,24): Customer has key System.Guid but no repository
+ 141 |         public class [|Customer|] : GuidEntity { }
      |                        ^^^^^^^^
 
-reported MIN014 (warning) (158,38): Handler validates Contoso.Command but doesn't handle it
- 158 |             public class Handler : [|IValidator<Command>|] { }
+reported MIN014 (warning) (165,38): Handler validates Contoso.Command but doesn't handle it
+ 165 |             public class Handler : [|IValidator<Command>|] { }
      |                                      ^^^^^^^^^^^^^^^^^^^
 
-reported MIN015 (warning) (177,36): Converter converts Contoso.Command to Contoso.OtherCommand without handling Contoso.Command
- 177 |         public class Converter : [|IConverter<Command, OtherCommand>|] { }
+reported MIN015 (warning) (185,36): Converter converts Contoso.Command to Contoso.OtherCommand without handling Contoso.Command
+ 185 |         public class Converter : [|IConverter<Command, OtherCommand>|] { }
      |                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-fixed MIN014 (158,38): Mark Handler obsolete until it handles Contoso.Command
- 158 |             public class Handler : [|IValidator<Command>|] { }
+fixed MIN014 (165,38): Mark Handler obsolete until it handles Contoso.Command
+ 165 |             public class Handler : [|IValidator<Command>|] { }
      |                                      ^^^^^^^^^^^^^^^^^^^
 
 Examples: 15 passed, 0 failed.

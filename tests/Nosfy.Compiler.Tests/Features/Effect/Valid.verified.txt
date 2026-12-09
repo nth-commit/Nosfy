@@ -1,0 +1,33 @@
+reported EFF001 (warning) (25,41): No clause: one line
+  25 |             public void M() => System.[|Console|].WriteLine();
+     |                                         ^^^^^^^
+
+reported EFF002 (warning) (40,20): The verb, then 'in', then 'when'
+  40 |                 [[|System.Obsolete|]]
+     |                    ^^^^^^^^^^^^^^^
+
+reported EFF003 (warning) (65,34): Conditions side by side all hold, and 'or' joins them
+  65 |                 System.Console.[|WriteLine|]("a");
+     |                                  ^^^^^^^^^
+
+reported EFF003 (warning) (66,34): Conditions side by side all hold, and 'or' joins them
+  66 |                 System.Console.[|Write|]("b");
+     |                                  ^^^^^
+
+reported EFF004 (warning) (89,49): More lines of conditions go under their keyword
+  89 |             public void Delete() => System.IO.[|File|].Delete("x");
+     |                                                 ^^^^
+
+reported EFF005 (warning) (109,27): A first condition on the keyword's line, and more under it
+ 109 |             public Task [|Save|]() => Task.CompletedTask;
+     |                           ^^^^
+
+reported EFF006 (warning) (131,38): Contoso.Cli.Program in the API
+ 131 |                 public Contoso.Cli.[|Program|] Program() => null;
+     |                                      ^^^^^^^
+
+reported EFF007 (warning) (162,48): A 'restrict': the verb, then 'to'
+ 162 |                 public void Show() => System.[|Console|].WriteLine("ready");
+     |                                                ^^^^^^^
+
+Examples: 7 passed, 0 failed.

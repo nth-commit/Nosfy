@@ -22,7 +22,8 @@ selector Cached
     Contoso.Orders.Cache<_>
 
 rule ASM001 ""Bans""
-    forbid Contoso.Orders.Order.Total or Cached
+    effect
+        forbid Contoso.Orders.Order.Total or Cached
         in Contoso.Orders.Api.Controller
 
 rule ASM002 ""Attributes""
@@ -54,9 +55,9 @@ rule ASM002 ""Attributes""
             Assert.Equal(
                 new[]
                 {
-                    "NOSFY020: 'Contoso.Orders.Audit' in Checks.nosfy(18,22) isn't declared in Contoso.Orders",
+                    "NOSFY020: 'Contoso.Orders.Audit' in Checks.nosfy(19,22) isn't declared in Contoso.Orders",
                     "NOSFY020: 'Contoso.Orders.Cache<_>' in Checks.nosfy(11,5) isn't declared in Contoso.Orders",
-                    "NOSFY020: 'Contoso.Orders.Order.Total' in Checks.nosfy(14,12) isn't declared in Contoso.Orders",
+                    "NOSFY020: 'Contoso.Orders.Order.Total' in Checks.nosfy(15,16) isn't declared in Contoso.Orders",
                 },
                 (await Check("Contoso.Orders", "namespace Contoso.Orders { public class Order { } public class Cache { } public class Audit { } }")).OrderBy(d => d, System.StringComparer.Ordinal));
 
@@ -66,7 +67,7 @@ rule ASM002 ""Attributes""
                 new[]
                 {
                     "NOSFY020: 'Contoso.Orders.Api.**' in Checks.nosfy(7,14) matches nothing declared in Contoso.Orders.Api",
-                    "NOSFY020: 'Contoso.Orders.Api.Controller' in Checks.nosfy(15,12) isn't declared in Contoso.Orders.Api",
+                    "NOSFY020: 'Contoso.Orders.Api.Controller' in Checks.nosfy(16,12) isn't declared in Contoso.Orders.Api",
                     "NOSFY020: 'Contoso.Startup' in Checks.nosfy(8,14) isn't declared in Contoso.Orders.Api",
                 },
                 (await Check("Contoso.Orders.Api", "class Other { }")).OrderBy(d => d, System.StringComparer.Ordinal));
@@ -148,7 +149,7 @@ rule ASM001 ""A""
             Assert.Equal(
                 new[]
                 {
-                    "NOSFY020: 'System.Console' in Checks.nosfy(7,12) isn't declared in Contoso.Text",
+                    "NOSFY020: 'System.Console' in Checks.nosfy(8,16) isn't declared in Contoso.Text",
                 },
                 await Check("Contoso.Text", "namespace System.Text { class Local { } }", @"namespace Contoso.Checks
 
@@ -156,7 +157,8 @@ assembly ""Contoso.Text""
     provides System.**
 
 rule ASM001 ""A""
-    forbid System.Console
+    effect
+        forbid System.Console
         in System.Text
 "));
     }

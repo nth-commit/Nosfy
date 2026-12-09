@@ -56,50 +56,89 @@ other analyzer's. See [Integration](integration.md#standard-analyzer-tooling).
 ## Effects
 
 ```text
-forbid  <occurrence> [in <declarations>]
-forbid  <types> as <types> [in <declarations>]
-require <occurrence> <declarations> [in <declarations>]
-restrict <occurrence> to <declarations>
+forbid <occurrence>
+require <occurrence>
+restrict <occurrence>
+
+effect
+    forbid [<occurrence>]
+    [in <declarations>]
+    [when <declaration>]
+
+effect
+    require <occurrence>
+    [in <declarations>]
+    [when <declaration>]
+
+effect
+    restrict <occurrence>
+    to <declarations>
+    [when <declaration>]
 ```
 
 | Effect | Reports |
 |---|---|
 | `forbid` | Each occurrence that matches |
-| `require` | Each declaration that matches the other conditions and lacks the occurrence |
-| `restrict X to P` | Each occurrence of X that isn't in P |
+| `require` | Each declaration that matches `in` and `when` and lacks the occurrence |
+| `restrict X` with `to P` | Each occurrence of X that isn't in P |
 
-An effect's [conditions](conditions.md) go on its line, on the lines indented under it, or both. Every line holds (AND).
+An effect with no clause is one line: `forbid`, `require` or `restrict` and its occurrence. An effect with a clause is an `effect` block. Its first line is `forbid`, `require` or `restrict` and the occurrence. `in` (or `to` in a `restrict`) and then `when` follow, each on a line of its own and at most once. These lines are siblings, indented one level under `effect`.
+
+Each line takes [conditions](conditions.md) after its keyword. Conditions side by side all hold (AND), and `or` joins them. For more than one line of conditions, indent them one level under the keyword: every line holds (AND).
+
+A clause out of this order, a second one, or a clause keyword in the middle of a line is a syntax error. A `forbid` with `in` may leave out the occurrence: it then reports every reference in those declarations.
 
 ```text
 forbid System.Console
 
-forbid DataAccess
+effect
+    forbid DataAccess
     in Controller
 
-require modifier sealed
-    Handler
+effect
+    require modifier sealed
+    when Handler
 
-restrict Infrastructure
+effect
+    require suffix "Async"
+    when
+        Awaitable
+        not TestMethod
+
+effect
+    restrict Infrastructure
     to Contoso.**.Composition
 ```
 
 ### Occurrences
 
-The conditions before the first `in` or `to` describe the occurrence: what the rule reports. `in` or `to` and everything after them describe where it may or may not be (see [`in` and `to`](conditions.md#in-and-to)).
+The line of `forbid`, `require` or `restrict` describes what the rule reports: its occurrence. `in` and `to` describe where it may or may not be (see [`in` and `to`](conditions.md#in-and-to)). `when` tests the declaration that carries the occurrence.
 
 The occurrence is one of these:
 
-| Occurrence | Written | The other conditions test |
+| Occurrence | Written | Its declaration conditions |
 |---|---|---|
-| A reference | Any condition on a symbol: `System.Console`, `type Infrastructure`, a selector | The referenced symbol |
-| A conversion | `X as Y`. See [Conversions](#conversions) | The converted value's type |
-| An attribute | `attribute T` | The declaration it is attached to |
-| A modifier | `modifier M` | The declaration that writes it |
-| A name | `prefix`, `suffix`, `case`, `word` | The declaration that declares it |
-| A file | `file "G"` | The top-level type declared in the document |
-| A relation | `implements X` or `derives X`, in a `require` only. See [require](#require) | The declaration that must have it |
+| A reference | Any condition on a symbol: `System.Console`, `type Infrastructure`, a selector | None. All of its conditions test the referenced symbol, and go with it |
+| A conversion | `X as Y`. See [Conversions](#conversions) | None. Its other conditions test the converted value's type, and go with it |
+| An attribute | `attribute T` | In `when`: the declaration it is attached to |
+| A modifier | `modifier M` | In `when`: the declaration that writes it |
+| A name | `prefix`, `suffix`, `case`, `word` | In `when`: the declaration that declares it |
+| A file | `file "G"` | In `when`: the top-level type declared in the document |
+| A relation | `implements X` or `derives X`, in a `require` only. See [require](#require) | In `when`: the declaration that must have it |
 
-The first attribute, modifier, name test or file among the occurrence's top-level conditions decides what the occurrence is. Another of these is an error, except that name tests side by side make up one test of the name. In a `require`, an `implements` or `derives` before all of these makes the occurrence that relation instead, and the conditions after it, these included, test the declaration. An `attribute`, `modifier`, name test or `file` under `not`, `or`, `either` or `neither`, or outside the occurrence, is a test of a declaration. It doesn't make an occurrence. See [Conditions](conditions.md#declarations).
+The first attribute, modifier, name test or file on the line of `forbid`, `require` or `restrict`, or on the lines under it, is the occurrence. In a `require`, so is an `implements` or `derives` there. Name tests side by side make up one test of the name. Any other condition there, beside one of these occurrences, is an error that points to `when`. A `when` on a reference or conversion is an error, since its conditions go with the occurrence. An `attribute`, `modifier`, name test or `file` under `when`, or under `not`, `or`, `either` or `neither`, is a test of a declaration. See [Conditions](conditions.md#declarations).
+
+```text
+effect
+    forbid attribute System.ObsoleteAttribute
+    in Contoso.Api.**
+    when method
+
+effect
+    forbid type Contoso.Infrastructure.*
+        not static
+    in Contoso.Domain.**
+```
 
 An attribute is attached to the declaration whose attribute list holds it: a field declaration's first variable, a property or event for an accessor's attributes, the method for `[return: ...]`, the assembly for `[assembly: ...]`. A lambda is not a declaration, so a lambda's attributes belong to the declaration around it.
 
@@ -108,9 +147,11 @@ An attribute is attached to the declaration whose attribute list holds it: a fie
 Reports each occurrence that matches. A `to` in a `forbid` is an error.
 
 ```text
-forbid attribute Audit
-    method
-    not attribute Reviewed
+effect
+    forbid attribute Audit
+    when
+        method
+        not attribute Reviewed
 ```
 
 ### require
@@ -118,21 +159,24 @@ forbid attribute Audit
 Reports each declaration that matches the effect's other conditions and lacks the occurrence: an attribute, a modifier, a name shape, a file name, or an interface or base class.
 
 ```text
-require suffix "Async"
-    Awaitable
-    neither
-        TestMethod
-        **.Main
+effect
+    require suffix "Async"
+    when
+        Awaitable
+        neither
+            TestMethod
+            **.Main
 
-require implements (Contoso.IHandler<_> or Contoso.IHandler<_, _>)
-    class implements Contoso.IValidator<_>
+effect
+    require implements (Contoso.IHandler<_> or Contoso.IHandler<_, _>)
+    when class implements Contoso.IValidator<_>
 ```
 
 - The occurrence must be an attribute, modifier, name, file or relation. A `require` of a reference is an error.
 - `require implements X` reports a declaration that implements no interface matching X, directly, through a base class or through another interface. `require derives X` reports a class with no base class matching X, however far up. X is a condition of its own, as the operand of `implements` and `derives` is anywhere, so selectors, `_` and closed type arguments work.
-- The first `implements` or `derives` is the occurrence, and any after it test the declaration. Above, the class must implement a handler because it implements a validator.
+- The `implements` or `derives` on the `require` line is the occurrence, and those in `when` test the declaration. Above, the class must implement a handler because it implements a validator.
 - `or` joins whole conditions, so `require implements A or B` reads as `(implements A) or B`. In a `require`, an `or` that holds the first `implements` or `derives` is an error. Write `implements (A or B)` to require either.
-- It needs at least one condition besides the occurrence, such as a kind, a selector or `in`, to name the declarations it checks.
+- It needs `when` or `in` to name the declarations it checks, as in `when class`.
 - A `to` in a `require` is an error.
 - It tests only declarations that can carry the occurrence:
 
@@ -146,7 +190,7 @@ require implements (Contoso.IHandler<_> or Contoso.IHandler<_, _>)
   | `derives` | A class or record class, other than a static class |
 
 - `require modifier const` is an error, since adding the keyword can't make a const. `require word` is an error, since no name follows from it; require a prefix or suffix instead.
-- When kind keywords, `derives`, `implements`, `parameters` and selectors show that none of the declarations can write the modifier, the rule is an error, as in `require modifier sealed` with `namespace`. The same holds for `forbid modifier`, for a `file` occurrence on declarations that include no type, for `require implements` on declarations that include no class, struct or interface, and for `require derives` on declarations that include no class.
+- When kind keywords, `derives`, `implements`, `parameters` and selectors show that none of the declarations can write the modifier, the rule is an error, as in `require modifier sealed` with `when namespace`. The same holds for `forbid modifier`, for a `file` occurrence on declarations that include no type, for `require implements` on declarations that include no class, struct or interface, and for `require derives` on declarations that include no class.
 - A relation has no derived fix. `custom` fixes work.
 - A required type that the project can't have, as one from a library it doesn't reference, leaves the rule nothing to report, as an attribute type does.
 
@@ -157,30 +201,32 @@ A type variable, as in `$T`, stands for a type argument that the declaration's o
 ```text
 rule MIN010 "Implement a validator on its request's handler"
     message "{site} validates {$T} but doesn't handle it"
-    require implements (Contoso.IHandler<$T> or Contoso.IHandler<$T, _>)
-        class implements Contoso.IValidator<$T>
+    effect
+        require implements (Contoso.IHandler<$T> or Contoso.IHandler<$T, _>)
+        when class implements Contoso.IValidator<$T>
 ```
 
-- `$T` binds in the `require`'s `implements` and `derives` conditions after the occurrence, as in `class implements Contoso.IValidator<$T>`. Each construction they match is a binding: `class Handler : IValidator<Command>` binds `$T` to `Command`.
+- `$T` binds in the `implements` and `derives` conditions in the `require`'s `when`, as in `when class implements Contoso.IValidator<$T>`. Each construction they match is a binding: `class Handler : IValidator<Command>` binds `$T` to `Command`.
 - The occurrence uses the binding. The class must implement `IHandler<Command>` or `IHandler<Command, _>`.
 - A declaration with several bindings is checked once for each, and each binding that fails reports. `class Neither : IValidator<Command>, IValidator<OtherCommand>` reports twice.
 - Every `$T` in one effect is the same type. `implements IConverter<$T, $T>` matches `IConverter<int, int>` only. A case's variables are its own.
 - `_` stays any type, and binds nothing.
 - `implements` binds through a base class or another interface, as it matches. A type parameter binds as itself, so `class Handler<TRequest> : IHandler<TRequest>, IValidator<TRequest>` satisfies MIN010.
-- A variable binds only where it is a whole type argument of a top-level `implements` or `derives` condition. A variable inside `or`, `either`, `not` or `neither`, in another condition, in a selector, under `in` or `to`, in a `forbid` or `restrict`, or inside another type argument, as in `IHandler<List<$T>>`, is not supported yet (NOSFY002).
+- A variable binds only where it is a whole type argument of a top-level `implements` or `derives` condition in `when`. A variable inside `or`, `either`, `not` or `neither`, in another condition, in a selector, in `in` or `to`, in a `forbid` or `restrict`, or inside another type argument, as in `IHandler<List<$T>>`, is not supported yet (NOSFY002).
 - A variable that the occurrence uses and no condition binds is an error. Bind it, or write `_` for any type.
 - `{$T}` in the message or a fix title prints the bound type.
 
 ### restrict
 
-`restrict X to P` means `forbid X` where the occurrence is not `in P`.
+`restrict X` with `to P` means `forbid X` where the occurrence is not `in P`.
 
 ```text
-restrict Infrastructure
+effect
+    restrict Infrastructure
     to Contoso.**.Composition
 ```
 
-- A `restrict` needs a `to`, after its occurrence and at the top level of its conditions. No other effect may have one, and an `in` can't come before it.
+- A `restrict` needs an occurrence and a `to` line in its `effect` block. No other effect may have a `to`, and a `restrict` has no `in`.
 - A reference is also allowed when its site, or a declaration containing it, matches X's own conditions. So infrastructure may use infrastructure. Attributes, modifiers, names and files get no such allowance, since the declaration carrying them always matches.
 
 ## What counts as a reference
@@ -226,7 +272,7 @@ forbid System.Linq.IQueryable as System.Collections.IEnumerable
 - When the compiler stacks conversions on one value, the outermost one counts: its source is the value's own type.
 - A user-defined conversion is also a [reference](#what-counts-as-a-reference) to its operator.
 - `as` belongs to `forbid` and `restrict`. In `require`, in a selector, inside parentheses, `not`, `either`, `neither` or the operand of another condition, it is an error. So is a second `as`, or `as` with an attribute, modifier, name test or `file`.
-- `restrict X as Y to P` reports a conversion outside P. It has no allowance for code that matches X's own conditions.
+- `restrict X as Y` with `to P` reports a conversion outside P. It has no allowance for code that matches X's own conditions.
 - A conversion has no derived fix, and `substitute` isn't supported for one yet. `todo` and `custom` fixes work.
 
 ## Where diagnostics are reported

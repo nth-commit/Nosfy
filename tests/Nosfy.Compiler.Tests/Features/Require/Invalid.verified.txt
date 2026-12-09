@@ -1,29 +1,25 @@
-error NOSFY003 (2,5): A 'require' needs a condition that says which declarations must have 'modifier sealed', such as a kind, a selector or 'in', as in 'class' on the line after 'require modifier sealed'
+error NOSFY003 (2,5): A 'require' needs 'when' or 'in' to say which declarations must have 'modifier sealed', as in 'require modifier sealed' and 'when class' in an 'effect' block
    2 |     require modifier sealed
      |     ^^^^^^^
 
-error NOSFY003 (5,13): This rule's declarations are namespaces, which can't be 'sealed', so it would never report; 'modifier sealed' goes on classes, methods, properties and events
-   5 |     require modifier sealed
-     |             ^^^^^^^^^^^^^^^
+error NOSFY003 (6,17): This rule's declarations are namespaces, which can't be 'sealed', so it would never report; 'modifier sealed' goes on classes, methods, properties and events
+   6 |         require modifier sealed
+     |                 ^^^^^^^^^^^^^^^
 
-error NOSFY003 (9,13): This rule's declarations are classes and interfaces, which can't be 'async', so it would never report; 'modifier async' goes on methods and local functions
-   9 |     require modifier async
-     |             ^^^^^^^^^^^^^^
+error NOSFY003 (11,17): This rule's declarations are classes and interfaces, which can't be 'async', so it would never report; 'modifier async' goes on methods and local functions
+  11 |         require modifier async
+     |                 ^^^^^^^^^^^^^^
 
-error NOSFY003 (13,5): A 'require' needs what each declaration must have, such as 'modifier sealed', 'attribute Serializable', 'suffix "Async"', 'file "{name}.cs"' or 'implements System.IDisposable'
-  13 |     require System.Console
+error NOSFY003 (15,5): A 'require' needs what each declaration must have, such as 'modifier sealed', 'attribute Serializable', 'suffix "Async"', 'file "{name}.cs"' or 'implements System.IDisposable'
+  15 |     require System.Console
      |     ^^^^^^^
 
-error NOSFY003 (17,13): A const needs a constant value, so adding the keyword can't meet 'require modifier const'; use 'forbid' for the declarations that must not be const
-  17 |     require modifier const
-     |             ^^^^^^^^^^^^^^
+error NOSFY003 (20,17): A const needs a constant value, so adding the keyword can't meet 'require modifier const'; use 'forbid' for the declarations that must not be const
+  20 |         require modifier const
+     |                 ^^^^^^^^^^^^^^
 
-error NOSFY001 (22,9): Leave out 'at': an effect's conditions on an attribute, modifier, name or file already test the declaration it's on
-  22 |         at class
-     |         ^^
-
-error NOSFY003 (25,12): This rule's declarations are classes and structs, which can't be 'virtual', so it would never report; 'modifier virtual' goes on methods, properties and events
-  25 |     forbid modifier virtual
-     |            ^^^^^^^^^^^^^^^^
+error NOSFY003 (25,16): This rule's declarations are classes and structs, which can't be 'virtual', so it would never report; 'modifier virtual' goes on methods, properties and events
+  25 |         forbid modifier virtual
+     |                ^^^^^^^^^^^^^^^^
 
 No analyzer generated.

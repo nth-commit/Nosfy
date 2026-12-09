@@ -18,12 +18,12 @@ error NOSFY003 (16,12): 'custom InAsync' takes a Reference, but selectors, and t
   16 |     custom InAsync
      |            ^^^^^^^
 
-error NOSFY003 (24,19): 'custom InAsync' takes a Reference, but selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; take an ISymbol instead
-  24 |         in custom InAsync
+error NOSFY003 (25,19): 'custom InAsync' takes a Reference, but selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; take an ISymbol instead
+  25 |         in custom InAsync
      |                   ^^^^^^^
 
-error NOSFY003 (29,16): 'custom InAsync' takes a Reference, but this effect's occurrence is an attribute, and its conditions test the declaration carrying it; take an ISymbol instead
-  29 |         custom InAsync
-     |                ^^^^^^^
+error NOSFY003 (30,21): 'custom InAsync' takes a Reference, but this effect's occurrence is an attribute, and its conditions test the declaration carrying it; take an ISymbol instead
+  30 |         when custom InAsync
+     |                     ^^^^^^^
 
 No analyzer generated.

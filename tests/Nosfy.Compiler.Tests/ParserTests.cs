@@ -32,8 +32,8 @@ namespace Nosfy.Compiler.Tests
             Assert.Equal("Read the time through TimeProvider", rule.String!.Text);
             Assert.Equal(new[] { "severity", "message" }, rule.Settings.Select(s => s.Node.Words().Split(' ')[0]));
             var body = rule.RuleBody!;
-            Assert.Equal(NosfyGrammar.EffectKind.Forbid, body.Effect!.Kind);
-            Assert.StartsWith("either(", Show(body.Effect.Body!.ConditionLines));
+            Assert.Equal(NosfyGrammar.VerbKind.Forbid, Assert.IsType<NosfyGrammar.VerbSyntax>(body.Effect!.Choice?.Value).Kind);
+            Assert.StartsWith("either(", Show(body.Effect));
             Assert.Equal(2, body.Examples.Count);
         }
 
@@ -56,15 +56,18 @@ namespace Nosfy.Compiler.Tests
         [InlineData("forbid **.Main", "**.Main")]
         [InlineData("forbid property returns bool", "all(property, returns(bool))")]
         [InlineData("forbid local_function", "local_function")]
-        [InlineData("forbid attribute System.Obsolete in class", "all(attribute System.Obsolete, in(class))")]
-        [InlineData("forbid DataAccess\n        in Controller", "lines(DataAccess; in(Controller))")]
-        [InlineData("forbid\n        System.Console\n        in method\n        public", "lines(System.Console; in(method); public)")]
-        [InlineData("restrict type Infra to (Contoso.Composition or Infra)", "all(type, Infra, to(either(Contoso.Composition, Infra)))")]
+        [InlineData("effect\n        forbid attribute System.Obsolete\n        in class", "lines(attribute System.Obsolete; in(class))")]
+        [InlineData("effect\n        forbid attribute System.Obsolete\n        in Contoso.**\n        when method", "lines(attribute System.Obsolete; in(Contoso.**); when(method))")]
+        [InlineData("effect\n        forbid attribute System.Obsolete\n        when\n            method\n            public", "lines(attribute System.Obsolete; when(lines(method; public)))")]
+        [InlineData("effect\n        forbid DataAccess\n        in Controller", "lines(DataAccess; in(Controller))")]
+        [InlineData("effect\n        forbid\n            System.Console\n            not static\n        in method", "lines(lines(System.Console; not(static)); in(method))")]
+        [InlineData("effect\n        restrict type Infra\n        to (Contoso.Composition or Infra)", "lines(all(type, Infra); to(either(Contoso.Composition, Infra)))")]
+        [InlineData("forbid (System.Console in method)", "all(System.Console, in(method))")]
         [InlineData("forbid X.Y\n        parameters contains (int, string)", "lines(X.Y; parameters contains)")]
         [InlineData("forbid prefix (\"I\" or \"T\") case pascal", "all(prefix, case)")]
         [InlineData("forbid assembly Contoso.*", "assembly Contoso.*")]
         [InlineData("forbid System.Linq.IQueryable<> as System.Collections.IEnumerable", "as(System.Linq.IQueryable<>, System.Collections.IEnumerable)")]
-        [InlineData("forbid class Query as not object in method", "all(as(all(class, Query), not(object)), in(method))")]
+        [InlineData("effect\n        forbid class Query as not object\n        in method", "lines(as(all(class, Query), not(object)); in(method))")]
         [InlineData("forbid System.Linq.Queryable.Count\n        not expression", "lines(System.Linq.Queryable.Count; not(expression))")]
         [InlineData("forbid System.Linq.IQueryable as System.Collections.IEnumerable\n        not via System.Linq.Queryable.*", "lines(as(System.Linq.IQueryable, System.Collections.IEnumerable); not(via(System.Linq.Queryable.*)))")]
         public void Reads_conditions(string effect, string expected)
@@ -76,17 +79,19 @@ namespace Nosfy.Compiler.Tests
         public void Reads_either_and_neither_as_indented_lists()
         {
             const string effect =
-                "require suffix \"Async\"\n" +
-                "        method\n" +
-                "        either\n" +
-                "            public\n" +
-                "            protected\n" +
-                "        neither\n" +
-                "            Contoso.Tests\n" +
-                "            **.Main";
+                "effect\n" +
+                "        require suffix \"Async\"\n" +
+                "        when\n" +
+                "            method\n" +
+                "            either\n" +
+                "                public\n" +
+                "                protected\n" +
+                "            neither\n" +
+                "                Contoso.Tests\n" +
+                "                **.Main";
 
             Assert.Equal(
-                "lines(suffix; method; either(public, protected); neither(Contoso.Tests, **.Main))",
+                "lines(suffix; when(lines(method; either(public, protected); neither(Contoso.Tests, **.Main))))",
                 Show(ParseEffect(effect)));
         }
 
@@ -117,7 +122,7 @@ namespace Nosfy.Compiler.Tests
         [InlineData("forbid either System.Console", "Expected the conditions of 'either'")]
         [InlineData("forbid List<int>", "'List' is not qualified")]
         [InlineData("forbid **", "needs a dotted name")]
-        [InlineData("forbid", "Expected a condition, found the end of the line")]
+        [InlineData("forbid System.Console or", "Expected a condition, found the end of the line")]
         public void Reports_condition_errors(string effect, string message)
         {
             var result = Parser.Parse($"rule TEST1 \"Title\"\n    {effect}\n");
@@ -323,12 +328,12 @@ namespace Nosfy.Compiler.Tests
         }
 
         /// <summary>The lines of an effect's conditions.</summary>
-        private static IReadOnlyList<NosfyGrammar.BlockLine> ParseEffect(string effect)
+        private static NosfyGrammar.EffectSyntax ParseEffect(string effect)
         {
             var result = Parser.Parse($"rule TEST1 \"Title\"\n    {effect}\n");
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
-            return result.File.Rules.Single().RuleBody!.Effect!.Body!.ConditionLines;
+            return result.File.Rules.Single().RuleBody!.Effect!;
         }
 
         /// <summary>
@@ -374,6 +379,35 @@ namespace Nosfy.Compiler.Tests
             NosfyGrammar.ErrorSyntax or NosfyGrammar.MisplacedSyntax => "error",
         };
 
+        /// <summary>
+        /// An effect, as <see cref="Show(IReadOnlyList{NosfyGrammar.BlockLine})"/> shows a
+        /// selector's lines: the verb's conditions, then each clause as its keyword around its
+        /// conditions, as in when(method).
+        /// </summary>
+        internal static string Show(NosfyGrammar.EffectSyntax effect) =>
+            effect.Lines.Count == 1 ? Show(effect.Lines[0]) : $"lines({string.Join("; ", effect.Lines.Select(Show))})";
+
+        private static string Show(NosfyGrammar.EffectPart part) => part.Value switch
+        {
+            NosfyGrammar.VerbSyntax verb => Show(verb.Conditions),
+            NosfyGrammar.ClauseSyntax clause => $"{((NosfyGrammar.Leaf)clause.Node.Children[0]).Token.Text}({Show(clause.Conditions)})",
+            _ => "error",
+        };
+
+        private static string Show(NosfyGrammar.ConditionsSyntax? conditions)
+        {
+            var lines = conditions?.Lines ?? System.Array.Empty<NosfyGrammar.ConditionBlockLine>();
+            return lines.Count == 1 ? Show(lines[0]) : $"lines({string.Join("; ", lines.Select(Show))})";
+        }
+
+        private static string Show(NosfyGrammar.ConditionBlockLine line) => line.Value switch
+        {
+            NosfyGrammar.ConditionLineSyntax read when read.Conversion is { } conversion =>
+                $"as({(read.OrExpr is { } or ? Show(or) : "error")}, {(conversion.Factor is { } factor ? Show(factor) : "error")})",
+            NosfyGrammar.ConditionLineSyntax read => Show(read.OrExpr, null),
+            _ => "error",
+        };
+
         /// <summary>A line: `X as Y` as as(X, Y), with its locate after it.</summary>
         private static string Show(NosfyGrammar.LineSyntax line)
         {
@@ -401,7 +435,7 @@ namespace Nosfy.Compiler.Tests
 
             if (locate != null)
             {
-                parts.Add($"{((NosfyGrammar.Leaf)locate.Node.Children[0]).Token.Text}({Show(locate.OrExpr, locate.Locate)})");
+                parts.Add($"{((NosfyGrammar.Leaf)locate.Node.Children[0]).Token.Text}({Show(locate.OrExpr, null)})");
             }
 
             return parts.Count == 1 ? parts[0] : $"all({string.Join(", ", parts)})";

@@ -1,33 +1,39 @@
 alias Requests Contoso.Requests
 
 rule REL001 "'or' joins whole conditions"
-    require implements Requests.IHandler<_> or Requests.IHandler<_, _>
-        class
+    effect
+        require implements Requests.IHandler<_> or Requests.IHandler<_, _>
+        when class
 
 rule REL002 "Two relations joined by 'or'"
-    require implements Requests.IHandler<_> or implements Requests.IHandler<_, _>
-        class
+    effect
+        require implements Requests.IHandler<_> or implements Requests.IHandler<_, _>
+        when class
 
 rule REL003 "Which declarations"
     require implements System.IDisposable
 
 rule REL004 "Kinds that can't implement an interface"
-    require implements System.IDisposable
-        either
+    effect
+        require implements System.IDisposable
+        when either
             enum
             delegate
 
 rule REL005 "Kinds that can't derive from a class"
-    require derives System.Exception
-        struct
+    effect
+        require derives System.Exception
+        when struct
 
 rule REL006 "A selector's kinds"
-    require derives System.Exception
-        Interfaces
+    effect
+        require derives System.Exception
+        when Interfaces
 
 rule REL007 "No derived fix"
-    require implements System.IDisposable
-        class
+    effect
+        require implements System.IDisposable
+        when class
 
     fix "Implement IDisposable"
 

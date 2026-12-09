@@ -7,8 +7,9 @@
 rule FIL001 "Top-level types live in a file named after them"
     message "{symbol} is in {target}; declare it in {expected}"
 
-    require file "{name}.cs"
-        type
+    effect
+        require file "{name}.cs"
+        when type
 
     example "directories aren't compared" in "Orders/Service.cs" ```
         namespace Contoso.Orders;
@@ -38,8 +39,9 @@ rule FIL001 "Top-level types live in a file named after them"
 rule FIL002 "No grab-bag files"
     message "{symbol} is declared in {target}"
 
-    forbid file "*Utils.cs"
-        class
+    effect
+        forbid file "*Utils.cs"
+        when class
 
     example in "StringUtils.cs" ```
         public static class [|StringUtils|] { }
@@ -50,8 +52,9 @@ rule FIL002 "No grab-bag files"
         ```
 
 rule FIL003 "Wrong case"
-    require file "{name}.cs"
-        class
+    effect
+        require file "{name}.cs"
+        when class
 
     example "file names compare with their case" in "ledger.cs" ```
         public class [|Ledger|] { }
@@ -87,7 +90,8 @@ selector Legacy
 rule FIL004 "Methods don't use legacy types"
     message "{symbol} is declared in a legacy file"
 
-    forbid Legacy
+    effect
+        forbid Legacy
         in method
 
     example "'file' tests where a symbol in the compilation's source is declared" in "LegacyOrders.cs" ```

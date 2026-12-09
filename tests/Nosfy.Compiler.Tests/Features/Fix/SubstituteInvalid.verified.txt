@@ -46,16 +46,16 @@ error NOSFY003 (69,26): In an interpolation hole, C# reads the first ':' of 'glo
   69 |         substitute "$\"{{global::System.DateTime.UtcNow}}\""
      |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (77,20): 'substitute' on a rule that flags names renames the declaration, so its template is the new name, as in "{name}Async"; a name has no room for a $todo
-  77 |         substitute "{name}$todo(\"Pick a suffix\")"
+error NOSFY003 (79,20): 'substitute' on a rule that flags names renames the declaration, so its template is the new name, as in "{name}Async"; a name has no room for a $todo
+  79 |         substitute "{name}$todo(\"Pick a suffix\")"
      |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (85,20): 'substitute' on a rule that flags names renames the declaration, so its template is the new name, as in "{name}Async"; this one isn't a C# name
-  85 |         substitute "{name} Async"
+error NOSFY003 (89,20): 'substitute' on a rule that flags names renames the declaration, so its template is the new name, as in "{name}Async"; this one isn't a C# name
+  89 |         substitute "{name} Async"
      |                    ^^^^^^^^^^^^^^
 
-error NOSFY003 (91,21): Unknown placeholder '{target}' in a fix template; use {name}, and '{{' and '}}' for braces of their own
-  91 |         substitute "{target}"
+error NOSFY003 (95,21): Unknown placeholder '{target}' in a fix template; use {name}, and '{{' and '}}' for braces of their own
+  95 |         substitute "{target}"
      |                     ^^^^^^^^
 
 No analyzer generated.

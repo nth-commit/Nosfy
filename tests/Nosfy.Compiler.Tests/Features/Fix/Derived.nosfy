@@ -28,8 +28,9 @@ rule DER001 "No virtual members"
             ```
 
 rule DER002 "Classes are sealed"
-    require modifier sealed
-        class
+    effect
+        require modifier sealed
+        when class
 
     fix "Seal {symbol}"
         example ```
@@ -54,9 +55,10 @@ rule DER002 "Classes are sealed"
             ```
 
 rule DER003 "Services are public"
-    require modifier public
-        class
+    effect
+        require modifier public
         in Contoso.Services.**
+        when class
 
     fix "Make {symbol} public"
         example ```
@@ -75,9 +77,10 @@ rule DER003 "Services are public"
             ```
 
 rule DER004 "DTOs are serializable"
-    require attribute System.Serializable
-        class
+    effect
+        require attribute System.Serializable
         in Contoso.Dtos.**
+        when class
 
     fix "Mark {symbol} [Serializable]"
         example "written in full where no using reaches it" ```
@@ -118,8 +121,9 @@ rule DER004 "DTOs are serializable"
             ```
 
 rule DER005 "Interfaces start with I"
-    require prefix "I" case pascal
-        interface
+    effect
+        require prefix "I" case pascal
+        when interface
 
     fix "Rename to {expected}"
         example "the references are renamed too" ```
@@ -140,9 +144,11 @@ rule DER005 "Interfaces start with I"
             ```
 
 rule DER006 "Flags read as questions"
-    require prefix ("Is" or "Has" or "Can") case pascal
-        property
-        returns bool
+    effect
+        require prefix ("Is" or "Has" or "Can") case pascal
+        when
+            property
+            returns bool
 
     fix "Rename to {expected}"
         example "the first alternative's action, when the name holds none" ```
@@ -159,8 +165,9 @@ rule DER006 "Flags read as questions"
             ```
 
 rule DER007 "No I on classes"
-    forbid prefix "I"
-        class
+    effect
+        forbid prefix "I"
+        when class
 
     fix "Rename to {expected}"
         example ```
@@ -181,8 +188,9 @@ rule DER007 "No I on classes"
             ```
 
 rule DER008 "No Impl"
-    forbid suffix "Impl"
-        class
+    effect
+        forbid suffix "Impl"
+        when class
 
     fix "Rename to {expected}"
         example ```
@@ -193,9 +201,11 @@ rule DER008 "No Impl"
             ```
 
 rule DER009 "One type per file"
-    require file "{name}.cs"
-        type
-        not nested
+    effect
+        require file "{name}.cs"
+        when
+            type
+            not nested
 
     fix "Rename file to {expected}"
         example in "Orders/Service.cs" ```

@@ -26,8 +26,8 @@ error NOSFY003 (63,17): This rule has no examples for 'example 1' to refer to; g
   63 |         example 1
      |                 ^
 
-error NOSFY003 (84,21): This case has 2 examples, so 'example 3' refers to none; a fix refers to them as 'example 1' to 'example 2', counting the case's examples but not its nonexamples
-  84 |             example 3
+error NOSFY003 (85,21): This case has 2 examples, so 'example 3' refers to none; a fix refers to them as 'example 1' to 'example 2', counting the case's examples but not its nonexamples
+  85 |             example 3
      |                     ^
 
 No analyzer generated.

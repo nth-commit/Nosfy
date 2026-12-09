@@ -19,8 +19,9 @@ prelude ```
 rule NAM001 "Interfaces start with I"
     message "{symbol} should be named {expected}"
 
-    require prefix "I" case pascal
-        interface
+    effect
+        require prefix "I" case pascal
+        when interface
 
     example "a missing prefix is added" ```
         public interface [|OrderRepository|] { }
@@ -38,8 +39,9 @@ rule NAM001 "Interfaces start with I"
 rule NAM002 "Type parameters start with T"
     message "{symbol} should be named {expected}"
 
-    require prefix "T" case pascal
-        typeparam
+    effect
+        require prefix "T" case pascal
+        when typeparam
 
     example ```
         public class Cache<[|key|]> { }
@@ -53,9 +55,11 @@ rule NAM002 "Type parameters start with T"
 rule NAM003 "Awaitable methods end with Async"
     message "{symbol} returns a task; name it {expected}"
 
-    require suffix "Async"
-        method
-        returns System.Threading.Tasks.Task
+    effect
+        require suffix "Async"
+        when
+            method
+            returns System.Threading.Tasks.Task
 
     example ```
         using System.Threading.Tasks;
@@ -92,11 +96,13 @@ rule NAM003 "Awaitable methods end with Async"
 rule NAM004 "Private instance fields are _camelCase"
     message "Field {symbol} should be named {expected}"
 
-    require prefix "_" case camel
-        private field
-        neither
-            static
-            const
+    effect
+        require prefix "_" case camel
+        when
+            private field
+            neither
+                static
+                const
 
     example "each variable of a declaration has its own name" ```
         public class Counter
@@ -110,11 +116,13 @@ rule NAM004 "Private instance fields are _camelCase"
 rule NAM005 "Constants are PascalCase"
     message "Constant {symbol} should be named {expected}"
 
-    require case pascal
-        const
-        either
-            field
-            local
+    effect
+        require case pascal
+        when
+            const
+            either
+                field
+                local
 
     example ```
         public static class Retry
@@ -140,8 +148,9 @@ rule NAM005 "Constants are PascalCase"
 rule NAM006 "Parameters and locals are camelCase"
     message "{symbol} should be named {expected}"
 
-    require case camel
-        either
+    effect
+        require case camel
+        when either
             parameter
             local
 
@@ -196,9 +205,11 @@ rule NAM006 "Parameters and locals are camelCase"
 rule NAM007 "Boolean properties read as questions"
     message "{symbol} is a bool; consider {expected}"
 
-    require prefix ("Is" or "Has" or "Can") case pascal
-        property
-        returns bool
+    effect
+        require prefix ("Is" or "Has" or "Can") case pascal
+        when
+            property
+            returns bool
 
     example ```
         public class Order
@@ -220,8 +231,9 @@ rule NAM007 "Boolean properties read as questions"
 rule NAM008 "Type names avoid vague words"
     message "{symbol} contains a vague word"
 
-    forbid word ("Manager" or "Helper" or "Util" or "Utils")
-        type
+    effect
+        forbid word ("Manager" or "Helper" or "Util" or "Utils")
+        when type
 
     example ```
         public class [|OrderManager|] { }
@@ -235,8 +247,9 @@ rule NAM008 "Type names avoid vague words"
         ```
 
 rule NAM009 "Classes don't look like interfaces"
-    forbid prefix "I" case pascal
-        class
+    effect
+        forbid prefix "I" case pascal
+        when class
 
     example ```
         public class [|IOrder|] { }
@@ -250,8 +263,9 @@ rule NAM009 "Classes don't look like interfaces"
 rule NAM010 "Namespaces are PascalCase"
     message "Namespace {symbol} should be named {expected}"
 
-    require case pascal
-        namespace
+    effect
+        require case pascal
+        when namespace
 
     example "each part of a dotted name" ```
         namespace [|billing|].Invoices.[|due_dates|]
@@ -263,8 +277,9 @@ rule NAM010 "Namespaces are PascalCase"
 rule NAM011 "Methods are PascalCase"
     message "{symbol} should be named {expected}"
 
-    require case pascal
-        method
+    effect
+        require case pascal
+        when method
 
     example "a partial type's or partial method's name counts once" ```
         public partial class Ledger
@@ -299,7 +314,8 @@ selector Repository
 rule NAM012 "Names in a selector"
     message "{symbol} is a repository type"
 
-    forbid Repository
+    effect
+        forbid Repository
         in class
 
     example ```
@@ -314,16 +330,18 @@ rule NAM012 "Names in a selector"
 rule NAM013 "Cases"
     case
         message "{symbol} isn't PascalCase; name it {expected}"
-        require case pascal
-            class
+        effect
+            require case pascal
+            when class
 
         example ```
             public class [|order_line|] { }
             ```
     case
         message "{symbol} contains a vague word"
-        forbid word "Manager"
-            class
+        effect
+            forbid word "Manager"
+            when class
 
         example ```
             public class [|OrderManager|] { }

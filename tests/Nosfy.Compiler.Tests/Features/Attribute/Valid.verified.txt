@@ -90,56 +90,56 @@ reported ATT003 (warning) (126,12): An attribute class without the suffix
  126 |         [[|Generated|]]
      |            ^^^^^^^^^
 
-reported ATT004 (warning) (141,16): Order.Ship() is audited but not reviewed
- 141 |             [[|Audit|]]
+reported ATT004 (warning) (143,16): Order.Ship() is audited but not reviewed
+ 143 |             [[|Audit|]]
      |                ^^^^^
 
-reported ATT005 (warning) (159,12): Audits inside classes
- 159 |         [[|Audit|]]
+reported ATT005 (warning) (162,12): Audits inside classes
+ 162 |         [[|Audit|]]
      |            ^^^^^
 
-reported ATT005 (warning) (162,16): Audits inside classes
- 162 |             [[|Audit|]]
+reported ATT005 (warning) (165,16): Audits inside classes
+ 165 |             [[|Audit|]]
      |                ^^^^^
 
-reported ATT005 (warning) (163,33): Audits inside classes
- 163 |             public void Ship([[|Audit|]] int count) { }
+reported ATT005 (warning) (166,33): Audits inside classes
+ 166 |             public void Ship([[|Audit|]] int count) { }
      |                                 ^^^^^
 
-reported ATT006 (warning) (184,12): Audits belong on services
- 184 |         [[|Audit|]]
+reported ATT006 (warning) (188,12): Audits belong on services
+ 188 |         [[|Audit|]]
      |            ^^^^^
 
-reported ATT006 (warning) (187,16): Audits belong on services
- 187 |             [[|Audit|]]
+reported ATT006 (warning) (191,16): Audits belong on services
+ 191 |             [[|Audit|]]
      |                ^^^^^
 
-reported ATT007 (warning) (239,36): Billing.Run() uses Ledger
- 239 |                 var ledger = new [|Ledger|]();
+reported ATT007 (warning) (243,36): Billing.Run() uses Ledger
+ 243 |                 var ledger = new [|Ledger|]();
      |                                    ^^^^^^
 
-reported ATT007 (warning) (240,19): Billing.Run() uses Ledger
- 240 |                 [|Ledger|].[|Post|]();
+reported ATT007 (warning) (244,19): Billing.Run() uses Ledger
+ 244 |                 [|Ledger|].[|Post|]();
      |                   ^^^^^^
 
-reported ATT007 (warning) (240,30): Billing.Run() uses Ledger.Post()
- 240 |                 [|Ledger|].[|Post|]();
+reported ATT007 (warning) (244,30): Billing.Run() uses Ledger.Post()
+ 244 |                 [|Ledger|].[|Post|]();
      |                              ^^^^
 
-reported ATT008 (warning) (255,44): Console inside audited code
- 255 |             public void Ship() => System.[|Console|].WriteLine("ship");
+reported ATT008 (warning) (260,44): Console inside audited code
+ 260 |             public void Ship() => System.[|Console|].WriteLine("ship");
      |                                            ^^^^^^^
 
-matched Audited (211,24): class Order
- 211 |         public class [|Order|]
+matched Audited (215,24): class Order
+ 215 |         public class [|Order|]
      |                        ^^^^^
 
-matched Audited (214,27): method Order.Ship(int)
- 214 |             public void [|Ship|]([Audit] int [|count|]) { }
+matched Audited (218,27): method Order.Ship(int)
+ 218 |             public void [|Ship|]([Audit] int [|count|]) { }
      |                           ^^^^
 
-matched Audited (214,48): parameter count in Order.Ship(int)
- 214 |             public void [|Ship|]([Audit] int [|count|]) { }
+matched Audited (218,48): parameter count in Order.Ship(int)
+ 218 |             public void [|Ship|]([Audit] int [|count|]) { }
      |                                                ^^^^^
 
 Examples: 11 passed, 0 failed.

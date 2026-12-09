@@ -2,40 +2,40 @@ warning NOSFY005 (48,12): 'custom HasManyParameters' in selector ManyParameters 
   48 |     forbid ManyParameters
      |            ^^^^^^^^^^^^^^
 
-warning NOSFY005 (64,16): 'custom IsTaskType' runs on every reference in the project. Refine the selection to reduce calls to the custom method.
-  64 |         custom IsTaskType
-     |                ^^^^^^^^^^
+warning NOSFY005 (65,20): 'custom IsTaskType' runs on every reference in the project. Refine the selection to reduce calls to the custom method.
+  65 |             custom IsTaskType
+     |                    ^^^^^^^^^^
 
 reported CUS001 (warning) (57,44): Contoso.Orders.Orders.Reorder() calls Contoso.Orders.Orders.Place(int, int, int, int), which has more than three parameters
   57 |                 public void Reorder() => [|Place|](1, 2, 3, 4);
      |                                            ^^^^^
 
-reported CUS002 (warning) (74,26): Task types stay out of the domain
-  74 |                 public [|Task|] Save() => [|Task|].CompletedTask;
+reported CUS002 (warning) (75,26): Task types stay out of the domain
+  75 |                 public [|Task|] Save() => [|Task|].CompletedTask;
      |                          ^^^^
 
-reported CUS002 (warning) (74,45): Task types stay out of the domain
-  74 |                 public [|Task|] Save() => [|Task|].CompletedTask;
+reported CUS002 (warning) (75,45): Task types stay out of the domain
+  75 |                 public [|Task|] Save() => [|Task|].CompletedTask;
      |                                             ^^^^
 
-reported CUS002 (warning) (75,26): Task types stay out of the domain
-  75 |                 public [|Task<int>|] Count() => [|Task|].FromResult(0);
+reported CUS002 (warning) (76,26): Task types stay out of the domain
+  76 |                 public [|Task<int>|] Count() => [|Task|].FromResult(0);
      |                          ^^^^^^^^^
 
-reported CUS002 (warning) (75,51): Task types stay out of the domain
-  75 |                 public [|Task<int>|] Count() => [|Task|].FromResult(0);
+reported CUS002 (warning) (76,51): Task types stay out of the domain
+  76 |                 public [|Task<int>|] Count() => [|Task|].FromResult(0);
      |                                                   ^^^^
 
-reported CUS003 (warning) (106,28): string.Trim() returns a new string, and Contoso.Orders.Names.Clean(string) discards it
- 106 |                     name.[|Trim|]();
+reported CUS003 (warning) (107,28): string.Trim() returns a new string, and Contoso.Orders.Names.Clean(string) discards it
+ 107 |                     name.[|Trim|]();
      |                            ^^^^
 
-reported CUS004 (warning) (128,65): Async code doesn't block on a task
- 128 |                     Func<Task<int>> later = async () => count.[|Result|];
+reported CUS004 (warning) (129,65): Async code doesn't block on a task
+ 129 |                     Func<Task<int>> later = async () => count.[|Result|];
      |                                                                 ^^^^^^
 
-reported CUS004 (warning) (129,36): Async code doesn't block on a task
- 129 |                     return count.[|Result|];
+reported CUS004 (warning) (130,36): Async code doesn't block on a task
+ 130 |                     return count.[|Result|];
      |                                    ^^^^^^
 
 matched ManyParameters (29,31): method Orders.Place(int, int, int, int)

@@ -44,7 +44,9 @@ namespace Nosfy.Compiler.Language
             TokenKind.Integer => "a number",
             TokenKind.CodeBlock => "a code block",
 
-            Kind.Line or Kind.Body or Kind.Factor or Kind.Primary or Kind.SelectorItem => "a condition",
+            Kind.Line or Kind.Conditions or Kind.ConditionBlock or Kind.ConditionLine or Kind.Factor or Kind.Primary or Kind.SelectorItem => "a condition",
+            Kind.EffectLine => "'forbid', 'require', 'restrict', 'in', 'to' or 'when'",
+            Kind.EffectBlock => "the effect and its 'in', 'to' or 'when', one per line, indented on the lines below",
             Kind.File => "'namespace', 'alias', 'rule', 'selector', 'prelude', 'target', 'package' or 'assembly'",
             Kind.Item => "'rule', 'selector', 'prelude', 'target', 'package' or 'assembly'",
             Kind.Setting => "a setting",
@@ -96,8 +98,8 @@ namespace Nosfy.Compiler.Language
         /// <summary>Whether <paramref name="line"/> is a line of a rule, case or fix, read out of order in <paramref name="within"/>.</summary>
         internal static bool IsRuleLine(Kind within, Kind line) => within switch
         {
-            Kind.Rule or Kind.RuleBody => line is Kind.Setting or Kind.RuleCase or Kind.Effect or Kind.Fix or Kind.Example,
-            Kind.RuleCase => line is Kind.Setting or Kind.Effect or Kind.Fix or Kind.Example,
+            Kind.Rule or Kind.RuleBody => line is Kind.Setting or Kind.RuleCase or Kind.Effect or Kind.Verb or Kind.Fix or Kind.Example,
+            Kind.RuleCase => line is Kind.Setting or Kind.Effect or Kind.Verb or Kind.Fix or Kind.Example,
             Kind.FixBody => line is Kind.FixAction or Kind.FixExample,
             _ => false,
         };
@@ -113,8 +115,9 @@ namespace Nosfy.Compiler.Language
         /// <summary>
         /// Rewords the parser's errors where the grammar's words say less than the language's:
         /// a rule's, case's or fix's line that didn't parse, a <c>becomes</c> block outside a fix,
-        /// a header or <c>alias</c> out of place, a <c>using</c>, a name that needs a dot, and a type
-        /// variable that isn't a type argument. Drops the error
+        /// a header or <c>alias</c> out of place, a <c>using</c>, a name that needs a dot, a type
+        /// variable that isn't a type argument, and an <c>in</c>, <c>to</c> or <c>when</c> outside
+        /// an <c>effect</c> block's lines. Drops the error
         /// where a rule's or case's block ended early, and where a fix's example failed before
         /// its <c>becomes</c> block: the Binder reports the first, and the example's error
         /// covers the second.
@@ -152,7 +155,33 @@ namespace Nosfy.Compiler.Language
             {
                 report = variable.With(variable.Span, $"{variable.Message}; a type variable such as '$T' stands for a type argument, as in 'IHandler<$T>'");
             }
+            else if (report is { Found: "'in'" or "'to'" or "'when'" } clause && ClauseOutOfPlace(error))
+            {
+                report = clause.With(clause.Span, ClauseOutsideEffect(clause.Found));
+            }
         }
+
+        /// <summary>
+        /// Whether a parser's error stands among a verb's or clause's conditions, outside
+        /// parentheses, <c>either</c> and <c>neither</c>, where a clause keyword can't stand.
+        /// </summary>
+        private static bool ClauseOutOfPlace(Diagnostic error)
+        {
+            var conditions = -1;
+            for (var i = 0; i < error.Path.Count; i++)
+            {
+                if (error.Path[i].Kind is Kind.Verb or Kind.Clause)
+                {
+                    conditions = i;
+                }
+            }
+
+            return conditions >= 0 && !error.Path.Skip(conditions).Any(n => n.Kind is Kind.Block or Kind.Primary);
+        }
+
+        /// <summary>The error for a clause keyword, quoted as <paramref name="keyword"/>, outside an <c>effect</c> block's lines.</summary>
+        private static string ClauseOutsideEffect(string keyword) =>
+            $"{keyword} goes on a line of its own in an 'effect' block, after the 'forbid', 'require' or 'restrict'";
 
         private const string BecomesOutsideFix = "Only an example inside a 'fix' has a 'becomes' block; indent the example under the fix it shows";
 
@@ -220,9 +249,14 @@ namespace Nosfy.Compiler.Language
                 return error.With(becomes.Span, BecomesOutsideFix);
             }
 
+            if (first is { Kind: TokenKind.Keyword, Text: "in" or "to" or "when" } clause)
+            {
+                return error.With(clause.Span, ClauseOutsideEffect($"'{clause.Text}'"));
+            }
+
             return error.Expecting(block.Kind == Kind.Rule
-                ? "a setting, an effect ('forbid', 'require' or 'restrict'), 'case', 'fix' or an example"
-                : "an effect ('forbid', 'require' or 'restrict'), 'fix' or an example");
+                ? "a setting, an effect ('forbid', 'require', 'restrict' or 'effect'), 'case', 'fix' or an example"
+                : "an effect ('forbid', 'require', 'restrict' or 'effect'), 'fix' or an example");
         }
 
         /// <summary>
@@ -263,6 +297,7 @@ namespace Nosfy.Compiler.Language
             }
 
             var exampleFailed = false;
+            var examples = false;
             foreach (var line in TreeReading.FixLines(fix))
             {
                 var (inner, _) = TreeReading.Unwrap(line);
@@ -295,7 +330,13 @@ namespace Nosfy.Compiler.Language
                 exampleFailed = false;
                 if (first.IsKeyword("example"))
                 {
+                    examples = true;
                     exampleFailed = inner.Kind != Kind.FixExample || inner.ErrorAtEnd() != null;
+                }
+                else if (line == target && examples && inner.Kind == Kind.ConditionLine && first.IsKeyword("custom"))
+                {
+                    // The parser read a 'custom' action after the examples as a condition.
+                    return error.With(first.Span, "A fix's actions come before its examples");
                 }
                 else if (line == target && inner.Kind != Kind.FixAction && error.Span.Start == first.Span.Start)
                 {
@@ -383,25 +424,84 @@ namespace Nosfy.Compiler.Language
                 : RuleCases.Select(c => c.RuleBody).OfType<RuleBodySyntax>().ToList();
         }
 
-        /// <summary>Body ::= Line Block? | Block</summary>
-        public sealed partial class BodySyntax
+        /// <summary>Effect ::= Verb | 'effect' EffectBlock</summary>
+        public sealed partial class EffectSyntax
         {
             /// <summary>
-            /// The lines of the conditions, joined by AND: the first line, then the block's. A
-            /// line the parser couldn't read is the Error node in its place, and a line it read
-            /// out of place is the Misplaced node; their errors are already reported.
+            /// The effect's lines in order: its verb's line alone, or the lines of its
+            /// <c>effect</c> block. A line the parser couldn't read is the Error node in its place,
+            /// and a line it read out of place is the Misplaced node; their errors are already
+            /// reported.
             /// </summary>
-            public IReadOnlyList<BlockLine> ConditionLines
+            public IReadOnlyList<EffectPart> Lines
             {
                 get
                 {
-                    var lines = new List<BlockLine>();
+                    var lines = new List<EffectPart>();
+                    if (Node.Kind == Kind.Verb)
+                    {
+                        // A verb's line the parser read out of place, as a rule's line.
+                        lines.Add(new EffectPart(new VerbSyntax(Node)));
+                        return lines;
+                    }
+
+                    if (Choice?.Value is VerbSyntax verb)
+                    {
+                        lines.Add(new EffectPart(verb));
+                        return lines;
+                    }
+
+                    var block = Node.First(Kind.EffectBlock) is { } node ? new EffectBlockSyntax(node) : null;
+                    foreach (var line in block?.Lines ?? System.Array.Empty<EffectBlockLine>())
+                    {
+                        switch (line.Value)
+                        {
+                            case EffectLineSyntax { Choice.Value: VerbSyntax read }:
+                                lines.Add(new EffectPart(read));
+                                break;
+                            case EffectLineSyntax { Choice.Value: ClauseSyntax clause }:
+                                lines.Add(new EffectPart(clause));
+                                break;
+                            case EffectLineSyntax unread:
+                                lines.Add(new EffectPart(new ErrorSyntax(unread.Node)));
+                                break;
+                            case ErrorSyntax error:
+                                lines.Add(new EffectPart(error));
+                                break;
+                            case MisplacedSyntax misplaced:
+                                lines.Add(new EffectPart(misplaced));
+                                break;
+                        }
+                    }
+
+                    return lines;
+                }
+            }
+        }
+
+        /// <summary>A line of an effect: its verb's, a clause's, or one the parser couldn't read.</summary>
+        public union EffectPart(VerbSyntax, ClauseSyntax, ErrorSyntax, MisplacedSyntax);
+
+        /// <summary>Conditions ::= ConditionLine ConditionBlock? | ConditionBlock</summary>
+        public sealed partial class ConditionsSyntax
+        {
+            /// <summary>
+            /// The lines of a verb's or clause's conditions, joined by AND: the keyword's own line,
+            /// then the block's. A line the parser couldn't read is the Error node in its place, or
+            /// the one it ends with, and a line it read out of place is the Misplaced node; their
+            /// errors are already reported.
+            /// </summary>
+            public IReadOnlyList<ConditionBlockLine> Lines
+            {
+                get
+                {
+                    var lines = new List<ConditionBlockLine>();
                     Node? line = null, broken = null;
-                    foreach (var child in Node.Children.OfType<Node>().TakeWhile(c => c.Kind != Kind.Block))
+                    foreach (var child in Node.Children.OfType<Node>().TakeWhile(c => c.Kind != Kind.ConditionBlock))
                     {
                         switch (child.Kind)
                         {
-                            case Kind.Line:
+                            case Kind.ConditionLine:
                                 line = child;
                                 break;
                             case Kind.Error:
@@ -412,21 +512,35 @@ namespace Nosfy.Compiler.Language
 
                     if (broken != null)
                     {
-                        lines.Add(new BlockLine(new ErrorSyntax(broken)));
+                        lines.Add(new ConditionBlockLine(new ErrorSyntax(broken)));
                     }
                     else if (line != null)
                     {
-                        lines.Add(ConditionLine(line));
+                        lines.Add(Read(line));
                     }
 
-                    foreach (var blockLine in Block?.Lines ?? System.Array.Empty<BlockLine>())
+                    foreach (var blockLine in ConditionBlock?.Lines ?? System.Array.Empty<ConditionBlockLine>())
                     {
-                        lines.Add(blockLine.Value is LineSyntax read ? ConditionLine(read.Node) : blockLine);
+                        switch (blockLine.Value)
+                        {
+                            case ConditionLineSyntax read:
+                                lines.Add(Read(read.Node));
+                                break;
+                            case ErrorSyntax error:
+                                lines.Add(new ConditionBlockLine(error));
+                                break;
+                            case MisplacedSyntax misplaced:
+                                lines.Add(new ConditionBlockLine(misplaced));
+                                break;
+                        }
                     }
 
                     return lines;
                 }
             }
+
+            private static ConditionBlockLine Read(Node line) =>
+                line.ErrorAtEnd() is { } error ? new ConditionBlockLine(new ErrorSyntax(error)) : new ConditionBlockLine(new ConditionLineSyntax(line));
         }
 
         /// <summary>

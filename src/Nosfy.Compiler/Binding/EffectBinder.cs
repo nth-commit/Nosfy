@@ -33,69 +33,133 @@ namespace Nosfy.Compiler.Binding
         };
 
         /// <summary>
-        /// Splits an effect's top-level conditions into the occurrence's and the `in` or `to`
-        /// after them, which the parser puts last. An `attribute T` or `modifier M` among the
-        /// occurrence's conditions makes the occurrence that attribute or keyword, and name tests
-        /// make it the declaration's name; the other conditions then test the declaration it is
-        /// on. A `require` takes one of these, and reports the declarations that lack it. A
-        /// `require` with none of them takes its first `implements` or `derives` instead.
+        /// Binds an effect: a verb's line alone, or an `effect` block of the verb's line and its
+        /// clauses, in order: `in` or `to`, then `when`. The verb's conditions are the occurrence's. An
+        /// `attribute T` or `modifier M` among the occurrence's conditions makes the occurrence
+        /// that attribute or keyword, name tests make it the declaration's name, and `file "G"`
+        /// the declaration's document; `when` then tests the declaration it is on, and nothing
+        /// else may stand beside it. A `require` takes one of these, or an `implements` or
+        /// `derives`, and reports the declarations that lack it. Any other occurrence is a
+        /// reference or a conversion, and all of its conditions stay on its lines.
         /// </summary>
-        /// <param name="verbToken">forbid, require or restrict.</param>
-        /// <param name="lines">The lines of the effect's conditions, joined by AND.</param>
-        public Bound<BoundEffect> BindEffect(Token verbToken, IReadOnlyList<NosfyGrammar.BlockLine> lines)
+        public Bound<BoundEffect> BindEffect(NosfyGrammar.EffectSyntax effect)
         {
+            // The verb comes first, once. A line that didn't parse has its error already.
+            var misplaced = new List<Problem>();
+            NosfyGrammar.VerbSyntax? verbSyntax = null;
+            var clauseSyntaxes = new List<NosfyGrammar.ClauseSyntax>();
+            var lines = effect.Lines;
+            foreach (var line in lines)
+            {
+                switch (line.Value)
+                {
+                    case NosfyGrammar.VerbSyntax another when verbSyntax != null:
+                        misplaced.Add(SyntaxError(FirstToken(another.Node).Span, "An 'effect' block has one 'forbid', 'require' or 'restrict'; for several checks under one ID, use 'case' blocks"));
+                        break;
+                    case NosfyGrammar.VerbSyntax read:
+                        if (clauseSyntaxes.Count > 0)
+                        {
+                            misplaced.Add(SyntaxError(FirstToken(read.Node).Span, $"'{FirstToken(read.Node).Text}' comes first in an 'effect' block, before 'in', 'to' and 'when'"));
+                        }
+
+                        verbSyntax = read;
+                        break;
+                    case NosfyGrammar.ClauseSyntax clause:
+                        clauseSyntaxes.Add(clause);
+                        break;
+                }
+            }
+
+            if (verbSyntax == null)
+            {
+                return lines.Count == 0 || lines.Any(l => l.Value is NosfyGrammar.ErrorSyntax or NosfyGrammar.MisplacedSyntax)
+                    ? Fail<BoundEffect>(misplaced)
+                    : Fail<BoundEffect>(SyntaxError(FirstToken(effect.Node).Span, "An 'effect' block needs 'forbid', 'require' or 'restrict' on its first line, as in 'require modifier sealed' above 'when class'"));
+            }
+
+            var verbToken = FirstToken(verbSyntax.Node);
             var verb = verbToken.Text;
             var restrict = verb == "restrict";
             var require = verb == "require";
             var context = restrict ? ConditionContext.Restrict : ConditionContext.Effect;
-            var segments = ConditionBinder.Segments(lines);
+            var parts = ConditionBinder.Parts(verbSyntax, clauseSyntaxes);
+            var occurrence = parts.Occurrence.SelectMany(line => line).ToList();
 
-            // The conditions before the first `in` or `to` describe the occurrence; that keyword takes the rest.
-            var locateAt = segments.FindIndex(s => s is NosfyGrammar.LocateSyntax);
-            var locate = locateAt >= 0 && segments[locateAt] is NosfyGrammar.LocateSyntax firstLocate ? firstLocate : null;
-            var occurrence = locateAt >= 0 ? segments.GetRange(0, locateAt) : segments;
+            // The clauses come in order, each once: `in` (or a `restrict`'s `to`), then `when`.
+            var wrongKind = restrict ? NosfyGrammar.ClauseKind.In : NosfyGrammar.ClauseKind.To;
+            ConditionBinder.EffectClause? place = null;
+            ConditionBinder.EffectClause? when = null;
+            // A clause with a line that didn't parse has its syntax error, and takes no place in the order.
+            foreach (var clause in parts.Clauses)
+            {
+                var clauseKeyword = clause.Keyword;
+                var read = !clause.Segments.Any(s => s is ConditionBinder.Unread);
+                var taken = clause.Kind == NosfyGrammar.ClauseKind.When ? when != null : place != null;
+                var late = clause.Kind != NosfyGrammar.ClauseKind.When && when != null;
+                if (clause.Kind == wrongKind)
+                {
+                    misplaced.Add(Error(clauseKeyword.Span, restrict
+                        ? "A 'restrict' says where the occurrence is allowed with 'to', so it has no 'in'"
+                        : "'to' belongs to 'restrict'; use 'in' to say where an occurrence is"));
+                    misplaced.AddRange(Conditions.BindConditions(clause.Segments, 0, ConditionContext.Symbol).Problems);
+                }
+                else if (taken || late)
+                {
+                    if (read)
+                    {
+                        misplaced.Add(SyntaxError(clauseKeyword.Span, taken
+                            ? $"An effect has one '{clauseKeyword.Text}'; put all of its conditions on its line or the lines under it"
+                            : $"'{clauseKeyword.Text}' comes before 'when'"));
+                    }
+                }
+                else if (clause.Kind == NosfyGrammar.ClauseKind.When)
+                {
+                    when = clause;
+                }
+                else
+                {
+                    place = clause;
+                }
+            }
 
             // `X as Y` makes the occurrence a conversion: X tests the type converted from, Y the type
             // converted to, and the other conditions test the converted-from type where it is.
             var conversions = occurrence.Select(s => s is ConditionBinder.ConversionSegment c ? c : null).OfType<ConditionBinder.ConversionSegment>().ToList();
             var conversion = conversions.FirstOrDefault();
 
-            // In a `require`, an `implements` or `derives` before any attribute, modifier, name test
-            // or file makes the occurrence that relation. The conditions after it test the
-            // declaration, these included. `or` joins whole conditions, so an `or` holding the first
+            // The first attribute, modifier, name test or file decides what the occurrence is, and
+            // name tests side by side make up one name. In a `require`, so does the first
+            // `implements` or `derives`. `or` joins whole conditions, so an `or` holding that
             // relation reads as '(implements A) or B', which no declaration can be asked for.
+            var itemIndex = -1;
             RelationFactor? relation = null;
-            var relationIndex = -1;
             NosfyGrammar.OrExprSyntax? relationOr = null;
             RelationFactor? relationInOr = null;
-            for (var i = 0; require && conversion == null && i < occurrence.Count && ConditionBinder.Attached(occurrence[i]) == null; i++)
+            for (var i = 0; i < occurrence.Count && itemIndex < 0; i++)
             {
-                if (occurrence[i] is NosfyGrammar.FactorSyntax factor && ConditionBinder.RelationOf(factor) is { } found)
+                if (ConditionBinder.Attached(occurrence[i]) != null)
+                {
+                    itemIndex = i;
+                }
+                else if (require && conversion == null && occurrence[i] is NosfyGrammar.FactorSyntax factor && ConditionBinder.RelationOf(factor) is { } found)
                 {
                     relation = found;
-                    relationIndex = i;
-                    break;
+                    itemIndex = i;
                 }
-
-                if (occurrence[i] is NosfyGrammar.OrExprSyntax alternatives
-                    && alternatives.Terms.SelectMany(ConditionBinder.Factors).Select(ConditionBinder.RelationOf).FirstOrDefault(r => r != null) is { } inOr)
+                else if (require && conversion == null && occurrence[i] is NosfyGrammar.OrExprSyntax alternatives
+                    && alternatives.Terms.SelectMany(t => t.Factors).Select(ConditionBinder.RelationOf).FirstOrDefault(r => r != null) is { } inOr)
                 {
                     relationOr = alternatives;
                     relationInOr = inOr;
-                    break;
+                    itemIndex = i;
                 }
             }
 
-            // Otherwise the first attribute, modifier, name test or file decides what the occurrence
-            // is. Name tests side by side make up one name.
-            var attachedIndexes = relation != null || relationOr != null
-                ? new List<int>()
-                : Enumerable.Range(0, occurrence.Count).Where(i => ConditionBinder.Attached(occurrence[i]) != null).ToList();
-            var first = attachedIndexes.Count > 0 ? ConditionBinder.Attached(occurrence[attachedIndexes[0]]) : null;
+            var first = itemIndex >= 0 ? ConditionBinder.Attached(occurrence[itemIndex]) : null;
             var attribute = first as NosfyGrammar.AttributePrimarySyntax;
             var modifier = first as NosfyGrammar.ModifierPrimarySyntax;
             var file = first as NosfyGrammar.FilePrimarySyntax;
-            var nameIndexes = first is NosfyGrammar.NameTestSyntax ? attachedIndexes.Where(i => ConditionBinder.Attached(occurrence[i]) is NosfyGrammar.NameTestSyntax).ToList() : new List<int>();
+            var nameIndexes = first is NosfyGrammar.NameTestSyntax ? Enumerable.Range(0, occurrence.Count).Where(i => ConditionBinder.Attached(occurrence[i]) is NosfyGrammar.NameTestSyntax).ToList() : new List<int>();
             var nameTests = nameIndexes.Select(i => (NosfyGrammar.NameTestSyntax)ConditionBinder.Attached(occurrence[i])!).ToList();
             var keyword = modifier == null ? null : ModifierText(modifier.Node);
             var attached = attribute != null ? $"attribute {attribute.TypeRef}"
@@ -108,10 +172,30 @@ namespace Nosfy.Compiler.Binding
                 : file != null ? file.Node.Span
                 : nameTests.Count > 0 ? TextSpan.FromBounds(nameTests[0].Node.Span.Start, nameTests[nameTests.Count - 1].Node.Span.End)
                 : default;
-            var problems = attachedIndexes.Skip(1).Except(nameIndexes)
-                .Select(extra => Error(ConditionBinder.SpanOf(occurrence[extra]), $"An occurrence is one attribute, modifier, name or file, and this effect's is '{attached}'"))
-                .ToList();
+            var declared = attached != null || relation != null || relationOr != null;
 
+            // Beside an attribute, modifier, name, file or relation, a condition on the occurrence's
+            // lines would test the declaration, which is what `when` is for.
+            var occurrenceIndexes = nameIndexes.Count > 0 ? nameIndexes : itemIndex >= 0 ? new List<int> { itemIndex } : new List<int>();
+            if (declared)
+            {
+                var at = 0;
+                foreach (var line in parts.Occurrence)
+                {
+                    var beside = Enumerable.Range(at, line.Length)
+                        .Where(i => !occurrenceIndexes.Contains(i) && occurrence[i] is not (ConditionBinder.ConversionSegment or ConditionBinder.Unread))
+                        .ToList();
+                    if (beside.Count > 0)
+                    {
+                        var span = TextSpan.FromBounds(ConditionBinder.SpanOf(occurrence[beside[0]]).Start, ConditionBinder.SpanOf(occurrence[beside[beside.Count - 1]]).End);
+                        misplaced.Add(Error(span, "Conditions on the declaration go in 'when', as in 'when method'"));
+                    }
+
+                    at += line.Length;
+                }
+            }
+
+            var problems = new List<Problem>(misplaced);
             problems.AddRange(conversions.Skip(1)
                 .Select(extra => Error(Keyword(extra.Conversion.Node).Span, "An occurrence is one conversion, and this effect already has an 'as'; put this check in a rule of its own")));
             if (conversion != null && attached != null)
@@ -121,10 +205,10 @@ namespace Nosfy.Compiler.Binding
 
             var required = relation == null ? null : $"{relation.Keyword} {(relation.Operand is { } requiredOperand ? Written(requiredOperand.Node) : "")}".TrimEnd();
 
-            var occurrenceIndexes = attribute != null || modifier != null || file != null ? new List<int> { attachedIndexes[0] }
-                : relation != null ? new List<int> { relationIndex }
-                : nameIndexes;
-            var conditions = occurrence.Where((s, i) => !occurrenceIndexes.Contains(i) && s is not ConditionBinder.ConversionSegment).ToList();
+            // The declaration's conditions are `when`'s; a reference's or a conversion's are on its own lines.
+            var conditions = declared
+                ? (IReadOnlyList<ConditionBinder.Segment>)(when?.Segments ?? ImmutableArray<ConditionBinder.Segment>.Empty)
+                : occurrence.Where(s => s is not ConditionBinder.ConversionSegment).ToList();
             var occurs = attribute != null ? "an attribute" : modifier != null ? "a modifier" : nameTests.Count > 0 ? "a name" : file != null ? "a file"
                 : relation != null ? $"'{relation.Keyword}'"
                 : null;
@@ -143,7 +227,7 @@ namespace Nosfy.Compiler.Binding
                 ? Conditions.BindConversionParts(conversion)
                 : (Bound<BoundPredicate>.Absent, Bound<BoundPredicate>.Absent);
             problems.AddRange(bound.Problems.Concat(attributeType.Problems).Concat(shape.Problems).Concat(glob.Problems).Concat(relatedType.Problems).Concat(source.Problems).Concat(converted.Problems));
-            var variables = BindVariables(verb, segments, locateAt, relationIndex, relation);
+            var variables = BindVariables(verb, occurrence, relation == null ? -1 : itemIndex, relation, when?.Segments ?? ImmutableArray<ConditionBinder.Segment>.Empty, place?.Segments ?? ImmutableArray<ConditionBinder.Segment>.Empty);
             problems.AddRange(variables.Problems);
 
             // What a `require` or `restrict` lacks, in order; each fails the effect.
@@ -152,8 +236,16 @@ namespace Nosfy.Compiler.Binding
                 require && conversion != null
                     ? Error(Keyword(conversion.Conversion.Node).Span, "'as' makes the occurrence a conversion, which 'forbid' and 'restrict' report; a 'require' needs what each declaration must have, such as 'modifier sealed'")
                     : null,
-                require && conversion == null && attached == null && relation == null && relationOr == null
+                require && conversion == null && !declared
                     ? Error(verbToken.Span, "A 'require' needs what each declaration must have, such as 'modifier sealed', 'attribute Serializable', 'suffix \"Async\"', 'file \"{name}.cs\"' or 'implements System.IDisposable'")
+                    : null,
+                !require && !declared && when != null && !(restrict && occurrence.Count == 0)
+                    ? Error(when.Keyword.Span, occurrence.Count == 0
+                        ? $"'when' tests the declaration that carries the occurrence, and this effect has none; write an attribute, modifier, name or file on the '{verb}' line, as in 'forbid attribute System.ObsoleteAttribute'"
+                        : $"A {(conversion != null ? "conversion" : "reference")}'s conditions go with the occurrence; 'when' tests the declaration that carries an attribute, modifier, name or file, or a 'require''s relation")
+                    : null,
+                !require && !restrict && occurrence.Count == 0 && place == null && when == null && misplaced.Count == 0
+                    ? Error(verbToken.Span, "A 'forbid' needs what it forbids, such as a name or a selector, or an 'in' for everything in a place, as in 'forbid' and 'in Contoso.Domain' in an 'effect' block")
                     : null,
                 relationOr != null && relationInOr != null
                     ? Error(relationOr.Node.Span, $"'or' joins whole conditions, so this reads as '({relationInOr.Keyword} …) or …', which a 'require' can't ask of a declaration; to require any of several types, put them in parentheses, as in '{relationInOr.Keyword} (A or B)'")
@@ -164,8 +256,8 @@ namespace Nosfy.Compiler.Binding
                 require && nameTests.FirstOrDefault(t => NameBinder.NameKeyword(t).Text == "word") is { } word
                     ? Error(NameBinder.NameKeyword(word).Span, "A 'require' with 'word' can't say which name would satisfy it; require a 'prefix' or 'suffix', or use 'word' in a 'forbid'")
                     : null,
-                require && (attached ?? required) is { } must && conditions.Count == 0 && locate == null
-                    ? Error(verbToken.Span, $"A 'require' needs a condition that says which declarations must have '{must}', such as a kind, a selector or 'in', as in 'class' on the line after 'require modifier sealed'")
+                require && (attached ?? required) is { } must && when == null && place == null && misplaced.Count == 0
+                    ? Error(verbToken.Span, $"A 'require' needs 'when' or 'in' to say which declarations must have '{must}', as in 'require modifier sealed' and 'when class' in an 'effect' block")
                     : null,
                 require && keyword == "const"
                     ? Error(attachedSpan, "A const needs a constant value, so adding the keyword can't meet 'require modifier const'; use 'forbid' for the declarations that must not be const")
@@ -176,29 +268,26 @@ namespace Nosfy.Compiler.Binding
             var allowed = Bound<BoundPredicate>.Absent;
             if (restrict)
             {
-                if (locate == null)
+                if (place == null)
                 {
-                    lacks.Add(Error(verbToken.Span, "A 'restrict' needs 'to' and where the occurrence is allowed, as in 'restrict Infrastructure to Contoso.**.Composition'"));
-                }
-                else if (Keyword(locate.Node) is { Text: not "to" } locateKeyword)
-                {
-                    lacks.Add(Error(locateKeyword.Span, $"A 'restrict' says where the occurrence is allowed with 'to'; '{locateKeyword.Text}' can't come before it"));
+                    lacks.Add(Error(verbToken.Span, "A 'restrict' needs 'to' and where the occurrence is allowed, as in 'restrict Infrastructure' and 'to Contoso.**.Composition' in an 'effect' block"));
                 }
                 else
                 {
                     // Like `in`'s operand, `to`'s tests declarations, each on its own.
-                    allowed = Conditions.BindConditions(segments, locateAt + 1, ConditionContext.Symbol);
+                    allowed = Conditions.BindConditions(place.Segments, 0, ConditionContext.Symbol);
                     lacks.AddRange(allowed.Problems);
                 }
 
-                if (conditions.Count == 0 && attached == null && conversion == null)
+                if (occurrence.Count == 0)
                 {
-                    lacks.Add(Error(verbToken.Span, "A 'restrict' needs an occurrence before 'to', such as a name or a selector"));
+                    lacks.Add(Error(verbToken.Span, "A 'restrict' needs an occurrence, such as a name or a selector"));
                 }
             }
-            else if (locate != null)
+            else if (place != null)
             {
-                where = Conditions.BindLocate(locate, segments, locateAt + 1, context);
+                // The operand tests declarations, each on its own.
+                where = Conditions.BindConditions(place.Segments, 0, ConditionContext.Symbol).Select(operand => (BoundPredicate)new BoundInPredicate(operand));
                 lacks.AddRange(where.Problems);
             }
 
@@ -209,7 +298,7 @@ namespace Nosfy.Compiler.Binding
             // The effect fails when it lacks something, beyond what is wrong inside `to` or `in`.
             var failed = !bound.HasValue || variables.Problems.Count > 0 || attributeType.IsFailed() || shape.IsFailed() || glob.IsFailed() || relatedType.IsFailed() || allowed.IsFailed() || where.IsFailed()
                 || (conversion != null && (!source.HasValue || !converted.HasValue || conversions.Count > 1 || attached != null))
-                || lacking.Count > allowed.Problems.Count + where.Problems.Count;
+                || misplaced.Count > 0 || lacking.Count > allowed.Problems.Count + where.Problems.Count;
             if (failed)
             {
                 return Fail<BoundEffect>(problems);
@@ -220,10 +309,10 @@ namespace Nosfy.Compiler.Binding
             {
                 // A conversion gets no allowance for matching its own conditions: those test a type,
                 // and `to` tests the declarations around the conversion.
-                BoundPredicate? place = restrict ? new BoundNotPredicate(new BoundInPredicate(allowed.Value))
+                BoundPredicate? placed = restrict ? new BoundNotPredicate(new BoundInPredicate(allowed.Value))
                     : where.TryGet(out var at) ? at
                     : (BoundPredicate?)null;
-                var occurring = All(new BoundPredicate?[] { source.Value }.Concat(bound.Value.Select(b => (BoundPredicate?)b)).Append(place).ToArray());
+                var occurring = All(new BoundPredicate?[] { source.Value }.Concat(bound.Value.Select(b => (BoundPredicate?)b)).Append(placed).ToArray());
                 return Bound<BoundEffect>.Of(new BoundForbidConversion(source.Value, converted.Value, occurring)).With(problems);
             }
 
@@ -251,7 +340,7 @@ namespace Nosfy.Compiler.Binding
                     problems.Add(cannot);
                 }
 
-                BoundEffect effect = shape.TryGet(out var name) ? (require ? new BoundRequireName(name, declaration) : new BoundForbidName(name, declaration))
+                BoundEffect named = shape.TryGet(out var name) ? (require ? new BoundRequireName(name, declaration) : new BoundForbidName(name, declaration))
                     : glob.TryGet(out var fileGlob) ? (require ? new BoundRequireFile(fileGlob, declaration) : new BoundForbidFile(fileGlob, declaration))
                     : (require, keyword) switch
                     {
@@ -260,7 +349,7 @@ namespace Nosfy.Compiler.Binding
                         (false, null) => new BoundForbidAttribute(attributeType.Value, declaration),
                         (false, _) => new BoundForbidModifier(keyword, declaration),
                     };
-                return Bound<BoundEffect>.Of(effect).With(problems);
+                return Bound<BoundEffect>.Of(named).With(problems);
             }
 
             // A reference is allowed where `to` holds, and where its own conditions hold around
@@ -273,21 +362,23 @@ namespace Nosfy.Compiler.Binding
 
         /// <summary>
         /// The effect's type variables. A `require implements X` or `require derives X` binds them
-        /// in its top-level `implements N` and `derives N` conditions, where N is one name, and X
-        /// uses them; X may use only variables a condition binds. A variable anywhere else is
-        /// NOSFY002, as is one inside another type argument.
+        /// in the top-level `implements N` and `derives N` conditions of its `when`, where N is one
+        /// name, and X uses them; X may use only variables a condition binds. A variable anywhere
+        /// else is NOSFY002, as is one inside another type argument.
         /// </summary>
-        /// <param name="relationIndex">Where the relation that is the occurrence is among <paramref name="segments"/>; -1 for none.</param>
+        /// <param name="occurrence">The conditions on the occurrence's lines.</param>
+        /// <param name="relationIndex">Where the relation that is the occurrence is among <paramref name="occurrence"/>; -1 for none.</param>
         private (List<Problem> Problems, ImmutableArray<string> Names, ImmutableArray<BoundTypeBinding> Bindings) BindVariables(
-            string verb, List<ConditionBinder.Segment> segments, int locateAt, int relationIndex, RelationFactor? relation)
+            string verb, List<ConditionBinder.Segment> occurrence, int relationIndex, RelationFactor? relation, ImmutableArray<ConditionBinder.Segment> when, ImmutableArray<ConditionBinder.Segment> place)
         {
             var problems = new List<Problem>();
             var names = new List<string>();
             var bindings = new List<BoundTypeBinding>();
-            var uses = segments.Select(segment => TypeVariables.In(NodesOf(segment))).ToList();
+            var all = occurrence.Concat(when).Concat(place).ToList();
+            var uses = all.Select(segment => TypeVariables.In(NodesOf(segment))).ToList();
 
             // A line that didn't parse has its error, and may hold what binds a variable.
-            if (uses.All(u => u.Count == 0) || segments.Any(segment => segment is ConditionBinder.Unread))
+            if (uses.All(u => u.Count == 0) || all.Any(segment => segment is ConditionBinder.Unread))
             {
                 return (problems, ImmutableArray<string>.Empty, ImmutableArray<BoundTypeBinding>.Empty);
             }
@@ -301,23 +392,23 @@ namespace Nosfy.Compiler.Binding
             }
 
             // Each name a condition mentions, bound or not, so a condition that can't bind isn't
-            // reported again at the occurrence.
+            // reported again at the occurrence. The occurrence's other lines have their error.
             var mentioned = new HashSet<string>(uses.Where((_, i) => i != relationIndex).SelectMany(u => u).Select(use => use.Name));
-            for (var i = 0; i < segments.Count; i++)
+            for (var i = occurrence.Count; i < all.Count; i++)
             {
                 var here = uses[i];
-                if (here.Count == 0 || i == relationIndex)
+                if (here.Count == 0)
                 {
                     continue;
                 }
 
-                if (locateAt >= 0 && i > locateAt)
+                if (i >= occurrence.Count + when.Length)
                 {
                     problems.AddRange(TypeVariables.NotHere(here, "A type variable under 'in' or 'to'"));
                     continue;
                 }
 
-                var factor = segments[i] is NosfyGrammar.FactorSyntax f ? Unwrapped(f) : null;
+                var factor = all[i] is NosfyGrammar.FactorSyntax f ? Unwrapped(f) : null;
                 var binding = factor != null && ConditionBinder.RelationOf(factor) is { Operand: { } operand } found && NameOf(operand) is { } name ? (found.Relation, Name: name) : default;
                 if (binding.Name != null)
                 {
@@ -334,11 +425,11 @@ namespace Nosfy.Compiler.Binding
                     continue;
                 }
 
-                var inside = segments[i] is NosfyGrammar.OrExprSyntax
+                var inside = all[i] is NosfyGrammar.OrExprSyntax
                     || factor?.Choice?.Value is NosfyGrammar.NotFactorSyntax
                     || factor?.Choice?.Value is NosfyGrammar.PrimarySyntax { Choice.Value: NosfyGrammar.EitherPrimarySyntax or NosfyGrammar.NeitherPrimarySyntax or NosfyGrammar.ImplementsPrimarySyntax or NosfyGrammar.DerivesPrimarySyntax };
                 problems.AddRange(TypeVariables.NotHere(here, inside
-                    ? "A type variable inside 'or', 'either', 'not' or 'neither' among a 'require''s conditions"
+                    ? "A type variable inside 'or', 'either', 'not' or 'neither' under 'when'"
                     : "A type variable in a condition other than 'implements' or 'derives'"));
             }
 
@@ -352,7 +443,7 @@ namespace Nosfy.Compiler.Binding
                     }
                     else if (!mentioned.Contains(use.Name))
                     {
-                        problems.Add(Error(use.Span, $"Nothing binds '{use.Name}'; bind it in an 'implements' or 'derives' condition after the occurrence, as in 'class implements IValidator<{use.Name}>', or write '_' for any type"));
+                        problems.Add(Error(use.Span, $"Nothing binds '{use.Name}'; bind it in an 'implements' or 'derives' condition under 'when', as in 'when class implements IValidator<{use.Name}>', or write '_' for any type"));
                     }
                 }
             }
@@ -360,7 +451,7 @@ namespace Nosfy.Compiler.Binding
             return (problems, names.ToImmutableArray(), bindings.ToImmutableArray());
         }
 
-        /// <summary>The nodes of a condition, for its type variables. A locate keyword's conditions are segments of their own.</summary>
+        /// <summary>The nodes of a condition, for its type variables.</summary>
         private static IEnumerable<NosfyGrammar.Node?> NodesOf(ConditionBinder.Segment segment) => segment switch
         {
             NosfyGrammar.FactorSyntax factor => new[] { factor.Node },
@@ -372,7 +463,7 @@ namespace Nosfy.Compiler.Binding
         /// <summary>A factor without the parentheses around it, when they hold it alone.</summary>
         private static NosfyGrammar.FactorSyntax Unwrapped(NosfyGrammar.FactorSyntax factor) =>
             factor.Choice?.Value is NosfyGrammar.PrimarySyntax { Choice.Value: NosfyGrammar.ParenthesizedPrimarySyntax { Line: { Conversion: null, Locate: null, OrExpr: { Terms: { Count: 1 } terms } } } }
-                && ConditionBinder.Factors(terms[0]) is { Count: 1 } single
+                && terms[0].Factors is { Count: 1 } single
                 ? Unwrapped(single[0])
                 : factor;
 

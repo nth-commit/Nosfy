@@ -17,7 +17,8 @@ selector ApiController
         ```
 
 rule FLT001 "Uses the selector"
-    forbid System.Console
+    effect
+        forbid System.Console
         in Controller
 
     example ```

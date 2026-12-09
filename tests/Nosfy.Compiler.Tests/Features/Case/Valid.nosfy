@@ -56,7 +56,9 @@ rule CAS001 "Write through ILogger"
 rule CAS002 "Files stay in infrastructure"
     case
         message "{site} deletes a file; only Contoso.Infrastructure may"
-        restrict System.IO.File.Delete to Contoso.Infrastructure
+        effect
+            restrict System.IO.File.Delete
+            to Contoso.Infrastructure
 
         example ```
             namespace Contoso.Domain
@@ -80,7 +82,8 @@ rule CAS002 "Files stay in infrastructure"
 
     case
         message "{site} uses {target} in the domain"
-        forbid System.IO.File
+        effect
+            forbid System.IO.File
             in Contoso.Domain
 
         example ```
@@ -97,8 +100,9 @@ rule CAS002 "Files stay in infrastructure"
 rule CAS003 "No Obsolete without a replacement"
     case
         message "{symbol} is an obsolete type; delete it instead"
-        forbid attribute System.Obsolete
-            class
+        effect
+            forbid attribute System.Obsolete
+            when class
 
         example ```
             [[|System.Obsolete|]]

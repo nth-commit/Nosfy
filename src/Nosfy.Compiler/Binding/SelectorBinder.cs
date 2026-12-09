@@ -89,18 +89,11 @@ namespace Nosfy.Compiler.Binding
         // Selector ::= 'selector' Identifier ( Line SelectorBlock? | SelectorBlock )
         /// <summary>
         /// The order of a selector's lines: its conditions, then its examples. A selector needs
-        /// a condition. Each dropped <c>at</c> in the conditions that parsed is an error too.
+        /// a condition.
         /// </summary>
         private static IReadOnlyList<Problem> CheckSelectorLines(NosfyGrammar.SelectorSyntax selector)
         {
             var problems = new List<Problem>();
-            var header = selector.Identifier == null ? HeaderError(selector.Node) : null;
-            var first = selector.Node.Children.OfType<Node>().TakeWhile(c => c.Kind != Kind.SelectorBlock).ToList();
-            if (first.FirstOrDefault(c => c.Kind == Kind.Line) is { } line && !first.Any(c => c.Kind == Kind.Error && c != header))
-            {
-                problems.AddRange(ConditionBinder.DroppedAtErrors(line));
-            }
-
             var examples = 0;
             foreach (var child in selector.SelectorBlock?.Node.Children.OfType<Node>() ?? Enumerable.Empty<Node>())
             {
@@ -113,7 +106,6 @@ namespace Nosfy.Compiler.Binding
                 switch (inner.Kind)
                 {
                     case Kind.Line when misplaced == null && inner.ErrorAtEnd() == null:
-                        problems.AddRange(ConditionBinder.DroppedAtErrors(inner));
                         if (examples > 0 && !Failed(inner))
                         {
                             problems.Add(SyntaxError(FirstToken(inner).Span, "A selector's conditions come before its examples"));

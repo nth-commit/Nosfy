@@ -11,8 +11,9 @@ rule AIN002 "Not an attribute"
         add attribute "global::System.Obsolete("
 
 rule AIN003 "On site for a declaration"
-    require modifier sealed
-        class
+    effect
+        require modifier sealed
+        when class
 
     fix "Mark it"
         add attribute "global::System.Obsolete" on site

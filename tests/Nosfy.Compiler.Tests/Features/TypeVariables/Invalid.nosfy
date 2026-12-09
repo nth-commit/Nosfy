@@ -3,78 +3,97 @@
 // that nothing binds is NOSFY003. A variable anywhere else is NOSFY002, for now.
 
 rule VAR001 "A variable only in the occurrence"
-    require implements Contoso.IHandler<$T>
-        class
+    effect
+        require implements Contoso.IHandler<$T>
+        when class
 
 rule VAR002 "A variable inside 'or', 'not', 'either' or 'neither'"
-    require implements Contoso.IHandler<$T>
-        class implements Contoso.IValidator<$T> or struct implements Contoso.IValidator<$T>
+    effect
+        require implements Contoso.IHandler<$T>
+        when class implements Contoso.IValidator<$T> or struct implements Contoso.IValidator<$T>
 
 rule VAR003 "A variable under 'not'"
-    require implements Contoso.IHandler<_>
-        class
-        not implements Contoso.IValidator<$T>
+    effect
+        require implements Contoso.IHandler<_>
+        when
+            class
+            not implements Contoso.IValidator<$T>
 
 rule VAR004 "A variable in 'or' inside the relation"
-    require implements Contoso.IHandler<$T>
-        class implements (Contoso.IValidator<$T> or Contoso.ICommandValidator<$T>)
+    effect
+        require implements Contoso.IHandler<$T>
+        when class implements (Contoso.IValidator<$T> or Contoso.ICommandValidator<$T>)
 
 rule VAR005 "A variable in 'either'"
-    require implements Contoso.IHandler<_>
-        class
-        either
-            implements Contoso.IValidator<$T>
-            derives Contoso.ValidatorBase<$T>
+    effect
+        require implements Contoso.IHandler<_>
+        when
+            class
+            either
+                implements Contoso.IValidator<$T>
+                derives Contoso.ValidatorBase<$T>
 
 rule VAR006 "A variable in a condition other than 'implements' or 'derives'"
-    require implements Contoso.IHandler<_>
-        class returns Contoso.IValidator<$T>
+    effect
+        require implements Contoso.IHandler<_>
+        when class returns Contoso.IValidator<$T>
 
 rule VAR007 "A variable under 'in'"
-    require implements Contoso.IHandler<_>
-        class
+    effect
+        require implements Contoso.IHandler<_>
         in implements Contoso.IValidator<$T>
+        when class
 
 rule VAR008 "A variable in a 'forbid'"
     forbid Contoso.IValidator<$T>
 
 rule VAR009 "A variable in a 'restrict'"
-    restrict Contoso.IValidator<$T> to Contoso.**
+    effect
+        restrict Contoso.IValidator<$T>
+        to Contoso.**
 
 rule VAR010 "A variable in a 'require' whose occurrence isn't a relation"
-    require modifier sealed
-        class implements Contoso.IValidator<$T>
+    effect
+        require modifier sealed
+        when class implements Contoso.IValidator<$T>
 
 rule VAR011 "A variable inside another type argument"
-    require implements Contoso.IHandler<System.Collections.Generic.List<$T>>
-        class implements Contoso.IValidator<System.Collections.Generic.List<$T>>
+    effect
+        require implements Contoso.IHandler<System.Collections.Generic.List<$T>>
+        when class implements Contoso.IValidator<System.Collections.Generic.List<$T>>
 
 selector Validator implements Contoso.IValidator<$T>
 
 rule VAR012 "A placeholder for a variable the effect doesn't bind"
     message "{symbol} validates {$U}"
 
-    require implements Contoso.IHandler<$T>
-        class implements Contoso.IValidator<$T>
+    effect
+        require implements Contoso.IHandler<$T>
+        when class implements Contoso.IValidator<$T>
 
 rule VAR013 "A placeholder for a variable in a rule without them"
     message "{symbol} lacks {$T}"
 
-    require implements Contoso.IHandler<_>
-        class
+    effect
+        require implements Contoso.IHandler<_>
+        when class
 
 rule VAR014 "A placeholder for a variable in a fix title"
-    require implements Contoso.IHandler<$T>
-        class implements Contoso.IValidator<$T>
-        not attribute System.Obsolete
+    effect
+        require implements Contoso.IHandler<$T>
+        when
+            class implements Contoso.IValidator<$T>
+            not attribute System.Obsolete
 
     fix "Mark {symbol} obsolete until it handles {$U}"
         add attribute "global::System.Obsolete"
 
 rule VAR015 "A variable outside a type argument"
-    require implements $T
-        class implements Contoso.IValidator<$T>
+    effect
+        require implements $T
+        when class implements Contoso.IValidator<$T>
 
 rule VAR016 "A '$' without its name"
-    require implements Contoso.IHandler<$ T>
-        class implements Contoso.IValidator<$T>
+    effect
+        require implements Contoso.IHandler<$ T>
+        when class implements Contoso.IValidator<$T>

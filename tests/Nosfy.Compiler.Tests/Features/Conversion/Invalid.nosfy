@@ -38,12 +38,14 @@ rule BAD009 "via without a conversion"
         not via System.Linq.Queryable.*
 
 rule BAD010 "via under in"
-    forbid System.Linq.IQueryable<_> as System.Collections.IEnumerable
+    effect
+        forbid System.Linq.IQueryable<_> as System.Collections.IEnumerable
         in via System.Linq.Queryable.*
 
 rule BAD011 "via on an attribute"
-    forbid attribute System.Obsolete
-        via System.Linq.Queryable.*
+    effect
+        forbid attribute System.Obsolete
+        when via System.Linq.Queryable.*
 
 rule BAD012 "Nothing after via"
     forbid System.Linq.IQueryable<_> as System.Collections.IEnumerable

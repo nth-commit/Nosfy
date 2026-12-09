@@ -83,8 +83,6 @@ namespace Nosfy.Compiler.Binding
         // Rule ::= 'rule' Identifier String INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT
         private Bound<BoundRule> BindRule(NosfyGrammar.RuleSyntax rule, Token id, string defaultCategory)
         {
-            var droppedAt = DroppedAtErrorsIn(rule.Node);
-
             // The lines' own problems, in the order the lines stand.
             var lines = new List<Problem>();
             var settings = new List<NosfyGrammar.SettingSyntax>();
@@ -191,7 +189,7 @@ namespace Nosfy.Compiler.Binding
                     because,
                     help,
                     boundCases))
-                .After(droppedAt.Concat(lines).Concat(lacks.OfType<Problem>()).Concat(settingErrors).ToList());
+                .After(lines.Concat(lacks.OfType<Problem>()).Concat(settingErrors).ToList());
         }
 
         /// <summary>A setting's keyword, as in "severity".</summary>
@@ -259,7 +257,8 @@ namespace Nosfy.Compiler.Binding
             switch (line.Kind)
             {
                 case Kind.Effect:
-                case Kind.Error when FirstToken(line) is { Kind: TokenKind.Keyword, Text: "forbid" or "require" or "restrict" }:
+                case Kind.Verb:
+                case Kind.Error when FirstToken(line) is { Kind: TokenKind.Keyword, Text: "forbid" or "require" or "restrict" or "effect" }:
                     body.Started = true;
                     if (body.Effect == null)
                     {
@@ -376,8 +375,8 @@ namespace Nosfy.Compiler.Binding
         private (Bound<BoundEffect> Effect, Bound<ImmutableArray<BoundFix>> Fixes) BindBody(Body body)
         {
             // An effect that is missing, or didn't parse, has its error already.
-            var effect = body.Effect is { Kind: Kind.Effect } node && new NosfyGrammar.EffectSyntax(node) is var syntax
-                ? Effects.BindEffect(FirstToken(node), syntax.Body?.ConditionLines ?? Array.Empty<NosfyGrammar.BlockLine>())
+            var effect = body.Effect is { Kind: Kind.Effect or Kind.Verb } node
+                ? Effects.BindEffect(new NosfyGrammar.EffectSyntax(node))
                 : Bound<BoundEffect>.Failed;
             var fixes = Fixes.BindFixes(body.Fixes, body.Owner, effect);
             return (effect, fixes.Unless(ExampleReferenceErrors(body)));
@@ -403,50 +402,6 @@ namespace Nosfy.Compiler.Binding
                     _ => $"This {owner} has {count} examples, so 'example {reference.Text}' refers to none; a fix refers to them as 'example 1' to 'example {count}', counting the {owner}'s examples but not its nonexamples",
                 }))
                 .ToList();
-        }
-
-        /// <summary>
-        /// Each dropped <c>at</c> in a rule's or case's effects, as their lines stand in the
-        /// block. A line out of order or that didn't parse is read by its first token.
-        /// </summary>
-        private static IReadOnlyList<Problem> DroppedAtErrorsIn(Node block)
-        {
-            var brokenMessage = block.Kind == Kind.RuleCase ? BrokenMessage(block) : null;
-            var problems = new List<Problem>();
-            foreach (var line in BlockLines(block))
-            {
-                var (inner, _) = Unwrap(line);
-                if (line == brokenMessage || FirstLeaf(line)?.Token is not { } first
-                    || !(IsSetting(first) || (block.Kind == Kind.Rule && first.IsKeyword("case")) || StartsBodyLine(first)))
-                {
-                    continue;
-                }
-
-                switch (inner.Kind)
-                {
-                    case Kind.RuleCase:
-                        problems.AddRange(DroppedAtErrorsIn(inner));
-                        break;
-
-                    // Effect ::= ( 'forbid' | 'require' | 'restrict' ) Body, and Body ::= Line Block? | Block
-                    case Kind.Effect when inner.Nodes(Kind.Body).FirstOrDefault() is { } body:
-                        var block2 = body.Nodes(Kind.Block).FirstOrDefault();
-                        var broken = body.Children.OfType<Node>().Any(c => c.Kind == Kind.Error && (block2 == null || c.Span.Start < block2.Span.Start));
-                        if (body.Nodes(Kind.Line).FirstOrDefault() is { } first2 && !broken && first2.ErrorAtEnd() == null)
-                        {
-                            problems.AddRange(ConditionBinder.DroppedAtErrors(first2));
-                        }
-
-                        foreach (var child in block2?.Children.OfType<Node>() ?? Enumerable.Empty<Node>())
-                        {
-                            problems.AddRange(ConditionBinder.DroppedAtErrors(child));
-                        }
-
-                        break;
-                }
-            }
-
-            return problems;
         }
     }
 }

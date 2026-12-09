@@ -2,7 +2,8 @@
 // each unresolved name is reported once. The rule's examples are skipped.
 
 rule RST001 "Unresolved names"
-    restrict Contoso.Missing.Thing
+    effect
+        restrict Contoso.Missing.Thing
         to Contoso.Absent.Place
 
     example ```
@@ -10,7 +11,8 @@ rule RST001 "Unresolved names"
         ```
 
 rule RST002 "Resolves"
-    restrict System.Console
+    effect
+        restrict System.Console
         to **.Main
 
     example ```

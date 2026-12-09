@@ -21,7 +21,8 @@ selector Infrastructure
 rule RST001 "Infrastructure is used by infrastructure and composition code"
     message "{site} uses {target}"
 
-    restrict Infrastructure
+    effect
+        restrict Infrastructure
         to Contoso.**.Composition
 
     example "the API layer reaches into infrastructure" ```
@@ -102,7 +103,8 @@ selector SystemClock
     class **.SystemClock
 
 rule RST002 "Only the system clock reads the time"
-    restrict System.DateTime.Now or System.DateTime.UtcNow
+    effect
+        restrict System.DateTime.Now or System.DateTime.UtcNow
         to SystemClock
 
     example ```
@@ -133,7 +135,8 @@ rule RST002 "Only the system clock reads the time"
         ```
 
 rule RST003 "Console belongs to entry points and the CLI"
-    restrict System.Console
+    effect
+        restrict System.Console
         to **.Main or Contoso.**.Cli
 
     example ```
@@ -166,8 +169,9 @@ rule RST003 "Console belongs to entry points and the CLI"
 
 // The conditions can take lines of their own; they hold together.
 rule RST004 "Internal types stay with internal code and the composition root"
-    restrict
-        type Contoso.**.Internal.*
+    effect
+        restrict
+            type Contoso.**.Internal.*
         to Contoso.**.Composition
 
     example "a type outside the internal namespaces" ```
@@ -207,7 +211,8 @@ selector Repository
     in Contoso.**.Repositories
 
 rule RST005 "Connections are used by repositories"
-    restrict DataAccess
+    effect
+        restrict DataAccess
         to Repository
 
     example "a service takes a connection; calling its members is no reference to the type" ```

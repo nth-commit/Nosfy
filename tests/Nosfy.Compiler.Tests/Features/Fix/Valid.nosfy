@@ -45,7 +45,8 @@ rule FIX001 "No Obsolete"
             ```
 
 rule FIX002 "[Serializable] belongs on DTOs"
-    restrict attribute System.Serializable
+    effect
+        restrict attribute System.Serializable
         to Contoso.Dtos.**
 
     nonexample ```
@@ -75,8 +76,9 @@ rule FIX002 "[Serializable] belongs on DTOs"
 rule FIX003 "Obsolete types are deleted"
     case
         message "{symbol} is an obsolete type; delete it"
-        forbid attribute System.Obsolete
-            class
+        effect
+            forbid attribute System.Obsolete
+            when class
 
         fix "Remove [Obsolete]"
             example "the method's attribute is the second case's" ```

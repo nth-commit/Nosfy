@@ -31,8 +31,9 @@ prelude ```
 rule MIN010 "Implement a validator on its request's handler"
     message "{site} validates {$T} but doesn't handle it"
 
-    require implements (Contoso.IHandler<$T> or Contoso.IHandler<$T, _>)
-        class implements Contoso.IValidator<$T>
+    effect
+        require implements (Contoso.IHandler<$T> or Contoso.IHandler<$T, _>)
+        when class implements Contoso.IValidator<$T>
 
     example "a handler of another interface, or of another request" ```
         using Contoso;
@@ -86,8 +87,9 @@ rule MIN010 "Implement a validator on its request's handler"
 rule MIN011 "A converter to its own type has a handler"
     message "{symbol} converts {$T} to itself but doesn't handle it"
 
-    require implements Contoso.IHandler<$T>
-        class implements Contoso.IConverter<$T, $T>
+    effect
+        require implements Contoso.IHandler<$T>
+        when class implements Contoso.IConverter<$T, $T>
 
     example "both arguments are the same type" ```
         using Contoso;
@@ -104,8 +106,9 @@ rule MIN011 "A converter to its own type has a handler"
 rule MIN012 "A validator converts its request to itself"
     message "{symbol} validates {$T} but doesn't convert it to itself"
 
-    require implements Contoso.IConverter<$T, $T>
-        class implements Contoso.IValidator<$T>
+    effect
+        require implements Contoso.IConverter<$T, $T>
+        when class implements Contoso.IValidator<$T>
 
     example "a converter to another type doesn't count" ```
         using Contoso;
@@ -122,9 +125,11 @@ rule MIN012 "A validator converts its request to itself"
 rule MIN013 "An entity has a repository"
     message "{symbol} has key {$TKey} but no repository"
 
-    require implements Contoso.IRepository<_>
-        class derives Contoso.Entity<$TKey>
-        not abstract
+    effect
+        require implements Contoso.IRepository<_>
+        when
+            class derives Contoso.Entity<$TKey>
+            not abstract
 
     example "`derives` binds at any depth; a binding through a base class's own base reports at the identifier" ```
         using Contoso;
@@ -145,9 +150,11 @@ rule MIN013 "An entity has a repository"
 rule MIN014 "Validators and handlers pair up, with a fix"
     message "{symbol} validates {$T} but doesn't handle it"
 
-    require implements Contoso.IHandler<$T>
-        class implements Contoso.IValidator<$T>
-        not attribute System.Obsolete
+    effect
+        require implements Contoso.IHandler<$T>
+        when
+            class implements Contoso.IValidator<$T>
+            not attribute System.Obsolete
 
     fix "Mark {symbol} obsolete until it handles {$T}"
         add attribute "global::System.Obsolete"
@@ -168,8 +175,9 @@ rule MIN014 "Validators and handlers pair up, with a fix"
 rule MIN015 "Two variables"
     message "{symbol} converts {$TFrom} to {$TTo} without handling {$TFrom}"
 
-    require implements Contoso.IHandler<$TFrom>
-        class implements Contoso.IConverter<$TFrom, $TTo>
+    effect
+        require implements Contoso.IHandler<$TFrom>
+        when class implements Contoso.IConverter<$TFrom, $TTo>
 
     example ```
         using Contoso;

@@ -20,7 +20,8 @@ rule RAT001 "Nothing is obsolete"
             ```
 
 rule RAT002 "No Console in code the debugger skips"
-    forbid System.Console
+    effect
+        forbid System.Console
         in attribute System.Diagnostics.DebuggerNonUserCode
 
     fix "Let the debugger into {site}"

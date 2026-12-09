@@ -1,0 +1,53 @@
+error NOSFY001 (12,9): 'in' comes before 'when'
+  12 |         in Contoso.Api
+     |         ^^
+
+error NOSFY001 (18,9): An effect has one 'when'; put all of its conditions on its line or the lines under it
+  18 |         when public
+     |         ^^^^
+
+error NOSFY001 (23,9): An 'effect' block has one 'forbid', 'require' or 'restrict'; for several checks under one ID, use 'case' blocks
+  23 |         forbid System.IO.File
+     |         ^^^^^^
+
+error NOSFY001 (28,9): 'forbid' comes first in an 'effect' block, before 'in', 'to' and 'when'
+  28 |         forbid System.Console
+     |         ^^^^^^
+
+error NOSFY001 (31,5): An 'effect' block needs 'forbid', 'require' or 'restrict' on its first line, as in 'require modifier sealed' above 'when class'
+  31 |     effect
+     |     ^^^^^^
+
+error NOSFY001 (35,11): Expected the effect and its 'in', 'to' or 'when', one per line, indented on the lines below, found the end of the line
+  35 |     effect
+     |           ^
+
+error NOSFY001 (39,5): 'in' goes on a line of its own in an 'effect' block, after the 'forbid', 'require' or 'restrict'
+  39 |     in Contoso.Api
+     |     ^^
+
+error NOSFY001 (42,27): 'in' goes on a line of its own in an 'effect' block, after the 'forbid', 'require' or 'restrict'
+  42 |     forbid System.Console in Contoso.Api
+     |                           ^^
+
+error NOSFY001 (49,13): 'in' goes on a line of its own in an 'effect' block, after the 'forbid', 'require' or 'restrict'
+  49 |             in Contoso.Api
+     |             ^^
+
+error NOSFY003 (53,51): Conditions on the declaration go in 'when', as in 'when method'
+  53 |         forbid attribute System.ObsoleteAttribute method
+     |                                                   ^^^^^^
+
+error NOSFY003 (58,9): A reference's conditions go with the occurrence; 'when' tests the declaration that carries an attribute, modifier, name or file, or a 'require''s relation
+  58 |         when method
+     |         ^^^^
+
+error NOSFY003 (63,9): 'when' tests the declaration that carries the occurrence, and this effect has none; write an attribute, modifier, name or file on the 'forbid' line, as in 'forbid attribute System.ObsoleteAttribute'
+  63 |         when class
+     |         ^^^^
+
+error NOSFY003 (66,5): A 'forbid' needs what it forbids, such as a name or a selector, or an 'in' for everything in a place, as in 'forbid' and 'in Contoso.Domain' in an 'effect' block
+  66 |     forbid
+     |     ^^^^^^
+
+No analyzer generated.

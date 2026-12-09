@@ -83,7 +83,7 @@ namespace Nosfy.Compiler.Language
             token.Kind == TokenKind.Keyword && token.Text is "severity" or "category" or "message" or "because" or "help";
 
         public static bool StartsBodyLine(Token token) =>
-            token.Kind == TokenKind.Keyword && token.Text is "forbid" or "require" or "restrict" or "fix" or "example" or "nonexample";
+            token.Kind == TokenKind.Keyword && token.Text is "forbid" or "require" or "restrict" or "effect" or "fix" or "example" or "nonexample";
 
         /// <summary>
         /// The lines of a rule's or case's block, in order: settings, cases, the lines of its

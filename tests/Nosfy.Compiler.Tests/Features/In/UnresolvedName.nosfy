@@ -1,6 +1,7 @@
 // A namespace after `in` must exist when the examples compile.
 rule IN001 "A misspelled namespace"
-    forbid System.Console
+    effect
+        forbid System.Console
         in Contoso.Ordrs
 
     example ```

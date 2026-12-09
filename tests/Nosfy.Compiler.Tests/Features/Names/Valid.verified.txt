@@ -1,125 +1,125 @@
-reported NAM001 (warning) (26,28): OrderRepository should be named IOrderRepository
-  26 |         public interface [|OrderRepository|] { }
+reported NAM001 (warning) (27,28): OrderRepository should be named IOrderRepository
+  27 |         public interface [|OrderRepository|] { }
      |                            ^^^^^^^^^^^^^^^
 
-reported NAM001 (warning) (30,28): Item should be named IItem
-  30 |         public interface [|Item|] { }
+reported NAM001 (warning) (31,28): Item should be named IItem
+  31 |         public interface [|Item|] { }
      |                            ^^^^
 
-reported NAM002 (warning) (45,30): key should be named TKey
-  45 |         public class Cache<[|key|]> { }
+reported NAM002 (warning) (47,30): key should be named TKey
+  47 |         public class Cache<[|key|]> { }
      |                              ^^^
 
-reported NAM003 (warning) (65,27): OrderLoader.LoadOrders() returns a task; name it LoadOrdersAsync
-  65 |             public Task [|LoadOrders|]() => Task.CompletedTask;
+reported NAM003 (warning) (69,27): OrderLoader.LoadOrders() returns a task; name it LoadOrdersAsync
+  69 |             public Task [|LoadOrders|]() => Task.CompletedTask;
      |                           ^^^^^^^^^^
 
-reported NAM004 (warning) (104,27): Field Counter.count should be named _count
- 104 |             private int [|count|], [|Total|];
+reported NAM004 (warning) (110,27): Field Counter.count should be named _count
+ 110 |             private int [|count|], [|Total|];
      |                           ^^^^^
 
-reported NAM004 (warning) (104,38): Field Counter.Total should be named _total
- 104 |             private int [|count|], [|Total|];
+reported NAM004 (warning) (110,38): Field Counter.Total should be named _total
+ 110 |             private int [|count|], [|Total|];
      |                                      ^^^^^
 
-reported NAM004 (warning) (105,27): Field Counter._Limit should be named _limit
- 105 |             private int [|_Limit|];
+reported NAM004 (warning) (111,27): Field Counter._Limit should be named _limit
+ 111 |             private int [|_Limit|];
      |                           ^^^^^^
 
-reported NAM005 (warning) (122,32): Constant Retry.MAX_RETRIES should be named MaxRetries
- 122 |             public const int [|MAX_RETRIES|] = 3;
+reported NAM005 (warning) (130,32): Constant Retry.MAX_RETRIES should be named MaxRetries
+ 130 |             public const int [|MAX_RETRIES|] = 3;
      |                                ^^^^^^^^^^^
 
-reported NAM005 (warning) (123,35): Constant Retry.HTTPHeader should be named HttpHeader
- 123 |             public const string [|HTTPHeader|] = "X-Retry";
+reported NAM005 (warning) (131,35): Constant Retry.HTTPHeader should be named HttpHeader
+ 131 |             public const string [|HTTPHeader|] = "X-Retry";
      |                                   ^^^^^^^^^^
 
-reported NAM005 (warning) (127,29): Constant times should be named Times
- 127 |                 const int [|times|] = 2;
+reported NAM005 (warning) (135,29): Constant times should be named Times
+ 135 |                 const int [|times|] = 2;
      |                             ^^^^^
 
-reported NAM006 (warning) (154,36): OrderId should be named orderId
- 154 |             public int Total(int [|OrderId|], IEnumerable<int> [|Line_Counts|])
+reported NAM006 (warning) (163,36): OrderId should be named orderId
+ 163 |             public int Total(int [|OrderId|], IEnumerable<int> [|Line_Counts|])
      |                                    ^^^^^^^
 
-reported NAM006 (warning) (154,66): Line_Counts should be named lineCounts
- 154 |             public int Total(int [|OrderId|], IEnumerable<int> [|Line_Counts|])
+reported NAM006 (warning) (163,66): Line_Counts should be named lineCounts
+ 163 |             public int Total(int [|OrderId|], IEnumerable<int> [|Line_Counts|])
      |                                                                  ^^^^^^^^^^^
 
-reported NAM006 (warning) (156,23): Sum should be named sum
- 156 |                 var [|Sum|] = 0;
+reported NAM006 (warning) (165,23): Sum should be named sum
+ 165 |                 var [|Sum|] = 0;
      |                       ^^^
 
-reported NAM006 (warning) (157,32): Count should be named count
- 157 |                 foreach (var [|Count|] in Line_Counts)
+reported NAM006 (warning) (166,32): Count should be named count
+ 166 |                 foreach (var [|Count|] in Line_Counts)
      |                                ^^^^^
 
-reported NAM006 (warning) (164,49): Parsed should be named parsed
- 164 |                     int.TryParse("1", out var [|Parsed|]);
+reported NAM006 (warning) (173,49): Parsed should be named parsed
+ 173 |                     int.TryParse("1", out var [|Parsed|]);
      |                                                 ^^^^^^
 
-reported NAM006 (warning) (167,42): Error should be named error
- 167 |                 catch (FormatException [|Error|])
+reported NAM006 (warning) (176,42): Error should be named error
+ 176 |                 catch (FormatException [|Error|])
      |                                          ^^^^^
 
-reported NAM007 (warning) (206,27): Order.Paid is a bool; consider IsPaid
- 206 |             public bool [|Paid|] { get; set; }
+reported NAM007 (warning) (217,27): Order.Paid is a bool; consider IsPaid
+ 217 |             public bool [|Paid|] { get; set; }
      |                           ^^^^
 
-reported NAM007 (warning) (207,27): Order.Has_lines is a bool; consider HasLines
- 207 |             public bool [|Has_lines|] { get; set; }
+reported NAM007 (warning) (218,27): Order.Has_lines is a bool; consider HasLines
+ 218 |             public bool [|Has_lines|] { get; set; }
      |                           ^^^^^^^^^
 
-reported NAM008 (warning) (227,24): OrderManager contains a vague word
- 227 |         public class [|OrderManager|] { }
+reported NAM008 (warning) (239,24): OrderManager contains a vague word
+ 239 |         public class [|OrderManager|] { }
      |                        ^^^^^^^^^^^^
 
-reported NAM008 (warning) (228,31): StringUtils contains a vague word
- 228 |         public static class [|StringUtils|] { }
+reported NAM008 (warning) (240,31): StringUtils contains a vague word
+ 240 |         public static class [|StringUtils|] { }
      |                               ^^^^^^^^^^^
 
-reported NAM008 (warning) (229,24): HelperForDates contains a vague word
- 229 |         public class [|HelperForDates|] { }
+reported NAM008 (warning) (241,24): HelperForDates contains a vague word
+ 241 |         public class [|HelperForDates|] { }
      |                        ^^^^^^^^^^^^^^
 
-reported NAM009 (warning) (242,24): Classes don't look like interfaces
- 242 |         public class [|IOrder|] { }
+reported NAM009 (warning) (255,24): Classes don't look like interfaces
+ 255 |         public class [|IOrder|] { }
      |                        ^^^^^^
 
-reported NAM010 (warning) (257,21): Namespace billing should be named Billing
- 257 |         namespace [|billing|].Invoices.[|due_dates|]
+reported NAM010 (warning) (271,21): Namespace billing should be named Billing
+ 271 |         namespace [|billing|].Invoices.[|due_dates|]
      |                     ^^^^^^^
 
-reported NAM010 (warning) (257,42): Namespace billing.Invoices.due_dates should be named DueDates
- 257 |         namespace [|billing|].Invoices.[|due_dates|]
+reported NAM010 (warning) (271,42): Namespace billing.Invoices.due_dates should be named DueDates
+ 271 |         namespace [|billing|].Invoices.[|due_dates|]
      |                                          ^^^^^^^^^
 
-reported NAM011 (warning) (272,27): Ledger.post() should be named Post
- 272 |             public void [|post|]() { }
+reported NAM011 (warning) (287,27): Ledger.post() should be named Post
+ 287 |             public void [|post|]() { }
      |                           ^^^^
 
-reported NAM011 (warning) (273,28): Ledger.onPosted() should be named OnPosted
- 273 |             partial void [|onPosted|]();
+reported NAM011 (warning) (288,28): Ledger.onPosted() should be named OnPosted
+ 288 |             partial void [|onPosted|]();
      |                            ^^^^^^^^
 
-reported NAM012 (warning) (310,23): OrderRepository is a repository type
- 310 |             private [|OrderRepository|] _orders = new [|OrderRepository|]();
+reported NAM012 (warning) (326,23): OrderRepository is a repository type
+ 326 |             private [|OrderRepository|] _orders = new [|OrderRepository|]();
      |                       ^^^^^^^^^^^^^^^
 
-reported NAM012 (warning) (310,57): OrderRepository is a repository type
- 310 |             private [|OrderRepository|] _orders = new [|OrderRepository|]();
+reported NAM012 (warning) (326,57): OrderRepository is a repository type
+ 326 |             private [|OrderRepository|] _orders = new [|OrderRepository|]();
      |                                                         ^^^^^^^^^^^^^^^
 
-reported NAM013 (warning) (321,28): order_line isn't PascalCase; name it OrderLine
- 321 |             public class [|order_line|] { }
+reported NAM013 (warning) (338,28): order_line isn't PascalCase; name it OrderLine
+ 338 |             public class [|order_line|] { }
      |                            ^^^^^^^^^^
 
-reported NAM013 (warning) (329,28): OrderManager contains a vague word
- 329 |             public class [|OrderManager|] { }
+reported NAM013 (warning) (347,28): OrderManager contains a vague word
+ 347 |             public class [|OrderManager|] { }
      |                            ^^^^^^^^^^^^
 
-matched Repository (295,24): class OrderRepository
- 295 |         public class [|OrderRepository|] { }
+matched Repository (310,24): class OrderRepository
+ 310 |         public class [|OrderRepository|] { }
      |                        ^^^^^^^^^^^^^^^
 
 Examples: 27 passed, 0 failed.

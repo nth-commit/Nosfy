@@ -27,7 +27,7 @@ These features are NOSFY002 today:
 |---|---|
 | `assembly` condition | [Symbols](conditions.md#symbols) |
 | Type arguments other than `_` before a name's last part (`Task<int>.Result`), after `attribute`, and in patterns with wildcards | [Type arguments](conditions.md#type-arguments) |
-| Type variables (`$T`) outside a `require implements` or `require derives`, in a selector, under `in` or `to`, inside `or`, `either`, `not` or `neither`, in a condition other than `implements` or `derives`, and inside another type argument (`IHandler<List<$T>>`) | [Type variables](rules.md#type-variables) |
+| Type variables (`$T`) outside a `require implements` or `require derives`, in a selector, in `in` or `to`, inside `or`, `either`, `not` or `neither`, in a condition other than `implements` or `derives`, and inside another type argument (`IHandler<List<$T>>`) | [Type variables](rules.md#type-variables) |
 | `remove statement` fix action | [Actions](fixes.md#actions) |
 | `todo` fix action | [Actions](fixes.md#actions) |
 | `on symbol` for a rule that flags references | [Targets](fixes.md#targets) |
@@ -55,6 +55,8 @@ The grammar accepts a rule's or selector's lines in any order, so that a misplac
 - `A fix's actions come before its examples`
 - `A selector's conditions come before its examples`
 - `An 'alias' must come before other items`
+
+An `effect` block's lines have an order of their own: `forbid`, `require` or `restrict`, then `in` or `to`, then `when`, each at most once. A line out of order, or a second one, is a syntax error on its keyword: `'in' comes before 'when'`, `An effect has one 'when'; put all of its conditions on its line or the lines under it`. A clause keyword in the middle of a line, or outside an `effect` block, is reported as `'in' goes on a line of its own in an 'effect' block, after the 'forbid', 'require' or 'restrict'`.
 
 ### `using`
 

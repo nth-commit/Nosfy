@@ -5,9 +5,11 @@
 // reference (`on site`, the default) or its type (`on site type`).
 
 rule MOD001 "Public classes are sealed"
-    require modifier sealed
-        class
-        public
+    effect
+        require modifier sealed
+        when
+            class
+            public
 
     fix "Make {symbol} internal"
         add internal
@@ -20,7 +22,8 @@ rule MOD001 "Public classes are sealed"
             ```
 
 rule MOD002 "No Console in static code"
-    forbid System.Console
+    effect
+        forbid System.Console
         in static
 
     fix "Make {site} an instance method"
