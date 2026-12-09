@@ -2,32 +2,28 @@ error NOSFY001 (4,42): Expected 'base', found identifier 'Requests'
    4 |     require base Requests.IHandler<_> or Requests.IHandler<_, _>
      |                                          ^^^^^^^^
 
-error NOSFY001 (8,13): Expected what the effect flags: 'reference', 'conversion', an attribute such as '[System.Obsolete]', 'modifier', a name test such as 'suffix="Async"', 'file=' or 'base', found identifier 'implements'; write 'base X', which holds when a base class or interface, at any depth, matches X
-   8 |     require implements System.IDisposable
-     |             ^^^^^^^^^^
-
-error NOSFY003 (12,5): A 'require' needs 'on' to say which declarations must have 'base System.IDisposable', as in 'require base System.IDisposable' with 'on class' under it
-  12 |     require base System.IDisposable
+error NOSFY003 (8,5): A 'require' needs 'on' to say which declarations must have 'base System.IDisposable', as in 'require base System.IDisposable' with 'on class' under it
+   8 |     require base System.IDisposable
      |     ^^^^^^^
 
-error NOSFY003 (15,13): This rule's declarations are enums and delegates, which can't have a base class or interface, so it would never report; 'require base' goes on classes, structs and interfaces
-  15 |     require base System.IDisposable
+error NOSFY003 (11,13): This rule's declarations are enums and delegates, which can't have a base class or interface, so it would never report; 'require base' goes on classes, structs and interfaces
+  11 |     require base System.IDisposable
      |             ^^^^
 
-error NOSFY003 (21,13): This rule's declarations are delegates, which can't have a base class or interface, so it would never report; 'require base' goes on classes, structs and interfaces
-  21 |     require base System.IDisposable
+error NOSFY003 (17,13): This rule's declarations are delegates, which can't have a base class or interface, so it would never report; 'require base' goes on classes, structs and interfaces
+  17 |     require base System.IDisposable
      |             ^^^^
 
-error NOSFY003 (28,9): There is no autofix for a rule 'require base …'. The body of the fix must be defined
-  28 |     fix "Implement IDisposable"
+error NOSFY003 (24,9): There is no autofix for a rule 'require base …'. The body of the fix must be defined
+  24 |     fix "Implement IDisposable"
      |         ^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY001 (31,13): Expected what the effect flags: 'reference', 'conversion', an attribute such as '[System.Obsolete]', 'modifier', a name test such as 'suffix="Async"', 'file=' or 'base', found 'not'
-  31 |     require not base System.IDisposable
+error NOSFY001 (27,13): Expected what the effect flags: 'reference', 'conversion', an attribute such as '[System.Obsolete]', 'modifier', a name test such as 'suffix="Async"', 'file=' or 'base', found 'not'
+  27 |     require not base System.IDisposable
      |             ^^^
 
-error NOSFY002 (35,12): 'forbid base' is not supported by this version of the rules compiler; to flag where a type is used as a base, write 'forbid reference' with the type, or test 'base' under 'on'
-  35 |     forbid base System.IDisposable
+error NOSFY002 (31,12): 'forbid base' is not supported by this version of the rules compiler; to flag where a type is used as a base, write 'forbid reference' with the type, or test 'base' under 'on'
+  31 |     forbid base System.IDisposable
      |            ^^^^
 
 No analyzer generated.

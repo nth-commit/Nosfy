@@ -4,10 +4,6 @@ rule REL001 "'or' joins whole tests"
     require base Requests.IHandler<_> or Requests.IHandler<_, _>
         on class
 
-rule REL002 "The old 'implements'"
-    require implements System.IDisposable
-        on class
-
 rule REL003 "Which declarations"
     require base System.IDisposable
 

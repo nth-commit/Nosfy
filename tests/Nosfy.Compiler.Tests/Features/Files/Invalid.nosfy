@@ -39,7 +39,3 @@ rule FIN009 "An empty glob"
 rule FIN010 "Two globs"
     require file="{name}.cs"|"{name}.g.cs"
         on class
-
-rule FIN011 "The old file form"
-    forbid file "*.g.cs"
-        on class

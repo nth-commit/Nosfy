@@ -20,7 +20,3 @@ rule BAD004 "Expression among the tests of 'inside'"
     forbid reference System.Console
         inside method
             expression
-
-rule BAD005 "The earlier bare 'expression' clause"
-    forbid reference System.Console
-        not expression

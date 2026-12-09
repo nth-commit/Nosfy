@@ -59,35 +59,6 @@ After a line that didn't parse, the lines below it in the same rule or case get 
 
 An effect's lines have an order of their own: the occurrence first, then the clauses. An occurrence after a clause is `The occurrence comes first under 'forbid', before the clauses`. When the occurrence is on the verb's line, a second one under it is `The occurrence is on the 'forbid' line, so the lines under it are clauses: 'on', 'inside', 'outside', 'via' or 'where'; to give the occurrence lines of its own, put 'forbid' alone on its line and the occurrence under it`. A clause word in the middle of a line is reported as `'inside' is a clause, so it goes on a line of its own, indented under the verb`.
 
-### Removed forms
-
-The compiler reports a form the language no longer has with the form that replaced it, in the error at that place:
-
-| Written | Reported as |
-|---|---|
-| `effect` block | `… found identifier 'effect'; there is no 'effect' block: write 'forbid' or 'require', then the occurrence and its clauses, as in 'forbid reference System.Console' with 'inside method' under it` |
-| `forbid System.Console` | `… found identifier 'System'; to report where a symbol is used, write 'reference' before it, as in 'forbid reference System.Console'` |
-| `restrict X` | `… 'restrict X to P' is gone: write 'forbid reference X' with 'outside P' under it` |
-| `when D` | `… 'when' is now 'on', which tests the declaration that owns the part, as in 'require modifier sealed' with 'on class' under it` |
-| `in D` as a clause | `… write 'inside X' for where an occurrence is written, or 'declared in X' for the declarations around a symbol` |
-| `to P` as a clause | `… 'to' only follows a conversion's types, as in 'conversion A to B'; for where an occurrence may be, write 'outside P'` |
-| `derives X`, `implements X` | `'derives' is not a test; write 'base X', which holds when a base class or interface, at any depth, matches X` |
-| `is X` | `'is' is not a test; write 'any X' for X and the types deriving from or implementing it, or 'base X' for those types alone` |
-| `neither`, `typeparam`, `localfunction` alone on a line | `'neither' is not a test; 'neither' is now 'except'`, `… write 'type_parameter'`, `… write 'local_function'` |
-| `attribute A` | `… write an attribute in brackets, as in '[System.Obsolete]'` |
-| `prefix "I"`, `file "G"` | `Expected '=', found string "I"; write 'prefix=' and the value, with nothing between, as in 'prefix="Async"'` |
-| `case pascal` in a name test | `… write 'capitalization=pascal_case', or another style` |
-| `parameters (…)` | `… write the parameter list after the name or kind, as in 'WriteLine(string)', or 'method(.., Order, ..)' for a parameter anywhere` |
-| `{site}` in a message | `'{site}' is now '{member}', the member or type the occurrence is written in` |
-| `{target}` in a message | `'{target}' is gone from messages; write what the target is: {symbol} for a reference's symbol, {attribute}, {modifier} or {file} for a part, {to} for a conversion's type, or {expected} for what a 'require' asks for` |
-| `substitute "…"` | `` … write 'rename to "…"' for a declaration's name, or 'replace with `…`' for a reference's code `` |
-| `todo "…"` | `… write '$todo("note")' inside a template` |
-| `remove statement` | `… 'remove statement' is gone; write the change with 'replace with', or as a 'custom' fix` |
-| `forbid A as B` | `… write a conversion as 'conversion X to Y'` |
-| `assembly X` as a test | `… the 'assembly' test is gone; test the namespace instead, as in 'Contoso.Orders.**'` |
-| `add [A] on site` | `… write 'to member' or 'to type'` (`'from member' or 'from type'` after `remove`) |
-| `add [A] [B]` | `Write the attributes in one pair of brackets, separated by commas, as in 'add [System.Obsolete, System.Serializable]'` |
-
 ### `using`
 
 `using` was removed from the language, and [`alias`](files.md#aliases) shortens names in its place. The compiler reports each `using` line with the alias to write, as in `There is no 'using'; write names in full, or shorten them with 'alias', as in 'alias Mvc = Microsoft.AspNetCore.Mvc'`.

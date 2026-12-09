@@ -60,25 +60,3 @@ rule EFF013 "'not inside'"
 rule EFF014 "'inside not'"
     forbid reference System.Console
         inside not Contoso.Api
-
-rule EFF015 "The old 'effect' block"
-    effect
-        forbid reference System.Console
-
-rule EFF016 "The old 'when'"
-    forbid [System.Obsolete]
-        when method
-
-rule EFF017 "The old 'in'"
-    forbid reference System.Console
-        in Contoso.Api
-
-rule EFF018 "The old 'restrict'"
-    restrict System.Console
-
-rule EFF019 "The old 'as'"
-    forbid System.Linq.IQueryable as System.Collections.IEnumerable
-
-rule EFF020 "The old 'at'"
-    forbid modifier sealed
-        at method

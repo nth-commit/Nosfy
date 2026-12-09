@@ -42,16 +42,8 @@ error NOSFY003 (48,16): A name has one 'prefix=', and this is its second; give t
   48 |     prefix="I" prefix="T"
      |                ^^^^^^^^^^
 
-error NOSFY001 (51,20): Expected '=', found string "I"; write 'prefix=' and the value, with nothing between, as in 'prefix="Async"'
-  51 |     require prefix "I"
-     |                    ^^^
-
-error NOSFY001 (55,40): Expected the end of the line, found 'case'; write 'capitalization=pascal_case', or another style
-  55 |     require capitalization=pascal_case case camel
-     |                                        ^^^^
-
-error NOSFY001 (59,28): Expected pascal_case, camel_case, all_upper, all_lower or first_word_upper, found identifier 'snake_case'
-  59 |     require capitalization=snake_case
+error NOSFY001 (51,28): Expected pascal_case, camel_case, all_upper, all_lower or first_word_upper, found identifier 'snake_case'
+  51 |     require capitalization=snake_case
      |                            ^^^^^^^^^^
 
 No analyzer generated.

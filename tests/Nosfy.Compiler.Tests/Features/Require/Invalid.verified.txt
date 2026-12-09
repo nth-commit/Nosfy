@@ -18,16 +18,8 @@ error NOSFY003 (17,13): A const needs a constant value, so adding the keyword ca
   17 |     require modifier const
      |             ^^^^^^^^^^^^^^
 
-error NOSFY001 (21,5): Expected a setting, an effect ('forbid' or 'require'), 'case', 'fix' or an example, found identifier 'effect'; there is no 'effect' block: write 'forbid' or 'require', then the occurrence and its clauses, as in 'forbid reference System.Console' with 'inside method' under it
-  21 |     effect
-     |     ^^^^^^
-
-error NOSFY001 (27,9): Expected the occurrence, or a clause: 'on', 'inside', 'outside', 'via', 'not via' or 'where', found identifier 'when'; 'when' is now 'on', which tests the declaration that owns the part, as in 'require modifier sealed' with 'on class' under it
-  27 |         when class
-     |         ^^^^
-
-error NOSFY003 (30,12): This rule's declarations are classes and structs, which can't be 'virtual', so it would never report; 'modifier virtual' goes on methods, properties and events
-  30 |     forbid modifier virtual
+error NOSFY003 (21,12): This rule's declarations are classes and structs, which can't be 'virtual', so it would never report; 'modifier virtual' goes on methods, properties and events
+  21 |     forbid modifier virtual
      |            ^^^^^^^^^^^^^^^^
 
 No analyzer generated.

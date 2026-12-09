@@ -193,26 +193,13 @@ namespace Nosfy.Compiler.Language
             {
                 report = report.With(report.Span, ClauseInTests(word, error));
             }
-            else if (word != null && Replaced(word, error) is { } hint)
+            else if (word != null && Misread(word, error) is { } hint)
             {
                 report = report.With(report.Span, $"{report.Message}; {hint}");
             }
             else if (error.At == Position.Parameter_Choice && report.Found != "the end of the line")
             {
                 report = report.With(report.Span, $"{report.Message}; a parameter list holds parameter types and '..', as in 'Join(.., char, ..)'");
-            }
-            else if (error.At == Position.Occurrence_Choice && report.Found == "'custom'")
-            {
-                report = report.With(report.Span, $"{report.Message}; to test a reference with a method that takes a Reference, write 'where custom M'; to test the symbol it refers to, put 'reference' on a line of its own under the verb, with its tests indented under it");
-            }
-            else if (error.At == Position.Occurrence_Choice && word != null && error.Path.Count > 0
-                && TreeReading.Leaves(error.Path[error.Path.Count - 1]).Concat(TreeReading.Leaves(error.Node)).Any(l => l.Token.Text == "as"))
-            {
-                report = report.With(report.Span, $"{report.Message}; write a conversion as 'conversion X to Y'");
-            }
-            else if (error.At == Position.Occurrence_Choice && word is "at")
-            {
-                report = report.With(report.Span, $"{report.Message}; leave out 'at', and write the declaration's test under 'on'");
             }
             else if (error.At == Position.Occurrence_Choice && report.Found.StartsWith("identifier '", System.StringComparison.Ordinal))
             {
@@ -221,11 +208,6 @@ namespace Nosfy.Compiler.Language
             else if (TokenBefore(error) is { Kind: TokenKind.Keyword, Text: "either" or "except" } list && report.Found != "the end of the line")
             {
                 report = report.With(report.Span, $"{report.Message}; '{list.Text}' takes the lines indented under it, one test on each, as in '{list.Text}' over 'public' and 'protected'");
-            }
-            else if (TokenBefore(error) is { Kind: TokenKind.Identifier } removed && Replaced(removed.Text, error) is { } replacedHint)
-            {
-                // A word the language no longer has reads as a name, so the error lands on the word after it.
-                report = report.With(removed.Span, $"'{removed.Text}' is not a test; {replacedHint}");
             }
             else if (AfterTest(error) && word != null && ClauseOf(error) is { } placeClause && word is not ("or" or "not"))
             {
@@ -304,45 +286,12 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <summary>
-        /// What replaced a word of the language's earlier syntax, where the parser found it; null
-        /// for a word that is still the language's, where nothing more needs saying.
+        /// A hint for a word of the language found where it reads as something else; null when
+        /// nothing more needs saying.
         /// </summary>
-        private static string? Replaced(string word, Diagnostic error) => word switch
+        private static string? Misread(string word, Diagnostic error) => word switch
         {
-            "effect" => "there is no 'effect' block: write 'forbid' or 'require', then the occurrence and its clauses, as in 'forbid reference System.Console' with 'inside method' under it",
-            "restrict" => "'restrict X to P' is gone: write 'forbid reference X' with 'outside P' under it",
-            "when" => "'when' is now 'on', which tests the declaration that owns the part, as in 'require modifier sealed' with 'on class' under it",
-            "in" when error.Path.Any(n => n.Kind == Kind.Selector) => "a selector tests a symbol on its own; write 'declared in X' for the declarations around it",
-            "in" => "write 'inside X' for where an occurrence is written, or 'declared in X' for the declarations around a symbol",
-            "to" => "'to' only follows a conversion's types, as in 'conversion A to B'; for where an occurrence may be, write 'outside P'",
-            "as" => "write a conversion as 'conversion X to Y'",
-            "neither" or "typeparam" or "localfunction" => RemovedTestWord(word),
-            "local function" => "write 'local_function'",
-            "statement" when error.Path.Any(n => n.Kind == Kind.FixAction) || TokenBefore(error) is { Text: "remove" } => "'remove statement' is gone; write the change with 'replace with', or as a 'custom' fix",
-            "assembly" when InTests(error) => "the 'assembly' test is gone; test the namespace instead, as in 'Contoso.Orders.**'",
-            "derives" or "implements" => "write 'base X', which holds when a base class or interface, at any depth, matches X",
-            "is" => "write 'any X' for X and the types deriving from or implementing it, or 'base X' for those types alone",
-            "attribute" => "write an attribute in brackets, as in '[System.Obsolete]'",
-            "parameters" => "write the parameter list after the name or kind, as in 'WriteLine(string)', or 'method(.., Order, ..)' for a parameter anywhere",
-            "todo" => "write '$todo(\"note\")' inside a template",
-            "site" => "write 'to member' or 'to type'",
-            "on" when error.Path.Any(n => n.Kind == Kind.FixAction) => error.Path.Any(n => n.Kind == Kind.FixAction && TreeReading.FirstLeaf(n)?.Token.Text == "remove")
-                ? "write 'from member' or 'from type'"
-                : "write 'to member' or 'to type'",
             "declared" when error.Path.Any(n => n.Kind is Kind.Effect or Kind.EffectLine) && !InTests(error) => "'declared in' tests the declarations around a symbol; for where an occurrence is written, write 'inside X'",
-            "case" when error.Path.Any(n => n.Kind is Kind.Tests or Kind.Test or Kind.Part or Kind.Occurrence or Kind.Effect or Kind.EffectLine) => "write 'capitalization=pascal_case', or another style",
-            "prefix" or "suffix" or "word" or "capitalization" when error.At is Position.Facet_Prefix_Equals or Position.Facet_Suffix_Equals or Position.Facet_Word_Equals or Position.Facet_Capitalization_Equals => $"write '{word}=' and the value, as in '{word}={(word == "capitalization" ? "pascal_case" : "\"Async\"")}'",
-            "(" => "parentheses only hold a parameter list after a name or kind; to group tests, put them on lines of their own, indented under the line they refine",
-            "expression" => "write 'inside expression' or 'outside expression' as a clause",
-            _ => null,
-        };
-
-        /// <summary>What replaced a test word of the language's earlier syntax that now reads as a name; null for any other word.</summary>
-        internal static string? RemovedTestWord(string word) => word switch
-        {
-            "neither" => "'neither' is now 'except'",
-            "typeparam" => "write 'type_parameter'",
-            "localfunction" => "write 'local_function'",
             _ => null,
         };
 

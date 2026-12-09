@@ -6,12 +6,8 @@ error NOSFY002 (5,13): A type argument on an attribute type is not supported by 
    5 |     forbid [Contoso.Tag<int>]
      |             ^^^^^^^^^^^^^^^^
 
-error NOSFY001 (8,12): Expected what the effect flags: 'reference', 'conversion', an attribute such as '[System.Obsolete]', 'modifier', a name test such as 'suffix="Async"', 'file=' or 'base', found identifier 'attribute'; write an attribute in brackets, as in '[System.Obsolete]'
-   8 |     forbid attribute System.Obsolete
-     |            ^^^^^^^^^
-
-error NOSFY003 (12,9): 'via' tests what a value is passed to, so it goes with 'reference' or 'conversion', and this effect flags an attribute
-  12 |         via System.Console
+error NOSFY003 (9,9): 'via' tests what a value is passed to, so it goes with 'reference' or 'conversion', and this effect flags an attribute
+   9 |         via System.Console
      |         ^^^
 
 No analyzer generated.

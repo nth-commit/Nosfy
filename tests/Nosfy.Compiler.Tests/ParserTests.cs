@@ -133,8 +133,6 @@ namespace Nosfy.Compiler.Tests
         [InlineData("forbid System.Console", "write 'reference' before it, as in 'forbid reference System.Console'")]
         [InlineData("forbid reference type not nested", "each test goes on a line of its own")]
         [InlineData("forbid reference System.Console\n        inside not method", "write 'outside method'")]
-        [InlineData("forbid reference System.Console\n        in method", "write 'inside X' for where an occurrence is written")]
-        [InlineData("forbid reference (System.Console)", "parentheses only hold a parameter list")]
         public void Reports_test_errors(string effect, string message)
         {
             var diagnostics = NosfyGenerator.Compile("Test.nosfy", $"namespace Contoso\n\nrule TEST1 \"Title\"\n    {effect}\n").Diagnostics.Where(d => d.IsError);

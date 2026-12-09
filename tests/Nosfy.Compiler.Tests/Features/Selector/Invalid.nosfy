@@ -18,15 +18,3 @@ selector Empty =
 
 selector Both = class
     struct
-
-selector Grouped = (class or struct)
-
-selector OldNeither
-    neither
-        class
-
-selector OldTypeParam
-    typeparam
-
-selector OldAssembly
-    assembly Contoso.*

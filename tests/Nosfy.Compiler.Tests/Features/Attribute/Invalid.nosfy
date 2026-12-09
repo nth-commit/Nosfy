@@ -4,9 +4,6 @@ rule ATT001 "Two attributes in one occurrence"
 rule ATT002 "Closed generic attribute names"
     forbid [Contoso.Tag<int>]
 
-rule ATT003 "The old attribute form"
-    forbid attribute System.Obsolete
-
 rule ATT004 "An attribute on a reference"
     forbid [System.Obsolete]
         via System.Console

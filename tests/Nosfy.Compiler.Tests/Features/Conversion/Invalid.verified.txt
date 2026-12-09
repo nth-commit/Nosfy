@@ -26,40 +26,36 @@ error NOSFY002 (34,9): 'substitute' for a rule that flags conversions is not sup
   34 |         substitute `ToListAsync()`
      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY001 (37,48): Expected the end of the line, found identifier 'as'; write a conversion as 'conversion X to Y'
-  37 |     forbid reference System.Linq.IQueryable<_> as System.Collections.IEnumerable
-     |                                                ^^
-
-error NOSFY001 (40,51): Expected a test, such as a name, a kind or a modifier, found the end of the line
-  40 |     forbid conversion System.Linq.IQueryable<_> to
+error NOSFY001 (37,51): Expected a test, such as a name, a kind or a modifier, found the end of the line
+  37 |     forbid conversion System.Linq.IQueryable<_> to
      |                                                   ^
 
-error NOSFY001 (43,48): Expected 'to' and the type converted to, as in 'conversion System.Linq.IQueryable to System.Collections.IEnumerable', found the end of the line
-  43 |     forbid conversion System.Linq.IQueryable<_>
+error NOSFY001 (40,48): Expected 'to' and the type converted to, as in 'conversion System.Linq.IQueryable to System.Collections.IEnumerable', found the end of the line
+  40 |     forbid conversion System.Linq.IQueryable<_>
      |                                                ^
 
-error NOSFY001 (47,16): 'via' is a clause, so it goes on a line of its own, indented under the verb
-  47 |         inside via System.Linq.Queryable.*
+error NOSFY001 (44,16): 'via' is a clause, so it goes on a line of its own, indented under the verb
+  44 |         inside via System.Linq.Queryable.*
      |                ^^^
 
-error NOSFY003 (52,9): 'via' tests what a value is passed to, so it goes with 'reference' or 'conversion', and this effect flags an attribute
-  52 |         via System.Linq.Queryable.*
+error NOSFY003 (49,9): 'via' tests what a value is passed to, so it goes with 'reference' or 'conversion', and this effect flags an attribute
+  49 |         via System.Linq.Queryable.*
      |         ^^^
 
-error NOSFY001 (56,16): Expected a test, such as a name, a kind or a modifier, found the end of the line
-  56 |         not via
+error NOSFY001 (53,16): Expected a test, such as a name, a kind or a modifier, found the end of the line
+  53 |         not via
      |                ^
 
-error NOSFY003 (60,9): 'on' tests the declaration that owns a part, such as a modifier; a conversion's types are tested on its line, and where it is written by 'inside' or 'outside'
-  60 |         on method
+error NOSFY003 (57,9): 'on' tests the declaration that owns a part, such as a modifier; a conversion's types are tested on its line, and where it is written by 'inside' or 'outside'
+  57 |         on method
      |         ^^
 
-error NOSFY003 (64,9): 'where' tests a reference with a 'custom' method that takes a Reference, and this effect flags a conversion
-  64 |         where custom IsQuery
+error NOSFY003 (61,9): 'where' tests a reference with a 'custom' method that takes a Reference, and this effect flags a conversion
+  61 |         where custom IsQuery
      |         ^^^^^
 
-error NOSFY001 (66,24): 'via' is a clause of an effect, and a selector tests a symbol on its own
-  66 | selector ViaSelector = via System.Linq.Queryable.*
+error NOSFY001 (63,24): 'via' is a clause of an effect, and a selector tests a symbol on its own
+  63 | selector ViaSelector = via System.Linq.Queryable.*
      |                        ^^^
 
 No analyzer generated.

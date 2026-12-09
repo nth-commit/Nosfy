@@ -18,8 +18,4 @@ error NOSFY003 (22,13): 'expression' stands alone on an 'inside' or 'outside' li
   22 |             expression
      |             ^^^^^^^^^^
 
-error NOSFY001 (26,13): Expected a clause: 'on', 'inside', 'outside', 'via', 'not via' or 'where', found 'expression'; write 'inside expression' or 'outside expression' as a clause
-  26 |         not expression
-     |             ^^^^^^^^^^
-
 No analyzer generated.

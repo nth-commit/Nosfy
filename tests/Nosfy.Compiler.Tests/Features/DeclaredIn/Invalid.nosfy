@@ -1,6 +1,3 @@
-// The earlier `in` in a selector is `declared in`.
-selector InOrders = in Contoso.Orders
-
 // `inside` tests where an occurrence is written, and a selector tests a symbol on its own.
 selector InsideOrders = inside Contoso.Orders
 

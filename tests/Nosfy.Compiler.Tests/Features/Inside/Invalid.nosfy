@@ -1,7 +1,3 @@
-rule INS001 "The earlier 'in' clause"
-    forbid reference System.Console
-        in Contoso.Cli
-
 rule INS002 "Nothing after inside"
     forbid reference System.Console
         inside

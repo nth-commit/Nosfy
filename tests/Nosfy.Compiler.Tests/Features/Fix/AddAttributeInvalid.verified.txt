@@ -22,8 +22,4 @@ error NOSFY003 (36,34): Write 'from type' after 'remove'
   36 |         remove [System.Obsolete] to type
      |                                  ^^^^^^^
 
-error NOSFY001 (42,16): Expected an attribute in brackets, as in 'remove [System.Obsolete]', or a modifier, found identifier 'statement'; 'remove statement' is gone; write the change with 'replace with', or as a 'custom' fix
-  42 |         remove statement
-     |                ^^^^^^^^^
-
 No analyzer generated.

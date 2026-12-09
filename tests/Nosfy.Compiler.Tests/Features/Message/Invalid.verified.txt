@@ -10,20 +10,12 @@ error NOSFY001 (10,13): Unterminated string
   10 |     message "no closing quote
      |             ^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (14,13): '{target}' is gone from messages; write what the target is: {symbol} for a reference's symbol, {attribute}, {modifier} or {file} for a part, {to} for a conversion's type, or {expected} for what a 'require' asks for
-  14 |     message "{target} is used"
-     |             ^^^^^^^^^^^^^^^^^^
-
-error NOSFY003 (18,13): '{site}' is now '{member}', the member or type the occurrence is written in
-  18 |     message "{site} uses the console"
-     |             ^^^^^^^^^^^^^^^^^^^^^^^^^
-
-error NOSFY003 (22,13): A '{' in message starts a placeholder; write '{{' for a brace of its own
-  22 |     message "a { b"
+error NOSFY003 (14,13): A '{' in message starts a placeholder; write '{{' for a brace of its own
+  14 |     message "a { b"
      |             ^^^^^^^
 
-error NOSFY003 (26,13): '{declaration}' prints the declaration that owns a flagged part, such as a modifier, and this message is for a rule that flags references
-  26 |     message "{declaration} uses the console"
+error NOSFY003 (18,13): '{declaration}' prints the declaration that owns a flagged part, such as a modifier, and this message is for a rule that flags references
+  18 |     message "{declaration} uses the console"
      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 No analyzer generated.

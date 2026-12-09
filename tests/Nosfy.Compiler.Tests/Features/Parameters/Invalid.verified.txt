@@ -6,16 +6,8 @@ error NOSFY003 (5,49): '_' stands for any type argument; a parameter list names 
    5 |     forbid reference System.String.Join(string, _)
      |                                                 ^
 
-error NOSFY001 (9,9): Expected the occurrence, or a clause: 'on', 'inside', 'outside', 'via', 'not via' or 'where', found identifier 'parameters'; write the parameter list after the name or kind, as in 'WriteLine(string)', or 'method(.., Order, ..)' for a parameter anywhere
-   9 |         parameters (string)
-     |         ^^^^^^^^^^
-
-error NOSFY001 (13,9): Expected the occurrence, or a clause: 'on', 'inside', 'outside', 'via', 'not via' or 'where', found identifier 'parameters'; write the parameter list after the name or kind, as in 'WriteLine(string)', or 'method(.., Order, ..)' for a parameter anywhere
-  13 |         parameters contains (char)
-     |         ^^^^^^^^^^
-
-error NOSFY001 (16,45): Expected '..' or a name, found 'class'; a parameter list holds parameter types and '..', as in 'Join(.., char, ..)'
-  16 |     forbid reference System.String.Join(.., class, ..)
+error NOSFY001 (8,45): Expected '..' or a name, found 'class'; a parameter list holds parameter types and '..', as in 'Join(.., char, ..)'
+   8 |     forbid reference System.String.Join(.., class, ..)
      |                                             ^^^^^
 
 No analyzer generated.

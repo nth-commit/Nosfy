@@ -1,29 +1,21 @@
-error NOSFY001 (2,5): Expected a setting, an effect ('forbid' or 'require'), 'case', 'fix' or an example, found identifier 'restrict'; 'restrict X to P' is gone: write 'forbid reference X' with 'outside P' under it
-   2 |     restrict System.Console
-     |     ^^^^^^^^
-
-error NOSFY001 (6,9): Expected the occurrence, or a clause: 'on', 'inside', 'outside', 'via', 'not via' or 'where', found 'to'; 'to' only follows a conversion's types, as in 'conversion A to B'; for where an occurrence may be, write 'outside P'
-   6 |         to Contoso.Cli
-     |         ^^
-
-error NOSFY001 (10,16): Expected a test, such as a name, a kind or a modifier, found the end of the line
-  10 |         outside
+error NOSFY001 (3,16): Expected a test, such as a name, a kind or a modifier, found the end of the line
+   3 |         outside
      |                ^
 
-error NOSFY001 (14,29): Expected the end of the line, found identifier 'Contoso'; for either of two places, join them with 'or', as in 'outside Contoso.Cli or Contoso.Web'
-  14 |         outside Contoso.Cli Contoso.Web
+error NOSFY001 (7,29): Expected the end of the line, found identifier 'Contoso'; for either of two places, join them with 'or', as in 'outside Contoso.Cli or Contoso.Web'
+   7 |         outside Contoso.Cli Contoso.Web
      |                             ^^^^^^^
 
-error NOSFY003 (18,9): 'not inside' is 'outside'; write 'outside Contoso.Cli'
-  18 |         not inside Contoso.Cli
+error NOSFY003 (11,9): 'not inside' is 'outside'; write 'outside Contoso.Cli'
+  11 |         not inside Contoso.Cli
      |         ^^^
 
-error NOSFY003 (23,17): A declaration isn't written in an expression lambda, so 'outside expression' goes with 'reference' or 'conversion', and this effect flags an attribute
-  23 |         outside expression
+error NOSFY003 (16,17): A declaration isn't written in an expression lambda, so 'outside expression' goes with 'reference' or 'conversion', and this effect flags an attribute
+  16 |         outside expression
      |                 ^^^^^^^^^^
 
-error NOSFY003 (27,9): 'outside not …' would need every declaration around the occurrence to match, the namespaces around it too; write 'inside Contoso.Cli' for a declaration around it to match
-  27 |         outside not Contoso.Cli
+error NOSFY003 (20,9): 'outside not …' would need every declaration around the occurrence to match, the namespaces around it too; write 'inside Contoso.Cli' for a declaration around it to match
+  20 |         outside not Contoso.Cli
      |         ^^^^^^^^^^^^^^^^^^^^^^^
 
 No analyzer generated.

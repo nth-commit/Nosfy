@@ -30,7 +30,7 @@ error NOSFY003 (36,22): 'where' tests the occurrence itself, so its 'custom IsDo
   36 |         where custom IsDomain
      |                      ^^^^^^^^
 
-error NOSFY001 (40,9): Expected the occurrence, or a clause: 'on', 'inside', 'outside', 'via', 'not via' or 'where', found 'custom'; to test a reference with a method that takes a Reference, write 'where custom M'; to test the symbol it refers to, put 'reference' on a line of its own under the verb, with its tests indented under it
+error NOSFY001 (40,9): Expected the occurrence, or a clause: 'on', 'inside', 'outside', 'via', 'not via' or 'where', found 'custom'
   40 |         custom InAsync
      |         ^^^^^^
 

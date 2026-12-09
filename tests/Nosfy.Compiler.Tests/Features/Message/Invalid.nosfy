@@ -10,14 +10,6 @@ rule MSG003 "Unterminated string"
     message "no closing quote
     forbid reference System.Console
 
-rule MSG004 "{target} is gone"
-    message "{target} is used"
-    forbid reference System.Console
-
-rule MSG005 "{site} is now {member}"
-    message "{site} uses the console"
-    forbid reference System.Console
-
 rule MSG006 "A lone brace"
     message "a { b"
     forbid reference System.Console

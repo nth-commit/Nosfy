@@ -17,15 +17,6 @@ rule REQ005 "Const"
     require modifier const
         on field
 
-rule REQ006 "The old effect block"
-    effect
-        require modifier sealed
-        on class
-
-rule REQ007 "The old 'when'"
-    require modifier sealed
-        when class
-
 rule REQ008 "Forbid on a kind that can't spell it"
     forbid modifier virtual
         on either

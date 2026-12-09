@@ -65,12 +65,7 @@ namespace Nosfy.Compiler.Binding
 
                     if (name.Length > 0 && name.All(ch => char.IsLetter(ch) || ch == '_'))
                     {
-                        problems.Add(Error(message.Span, name switch
-                        {
-                            "target" => $"'{{target}}' is gone from {what}s; write what the target is: {{symbol}} for a reference's symbol, {{attribute}}, {{modifier}} or {{file}} for a part, {{to}} for a conversion's type, or {{expected}} for what a 'require' asks for",
-                            "site" => $"'{{site}}' is now '{{member}}', the member or type the occurrence is written in",
-                            _ => $"Unknown placeholder '{{{name}}}' in {what}; use {{rule}}, {{symbol}}, {{declaration}}, {{member}}, {{attribute}}, {{modifier}}, {{file}}, {{from}}, {{to}}, {{expected}} or {{name}}",
-                        }));
+                        problems.Add(Error(message.Span, $"Unknown placeholder '{{{name}}}' in {what}; use {{rule}}, {{symbol}}, {{declaration}}, {{member}}, {{attribute}}, {{modifier}}, {{file}}, {{from}}, {{to}}, {{expected}} or {{name}}"));
                         i = close;
                         continue;
                     }

@@ -47,14 +47,6 @@ rule NIN012 "Two prefixes in a selector"
 selector Prefixed
     prefix="I" prefix="T"
 
-rule NIN013 "A name test written the old way"
-    require prefix "I"
-        on interface
-
-rule NIN014 "The old 'case'"
-    require capitalization=pascal_case case camel
-        on class
-
 rule NIN015 "An unknown capitalization"
     require capitalization=snake_case
         on class

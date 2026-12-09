@@ -54,28 +54,4 @@ error NOSFY003 (62,9): 'inside not …' would hold inside any declaration that d
   62 |         inside not Contoso.Api
      |         ^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY001 (65,5): Expected a setting, an effect ('forbid' or 'require'), 'case', 'fix' or an example, found identifier 'effect'; there is no 'effect' block: write 'forbid' or 'require', then the occurrence and its clauses, as in 'forbid reference System.Console' with 'inside method' under it
-  65 |     effect
-     |     ^^^^^^
-
-error NOSFY001 (70,9): Expected the occurrence, or a clause: 'on', 'inside', 'outside', 'via', 'not via' or 'where', found identifier 'when'; 'when' is now 'on', which tests the declaration that owns the part, as in 'require modifier sealed' with 'on class' under it
-  70 |         when method
-     |         ^^^^
-
-error NOSFY001 (74,9): Expected the occurrence, or a clause: 'on', 'inside', 'outside', 'via', 'not via' or 'where', found 'in'; write 'inside X' for where an occurrence is written, or 'declared in X' for the declarations around a symbol
-  74 |         in Contoso.Api
-     |         ^^
-
-error NOSFY001 (77,5): Expected a setting, an effect ('forbid' or 'require'), 'case', 'fix' or an example, found identifier 'restrict'; 'restrict X to P' is gone: write 'forbid reference X' with 'outside P' under it
-  77 |     restrict System.Console
-     |     ^^^^^^^^
-
-error NOSFY001 (80,12): Expected what the effect flags: 'reference', 'conversion', an attribute such as '[System.Obsolete]', 'modifier', a name test such as 'suffix="Async"', 'file=' or 'base', found identifier 'System'; write a conversion as 'conversion X to Y'
-  80 |     forbid System.Linq.IQueryable as System.Collections.IEnumerable
-     |            ^^^^^^
-
-error NOSFY001 (84,9): Expected the occurrence, or a clause: 'on', 'inside', 'outside', 'via', 'not via' or 'where', found identifier 'at'; leave out 'at', and write the declaration's test under 'on'
-  84 |         at method
-     |         ^^
-
 No analyzer generated.

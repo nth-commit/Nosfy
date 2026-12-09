@@ -38,8 +38,4 @@ error NOSFY003 (40,18): A 'require file=' gives the one file name each type must
   40 |     require file="{name}.cs"|"{name}.g.cs"
      |                  ^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY001 (44,17): Expected '=', found string "*.g.cs"; write 'file=' and the value, with nothing between, as in 'file="{name}.cs"'
-  44 |     forbid file "*.g.cs"
-     |                 ^^^^^^^^
-
 No analyzer generated.

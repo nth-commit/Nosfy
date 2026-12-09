@@ -4,13 +4,5 @@ rule PAR001 "'..' twice in a row"
 rule PAR002 "'_' is a type argument, not a parameter type"
     forbid reference System.String.Join(string, _)
 
-rule PAR003 "The old 'parameters' line"
-    forbid reference System.Console.WriteLine
-        parameters (string)
-
-rule PAR004 "The old 'parameters contains'"
-    forbid reference System.String.Join
-        parameters contains (char)
-
 rule PAR005 "A test other than a type name"
     forbid reference System.String.Join(.., class, ..)
