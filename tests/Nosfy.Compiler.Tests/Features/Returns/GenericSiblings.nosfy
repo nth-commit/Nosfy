@@ -30,3 +30,13 @@ selector EveryTask
 selector ActionAlone = returns System.Action
 
 selector EveryAction = returns System.Action or System.Action<_>
+
+// A parameter list holds exact types, so the warning has nothing to suggest there.
+selector TakesATask = method(System.Threading.Tasks.Task)
+
+// 'base Task' holds for a type deriving from Task<int>, since Task<int> derives from
+// Task, so it needs no warning. Under 'base', a name whose generic namesakes don't
+// derive from it still gets one.
+selector TaskTypes = base System.Threading.Tasks.Task
+
+selector ActionTypes = base System.Action

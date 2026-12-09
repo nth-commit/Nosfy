@@ -338,8 +338,15 @@ namespace Nosfy.ExampleRunner
                     .Where(sibling => sibling.Arity > 0)
                     .OrderBy(sibling => sibling.Arity)
                     .ToList();
+                // A parameter list holds exact types, so neither 'any' nor 'X<_>' could go there.
+                if (BoundNames.InParameters(condition).Any(n => n.Span == name.Span))
+                {
+                    return;
+                }
+
+                // 'base X' holds for a type deriving from X<T> when X<T> derives from X, as 'any X' does.
                 var named = BoundNames.In(condition).Select(n => n.Reference).ToHashSet();
-                var withAny = BoundNames.WithAny(condition).Any(n => n.Span == name.Span);
+                var withAny = BoundNames.WithAny(condition).Concat(BoundNames.UnderBase(condition)).Any(n => n.Span == name.Span);
                 if (siblings.Count == 0 || siblings.Any(sibling => named.Contains($"{name.Reference}`{sibling.Arity}"))
                     || (withAny && siblings.All(sibling => DerivesFrom(sibling, type))))
                 {

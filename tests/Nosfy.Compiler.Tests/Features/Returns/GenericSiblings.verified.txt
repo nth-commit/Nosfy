@@ -6,6 +6,10 @@ warning NOSFY014 (30,32): 'System.Action' is System.Action alone, not System.Act
   30 | selector ActionAlone = returns System.Action
      |                                ^^^^^^^^^^^^^
 
+warning NOSFY014 (42,29): 'System.Action' is System.Action alone, not System.Action<T> or the 15 other generic types of its name; write 'System.Action or System.Action<_>' for both
+  42 | selector ActionTypes = base System.Action
+     |                             ^^^^^^^^^^^^^
+
 matched TaskAlone (12,50): method C.Run()
   12 |             public System.Threading.Tasks.Task [|Run|]() => System.Threading.Tasks.Task.CompletedTask;
      |                                                  ^^^

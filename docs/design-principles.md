@@ -318,7 +318,7 @@ The cost is `access=private|none` where a rule means "private to C#", recorded i
 `returns System.Threading.Tasks.Task` matched `Task` alone, and a rule titled "awaitable methods" missed `Task<int>` while its examples passed. Two fixes were considered:
 
 - A name without type arguments matches every arity, as globs do, with a form such as `Task<>` for arity 0. It makes plain names and globs agree, but it widens a fully qualified name, against 2.6.
-- Keep exactness and warn. The example runner, which sees the compilation, reports NOSFY014 when a plain name is a non-generic type with generic namesakes, unless the rule also names one of them or takes the name with `any` and they derive from it.
+- Keep exactness and warn. The example runner, which sees the compilation, reports NOSFY014 when a plain name is a non-generic type with generic namesakes, unless the rule also names one of them, takes the name with `any` or `base` and they derive from it, or names it in a parameter list, where types are exact.
 
 The warning was chosen. It keeps names exact and points at the fix, `any Task`, where it applies.
 

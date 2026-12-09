@@ -64,7 +64,7 @@ namespace Nosfy.Compiler.Binding
         /// <summary>The names in a condition that `any` takes, as in `any System.Threading.Tasks.Task`.</summary>
         public static IEnumerable<BoundName> WithAny(BoundPredicate predicate) => predicate switch
         {
-            BoundOrPredicate { Operands: { Length: 2 } operands } when operands[1] is BoundRelationPredicate { Relation: BoundRelation.Base } relation && All(operands[0]).Select(n => n.Span).SequenceEqual(All(relation.Operand).Select(n => n.Span)) => All(operands[0]),
+            BoundOrPredicate { Operands: { Length: 2 } operands } when IsAny(operands) => All(operands[0]),
             BoundOrPredicate or => or.Operands.SelectMany(WithAny),
             BoundAndPredicate and => and.Operands.SelectMany(WithAny),
             BoundNotPredicate not => WithAny(not.Operand),
@@ -72,6 +72,45 @@ namespace Nosfy.Compiler.Binding
             BoundDeclaredInPredicate declaredIn => WithAny(declaredIn.Operand),
             BoundViaPredicate via => WithAny(via.Method),
             BoundInPredicate @in => WithAny(@in.Operand),
+            _ => Enumerable.Empty<BoundName>(),
+        };
+
+        /// <summary>Whether two alternatives are what `any X` binds to: X, or a base matching X.</summary>
+        private static bool IsAny(ImmutableArray<BoundPredicate> operands) =>
+            operands[1] is BoundRelationPredicate { Relation: BoundRelation.Base } relation
+            && All(operands[0]).Select(n => n.Span).SequenceEqual(All(relation.Operand).Select(n => n.Span));
+
+        /// <summary>
+        /// The names a `base` tests directly, as `System.Threading.Tasks.Task` in `base
+        /// System.Threading.Tasks.Task`: not those under `any`, in a type argument or in a
+        /// parameter list.
+        /// </summary>
+        public static IEnumerable<BoundName> UnderBase(BoundPredicate predicate, bool under = false) => predicate switch
+        {
+            BoundOrPredicate { Operands: { Length: 2 } operands } when IsAny(operands) => UnderBase(operands[0], under: false),
+            BoundRelationPredicate { Relation: BoundRelation.Base } relation => UnderBase(relation.Operand, under: true),
+            BoundRelationPredicate relation => UnderBase(relation.Operand, under: false),
+            BoundOrPredicate or => or.Operands.SelectMany(operand => UnderBase(operand, under)),
+            BoundAndPredicate and => and.Operands.SelectMany(operand => UnderBase(operand, under)),
+            BoundNotPredicate not => UnderBase(not.Operand, under),
+            BoundDeclaredInPredicate declaredIn => UnderBase(declaredIn.Operand, under: false),
+            BoundViaPredicate via => UnderBase(via.Method, under: false),
+            BoundInPredicate @in => UnderBase(@in.Operand, under: false),
+            BoundSymbolPredicate symbol when under => new[] { new BoundName(Definition(symbol.Reference), symbol.Span, BoundNameKind.Symbol) },
+            _ => Enumerable.Empty<BoundName>(),
+        };
+
+        /// <summary>The type names in a condition's parameter lists, which are exact types.</summary>
+        public static IEnumerable<BoundName> InParameters(BoundPredicate predicate) => predicate switch
+        {
+            BoundParametersPredicate parameters => All(parameters),
+            BoundOrPredicate or => or.Operands.SelectMany(InParameters),
+            BoundAndPredicate and => and.Operands.SelectMany(InParameters),
+            BoundNotPredicate not => InParameters(not.Operand),
+            BoundRelationPredicate relation => InParameters(relation.Operand),
+            BoundDeclaredInPredicate declaredIn => InParameters(declaredIn.Operand),
+            BoundViaPredicate via => InParameters(via.Method),
+            BoundInPredicate @in => InParameters(@in.Operand),
             _ => Enumerable.Empty<BoundName>(),
         };
 
