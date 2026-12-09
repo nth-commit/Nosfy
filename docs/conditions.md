@@ -79,7 +79,7 @@ The operand of `base`, `any`, `declared in` and `returns` is a test on its own: 
 A dotted name without wildcards names a symbol, resolved like a C# `cref`: the longest prefix that names a type, then a member of that type. `System.DateTime.Now` is a property. A name that is no type or member may name a namespace.
 
 - A type matches itself only. `any T` adds the types that derive from it or implement it: `any System.IO.Stream`.
-- A member matches itself and its overrides. A member that implements an interface member doesn't match the interface member's name.
+- A member matches itself and its overrides. An interface member also matches its implementations, implicit or explicit, so `System.IDisposable.Dispose` matches `Connection.Dispose` in a class that implements `IDisposable`. A method that happens to share the name, in a class that doesn't implement the interface, doesn't match.
 - A namespace matches itself, not the namespaces inside it. `Contoso.Orders.**` covers those, and so does `declared in Contoso.Orders` for the symbols in them.
 - A method name matches every overload. Narrow it with a parameter list: `System.Console.WriteLine(string)`.
 - A generic name without type arguments matches the name at every arity: `System.Collections.Generic.List` covers `List<T>`. A generic name's type arguments are tests of one type each. See [Type arguments](#type-arguments).

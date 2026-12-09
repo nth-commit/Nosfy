@@ -14,20 +14,32 @@ reported FBD003 (warning) (35,48): A virtual member: its overrides too
   35 |             public string Describe() => this.[|ToString|]();
      |                                                ^^^^^^^^
 
-reported FBD004 (warning) (45,67): An open generic: every construction
-  45 |             public object M() => new System.Collections.Generic.[|List<int>|]();
+reported FBD007 (warning) (62,30): An interface member: its implementations too
+  62 |                 connection.[|Dispose|]();
+     |                              ^^^^^^^
+
+reported FBD007 (warning) (63,47): An interface member: its implementations too
+  63 |                 ((System.IDisposable)quiet).[|Dispose|]();
+     |                                               ^^^^^^^
+
+reported FBD007 (warning) (64,30): An interface member: its implementations too
+  64 |                 disposable.[|Dispose|]();
+     |                              ^^^^^^^
+
+reported FBD004 (warning) (76,67): An open generic: every construction
+  76 |             public object M() => new System.Collections.Generic.[|List<int>|]();
      |                                                                   ^^^^^^^^^
 
-reported FBD005 (warning) (60,61): System.DateTime.Now is local time
-  60 |             public System.DateTime A() => System.DateTime.[|Now|];
+reported FBD005 (warning) (91,61): System.DateTime.Now is local time
+  91 |             public System.DateTime A() => System.DateTime.[|Now|];
      |                                                             ^^^
 
-reported FBD005 (warning) (62,61): System.DateTime.Today is local time
-  62 |             public System.DateTime D() => System.DateTime.[|Today|];
+reported FBD005 (warning) (93,61): System.DateTime.Today is local time
+  93 |             public System.DateTime D() => System.DateTime.[|Today|];
      |                                                             ^^^^^
 
-reported FBD006 (warning) (77,49): Lines under the occurrence all hold
-  77 |             public void M() => System.Console.[|Write|]("x");
+reported FBD006 (warning) (108,49): Lines under the occurrence all hold
+ 108 |             public void M() => System.Console.[|Write|]("x");
      |                                                 ^^^^^
 
-Examples: 6 passed, 0 failed.
+Examples: 7 passed, 0 failed.

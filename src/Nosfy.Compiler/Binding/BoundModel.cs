@@ -287,7 +287,7 @@ namespace Nosfy.Compiler.Binding
         BoundExpressionPredicate,
         BoundViaPredicate);
 
-    /// <summary>A name: a namespace, a type and its constructions, or a member and its overrides.</summary>
+    /// <summary>A name: a namespace, a type and its constructions, or a member, its overrides and its implementations.</summary>
     /// <param name="Reference">
     /// Dotted metadata-style name, e.g. "System.Collections.Generic.List`1", with any
     /// `alias` already expanded.

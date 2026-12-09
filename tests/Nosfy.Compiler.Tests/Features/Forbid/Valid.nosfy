@@ -36,6 +36,37 @@ rule FBD003 "A virtual member: its overrides too"
         }
         ```
 
+rule FBD007 "An interface member: its implementations too"
+    forbid reference System.IDisposable.Dispose
+
+    example ```
+        public sealed class Connection : System.IDisposable
+        {
+            public void Dispose() { }
+        }
+
+        public sealed class Quiet : System.IDisposable
+        {
+            void System.IDisposable.Dispose() { }
+        }
+
+        public class Plain
+        {
+            public void Dispose() { }
+        }
+
+        public class C
+        {
+            public void M(Connection connection, Quiet quiet, Plain plain, System.IDisposable disposable)
+            {
+                connection.[|Dispose|]();
+                ((System.IDisposable)quiet).[|Dispose|]();
+                disposable.[|Dispose|]();
+                plain.Dispose();
+            }
+        }
+        ```
+
 rule FBD004 "An open generic: every construction"
     forbid reference System.Collections.Generic.List<_>
 

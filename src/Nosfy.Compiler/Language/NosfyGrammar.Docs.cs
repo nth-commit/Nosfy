@@ -117,7 +117,8 @@ namespace Nosfy.Compiler.Language
 
         /// <remarks>
         /// Each reference to a symbol the tests match. A member name matches
-        /// its overrides. <c>reference any</c> is every reference. <c>forbid</c>
+        /// its overrides and, for an interface member, its implementations.
+        /// <c>reference any</c> is every reference. <c>forbid</c>
         /// only. <c>{symbol}</c> prints the referenced symbol.
         /// </remarks>
         public sealed partial class ReferenceOccurrenceOccurrenceSyntax
@@ -337,7 +338,7 @@ namespace Nosfy.Compiler.Language
         /// A name, a pattern, a selector or a C# type keyword, with an
         /// optional parameter list. Without wildcards, the name is resolved
         /// like a C# cref and matches that symbol only: a type, not its
-        /// subtypes; a member and its overrides; a namespace, not the
+        /// subtypes; a member, its overrides and its implementations; a namespace, not the
         /// namespaces inside it. Without type arguments, a generic name
         /// matches every arity.
         /// </para>

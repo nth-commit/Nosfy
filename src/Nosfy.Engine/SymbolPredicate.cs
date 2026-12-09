@@ -57,7 +57,7 @@ namespace Nosfy.Engine
     public abstract class SymbolPredicate
     {
         /// <summary>
-        /// A name: a namespace, a type and its constructions, or a member and its overrides.
+        /// A name: a namespace, a type and its constructions, or a member, its overrides and its implementations.
         /// <paramref name="reference"/> is a dotted name using metadata arity for generics, e.g.
         /// "System.Collections.Generic.List`1". A type's subtypes don't match; `any X` is X or
         /// <see cref="Base"/> of X.
@@ -778,7 +778,8 @@ namespace Nosfy.Engine
 
             /// <summary>
             /// A type matches itself and its constructions, which share its name. A member matches
-            /// itself and its overrides, which share its name too.
+            /// itself, its overrides and, for an interface member, its implementations, which share
+            /// its name too. An explicit implementation is only reached through the interface.
             /// </summary>
             internal override Candidates CandidatesIn(Binding binding)
             {
@@ -825,7 +826,7 @@ namespace Nosfy.Engine
 
                         foreach (var target in members)
                         {
-                            if (IsOrOverrides(symbol, target))
+                            if (IsOverrideOrImplementation(symbol, target))
                             {
                                 return true;
                             }
@@ -835,18 +836,54 @@ namespace Nosfy.Engine
                 }
             }
 
-            private static bool IsOrOverrides(ISymbol symbol, ISymbol target)
+            /// <summary>Whether a member is the target, overrides it, or implements it when it is an interface member.</summary>
+            private static bool IsOverrideOrImplementation(ISymbol symbol, ISymbol target)
             {
                 if (symbol is IMethodSymbol { ReducedFrom: { } unreduced })
                 {
                     symbol = unreduced;
                 }
 
+                var @interface = target.ContainingType is { TypeKind: TypeKind.Interface } containing && !target.IsStatic ? containing : null;
                 for (var current = symbol; current != null; current = Overridden(current))
                 {
-                    if (SymbolEqualityComparer.Default.Equals(current.OriginalDefinition, target))
+                    if (SymbolEqualityComparer.Default.Equals(current.OriginalDefinition, target)
+                        || (@interface != null && Implements(current.OriginalDefinition, target, @interface)))
                     {
                         return true;
+                    }
+                }
+
+                return false;
+            }
+
+            /// <summary>
+            /// Whether <paramref name="member"/>, a definition, implements <paramref name="target"/>
+            /// for its type, implicitly or explicitly. A member of a derived interface that
+            /// implements it by a default body counts too.
+            /// </summary>
+            private static bool Implements(ISymbol member, ISymbol target, INamedTypeSymbol @interface)
+            {
+                if (member.ContainingType is not { } type || SymbolEqualityComparer.Default.Equals(type, @interface))
+                {
+                    return false;
+                }
+
+                foreach (var implemented in type.AllInterfaces)
+                {
+                    if (!SymbolEqualityComparer.Default.Equals(implemented.OriginalDefinition, @interface))
+                    {
+                        continue;
+                    }
+
+                    foreach (var candidate in implemented.GetMembers(target.Name))
+                    {
+                        if (SymbolEqualityComparer.Default.Equals(candidate.OriginalDefinition, target)
+                            && type.FindImplementationForInterfaceMember(candidate) is { } implementation
+                            && SymbolEqualityComparer.Default.Equals(implementation.OriginalDefinition, member))
+                        {
+                            return true;
+                        }
                     }
                 }
 

@@ -130,7 +130,7 @@ The occurrence describes what the rule reports. It is one of these:
 | A file | `file="G"`, one glob. See [Files](names-and-files.md#files) | `forbid`, `require` |
 | A base type | `base X`, or `base X or base Y`. See [require](#require) | `require` |
 
-A reference's tests go after `reference` and on the lines under it, and all test the referenced symbol. A reference matches its symbol by name: a type name is that type alone, and a member name is that member and its overrides. `any X` includes the types that derive from or implement X. A conversion's tests test the two types, and the lines under it refine the value's type.
+A reference's tests go after `reference` and on the lines under it, and all test the referenced symbol. A reference matches its symbol by name: a type name is that type alone, and a member name is that member, its overrides and, for an interface member, its implementations. `any X` includes the types that derive from or implement X. A conversion's tests test the two types, and the lines under it refine the value's type.
 
 An attribute, modifier, name, file or base type is a part of a declaration, and `on` tests the declaration that owns it. A part takes no lines under it, except `base`. An attribute, `modifier`, name test or `file=` under `on`, `inside` or `outside`, or in a selector, is a test of a declaration. See [Conditions](conditions.md#declarations).
 
