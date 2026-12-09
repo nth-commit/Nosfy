@@ -861,7 +861,7 @@ namespace Nosfy.ExampleRunner
                 if (resultPath != expectedPath)
                 {
                     Fail(example.Node.Span, FailureId, example.AfterPath == null
-                        ? $"{name}: the fix renamed the document to \"{resultPath}\"; say so with 'becomes in \"{resultPath}\"'"
+                        ? $"{name}: the fix renamed the document to \"{resultPath}\"; say so with 'becomes file=\"{resultPath}\"'"
                         : $"{name}: the 'becomes' block is in \"{expectedPath}\", but the fix left the document in \"{resultPath}\"");
                     return false;
                 }

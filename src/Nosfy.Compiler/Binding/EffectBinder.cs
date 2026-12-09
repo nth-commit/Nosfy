@@ -258,7 +258,7 @@ namespace Nosfy.Compiler.Binding
             {
                 case NosfyGrammar.ClauseWord.On:
                     return Fail<BoundPredicate>(Error(word.Span, occurrence == "a reference"
-                        ? "'on' tests the declaration that owns a part, such as a modifier; a reference's symbol is tested on the lines under 'reference', and where it is written by 'inside' or 'outside'"
+                        ? "'on' tests the declaration that owns a part, such as a modifier; a reference's symbol is tested on its line and the lines under the verb, and where it is written by 'inside' or 'outside'"
                         : $"'on' tests the declaration that owns a part, such as a modifier; {occurrence}'s types are tested on its line, and where it is written by 'inside' or 'outside'"));
                 case NosfyGrammar.ClauseWord.Via when !allowVia:
                     return Fail<BoundPredicate>(Error(word.Span, $"'via' tests what a value is passed to, so it goes with 'reference' or 'conversion', and this effect flags {occurrence}"));

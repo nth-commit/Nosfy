@@ -216,7 +216,7 @@ type not nested
 interface prefix="I" capitalization=pascal_case file="I*.cs"
 ```
 
-`not` takes the one test after it: `not class access=public` holds for a public symbol that isn't a class. A name's facets are one test, since the capitalization is checked after the prefix comes off, so they stand side by side. A `not` before several of them takes them in parentheses: `type not (prefix="I" capitalization=pascal_case)`. Without the parentheses it is an error, since it would read as negating the first facet alone. `not prefix="I"`, with one facet, needs none. Docs and samples write the kind first, then attributes, then `key=` tests.
+`not` takes the one test after it: `not class access=public` holds for a public symbol that isn't a class. A name's facets are one test, since the capitalization is checked after the prefix comes off, so they stand side by side. A `not` before several of them takes them in parentheses: `type not (prefix="I" capitalization=pascal_case)`. Without the parentheses it is an error, since it would read as negating the first facet alone. `not prefix="I"`, with one facet, needs none. Docs and samples write attributes first, then the kind, then `key=` tests, as in `[Xunit.Fact] method access=public`.
 
 A parameter list may follow the last test, and goes with it: `access=public method(.., System.Threading.CancellationToken)`. Anything else, such as a name, goes on a line of its own under it.
 

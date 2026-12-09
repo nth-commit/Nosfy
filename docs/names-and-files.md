@@ -26,7 +26,7 @@ A name test is made of facets:
 | `capitalization=C` | Has the capitalization `C`, once the prefix and suffix are removed. See [Capitalization](#capitalization) |
 | `word="W"` | Has `W` as one of its words |
 
-Each facet takes one value or alternatives separated by `|`: `prefix="Is"|"Has"`, `capitalization=pascal_case|camel_case`. A facet's key, its `=` and its value are written with nothing between them. An empty string is an error.
+Each facet takes one value or alternatives separated by `|`: `prefix="Is"|"Has"`, `capitalization=pascal_case|camel_case`. Docs and samples write a facet's key, its `=` and its value with nothing between them. An empty string is an error.
 
 - The facets on one line join into one test of the name, so the prefix and suffix come off before the capitalization is checked. `prefix="I" capitalization=pascal_case` accepts `IRepository` and rejects `Item`.
 - A name has at most one `prefix=`, `suffix=`, `capitalization=` and `word=`. A second is an error that suggests putting the alternatives in one facet.

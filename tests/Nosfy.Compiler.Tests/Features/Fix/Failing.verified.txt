@@ -14,7 +14,7 @@ error NOSFY010 (51,9): FIX003 fix example 1 ("on a field"): the fixed code diffe
   51 |         example 1
      |         ^^^^^^^^^
 
-error NOSFY010 (66,9): FIX004 fix example: the fix renamed the document to "OrderService.cs"; say so with 'becomes in "OrderService.cs"'
+error NOSFY010 (66,9): FIX004 fix example: the fix renamed the document to "OrderService.cs"; say so with 'becomes file="OrderService.cs"'
   66 |         example file="Service.cs" ```
      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

@@ -58,12 +58,7 @@ A placeholder the rule's effect has nothing for is an error, as `{symbol}` in a 
 
 ```text
 forbid <occurrence>
-    <clause>
-    ...
-
-forbid
-    <occurrence>
-        <tests>
+    <tests that narrow the occurrence>
     <clause>
     ...
 
@@ -252,7 +247,7 @@ forbid conversion any System.Linq.IQueryable to any System.Collections.IEnumerab
 `conversion X to Y` flags a value whose type matches X where it converts to a type that matches Y and doesn't match X. The example above flags an `IQueryable<T>` passed where an `IEnumerable<T>` is expected, as in `db.Orders.ToList()`. A query that stays a query, as in `db.Orders.Where(…)`, converts to a type that still matches X, so it isn't flagged. Neither is a conversion to the non-generic `IQueryable`, since that type matches X itself.
 
 - X and Y test a type on their own, as the operand of `base` does. Each may join tests with `or`: `conversion class or interface to not object`. A type name is that type alone, so `any` includes the types that derive from or implement it.
-- Lines under the conversion, when it stands under the verb, refine X. The clauses test the place of the conversion: `inside`, `outside`, `inside expression` and `outside expression` apply where it occurs.
+- Lines under the verb that aren't clauses refine X. The clauses test the place of the conversion: `inside`, `outside`, `inside expression` and `outside expression` apply where it occurs.
 - `via M` holds when the value is an argument of a method, constructor, indexer or delegate that matches M, tested on its own. An extension method's receiver is its first argument, so `db.Orders.ToList()` goes via `System.Linq.Enumerable.ToList`. A conversion that isn't an argument, as in an assignment, a return, a cast or a `foreach`, goes via nothing: `via M` doesn't hold for it and `not via M` does. Above, `not via System.Linq.Queryable.*` leaves alone the sequences that `Join`, `Union` and the other Queryable operators take as `IEnumerable<T>` and translate to SQL.
 - `via` belongs to a reference or a conversion. On a part it is an error. For a reference, `via M` holds when the value the reference reads is an argument of M, as `System.DateTime.Now` is in `Log(System.DateTime.Now)`.
 - A conversion is any implicit or explicit conversion the compiler applies to a value whose type differs from its target type: an argument, an extension method's receiver, an assignment, a return, a cast, an initializer, a collection element. A `foreach` converts its collection to the type that declares the `GetEnumerator` it calls.

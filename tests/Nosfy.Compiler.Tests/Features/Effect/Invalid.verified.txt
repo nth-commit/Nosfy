@@ -26,7 +26,7 @@ error NOSFY001 (34,13): 'inside' is a clause, so it goes on a line of its own, i
   34 |             inside Contoso.Api
      |             ^^^^^^
 
-error NOSFY003 (38,9): 'on' tests the declaration that owns a part, such as a modifier; a reference's symbol is tested on the lines under 'reference', and where it is written by 'inside' or 'outside'
+error NOSFY003 (38,9): 'on' tests the declaration that owns a part, such as a modifier; a reference's symbol is tested on its line and the lines under the verb, and where it is written by 'inside' or 'outside'
   38 |         on method
      |         ^^
 

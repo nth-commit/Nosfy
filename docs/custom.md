@@ -62,15 +62,14 @@ A setup method runs once per compilation, for work such as looking up a type, an
 | `CancellationToken` | The analysis's cancellation token |
 
 - A method that takes a `Reference` tests the occurrence itself, so it goes under `where`, as in `where custom InAsyncCode`. `where` belongs to a reference occurrence. Everywhere else a `custom` tests a symbol: under `reference`, in a selector, under `on`, `inside` and `outside`, and after `base`, `any`, `declared in` and `returns`.
-- A method that takes an `ISymbol` under `reference` tests the referenced symbol. To join it to the reference's name, put `reference` alone under the verb, with the name and the `custom` on lines under it.
+- A method that takes an `ISymbol` on a line under the verb tests the referenced symbol, beside the name on the verb's line.
 - A `custom` condition runs after the conditions beside it, whatever order they are written in, so it sees only symbols they accept. Two `custom` conditions keep their written order.
 
 Here `IsObsolete` takes an `ISymbol` and tests the referenced symbol, beside its name:
 
 ```text
-forbid
-    reference System.Console
-        custom IsObsolete
+forbid reference System.Console
+    custom IsObsolete
     inside method
 ```
 
