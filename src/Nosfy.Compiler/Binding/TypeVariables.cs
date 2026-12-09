@@ -10,8 +10,8 @@ namespace Nosfy.Compiler.Binding
 {
     /// <summary>
     /// Type variables, as in <c>IHandler&lt;$T&gt;</c>: where a file writes them, and where they
-    /// may stand. A `require implements X` or `require derives X` binds them in its top-level
-    /// `implements` and `derives` conditions, and X uses them. They stand nowhere else yet.
+    /// may stand. A `require base X` binds them in the `base` lines under its `on` clause, and X
+    /// uses them. They stand nowhere else yet.
     /// </summary>
     internal static class TypeVariables
     {

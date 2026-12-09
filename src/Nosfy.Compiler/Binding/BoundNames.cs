@@ -56,7 +56,7 @@ namespace Nosfy.Compiler.Binding
 
         /// <summary>
         /// The names in a condition, each place once, not counting those inside the selectors it
-        /// uses. A `restrict` tests its occurrence's conditions twice.
+        /// uses.
         /// </summary>
         public static IEnumerable<BoundName> In(BoundPredicate predicate) =>
             All(predicate).GroupBy(name => name.Span).Select(place => place.First());

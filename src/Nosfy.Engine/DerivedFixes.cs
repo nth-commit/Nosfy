@@ -249,7 +249,7 @@ namespace Nosfy.Engine
     }
 
     /// <summary>
-    /// `substitute T` on a rule that flags declarations: renames the declaration to the template,
+    /// `rename to "T"` on a rule that flags declarations: renames the declaration to the template,
     /// with {name} its current name.
     /// </summary>
     public sealed class TemplateRenameFix : RenameFix
@@ -394,7 +394,8 @@ namespace Nosfy.Engine
 
         /// <summary>
         /// A template's text for a diagnostic: {0} the flagged symbol's simple name, {1} and {2}
-        /// the diagnostic's {target} and {site}.
+        /// the diagnostic's "target" and "site" arguments, which a template writes as {symbol}
+        /// and {member}.
         /// </summary>
         public static string Fill(string format, SyntaxNode root, Diagnostic diagnostic) =>
             string.Format(
@@ -478,7 +479,7 @@ namespace Nosfy.Engine
 namespace Nosfy.Engine
 {
     /// <summary>
-    /// `substitute T`: replaces the flagged reference with C#. A call is replaced with its
+    /// `replace with `T``: replaces the flagged reference with C#. A call is replaced with its
     /// arguments, a member access with its receiver, and a type name with what qualifies it;
     /// where only a type can go, T is a type. Names written in full, as in global::System.Text.Json.JsonSerializer, get a
     /// using directive and their short form.

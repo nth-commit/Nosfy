@@ -31,8 +31,8 @@ namespace Nosfy.Compiler.Binding
     }
 
     /// <summary>
-    /// Which declarations an effect's conditions can match, from kind keywords, `derives`,
-    /// `implements`, `parameters` and selectors, and which kinds can spell a modifier.
+    /// Which declarations an effect's conditions can match, from kind keywords, `base`,
+    /// parameter lists and selectors, and which kinds can spell a modifier.
     /// </summary>
     internal static class DeclarationKindsOf
     {
