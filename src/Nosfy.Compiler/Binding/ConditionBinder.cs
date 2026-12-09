@@ -290,7 +290,11 @@ namespace Nosfy.Compiler.Binding
 
                 if (facet && named)
                 {
-                    problems.Add(Error(part.Node.Span, "A name's facets are one test, so they stand side by side on the line"));
+                    // Two negated name tests mean "neither", which one 'not (…)' can't say: it would mean "not both".
+                    var negatedBefore = groups.Any(g => g.Not && g.Parts[0].Choice?.Value is NosfyGrammar.FacetSyntax or NosfyGrammar.FacetGroupHeaderPartHeaderPartSyntax);
+                    problems.Add(Error(part.Node.Span, not || negatedBefore
+                        ? $"A line holds one name test; to exclude names that match either, put this one on a line of its own, as '{(not ? "not " : "")}{EffectBinder.Written(part.Node)}'"
+                        : "A name's facets are one test, so they stand side by side on the line"));
                 }
 
                 named |= facet;

@@ -62,4 +62,8 @@ error NOSFY003 (43,60): 'declared in not X' would hold for almost every symbol, 
   43 | selector DeclaredInOrNot = declared in Contoso.**.Lines or not Contoso.**.Orders
      |                                                            ^^^
 
+error NOSFY003 (46,54): A line holds one name test; to exclude names that match either, put this one on a line of its own, as 'not (suffix="Impl")'
+  46 | selector TwoNegatedNames = type not (prefix="I") not (suffix="Impl")
+     |                                                      ^^^^^^^^^^^^^^^
+
 No analyzer generated.

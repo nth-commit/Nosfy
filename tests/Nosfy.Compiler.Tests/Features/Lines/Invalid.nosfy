@@ -41,3 +41,6 @@ selector AnyNot = any not System.Exception
 selector DeclaredInNot = declared in not Contoso.**.Orders
 
 selector DeclaredInOrNot = declared in Contoso.**.Lines or not Contoso.**.Orders
+
+// Two negated name tests mean "neither", so the second goes on a line of its own.
+selector TwoNegatedNames = type not (prefix="I") not (suffix="Impl")

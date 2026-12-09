@@ -156,3 +156,15 @@ selector NotAPredicate
             public bool Any() => true;
         }
         ```
+
+// Negated name tests on lines of their own each hold: a name that matches neither.
+selector NeitherName
+    class
+    not prefix="I"
+    not suffix="Impl"
+
+    example ```
+        public class [|Orders|] { }
+        public class IOrders { }
+        public class OrdersImpl { }
+        ```

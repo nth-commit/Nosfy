@@ -54,4 +54,8 @@ matched NotAPredicate (155,26): method Counter.Count()
  155 |             public int [|Count|]() => 0;
      |                          ^^^^^
 
-Examples: 11 passed, 0 failed.
+matched NeitherName (167,24): class Orders
+ 167 |         public class [|Orders|] { }
+     |                        ^^^^^^
+
+Examples: 12 passed, 0 failed.

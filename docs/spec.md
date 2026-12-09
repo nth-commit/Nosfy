@@ -1275,6 +1275,7 @@ Edge cases:
 - A name has at most one of each facet. A second `prefix=` is an error that suggests `|`.
 - A name's facets stand side by side. Another test between them, as in `prefix="I" interface capitalization=pascal_case`, is an error.
 - `not` before one facet negates it. `not` before several takes them in parentheses: `type not (prefix="I" capitalization=pascal_case)` holds for a type whose name fails the test. `not prefix="I" capitalization=pascal_case` is an error, and so is a `not` between facets.
+- Two name tests on one line are an error. With `not`, as in `type not (prefix="I") not (suffix="Impl")`, the error suggests a line for each: two `not` lines each hold, so they exclude names with either facet, while `not (prefix="I" suffix="Impl")` excludes names with both.
 - `prefix=` and `suffix=` compare text as written, ordinally. `prefix="I"` alone holds for `Item`. Add a capitalization to compare words: `prefix="I" capitalization=pascal_case` doesn't hold for `Item`.
 
 #### 6.12.1 Words
@@ -1981,6 +1982,7 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | Another test between a name's facets | NOSFY003 | `A name's facets are one test, so they stand side by side on the line` |
 | `not` before several facets, as in `type not prefix="I" capitalization=pascal_case` | NOSFY003 | `'not' takes all of a name's facets, so they go in parentheses after it: 'not (prefix="I" capitalization=pascal_case)'` |
 | `not` between facets | NOSFY003 | `'not' takes all of a name's facets, so it goes before them, with the facets in parentheses: 'not (prefix="I" capitalization=pascal_case)'` |
+| Two negated name tests on one line | NOSFY003 | `A line holds one name test; to exclude names that match either, put this one on a line of its own, as 'not (suffix="Impl")'` |
 | Parentheses around facets without `not` | NOSFY003 | `Parentheses hold a name's facets after 'not'; without 'not', write the facets side by side` |
 | An `or` side of several tests, as in `method or property not modifier=static` | NOSFY003 | `'or' joins single tests, and this side has several; for alternatives of several tests each, write 'either' with one alternative on each line under it` |
 | `either` or `except` as a side of `or` | NOSFY003 | `'either' takes its alternatives on the lines indented under it, so it can't be one side of 'or'; put the other tests among them` |
