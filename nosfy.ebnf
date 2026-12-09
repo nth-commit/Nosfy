@@ -160,8 +160,7 @@ Fix             ::= 'fix' String FixBody?
 FixBody         ::= INDENT ( FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )*
                            | FixExample ( NEWLINE FixExample )* ) DEDENT
 
-FixAction       ::= 'rename' 'to' String /*= RenameFixAction */
-                  | 'replace' 'with' Template /*= ReplaceFixAction */
+FixAction       ::= 'substitute' Template /*= SubstituteFixAction */
                   | 'add' AttributeCode FixPlace? /*= AddAttributeFixAction */
                   | 'add' Modifier FixPlace? /*= AddModifierFixAction */
                   | 'remove' '[' TypeRef ']' FixPlace? /*= RemoveAttributeFixAction */
@@ -170,7 +169,8 @@ FixAction       ::= 'rename' 'to' String /*= RenameFixAction */
 
 FixPlace        ::= ( 'to' | 'from' ) ( 'member' | 'type' )
 
-Template        ::= InlineCode
+Template        ::= String
+                  | InlineCode
                   | CodeBlock
 
 

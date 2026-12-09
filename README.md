@@ -365,7 +365,7 @@ rule ARCH002 "Request handlers must be sealed"
 
 On every build, the example runner applies the fix to each diagnostic in the example, compares the result with the `becomes` block, and checks that the `becomes` block no longer raises the rule. A mismatch fails the build like a failing example.
 
-Fixes with actions use `rename to` (a declaration's new name), `replace with` (C# for a reference), `add` and `remove` (attributes and modifiers), and `custom` (a C# method). Actions apply in order, as one code action. The brackets after `add` hold C#, so its quotes need no escaping:
+Fixes with actions use `substitute` (a declaration's new name, or C# for a reference), `add` and `remove` (attributes and modifiers), and `custom` (a C# method). Actions apply in order, as one code action. The brackets after `add` hold C#, so its quotes need no escaping:
 
 ```text
 fix "Make {declaration} a controller"
@@ -377,7 +377,7 @@ A template can leave work to a person with `$todo`. The fix writes a `TODO(<Rule
 
 ```text
 fix "Use JsonSerializer.Serialize"
-    replace with `global::System.Text.Json.JsonSerializer.Serialize($todo("Pass the value to serialize"))`
+    substitute `global::System.Text.Json.JsonSerializer.Serialize($todo("Pass the value to serialize"))`
 ```
 
 Fixes support fix-all. See [Fixes](docs/fixes.md).

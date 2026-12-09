@@ -17,7 +17,7 @@ rule SFL001 "Serialize with System.Text.Json"
     forbid reference Newtonsoft.Json.JsonConvert.SerializeObject
 
     fix "Use JsonSerializer.Serialize"
-        replace with `global::System.Text.Json.JsonSerializer.Serialise($todo("Pass the value to serialize"))`
+        substitute `global::System.Text.Json.JsonSerializer.Serialise($todo("Pass the value to serialize"))`
 
         example ```
             public class Exporter

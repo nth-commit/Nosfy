@@ -313,7 +313,7 @@ rule ARCH005 "Serialize with System.Text.Json"
         // shortens it. A template can't name the call's arguments, so a $todo marks
         // where they go, and the result doesn't compile until someone fills them in.
         fix "Use JsonSerializer.Serialize"
-            replace with `global::System.Text.Json.JsonSerializer.Serialize($todo("Pass the value to serialize"))`
+            substitute `global::System.Text.Json.JsonSerializer.Serialize($todo("Pass the value to serialize"))`
 
             example 1
             becomes ```
@@ -344,7 +344,7 @@ rule ARCH005 "Serialize with System.Text.Json"
         // Settings don't map 1-for-1 to JsonSerializerOptions, so the fix leaves
         // the arguments to a person behind a TODO marker.
         fix "Use JsonSerializer.Serialize (settings need translating)"
-            replace with `global::System.Text.Json.JsonSerializer.Serialize($todo("Pass the value, and translate the JsonSerializerSettings to JsonSerializerOptions"))`
+            substitute `global::System.Text.Json.JsonSerializer.Serialize($todo("Pass the value, and translate the JsonSerializerSettings to JsonSerializerOptions"))`
 
             example 1
             becomes ```

@@ -69,8 +69,8 @@ Other effects have no derived fix and need actions: `forbid reference`, `forbid 
 
 | Action | Does |
 |---|---|
-| `rename to "N"` | Renames the flagged declaration across the solution |
-| ``replace with `C#` `` | Replaces the flagged reference with the template |
+| `substitute "N"` | On a rule that flags declarations, renames the declaration across the solution |
+| ``substitute `C#` `` | On a rule that flags references, replaces the reference with the template |
 | `add [A]` | Adds the attributes the brackets hold |
 | `remove [A]` | Removes each `A`, or attribute derived from it |
 | `add M` | Adds the modifier keyword `M` |
@@ -79,34 +79,32 @@ Other effects have no derived fix and need actions: `forbid reference`, `forbid 
 
 A fix's actions apply in order, as one code action. Each action gets the diagnostic moved past the code the actions before it changed. The fix is offered where every action is.
 
-### replace with
+### substitute
 
-On a rule that flags references, `replace with` replaces the code the reference writes: a call with its arguments, a member access with its receiver, and a type name with what qualifies it. It isn't offered in a using directive or after `?.`. The template is C# between backticks, or a code block on the lines under it:
+`substitute` replaces what the rule flags, so what it does depends on the effect. A rule that flags references replaces code. A rule that flags declarations by their names, files or base types renames.
+
+On a rule that flags references, `substitute` replaces the code the reference writes: a call with its arguments, a member access with its receiver, and a type name with what qualifies it. It isn't offered in a using directive or after `?.`. The template is C# between backticks, or a code block on the lines under it:
 
 ````text
 fix "Use JsonSerializer.Serialize"
-    replace with `global::System.Text.Json.JsonSerializer.Serialize($todo("Pass the value to serialize"))`
+    substitute `global::System.Text.Json.JsonSerializer.Serialize($todo("Pass the value to serialize"))`
 
 fix "Use Trace"
-    replace with ```
+    substitute ```
         global::System.Diagnostics.Trace.TraceInformation($todo("Pass the message"))
         ```
 ````
 
 After placeholders are filled in and each `$todo` is written as its comment, the template parses as a C# expression, or as a type when the reference is a type name where only a type can go.
 
-`replace with` on a rule that flags a part of a declaration is an error that points to `rename to`. On a rule that flags conversions it is not supported yet (NOSFY002); write the change in C#, as a `custom` fix.
-
-### rename to
-
-On a rule that flags declarations by their names or files, `rename to` renames the declaration across the solution. The string is the new name, with `{name}` the current one, and can't have a `$todo`, `{symbol}` or `{member}`:
+On a rule that flags declarations by their names, files or base types, `substitute` renames the declaration across the solution. The template is the new name, with `{name}` the current one, and can't have a `$todo`, `{symbol}` or `{member}`:
 
 ```text
 fix "Add Async to {declaration}"
-    rename to "{name}Async"
+    substitute "{name}Async"
 ```
 
-On a rule that flags references, conversions, attributes or modifiers, `rename to` is an error.
+On a rule that flags attributes or modifiers, `substitute` is an error. On a rule that flags conversions it is not supported yet (NOSFY002); write the change in C#, as a `custom` fix.
 
 ### add [A]
 
@@ -137,7 +135,7 @@ On a rule that flags a part of a declaration, a place is an error: leave it out 
 
 ## Templates
 
-A template is C# between backticks or in a code block, as in `replace with`, or between the brackets of `add [...]`. Placeholders go in braces, as in messages:
+A template is C# between backticks or in a code block, as in `substitute`, or between the brackets of `add [...]`. Placeholders go in braces, as in messages:
 
 | Text | Means |
 |---|---|
@@ -152,7 +150,7 @@ A template is C# between backticks or in a code block, as in `replace with`, or 
 - An unknown placeholder, or a brace on its own, is an error.
 - Parentheses nest, so a `$todo`'s code may contain calls.
 - Inline code ends at the next backtick, so a template with a backtick goes in a code block.
-- In `rename to`, the new name is a string, so a quote in it is written `\"`.
+- A new name in quotes writes a quote as `\"`.
 - Write type names in full (`global::System.Text.Json...`). The fix adds a using directive and writes the short form.
 - In an interpolation hole, C# reads the first `:` as the start of a format, so a `global::` name there goes in parentheses: `$"{{(global::System.DateTime.UtcNow)}}"`. Without them it is an error.
 - A C# syntax error in a template is reported under its own `CS` ID, at its place in the template.
@@ -168,7 +166,7 @@ A template is C# between backticks or in a code block, as in `replace with`, or 
 ## Fix-all and renames
 
 - Fix-all applies a fix to every diagnostic it covers, through Roslyn's batch fixer. It covers a fix when it covers every action.
-- A rename by `rename to`, the renames derived from name tests, and the document rename use solution-wide rename. Fix-all leaves these out.
+- A rename by `substitute`, the renames derived from name tests, and the document rename use solution-wide rename. Fix-all leaves these out.
 - Two fixes in one body are told apart by their order. A fix with one code action per alternative gives the first the equivalence key `<RuleId>.<case>.<fix>`, and the others that key with `/2`, `/3` and so on.
 - Each diagnostic carries its case's number and the placeholders' values in its properties, so the code fix offers the reporting case's fixes and fills in their titles.
 

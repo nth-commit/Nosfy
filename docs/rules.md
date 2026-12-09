@@ -258,7 +258,7 @@ forbid conversion any System.Linq.IQueryable to any System.Collections.IEnumerab
 - When the compiler stacks conversions on one value, the outermost one counts: its source is the value's own type.
 - A user-defined conversion is also a [reference](#what-counts-as-a-reference) to its operator.
 - `conversion` belongs to `forbid`. In a `require` it is an error. `on` and `where` on a conversion are errors.
-- A conversion has no derived fix, and `replace with` isn't supported for one yet (NOSFY002). `custom` fixes work.
+- A conversion has no derived fix, and `substitute` isn't supported for one yet (NOSFY002). `custom` fixes work.
 
 ## Where diagnostics are reported
 

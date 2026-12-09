@@ -249,7 +249,7 @@ namespace Nosfy.Engine
     }
 
     /// <summary>
-    /// `rename to "T"` on a rule that flags declarations: renames the declaration to the template,
+    /// `substitute "T"` on a rule that flags declarations: renames the declaration to the template,
     /// with {name} its current name.
     /// </summary>
     public sealed class TemplateRenameFix : RenameFix
@@ -479,7 +479,7 @@ namespace Nosfy.Engine
 namespace Nosfy.Engine
 {
     /// <summary>
-    /// `replace with `T``: replaces the flagged reference with C#. A call is replaced with its
+    /// `substitute `T`` on a rule that flags references: replaces the flagged reference with C#. A call is replaced with its
     /// arguments, a member access with its receiver, and a type name with what qualifies it;
     /// where only a type can go, T is a type. Names written in full, as in global::System.Text.Json.JsonSerializer, get a
     /// using directive and their short form.

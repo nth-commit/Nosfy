@@ -1,4 +1,4 @@
-// `rename to "T"` renames the flagged declaration across the solution.
+// `substitute "T"` renames the flagged declaration across the solution.
 // It works on rules that flag a declaration part.
 // T is the new name, with {name} for the current one.
 // A rename changes other documents, so fix-all leaves it out.
@@ -9,7 +9,7 @@ rule REN001 "Awaitable methods end with Async"
             returns System.Threading.Tasks.Task
 
     fix "Add Async to {declaration}"
-        rename to "{name}Async"
+        substitute "{name}Async"
 
         example "the declaration and its references" ```
             using System.Threading.Tasks;
@@ -39,7 +39,7 @@ rule REN002 "Request handlers are sealed"
         on Handler
 
     fix "Call it a processor"
-        rename to "{name}Processor"
+        substitute "{name}Processor"
 
         example "a rule that flags what a declaration lacks" ```
             public class [|OrderHandler|] { }

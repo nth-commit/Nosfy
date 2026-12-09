@@ -20,7 +20,7 @@ namespace Nosfy.Compiler.Language
 
         /// <remarks>
         /// One token: C# between backticks, on one line. The text a
-        /// <c>replace with</c> writes; see Template.
+        /// <c>substitute</c> writes; see Template.
         /// </remarks>
         public sealed partial class InlineCodeToken
         {
@@ -516,10 +516,11 @@ namespace Nosfy.Compiler.Language
 
         /// <remarks>
         /// <code>
-        /// rename to "N"        renames the flagged declaration across the
-        ///                      solution; declaration parts only
-        /// replace with `C#`    replaces the flagged reference with the
-        ///                      template; references only
+        /// substitute "N"       on a rule that flags declarations by name,
+        ///                      file or relation, renames the declaration
+        ///                      across the solution
+        /// substitute `C#`      on a rule that flags references, replaces
+        ///                      the reference with the template
         /// add [A]              adds the attributes the brackets hold
         /// add M, remove M      adds or removes a modifier keyword
         /// remove [A]           removes each matching attribute

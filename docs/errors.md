@@ -28,7 +28,7 @@ These features are NOSFY002 today:
 | Type arguments other than `_` before a name's last part (`Task<int>.Result`), on an attribute type in brackets, and in patterns with wildcards | [Type arguments](conditions.md#type-arguments) |
 | Type variables (`$T`) outside a `base` test at the top of a `require base`'s `on`: in a `forbid`, in a `require` of another part, in a selector, in `inside` or `outside`, inside `or`, `either`, `not` or `except`, under another line, in a test other than `base`, and inside another type argument (`IHandler<List<$T>>`) | [Type variables](rules.md#type-variables) |
 | `forbid base` | [require](rules.md#require) |
-| `replace with` in a rule that flags conversions | [Conversions](rules.md#conversions) |
+| `substitute` in a rule that flags conversions | [Conversions](rules.md#conversions) |
 
 Each NOSFY002 message says what to write instead where there is a way, as in `'forbid base' is not supported by this version of the rules compiler; to flag where a type is used as a base, write 'forbid reference' with the type, or test 'base' under 'on'`.
 

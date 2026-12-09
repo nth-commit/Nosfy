@@ -232,9 +232,9 @@ namespace Nosfy.Compiler.Tests
         [InlineData("remove [System.Obsolete] from type", "remove [System.Obsolete] from type")]
         [InlineData("add sealed to member", "add sealed to member")]
         [InlineData("remove static", "remove static Default")]
-        [InlineData("rename to \"{name}Async\"", "rename to {name}Async")]
-        [InlineData("replace with `global::System.Console.Out`", "replace with global::System.Console.Out")]
-        [InlineData("replace with ```\n            global::System.Console.Out.Flush()\n            ```", "replace with global::System.Console.Out.Flush()\n")]
+        [InlineData("substitute \"{name}Async\"", "substitute {name}Async")]
+        [InlineData("substitute `global::System.Console.Out`", "substitute global::System.Console.Out")]
+        [InlineData("substitute ```\n            global::System.Console.Out.Flush()\n            ```", "substitute global::System.Console.Out.Flush()\n")]
         [InlineData("custom AddControllerBase", "custom AddControllerBase")]
         public void Reads_fix_actions(string action, string expected)
         {
@@ -255,7 +255,7 @@ namespace Nosfy.Compiler.Tests
                 "        example \"open\" file=\"C.cs\" ```\n            class C { }\n            ```\n" +
                 "        becomes ```\n            sealed class C { }\n            ```\n" +
                 "    fix \"Other\"\n        add sealed\n" +
-                "        example \"open\"\n        becomes ```\n            sealed class C { }\n            ```\n");
+                "        example 1\n        becomes ```\n            sealed class C { }\n            ```\n");
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
             var fixes = result.File.Rules.Single().RuleBody!.Fixes;
@@ -266,10 +266,11 @@ namespace Nosfy.Compiler.Tests
             Assert.Equal("C.cs", example.Path!.Value.Text);
             Assert.Equal("sealed class C { }\n", example.After!.Value.Text);
             Assert.NotNull(example.Before);
+            Assert.Null(example.Integer);
             Assert.False(fixes[1].Derived);
             Assert.Single(fixes[1].FixBody!.FixActions);
             var reference = Assert.Single(fixes[1].FixBody!.FixExamples);
-            Assert.Equal("open", reference.String!.Text);
+            Assert.Equal("1", reference.Integer!.Text);
             Assert.Null(reference.Before);
         }
 
@@ -301,10 +302,10 @@ namespace Nosfy.Compiler.Tests
 
         [Theory]
         [InlineData("add", "Expected an attribute in brackets, as in 'add [System.Obsolete]', or a modifier, found the end of the line")]
-        [InlineData("replace with 42", "Expected a `…` template or a code block, found number 42")]
+        [InlineData("substitute 42", "Expected a new name in quotes, C# between backticks, or a code block, found number 42")]
         [InlineData("remove", "Expected an attribute in brackets, as in 'remove [System.Obsolete]', or a modifier, found the end of the line")]
         [InlineData("add sealed to nowhere", "Expected 'member' or 'type', found identifier 'nowhere'")]
-        [InlineData("frob", "Expected a fix action ('rename to', 'replace with', 'add', 'remove' or 'custom'), found identifier 'frob'")]
+        [InlineData("frob", "Expected a fix action ('substitute', 'add', 'remove' or 'custom'), found identifier 'frob'")]
         public void Reports_fix_action_errors(string action, string message)
         {
             var result = Parser.Parse($"rule FIX1 \"Title\"\n    forbid reference System.Console\n    fix \"Title\"\n        {action}\n");
@@ -354,14 +355,14 @@ namespace Nosfy.Compiler.Tests
             NosfyGrammar.RemoveAttributeFixActionFixActionSyntax a => $"remove [{a.TypeRef}] {Place(a.FixPlace)}",
             NosfyGrammar.AddModifierFixActionFixActionSyntax a => $"add {a.Modifier.ToString()!.ToLowerInvariant()} {Place(a.FixPlace)}",
             NosfyGrammar.RemoveModifierFixActionFixActionSyntax a => $"remove {a.Modifier.ToString()!.ToLowerInvariant()} {Place(a.FixPlace)}",
-            NosfyGrammar.RenameFixActionFixActionSyntax a => $"rename to {a.String!.Text}",
-            NosfyGrammar.ReplaceFixActionFixActionSyntax a => $"replace with {Text(a.Template!)}",
+            NosfyGrammar.SubstituteFixActionFixActionSyntax a => $"substitute {Text(a.Template!)}",
             NosfyGrammar.CustomFixActionFixActionSyntax a => $"custom {a.Identifier!.Text}",
             null => "(error)",
         };
 
         private static string Text(NosfyGrammar.TemplateSyntax template) => template.Choice switch
         {
+            NosfyGrammar.StringToken s => s.Text,
             NosfyGrammar.InlineCodeToken s => s.Text,
             NosfyGrammar.CodeBlockToken c => c.Text,
             null => "(error)",

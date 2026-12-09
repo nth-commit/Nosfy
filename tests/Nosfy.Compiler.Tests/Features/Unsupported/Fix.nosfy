@@ -1,7 +1,7 @@
-// 'replace with' isn't built for conversions. A conversion has no code of its
+// 'substitute' isn't built for conversions. A conversion has no code of its
 // own to replace, so a `custom` fix writes the change in C#.
 rule UNS002 "Replace a conversion"
     forbid conversion any System.Linq.IQueryable to any System.Collections.IEnumerable
 
     fix "Materialize first"
-        replace with `{symbol}.ToList()`
+        substitute `{symbol}.ToList()`

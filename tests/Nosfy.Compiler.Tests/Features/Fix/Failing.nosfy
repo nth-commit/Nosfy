@@ -84,7 +84,7 @@ rule FIX005 "No Console.WriteLine"
     forbid reference System.Console.WriteLine
 
     fix "Log it"
-        replace with `global::System.Diagnostics.Trace.TraceInformatio($todo("Pass the message"))`
+        substitute `global::System.Diagnostics.Trace.TraceInformatio($todo("Pass the message"))`
 
         example ```
             public class Greeter

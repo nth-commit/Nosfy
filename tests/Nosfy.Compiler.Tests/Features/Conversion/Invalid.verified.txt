@@ -22,9 +22,9 @@ error NOSFY003 (28,9): There is no autofix for a rule 'forbid conversion …'. T
   28 |     fix "Make it async"
      |         ^^^^^^^^^^^^^^^
 
-error NOSFY002 (34,9): 'replace with' for a rule that flags conversions is not supported by this version of the rules compiler; write the change in C#, as a 'custom' fix
-  34 |         replace with `ToListAsync()`
-     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+error NOSFY002 (34,9): 'substitute' for a rule that flags conversions is not supported by this version of the rules compiler; write the change in C#, as a 'custom' fix
+  34 |         substitute `ToListAsync()`
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error NOSFY001 (37,48): Expected the end of the line, found identifier 'as'; write a conversion as 'conversion X to Y'
   37 |     forbid reference System.Linq.IQueryable<_> as System.Collections.IEnumerable

@@ -82,7 +82,7 @@ rule TST005 ""Read the clock in UTC""
     forbid reference System.DateTime.Now
 
     fix ""Use UtcNow""
-        replace with `$todo(""Check the time zone"", global::System.DateTime.UtcNow)`
+        substitute `$todo(""Check the time zone"", global::System.DateTime.UtcNow)`
 ";
             const string code = "public class Clock { public System.DateTime Read() => System.DateTime.Now; public System.DateTime Day() => /* TODO(TST005): Check the time zone */ System.DateTime.UtcNow; }";
             var (analyzer, _, doc) = Setup(rules, "Clock.cs", code);
@@ -103,13 +103,13 @@ rule TST006 ""Write output through Trace""
     forbid reference System.Console.WriteLine
 
     fix ""Use Trace""
-        replace with `global::System.Diagnostics.Trace.TraceInformation($todo(""Pass the message"", null), $todo(""Pass the arguments"", null))`
+        substitute `global::System.Diagnostics.Trace.TraceInformation($todo(""Pass the message"", null), $todo(""Pass the arguments"", null))`
 
 rule TST007 ""Read the clock in UTC""
     forbid reference System.DateTime.Now
 
     fix ""Use UtcNow""
-        replace with `global::System.DateTime.UtcNow`
+        substitute `global::System.DateTime.UtcNow`
 ";
             const string code = "public class Greeter { public void Greet() => System.Console.WriteLine(\"Hello\"); public System.DateTime Read() => System.DateTime.Now; }";
             var fixedRoots = await AppliedAsync(rules, ("Greeter.cs", code));

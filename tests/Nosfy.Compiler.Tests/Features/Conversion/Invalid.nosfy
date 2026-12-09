@@ -31,7 +31,7 @@ rule BAD006 "A replace fix"
     forbid conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
 
     fix "Make it async"
-        replace with `ToListAsync()`
+        substitute `ToListAsync()`
 
 rule BAD007 "The earlier 'as'"
     forbid reference System.Linq.IQueryable<_> as System.Collections.IEnumerable

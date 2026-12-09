@@ -156,7 +156,7 @@ The lexer turns line structure into `NEWLINE`, `INDENT` and `DEDENT` tokens, whi
 | Identifier | Letters, digits and `_`, not starting with a digit. A leading `@` escapes a keyword: `Foo.@event` |
 | String | `"..."`, on one line. Escapes: `\"`, `\\`, `\n`, `\t` |
 | Integer | Digits |
-| Inline code | C# between two backticks, on one line, with no escapes: `` replace with `System.DateTime.UtcNow` ``. See [Templates](fixes.md#templates) |
+| Inline code | C# between two backticks, on one line, with no escapes: `` substitute `System.DateTime.UtcNow` ``. See [Templates](fixes.md#templates) |
 | Attribute code | C# between brackets right after `add`, on one line: `add [System.Obsolete("Use Load")]`. Brackets and strings inside it nest, so a `]` in a string doesn't end it |
 | Code block | A fence of three backticks, as below |
 

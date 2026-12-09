@@ -151,14 +151,14 @@ namespace Nosfy.Compiler.Binding
     /// <summary>`add M` or `remove M`: the keyword, on the declaration at Place, a FixPlace member's name.</summary>
     public sealed record BoundModifierFix(string Keyword, bool Add, string Place);
 
-    /// <summary>`rename to "T"` on a rule that flags declarations: the new name, as a format with {0} for the current one.</summary>
+    /// <summary>`substitute "T"` on a rule that flags declarations: the new name, as a format with {0} for the current one.</summary>
     public sealed record BoundRenameFix(string Format);
 
     /// <summary>A fix's several actions, applied in order as one code action.</summary>
     public sealed record BoundSequenceFix(ImmutableArray<BoundFixAction> Actions);
 
     /// <summary>
-    /// `replace with T`: replace the flagged reference or conversion with C#, its TODO markers
+    /// `substitute T` on a rule that flags references: replace the flagged reference or conversion with C#, its TODO markers
     /// written, as a format with {0} for {name}, {1} for {symbol} and {2} for {member}.
     /// </summary>
     public sealed record BoundSubstituteFix(string Code);

@@ -60,9 +60,9 @@ namespace Nosfy.Compiler.Language
             Kind.Item => "'alias', 'rule', 'selector', 'prelude', 'target', 'package' or 'assembly'",
             Kind.Setting => "a setting",
             Kind.Severity => "error, warning, info or hidden",
-            Kind.FixAction => "a fix action ('rename to', 'replace with', 'add', 'remove' or 'custom')",
+            Kind.FixAction => "a fix action ('substitute', 'add', 'remove' or 'custom')",
             Kind.FixPlace => "'to member', 'to type', 'from member' or 'from type'",
-            Kind.Template => "a `…` template or a code block",
+            Kind.Template => "a new name in quotes, C# between backticks, or a code block",
             Kind.Modifier => "a modifier",
             Kind.Capitalization => "pascal_case, camel_case, all_upper, all_lower or first_word_upper",
             Kind.Facet => "'prefix=', 'suffix=', 'word=' or 'capitalization='",
@@ -88,9 +88,6 @@ namespace Nosfy.Compiler.Language
             Position.Rule_Indent => "the rule's settings and effect, indented on the lines below",
             Position.RuleCase_Indent => "the case's effect, indented on the lines below",
             Position.Fix_String => "a fix title",
-            Position.FixAction_String => "the new name, as in \"{name}Async\"",
-            Position.FixAction_To => "'to' and the new name, as in 'rename to \"{name}Async\"'",
-            Position.FixAction_With => "'with' and the C#, as in 'replace with `global::System.DateTime.UtcNow`'",
             Position.FixAction_Identifier => "a method name",
             Position.FixAction_OpenBracket => "an attribute in brackets, as in 'remove [System.Obsolete]',",
             Position.Test_Identifier => "a method name",
@@ -327,7 +324,6 @@ namespace Nosfy.Compiler.Language
             "is" => "write 'any X' for X and the types deriving from or implementing it, or 'base X' for those types alone",
             "attribute" => "write an attribute in brackets, as in '[System.Obsolete]'",
             "parameters" => "write the parameter list after the name or kind, as in 'WriteLine(string)', or 'method(.., Order, ..)' for a parameter anywhere",
-            "substitute" => "write 'rename to \"…\"' for a declaration's name, or 'replace with `…`' for a reference's code",
             "todo" => "write '$todo(\"note\")' inside a template",
             "site" => "write 'to member' or 'to type'",
             "on" when error.Path.Any(n => n.Kind == Kind.FixAction) => error.Path.Any(n => n.Kind == Kind.FixAction && TreeReading.FirstLeaf(n)?.Token.Text == "remove")
@@ -481,7 +477,7 @@ namespace Nosfy.Compiler.Language
                 }
                 else if (line == target && inner.Kind != Kind.FixAction && error.Span.Start == first.Span.Start)
                 {
-                    return error.Expecting("a fix action ('rename to', 'replace with', 'add', 'remove' or 'custom')");
+                    return error.Expecting("a fix action ('substitute', 'add', 'remove' or 'custom')");
                 }
 
                 if (line == target)

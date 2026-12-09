@@ -90,10 +90,8 @@ namespace Nosfy.Compiler.Binding
             {
                 case NosfyGrammar.CustomFixActionFixActionSyntax custom:
                     return custom.Identifier is { } method ? BindCustomFix(method.Token) : failed;
-                case NosfyGrammar.RenameFixActionFixActionSyntax rename:
-                    return rename.String is { } newName ? BindRename(newName.Token, action.Node.Span, effect) : failed;
-                case NosfyGrammar.ReplaceFixActionFixActionSyntax replace:
-                    return TemplateToken(replace.Template) is { } replaceTemplate ? BindReplace(replaceTemplate, action.Node.Span, effect) : failed;
+                case NosfyGrammar.SubstituteFixActionFixActionSyntax substitute:
+                    return TemplateToken(substitute.Template) is { } template ? BindSubstitute(template, action.Node.Span, effect) : failed;
                 case NosfyGrammar.AddAttributeFixActionFixActionSyntax addAttribute:
                     return addAttribute.AttributeCode is { } addTemplate ? BindAddAttribute(addTemplate.Token, addAttribute.FixPlace, action.Node.Span, effect) : failed;
                 case NosfyGrammar.RemoveAttributeFixActionFixActionSyntax removeAttribute:
@@ -118,6 +116,7 @@ namespace Nosfy.Compiler.Binding
         /// <summary>The inline code or code block of a template; null when the parser found neither.</summary>
         private static Token? TemplateToken(NosfyGrammar.TemplateSyntax? template) => template?.Choice switch
         {
+            NosfyGrammar.StringToken text => text.Token,
             NosfyGrammar.InlineCodeToken code => code.Token,
             NosfyGrammar.CodeBlockToken code => code.Token,
             _ => null,
@@ -226,21 +225,24 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>
-        /// `replace with T` replaces the flagged reference with the template's C#: a call with its
-        /// arguments, a member access with its receiver, or a name. Each `$todo` becomes a TODO
-        /// marker comment.
+        /// `substitute T` does what fits the rule. On a rule that flags references it replaces the
+        /// flagged reference with the template's C#: a call with its arguments, a member access with
+        /// its receiver, or a name. Each `$todo` becomes a TODO marker comment. On a rule that flags
+        /// declarations by name, file or relation it renames the declaration.
         /// </summary>
         /// <param name="span">The action's line, for errors about the action as a whole.</param>
-        private Bound<BoundFixAction> BindReplace(Token template, TextSpan span, Bound<BoundEffect> effect)
+        private Bound<BoundFixAction> BindSubstitute(Token template, TextSpan span, Bound<BoundEffect> effect)
         {
             if (effect.TryGet(out var flagged))
             {
                 switch (flagged)
                 {
+                    case BoundForbidAttribute or BoundForbidModifier:
+                        return Fail<BoundFixAction>(Error(span, $"'substitute' replaces a flagged reference or renames a flagged declaration, and this rule flags {EffectBinder.Flags(flagged)}"));
                     case BoundForbidConversion:
-                        return Fail<BoundFixAction>(NotSupported(span, "'replace with' for a rule that flags conversions", "write the change in C#, as a 'custom' fix"));
+                        return Fail<BoundFixAction>(NotSupported(span, "'substitute' for a rule that flags conversions", "write the change in C#, as a 'custom' fix"));
                     case var bound when bound.Value is not BoundForbidUse:
-                        return Fail<BoundFixAction>(Error(span, $"'replace with' replaces a flagged reference, and this rule flags {EffectBinder.Flags(bound)}; to rename a flagged declaration, write 'rename to \"{{name}}…\"'"));
+                        return BindRename(template, effect);
                 }
             }
 
@@ -249,7 +251,7 @@ namespace Nosfy.Compiler.Binding
                 var (text, map) = code.Trimmed();
                 if (text.Length == 0)
                 {
-                    return Fail<BoundFixAction>(Error(template.Span, "A 'replace with' template is a C# expression once its $todo markers are written, and this one is empty"));
+                    return Fail<BoundFixAction>(Error(template.Span, "A 'substitute' template is a C# expression once its $todo markers are written, and this one is empty"));
                 }
 
                 // Roslyn puts "Unexpected token" for text after the expression on the whole expression;
@@ -272,18 +274,11 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>
-        /// `rename to "T"` on a rule that flags declarations renames the declaration across the
+        /// `substitute "T"` on a rule that flags declarations renames the declaration across the
         /// solution: T is the new name, with {name} for the current one.
         /// </summary>
-        private Bound<BoundFixAction> BindRename(Token template, TextSpan span, Bound<BoundEffect> effect)
+        private Bound<BoundFixAction> BindRename(Token template, Bound<BoundEffect> effect)
         {
-            if (effect.TryGet(out var flagged) && flagged.Value is BoundForbidUse or BoundForbidConversion or BoundForbidAttribute or BoundForbidModifier)
-            {
-                return Fail<BoundFixAction>(Error(span, flagged.Value is BoundForbidUse or BoundForbidConversion
-                    ? $"'rename to' renames a flagged declaration, and this rule flags {EffectBinder.Flags(flagged)}; to change the code, write 'replace with `…`'"
-                    : $"'rename to' renames a declaration flagged by its name or file, and this rule flags {EffectBinder.Flags(flagged)}"));
-            }
-
             return Templates.Expand(template).SelectMany(code =>
             {
                 var (text, _) = code.Trimmed();
@@ -296,7 +291,7 @@ namespace Nosfy.Compiler.Binding
                         ? "this one isn't a C# name"
                         : null;
                 return problem != null
-                    ? Fail<BoundFixAction>(Error(template.Span, $"'rename to' gives the new name, as in \"{{name}}Async\"; {problem}"))
+                    ? Fail<BoundFixAction>(Error(template.Span, $"On a rule that flags declarations, 'substitute' gives the new name, as in \"{{name}}Async\"; {problem}"))
                     : effect.HasValue ? Bound<BoundFixAction>.Of(new BoundRenameFix(TemplateBinder.ToFormat(text))) : Bound<BoundFixAction>.Failed;
             });
         }

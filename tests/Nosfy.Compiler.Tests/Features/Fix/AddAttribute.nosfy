@@ -78,7 +78,7 @@ rule ADD003 "Read the clock in UTC"
     forbid reference System.DateTime.Now
 
     fix "Use UtcNow and say so"
-        replace with `global::System.DateTime.UtcNow`
+        substitute `global::System.DateTime.UtcNow`
         add [global::System.ComponentModel.Description("Reads the clock in UTC")]
 
         example "the second action finds the member after the first changed it" ```

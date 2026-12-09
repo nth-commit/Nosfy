@@ -32,7 +32,7 @@ rule MRK001 "Read the clock in UTC"
         ```
 
     fix "Use UtcNow"
-        replace with `$todo("Check the time zone", global::System.DateTime.UtcNow)`
+        substitute `$todo("Check the time zone", global::System.DateTime.UtcNow)`
 
         example "the marker in the result is expected" ```
             public class Clock

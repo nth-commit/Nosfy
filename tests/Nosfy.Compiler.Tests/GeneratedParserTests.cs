@@ -167,7 +167,7 @@ namespace Nosfy.Compiler.Tests
             }
 
             Assert.Contains("DeclarationHeaderSyntax", cases);
-            Assert.Contains("ReplaceFixActionFixActionSyntax", cases);
+            Assert.Contains("SubstituteFixActionFixActionSyntax", cases);
             Assert.Contains("SymbolKind", cases);
 
             static void Read(object view)
@@ -197,8 +197,8 @@ namespace Nosfy.Compiler.Tests
                 "        inside class or local_function\n" +
                 "    fix \"Make it public\"\n" +
                 "        add public to type\n" +
-                "        rename to \"x\"\n" +
-                "        replace with `x`\n";
+                "        substitute \"x\"\n" +
+                "        substitute `x`\n";
             var result = NosfyGrammar.Parse(Lexer.Lex(text, new List<NosfyDiagnostic>()));
             Assert.Empty(result.Diagnostics);
             var items = NosfyGrammar.FileSyntax.From(result.Root)!.FileBody!.Items.Select(i => i.Choice?.Value).ToList();
@@ -245,8 +245,9 @@ namespace Nosfy.Compiler.Tests
             var add = Assert.IsType<NosfyGrammar.AddModifierFixActionFixActionSyntax>(actions[0]);
             Assert.Equal(NosfyGrammar.Modifier.Public, add.Modifier);
             Assert.Equal("to type", add.FixPlace!.Node.Words());
-            Assert.Equal("x", Assert.IsType<NosfyGrammar.RenameFixActionFixActionSyntax>(actions[1]).String!.Text);
-            var replace = Assert.IsType<NosfyGrammar.ReplaceFixActionFixActionSyntax>(actions[2]);
+            var rename = Assert.IsType<NosfyGrammar.SubstituteFixActionFixActionSyntax>(actions[1]);
+            Assert.Equal("x", Assert.IsType<NosfyGrammar.StringToken>(rename.Template!.Choice?.Value).Text);
+            var replace = Assert.IsType<NosfyGrammar.SubstituteFixActionFixActionSyntax>(actions[2]);
             Assert.Equal("x", Assert.IsType<NosfyGrammar.InlineCodeToken>(replace.Template!.Choice?.Value).Text);
         }
 

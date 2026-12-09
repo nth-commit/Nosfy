@@ -376,22 +376,10 @@ namespace Nosfy.Compiler.Language
             /// <summary>Where FixAction chooses one of its options.</summary>
             FixAction_Choice,
 
-            /// <summary>FixAction ::= 'rename' ^ 'to' String | ...</summary>
-            FixAction_Rename,
+            /// <summary>FixAction ::= 'substitute' ^ Template | ...</summary>
+            FixAction_Substitute,
 
-            /// <summary>FixAction ::= 'rename' 'to' ^ String | ...</summary>
-            FixAction_To,
-
-            /// <summary>FixAction ::= 'rename' 'to' String ^ | ...</summary>
-            FixAction_String,
-
-            /// <summary>FixAction ::= ... | 'replace' ^ 'with' Template | ...</summary>
-            FixAction_Replace,
-
-            /// <summary>FixAction ::= ... | 'replace' 'with' ^ Template | ...</summary>
-            FixAction_With,
-
-            /// <summary>FixAction ::= ... | 'replace' 'with' Template ^ | ...</summary>
+            /// <summary>FixAction ::= 'substitute' Template ^ | ...</summary>
             FixAction_Template,
 
             /// <summary>FixAction ::= ... | 'add' ^ AttributeCode FixPlace? | ...</summary>
@@ -475,28 +463,34 @@ namespace Nosfy.Compiler.Language
             /// <summary>FixBody ::= INDENT ( FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )* | FixExample ( NEWLINE FixExample )* ) DEDENT ^</summary>
             FixBody_Dedent,
 
-            /// <summary>FixExample ::= 'example' ^ String? FileName? CodeBlock? NEWLINE 'becomes' FileName? CodeBlock</summary>
+            /// <summary>FixExample ::= 'example' ^ ( String? FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock</summary>
             FixExample_Example,
 
-            /// <summary>FixExample ::= 'example' String? ^ FileName? CodeBlock? NEWLINE 'becomes' FileName? CodeBlock</summary>
+            /// <summary>FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ) ^ NEWLINE 'becomes' FileName? CodeBlock</summary>
+            FixExample_Choice,
+
+            /// <summary>FixExample ::= 'example' ( String? ^ FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock</summary>
             FixExample_String,
 
-            /// <summary>FixExample ::= 'example' String? FileName? ^ CodeBlock? NEWLINE 'becomes' FileName? CodeBlock</summary>
+            /// <summary>FixExample ::= 'example' ( String? FileName? ^ CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock</summary>
             FixExample_FileName,
 
-            /// <summary>FixExample ::= 'example' String? FileName? CodeBlock? ^ NEWLINE 'becomes' FileName? CodeBlock</summary>
+            /// <summary>FixExample ::= 'example' ( String? FileName? CodeBlock ^ | Integer ) NEWLINE 'becomes' FileName? CodeBlock</summary>
             FixExample_CodeBlock,
 
-            /// <summary>FixExample ::= 'example' String? FileName? CodeBlock? NEWLINE ^ 'becomes' FileName? CodeBlock</summary>
+            /// <summary>FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ^ ) NEWLINE 'becomes' FileName? CodeBlock</summary>
+            FixExample_Integer,
+
+            /// <summary>FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ) NEWLINE ^ 'becomes' FileName? CodeBlock</summary>
             FixExample_Newline,
 
-            /// <summary>FixExample ::= 'example' String? FileName? CodeBlock? NEWLINE 'becomes' ^ FileName? CodeBlock</summary>
+            /// <summary>FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ) NEWLINE 'becomes' ^ FileName? CodeBlock</summary>
             FixExample_Becomes,
 
-            /// <summary>FixExample ::= 'example' String? FileName? CodeBlock? NEWLINE 'becomes' FileName? ^ CodeBlock</summary>
+            /// <summary>FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? ^ CodeBlock</summary>
             FixExample_Becomes_FileName,
 
-            /// <summary>FixExample ::= 'example' String? FileName? CodeBlock? NEWLINE 'becomes' FileName? CodeBlock ^</summary>
+            /// <summary>FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock ^</summary>
             FixExample_CodeBlock2,
 
             /// <summary>FixPlace ::= ( 'to' | 'from' ) ^ ( 'member' | 'type' )</summary>
@@ -1063,7 +1057,10 @@ namespace Nosfy.Compiler.Language
             /// <summary>Where Template chooses one of its options.</summary>
             Template_Choice,
 
-            /// <summary>Template ::= InlineCode ^ | ...</summary>
+            /// <summary>Template ::= String ^ | ...</summary>
+            Template_String,
+
+            /// <summary>Template ::= ... | InlineCode ^ | ...</summary>
             Template_InlineCode,
 
             /// <summary>Template ::= ... | CodeBlock ^</summary>
@@ -2395,7 +2392,7 @@ namespace Nosfy.Compiler.Language
             public global::Nosfy.Compiler.Language.NosfyGrammar.FixBodySyntax? FixBody => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.FixBody) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.FixBodySyntax(n) : null;
         }
 
-        /// <summary>A FixAction node: <c>'rename' 'to' String | 'replace' 'with' Template | 'add' AttributeCode FixPlace? | 'add' Modifier FixPlace? | 'remove' '[' TypeRef ']' FixPlace? | 'remove' Modifier FixPlace? | 'custom' Identifier</c></summary>
+        /// <summary>A FixAction node: <c>'substitute' Template | 'add' AttributeCode FixPlace? | 'add' Modifier FixPlace? | 'remove' '[' TypeRef ']' FixPlace? | 'remove' Modifier FixPlace? | 'custom' Identifier</c></summary>
         public sealed partial class FixActionSyntax
         {
             /// <summary>A view of <paramref name="node"/>, a FixAction node.</summary>
@@ -2432,14 +2429,9 @@ namespace Nosfy.Compiler.Language
                         return new global::Nosfy.Compiler.Language.NosfyGrammar.FixActionChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.RemoveModifierFixActionFixActionSyntax(Node));
                     }
 
-                    if (Node.HasLeaf(0, "'rename'"))
+                    if (Node.HasLeaf(0, "'substitute'"))
                     {
-                        return new global::Nosfy.Compiler.Language.NosfyGrammar.FixActionChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.RenameFixActionFixActionSyntax(Node));
-                    }
-
-                    if (Node.HasLeaf(0, "'replace'"))
-                    {
-                        return new global::Nosfy.Compiler.Language.NosfyGrammar.FixActionChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.ReplaceFixActionFixActionSyntax(Node));
+                        return new global::Nosfy.Compiler.Language.NosfyGrammar.FixActionChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.SubstituteFixActionFixActionSyntax(Node));
                     }
 
                     if (Node.HasLeaf(0, "'custom'"))
@@ -2452,32 +2444,19 @@ namespace Nosfy.Compiler.Language
             }
         }
 
-        /// <summary>The option a FixAction node holds: <c>'rename' 'to' String | 'replace' 'with' Template | 'add' AttributeCode FixPlace? | 'add' Modifier FixPlace? | 'remove' '[' TypeRef ']' FixPlace? | 'remove' Modifier FixPlace? | 'custom' Identifier</c></summary>
-        public union FixActionChoice(RenameFixActionFixActionSyntax, ReplaceFixActionFixActionSyntax, AddAttributeFixActionFixActionSyntax, AddModifierFixActionFixActionSyntax, RemoveAttributeFixActionFixActionSyntax, RemoveModifierFixActionFixActionSyntax, CustomFixActionFixActionSyntax);
+        /// <summary>The option a FixAction node holds: <c>'substitute' Template | 'add' AttributeCode FixPlace? | 'add' Modifier FixPlace? | 'remove' '[' TypeRef ']' FixPlace? | 'remove' Modifier FixPlace? | 'custom' Identifier</c></summary>
+        public union FixActionChoice(SubstituteFixActionFixActionSyntax, AddAttributeFixActionFixActionSyntax, AddModifierFixActionFixActionSyntax, RemoveAttributeFixActionFixActionSyntax, RemoveModifierFixActionFixActionSyntax, CustomFixActionFixActionSyntax);
 
-        /// <summary>A FixAction node of the option <c>'rename' 'to' String</c>.</summary>
-        public sealed partial class RenameFixActionFixActionSyntax
+        /// <summary>A FixAction node of the option <c>'substitute' Template</c>.</summary>
+        public sealed partial class SubstituteFixActionFixActionSyntax
         {
             /// <summary>A view of <paramref name="node"/>, a FixAction node.</summary>
-            public RenameFixActionFixActionSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
+            public SubstituteFixActionFixActionSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
 
             /// <summary>The node the view reads.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
 
-            /// <summary>The String at the ^ in <c>FixAction ::= 'rename' 'to' String ^ | ...</c>. Null when the parser stopped before it.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Nosfy.Compiler.Language.NosfyGrammar.StringToken(leaf) : null;
-        }
-
-        /// <summary>A FixAction node of the option <c>'replace' 'with' Template</c>.</summary>
-        public sealed partial class ReplaceFixActionFixActionSyntax
-        {
-            /// <summary>A view of <paramref name="node"/>, a FixAction node.</summary>
-            public ReplaceFixActionFixActionSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
-
-            /// <summary>The node the view reads.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
-
-            /// <summary>The Template at the ^ in <c>FixAction ::= ... | 'replace' 'with' Template ^ | ...</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The Template at the ^ in <c>FixAction ::= 'substitute' Template ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.TemplateSyntax? Template => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Template) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.TemplateSyntax(n) : null;
         }
 
@@ -2610,7 +2589,7 @@ namespace Nosfy.Compiler.Language
             }
         }
 
-        /// <summary>A FixExample node: <c>'example' String? FileName? CodeBlock? NEWLINE 'becomes' FileName? CodeBlock</c></summary>
+        /// <summary>A FixExample node: <c>'example' ( String? FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock</c></summary>
         public sealed partial class FixExampleSyntax
         {
             /// <summary>A view of <paramref name="node"/>, a FixExample node.</summary>
@@ -2622,14 +2601,17 @@ namespace Nosfy.Compiler.Language
             /// <summary>The view of <paramref name="element"/> when it is a FixExample node; otherwise null.</summary>
             public static FixExampleSyntax? From(global::Nosfy.Compiler.Language.NosfyGrammar.Element? element) => element is global::Nosfy.Compiler.Language.NosfyGrammar.Node { Kind: global::Nosfy.Compiler.Language.NosfyGrammar.Kind.FixExample } node ? new FixExampleSyntax(node) : null;
 
-            /// <summary>The String at the ^ in <c>FixExample ::= 'example' String? ^ FileName? CodeBlock? NEWLINE 'becomes' FileName? CodeBlock</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The String at the ^ in <c>FixExample ::= 'example' ( String? ^ FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Nosfy.Compiler.Language.NosfyGrammar.StringToken(leaf) : null;
 
-            /// <summary>Each FileName at a ^ in <c>FixExample ::= 'example' String? FileName? ^ CodeBlock? NEWLINE 'becomes' FileName? ^ CodeBlock</c>, in order.</summary>
+            /// <summary>Each FileName at a ^ in <c>FixExample ::= 'example' ( String? FileName? ^ CodeBlock | Integer ) NEWLINE 'becomes' FileName? ^ CodeBlock</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyGrammar.FileNameSyntax> FileNames => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.FileName), n => new global::Nosfy.Compiler.Language.NosfyGrammar.FileNameSyntax(n)));
 
-            /// <summary>Each CodeBlock at a ^ in <c>FixExample ::= 'example' String? FileName? CodeBlock? ^ NEWLINE 'becomes' FileName? CodeBlock ^</c>, in order.</summary>
+            /// <summary>Each CodeBlock at a ^ in <c>FixExample ::= 'example' ( String? FileName? CodeBlock ^ | Integer ) NEWLINE 'becomes' FileName? CodeBlock ^</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyGrammar.CodeBlockToken> CodeBlocks => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.FindAll("CodeBlock"), leaf => new global::Nosfy.Compiler.Language.NosfyGrammar.CodeBlockToken(leaf)));
+
+            /// <summary>The Integer at the ^ in <c>FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ^ ) NEWLINE 'becomes' FileName? CodeBlock</c>. Null when the parser stopped before it.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.IntegerToken? Integer => Node.Find("Integer") is { } leaf ? new global::Nosfy.Compiler.Language.NosfyGrammar.IntegerToken(leaf) : null;
         }
 
         /// <summary>A FixPlace node: <c>( 'to' | 'from' ) ( 'member' | 'type' )</c></summary>
@@ -3896,7 +3878,7 @@ namespace Nosfy.Compiler.Language
             public global::Nosfy.Compiler.Language.NosfyGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Nosfy.Compiler.Language.NosfyGrammar.StringToken(leaf) : null;
         }
 
-        /// <summary>A Template node: <c>InlineCode | CodeBlock</c></summary>
+        /// <summary>A Template node: <c>String | InlineCode | CodeBlock</c></summary>
         public sealed partial class TemplateSyntax
         {
             /// <summary>A view of <paramref name="node"/>, a Template node.</summary>
@@ -3913,6 +3895,11 @@ namespace Nosfy.Compiler.Language
             {
                 get
                 {
+                    if (Node.HasLeaf(0, "String"))
+                    {
+                        return new global::Nosfy.Compiler.Language.NosfyGrammar.TemplateChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.StringToken((global::Nosfy.Compiler.Language.NosfyGrammar.Leaf)Node.Children[0]));
+                    }
+
                     if (Node.HasLeaf(0, "InlineCode"))
                     {
                         return new global::Nosfy.Compiler.Language.NosfyGrammar.TemplateChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.InlineCodeToken((global::Nosfy.Compiler.Language.NosfyGrammar.Leaf)Node.Children[0]));
@@ -3928,8 +3915,8 @@ namespace Nosfy.Compiler.Language
             }
         }
 
-        /// <summary>The option a Template node holds: <c>InlineCode | CodeBlock</c></summary>
-        public union TemplateChoice(InlineCodeToken, CodeBlockToken);
+        /// <summary>The option a Template node holds: <c>String | InlineCode | CodeBlock</c></summary>
+        public union TemplateChoice(StringToken, InlineCodeToken, CodeBlockToken);
 
         /// <summary>A Test node: <c>'not' Test | 'either' | 'except' | 'base' Test | 'any' Test? | 'declared' 'in' Test | 'returns' Test | 'modifier' Modifier | 'custom' Identifier | 'expression' | Facet+ | 'file' '=' Literals | DeclarationHeader | Pattern Parameters?</c></summary>
         public sealed partial class TestSyntax
@@ -6220,23 +6207,16 @@ namespace Nosfy.Compiler.Language
                 into.Add(Make(Kind.Fix, children, from));
             }
 
-            // FixAction ::= 'rename' 'to' String | 'replace' 'with' Template | 'add' AttributeCode FixPlace? | 'add' Modifier FixPlace? | 'remove' '[' TypeRef ']' FixPlace? | 'remove' Modifier FixPlace? | 'custom' Identifier
+            // FixAction ::= 'substitute' Template | 'add' AttributeCode FixPlace? | 'add' Modifier FixPlace? | 'remove' '[' TypeRef ']' FixPlace? | 'remove' Modifier FixPlace? | 'custom' Identifier
             private void Parse_FixAction(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
                 try
                 {
-                    if (At(0, "'rename'"))
+                    if (At(0, "'substitute'"))
                     {
-                        Expect(children, "'rename'", Position.FixAction_Rename);
-                        Expect(children, "'to'", Position.FixAction_To);
-                        Expect(children, "String", Position.FixAction_String);
-                    }
-                    else if (At(0, "'replace'"))
-                    {
-                        Expect(children, "'replace'", Position.FixAction_Replace);
-                        Expect(children, "'with'", Position.FixAction_With);
+                        Expect(children, "'substitute'", Position.FixAction_Substitute);
                         Parse_Template(children, Position.FixAction_Template);
                     }
                     else if ((At(0, "'add'") && (At(1, "AttributeCode"))))
@@ -6302,8 +6282,7 @@ namespace Nosfy.Compiler.Language
                         }
                         throw new Failure(_pos, Position.FixAction_Choice, ExpectedLabel(Position.FixAction_Choice) ?? Join(static labels =>
                         {
-                            labels.Add(Label(Position.FixAction_Rename, "'rename'"));
-                            labels.Add(Label(Position.FixAction_Replace, "'replace'"));
+                            labels.Add(Label(Position.FixAction_Substitute, "'substitute'"));
                             labels.Add(Label(Position.FixAction_Add, "'add'"));
                             labels.Add(Label(Position.FixAction_Add2, "'add'"));
                             labels.Add(Label(Position.FixAction_Remove, "'remove'"));
@@ -6342,7 +6321,7 @@ namespace Nosfy.Compiler.Language
                                 {
                                     try
                                     {
-                                        if (At(0, "'add'") || At(0, "'custom'") || At(0, "'remove'") || At(0, "'rename'") || At(0, "'replace'"))
+                                        if (At(0, "'add'") || At(0, "'custom'") || At(0, "'remove'") || At(0, "'substitute'"))
                                         {
                                             {
                                                 var from32 = _pos;
@@ -6357,7 +6336,7 @@ namespace Nosfy.Compiler.Language
                                                     catch (Failure failure)
                                                     {
                                                         var misplaced32 = Recover(failure, children, from32, mark32, depth32, Kind.FixBody);
-                                                        if (!misplaced32 || !At(0, "NEWLINE") || _depth != depth32 || (At(0, "NEWLINE") && (At(1, "'add'") || At(1, "'custom'") || At(1, "'example'") || At(1, "'remove'") || At(1, "'rename'") || At(1, "'replace'"))))
+                                                        if (!misplaced32 || !At(0, "NEWLINE") || _depth != depth32 || (At(0, "NEWLINE") && (At(1, "'add'") || At(1, "'custom'") || At(1, "'example'") || At(1, "'remove'") || At(1, "'substitute'"))))
                                                         {
                                                             break;
                                                         }
@@ -6373,7 +6352,7 @@ namespace Nosfy.Compiler.Language
                                             while (true)
                                             {
                                                 var before33 = _pos;
-                                                if ((At(0, "NEWLINE") && (At(1, "'add'") || At(1, "'custom'") || At(1, "'remove'") || At(1, "'rename'") || At(1, "'replace'"))))
+                                                if ((At(0, "NEWLINE") && (At(1, "'add'") || At(1, "'custom'") || At(1, "'remove'") || At(1, "'substitute'"))))
                                                 {
                                                     Expect(children, "NEWLINE", Position.FixBody_Newline, static labels =>
                                                     {
@@ -6392,7 +6371,7 @@ namespace Nosfy.Compiler.Language
                                                             catch (Failure failure)
                                                             {
                                                                 var misplaced34 = Recover(failure, children, from34, mark34, depth34, Kind.FixBody);
-                                                                if (!misplaced34 || !At(0, "NEWLINE") || _depth != depth34 || (At(0, "NEWLINE") && (At(1, "'add'") || At(1, "'custom'") || At(1, "'example'") || At(1, "'remove'") || At(1, "'rename'") || At(1, "'replace'"))))
+                                                                if (!misplaced34 || !At(0, "NEWLINE") || _depth != depth34 || (At(0, "NEWLINE") && (At(1, "'add'") || At(1, "'custom'") || At(1, "'example'") || At(1, "'remove'") || At(1, "'substitute'"))))
                                                                 {
                                                                     break;
                                                                 }
@@ -6603,7 +6582,7 @@ namespace Nosfy.Compiler.Language
                 into.Add(Make(Kind.FixBody, children, from));
             }
 
-            // FixExample ::= 'example' String? FileName? CodeBlock? NEWLINE 'becomes' FileName? CodeBlock
+            // FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock
             private void Parse_FixExample(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
@@ -6611,17 +6590,31 @@ namespace Nosfy.Compiler.Language
                 try
                 {
                     Expect(children, "'example'", Position.FixExample_Example);
-                    if (At(0, "String"))
+                    if (At(0, "'file'") || At(0, "CodeBlock") || At(0, "String"))
                     {
-                        Expect(children, "String", Position.FixExample_String);
-                    }
-                    if (At(0, "'file'"))
-                    {
-                        Parse_FileName(children, Position.FixExample_FileName);
-                    }
-                    if (At(0, "CodeBlock"))
-                    {
+                        if (At(0, "String"))
+                        {
+                            Expect(children, "String", Position.FixExample_String);
+                        }
+                        if (At(0, "'file'"))
+                        {
+                            Parse_FileName(children, Position.FixExample_FileName);
+                        }
                         Expect(children, "CodeBlock", Position.FixExample_CodeBlock);
+                    }
+                    else if (At(0, "Integer"))
+                    {
+                        Expect(children, "Integer", Position.FixExample_Integer);
+                    }
+                    else
+                    {
+                        throw new Failure(_pos, Position.FixExample_Choice, ExpectedLabel(Position.FixExample_Choice) ?? Join(static labels =>
+                        {
+                            labels.Add(Label(Position.FixExample_String, "String"));
+                            Expected_FileName(labels, Position.FixExample_FileName);
+                            labels.Add(Label(Position.FixExample_CodeBlock, "CodeBlock"));
+                            labels.Add(Label(Position.FixExample_Integer, "Integer"));
+                        }));
                     }
                     Expect(children, "NEWLINE", Position.FixExample_Newline, static labels =>
                     {
@@ -8666,14 +8659,18 @@ namespace Nosfy.Compiler.Language
                 into.Add(Make(Kind.Target, children, from));
             }
 
-            // Template ::= InlineCode | CodeBlock
+            // Template ::= String | InlineCode | CodeBlock
             private void Parse_Template(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
                 try
                 {
-                    if (At(0, "InlineCode"))
+                    if (At(0, "String"))
+                    {
+                        Expect(children, "String", Position.Template_String);
+                    }
+                    else if (At(0, "InlineCode"))
                     {
                         Expect(children, "InlineCode", Position.Template_InlineCode);
                     }
@@ -8685,6 +8682,7 @@ namespace Nosfy.Compiler.Language
                     {
                         throw new Failure(_pos, Position.Template_Choice, ExpectedLabel(Position.Template_Choice) ?? Join(static labels =>
                         {
+                            labels.Add(Label(Position.Template_String, "String"));
                             labels.Add(Label(Position.Template_InlineCode, "InlineCode"));
                             labels.Add(Label(Position.Template_CodeBlock, "CodeBlock"));
                         }));
@@ -8990,7 +8988,7 @@ namespace Nosfy.Compiler.Language
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'add'") || At(0, "'custom'") || At(0, "'remove'") || At(0, "'rename'") || At(0, "'replace'")) && TryLine(from, depth, children => Parse_FixAction(children, null)) is { } line6)
+                    if ((At(0, "'add'") || At(0, "'custom'") || At(0, "'remove'") || At(0, "'substitute'")) && TryLine(from, depth, children => Parse_FixAction(children, null)) is { } line6)
                     {
                         return line6;
                     }
@@ -9384,6 +9382,23 @@ namespace Nosfy.Compiler.Language
                 }
             }
 
+            /// <summary>What a syntax error says was expected where FileName starts, at <paramref name="at"/>.</summary>
+            private static void Expected_FileName(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.FileName) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    labels.Add(Label(Position.FileName_File, "'file'"));
+                }
+            }
+
             /// <summary>What a syntax error says was expected where Fix starts, at <paramref name="at"/>.</summary>
             private static void Expected_Fix(global::System.Collections.Generic.List<string> labels, Position? at)
             {
@@ -9420,8 +9435,7 @@ namespace Nosfy.Compiler.Language
                     }
                     else
                     {
-                        labels.Add(Label(Position.FixAction_Rename, "'rename'"));
-                        labels.Add(Label(Position.FixAction_Replace, "'replace'"));
+                        labels.Add(Label(Position.FixAction_Substitute, "'substitute'"));
                         labels.Add(Label(Position.FixAction_Add, "'add'"));
                         labels.Add(Label(Position.FixAction_Add2, "'add'"));
                         labels.Add(Label(Position.FixAction_Remove, "'remove'"));
