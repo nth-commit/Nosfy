@@ -393,9 +393,10 @@ Names the project that declares names the rules use but the examples can't see. 
 Edge cases:
 
 - The string is the assembly name, compared without case. Aliases don't apply to it. Each assembly appears once, and has at least one `provides` line.
-- `provides N` covers the name N. `provides N.**` covers N and every name under it. Any other glob, and type arguments, are errors.
-- When several assemblies cover a name, the longest covering name decides, whatever the order of the lines. The same `provides` line twice is an error.
-- In the analyzed assembly, each exact provided name used in a rule or selector, and each `provides N` line, must be declared in its source. Each glob that only that assembly can match, and each `provides N.**` line, must match at least one declared namespace, type or member. A miss is reported by the generated analyzer as NOSFY020.
+- `provides N` covers the name N. `provides N.**` covers N and every name under it. Any other glob is an error.
+- A generic name takes `_` for each type argument. `N<..>` as the last part covers N at every arity, none included. Any other type argument is an error: `A 'provides' line names a declared type, not a use of it: write '_' for each of its type arguments, or '..' for every arity`.
+- When several assemblies cover a name, the longest covering name decides, whatever the order of the lines, and an exact arity wins over `<..>`. The same `provides` line twice is an error.
+- In the analyzed assembly, each exact provided name used in a rule or selector, and each `provides N` line, must be declared in its source. A `provides N<..>` line needs one arity of N; each arity a rule or selector names is checked on its own. Each glob that only that assembly can match, and each `provides N.**` line, must match at least one declared namespace, type or member. A miss is reported by the generated analyzer as NOSFY020.
 
 ### 3.7 `prelude`
 

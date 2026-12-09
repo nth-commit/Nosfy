@@ -159,5 +159,40 @@ rule ASM001 ""A""
     forbid reference System.Console
         inside System.Text
 "));
+
+        private const string EveryArity = @"namespace Contoso.Checks
+
+assembly ""Contoso.Handlers""
+    provides Contoso.IHandler<..>
+    provides Contoso.Outer<..>.**
+
+assembly ""Contoso.Pairs""
+    provides Contoso.IHandler<_, _>
+
+rule ASM001 ""A""
+    forbid reference Contoso.IHandler<_> or Contoso.IHandler<_, _> or Contoso.Outer<_>.Inner
+";
+
+        [Fact]
+        public async Task A_provides_line_for_every_arity_covers_each_arity_its_assembly_declares() =>
+            Assert.Empty(await Check("Contoso.Handlers", "namespace Contoso { interface IHandler<T> { } class Outer<T> { class Inner { } } }", EveryArity));
+
+        [Fact]
+        public async Task A_provides_line_for_every_arity_must_match_something_and_each_name_under_it_is_checked() =>
+            Assert.Equal(
+                new[]
+                {
+                    "NOSFY020: 'Contoso.IHandler<..>' in Checks.nosfy(4,14) isn't declared in Contoso.Handlers",
+                    "NOSFY020: 'Contoso.IHandler<_>' in Checks.nosfy(11,22) isn't declared in Contoso.Handlers",
+                    "NOSFY020: 'Contoso.Outer<..>.**' in Checks.nosfy(5,14) matches nothing declared in Contoso.Handlers",
+                    "NOSFY020: 'Contoso.Outer<_>.Inner' in Checks.nosfy(11,71) isn't declared in Contoso.Handlers",
+                },
+                (await Check("Contoso.Handlers", "namespace Contoso { class Other { } }", EveryArity)).OrderBy(d => d, System.StringComparer.Ordinal));
+
+        [Fact]
+        public async Task An_exact_arity_wins_over_every_arity() =>
+            Assert.Equal(
+                new[] { "NOSFY020: 'Contoso.IHandler<_, _>' in Checks.nosfy(8,14) isn't declared in Contoso.Pairs" },
+                await Check("Contoso.Pairs", "namespace Contoso { class Other { } }", EveryArity));
     }
 }

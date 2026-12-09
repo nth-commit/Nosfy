@@ -14,32 +14,36 @@ error NOSFY003 (7,14): 'provides' takes an exact name, or one followed by '.**' 
    7 |     provides **
      |              ^^
 
-error NOSFY003 (8,14): 'provides' names what an assembly declares, so it takes no type arguments; write '_' for each one
+error NOSFY003 (8,14): A 'provides' line names a declared type, not a use of it: write '_' for each of its type arguments, or '..' for every arity
    8 |     provides Contoso.List<int>
      |              ^^^^^^^^^^^^^^^^^
 
-error NOSFY001 (9,13): Expected a name, found the end of the line
-   9 |     provides
+error NOSFY003 (9,14): A 'provides' line names a declared type, not a use of it: write '_' for each of its type arguments, or '..' for every arity
+   9 |     provides System.Func<.., int>
+     |              ^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY001 (10,13): Expected a name, found the end of the line
+  10 |     provides
      |             ^
 
-error NOSFY001 (10,5): Expected 'provides', found 'require'
-  10 |     require Contoso
+error NOSFY001 (11,5): Expected 'provides', found 'require'
+  11 |     require Contoso
      |     ^^^^^^^
 
-error NOSFY003 (13,10): The assembly 'contoso.orders' is already described; put its 'provides' lines together
-  13 | assembly "contoso.orders"
+error NOSFY003 (14,10): The assembly 'contoso.orders' is already described; put its 'provides' lines together
+  14 | assembly "contoso.orders"
      |          ^^^^^^^^^^^^^^^^
 
-error NOSFY003 (14,14): 'Contoso.Orders.**' is already provided by the assembly 'Contoso.Orders'
-  14 |     provides Contoso.Orders.**
+error NOSFY003 (15,14): 'Contoso.Orders.**' is already provided by the assembly 'Contoso.Orders'
+  15 |     provides Contoso.Orders.**
      |              ^^^^^^^^^^^^^^^^^
 
-error NOSFY001 (16,25): Expected what the assembly provides, indented on the lines below, as in 'provides Contoso.Orders.**', found the end of the line
-  16 | assembly "Contoso.Empty"
+error NOSFY001 (17,25): Expected what the assembly provides, indented on the lines below, as in 'provides Contoso.Orders.**', found the end of the line
+  17 | assembly "Contoso.Empty"
      |                         ^
 
-error NOSFY001 (18,9): Expected an assembly name, as in "Contoso.Orders", found the end of the line
-  18 | assembly
+error NOSFY001 (19,9): Expected an assembly name, as in "Contoso.Orders", found the end of the line
+  19 | assembly
      |         ^
 
 No analyzer generated.

@@ -3,12 +3,16 @@ alias Orders = Contoso.Orders
 assembly "Contoso.Orders"
     provides Orders.**
     provides Contoso.Clock
+    provides Contoso.IHandler<..>
 
 // None of these names is in the examples' compilation.
 selector Legacy = Contoso.Orders.LegacyOrder or Orders.OldOrder
 
+// 'IHandler<..>' above covers IHandler at every arity.
+selector Handlers = Contoso.IHandler<_> or Contoso.IHandler<_, _>
+
 rule ASM001 "No legacy orders"
-    forbid reference Legacy
+    forbid reference Legacy or Handlers
 
 rule ASM002 "Console only in the printer"
     forbid reference System.Console

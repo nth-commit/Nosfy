@@ -906,8 +906,14 @@ namespace Nosfy.Engine
         {
             private readonly (string Name, int Arity)[] _parts;
 
+            /// <remarks>
+            /// A part without a generic suffix matches its name at any arity, so a part whose
+            /// arity is <c>*</c>, from a `provides X&lt;..&gt;.**` line, is read as one without.
+            /// </remarks>
             public GlobPredicate(string[] parts) =>
-                _parts = parts.Select(p => p == "*" || p == "**" ? (p, -1) : SymbolResolver.SplitArity(p)).ToArray();
+                _parts = parts.Select(p => p == "*" || p == "**" ? (p, -1)
+                    : SymbolResolver.SplitArity(p) is (var name, SymbolResolver.AnyArity) ? (name, 0)
+                    : SymbolResolver.SplitArity(p)).ToArray();
 
             internal override SymbolTest Bind(Binding binding)
             {

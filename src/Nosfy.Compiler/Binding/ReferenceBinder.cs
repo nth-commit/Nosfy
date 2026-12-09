@@ -71,12 +71,13 @@ namespace Nosfy.Compiler.Binding
 
         /// <summary>
         /// A name in the engine's dotted metadata-style form, with a leading alias expanded, for
-        /// `provides`, which names what an assembly declares, so takes no type arguments.
+        /// `provides`, which names what an assembly declares: its type arguments are all `_`, or
+        /// `..` alone on its last part for every arity, as in <c>Contoso.IHandler`*</c>.
         /// </summary>
         public static Bound<string> BindDeclaredName(IReadOnlyList<NosfyGrammar.NamePartSyntax> reference, AliasFacts aliases) =>
-            BindReference(reference, aliases).SelectMany(bound => bound.HasArguments || bound.Reference.Contains("`" + AnyArity)
+            BindReference(reference, aliases).SelectMany(bound => bound.HasArguments
                 ? Fail<string>(Error(TextSpan.FromBounds(reference[0].Node.Span.Start, reference[reference.Count - 1].Node.Span.End),
-                    "'provides' names what an assembly declares, so it takes no type arguments; write '_' for each one"))
+                    "A 'provides' line names a declared type, not a use of it: write '_' for each of its type arguments, or '..' for every arity"))
                 : Bound<string>.Of(bound.Reference));
 
         /// <summary>

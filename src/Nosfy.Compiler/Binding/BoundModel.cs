@@ -50,6 +50,7 @@ namespace Nosfy.Compiler.Binding
                 .SelectMany(assembly => assembly.Provides.Select(provides => (Assembly: assembly, Provides: provides)))
                 .Where(line => line.Provides.Covers(reference))
                 .OrderByDescending(line => line.Provides.Name.Length)
+                .ThenBy(line => line.Provides.EveryArity)
                 .ThenBy(line => line.Provides.Below)
                 .Select(line => line.Assembly)
                 .FirstOrDefault();
@@ -69,14 +70,44 @@ namespace Nosfy.Compiler.Binding
         }
     }
 
-    /// <summary>`provides N` or `provides N.**`.</summary>
-    /// <param name="Name">N in metadata form, as for <see cref="BoundSymbolPredicate.Reference"/>.</param>
+    /// <summary>`provides N` or `provides N.**`, where N's last part may be `X&lt;..&gt;` for every arity of X.</summary>
+    /// <param name="Name">N in metadata form, as for <see cref="BoundSymbolPredicate.Reference"/>: <c>Contoso.IHandler`*</c> for <c>Contoso.IHandler&lt;..&gt;</c>.</param>
     /// <param name="Below">Whether the line covers every name under N too.</param>
     /// <param name="Span">Where the name is written in the rules file.</param>
     public sealed record BoundProvides(string Name, bool Below, TextSpan Span)
     {
-        public bool Covers(string reference) =>
-            reference == Name || (Below && reference.StartsWith(Name + ".", System.StringComparison.Ordinal));
+        /// <summary>Whether N ends in `X&lt;..&gt;`, which covers X at every arity, none included.</summary>
+        public bool EveryArity => Name.EndsWith("`" + ReferenceBinder.AnyArity, System.StringComparison.Ordinal);
+
+        public bool Covers(string reference)
+        {
+            if (!EveryArity)
+            {
+                return reference == Name || (Below && reference.StartsWith(Name + ".", System.StringComparison.Ordinal));
+            }
+
+            // X, X`k or X`* in the same place, then the end or, for '.**', a name under it.
+            var stem = Name.Substring(0, Name.Length - 1 - ReferenceBinder.AnyArity.Length);
+            if (!reference.StartsWith(stem, System.StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            var rest = reference.Substring(stem.Length);
+            if (rest.StartsWith("`", System.StringComparison.Ordinal))
+            {
+                var end = rest.IndexOf('.');
+                var arity = end < 0 ? rest.Substring(1) : rest.Substring(1, end - 1);
+                if (arity != ReferenceBinder.AnyArity && !(arity.Length > 0 && arity.All(char.IsDigit)))
+                {
+                    return false;
+                }
+
+                rest = end < 0 ? "" : rest.Substring(end);
+            }
+
+            return rest.Length == 0 || (Below && rest.StartsWith(".", System.StringComparison.Ordinal));
+        }
 
         public override string ToString() => Below ? Name + ".**" : Name;
     }

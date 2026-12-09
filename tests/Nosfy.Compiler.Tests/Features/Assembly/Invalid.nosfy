@@ -6,6 +6,7 @@ assembly "Contoso.Orders"
     provides **.Order
     provides **
     provides Contoso.List<int>
+    provides System.Func<.., int>
     provides
     require Contoso
     provides Contoso.Orders.**
