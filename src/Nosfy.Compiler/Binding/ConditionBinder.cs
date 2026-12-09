@@ -134,6 +134,23 @@ namespace Nosfy.Compiler.Binding
         /// </summary>
         private Bound<BoundPredicate> BindOperand(NosfyGrammar.TestSyntax keyword, NosfyGrammar.TestSyntax operand, IReadOnlyList<NosfyGrammar.BlockLine>? block, IReadOnlyList<NosfyGrammar.TestSyntax>? rest)
         {
+            var word = FirstToken(keyword.Node).Text;
+            var phrase = word == "declared" ? "declared in" : word;
+
+            // `base not X` holds for almost every type, since `object` is a base that isn't X, as
+            // `inside not X` holds almost everywhere. `returns not X` tests one type, so it may.
+            if (word != "returns")
+            {
+                var operands = Reacher(operand) != null ? new[] { operand } : new[] { operand }.Concat(rest ?? Array.Empty<NosfyGrammar.TestSyntax>());
+                var negated = operands.Where(test => test.Choice?.Value is NosfyGrammar.NotTestTestSyntax)
+                    .Select(test => Error(FirstToken(test.Node).Span, NegatedOperand(phrase)))
+                    .ToList();
+                if (negated.Count > 0)
+                {
+                    return Fail<BoundPredicate>(negated);
+                }
+            }
+
             if (rest == null || rest.Count == 0)
             {
                 return BindTest(operand, ConditionContext.Symbol, block);
@@ -144,8 +161,6 @@ namespace Nosfy.Compiler.Binding
                 return BindTest(operand, ConditionContext.Symbol, block, rest);
             }
 
-            var word = FirstToken(keyword.Node).Text;
-            var phrase = word == "declared" ? "declared in" : word;
             var repeated = rest.Where(test => FirstToken(test.Node).Text == word)
                 .Select(test => Error(FirstToken(test.Node).Span, $"'{phrase}' takes every test after it on the line, so write it once, as in '{phrase} A or B'"))
                 .ToList();
@@ -153,6 +168,14 @@ namespace Nosfy.Compiler.Binding
                 ? Fail<BoundPredicate>(repeated)
                 : BindChain(new[] { operand }.Concat(rest).ToList(), ConditionContext.Symbol);
         }
+
+        /// <summary>The error for a `not` in the operand of `base`, `any` or `declared in`.</summary>
+        private static string NegatedOperand(string phrase) => phrase switch
+        {
+            "base" => "'base not X' would hold for almost every type, since 'object' is a base that isn't X; 'base' takes every test after it on the line, so to test that no base is X, write 'not base X'",
+            "any" => "'any not X' would hold for almost every type, since every type is or derives from one that isn't X; 'any' takes every test after it on the line, so to test that a type is neither X nor derived from it, write 'not any X'",
+            _ => "'declared in not X' would hold for almost every symbol, since a namespace around it doesn't match; 'declared in' takes every test after it on the line, so to test that no container is X, write 'not declared in X'",
+        };
 
         /// <summary>Whether a test ends in `either` or `except`, so it takes the lines under its line.</summary>
         public static bool TakesBlock(NosfyGrammar.TestSyntax test) => BlockTaker(test).Choice?.Value is NosfyGrammar.EitherTestTestSyntax or NosfyGrammar.ExceptTestTestSyntax;

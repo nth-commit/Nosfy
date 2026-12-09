@@ -71,6 +71,8 @@ A `custom` test runs after the tests beside it, whatever order they are written 
 
 The operand of `base`, `any`, `declared in` and `returns` is the rest of the line, as a [clause](#clauses)'s is: `base Microsoft.AspNetCore.Mvc.ControllerBase`, `returns either …`, `base class modifier=abstract`. So `base A or B` is `base (A or B)`, a type with either base, and `base A or base B` is an error that asks for one `base`. The innermost keyword takes the line: `not base A or B` is `not (base (A or B))`. To join a `base` test with another test by `or`, put the `base` test last: `B or base A`.
 
+A `not` in the operand of `base`, `any` or `declared in` is an error, as `inside not` is. `base not X` would hold for almost every type, since `object` is a base that isn't X, and `declared in not X` for almost every symbol, since a namespace around it doesn't match. Write `not base X`, `not any X` or `not declared in X`. `returns` tests one type, so `returns not bool` is allowed.
+
 ### Symbol names
 
 A dotted name without wildcards names a symbol, resolved like a C# `cref`: the longest prefix that names a type, then a member of that type. `System.DateTime.Now` is a property. A name that is no type or member may name a namespace.

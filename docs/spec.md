@@ -1125,6 +1125,7 @@ Edge cases:
 - Every class, struct, enum and delegate has `object` as a base class, through `System.ValueType`, `System.Enum` or `System.Delegate` where it has those. So `base X` holds for structs, enums and delegates that implement X, and `base class` holds for them too. Add `class` where the kind matters.
 - An interface has no base class. `base System.Object` doesn't hold for an interface.
 - `base A or base B` is an error that asks for one `base`. To join a `base` test with another test by `or`, put the `base` test last: `B or base A`.
+- A `not` in the operand of `base`, `any` or `declared in`, as in `base not X` or `base A or not base B`, is an error that suggests `not base X`, `not any X` or `not declared in X`. `base not X` would hold for almost every type, since `object` is a base that isn't X; `declared in not X` would hold for almost every symbol, since a namespace around it doesn't match. `returns not X` tests one type and is allowed.
 
 ### 6.6 `declared in`
 
@@ -2006,6 +2007,7 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | `via` with a declaration part | NOSFY003 | `'via' tests what a value is passed to, so it goes with 'reference' or 'conversion', and this effect flags a modifier` |
 | `where` with a conversion or a declaration part | NOSFY003 | `'where' tests a reference with a 'custom' method that takes a Reference, and this effect flags a conversion` |
 | `not inside`, `not outside` | NOSFY003 | `'not inside' is 'outside'; write 'outside Contoso.Api'` |
+| `base not X`, `any not X`, `declared in not X` | NOSFY003 | `'base not X' would hold for almost every type, since 'object' is a base that isn't X; 'base' takes every test after it on the line, so to test that no base is X, write 'not base X'` |
 | `inside not X` | NOSFY003 | `'inside not …' would hold inside any declaration that doesn't match, such as a namespace around it; write 'outside Contoso.Api' for no declaration around it to match` |
 | `outside not X` | NOSFY003 | `'outside not …' would need every declaration around the occurrence to match, the namespaces around it too; write 'inside Contoso.Cli' for a declaration around it to match` |
 | Two operands on an `outside` line | NOSFY001 | `Expected the end of the line, found identifier 'Contoso'; for either of two places, join them with 'or', as in 'outside Contoso.Cli or Contoso.Web'` |

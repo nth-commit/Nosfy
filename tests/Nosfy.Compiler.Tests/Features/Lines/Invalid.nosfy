@@ -30,3 +30,14 @@ rule SHI001 "Tests under a part"
 rule SHI002 "The occurrence stands alone on the verb's line"
     forbid modifier=static class
         on type
+
+// A 'not' in the operand of 'base', 'any' or 'declared in' would hold almost always.
+selector BaseNot = base not System.Exception
+
+selector BaseOrNot = base System.Exception or not base System.Attribute
+
+selector AnyNot = any not System.Exception
+
+selector DeclaredInNot = declared in not Contoso.**.Orders
+
+selector DeclaredInOrNot = declared in Contoso.**.Lines or not Contoso.**.Orders

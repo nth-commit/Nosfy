@@ -46,4 +46,12 @@ matched PlainOrDerived (133,28): class Marker
  133 |             public class [|Marker|] : System.Attribute { }
      |                            ^^^^^^
 
-Examples: 9 passed, 0 failed.
+matched NotAnException (144,24): class Plain
+ 144 |         public class [|Plain|] { }
+     |                        ^^^^^
+
+matched NotAPredicate (155,26): method Counter.Count()
+ 155 |             public int [|Count|]() => 0;
+     |                          ^^^^^
+
+Examples: 11 passed, 0 failed.

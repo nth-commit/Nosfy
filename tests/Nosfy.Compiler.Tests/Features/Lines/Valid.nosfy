@@ -134,3 +134,25 @@ selector PlainOrDerived = **.Plain or base System.Attribute
             public class Other { }
         }
         ```
+
+// 'not' goes before 'base', 'any' and 'declared in'. 'returns' tests one type, so 'not' may follow it.
+selector NotAnException
+    class
+    not base System.Exception
+
+    example ```
+        public class [|Plain|] { }
+        public class Failure : System.Exception { }
+        ```
+
+selector NotAPredicate
+    method
+    returns not bool
+
+    example ```
+        public class Counter
+        {
+            public int [|Count|]() => 0;
+            public bool Any() => true;
+        }
+        ```

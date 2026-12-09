@@ -42,4 +42,24 @@ error NOSFY001 (31,28): Expected the end of the line, found 'class'; the part an
   31 |     forbid modifier=static class
      |                            ^^^^^
 
+error NOSFY003 (35,25): 'base not X' would hold for almost every type, since 'object' is a base that isn't X; 'base' takes every test after it on the line, so to test that no base is X, write 'not base X'
+  35 | selector BaseNot = base not System.Exception
+     |                         ^^^
+
+error NOSFY003 (37,47): 'base not X' would hold for almost every type, since 'object' is a base that isn't X; 'base' takes every test after it on the line, so to test that no base is X, write 'not base X'
+  37 | selector BaseOrNot = base System.Exception or not base System.Attribute
+     |                                               ^^^
+
+error NOSFY003 (39,23): 'any not X' would hold for almost every type, since every type is or derives from one that isn't X; 'any' takes every test after it on the line, so to test that a type is neither X nor derived from it, write 'not any X'
+  39 | selector AnyNot = any not System.Exception
+     |                       ^^^
+
+error NOSFY003 (41,38): 'declared in not X' would hold for almost every symbol, since a namespace around it doesn't match; 'declared in' takes every test after it on the line, so to test that no container is X, write 'not declared in X'
+  41 | selector DeclaredInNot = declared in not Contoso.**.Orders
+     |                                      ^^^
+
+error NOSFY003 (43,60): 'declared in not X' would hold for almost every symbol, since a namespace around it doesn't match; 'declared in' takes every test after it on the line, so to test that no container is X, write 'not declared in X'
+  43 | selector DeclaredInOrNot = declared in Contoso.**.Lines or not Contoso.**.Orders
+     |                                                            ^^^
+
 No analyzer generated.
