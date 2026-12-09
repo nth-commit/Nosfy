@@ -80,7 +80,7 @@ Part            ::= Facet+ /*= NamePart */
                   | 'access' '=' Accesses /*= AccessPart */
                   | '[' TypeRef ']' /*= AttributePart */
                   | 'file' '=' Literals /*= FilePart */
-                  | 'base' Test ( 'or' 'base' Test )* /*= BasePart */
+                  | 'base' Tests /*= BasePart */
 
 Clause          ::= 'not'? ClauseWord Line
 
@@ -117,6 +117,7 @@ HeaderPart      ::= '[' TypeRef ']' /*= AttributeHeaderPart */
                   | 'modifier' '=' Modifiers /*= ModifierHeaderPart */
                   | 'access' '=' Accesses /*= AccessHeaderPart */
                   | 'file' '=' Literals /*= FileHeaderPart */
+                  | '(' Facet+ ')' /*= FacetGroupHeaderPart */
                   | Facet
                   | SymbolKind
 

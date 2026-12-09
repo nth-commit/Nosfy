@@ -30,7 +30,7 @@ prelude ```
 rule MIN010 "Implement a validator on its request's handler"
     message "{member} validates {$T} but doesn't handle it"
 
-    require base Contoso.IHandler<$T> or base Contoso.IHandler<$T, _>
+    require base Contoso.IHandler<$T> or Contoso.IHandler<$T, _>
         on class
             base Contoso.IValidator<$T>
 

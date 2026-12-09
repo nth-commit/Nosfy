@@ -9,7 +9,7 @@ rule VAR001 "A variable only in the occurrence"
 rule VAR002 "A variable in 'or'"
     require base Contoso.IHandler<$T>
         on class
-            base Contoso.IValidator<$T> or base Contoso.ICommandValidator<$T>
+            base Contoso.IValidator<$T> or Contoso.ICommandValidator<$T>
 
 rule VAR003 "A variable under 'not'"
     require base Contoso.IHandler<_>

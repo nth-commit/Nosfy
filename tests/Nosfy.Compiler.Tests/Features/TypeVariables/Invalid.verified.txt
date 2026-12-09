@@ -7,12 +7,12 @@ error NOSFY003 (10,35): Nothing binds '$T'; bind it in a 'base' line under 'on',
      |                                   ^^
 
 error NOSFY002 (12,37): A type variable in a test other than a 'base' line under 'on' is not supported by this version of the rules compiler
-  12 |             base Contoso.IValidator<$T> or base Contoso.ICommandValidator<$T>
+  12 |             base Contoso.IValidator<$T> or Contoso.ICommandValidator<$T>
      |                                     ^^
 
-error NOSFY002 (12,75): A type variable in a test other than a 'base' line under 'on' is not supported by this version of the rules compiler
-  12 |             base Contoso.IValidator<$T> or base Contoso.ICommandValidator<$T>
-     |                                                                           ^^
+error NOSFY002 (12,70): A type variable in a test other than a 'base' line under 'on' is not supported by this version of the rules compiler
+  12 |             base Contoso.IValidator<$T> or Contoso.ICommandValidator<$T>
+     |                                                                      ^^
 
 error NOSFY002 (17,41): A type variable in a test other than a 'base' line under 'on' is not supported by this version of the rules compiler
   17 |             not base Contoso.IValidator<$T>

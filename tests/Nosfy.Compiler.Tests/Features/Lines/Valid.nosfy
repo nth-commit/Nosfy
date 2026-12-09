@@ -25,7 +25,7 @@ selector ConcretePublic = class not modifier=abstract access=public
         internal class Helper { }
         ```
 
-selector NotInterfaceNamed = type not prefix="I" capitalization=pascal_case
+selector NotInterfaceNamed = type not (prefix="I" capitalization=pascal_case)
 
     // The facets are one name test: 'IOrders' is it, 'Iorders' isn't.
     example ```
@@ -110,5 +110,27 @@ rule SHL003 "Two 'outside' lines"
             {
                 public void Run() => System.Console.WriteLine();
             }
+        }
+        ```
+
+// 'base', 'any', 'returns' and 'declared in' take the rest of the line, as a
+// clause word does: 'base A or B' is a type with either base.
+selector ExceptionOrAttribute = base System.ArgumentException or System.Attribute
+
+    example ```
+        public class [|BadName|] : System.ArgumentException { }
+        public class [|Marker|] : System.Attribute { }
+        public class Plain { }
+        ```
+
+// Put a 'base' test last to join it with another test by 'or'.
+selector PlainOrDerived = **.Plain or base System.Attribute
+
+    example ```
+        namespace Contoso
+        {
+            public class [|Plain|] { }
+            public class [|Marker|] : System.Attribute { }
+            public class Other { }
         }
         ```

@@ -624,6 +624,15 @@ namespace Nosfy.Compiler.Language
             /// <summary>HeaderPart ::= ... | 'file' '=' Literals ^ | ...</summary>
             HeaderPart_Literals,
 
+            /// <summary>HeaderPart ::= ... | '(' ^ Facet+ ')' | ...</summary>
+            HeaderPart_OpenParen,
+
+            /// <summary>HeaderPart ::= ... | '(' Facet+ ^ ')' | ...</summary>
+            HeaderPart_OpenParen_Facet,
+
+            /// <summary>HeaderPart ::= ... | '(' Facet+ ')' ^ | ...</summary>
+            HeaderPart_CloseParen,
+
             /// <summary>HeaderPart ::= ... | Facet ^ | ...</summary>
             HeaderPart_Facet,
 
@@ -828,20 +837,11 @@ namespace Nosfy.Compiler.Language
             /// <summary>Part ::= ... | 'file' '=' Literals ^ | ...</summary>
             Part_Literals,
 
-            /// <summary>Part ::= ... | 'base' ^ Test ( 'or' 'base' Test )*</summary>
+            /// <summary>Part ::= ... | 'base' ^ Tests</summary>
             Part_Base,
 
-            /// <summary>Part ::= ... | 'base' Test ^ ( 'or' 'base' Test )*</summary>
-            Part_Base_Test,
-
-            /// <summary>Part ::= ... | 'base' Test ( 'or' ^ 'base' Test )*</summary>
-            Part_Or,
-
-            /// <summary>Part ::= ... | 'base' Test ( 'or' 'base' ^ Test )*</summary>
-            Part_Or_Base,
-
-            /// <summary>Part ::= ... | 'base' Test ( 'or' 'base' Test ^ )*</summary>
-            Part_Base_Test2,
+            /// <summary>Part ::= ... | 'base' Tests ^</summary>
+            Part_Tests,
 
             /// <summary>Pattern ::= PatternPart ^ ( '.' PatternPart )*</summary>
             Pattern_PatternPart,
@@ -2838,7 +2838,7 @@ namespace Nosfy.Compiler.Language
             public bool Not => Node.HasRun("'not'");
         }
 
-        /// <summary>A HeaderPart node: <c>'[' TypeRef ']' | 'modifier' '=' Modifiers | 'access' '=' Accesses | 'file' '=' Literals | Facet | SymbolKind</c></summary>
+        /// <summary>A HeaderPart node: <c>'[' TypeRef ']' | 'modifier' '=' Modifiers | 'access' '=' Accesses | 'file' '=' Literals | '(' Facet+ ')' | Facet | SymbolKind</c></summary>
         public sealed partial class HeaderPartSyntax
         {
             /// <summary>A view of <paramref name="node"/>, a HeaderPart node.</summary>
@@ -2875,6 +2875,11 @@ namespace Nosfy.Compiler.Language
                         return new global::Nosfy.Compiler.Language.NosfyGrammar.HeaderPartChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.FileHeaderPartHeaderPartSyntax(Node));
                     }
 
+                    if (Node.HasLeaf(0, "'('"))
+                    {
+                        return new global::Nosfy.Compiler.Language.NosfyGrammar.HeaderPartChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.FacetGroupHeaderPartHeaderPartSyntax(Node));
+                    }
+
                     if (Node.HasNode(0, global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Facet))
                     {
                         return new global::Nosfy.Compiler.Language.NosfyGrammar.HeaderPartChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.FacetSyntax((global::Nosfy.Compiler.Language.NosfyGrammar.Node)Node.Children[0]));
@@ -2890,8 +2895,8 @@ namespace Nosfy.Compiler.Language
             }
         }
 
-        /// <summary>The option a HeaderPart node holds: <c>'[' TypeRef ']' | 'modifier' '=' Modifiers | 'access' '=' Accesses | 'file' '=' Literals | Facet | SymbolKind</c></summary>
-        public union HeaderPartChoice(AttributeHeaderPartHeaderPartSyntax, ModifierHeaderPartHeaderPartSyntax, AccessHeaderPartHeaderPartSyntax, FileHeaderPartHeaderPartSyntax, FacetSyntax, SymbolKind);
+        /// <summary>The option a HeaderPart node holds: <c>'[' TypeRef ']' | 'modifier' '=' Modifiers | 'access' '=' Accesses | 'file' '=' Literals | '(' Facet+ ')' | Facet | SymbolKind</c></summary>
+        public union HeaderPartChoice(AttributeHeaderPartHeaderPartSyntax, ModifierHeaderPartHeaderPartSyntax, AccessHeaderPartHeaderPartSyntax, FileHeaderPartHeaderPartSyntax, FacetGroupHeaderPartHeaderPartSyntax, FacetSyntax, SymbolKind);
 
         /// <summary>A HeaderPart node of the option <c>'[' TypeRef ']'</c>.</summary>
         public sealed partial class AttributeHeaderPartHeaderPartSyntax
@@ -2943,6 +2948,19 @@ namespace Nosfy.Compiler.Language
 
             /// <summary>The Literals at the ^ in <c>HeaderPart ::= ... | 'file' '=' Literals ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.LiteralsSyntax? Literals => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Literals) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.LiteralsSyntax(n) : null;
+        }
+
+        /// <summary>A HeaderPart node of the option <c>'(' Facet+ ')'</c>.</summary>
+        public sealed partial class FacetGroupHeaderPartHeaderPartSyntax
+        {
+            /// <summary>A view of <paramref name="node"/>, a HeaderPart node.</summary>
+            public FacetGroupHeaderPartHeaderPartSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
+
+            /// <summary>The node the view reads.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
+
+            /// <summary>Each Facet at a ^ in <c>HeaderPart ::= ... | '(' Facet+ ^ ')' | ...</c>, in order.</summary>
+            public global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyGrammar.FacetSyntax> Facets => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Facet), n => new global::Nosfy.Compiler.Language.NosfyGrammar.FacetSyntax(n)));
         }
 
         /// <summary>A Item node: <c>Alias | Selector | Prelude | Target | Package | Assembly | Rule</c></summary>
@@ -3344,7 +3362,7 @@ namespace Nosfy.Compiler.Language
             public global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyGrammar.ParameterSyntax> Parameters => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Parameter), n => new global::Nosfy.Compiler.Language.NosfyGrammar.ParameterSyntax(n)));
         }
 
-        /// <summary>A Part node: <c>Facet+ | 'modifier' '=' Modifiers | 'access' '=' Accesses | '[' TypeRef ']' | 'file' '=' Literals | 'base' Test ( 'or' 'base' Test )*</c></summary>
+        /// <summary>A Part node: <c>Facet+ | 'modifier' '=' Modifiers | 'access' '=' Accesses | '[' TypeRef ']' | 'file' '=' Literals | 'base' Tests</c></summary>
         public sealed partial class PartSyntax
         {
             /// <summary>A view of <paramref name="node"/>, a Part node.</summary>
@@ -3396,7 +3414,7 @@ namespace Nosfy.Compiler.Language
             }
         }
 
-        /// <summary>The option a Part node holds: <c>Facet+ | 'modifier' '=' Modifiers | 'access' '=' Accesses | '[' TypeRef ']' | 'file' '=' Literals | 'base' Test ( 'or' 'base' Test )*</c></summary>
+        /// <summary>The option a Part node holds: <c>Facet+ | 'modifier' '=' Modifiers | 'access' '=' Accesses | '[' TypeRef ']' | 'file' '=' Literals | 'base' Tests</c></summary>
         public union PartChoice(NamePartPartSyntax, ModifierPartPartSyntax, AccessPartPartSyntax, AttributePartPartSyntax, FilePartPartSyntax, BasePartPartSyntax);
 
         /// <summary>A Part node of the option <c>Facet+</c>.</summary>
@@ -3464,7 +3482,7 @@ namespace Nosfy.Compiler.Language
             public global::Nosfy.Compiler.Language.NosfyGrammar.LiteralsSyntax? Literals => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Literals) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.LiteralsSyntax(n) : null;
         }
 
-        /// <summary>A Part node of the option <c>'base' Test ( 'or' 'base' Test )*</c>.</summary>
+        /// <summary>A Part node of the option <c>'base' Tests</c>.</summary>
         public sealed partial class BasePartPartSyntax
         {
             /// <summary>A view of <paramref name="node"/>, a Part node.</summary>
@@ -3473,8 +3491,8 @@ namespace Nosfy.Compiler.Language
             /// <summary>The node the view reads.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
 
-            /// <summary>Each Test at a ^ in <c>Part ::= ... | 'base' Test ^ ( 'or' 'base' Test ^ )*</c>, in order.</summary>
-            public global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyGrammar.TestSyntax> Tests => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Test), n => new global::Nosfy.Compiler.Language.NosfyGrammar.TestSyntax(n)));
+            /// <summary>The Tests at the ^ in <c>Part ::= ... | 'base' Tests ^</c>. Null when the parser stopped before it.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.TestsSyntax? Tests => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Tests) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.TestsSyntax(n) : null;
         }
 
         /// <summary>A Pattern node: <c>PatternPart ( '.' PatternPart )*</c></summary>
@@ -5541,7 +5559,7 @@ namespace Nosfy.Compiler.Language
                                     catch (Failure failure)
                                     {
                                         var misplaced8 = Recover(failure, children, from8, mark8, depth8, Kind.Block);
-                                        if (!misplaced8 || !At(0, "NEWLINE") || _depth != depth8 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))))
+                                        if (!misplaced8 || !At(0, "NEWLINE") || _depth != depth8 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))))
                                         {
                                             break;
                                         }
@@ -5576,7 +5594,7 @@ namespace Nosfy.Compiler.Language
                                             catch (Failure failure)
                                             {
                                                 var misplaced10 = Recover(failure, children, from10, mark10, depth10, Kind.Block);
-                                                if (!misplaced10 || !At(0, "NEWLINE") || _depth != depth10 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))))
+                                                if (!misplaced10 || !At(0, "NEWLINE") || _depth != depth10 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))))
                                                 {
                                                     break;
                                                 }
@@ -5749,7 +5767,7 @@ namespace Nosfy.Compiler.Language
                     while (true)
                     {
                         var before11 = _pos;
-                        if (At(0, "'['") || At(0, "'access'") || At(0, "'capitalization'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'delegate'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'file'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'parameter'") || At(0, "'prefix'") || At(0, "'property'") || At(0, "'record'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'word'"))
+                        if ((At(0, "'('") && (At(1, "'capitalization'") || At(1, "'prefix'") || At(1, "'suffix'") || At(1, "'word'"))) || At(0, "'['") || At(0, "'access'") || At(0, "'capitalization'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'delegate'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'file'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'parameter'") || At(0, "'prefix'") || At(0, "'property'") || At(0, "'record'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'word'"))
                         {
                             Parse_HeaderItem(children, Position.DeclarationHeader_HeaderItem);
                         }
@@ -5855,7 +5873,7 @@ namespace Nosfy.Compiler.Language
                                     catch (Failure failure)
                                     {
                                         var misplaced14 = Recover(failure, children, from14, mark14, depth14, Kind.EffectBlock);
-                                        if (!misplaced14 || !At(0, "NEWLINE") || _depth != depth14 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'inside'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'on'") || At(1, "'outside'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'via'") || At(1, "'where'") || At(1, "'word'") || At(1, "Identifier"))))
+                                        if (!misplaced14 || !At(0, "NEWLINE") || _depth != depth14 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'inside'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'on'") || At(1, "'outside'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'via'") || At(1, "'where'") || At(1, "'word'") || At(1, "Identifier"))))
                                         {
                                             break;
                                         }
@@ -5890,7 +5908,7 @@ namespace Nosfy.Compiler.Language
                                             catch (Failure failure)
                                             {
                                                 var misplaced16 = Recover(failure, children, from16, mark16, depth16, Kind.EffectBlock);
-                                                if (!misplaced16 || !At(0, "NEWLINE") || _depth != depth16 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'inside'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'on'") || At(1, "'outside'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'via'") || At(1, "'where'") || At(1, "'word'") || At(1, "Identifier"))))
+                                                if (!misplaced16 || !At(0, "NEWLINE") || _depth != depth16 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'inside'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'on'") || At(1, "'outside'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'via'") || At(1, "'where'") || At(1, "'word'") || At(1, "Identifier"))))
                                                 {
                                                     break;
                                                 }
@@ -5958,7 +5976,7 @@ namespace Nosfy.Compiler.Language
                                 catch (Failure failure)
                                 {
                                     var misplaced17 = Recover(failure, children, from17, mark17, depth17, Kind.EffectLine);
-                                    if (!misplaced17 || !At(0, "NEWLINE") || _depth != depth17 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'inside'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'on'") || At(1, "'outside'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'via'") || At(1, "'where'") || At(1, "'word'") || At(1, "Identifier"))))
+                                    if (!misplaced17 || !At(0, "NEWLINE") || _depth != depth17 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'inside'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'on'") || At(1, "'outside'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'via'") || At(1, "'where'") || At(1, "'word'") || At(1, "Identifier"))))
                                     {
                                         break;
                                     }
@@ -5972,7 +5990,7 @@ namespace Nosfy.Compiler.Language
                             }
                         }
                     }
-                    else if (At(0, "'*'") || At(0, "'**'") || At(0, "'['") || At(0, "'access'") || At(0, "'any'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'declared'") || At(0, "'delegate'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'except'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || (At(0, "'not'") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))) || At(0, "'parameter'") || At(0, "'prefix'") || At(0, "'property'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'word'") || At(0, "Identifier"))
+                    else if (At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'['") || At(0, "'access'") || At(0, "'any'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'declared'") || At(0, "'delegate'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'except'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || (At(0, "'not'") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))) || At(0, "'parameter'") || At(0, "'prefix'") || At(0, "'property'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'word'") || At(0, "Identifier"))
                     {
                         {
                             var from18 = _pos;
@@ -5987,7 +6005,7 @@ namespace Nosfy.Compiler.Language
                                 catch (Failure failure)
                                 {
                                     var misplaced18 = Recover(failure, children, from18, mark18, depth18, Kind.EffectLine);
-                                    if (!misplaced18 || !At(0, "NEWLINE") || _depth != depth18 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'inside'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'on'") || At(1, "'outside'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'via'") || At(1, "'where'") || At(1, "'word'") || At(1, "Identifier"))))
+                                    if (!misplaced18 || !At(0, "NEWLINE") || _depth != depth18 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'inside'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'on'") || At(1, "'outside'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'via'") || At(1, "'where'") || At(1, "'word'") || At(1, "Identifier"))))
                                     {
                                         break;
                                     }
@@ -7042,7 +7060,7 @@ namespace Nosfy.Compiler.Language
                 into.Add(Make(Kind.HeaderItem, children, from));
             }
 
-            // HeaderPart ::= '[' TypeRef ']' | 'modifier' '=' Modifiers | 'access' '=' Accesses | 'file' '=' Literals | Facet | SymbolKind
+            // HeaderPart ::= '[' TypeRef ']' | 'modifier' '=' Modifiers | 'access' '=' Accesses | 'file' '=' Literals | '(' Facet+ ')' | Facet | SymbolKind
             private void Parse_HeaderPart(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
@@ -7073,6 +7091,28 @@ namespace Nosfy.Compiler.Language
                         Expect(children, "'='", Position.HeaderPart_File_Equals);
                         Parse_Literals(children, Position.HeaderPart_Literals);
                     }
+                    else if (At(0, "'('"))
+                    {
+                        Expect(children, "'('", Position.HeaderPart_OpenParen);
+                        Parse_Facet(children, Position.HeaderPart_OpenParen_Facet);
+                        while (true)
+                        {
+                            var before40 = _pos;
+                            if (At(0, "'capitalization'") || At(0, "'prefix'") || At(0, "'suffix'") || At(0, "'word'"))
+                            {
+                                Parse_Facet(children, Position.HeaderPart_OpenParen_Facet);
+                            }
+                            else
+                            {
+                                break;
+                            }
+                            if (_pos == before40)
+                            {
+                                break;
+                            }
+                        }
+                        Expect(children, "')'", Position.HeaderPart_CloseParen);
+                    }
                     else if (At(0, "'capitalization'") || At(0, "'prefix'") || At(0, "'suffix'") || At(0, "'word'"))
                     {
                         Parse_Facet(children, Position.HeaderPart_Facet);
@@ -7089,6 +7129,7 @@ namespace Nosfy.Compiler.Language
                             labels.Add(Label(Position.HeaderPart_Modifier, "'modifier'"));
                             labels.Add(Label(Position.HeaderPart_Access, "'access'"));
                             labels.Add(Label(Position.HeaderPart_File, "'file'"));
+                            labels.Add(Label(Position.HeaderPart_OpenParen, "'('"));
                             Expected_Facet(labels, Position.HeaderPart_Facet);
                             Expected_SymbolKind(labels, Position.HeaderPart_SymbolKind);
                         }));
@@ -7112,35 +7153,6 @@ namespace Nosfy.Compiler.Language
                     if (At(0, "'alias'"))
                     {
                         {
-                            var from40 = _pos;
-                            var mark40 = children.Count;
-                            var depth40 = _depth;
-                            while (true)
-                            {
-                                try
-                                {
-                                    Parse_Alias(children, Position.Item_Alias);
-                                }
-                                catch (Failure failure)
-                                {
-                                    var misplaced40 = Recover(failure, children, from40, mark40, depth40, Kind.Item);
-                                    if (!misplaced40 || !At(0, "NEWLINE") || _depth != depth40 || (At(0, "NEWLINE") && (At(1, "'alias'") || At(1, "'assembly'") || At(1, "'package'") || At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
-                                    {
-                                        break;
-                                    }
-                                    children.Add(new Leaf(Advance(), "NEWLINE"));
-                                    from40 = _pos;
-                                    mark40 = children.Count;
-                                    continue;
-                                }
-                                EndLine(children, from40, mark40, depth40);
-                                break;
-                            }
-                        }
-                    }
-                    else if (At(0, "'selector'"))
-                    {
-                        {
                             var from41 = _pos;
                             var mark41 = children.Count;
                             var depth41 = _depth;
@@ -7148,7 +7160,7 @@ namespace Nosfy.Compiler.Language
                             {
                                 try
                                 {
-                                    Parse_Selector(children, Position.Item_Selector);
+                                    Parse_Alias(children, Position.Item_Alias);
                                 }
                                 catch (Failure failure)
                                 {
@@ -7167,7 +7179,7 @@ namespace Nosfy.Compiler.Language
                             }
                         }
                     }
-                    else if (At(0, "'prelude'"))
+                    else if (At(0, "'selector'"))
                     {
                         {
                             var from42 = _pos;
@@ -7177,7 +7189,7 @@ namespace Nosfy.Compiler.Language
                             {
                                 try
                                 {
-                                    Parse_Prelude(children, Position.Item_Prelude);
+                                    Parse_Selector(children, Position.Item_Selector);
                                 }
                                 catch (Failure failure)
                                 {
@@ -7196,7 +7208,7 @@ namespace Nosfy.Compiler.Language
                             }
                         }
                     }
-                    else if (At(0, "'target'"))
+                    else if (At(0, "'prelude'"))
                     {
                         {
                             var from43 = _pos;
@@ -7206,7 +7218,7 @@ namespace Nosfy.Compiler.Language
                             {
                                 try
                                 {
-                                    Parse_Target(children, Position.Item_Target);
+                                    Parse_Prelude(children, Position.Item_Prelude);
                                 }
                                 catch (Failure failure)
                                 {
@@ -7225,7 +7237,7 @@ namespace Nosfy.Compiler.Language
                             }
                         }
                     }
-                    else if (At(0, "'package'"))
+                    else if (At(0, "'target'"))
                     {
                         {
                             var from44 = _pos;
@@ -7235,7 +7247,7 @@ namespace Nosfy.Compiler.Language
                             {
                                 try
                                 {
-                                    Parse_Package(children, Position.Item_Package);
+                                    Parse_Target(children, Position.Item_Target);
                                 }
                                 catch (Failure failure)
                                 {
@@ -7254,7 +7266,7 @@ namespace Nosfy.Compiler.Language
                             }
                         }
                     }
-                    else if (At(0, "'assembly'"))
+                    else if (At(0, "'package'"))
                     {
                         {
                             var from45 = _pos;
@@ -7264,7 +7276,7 @@ namespace Nosfy.Compiler.Language
                             {
                                 try
                                 {
-                                    Parse_Assembly(children, Position.Item_Assembly);
+                                    Parse_Package(children, Position.Item_Package);
                                 }
                                 catch (Failure failure)
                                 {
@@ -7283,7 +7295,7 @@ namespace Nosfy.Compiler.Language
                             }
                         }
                     }
-                    else if (At(0, "'rule'"))
+                    else if (At(0, "'assembly'"))
                     {
                         {
                             var from46 = _pos;
@@ -7293,7 +7305,7 @@ namespace Nosfy.Compiler.Language
                             {
                                 try
                                 {
-                                    Parse_Rule(children, Position.Item_Rule);
+                                    Parse_Assembly(children, Position.Item_Assembly);
                                 }
                                 catch (Failure failure)
                                 {
@@ -7308,6 +7320,35 @@ namespace Nosfy.Compiler.Language
                                     continue;
                                 }
                                 EndLine(children, from46, mark46, depth46);
+                                break;
+                            }
+                        }
+                    }
+                    else if (At(0, "'rule'"))
+                    {
+                        {
+                            var from47 = _pos;
+                            var mark47 = children.Count;
+                            var depth47 = _depth;
+                            while (true)
+                            {
+                                try
+                                {
+                                    Parse_Rule(children, Position.Item_Rule);
+                                }
+                                catch (Failure failure)
+                                {
+                                    var misplaced47 = Recover(failure, children, from47, mark47, depth47, Kind.Item);
+                                    if (!misplaced47 || !At(0, "NEWLINE") || _depth != depth47 || (At(0, "NEWLINE") && (At(1, "'alias'") || At(1, "'assembly'") || At(1, "'package'") || At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
+                                    {
+                                        break;
+                                    }
+                                    children.Add(new Leaf(Advance(), "NEWLINE"));
+                                    from47 = _pos;
+                                    mark47 = children.Count;
+                                    continue;
+                                }
+                                EndLine(children, from47, mark47, depth47);
                                 break;
                             }
                         }
@@ -7342,9 +7383,9 @@ namespace Nosfy.Compiler.Language
                 try
                 {
                     {
-                        var from47 = _pos;
-                        var mark47 = children.Count;
-                        var depth47 = _depth;
+                        var from48 = _pos;
+                        var mark48 = children.Count;
+                        var depth48 = _depth;
                         try
                         {
                             Parse_Tests(children, Position.Line_Tests);
@@ -7355,7 +7396,7 @@ namespace Nosfy.Compiler.Language
                         }
                         catch (Failure failure)
                         {
-                            RecoverPart(failure, children, from47, mark47, depth47, block: false);
+                            RecoverPart(failure, children, from48, mark48, depth48, block: false);
                         }
                     }
                     if (At(0, "INDENT"))
@@ -7381,7 +7422,7 @@ namespace Nosfy.Compiler.Language
                     Expect(children, "String", Position.Literals_String);
                     while (true)
                     {
-                        var before48 = _pos;
+                        var before49 = _pos;
                         if (At(0, "'|'"))
                         {
                             Expect(children, "'|'", Position.Literals_Bar);
@@ -7391,7 +7432,7 @@ namespace Nosfy.Compiler.Language
                         {
                             break;
                         }
-                        if (_pos == before48)
+                        if (_pos == before49)
                         {
                             break;
                         }
@@ -7514,7 +7555,7 @@ namespace Nosfy.Compiler.Language
                     Parse_ModifierKeyword(children, Position.Modifiers_ModifierKeyword);
                     while (true)
                     {
-                        var before49 = _pos;
+                        var before50 = _pos;
                         if (At(0, "'|'"))
                         {
                             Expect(children, "'|'", Position.Modifiers_Bar);
@@ -7524,7 +7565,7 @@ namespace Nosfy.Compiler.Language
                         {
                             break;
                         }
-                        if (_pos == before49)
+                        if (_pos == before50)
                         {
                             break;
                         }
@@ -7666,7 +7707,7 @@ namespace Nosfy.Compiler.Language
                         Parse_Parameter(children, Position.Parameters_OpenParen_Parameter);
                         while (true)
                         {
-                            var before50 = _pos;
+                            var before51 = _pos;
                             if (At(0, "','"))
                             {
                                 Expect(children, "','", Position.Parameters_Comma);
@@ -7676,7 +7717,7 @@ namespace Nosfy.Compiler.Language
                             {
                                 break;
                             }
-                            if (_pos == before50)
+                            if (_pos == before51)
                             {
                                 break;
                             }
@@ -7692,7 +7733,7 @@ namespace Nosfy.Compiler.Language
                 into.Add(Make(Kind.Parameters, children, from));
             }
 
-            // Part ::= Facet+ | 'modifier' '=' Modifiers | 'access' '=' Accesses | '[' TypeRef ']' | 'file' '=' Literals | 'base' Test ( 'or' 'base' Test )*
+            // Part ::= Facet+ | 'modifier' '=' Modifiers | 'access' '=' Accesses | '[' TypeRef ']' | 'file' '=' Literals | 'base' Tests
             private void Parse_Part(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
@@ -7704,7 +7745,7 @@ namespace Nosfy.Compiler.Language
                         Parse_Facet(children, Position.Part_Facet);
                         while (true)
                         {
-                            var before51 = _pos;
+                            var before52 = _pos;
                             if (At(0, "'capitalization'") || At(0, "'prefix'") || At(0, "'suffix'") || At(0, "'word'"))
                             {
                                 Parse_Facet(children, Position.Part_Facet);
@@ -7713,7 +7754,7 @@ namespace Nosfy.Compiler.Language
                             {
                                 break;
                             }
-                            if (_pos == before51)
+                            if (_pos == before52)
                             {
                                 break;
                             }
@@ -7746,25 +7787,7 @@ namespace Nosfy.Compiler.Language
                     else if (At(0, "'base'"))
                     {
                         Expect(children, "'base'", Position.Part_Base);
-                        Parse_Test(children, Position.Part_Base_Test);
-                        while (true)
-                        {
-                            var before52 = _pos;
-                            if (At(0, "'or'"))
-                            {
-                                Expect(children, "'or'", Position.Part_Or);
-                                Expect(children, "'base'", Position.Part_Or_Base);
-                                Parse_Test(children, Position.Part_Base_Test2);
-                            }
-                            else
-                            {
-                                break;
-                            }
-                            if (_pos == before52)
-                            {
-                                break;
-                            }
-                        }
+                        Parse_Tests(children, Position.Part_Tests);
                     }
                     else
                     {
@@ -8600,7 +8623,7 @@ namespace Nosfy.Compiler.Language
                                     catch (Failure failure)
                                     {
                                         var misplaced79 = Recover(failure, children, from79, mark79, depth79, Kind.SelectorBlock);
-                                        if (!misplaced79 || !At(0, "NEWLINE") || _depth != depth79 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))))
+                                        if (!misplaced79 || !At(0, "NEWLINE") || _depth != depth79 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))))
                                         {
                                             break;
                                         }
@@ -8635,7 +8658,7 @@ namespace Nosfy.Compiler.Language
                                             catch (Failure failure)
                                             {
                                                 var misplaced81 = Recover(failure, children, from81, mark81, depth81, Kind.SelectorBlock);
-                                                if (!misplaced81 || !At(0, "NEWLINE") || _depth != depth81 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))))
+                                                if (!misplaced81 || !At(0, "NEWLINE") || _depth != depth81 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))))
                                                 {
                                                     break;
                                                 }
@@ -8688,7 +8711,7 @@ namespace Nosfy.Compiler.Language
                 var children = new global::System.Collections.Generic.List<Element>();
                 try
                 {
-                    if (At(0, "'*'") || At(0, "'**'") || At(0, "'['") || At(0, "'access'") || At(0, "'any'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'declared'") || At(0, "'delegate'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'except'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'parameter'") || At(0, "'prefix'") || At(0, "'property'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'word'") || At(0, "Identifier"))
+                    if (At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'['") || At(0, "'access'") || At(0, "'any'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'declared'") || At(0, "'delegate'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'except'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'parameter'") || At(0, "'prefix'") || At(0, "'property'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'word'") || At(0, "Identifier"))
                     {
                         {
                             var from82 = _pos;
@@ -8703,7 +8726,7 @@ namespace Nosfy.Compiler.Language
                                 catch (Failure failure)
                                 {
                                     var misplaced82 = Recover(failure, children, from82, mark82, depth82, Kind.SelectorItem);
-                                    if (!misplaced82 || !At(0, "NEWLINE") || _depth != depth82 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))))
+                                    if (!misplaced82 || !At(0, "NEWLINE") || _depth != depth82 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))))
                                     {
                                         break;
                                     }
@@ -8732,7 +8755,7 @@ namespace Nosfy.Compiler.Language
                                 catch (Failure failure)
                                 {
                                     var misplaced83 = Recover(failure, children, from83, mark83, depth83, Kind.SelectorItem);
-                                    if (!misplaced83 || !At(0, "NEWLINE") || _depth != depth83 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))))
+                                    if (!misplaced83 || !At(0, "NEWLINE") || _depth != depth83 || (At(0, "NEWLINE") && (At(1, "'('") || At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))))
                                     {
                                         break;
                                     }
@@ -9057,7 +9080,7 @@ namespace Nosfy.Compiler.Language
                     else if (At(0, "'any'"))
                     {
                         Expect(children, "'any'", Position.Test_Any);
-                        if (At(0, "'*'") || At(0, "'**'") || At(0, "'['") || At(0, "'access'") || At(0, "'any'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'declared'") || At(0, "'delegate'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'except'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'parameter'") || At(0, "'prefix'") || At(0, "'property'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'word'") || At(0, "Identifier"))
+                        if (At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'['") || At(0, "'access'") || At(0, "'any'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'declared'") || At(0, "'delegate'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'except'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'parameter'") || At(0, "'prefix'") || At(0, "'property'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'word'") || At(0, "Identifier"))
                         {
                             Parse_Test(children, Position.Test_Any_Test);
                         }
@@ -9082,7 +9105,7 @@ namespace Nosfy.Compiler.Language
                     {
                         Expect(children, "'expression'", Position.Test_Expression);
                     }
-                    else if (At(0, "'['") || At(0, "'access'") || At(0, "'capitalization'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'delegate'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'file'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'parameter'") || At(0, "'prefix'") || At(0, "'property'") || At(0, "'record'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'word'"))
+                    else if (At(0, "'('") || At(0, "'['") || At(0, "'access'") || At(0, "'capitalization'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'delegate'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'file'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'parameter'") || At(0, "'prefix'") || At(0, "'property'") || At(0, "'record'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'word'"))
                     {
                         Parse_DeclarationHeader(children, Position.Test_DeclarationHeader);
                     }
@@ -9305,7 +9328,7 @@ namespace Nosfy.Compiler.Language
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'*'") || At(0, "'**'") || At(0, "'['") || At(0, "'access'") || At(0, "'any'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'declared'") || At(0, "'delegate'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'except'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'parameter'") || At(0, "'prefix'") || At(0, "'property'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'word'") || At(0, "Identifier")) && TryLine(from, depth, children => Parse_Line(children, null)) is { } line9)
+                    if ((At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'['") || At(0, "'access'") || At(0, "'any'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'declared'") || At(0, "'delegate'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'except'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'parameter'") || At(0, "'prefix'") || At(0, "'property'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'word'") || At(0, "Identifier")) && TryLine(from, depth, children => Parse_Line(children, null)) is { } line9)
                     {
                         return line9;
                     }
@@ -9365,13 +9388,13 @@ namespace Nosfy.Compiler.Language
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'*'") || At(0, "'**'") || At(0, "'['") || At(0, "'access'") || At(0, "'any'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'declared'") || At(0, "'delegate'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'except'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'inside'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'on'") || At(0, "'outside'") || At(0, "'parameter'") || At(0, "'prefix'") || At(0, "'property'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'via'") || At(0, "'where'") || At(0, "'word'") || At(0, "Identifier")) && TryLine(from, depth, children => Parse_EffectLine(children, null)) is { } line19)
+                    if ((At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'['") || At(0, "'access'") || At(0, "'any'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'declared'") || At(0, "'delegate'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'except'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'inside'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'on'") || At(0, "'outside'") || At(0, "'parameter'") || At(0, "'prefix'") || At(0, "'property'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'via'") || At(0, "'where'") || At(0, "'word'") || At(0, "Identifier")) && TryLine(from, depth, children => Parse_EffectLine(children, null)) is { } line19)
                     {
                         return line19;
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'*'") || At(0, "'**'") || At(0, "'['") || At(0, "'access'") || At(0, "'any'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'declared'") || At(0, "'delegate'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'example'") || At(0, "'except'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'nonexample'") || At(0, "'not'") || At(0, "'parameter'") || At(0, "'prefix'") || At(0, "'property'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'word'") || At(0, "Identifier")) && TryLine(from, depth, children => Parse_SelectorItem(children, null)) is { } line20)
+                    if ((At(0, "'('") || At(0, "'*'") || At(0, "'**'") || At(0, "'['") || At(0, "'access'") || At(0, "'any'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'declared'") || At(0, "'delegate'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'example'") || At(0, "'except'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'nonexample'") || At(0, "'not'") || At(0, "'parameter'") || At(0, "'prefix'") || At(0, "'property'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'word'") || At(0, "Identifier")) && TryLine(from, depth, children => Parse_SelectorItem(children, null)) is { } line20)
                     {
                         return line20;
                     }
@@ -9792,6 +9815,7 @@ namespace Nosfy.Compiler.Language
                         labels.Add(Label(Position.HeaderPart_Modifier, "'modifier'"));
                         labels.Add(Label(Position.HeaderPart_Access, "'access'"));
                         labels.Add(Label(Position.HeaderPart_File, "'file'"));
+                        labels.Add(Label(Position.HeaderPart_OpenParen, "'('"));
                         Expected_Facet(labels, Position.HeaderPart_Facet);
                         Expected_SymbolKind(labels, Position.HeaderPart_SymbolKind);
                     }

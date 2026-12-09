@@ -1,6 +1,6 @@
-error NOSFY001 (4,42): Expected 'base', found identifier 'Requests'
-   4 |     require base Requests.IHandler<_> or Requests.IHandler<_, _>
-     |                                          ^^^^^^^^
+error NOSFY003 (4,42): 'base' takes every test after it on the line, so write it once, as in 'require base A or B'
+   4 |     require base Requests.IHandler<_> or base Requests.IHandler<_, _>
+     |                                          ^^^^
 
 error NOSFY003 (8,5): A 'require' needs 'on' to say which declarations must have 'base System.IDisposable', as in 'require base System.IDisposable' with 'on class' under it
    8 |     require base System.IDisposable

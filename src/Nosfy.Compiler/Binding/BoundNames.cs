@@ -61,6 +61,20 @@ namespace Nosfy.Compiler.Binding
         public static IEnumerable<BoundName> In(BoundPredicate predicate) =>
             All(predicate).GroupBy(name => name.Span).Select(place => place.First());
 
+        /// <summary>The names in a condition that `any` takes, as in `any System.Threading.Tasks.Task`.</summary>
+        public static IEnumerable<BoundName> WithAny(BoundPredicate predicate) => predicate switch
+        {
+            BoundOrPredicate { Operands: { Length: 2 } operands } when operands[1] is BoundRelationPredicate { Relation: BoundRelation.Base } relation && All(operands[0]).Select(n => n.Span).SequenceEqual(All(relation.Operand).Select(n => n.Span)) => All(operands[0]),
+            BoundOrPredicate or => or.Operands.SelectMany(WithAny),
+            BoundAndPredicate and => and.Operands.SelectMany(WithAny),
+            BoundNotPredicate not => WithAny(not.Operand),
+            BoundRelationPredicate relation => WithAny(relation.Operand),
+            BoundDeclaredInPredicate declaredIn => WithAny(declaredIn.Operand),
+            BoundViaPredicate via => WithAny(via.Method),
+            BoundInPredicate @in => WithAny(@in.Operand),
+            _ => Enumerable.Empty<BoundName>(),
+        };
+
         private static IEnumerable<BoundName> All(BoundPredicate predicate) => predicate switch
         {
             BoundSymbolPredicate symbol => symbol.Arguments.Insert(0, new BoundName(Definition(symbol.Reference), symbol.Span, BoundNameKind.Symbol)),

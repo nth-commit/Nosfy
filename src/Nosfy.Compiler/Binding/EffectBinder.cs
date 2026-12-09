@@ -78,6 +78,14 @@ namespace Nosfy.Compiler.Binding
                         clauses.Add(clause);
                         break;
                     case NosfyGrammar.EffectLineSyntax { Choice.Value: NosfyGrammar.LineSyntax test }:
+                        // A test after a clause is likely a refinement of that clause, one level short,
+                        // so the tests that narrow the occurrence come first.
+                        if (clauses.Count > 0 && clauses[clauses.Count - 1] is { } last)
+                        {
+                            var word = (last.Not ? "not " : "") + WordOf(last.ClauseWord);
+                            problems.Add(Error(test.Node.Span, $"Tests that narrow the occurrence come before the clauses; to refine the '{word}' line, indent this line under it"));
+                        }
+
                         narrowing.Add(test);
                         break;
                     default:
@@ -413,17 +421,21 @@ namespace Nosfy.Compiler.Binding
                 case NosfyGrammar.BasePartPartSyntax when !require:
                     return Fail<BoundEffect>(problems.Append(NotSupported(FirstToken(part.Node).Span, "'forbid base'", "to flag where a type is used as a base, write 'forbid reference' with the type, or test 'base' under 'on'")));
 
-                case NosfyGrammar.BasePartPartSyntax { Tests: { Count: > 0 } bases }:
+                case NosfyGrammar.BasePartPartSyntax { Tests: { Tests: { Count: > 0 } bases } baseTests }:
                 {
-                    // `base X or base Y`: a base type matching X or Y. A lone `base either` takes the lines under it.
-                    var type = bases.Count == 1
+                    // `base X or Y`: a base type matching X or Y. A lone `base either` takes the lines under it.
+                    var repeated = bases.Skip(1).Where(b => b.Choice?.Value is NosfyGrammar.BaseTestTestSyntax)
+                        .Select(b => Error(FirstToken(b.Node).Span, "'base' takes every test after it on the line, so write it once, as in 'require base A or B'"))
+                        .ToList();
+                    var type = repeated.Count > 0 ? Fail<BoundPredicate>(repeated)
+                        : bases.Count == 1
                         ? (ConditionBinder.TakesBlock(bases[0])
                             ? Conditions.BindTest(bases[0], ConditionContext.Symbol, block)
                             : block == null ? Conditions.BindTest(bases[0], ConditionContext.Symbol, null)
                             : Conditions.BindTest(bases[0], ConditionContext.Symbol, null).Zip(Conditions.BindLines(block, ConditionContext.Symbol), (first, rest) => ConditionBinder.All(ImmutableArray.Create(first, rest))))
                         : block != null
-                            ? Fail<BoundPredicate>(Error(SpanOf(block), "Tests under 'base X or base Y' would narrow only one of them; give each its own 'case'"))
-                            : Bound.All(bases, b => Conditions.BindTest(b, ConditionContext.Symbol, null)).Select(operands => (BoundPredicate)new BoundOrPredicate(operands.ToImmutableArray()));
+                            ? Fail<BoundPredicate>(Error(SpanOf(block), "Tests under 'base X or Y' would narrow only one of them; give each its own 'case'"))
+                            : Conditions.BindTests(baseTests, ConditionContext.Symbol);
                     problems.AddRange(type.Problems);
                     if (CheckCanRelate(declared, FirstToken(part.Node)) is { } cannot)
                     {

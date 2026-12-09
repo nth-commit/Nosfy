@@ -1,7 +1,7 @@
 alias Requests = Contoso.Requests
 
-rule REL001 "'or' joins whole tests"
-    require base Requests.IHandler<_> or Requests.IHandler<_, _>
+rule REL001 "'base' takes the rest of the line, so it is written once"
+    require base Requests.IHandler<_> or base Requests.IHandler<_, _>
         on class
 
 rule REL003 "Which declarations"

@@ -63,7 +63,7 @@ namespace Nosfy.Compiler.Tests
         [InlineData("require modifier=sealed\n        on class access=public modifier=static", "modifier=sealed; on(class access=public modifier=static)")]
         [InlineData("require prefix=\"I\"|\"T\" capitalization=pascal_case\n        on interface", "name(prefix=I|T capitalization=pascal_case); on(interface)")]
         [InlineData("require file=\"{name}.cs\"\n        on type", "file={name}.cs; on(type)")]
-        [InlineData("require base Contoso.IHandler<$T> or base Contoso.IHandler<$T, _>\n        on class\n            base Contoso.IValidator<$T>", "base(Contoso.IHandler<$T>, Contoso.IHandler<$T, _>); on(class [base(Contoso.IValidator<$T>)])")]
+        [InlineData("require base Contoso.IHandler<$T> or Contoso.IHandler<$T, _>\n        on class\n            base Contoso.IValidator<$T>", "base(Contoso.IHandler<$T>, Contoso.IHandler<$T, _>); on(class [base(Contoso.IValidator<$T>)])")]
         [InlineData("forbid conversion any System.Linq.IQueryable to any System.Collections.IEnumerable\n        outside expression\n        not via System.Linq.Queryable.*", "conversion(any(System.Linq.IQueryable), any(System.Collections.IEnumerable)); outside(expression); not via(System.Linq.Queryable.*)")]
         [InlineData("forbid reference System.Threading.Tasks.Task.Wait\n        where custom InAsyncCode", "reference(System.Threading.Tasks.Task.Wait); where(custom InAsyncCode)")]
         [InlineData("forbid reference property\n        returns any System.Threading.Tasks.Task", "reference(property); returns(any(System.Threading.Tasks.Task))")]
@@ -74,7 +74,7 @@ namespace Nosfy.Compiler.Tests
         [InlineData("forbid reference type not nested", "reference(type not(nested))")]
         [InlineData("forbid reference not method modifier=static", "reference(not(method) modifier=static)")]
         [InlineData("forbid reference [Xunit.Fact] method access=public not modifier=async", "reference([Xunit.Fact] method access=public not(modifier=async))")]
-        [InlineData("forbid reference class not prefix=\"I\" capitalization=pascal_case file=\"*.g.cs\"", "reference(class not(name(prefix=I capitalization=pascal_case)) file=*.g.cs)")]
+        [InlineData("forbid reference class not (prefix=\"I\" capitalization=pascal_case) file=\"*.g.cs\"", "reference(class not(name(prefix=I capitalization=pascal_case)) file=*.g.cs)")]
         public void Reads_effects(string effect, string expected)
         {
             Assert.Equal(expected, Show(ParseEffect(effect, allowErrors: expected.Contains("error"))));
@@ -420,7 +420,7 @@ namespace Nosfy.Compiler.Tests
             NosfyGrammar.ModifierPartPartSyntax or NosfyGrammar.AccessPartPartSyntax => part.Node.Words().Replace(" ", ""),
             NosfyGrammar.AttributePartPartSyntax attribute => $"[{attribute.TypeRef}]",
             NosfyGrammar.FilePartPartSyntax => part.Node.Words().Replace(" ", ""),
-            NosfyGrammar.BasePartPartSyntax bases => $"base({string.Join(", ", bases.Tests.Select(Show))})",
+            NosfyGrammar.BasePartPartSyntax bases => $"base({string.Join(", ", bases.Tests!.Tests.Select(Show))})",
             _ => "error",
         };
 
@@ -488,6 +488,10 @@ namespace Nosfy.Compiler.Tests
 
                     i--;
                     text = $"name({string.Join(" ", facets)})";
+                }
+                else if (part.Choice?.Value is NosfyGrammar.FacetGroupHeaderPartHeaderPartSyntax group)
+                {
+                    text = $"name({string.Join(" ", group.Facets.Select(f => f.Node.Words().Replace(" ", "")))})";
                 }
                 else
                 {

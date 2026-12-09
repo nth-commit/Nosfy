@@ -7,6 +7,19 @@ selector FacetsApart = prefix="I" interface capitalization=pascal_case
 
 selector NotInFacets = type prefix="I" not capitalization=pascal_case
 
+// 'not' before several facets takes them in parentheses.
+selector NotBeforeFacets = type not prefix="I" capitalization=pascal_case
+
+selector GroupWithoutNot = type (prefix="I" capitalization=pascal_case)
+
+// 'base' takes the rest of the line, so it is written once.
+selector TwoBases = base System.Exception or base System.Attribute
+
+rule SHI003 "A test after a clause"
+    forbid reference System.Console
+        inside class
+        not modifier=static
+
 // 'or' joins single tests.
 selector OrShared = method or property not modifier=static
 

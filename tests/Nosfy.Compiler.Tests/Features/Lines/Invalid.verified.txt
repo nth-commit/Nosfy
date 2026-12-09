@@ -10,20 +10,36 @@ error NOSFY003 (6,45): A name's facets are one test, so they stand side by side 
    6 | selector FacetsApart = prefix="I" interface capitalization=pascal_case
      |                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (8,44): 'not' takes all of a name's facets, so it goes before the first of them
+error NOSFY003 (8,44): 'not' takes all of a name's facets, so it goes before them, with the facets in parentheses: 'not (prefix="I" capitalization=pascal_case)'
    8 | selector NotInFacets = type prefix="I" not capitalization=pascal_case
      |                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (11,31): 'or' joins single tests, and this side has several; for alternatives of several tests each, write 'either' with one alternative on each line under it
-  11 | selector OrShared = method or property not modifier=static
+error NOSFY003 (11,37): 'not' takes all of a name's facets, so they go in parentheses after it: 'not (prefix="I" capitalization=pascal_case)'
+  11 | selector NotBeforeFacets = type not prefix="I" capitalization=pascal_case
+     |                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (13,33): Parentheses hold a name's facets after 'not'; without 'not', write the facets side by side
+  13 | selector GroupWithoutNot = type (prefix="I" capitalization=pascal_case)
+     |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (16,46): 'base' takes every test after it on the line, so write it once, as in 'base A or B'
+  16 | selector TwoBases = base System.Exception or base System.Attribute
+     |                                              ^^^^
+
+error NOSFY003 (21,9): Tests that narrow the occurrence come before the clauses; to refine the 'inside' line, indent this line under it
+  21 |         not modifier=static
+     |         ^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (24,31): 'or' joins single tests, and this side has several; for alternatives of several tests each, write 'either' with one alternative on each line under it
+  24 | selector OrShared = method or property not modifier=static
      |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (15,9): A modifier has nothing to narrow, so the lines under it are clauses; test its declaration under 'on', as in 'on class'
-  15 |         method
+error NOSFY003 (28,9): A modifier has nothing to narrow, so the lines under it are clauses; test its declaration under 'on', as in 'on class'
+  28 |         method
      |         ^^^^^^
 
-error NOSFY001 (18,28): Expected the end of the line, found 'class'; the part an effect flags stands alone on the verb's line, so test its declaration on a line under it, as in 'on class'
-  18 |     forbid modifier=static class
+error NOSFY001 (31,28): Expected the end of the line, found 'class'; the part an effect flags stands alone on the verb's line, so test its declaration on a line under it, as in 'on class'
+  31 |     forbid modifier=static class
      |                            ^^^^^
 
 No analyzer generated.

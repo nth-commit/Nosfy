@@ -30,4 +30,20 @@ matched LeadingNot (42,25): struct Money
   42 |         public struct [|Money|] { }
      |                         ^^^^^
 
-Examples: 7 passed, 0 failed.
+matched ExceptionOrAttribute (121,24): class BadName
+ 121 |         public class [|BadName|] : System.ArgumentException { }
+     |                        ^^^^^^^
+
+matched ExceptionOrAttribute (122,24): class Marker
+ 122 |         public class [|Marker|] : System.Attribute { }
+     |                        ^^^^^^
+
+matched PlainOrDerived (132,28): class Plain
+ 132 |             public class [|Plain|] { }
+     |                            ^^^^^
+
+matched PlainOrDerived (133,28): class Marker
+ 133 |             public class [|Marker|] : System.Attribute { }
+     |                            ^^^^^^
+
+Examples: 9 passed, 0 failed.

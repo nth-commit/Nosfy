@@ -6,7 +6,7 @@ target "net8.0"
 // `require base X` reports each class, struct or interface that `on` matches
 // and has no base class or interface matching X, however far up. It doesn't
 // test a static class, an enum or a delegate. X is a test of its own, as the
-// operand of `base` is anywhere. `base X or base Y` asks for either one. The
+// operand of `base` is anywhere. `base X or Y` asks for either one. The
 // diagnostic goes on the declaration's identifier.
 
 prelude ```
@@ -42,7 +42,7 @@ prelude ```
 rule REL001 "Validators have a handler"
     message "{declaration} must implement {expected}"
 
-    require base Requests.IHandler<_> or base Requests.IHandler<_, _>
+    require base Requests.IHandler<_> or Requests.IHandler<_, _>
         on class
             base Requests.IValidator<_>
 
