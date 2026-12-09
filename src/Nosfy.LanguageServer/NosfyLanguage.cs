@@ -109,7 +109,7 @@ namespace Nosfy.LanguageServer
         private async Task<ImmutableArray<TextProblem>> CheckAsync(CheckRequest request, CancellationToken cancellationToken)
         {
             var found = await RunnerFor(request.Client).CompileFileAsync($"{ClassName}.nosfy", request.Text, cancellationToken);
-            return found.Select(d => new TextProblem(StageOf(d.Id), new MiniDsl.LanguageServer.TextSpan(d.Span.Start, d.Span.Length), d.Message, IsError: true, d.Id)).ToImmutableArray();
+            return found.Select(d => new TextProblem(StageOf(d.Id), new MiniDsl.LanguageServer.TextSpan(d.Span.Start, d.Span.Length), d.Message, IsError: !d.IsWarning, d.Id)).ToImmutableArray();
         }
 
         /// <summary>
@@ -143,7 +143,7 @@ namespace Nosfy.LanguageServer
                 .Select(f => $"Line {f.Start.Line + 1}: {f.Id}: {f.Message}");
             return new RunResult(
                 string.Join("\n", result.Failures.IsEmpty ? new[] { counts } : failures.Prepend("").Prepend(counts)),
-                Succeeded: result.Failures.IsEmpty);
+                Succeeded: result.Failures.All(f => f.IsWarning));
         }
 
         private static string StageOf(string id) =>

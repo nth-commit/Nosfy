@@ -1,0 +1,9 @@
+error NOSFY011 (9,10): Selector 'Contoso' has the name of the namespace Contoso in the examples' references (netstandard2.0) or preludes, so 'Contoso' would mean two things; give the selector another name
+   9 | selector Contoso = class
+     |          ^^^^^^^
+
+error NOSFY011 (11,10): Selector 'Handler' has the name of the type Handler in the examples' references (netstandard2.0) or preludes, so 'Handler' would mean two things; give the selector another name
+  11 | selector Handler = method
+     |          ^^^^^^^
+
+Examples: 0 passed, 0 failed.

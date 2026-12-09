@@ -1,0 +1,32 @@
+// A type name without type arguments is that type alone. When generic types of the
+// same name sit beside it, NOSFY014 warns, since a rule about Task likely means
+// Task<T> too. 'any Task' takes both, as Task<T> derives from Task.
+
+selector TaskAlone
+    method
+    returns System.Threading.Tasks.Task
+
+    example ```
+        public class C
+        {
+            public System.Threading.Tasks.Task [|Run|]() => System.Threading.Tasks.Task.CompletedTask;
+            public System.Threading.Tasks.Task<int> Load() => System.Threading.Tasks.Task.FromResult(1);
+        }
+        ```
+
+selector EveryTask
+    method
+    returns any System.Threading.Tasks.Task
+
+    example ```
+        public class C
+        {
+            public System.Threading.Tasks.Task [|Run|]() => System.Threading.Tasks.Task.CompletedTask;
+            public System.Threading.Tasks.Task<int> [|Load|]() => System.Threading.Tasks.Task.FromResult(1);
+        }
+        ```
+
+// Action<T> doesn't derive from Action, so the warning asks for both by name.
+selector ActionAlone = returns System.Action
+
+selector EveryAction = returns System.Action or System.Action<_>

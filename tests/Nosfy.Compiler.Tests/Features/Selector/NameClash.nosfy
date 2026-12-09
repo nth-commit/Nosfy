@@ -1,0 +1,13 @@
+// A selector's name reads as a name in a test, so it can't be the name of a type or
+// namespace that the examples can see: 'Contoso' would mean two things.
+
+prelude ```
+    namespace Contoso { public class Order { } }
+    public class Handler { }
+    ```
+
+selector Contoso = class
+
+selector Handler = method
+
+selector Handlers = class

@@ -81,7 +81,7 @@ namespace Nosfy.ExampleRunner
                 foreach (var failure in result.Failures)
                 {
                     Console.WriteLine(failure);
-                    failures++;
+                    failures += failure.IsWarning ? 0 : 1;
                 }
             }
 

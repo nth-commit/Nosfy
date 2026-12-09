@@ -100,7 +100,7 @@ namespace Nosfy.Compiler.Tests
                 var result = await new ExampleRunner.ExampleRunner(ImmutableArray.Create(analyzer), RootNamespace, TestPackages.Restore).RunFileAsync(fileName, text);
                 foreach (var failure in result.Failures.OrderBy(f => f.Span.Start))
                 {
-                    entries.Add(Entry(source, failure.Span, $"error {failure.Id}", failure.Message));
+                    entries.Add(Entry(source, failure.Span, $"{(failure.IsWarning ? "warning" : "error")} {failure.Id}", failure.Message));
                 }
 
                 foreach (var report in result.Reports.OrderBy(r => r.Span.Start))

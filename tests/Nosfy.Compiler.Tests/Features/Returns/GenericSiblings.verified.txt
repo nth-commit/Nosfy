@@ -1,0 +1,21 @@
+warning NOSFY014 (7,13): 'System.Threading.Tasks.Task' is System.Threading.Tasks.Task alone, not System.Threading.Tasks.Task<TResult>; write 'any System.Threading.Tasks.Task' for both
+   7 |     returns System.Threading.Tasks.Task
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning NOSFY014 (30,32): 'System.Action' is System.Action alone, not System.Action<T> or the 15 other generic types of its name; write 'System.Action or System.Action<_>' for both
+  30 | selector ActionAlone = returns System.Action
+     |                                ^^^^^^^^^^^^^
+
+matched TaskAlone (12,50): method C.Run()
+  12 |             public System.Threading.Tasks.Task [|Run|]() => System.Threading.Tasks.Task.CompletedTask;
+     |                                                  ^^^
+
+matched EveryTask (24,50): method C.Run()
+  24 |             public System.Threading.Tasks.Task [|Run|]() => System.Threading.Tasks.Task.CompletedTask;
+     |                                                  ^^^
+
+matched EveryTask (25,55): method C.Load()
+  25 |             public System.Threading.Tasks.Task<int> [|Load|]() => System.Threading.Tasks.Task.FromResult(1);
+     |                                                       ^^^^
+
+Examples: 2 passed, 0 failed.

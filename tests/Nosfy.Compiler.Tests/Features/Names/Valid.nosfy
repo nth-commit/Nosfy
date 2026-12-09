@@ -55,7 +55,7 @@ rule NAM003 "Awaitable methods end with Async"
 
     require suffix="Async"
         on method
-            returns System.Threading.Tasks.Task
+            returns any System.Threading.Tasks.Task
 
     example ```
         using System.Threading.Tasks;

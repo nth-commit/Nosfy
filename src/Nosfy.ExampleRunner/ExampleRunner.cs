@@ -26,10 +26,11 @@ namespace Nosfy.ExampleRunner
     /// NOSFY010 for a failed example, NOSFY011 for a name that doesn't resolve, NOSFY012 or a NuGet
     /// error ID for a package that doesn't restore, or a C# compiler error ID.
     /// </param>
-    public sealed record RunnerDiagnostic(string Path, TextSpan Span, LinePosition Start, string Id, string Message)
+    /// <param name="IsWarning">Whether the problem is a warning, which doesn't fail the run: NOSFY014.</param>
+    public sealed record RunnerDiagnostic(string Path, TextSpan Span, LinePosition Start, string Id, string Message, bool IsWarning = false)
     {
         /// <summary>MSBuild's canonical error format, so a build shows it at its place in the rules file.</summary>
-        public override string ToString() => $"{Path}({Start.Line + 1},{Start.Character + 1}): error {Id}: {Message}";
+        public override string ToString() => $"{Path}({Start.Line + 1},{Start.Character + 1}): {(IsWarning ? "warning" : "error")} {Id}: {Message}";
     }
 
     /// <summary>A diagnostic a rule's analyzer reported in one of its examples, placed in the rules file.</summary>
@@ -73,6 +74,7 @@ namespace Nosfy.ExampleRunner
     {
         private const string FailureId = "NOSFY010";
         private const string NameId = "NOSFY011";
+        private const string GenericSiblingId = "NOSFY014";
 
         /// <summary>Roslyn's ID for an exception an analyzer throws.</summary>
         private const string AnalyzerExceptionId = "AD0001";
@@ -202,8 +204,20 @@ namespace Nosfy.ExampleRunner
 
                 // Selectors come in dependency order, so each one's selectors are checked before it.
                 var resolvedSelectors = new HashSet<string>();
+                var declared = syntax.Items.Select(i => i.Choice?.Value).OfType<NosfyGrammar.SelectorSyntax>()
+                    .Where(s => s.Identifier != null)
+                    .GroupBy(s => s.Identifier!.Text)
+                    .ToDictionary(g => g.Key, g => g.First().Identifier!.Span);
                 foreach (var selector in ruleSet.Selectors)
                 {
+                    // A selector's name reads as a name, so it mustn't be one: 'Infrastructure' would mean two things.
+                    if (declared.TryGetValue(selector.Name, out var nameSpan) && SymbolResolver.Resolve(setup.Compilation, selector.Name).FirstOrDefault() is { } same)
+                    {
+                        var what = same is INamespaceSymbol ? "namespace" : same is ITypeSymbol ? "type" : "member";
+                        Fail(new TextSpan(nameSpan.Start, nameSpan.Length), NameId, $"Selector '{selector.Name}' has the name of the {what} {same.ToDisplayString()} in {Where(ruleSet.Examples)}, so '{selector.Name}' would mean two things; give the selector another name");
+                        continue;
+                    }
+
                     if (CheckNames(setup, ruleSet, selector.Condition, resolvedSelectors))
                     {
                         resolvedSelectors.Add(selector.Name);
@@ -270,7 +284,13 @@ namespace Nosfy.ExampleRunner
                         : Candidates(setup.Compilation, name);
 
                     // The analyzer checks a provided name in its own assembly, so the examples needn't have it.
-                    if (candidates.Count == 1 || (candidates.Count == 0 && BoundAssembly.Providing(ruleSet.Assemblies, name.Reference) != null))
+                    if (candidates.Count == 1)
+                    {
+                        CheckGenericSiblings(setup.Compilation, name, condition);
+                        continue;
+                    }
+
+                    if (candidates.Count == 0 && BoundAssembly.Providing(ruleSet.Assemblies, name.Reference) != null)
                     {
                         continue;
                     }
@@ -297,6 +317,53 @@ namespace Nosfy.ExampleRunner
                 }
 
                 return ok;
+            }
+
+            /// <summary>
+            /// NOSFY014: a type name without type arguments is that type alone, so `returns
+            /// System.Threading.Tasks.Task` misses `Task&lt;int&gt;`. The warning goes on a name of a
+            /// non-generic type that has generic types of the same name beside it, unless the
+            /// condition also names them, or takes the name with `any` and they derive from it.
+            /// </summary>
+            private void CheckGenericSiblings(Compilation compilation, BoundName name, BoundPredicate condition)
+            {
+                if (name.Kind == BoundNameKind.Attribute || name.Reference.Contains('[')
+                    || SymbolResolver.Resolve(compilation, name.Reference).FirstOrDefault() is not INamedTypeSymbol { Arity: 0 } type)
+                {
+                    return;
+                }
+
+                // Naming one of them, or taking the name with `any` when they derive from it, shows the author knows.
+                var siblings = (type.ContainingType?.GetTypeMembers(type.Name) ?? type.ContainingNamespace.GetTypeMembers(type.Name))
+                    .Where(sibling => sibling.Arity > 0)
+                    .OrderBy(sibling => sibling.Arity)
+                    .ToList();
+                var named = BoundNames.In(condition).Select(n => n.Reference).ToHashSet();
+                var withAny = BoundNames.WithAny(condition).Any(n => n.Span == name.Span);
+                if (siblings.Count == 0 || siblings.Any(sibling => named.Contains($"{name.Reference}`{sibling.Arity}"))
+                    || (withAny && siblings.All(sibling => DerivesFrom(sibling, type))))
+                {
+                    return;
+                }
+
+                var written = _source.ToString(name.Span);
+                var first = siblings[0];
+                var others = siblings.Count == 1 ? "" : $" or the {siblings.Count - 1} other generic types of its name";
+                Warn(name.Span, GenericSiblingId, $"'{written}' is {type.ToDisplayString()} alone, not {first.ToDisplayString()}{others}; "
+                    + (DerivesFrom(first, type) ? $"write 'any {written}' for both" : $"write '{written} or {written}<{string.Join(", ", first.TypeParameters.Select(_ => "_"))}>' for both"));
+            }
+
+            private static bool DerivesFrom(INamedTypeSymbol type, INamedTypeSymbol @base)
+            {
+                for (var current = type.BaseType; current != null; current = current.BaseType)
+                {
+                    if (SymbolEqualityComparer.Default.Equals(current.OriginalDefinition, @base))
+                    {
+                        return true;
+                    }
+                }
+
+                return type.AllInterfaces.Any(i => SymbolEqualityComparer.Default.Equals(i.OriginalDefinition, @base));
             }
 
             /// <summary>A name as written, and in full when it starts with an alias, where a mistake may be in the alias.</summary>
@@ -1001,6 +1068,9 @@ namespace Nosfy.ExampleRunner
 
             private void Fail(TextSpan span, string id, string message) =>
                 _failures.Add(new RunnerDiagnostic(_path, span, _source.Lines.GetLinePosition(span.Start), id, message));
+
+            private void Warn(TextSpan span, string id, string message) =>
+                _failures.Add(new RunnerDiagnostic(_path, span, _source.Lines.GetLinePosition(span.Start), id, message, IsWarning: true));
 
             /// <summary>Places a location in a prelude's source at the same text in the rules file.</summary>
             private TextSpan MapToPrelude(Location location, BoundPrelude prelude) =>

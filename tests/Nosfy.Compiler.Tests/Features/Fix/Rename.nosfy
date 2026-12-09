@@ -6,7 +6,7 @@
 rule REN001 "Awaitable methods end with Async"
     require suffix="Async"
         on method
-            returns System.Threading.Tasks.Task
+            returns any System.Threading.Tasks.Task
 
     fix "Add Async to {declaration}"
         substitute "{name}Async"
