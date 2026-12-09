@@ -4,33 +4,35 @@
 
 File            ::= ( Header ( NEWLINE FileBody )? | FileBody )?
 
-FileBody        ::= Alias ( NEWLINE Alias )* ( NEWLINE Item )*
-                  | Item ( NEWLINE Item )*
+FileBody        ::= Item ( NEWLINE Item )*
 
 Header          ::= 'namespace' QualifiedName ( 'version' Integer )?
                   | 'version' Integer
 
-Alias           ::= 'alias' Identifier QualifiedName
-
-Item            ::= Selector
+Item            ::= Alias
+                  | Selector
                   | Prelude
                   | Target
                   | Package
                   | Assembly
                   | Rule
 
-Selector        ::= 'selector' Identifier ( Line SelectorBlock? | SelectorBlock )
+Alias           ::= 'alias' Identifier '=' QualifiedName
+
+Selector        ::= 'selector' Identifier ( '=' Tests SelectorBlock? | SelectorBlock )
 
 SelectorBlock   ::= INDENT SelectorItem ( NEWLINE SelectorItem )* DEDENT
 
 SelectorItem    ::= Line
                   | Example
 
-Prelude         ::= 'prelude' String? CodeBlock
+Prelude         ::= 'prelude' PreludeAssembly? CodeBlock
+
+PreludeAssembly ::= 'assembly' '=' String
 
 Target          ::= 'target' String
 
-Package         ::= 'package' String String
+Package         ::= 'package' String 'version' '=' String
 
 Assembly        ::= 'assembly' String INDENT Provides ( NEWLINE Provides )* DEDENT
 
@@ -62,41 +64,91 @@ Severity        ::= 'error' | 'warning' | 'info' | 'hidden'
 /* Effects                                                             */
 /* ------------------------------------------------------------------ */
 
-Effect          ::= Verb
-                  | 'effect' EffectBlock
+Effect          ::= ( 'forbid' | 'require' ) ( Occurrence EffectBlock? | EffectBlock )
 
 EffectBlock     ::= INDENT EffectLine ( NEWLINE EffectLine )* DEDENT
 
-EffectLine      ::= Verb
+EffectLine      ::= Occurrence Block?
                   | Clause
 
-Verb            ::= ( 'forbid' | 'require' | 'restrict' ) Conditions?
+Occurrence      ::= 'reference' Tests /*= ReferenceOccurrence */
+                  | 'conversion' Tests 'to' Tests /*= ConversionOccurrence */
+                  | Part
 
-Clause          ::= ( 'in' | 'to' | 'when' ) Conditions
+Part            ::= Facet+ /*= NamePart */
+                  | 'modifier' Modifier /*= ModifierPart */
+                  | '[' TypeRef ']' /*= AttributePart */
+                  | 'file' '=' Literals /*= FilePart */
+                  | 'base' Test ( 'or' 'base' Test )* /*= BasePart */
 
-Conditions      ::= ConditionLine ConditionBlock?
-                  | ConditionBlock
+Clause          ::= 'not'? ClauseWord Line
 
-ConditionBlock  ::= INDENT ConditionLine ( NEWLINE ConditionLine )* DEDENT
+ClauseWord      ::= 'on' | 'inside' | 'outside' | 'via' | 'where'
 
-ConditionLine   ::= OrExpr Conversion?
+
+/* ------------------------------------------------------------------ */
+/* Conditions                                                          */
+/* ------------------------------------------------------------------ */
 
 Block           ::= INDENT Line ( NEWLINE Line )* DEDENT
 
-Line            ::= OrExpr Conversion? Locate?
-                  | Locate
+Line            ::= Tests Block?
 
-Conversion      ::= 'as' Factor
+Tests           ::= Test ( 'or' Test )*
 
-OrExpr          ::= Term ( 'or' Term )*
+Test            ::= 'not' Test /*= NotTest */
+                  | 'either' /*= EitherTest */
+                  | 'except' /*= ExceptTest */
+                  | 'base' Test /*= BaseTest */
+                  | 'any' Test? /*= AnyTest */
+                  | 'declared' 'in' Test /*= DeclaredInTest */
+                  | 'returns' Test /*= ReturnsTest */
+                  | 'modifier' Modifier /*= ModifierTest */
+                  | 'custom' Identifier /*= CustomTest */
+                  | 'expression' /*= ExpressionTest */
+                  | Facet+ /*= NameTest */
+                  | 'file' '=' Literals /*= FileTest */
+                  | DeclarationHeader
+                  | Pattern Parameters? /*= NameRef */
 
-Term            ::= Factor+
+DeclarationHeader ::= HeaderPart+ Parameters?
 
-Factor          ::= 'not' Factor
-                  | Primary
+HeaderPart      ::= '[' TypeRef ']' /*= AttributeHeaderPart */
+                  | Modifier
+                  | SymbolKind
 
-Locate          ::= 'in' OrExpr
-                  | 'to' OrExpr
+SymbolKind      ::= 'namespace'
+                  | 'type' | 'class' | 'struct' | 'interface' | 'record' | 'enum' | 'delegate'
+                  | 'member' | 'method' | 'constructor' | 'property' | 'field' | 'event'
+                  | 'parameter' | 'type_parameter'
+                  | 'local_function'
+                  | 'local'
+                  | 'nested'
+
+Modifier        ::= Accessibility
+                  | 'static' | 'abstract' | 'sealed' | 'virtual' | 'override'
+                  | 'async' | 'readonly' | 'partial' | 'const'
+
+Accessibility   ::= 'public' | 'internal' | 'protected' | 'private'
+
+Parameters      ::= '(' ( Parameter ( ',' Parameter )* )? ')'
+
+Parameter       ::= '..' /*= AnyParameters */
+                  | TypeRef
+
+
+/* ------------------------------------------------------------------ */
+/* Names                                                               */
+/* ------------------------------------------------------------------ */
+
+Facet           ::= 'prefix' '=' Literals
+                  | 'suffix' '=' Literals
+                  | 'word' '=' Literals
+                  | 'capitalization' '=' Capitalization ( '|' Capitalization )*
+
+Literals        ::= String ( '|' String )*
+
+Capitalization  ::= 'pascal_case' | 'camel_case' | 'all_upper' | 'all_lower' | 'first_word_upper'
 
 
 /* ------------------------------------------------------------------ */
@@ -108,92 +160,31 @@ Fix             ::= 'fix' String FixBody?
 FixBody         ::= INDENT ( FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )*
                            | FixExample ( NEWLINE FixExample )* ) DEDENT
 
-FixAction       ::= 'add' 'attribute' Template FixTarget?
-                  | 'remove' 'attribute' TypeRef FixTarget?
-                  | 'add' Modifier FixTarget?
-                  | 'remove' 'statement'
-                  | 'remove' Modifier FixTarget?
-                  | 'substitute' Template
-                  | 'todo' String FixTarget?
-                  | 'custom' Identifier
+FixAction       ::= 'rename' 'to' String /*= RenameFixAction */
+                  | 'replace' 'with' Template /*= ReplaceFixAction */
+                  | 'add' AttributeCode FixPlace? /*= AddAttributeFixAction */
+                  | 'add' Modifier FixPlace? /*= AddModifierFixAction */
+                  | 'remove' '[' TypeRef ']' FixPlace? /*= RemoveAttributeFixAction */
+                  | 'remove' Modifier FixPlace? /*= RemoveModifierFixAction */
+                  | 'custom' Identifier /*= CustomFixAction */
 
-FixTarget       ::= 'on' ( 'symbol' | 'site' | 'site' 'type' )
+FixPlace        ::= ( 'to' | 'from' ) ( 'member' | 'type' )
 
-Template        ::= String
+Template        ::= InlineCode
                   | CodeBlock
-
-
-/* ------------------------------------------------------------------ */
-/* Conditions                                                          */
-/* ------------------------------------------------------------------ */
-
-Primary         ::= '(' Line ')' /*= Parenthesized */
-                  | Identifier
-                  | Pattern
-                  | SymbolKind
-                  | Modifier
-                  | 'is' SymbolRef
-                  | 'derives' Factor
-                  | 'implements' Factor
-                  | 'returns' Factor
-                  | 'parameters' 'contains'? ParameterList
-                  | 'nested'
-                  | 'assembly' AssemblyName
-                  | 'attribute' TypeRef
-                  | 'modifier' Modifier
-                  | NameTest
-                  | 'file' String
-                  | 'either' Block
-                  | 'neither' Block
-                  | 'custom' Identifier
-                  | 'expression'
-                  | 'via' Factor
-                  | 'any'
-
-SymbolKind      ::= 'namespace'
-                  | 'type' | 'class' | 'struct' | 'interface' | 'record' | 'enum' | 'delegate'
-                  | 'member' | 'method' | 'constructor' | 'property' | 'field' | 'event'
-                  | 'parameter' | 'typeparam'
-                  | 'local_function'
-                  | 'local'
-
-Modifier        ::= Accessibility
-                  | 'static' | 'abstract' | 'sealed' | 'virtual' | 'override'
-                  | 'async' | 'readonly' | 'partial' | 'const'
-
-Accessibility   ::= 'public' | 'internal' | 'protected' | 'private'
-
-
-/* ------------------------------------------------------------------ */
-/* Names                                                               */
-/* ------------------------------------------------------------------ */
-
-NameTest        ::= 'prefix' StringSet
-                  | 'suffix' StringSet
-                  | 'case' Case
-                  | 'word' StringSet
-
-StringSet       ::= String
-                  | '(' String ( 'or' String )* ')'
-
-Case            ::= 'pascal' | 'camel' | 'upper_snake' | 'lower_snake'
 
 
 /* ------------------------------------------------------------------ */
 /* Type and member references                                          */
 /* ------------------------------------------------------------------ */
 
-Pattern         ::= PatternPart ( '.' PatternPart )+
+Pattern         ::= PatternPart ( '.' PatternPart )*
 
 PatternPart     ::= NamePart
                   | '*' /*= OneSegment */
                   | '**' /*= AnySegments */
 
-AssemblyName    ::= PatternPart ( '.' PatternPart )*
-
 TypeRef         ::= NamePart ( '.' NamePart )*
-
-SymbolRef       ::= TypeRef
 
 NamePart        ::= Identifier GenericSuffix?
 
@@ -201,9 +192,8 @@ GenericSuffix   ::= '<' ','* '>'
                   | '<' TypeArgument ( ',' TypeArgument )* '>'
 
 TypeArgument    ::= TypeRef
+                  | 'any' TypeRef /*= AnyTypeArgument */
                   | '$' Identifier /*= Variable */
-
-ParameterList   ::= '(' ( TypeRef ( ',' TypeRef )* )? ')'
 
 QualifiedName   ::= Identifier ( '.' Identifier )*
 
@@ -215,11 +205,11 @@ QualifiedName   ::= Identifier ( '.' Identifier )*
 Example         ::= 'example' String? FileName? CodeBlock
                   | 'nonexample' String? FileName? CodeBlock
 
-FixExample      ::= 'example' ( String? FileName? CodeBlock | Integer )
+FixExample      ::= 'example' String? FileName? CodeBlock?
                     NEWLINE
                     'becomes' FileName? CodeBlock
 
-FileName        ::= 'in' String
+FileName        ::= 'file' '=' String
 
 
 /* ------------------------------------------------------------------ */
@@ -234,6 +224,11 @@ String          ::= '"' ( [^"\#xA] | Escape )* '"'
 Escape          ::= '\' ( '"' | '\' | 'n' | 't' )
 
 Integer         ::= [0-9]+
+
+InlineCode      ::= '`' [^#x60#xA]* '`'
+
+AttributeCode   ::= '[' AttributeChar* ']'
+AttributeChar   ::= [^#x5D#x22#xA] | String | AttributeCode
 
 CodeBlock       ::= '```' ( 'csharp' | 'cs' )? Newline CodeLine* FenceIndent '```'
 

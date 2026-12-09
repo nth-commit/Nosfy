@@ -4,32 +4,44 @@ using System.Text;
 
 namespace Nosfy.Engine
 {
-    /// <summary>The case a `case` name test checks.</summary>
+    /// <summary>A style a `capitalization=` name test checks.</summary>
     public enum NameCase
     {
-        /// <summary>No `case` test.</summary>
+        /// <summary>No `capitalization=` test.</summary>
         None,
+
+        /// <summary>`pascal_case`: OrderService.</summary>
         Pascal,
+
+        /// <summary>`camel_case`: orderService.</summary>
         Camel,
+
+        /// <summary>`all_upper`: ORDER_SERVICE, words in capitals joined by underscores.</summary>
         UpperSnake,
+
+        /// <summary>`all_lower`: order_service, words in small letters joined by underscores.</summary>
         LowerSnake,
+
+        /// <summary>`first_word_upper`: Orderservice, a capital and then small letters and digits.</summary>
+        FirstWordUpper,
     }
 
     /// <summary>
-    /// A declaration's name tests, joined: `prefix`, `suffix`, `case` and `word`, each at most
-    /// once. The prefix and suffix are removed before the case is checked, so
-    /// `prefix "I" case pascal` accepts IRepository and rejects Item.
+    /// A declaration's name tests, joined: `prefix=`, `suffix=`, `capitalization=` and `word=`,
+    /// each at most once. The prefix and suffix are removed before the capitalization is checked,
+    /// so `prefix="I" capitalization=pascal_case` accepts IRepository and rejects Item.
     /// </summary>
     public sealed class NameShape
     {
         /// <param name="prefixes">The prefix's alternatives; empty for no `prefix` test.</param>
         /// <param name="suffixes">The suffix's alternatives; empty for no `suffix` test.</param>
+        /// <param name="cases">The capitalization's alternatives; empty for no `capitalization=` test.</param>
         /// <param name="words">The word's alternatives; empty for no `word` test.</param>
-        public NameShape(string[] prefixes, string[] suffixes, NameCase @case, string[] words)
+        public NameShape(string[] prefixes, string[] suffixes, NameCase[] cases, string[] words)
         {
             Prefixes = prefixes;
             Suffixes = suffixes;
-            Case = @case;
+            Cases = cases;
             Words = words;
         }
 
@@ -37,7 +49,10 @@ namespace Nosfy.Engine
 
         public string[] Suffixes { get; }
 
-        public NameCase Case { get; }
+        public NameCase[] Cases { get; }
+
+        /// <summary>The style a name is recased to: the first of <see cref="Cases"/>; None for no test.</summary>
+        private NameCase Case => Cases.Length > 0 ? Cases[0] : NameCase.None;
 
         public string[] Words { get; }
 
@@ -56,7 +71,7 @@ namespace Nosfy.Engine
                     if (name.Length >= prefix.Length + suffix.Length
                         && name.StartsWith(prefix, System.StringComparison.Ordinal)
                         && name.EndsWith(suffix, System.StringComparison.Ordinal)
-                        && HasCase(name.Substring(prefix.Length, name.Length - prefix.Length - suffix.Length), Case))
+                        && HasAnyCase(name.Substring(prefix.Length, name.Length - prefix.Length - suffix.Length)))
                     {
                         return true;
                     }
@@ -216,6 +231,8 @@ namespace Nosfy.Engine
             return char.IsUpper(c) && char.IsUpper(previous) && i + 1 < name.Length && char.IsLower(name[i + 1]);
         }
 
+        private bool HasAnyCase(string name) => Cases.Length == 0 || Cases.Any(@case => HasCase(name, @case));
+
         /// <summary>Whether a name, its prefix and suffix removed, is in the case. An empty one is in every case.</summary>
         public static bool HasCase(string name, NameCase @case)
         {
@@ -230,6 +247,8 @@ namespace Nosfy.Engine
                     return IsSnake(name, char.IsUpper);
                 case NameCase.LowerSnake:
                     return IsSnake(name, char.IsLower);
+                case NameCase.FirstWordUpper:
+                    return !char.IsLetter(name[0]) || (char.IsUpper(name[0]) && name.Skip(1).All(c => char.IsDigit(c) || (char.IsLetter(c) && char.IsLower(c))));
                 default:
                     if (name.Any(c => !char.IsLetterOrDigit(c)))
                     {
@@ -296,6 +315,9 @@ namespace Nosfy.Engine
                     return string.Join("_", words.Select(w => w.ToUpperInvariant()));
                 case NameCase.LowerSnake:
                     return string.Join("_", words.Select(w => w.ToLowerInvariant()));
+                case NameCase.FirstWordUpper:
+                    var joined = string.Concat(words).ToLowerInvariant();
+                    return joined.Length == 0 ? joined : char.ToUpperInvariant(joined[0]) + joined.Substring(1);
             }
 
             var result = new StringBuilder();

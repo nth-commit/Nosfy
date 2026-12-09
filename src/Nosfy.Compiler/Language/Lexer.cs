@@ -97,6 +97,16 @@ namespace Nosfy.Compiler.Language
                 {
                     LexString();
                 }
+                else if (c == '`')
+                {
+                    LexInlineCode();
+                }
+                else if (c == '[' && _tokens.Count > 0 && _tokens[_tokens.Count - 1] is { Kind: TokenKind.Keyword, Text: "add" } add && !LineBreakBetween(add.Span.End, _pos))
+                {
+                    // `add [C#]` in a fix: the brackets hold C#, so a ']' in a string or a nested
+                    // pair of brackets doesn't end them.
+                    LexAttributeCode();
+                }
                 else if (char.IsDigit(c))
                 {
                     while (char.IsDigit(Current))
@@ -148,16 +158,77 @@ namespace Nosfy.Compiler.Language
         }
 
         private static readonly Regex AliasLine = new Regex(
-            @"\G(?:(?<keyword>using)[ ]+(?:static[ ]+)?(?:(?<name>\w+)[ ]*=[ ]*)?|(?<keyword>alias)[ ]+(?<name>\w+)[ ]*=[ ]*)(?<target>\w+(?:\.\w+)*)",
+            @"\G(?<keyword>using)[ ]+(?:static[ ]+)?(?:(?<name>\w+)[ ]*=[ ]*)?(?<target>\w+(?:\.\w+)*)",
             RegexOptions.CultureInvariant);
 
         private static string AliasLineError(Match line)
         {
             var name = line.Groups["name"].Success ? line.Groups["name"].Value : null;
-            var target = line.Groups["target"].Value;
-            return line.Groups["keyword"].Value == "using"
-                ? NosfyGrammar.UsingError(name, target)
-                : $"An 'alias' has no '='; write 'alias {name} {target}'";
+            return NosfyGrammar.UsingError(name, line.Groups["target"].Value);
+        }
+
+        private bool LineBreakBetween(int start, int end) => _text.IndexOf('\n', start, end - start) >= 0;
+
+        /// <summary>An inline template, `…`: C# up to the next backtick on the line, with no escapes.</summary>
+        private void LexInlineCode()
+        {
+            var start = _pos;
+            var close = _text.IndexOf('`', _pos + 1);
+            var lineEnd = _text.IndexOf('\n', _pos + 1);
+            if (close < 0 || (lineEnd >= 0 && close > lineEnd))
+            {
+                var end = lineEnd < 0 ? _text.Length : lineEnd;
+                Error(start, end - start, "Unterminated template; close it with ` on the same line, or use a ``` block for C# on several lines");
+                _pos = end;
+                Add(TokenKind.InlineCode, _text.Substring(start + 1, end - start - 1).TrimEnd('\r'), start);
+                Add(TokenKind.Error, "", _pos);
+                return;
+            }
+
+            _pos = close + 1;
+            Add(TokenKind.InlineCode, _text.Substring(start + 1, close - start - 1), start);
+        }
+
+        /// <summary>
+        /// The C# of `add [...]`: from the '[' to the ']' that matches it on the line, past the
+        /// brackets and strings inside. The token's value is the text between the brackets.
+        /// </summary>
+        private void LexAttributeCode()
+        {
+            var start = _pos;
+            var depth = 0;
+            var i = _pos;
+            while (i < _text.Length && _text[i] != '\n')
+            {
+                var c = _text[i];
+                if (c == '"' || c == '\'')
+                {
+                    // A C# string or character literal, with its escapes.
+                    var quote = c;
+                    i++;
+                    while (i < _text.Length && _text[i] != quote && _text[i] != '\n')
+                    {
+                        i += _text[i] == '\\' ? 2 : 1;
+                    }
+                }
+                else if (c == '[')
+                {
+                    depth++;
+                }
+                else if (c == ']' && --depth == 0)
+                {
+                    _pos = i + 1;
+                    Add(TokenKind.AttributeCode, _text.Substring(start + 1, i - start - 1), start);
+                    return;
+                }
+
+                i++;
+            }
+
+            Error(start, i - start, "Unterminated attribute; close the '[' of 'add [...]' with a ']' on the same line");
+            _pos = i;
+            Add(TokenKind.AttributeCode, _text.Substring(start + 1, i - start - 1).TrimEnd('\r'), start);
+            Add(TokenKind.Error, "", _pos);
         }
 
         private string? MatchPunctuation()
@@ -443,7 +514,7 @@ namespace Nosfy.Compiler.Language
         private bool StartsToken()
         {
             var c = Current;
-            return char.IsWhiteSpace(c) || char.IsLetterOrDigit(c) || c == '@' || c == '_' || c == '"'
+            return char.IsWhiteSpace(c) || char.IsLetterOrDigit(c) || c == '@' || c == '_' || c == '"' || c == '`'
                 || StartsWith("//") || StartsWith("/*") || StartsWith("```") || MatchPunctuation() != null;
         }
 

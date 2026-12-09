@@ -159,14 +159,14 @@ namespace Nosfy.Compiler.Generation
             BoundRequireName require => $"new {Engine}.RequireName({Predicate(require.Declaration)}, {Shape(require.Name)})",
             BoundForbidFile forbid => $"new {Engine}.ForbidFile({Predicate(forbid.Declaration)}, new {Engine}.FileGlob({Literal(forbid.Glob)}))",
             BoundRequireFile require => $"new {Engine}.RequireFile({Predicate(require.Declaration)}, new {Engine}.FileGlob({Literal(require.Glob)}))",
-            BoundRequireRelation { Variables.IsEmpty: true } require => $"new {Engine}.Require{require.Relation}({Predicate(require.Declaration)}, {Predicate(require.Type)}, {Literal(require.Target)})",
+            BoundRequireRelation { Variables.IsEmpty: true } require => $"new {Engine}.RequireBase({Predicate(require.Declaration)}, {Predicate(require.Type)}, {Literal(require.Target)})",
             BoundRequireRelation require =>
-                $"new {Engine}.Require{require.Relation}({Predicate(require.Declaration)}, {Predicate(require.Type)}, {Literal(require.Target)}, {Strings(require.Variables)}, "
-                + $"new {Engine}.TypeBinding[] {{ {string.Join(", ", require.Bindings.Select(b => $"{Engine}.TypeBinding.{b.Relation}({Literal(b.Reference)})"))} }})",
+                $"new {Engine}.RequireBase({Predicate(require.Declaration)}, {Predicate(require.Type)}, {Literal(require.Target)}, {Strings(require.Variables)}, "
+                + $"new {Engine}.TypeBinding[] {{ {string.Join(", ", require.Bindings.Select(b => $"{Engine}.TypeBinding.Base({Literal(b.Reference)})"))} }})",
         };
 
         private static string Shape(BoundNameShape shape) =>
-            $"new {Engine}.NameShape({Strings(shape.Prefixes)}, {Strings(shape.Suffixes)}, {Engine}.NameCase.{shape.Case}, {Strings(shape.Words)})";
+            $"new {Engine}.NameShape({Strings(shape.Prefixes)}, {Strings(shape.Suffixes)}, new {Engine}.NameCase[] {{ {string.Join(", ", shape.Cases.Select(c => $"{Engine}.NameCase.{c}"))} }}, {Strings(shape.Words)})";
 
         private static string Strings(System.Collections.Immutable.ImmutableArray<string> values) =>
             $"new string[] {{ {string.Join(", ", values.Select(Literal))} }}";
@@ -181,6 +181,7 @@ namespace Nosfy.Compiler.Generation
             BoundSelectorPredicate selector => SelectorField(selector.Name),
             BoundRelationPredicate relation => $"{Engine}.SymbolPredicate.{relation.Relation}({Predicate(relation.Operand)})",
             BoundInPredicate @in => $"{Engine}.SymbolPredicate.In({Predicate(@in.Operand)})",
+            BoundDeclaredInPredicate declaredIn => $"{Engine}.SymbolPredicate.DeclaredIn({Predicate(declaredIn.Operand)})",
             BoundGlobPredicate glob => $"{Engine}.SymbolPredicate.Glob({string.Join(", ", glob.Parts.Select(Literal))})",
             BoundAttributePredicate attribute => $"{Engine}.SymbolPredicate.Attribute({Literal(attribute.Attribute.Reference)})",
             BoundCustomPredicate custom => $"{Engine}.SymbolPredicate.{CustomFactory(custom.Form)}({Identifier(custom.Method)})",
@@ -189,7 +190,7 @@ namespace Nosfy.Compiler.Generation
             BoundFilePredicate file => $"{Engine}.SymbolPredicate.File({Literal(file.Glob)})",
             BoundExpressionPredicate => $"{Engine}.SymbolPredicate.InExpression()",
             BoundViaPredicate via => $"{Engine}.SymbolPredicate.Via({Predicate(via.Method)})",
-            BoundParametersPredicate parameters => $"{Engine}.SymbolPredicate.Parameters({(parameters.Contains ? "true" : "false")}{string.Concat(parameters.Types.Select(t => ", " + Literal(t.Reference)))})",
+            BoundParametersPredicate parameters => $"{Engine}.SymbolPredicate.Parameters({string.Join(", ", parameters.Pattern.Select(t => Literal(t?.Reference ?? "..")))})",
         };
 
         /// <summary>The factory for a `custom` method's form. The method is on this partial class, so its name is enough.</summary>

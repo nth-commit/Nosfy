@@ -57,9 +57,10 @@ namespace Nosfy.Engine
     public abstract class SymbolPredicate
     {
         /// <summary>
-        /// A name: a namespace, a type (and types deriving from or implementing it), or a member
-        /// (and its overrides). <paramref name="reference"/> is a dotted name using metadata arity
-        /// for generics, e.g. "System.Collections.Generic.List`1".
+        /// A name: a namespace, a type and its constructions, or a member and its overrides.
+        /// <paramref name="reference"/> is a dotted name using metadata arity for generics, e.g.
+        /// "System.Collections.Generic.List`1". A type's subtypes don't match; `any X` is X or
+        /// <see cref="Base"/> of X.
         /// </summary>
         public static SymbolPredicate Symbol(string reference) => new SymbolReferencePredicate(reference);
 
@@ -81,17 +82,24 @@ namespace Nosfy.Engine
         /// <summary>`file "G"`: a declaration of the symbol is in a document whose name matches.</summary>
         public static SymbolPredicate File(string glob) => new FilePredicate(new FileGlob(glob));
 
-        /// <summary>`derives P`: a class or record with a base class, however far up, that matches <paramref name="operand"/>.</summary>
-        public static SymbolPredicate Derives(SymbolPredicate operand) => new RelationPredicate(operand, DerivesFrom, relatesTypes: true);
-
-        /// <summary>`implements P`: a type with an interface, direct or inherited, that matches <paramref name="operand"/>.</summary>
-        public static SymbolPredicate Implements(SymbolPredicate operand) => new RelationPredicate(operand, Implemented, relatesTypes: true);
+        /// <summary>
+        /// `base P`: a type with a base class or an interface, at any depth, that matches
+        /// <paramref name="operand"/>, each tested on its own. A type parameter has its constraints.
+        /// </summary>
+        public static SymbolPredicate Base(SymbolPredicate operand) => new RelationPredicate(operand, BasesOf, relatesTypes: true);
 
         /// <summary>`returns P`: a method whose return type, or a property, field, parameter or local whose type, matches <paramref name="operand"/>.</summary>
         public static SymbolPredicate Returns(SymbolPredicate operand) => new RelationPredicate(operand, Returned, relatesTypes: false);
 
-        /// <summary>`in P`: a declaration around the scope, the scope itself included, matches <paramref name="operand"/>.</summary>
+        /// <summary>`inside P`: a declaration around the scope, the scope itself included, matches <paramref name="operand"/>.</summary>
         public static SymbolPredicate In(SymbolPredicate operand) => new InPredicate(operand);
+
+        /// <summary>
+        /// `declared in P`: a declaration around the symbol, up to the namespaces, matches
+        /// <paramref name="operand"/>. The symbol itself doesn't count, and neither does the place
+        /// an occurrence of it is written.
+        /// </summary>
+        public static SymbolPredicate DeclaredIn(SymbolPredicate operand) => new DeclaredInPredicate(operand);
 
         /// <summary>`selector Name`: a named condition. It tests a symbol on its own wherever it is used.</summary>
         public static SymbolPredicate Selector(string name, SymbolPredicate condition) => new SelectorPredicate(name, condition);
@@ -105,14 +113,17 @@ namespace Nosfy.Engine
         public static SymbolPredicate Glob(params string[] parts) => new GlobPredicate(parts);
 
         /// <summary>
-        /// `parameters (T, …)`: a method or indexer whose parameter types are <paramref name="types"/>,
-        /// exactly and in order. With <paramref name="contains"/>, `parameters contains (T, …)`: each
-        /// of <paramref name="types"/> is a parameter's type, in any order, as many times as listed.
-        /// A parameter's type matches when it is the type itself, or a construction of a generic
+        /// A parameter list, as in `M(string, int)` or `M(.., Order, ..)`: a method or indexer whose
+        /// parameter types match <paramref name="pattern"/> in order, where
+        /// <see cref="AnyParameters"/> stands for any run of parameters, none included. A
+        /// parameter's type matches when it is the type itself, or a construction of a generic
         /// type definition such as "System.Collections.Generic.List`1". It may match as declared
         /// or as used, so `List&lt;int&gt;.Add` has a parameter of type int.
         /// </summary>
-        public static SymbolPredicate Parameters(bool contains, params string[] types) => new ParametersPredicate(contains, types);
+        public static SymbolPredicate Parameters(params string[] pattern) => new ParametersPredicate(pattern);
+
+        /// <summary>`..` in a parameter list: any run of parameters.</summary>
+        public const string AnyParameters = "..";
 
         /// <summary>
         /// `attribute T`: a declaration with an attribute whose class is, or derives from, the
@@ -248,31 +259,19 @@ namespace Nosfy.Engine
         private static bool IsConstruction(ITypeSymbol type, INamedTypeSymbol target, TypeArguments? arguments, TypeValues? values) =>
             SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, target) && (arguments == null || arguments.Match(type, values));
 
-        private static IEnumerable<ITypeSymbol> DerivesFrom(ISymbol symbol)
-        {
-            if (symbol is INamedTypeSymbol { TypeKind: TypeKind.Class } type)
-            {
-                for (var current = type.BaseType; current != null; current = current.BaseType)
-                {
-                    yield return current;
-                }
-            }
-        }
-
-        /// <summary>A type's interfaces, or for a type parameter, its constraints' interfaces.</summary>
-        private static IEnumerable<ITypeSymbol> Implemented(ISymbol symbol)
+        /// <summary>
+        /// A type's base classes, however far up, then its interfaces, directly or not. A type
+        /// parameter's are its constraint types and theirs.
+        /// </summary>
+        internal static IEnumerable<ITypeSymbol> BasesOf(ISymbol symbol)
         {
             if (symbol is ITypeParameterSymbol parameter)
             {
-                // Roslyn gives a type parameter no interfaces of its own. C# forbids constraint cycles.
+                // Roslyn gives a type parameter no bases of its own. C# forbids constraint cycles.
                 foreach (var constraint in parameter.ConstraintTypes)
                 {
-                    if (constraint.TypeKind == TypeKind.Interface)
-                    {
-                        yield return constraint;
-                    }
-
-                    foreach (var inherited in Implemented(constraint))
+                    yield return constraint;
+                    foreach (var inherited in BasesOf(constraint))
                     {
                         yield return inherited;
                     }
@@ -280,6 +279,11 @@ namespace Nosfy.Engine
             }
             else if (symbol is ITypeSymbol type)
             {
+                for (var current = type.BaseType; current != null; current = current.BaseType)
+                {
+                    yield return current;
+                }
+
                 foreach (var @interface in type.AllInterfaces)
                 {
                     yield return @interface;
@@ -633,6 +637,43 @@ namespace Nosfy.Engine
             }
         }
 
+        private sealed class DeclaredInPredicate : SymbolPredicate
+        {
+            private readonly SymbolPredicate _operand;
+
+            public DeclaredInPredicate(SymbolPredicate operand) => _operand = operand;
+
+            internal override bool CallsCustom => _operand.CallsCustom;
+
+            internal override SymbolTest Bind(Binding binding)
+            {
+                var operand = _operand.Bind(binding);
+                if (_operand.CandidatesIn(binding).IsNone)
+                {
+                    return (_, _, _, _) => false;
+                }
+
+                return (symbol, _, _, place) =>
+                {
+                    // Under `inside`, the declarations around the occurrence keep the occurrence's document.
+                    var around = place is { IsAround: true } ? place : null;
+                    for (var declaration = DeclarationAt(symbol.ContainingSymbol); declaration != null; declaration = DeclarationAt(declaration.ContainingSymbol))
+                    {
+                        if (operand(declaration, declaration.ContainingSymbol, null, around))
+                        {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                };
+            }
+
+            /// <summary>`declared in` tests the declarations around the symbol, so it tells nothing of the symbol's name.</summary>
+            internal override Candidates CandidatesIn(Binding binding) =>
+                _operand.CandidatesIn(binding).IsNone ? Candidates.None : Candidates.Any;
+        }
+
         private sealed class InPredicate : SymbolPredicate
         {
             private readonly SymbolPredicate _operand;
@@ -736,19 +777,16 @@ namespace Nosfy.Engine
             }
 
             /// <summary>
-            /// A type matches itself and the types that derive from or implement it, so a type
-            /// that others can inherit leaves the name open. A member matches itself and its
-            /// overrides, which share its name.
+            /// A type matches itself and its constructions, which share its name. A member matches
+            /// itself and its overrides, which share its name too.
             /// </summary>
             internal override Candidates CandidatesIn(Binding binding)
             {
                 var targets = binding.Resolve(_reference);
                 var types = targets.OfType<INamedTypeSymbol>().ToList();
                 var members = targets.Where(t => !(t is INamedTypeSymbol)).ToList();
-                var inheritable = types.Any(t => t.TypeKind is TypeKind.Interface || (t.TypeKind is TypeKind.Class && !t.IsSealed && !t.IsStatic));
-                var typeNames = inheritable ? null : new HashSet<string>(types.Select(t => t.Name));
                 return new Candidates(
-                    typeNames,
+                    new HashSet<string>(types.Select(t => t.Name)),
                     new HashSet<string>(members.Select(m => m.Name)),
                     new HashSet<string>(members.OfType<IMethodSymbol>().Where(m => m.MethodKind is MethodKind.Constructor or MethodKind.StaticConstructor).Select(m => m.ContainingType.Name)),
                     inferredTypes: types.Any(t => !t.IsStatic),
@@ -772,7 +810,7 @@ namespace Nosfy.Engine
                     case ITypeSymbol type:
                         foreach (var target in types)
                         {
-                            if (IsOrInherits(type, target, arguments, values))
+                            if (IsConstruction(type, target, arguments, values))
                             {
                                 return true;
                             }
@@ -988,34 +1026,32 @@ namespace Nosfy.Engine
 
         private sealed class ParametersPredicate : SymbolPredicate
         {
-            private readonly bool _contains;
-            private readonly string[] _types;
+            private readonly string[] _pattern;
 
-            public ParametersPredicate(bool contains, string[] types)
-            {
-                _contains = contains;
-                _types = types;
-            }
+            public ParametersPredicate(string[] pattern) => _pattern = pattern;
+
+            private IEnumerable<string> Types => _pattern.Where(t => t != AnyParameters);
 
             internal override SymbolTest Bind(Binding binding)
             {
-                var types = _types
-                    .Select(t => TypePattern.Resolve(binding.Compilation, t))
+                // Null for '..'.
+                var pattern = _pattern
+                    .Select(t => t == AnyParameters ? (ImmutableArray<TypePattern>?)null : TypePattern.Resolve(binding.Compilation, t))
                     .ToArray();
-                if (types.Any(t => t.IsEmpty))
+                if (pattern.Any(t => t is { IsEmpty: true }))
                 {
                     // A type isn't part of this compilation, so no parameter has it.
                     return (_, _, _, _) => false;
                 }
 
-                return (symbol, _, _, _) => Signature(symbol) is { } signature && (_contains ? Contains(signature, types) : Exactly(signature, types));
+                return (symbol, _, _, _) => Signature(symbol) is { } signature && Matches(signature, 0, pattern, 0);
             }
 
             /// <summary>Each parameter's type as used and as declared; null for a symbol without a parameter list.</summary>
             /// <summary>Methods, constructors and indexers have parameters; types don't.</summary>
             internal override Candidates CandidatesIn(Binding binding)
             {
-                if (_types.Any(t => !binding.Resolve(t).OfType<ITypeSymbol>().Any()))
+                if (Types.Any(t => !binding.Resolve(TypeArguments.Split(t.StartsWith(TypePattern.AnyPrefix, StringComparison.Ordinal) ? t.Substring(1) : t, out _)).OfType<ITypeSymbol>().Any()))
                 {
                     return Candidates.None;
                 }
@@ -1041,24 +1077,28 @@ namespace Nosfy.Engine
                 }
             }
 
-            private static bool Exactly((ITypeSymbol Used, ITypeSymbol Declared)[] signature, ImmutableArray<TypePattern>[] types) =>
-                signature.Length == types.Length && signature.Select((p, i) => Matches(p, types[i])).All(m => m);
-
-            private static bool Contains((ITypeSymbol Used, ITypeSymbol Declared)[] signature, ImmutableArray<TypePattern>[] types)
+            /// <summary>Whether the parameters from <paramref name="at"/> on match the pattern from <paramref name="part"/> on.</summary>
+            private static bool Matches((ITypeSymbol Used, ITypeSymbol Declared)[] signature, int at, ImmutableArray<TypePattern>?[] pattern, int part)
             {
-                var unused = signature.ToList();
-                foreach (var type in types)
+                if (part == pattern.Length)
                 {
-                    var index = unused.FindIndex(p => Matches(p, type));
-                    if (index < 0)
-                    {
-                        return false;
-                    }
-
-                    unused.RemoveAt(index);
+                    return at == signature.Length;
                 }
 
-                return true;
+                if (pattern[part] is not { } types)
+                {
+                    for (var next = at; next <= signature.Length; next++)
+                    {
+                        if (Matches(signature, next, pattern, part + 1))
+                        {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                }
+
+                return at < signature.Length && Matches(signature[at], types) && Matches(signature, at + 1, pattern, part + 1);
             }
 
             private static bool Matches((ITypeSymbol Used, ITypeSymbol Declared) parameter, ImmutableArray<TypePattern> types) =>

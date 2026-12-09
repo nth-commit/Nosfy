@@ -25,6 +25,8 @@ namespace Nosfy.Compiler.Language
             TokenKind.Identifier => $"identifier '{token.Text}'",
             TokenKind.String => token.Text.Length <= 30 ? $"string \"{token.Text}\"" : $"string \"{token.Text.Substring(0, 27)}...\"",
             TokenKind.Integer => $"number {token.Text}",
+            TokenKind.InlineCode => "a `…` template",
+            TokenKind.AttributeCode => "an attribute",
             TokenKind.CodeBlock => "code block",
             TokenKind.Newline => "the end of the line",
             TokenKind.Indent => "an indented line",
@@ -32,6 +34,8 @@ namespace Nosfy.Compiler.Language
             TokenKind.Error => $"'{token.Text}'",
             _ => null,
         };
+
+        private const string ATest = "a test, such as a name, a kind or a modifier";
 
         /// <summary>
         /// The words a syntax error uses for what it expected: a kind of token, a production, or
@@ -43,29 +47,39 @@ namespace Nosfy.Compiler.Language
             TokenKind.String => "a string",
             TokenKind.Integer => "a number",
             TokenKind.CodeBlock => "a code block",
+            TokenKind.InlineCode => "a `…` template",
 
-            Kind.Line or Kind.Conditions or Kind.ConditionBlock or Kind.ConditionLine or Kind.Factor or Kind.Primary or Kind.SelectorItem => "a condition",
-            Kind.EffectLine => "'forbid', 'require', 'restrict', 'in', 'to' or 'when'",
-            Kind.EffectBlock => "the effect and its 'in', 'to' or 'when', one per line, indented on the lines below",
+            Kind.Line or Kind.Tests or Kind.Test or Kind.Block or Kind.SelectorItem or Kind.DeclarationHeader => ATest,
+            Kind.Occurrence => "what the effect flags: 'reference', 'conversion', an attribute such as '[System.Obsolete]', 'modifier', a name test such as 'suffix=\"Async\"', 'file=' or 'base'",
+            Kind.Part => "a part of a declaration: an attribute such as '[System.Obsolete]', 'modifier', a name test such as 'suffix=\"Async\"', 'file=' or 'base'",
+            Kind.EffectLine => "the occurrence, or a clause: 'on', 'inside', 'outside', 'via', 'not via' or 'where'",
+            Kind.EffectBlock => "the occurrence or the clauses, one per line, indented on the lines below",
+            Kind.Clause or Kind.ClauseWord => "a clause: 'on', 'inside', 'outside', 'via', 'not via' or 'where'",
             Kind.File => "'namespace', 'alias', 'rule', 'selector', 'prelude', 'target', 'package' or 'assembly'",
-            Kind.Item => "'rule', 'selector', 'prelude', 'target', 'package' or 'assembly'",
+            Kind.Item => "'alias', 'rule', 'selector', 'prelude', 'target', 'package' or 'assembly'",
             Kind.Setting => "a setting",
             Kind.Severity => "error, warning, info or hidden",
-            Kind.FixAction => "a fix action ('add', 'remove', 'substitute', 'todo' or 'custom')",
-            Kind.Template => "a string or code block template",
+            Kind.FixAction => "a fix action ('rename to', 'replace with', 'add', 'remove' or 'custom')",
+            Kind.FixPlace => "'to member', 'to type', 'from member' or 'from type'",
+            Kind.Template => "a `…` template or a code block",
             Kind.Modifier => "a modifier",
-            Kind.Case => "pascal, camel, upper_snake or lower_snake",
+            Kind.Capitalization => "pascal_case, camel_case, all_upper, all_lower or first_word_upper",
+            Kind.Facet => "'prefix=', 'suffix=', 'word=' or 'capitalization='",
+            Kind.Literals => "a string, as in \"Async\"",
             Kind.PatternPart => "a name",
 
             Position.Header_QualifiedName => "the rule set's namespace",
             Position.Header_Version_Integer or Position.Header_Version_Integer2 => "a version number",
             Position.Alias_Identifier => "an alias name",
+            Position.Alias_Equals => "'=', as in 'alias Mvc = Microsoft.AspNetCore.Mvc'",
             Position.Alias_QualifiedName => "the full name of a namespace or type",
             Position.Selector_Identifier => "a selector name",
-            Position.Selector_Choice => "a condition",
+            Position.Selector_Choice => "'=' and the selector's test, or its tests indented on the lines below",
             Position.Target_String => "a target framework",
             Position.Package_Package_String => "a package ID, as in \"Microsoft.EntityFrameworkCore\"",
-            Position.Package_String_String => "the package's version, as in \"8.0.0\"",
+            Position.Package_Version => "the package's version, as in 'version=\"8.0.0\"'",
+            Position.Package_Equals_String => "the package's version, as in \"8.0.0\"",
+            Position.PreludeAssembly_String => "an assembly name, as in \"Contoso.Clocks\"",
             Position.Assembly_String => "an assembly name, as in \"Contoso.Orders\"",
             Position.Assembly_Indent => "what the assembly provides, indented on the lines below, as in 'provides Contoso.Orders.**'",
             Position.Rule_Identifier => "a rule ID",
@@ -73,16 +87,15 @@ namespace Nosfy.Compiler.Language
             Position.Rule_Indent => "the rule's settings and effect, indented on the lines below",
             Position.RuleCase_Indent => "the case's effect, indented on the lines below",
             Position.Fix_String => "a fix title",
-            Position.FixAction_String => "a note",
+            Position.FixAction_String => "the new name, as in \"{name}Async\"",
+            Position.FixAction_To => "'to' and the new name, as in 'rename to \"{name}Async\"'",
+            Position.FixAction_With => "'with' and the C#, as in 'replace with `global::System.DateTime.UtcNow`'",
             Position.FixAction_Identifier => "a method name",
-            Position.FixTarget_Choice => "'symbol', 'site' or 'site type'",
-            Position.Primary_String => "a file name glob",
-            Position.Primary_Either_Block => "the conditions of 'either', one per line, indented on the lines below",
-            Position.Primary_Neither_Block => "the conditions of 'neither', one per line, indented on the lines below",
-            Position.Primary_Custom_Identifier => "a method name",
-            Position.FixExample_Choice => "a code block, or the number of one of the rule's examples, as in 'example 1'",
+            Position.Test_Identifier => "a method name",
+            Position.Test_In => "'in', as in 'declared in Contoso.Domain'",
+            Position.Test_Literals or Position.Part_Literals or Position.FileName_String => "a file name, as in \"{name}.cs\"",
             Position.FixExample_Newline or Position.FixExample_Becomes => "'becomes' on the next line, at the same indentation as 'example', with the code once the fix has run",
-            Position.FileName_String => "a file path",
+            Position.Occurrence_To => "'to' and the type converted to, as in 'conversion System.Linq.IQueryable to System.Collections.IEnumerable'",
 
             _ => null,
         };
@@ -98,8 +111,8 @@ namespace Nosfy.Compiler.Language
         /// <summary>Whether <paramref name="line"/> is a line of a rule, case or fix, read out of order in <paramref name="within"/>.</summary>
         internal static bool IsRuleLine(Kind within, Kind line) => within switch
         {
-            Kind.Rule or Kind.RuleBody => line is Kind.Setting or Kind.RuleCase or Kind.Effect or Kind.Verb or Kind.Fix or Kind.Example,
-            Kind.RuleCase => line is Kind.Setting or Kind.Effect or Kind.Verb or Kind.Fix or Kind.Example,
+            Kind.Rule or Kind.RuleBody => line is Kind.Setting or Kind.RuleCase or Kind.Effect or Kind.Fix or Kind.Example,
+            Kind.RuleCase => line is Kind.Setting or Kind.Effect or Kind.Fix or Kind.Example,
             Kind.FixBody => line is Kind.FixAction or Kind.FixExample,
             _ => false,
         };
@@ -115,12 +128,11 @@ namespace Nosfy.Compiler.Language
         /// <summary>
         /// Rewords the parser's errors where the grammar's words say less than the language's:
         /// a rule's, case's or fix's line that didn't parse, a <c>becomes</c> block outside a fix,
-        /// a header or <c>alias</c> out of place, a <c>using</c>, a name that needs a dot, a type
-        /// variable that isn't a type argument, and an <c>in</c>, <c>to</c> or <c>when</c> outside
-        /// an <c>effect</c> block's lines. Drops the error
-        /// where a rule's or case's block ended early, and where a fix's example failed before
-        /// its <c>becomes</c> block: the Binder reports the first, and the example's error
-        /// covers the second.
+        /// a header out of place, a <c>using</c>, a type variable that isn't a type argument, a
+        /// clause where a test goes, a second test on a line, and the words of the language's
+        /// earlier syntax, which say what replaced them. Drops the error where a rule's or case's
+        /// block ended early, and where a fix's example failed before its <c>becomes</c> block:
+        /// the Binder reports the first, and the example's error covers the second.
         /// </summary>
         static partial void Reword(Diagnostic error, ref Diagnostic? report)
         {
@@ -133,10 +145,6 @@ namespace Nosfy.Compiler.Language
             if (error.Node.Kind == Kind.Error && error.Node.Children.Count == 0 && EndsBlock(parent, error.Node))
             {
                 report = null;
-            }
-            else if (error.At == Position.Pattern_Dot && DottedName(error, parent) is { } dotted)
-            {
-                report = dotted;
             }
             else if (RuleBlockOf(error) is { } within)
             {
@@ -151,58 +159,95 @@ namespace Nosfy.Compiler.Language
                 report = OtherLineError(error, parent, first);
             }
 
-            if (report is { Found: "'$'" } variable)
+            if (report == null)
             {
-                report = variable.With(variable.Span, $"{variable.Message}; a type variable such as '$T' stands for a type argument, as in 'IHandler<$T>'");
+                return;
             }
-            else if (report is { Found: "'in'" or "'to'" or "'when'" } clause && ClauseOutOfPlace(error))
+
+            var word = FoundWord(report.Found);
+            if (word == "$")
             {
-                report = clause.With(clause.Span, ClauseOutsideEffect(clause.Found));
+                report = report.With(report.Span, $"{report.Message}; a type variable such as '$T' stands for a type argument, as in 'IHandler<$T>'");
             }
+            else if (word is "on" or "inside" or "outside" or "via" or "where" && InTests(error))
+            {
+                report = report.With(report.Span, ClauseInTests(word, error));
+            }
+            else if (word != null && Replaced(word, error) is { } hint)
+            {
+                report = report.With(report.Span, $"{report.Message}; {hint}");
+            }
+            else if (AfterTest(error) && report.Found != "the end of the line")
+            {
+                report = report.With(report.Span, $"{report.Message}; each test goes on a line of its own, so put it on the line under, indented, where it refines the line above, as in 'type' over 'not nested'");
+            }
+        }
+
+        /// <summary>The word a syntax error found, without its quotes: a keyword's, a punctuation's or an identifier's text. Null for any other token.</summary>
+        private static string? FoundWord(string found)
+        {
+            if (found.StartsWith("identifier '", System.StringComparison.Ordinal))
+            {
+                return found.Substring("identifier '".Length).TrimEnd('\'');
+            }
+
+            return found.Length > 2 && found[0] == '\'' && found[found.Length - 1] == '\'' ? found.Substring(1, found.Length - 2) : null;
+        }
+
+        /// <summary>Whether a parser's error stands among a line's tests, where a test or the end of the line goes.</summary>
+        private static bool InTests(Diagnostic error) =>
+            error.Path.Any(n => n.Kind is Kind.Tests or Kind.Line or Kind.Block or Kind.SelectorBlock or Kind.Selector or Kind.Test);
+
+        /// <summary>Whether a parser's error follows a whole test on a line, where only 'or' or the end of the line may follow.</summary>
+        private static bool AfterTest(Diagnostic error) =>
+            error.At is Position.Tests_Or or Position.Line_Block or Position.Selector_SelectorBlock
+            || (error.Path.Count > 0 && error.Path[error.Path.Count - 1].Kind is Kind.Tests or Kind.Line && error.Node.Kind == Kind.Error);
+
+        /// <summary>The error for a clause word among a line's tests.</summary>
+        private static string ClauseInTests(string word, Diagnostic error)
+        {
+            var inSelector = error.Path.Any(n => n.Kind == Kind.Selector);
+            if (inSelector)
+            {
+                return word is "inside" or "on"
+                    ? $"'{word}' is a clause of an effect, and a selector tests a symbol on its own; to test the declarations around it, write 'declared in', as in 'declared in Contoso.Domain'"
+                    : $"'{word}' is a clause of an effect, and a selector tests a symbol on its own";
+            }
+
+            return $"'{word}' is a clause, so it goes on a line of its own under the verb, at the same indentation as the occurrence; to test the declarations around a symbol, write 'declared in'";
         }
 
         /// <summary>
-        /// Whether a parser's error stands among a verb's or clause's conditions, outside
-        /// parentheses, <c>either</c> and <c>neither</c>, where a clause keyword can't stand.
+        /// What replaced a word of the language's earlier syntax, where the parser found it; null
+        /// for a word that is still the language's, where nothing more needs saying.
         /// </summary>
-        private static bool ClauseOutOfPlace(Diagnostic error)
+        private static string? Replaced(string word, Diagnostic error) => word switch
         {
-            var conditions = -1;
-            for (var i = 0; i < error.Path.Count; i++)
-            {
-                if (error.Path[i].Kind is Kind.Verb or Kind.Clause)
-                {
-                    conditions = i;
-                }
-            }
-
-            return conditions >= 0 && !error.Path.Skip(conditions).Any(n => n.Kind is Kind.Block or Kind.Primary);
-        }
-
-        /// <summary>The error for a clause keyword, quoted as <paramref name="keyword"/>, outside an <c>effect</c> block's lines.</summary>
-        private static string ClauseOutsideEffect(string keyword) =>
-            $"{keyword} goes on a line of its own in an 'effect' block, after the 'forbid', 'require' or 'restrict'";
+            "effect" => "there is no 'effect' block: write 'forbid' or 'require', then the occurrence and its clauses, as in 'forbid reference System.Console' with 'inside method' under it",
+            "restrict" => "'restrict X to P' is gone: write 'forbid reference X' with 'outside P' under it",
+            "when" => "'when' is now 'on', which tests the declaration that owns the part, as in 'require modifier sealed' with 'on class' under it",
+            "in" when error.Path.Any(n => n.Kind == Kind.Selector) => "a selector tests a symbol on its own; write 'declared in X' for the declarations around it",
+            "in" => "write 'inside X' for where an occurrence is written, or 'declared in X' for the declarations around a symbol",
+            "to" => "'to' only follows a conversion's types, as in 'conversion A to B'; for where an occurrence may be, write 'outside P'",
+            "as" => "write a conversion as 'conversion X to Y'",
+            "neither" => "'neither' is now 'except'",
+            "typeparam" => "write 'type_parameter'",
+            "localfunction" or "local function" => "write 'local_function'",
+            "derives" or "implements" => "write 'base X', which holds when a base class or interface, at any depth, matches X",
+            "is" => "write 'any X' for X and the types deriving from or implementing it, or 'base X' for those types alone",
+            "attribute" => "write an attribute in brackets, as in '[System.Obsolete]'",
+            "parameters" => "write the parameter list after the name or kind, as in 'WriteLine(string)', or 'method(.., Order, ..)' for a parameter anywhere",
+            "substitute" => "write 'rename to \"…\"' for a declaration's name, or 'replace with `…`' for a reference's code",
+            "todo" => "write '$todo(\"note\")' inside a template",
+            "site" => "write 'to member' or 'to type'",
+            "case" when error.Path.Any(n => n.Kind is Kind.Tests or Kind.Test or Kind.Part or Kind.Occurrence) => "write 'capitalization=pascal_case', or another style",
+            "prefix" or "suffix" or "word" or "capitalization" when error.At is Position.Facet_Prefix_Equals or Position.Facet_Suffix_Equals or Position.Facet_Word_Equals or Position.Facet_Capitalization_Equals => $"write '{word}=' and the value, as in '{word}={(word == "capitalization" ? "pascal_case" : "\"Async\"")}'",
+            "(" => "parentheses only hold a parameter list after a name or kind; to group tests, put them on lines of their own, indented under the line they refine",
+            "expression" => "write 'inside expression' or 'outside expression' as a clause",
+            _ => null,
+        };
 
         private const string BecomesOutsideFix = "Only an example inside a 'fix' has a 'becomes' block; indent the example under the fix it shows";
-
-        /// <summary>
-        /// A name in a condition that needs a dot: a lone wildcard, or a generic name that isn't
-        /// qualified. The grammar reads both as a pattern, and expects the dot after them.
-        /// </summary>
-        private static Diagnostic? DottedName(Diagnostic error, Node pattern)
-        {
-            var part = pattern.Kind == Kind.Pattern ? pattern.First(Kind.PatternPart) : null;
-            switch (PatternPartSyntax.From(part)?.Choice)
-            {
-                case OneSegmentPatternPartSyntax or AnySegmentsPatternPartSyntax:
-                    var wildcard = TreeReading.FirstToken(part!);
-                    return error.With(wildcard.Span, $"'{wildcard.Text}' needs a dotted name, as in '**.Main'; use 'any' to match every symbol");
-                case NamePartSyntax { Identifier: { } name, GenericSuffix: not null }:
-                    return error.With(name.Token.Span, $"'{name.Text}' is not qualified; write its full name, or 'is {name.Text}<…>'");
-                default:
-                    return null;
-            }
-        }
 
         /// <summary>
         /// For an error in place of a line of a rule's or case's block, the Rule or RuleCase
@@ -249,14 +294,14 @@ namespace Nosfy.Compiler.Language
                 return error.With(becomes.Span, BecomesOutsideFix);
             }
 
-            if (first is { Kind: TokenKind.Keyword, Text: "in" or "to" or "when" } clause)
+            if (first is { Kind: TokenKind.Keyword, Text: "on" or "inside" or "outside" or "via" or "where" } clause)
             {
-                return error.With(clause.Span, ClauseOutsideEffect($"'{clause.Text}'"));
+                return error.With(clause.Span, $"'{clause.Text}' is a clause of an effect, so it goes under 'forbid' or 'require', indented");
             }
 
             return error.Expecting(block.Kind == Kind.Rule
-                ? "a setting, an effect ('forbid', 'require', 'restrict' or 'effect'), 'case', 'fix' or an example"
-                : "an effect ('forbid', 'require', 'restrict' or 'effect'), 'fix' or an example");
+                ? "a setting, an effect ('forbid' or 'require'), 'case', 'fix' or an example"
+                : "an effect ('forbid' or 'require'), 'fix' or an example");
         }
 
         /// <summary>
@@ -297,7 +342,6 @@ namespace Nosfy.Compiler.Language
             }
 
             var exampleFailed = false;
-            var examples = false;
             foreach (var line in TreeReading.FixLines(fix))
             {
                 var (inner, _) = TreeReading.Unwrap(line);
@@ -330,17 +374,11 @@ namespace Nosfy.Compiler.Language
                 exampleFailed = false;
                 if (first.IsKeyword("example"))
                 {
-                    examples = true;
                     exampleFailed = inner.Kind != Kind.FixExample || inner.ErrorAtEnd() != null;
-                }
-                else if (line == target && examples && inner.Kind == Kind.ConditionLine && first.IsKeyword("custom"))
-                {
-                    // The parser read a 'custom' action after the examples as a condition.
-                    return error.With(first.Span, "A fix's actions come before its examples");
                 }
                 else if (line == target && inner.Kind != Kind.FixAction && error.Span.Start == first.Span.Start)
                 {
-                    return error.Expecting("a fix action ('add', 'remove', 'substitute', 'todo' or 'custom')");
+                    return error.Expecting("a fix action ('rename to', 'replace with', 'add', 'remove' or 'custom')");
                 }
 
                 if (line == target)
@@ -353,9 +391,8 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <summary>
-        /// A line out of place elsewhere: a <c>becomes</c> block in a selector, and a <c>using</c>,
-        /// which the language dropped for <c>alias</c>, and a header or <c>alias</c> after the
-        /// file's first line or its items.
+        /// A line out of place elsewhere: a <c>becomes</c> block in a selector, a <c>using</c>,
+        /// which the language dropped for <c>alias</c>, and a header after the file's first line.
         /// </summary>
         private static Diagnostic OtherLineError(Diagnostic error, Node parent, Token first)
         {
@@ -378,8 +415,7 @@ namespace Nosfy.Compiler.Language
 
             return error.Node.Children.OfType<Node>().FirstOrDefault() switch
             {
-                { Kind: Kind.Header } => error.With(first.Span, $"Expected 'rule', 'selector', 'prelude', 'target', 'package' or 'assembly', found '{first.Text}'"),
-                { Kind: Kind.Alias } alias when alias.ErrorAtEnd() == null => error.With(first.Span, "An 'alias' must come before other items"),
+                { Kind: Kind.Header } => error.With(first.Span, $"Expected 'alias', 'rule', 'selector', 'prelude', 'target', 'package' or 'assembly', found '{first.Text}'"),
                 _ => error,
             };
         }
@@ -390,8 +426,8 @@ namespace Nosfy.Compiler.Language
         internal static string UsingError(string? name, string target)
         {
             var alias = name != null || target.Contains('.')
-                ? $"{name ?? target.Substring(target.LastIndexOf('.') + 1)} {target}"
-                : "Mvc Microsoft.AspNetCore.Mvc";
+                ? $"{name ?? target.Substring(target.LastIndexOf('.') + 1)} = {target}"
+                : "Mvc = Microsoft.AspNetCore.Mvc";
             return $"There is no 'using'; write names in full, or shorten them with 'alias', as in 'alias {alias}'";
         }
 
@@ -405,6 +441,9 @@ namespace Nosfy.Compiler.Language
 
             /// <summary>The selectors that parsed as selectors, with those the parser stopped in.</summary>
             public IReadOnlyList<SelectorSyntax> Selectors => ItemNodes(Kind.Selector).Select(n => new SelectorSyntax(n)).ToList();
+
+            /// <summary>The aliases that parsed as aliases, with those the parser stopped in.</summary>
+            public IReadOnlyList<AliasSyntax> Aliases => ItemNodes(Kind.Alias).Select(n => new AliasSyntax(n)).ToList();
 
             private IEnumerable<Node> ItemNodes(Kind kind) => Node.Children.OfType<Node>()
                 .SelectMany(c => c.Kind == Kind.FileBody ? c.Children.OfType<Node>() : new[] { c })
@@ -424,181 +463,54 @@ namespace Nosfy.Compiler.Language
                 : RuleCases.Select(c => c.RuleBody).OfType<RuleBodySyntax>().ToList();
         }
 
-        /// <summary>Effect ::= Verb | 'effect' EffectBlock</summary>
+        /// <summary>Effect ::= ( 'forbid' | 'require' ) ( Occurrence EffectBlock? | EffectBlock )</summary>
         public sealed partial class EffectSyntax
         {
+            /// <summary>The verb's token: 'forbid' or 'require'.</summary>
+            public Token Verb => TreeReading.FirstToken(Node);
+
             /// <summary>
-            /// The effect's lines in order: its verb's line alone, or the lines of its
-            /// <c>effect</c> block. A line the parser couldn't read is the Error node in its place,
-            /// and a line it read out of place is the Misplaced node; their errors are already
-            /// reported.
+            /// The effect's indented lines in order: the occurrence, when it isn't on the verb's
+            /// line, and the clauses. A line the parser couldn't read is the Error node in its
+            /// place, and a line it read out of place is the Misplaced node; their errors are
+            /// already reported.
             /// </summary>
-            public IReadOnlyList<EffectPart> Lines
-            {
-                get
-                {
-                    var lines = new List<EffectPart>();
-                    if (Node.Kind == Kind.Verb)
-                    {
-                        // A verb's line the parser read out of place, as a rule's line.
-                        lines.Add(new EffectPart(new VerbSyntax(Node)));
-                        return lines;
-                    }
-
-                    if (Choice?.Value is VerbSyntax verb)
-                    {
-                        lines.Add(new EffectPart(verb));
-                        return lines;
-                    }
-
-                    var block = Node.First(Kind.EffectBlock) is { } node ? new EffectBlockSyntax(node) : null;
-                    foreach (var line in block?.Lines ?? System.Array.Empty<EffectBlockLine>())
-                    {
-                        switch (line.Value)
-                        {
-                            case EffectLineSyntax { Choice.Value: VerbSyntax read }:
-                                lines.Add(new EffectPart(read));
-                                break;
-                            case EffectLineSyntax { Choice.Value: ClauseSyntax clause }:
-                                lines.Add(new EffectPart(clause));
-                                break;
-                            case EffectLineSyntax unread:
-                                lines.Add(new EffectPart(new ErrorSyntax(unread.Node)));
-                                break;
-                            case ErrorSyntax error:
-                                lines.Add(new EffectPart(error));
-                                break;
-                            case MisplacedSyntax misplaced:
-                                lines.Add(new EffectPart(misplaced));
-                                break;
-                        }
-                    }
-
-                    return lines;
-                }
-            }
+            public IReadOnlyList<EffectBlockLine> Lines => EffectBlock?.Lines ?? System.Array.Empty<EffectBlockLine>();
         }
 
-        /// <summary>A line of an effect: its verb's, a clause's, or one the parser couldn't read.</summary>
-        public union EffectPart(VerbSyntax, ClauseSyntax, ErrorSyntax, MisplacedSyntax);
-
-        /// <summary>Conditions ::= ConditionLine ConditionBlock? | ConditionBlock</summary>
-        public sealed partial class ConditionsSyntax
+        /// <summary>Line ::= Tests Block?</summary>
+        public sealed partial class LineSyntax
         {
-            /// <summary>
-            /// The lines of a verb's or clause's conditions, joined by AND: the keyword's own line,
-            /// then the block's. A line the parser couldn't read is the Error node in its place, or
-            /// the one it ends with, and a line it read out of place is the Misplaced node; their
-            /// errors are already reported.
-            /// </summary>
-            public IReadOnlyList<ConditionBlockLine> Lines
-            {
-                get
-                {
-                    var lines = new List<ConditionBlockLine>();
-                    Node? line = null, broken = null;
-                    foreach (var child in Node.Children.OfType<Node>().TakeWhile(c => c.Kind != Kind.ConditionBlock))
-                    {
-                        switch (child.Kind)
-                        {
-                            case Kind.ConditionLine:
-                                line = child;
-                                break;
-                            case Kind.Error:
-                                broken = child;
-                                break;
-                        }
-                    }
-
-                    if (broken != null)
-                    {
-                        lines.Add(new ConditionBlockLine(new ErrorSyntax(broken)));
-                    }
-                    else if (line != null)
-                    {
-                        lines.Add(Read(line));
-                    }
-
-                    foreach (var blockLine in ConditionBlock?.Lines ?? System.Array.Empty<ConditionBlockLine>())
-                    {
-                        switch (blockLine.Value)
-                        {
-                            case ConditionLineSyntax read:
-                                lines.Add(Read(read.Node));
-                                break;
-                            case ErrorSyntax error:
-                                lines.Add(new ConditionBlockLine(error));
-                                break;
-                            case MisplacedSyntax misplaced:
-                                lines.Add(new ConditionBlockLine(misplaced));
-                                break;
-                        }
-                    }
-
-                    return lines;
-                }
-            }
-
-            private static ConditionBlockLine Read(Node line) =>
-                line.ErrorAtEnd() is { } error ? new ConditionBlockLine(new ErrorSyntax(error)) : new ConditionBlockLine(new ConditionLineSyntax(line));
+            /// <summary>Whether the parser stopped partway through the line; its error is already reported.</summary>
+            public bool Broken => Node.ErrorAtEnd() != null || Node.Children.OfType<Node>().Any(c => c.Kind == Kind.Error);
         }
 
-        /// <summary>
-        /// A line of conditions: the line, or the Error node it ends with where the parser
-        /// couldn't read the rest of it.
-        /// </summary>
-        private static BlockLine ConditionLine(Node line) =>
-            line.ErrorAtEnd() is { } error ? new BlockLine(new ErrorSyntax(error)) : new BlockLine(new LineSyntax(line));
-
-        /// <summary>Selector ::= 'selector' Identifier ( Line SelectorBlock? | SelectorBlock )</summary>
+        /// <summary>Selector ::= 'selector' Identifier ( '=' Tests SelectorBlock? | SelectorBlock )</summary>
         public sealed partial class SelectorSyntax
         {
+            /// <summary>Whether the selector's test is on its own line, after '='.</summary>
+            public bool OneLine => Node.Find("'='") != null;
+
             /// <summary>
-            /// The lines of the selector's conditions, joined by AND: the first line, then the
-            /// block's lines that aren't examples. A line the parser couldn't read is the Error
-            /// node in its place, and a line it read out of place is the Misplaced node; their
-            /// errors are already reported.
+            /// The lines of the selector's tests, joined by AND: the block's lines that aren't
+            /// examples. A line the parser couldn't read is the Error node in its place, and a line
+            /// it read out of place is the Misplaced node; their errors are already reported.
+            /// For a one-line selector, the lines under it are examples only.
             /// </summary>
-            public IReadOnlyList<BlockLine> ConditionLines
+            public IReadOnlyList<BlockLine> TestLines
             {
                 get
                 {
                     var lines = new List<BlockLine>();
-
-                    // A missing name is an error in the selector's first part, which isn't a condition.
-                    var header = Identifier == null ? TreeReading.HeaderError(Node) : null;
-                    Node? line = null, broken = null;
-                    foreach (var child in Node.Children.OfType<Node>().TakeWhile(c => c.Kind != Kind.SelectorBlock))
-                    {
-                        switch (child.Kind)
-                        {
-                            case Kind.Line:
-                                line = child;
-                                break;
-                            case Kind.Error when child != header:
-                                broken = child;
-                                break;
-                        }
-                    }
-
-                    if (broken != null)
-                    {
-                        lines.Add(new BlockLine(new ErrorSyntax(broken)));
-                    }
-                    else if (line != null)
-                    {
-                        lines.Add(ConditionLine(line));
-                    }
-
                     foreach (var blockLine in SelectorBlock?.Lines ?? System.Array.Empty<SelectorBlockLine>())
                     {
                         switch (blockLine.Value)
                         {
-                            case SelectorItemSyntax { Choice: LineSyntax condition }:
-                                lines.Add(ConditionLine(condition.Node));
+                            case SelectorItemSyntax { Choice: LineSyntax line }:
+                                lines.Add(new BlockLine(line));
                                 break;
 
-                            // An example that didn't parse isn't a condition.
+                            // An example that didn't parse isn't a test.
                             case ErrorSyntax error when !StartsExample(error.Node):
                                 lines.Add(new BlockLine(error));
                                 break;
@@ -620,10 +532,10 @@ namespace Nosfy.Compiler.Language
                     .ToList();
 
             /// <summary>
-            /// Where the conditions start: the first token after the selector's name, or after the
-            /// error in its place. A selector without conditions is missing them there.
+            /// Where the tests start: the first token after the selector's name, or after the
+            /// error in its place. A selector without tests is missing them there.
             /// </summary>
-            internal int ConditionsStart
+            internal int TestsStart
             {
                 get
                 {
@@ -679,13 +591,13 @@ namespace Nosfy.Compiler.Language
             }
         }
 
-        /// <summary>FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock</summary>
+        /// <summary>FixExample ::= 'example' String? FileName? CodeBlock? NEWLINE 'becomes' FileName? CodeBlock</summary>
         public sealed partial class FixExampleSyntax
         {
-            /// <summary>The first block's path, from <c>in "path"</c> before <c>becomes</c>.</summary>
+            /// <summary>The first block's path, from <c>file="path"</c> before <c>becomes</c>.</summary>
             public Token? Path => Side(after: false).Path;
 
-            /// <summary>The first block; null for <c>example N</c>, which takes the Nth of the body's examples.</summary>
+            /// <summary>The first block; null for <c>example "description"</c>, which takes the body's example with that description.</summary>
             public Token? Before => Side(after: false).Code;
 
             /// <summary>The path after <c>becomes</c>: the document's once the fix has run.</summary>
@@ -725,12 +637,13 @@ namespace Nosfy.Compiler.Language
             public int OpenArity => TypeArguments.Count > 0 ? 0 : 1 + Node.FindAll("','").Count();
         }
 
-        /// <summary>TypeArgument ::= TypeRef | '$' Identifier</summary>
+        /// <summary>TypeArgument ::= TypeRef | 'any' TypeRef | '$' Identifier</summary>
         public sealed partial class TypeArgumentSyntax
         {
             public override string ToString() => Choice?.Value switch
             {
                 TypeRefSyntax type => type.ToString(),
+                AnyTypeArgumentTypeArgumentSyntax any => $"any {any.TypeRef}",
                 VariableTypeArgumentSyntax variable => variable.ToString(),
                 _ => "",
             };

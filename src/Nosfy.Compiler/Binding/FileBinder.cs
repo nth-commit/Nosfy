@@ -32,7 +32,7 @@ namespace Nosfy.Compiler.Binding
             // Only the first line can be a header.
             var problems = facts.MisplacedHeaders
                 .Select(FirstToken)
-                .Select(keyword => SyntaxError(keyword.Span, $"Expected 'rule', 'selector', 'prelude', 'target', 'package' or 'assembly', found '{keyword.Text}'"))
+                .Select(keyword => SyntaxError(keyword.Span, $"Expected 'alias', 'rule', 'selector', 'prelude', 'target', 'package' or 'assembly', found '{keyword.Text}'"))
                 .ToList();
 
             // Errors about the file as a whole point at its namespace, or, without one, at its first alias or item.

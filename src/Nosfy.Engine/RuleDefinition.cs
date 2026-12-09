@@ -154,23 +154,23 @@ namespace Nosfy.Engine
     }
 
     /// <summary>
-    /// `require implements X`: each class, struct or interface that matches
-    /// <see cref="Declaration"/>, other than a static class, implements an interface, directly or
-    /// not, that matches <see cref="Type"/>.
+    /// `require base X`: each class, struct or interface that matches <see cref="Declaration"/>,
+    /// other than a static class, has a base class or an interface, at any depth, that matches
+    /// <see cref="Type"/>.
     /// </summary>
-    public sealed class RequireImplements : RuleEffect
+    public sealed class RequireBase : RuleEffect
     {
-        /// <param name="type">X: tests each interface on its own.</param>
-        /// <param name="target">What {target} prints.</param>
-        public RequireImplements(SymbolPredicate declaration, SymbolPredicate type, string target)
+        /// <param name="type">X: tests each base class and interface on its own.</param>
+        /// <param name="target">What {expected} prints.</param>
+        public RequireBase(SymbolPredicate declaration, SymbolPredicate type, string target)
             : this(declaration, type, target, new string[0], new TypeBinding[0])
         {
         }
 
-        /// <param name="type">X: tests each interface on its own, with its type variables bound.</param>
-        /// <param name="variables">The type variables, as in "$T", in the order of the message's slots after {expected}.</param>
+        /// <param name="type">X: tests each base class and interface on its own, with its type variables bound.</param>
+        /// <param name="variables">The type variables, as in "$T", in the order of the message's slots after {name}.</param>
         /// <param name="bindings">The conditions that bind <paramref name="variables"/>; <paramref name="declaration"/> tests them too, with each variable as '_'.</param>
-        public RequireImplements(SymbolPredicate declaration, SymbolPredicate type, string target, string[] variables, TypeBinding[] bindings)
+        public RequireBase(SymbolPredicate declaration, SymbolPredicate type, string target, string[] variables, TypeBinding[] bindings)
         {
             Declaration = declaration;
             Type = type;
@@ -192,63 +192,19 @@ namespace Nosfy.Engine
     }
 
     /// <summary>
-    /// `require derives X`: each class that matches <see cref="Declaration"/>, other than a static
-    /// class, has a base class, however far up, that matches <see cref="Type"/>.
-    /// </summary>
-    public sealed class RequireDerives : RuleEffect
-    {
-        /// <param name="type">X: tests each base class on its own.</param>
-        /// <param name="target">What {target} prints.</param>
-        public RequireDerives(SymbolPredicate declaration, SymbolPredicate type, string target)
-            : this(declaration, type, target, new string[0], new TypeBinding[0])
-        {
-        }
-
-        /// <param name="type">X: tests each base class on its own, with its type variables bound.</param>
-        /// <param name="variables">The type variables, as in "$T", in the order of the message's slots after {expected}.</param>
-        /// <param name="bindings">The conditions that bind <paramref name="variables"/>; <paramref name="declaration"/> tests them too, with each variable as '_'.</param>
-        public RequireDerives(SymbolPredicate declaration, SymbolPredicate type, string target, string[] variables, TypeBinding[] bindings)
-        {
-            Declaration = declaration;
-            Type = type;
-            Target = target;
-            Variables = variables.ToImmutableArray();
-            Bindings = bindings.ToImmutableArray();
-        }
-
-        public SymbolPredicate Declaration { get; }
-
-        public SymbolPredicate Type { get; }
-
-        public string Target { get; }
-
-        /// <summary>The type variables; empty for none. Each match of <see cref="Bindings"/> is checked, and reported, on its own.</summary>
-        public ImmutableArray<string> Variables { get; }
-
-        public ImmutableArray<TypeBinding> Bindings { get; }
-    }
-
-    /// <summary>
-    /// A `require`'s top-level `implements N` or `derives N` whose type arguments bind type
-    /// variables, as in <c>implements Contoso.IValidator&lt;$T&gt;</c>: each construction of N that
-    /// a declaration implements, or derives from, binds them to its type arguments.
+    /// A `base N` line under a `require base`'s `on`, whose type arguments bind type variables, as
+    /// in <c>base Contoso.IValidator&lt;$T&gt;</c>: each construction of N among a declaration's
+    /// base classes and interfaces binds them to its type arguments.
     /// </summary>
     public sealed class TypeBinding
     {
-        private TypeBinding(bool derives, string reference)
+        private TypeBinding(string reference)
         {
-            IsDerives = derives;
             Reference = reference;
         }
 
         /// <param name="reference">N, as for <see cref="SymbolPredicate.Symbol"/>, with its variables, as in "Contoso.IValidator`1[$T]".</param>
-        public static TypeBinding Implements(string reference) => new TypeBinding(false, reference);
-
-        /// <param name="reference">N, as for <see cref="SymbolPredicate.Symbol"/>, with its variables, as in "Contoso.HandlerBase`1[$T]".</param>
-        public static TypeBinding Derives(string reference) => new TypeBinding(true, reference);
-
-        /// <summary>Whether N is a base class, however far up; otherwise an interface, directly or not.</summary>
-        public bool IsDerives { get; }
+        public static TypeBinding Base(string reference) => new TypeBinding(reference);
 
         public string Reference { get; }
     }

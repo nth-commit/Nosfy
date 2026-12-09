@@ -257,7 +257,7 @@ namespace Nosfy.Engine
             "field" => SymbolKinds.Fields,
             "event" => SymbolKinds.Event,
             "parameter" => SymbolKinds.Parameter,
-            "typeparam" => SymbolKinds.TypeParameter,
+            "type_parameter" => SymbolKinds.TypeParameter,
             "local_function" => SymbolKinds.LocalFunction,
             "local" => SymbolKinds.Locals,
             "const" => SymbolKinds.ConstField | SymbolKinds.ConstLocal,

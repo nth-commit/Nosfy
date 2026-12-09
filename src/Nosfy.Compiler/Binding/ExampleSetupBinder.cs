@@ -41,7 +41,7 @@ namespace Nosfy.Compiler.Binding
 
         private static Setup BindPrelude(Setup setup, NosfyGrammar.PreludeSyntax prelude)
         {
-            if (prelude.String is { } name)
+            if (prelude.PreludeAssembly?.String is { } name)
             {
                 if (!IsAssemblyName(name.Text))
                 {
@@ -57,7 +57,7 @@ namespace Nosfy.Compiler.Binding
                 }
             }
 
-            return setup with { Preludes = setup.Preludes.Add(new BoundPrelude(prelude.String?.Text, prelude.CodeBlock!.Text, prelude.CodeBlock.Token.Span)) };
+            return setup with { Preludes = setup.Preludes.Add(new BoundPrelude(prelude.PreludeAssembly?.String?.Text, prelude.CodeBlock!.Text, prelude.CodeBlock.Token.Span)) };
         }
 
         private static Setup BindTarget(Setup setup, NosfyGrammar.TargetSyntax target)

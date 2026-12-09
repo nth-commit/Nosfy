@@ -41,7 +41,7 @@ namespace Nosfy.Compiler.Binding
             BoundRequireName require => require.Declaration,
             BoundForbidFile forbid => forbid.Declaration,
             BoundRequireFile require => require.Declaration,
-            BoundRequireRelation require => new BoundAndPredicate(ImmutableArray.Create<BoundPredicate>(new BoundRelationPredicate(require.Relation, require.Type), require.Declaration)),
+            BoundRequireRelation require => new BoundAndPredicate(ImmutableArray.Create<BoundPredicate>(new BoundRelationPredicate(BoundRelation.Base, require.Type), require.Declaration)),
         };
 
         /// <summary>
@@ -65,13 +65,14 @@ namespace Nosfy.Compiler.Binding
         {
             BoundSymbolPredicate symbol => symbol.Arguments.Insert(0, new BoundName(Definition(symbol.Reference), symbol.Span, BoundNameKind.Symbol)),
             BoundAttributePredicate attribute => new[] { new BoundName(attribute.Attribute.Reference, attribute.Attribute.Span, BoundNameKind.Attribute) },
-            BoundParametersPredicate parameters => parameters.Types.SelectMany(t => t.Arguments.Insert(0, new BoundName(Definition(t.Reference), t.Span, BoundNameKind.Type))),
+            BoundParametersPredicate parameters => parameters.Pattern.OfType<BoundTypeName>().SelectMany(t => t.Arguments.Insert(0, new BoundName(Definition(t.Reference), t.Span, BoundNameKind.Type))),
             BoundGlobPredicate glob => new[] { new BoundName(string.Join(".", glob.Parts), glob.Span, BoundNameKind.Glob) },
             BoundOrPredicate or => or.Operands.SelectMany(All),
             BoundAndPredicate and => and.Operands.SelectMany(All),
             BoundNotPredicate not => All(not.Operand),
             BoundKeywordPredicate or BoundSelectorPredicate or BoundCustomPredicate or BoundModifierPredicate or BoundNamePredicate or BoundFilePredicate or BoundExpressionPredicate => Enumerable.Empty<BoundName>(),
             BoundRelationPredicate relation => All(relation.Operand),
+            BoundDeclaredInPredicate declaredIn => All(declaredIn.Operand),
             BoundViaPredicate via => All(via.Method),
             BoundInPredicate @in => All(@in.Operand),
         };

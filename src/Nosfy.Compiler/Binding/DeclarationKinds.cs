@@ -69,8 +69,7 @@ namespace Nosfy.Compiler.Binding
                 : DeclarationKinds.All,
 
             // Only a type other than an interface has a base class, and only a type implements.
-            BoundRelationPredicate { Relation: BoundRelation.Derives } => DeclarationKinds.Type & ~DeclarationKinds.Interface,
-            BoundRelationPredicate { Relation: BoundRelation.Implements } => DeclarationKinds.Class | DeclarationKinds.Struct | DeclarationKinds.Interface,
+            BoundRelationPredicate { Relation: BoundRelation.Base } => DeclarationKinds.Type | DeclarationKinds.TypeParameter,
             BoundParametersPredicate => DeclarationKinds.Method | DeclarationKinds.Constructor | DeclarationKinds.Property | DeclarationKinds.Delegate | DeclarationKinds.LocalFunction,
             BoundAttributePredicate => DeclarationKinds.All & ~DeclarationKinds.Namespace,
 
@@ -96,7 +95,7 @@ namespace Nosfy.Compiler.Binding
             "field" => DeclarationKinds.Field,
             "event" => DeclarationKinds.Event,
             "parameter" => DeclarationKinds.Parameter,
-            "typeparam" => DeclarationKinds.TypeParameter,
+            "type_parameter" => DeclarationKinds.TypeParameter,
             "local_function" => DeclarationKinds.LocalFunction,
             "local" => DeclarationKinds.Local,
             _ => DeclarationKinds.All,

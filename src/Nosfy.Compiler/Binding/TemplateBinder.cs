@@ -16,24 +16,24 @@ namespace Nosfy.Compiler.Binding
     {
         /// <summary>Stand-ins for placeholders while a template is checked as C#; each is an identifier, so the C# still parses.</summary>
         public const string NameStandIn = "__rules_name__";
-        private const string TargetStandIn = "__rules_target__";
-        private const string SiteStandIn = "__rules_site__";
+        private const string SymbolStandIn = "__rules_symbol__";
+        private const string MemberStandIn = "__rules_member__";
 
         public TemplateBinder(BindSession session)
             : base(session)
         {
         }
 
-        /// <summary>A template's checked text as the format the engine fills: {0} {name}, {1} {target}, {2} {site}.</summary>
+        /// <summary>A template's checked text as the format the engine fills: {0} {name}, {1} {symbol}, {2} {member}.</summary>
         public static string ToFormat(string text) =>
             text.Replace("{", "{{").Replace("}", "}}")
-                .Replace(NameStandIn, "{0}").Replace(TargetStandIn, "{1}").Replace(SiteStandIn, "{2}");
+                .Replace(NameStandIn, "{0}").Replace(SymbolStandIn, "{1}").Replace(MemberStandIn, "{2}");
 
         private static string StandIn(string placeholder) => placeholder switch
         {
             "name" => NameStandIn,
-            "target" => TargetStandIn,
-            _ => SiteStandIn,
+            "symbol" => SymbolStandIn,
+            _ => MemberStandIn,
         };
 
         /// <summary>A template's C#, written out.</summary>
@@ -135,6 +135,12 @@ namespace Nosfy.Compiler.Binding
                 return CodeBlocks.ToFile(Session.Source, template.Span, new LinePosition(line, valueOffset - lineStart));
             }
 
+            // Inline code: after its opening backtick, one value character is one source character.
+            if (template.Kind is TokenKind.InlineCode or TokenKind.AttributeCode)
+            {
+                return Math.Min(template.Span.Start + 1 + valueOffset, Math.Max(template.Span.Start, template.Span.End - 1));
+            }
+
             // A string: after its opening quote, one value character is one source character, or
             // two for an escape. The end of the value is the closing quote.
             var position = template.Span.Start + 1;
@@ -190,11 +196,11 @@ namespace Nosfy.Compiler.Binding
             }
         }
 
-        /// <summary>The placeholders a template's C# may name: the flagged symbol's simple name.</summary>
-        private static readonly string[] TemplatePlaceholders = { "name" };
+        /// <summary>The placeholders a template's C# may name: the flagged symbol's simple name, the symbol, and the member around the occurrence.</summary>
+        private static readonly string[] TemplatePlaceholders = { "name", "symbol", "member" };
 
         /// <summary>The placeholders a $todo's note may name: the message's.</summary>
-        private static readonly string[] NotePlaceholders = { "name", "target", "site" };
+        private static readonly string[] NotePlaceholders = { "name", "symbol", "member" };
 
         /// <summary>
         /// Writes template text as C#, from <paramref name="start"/>: `{{` and `}}` as braces, and

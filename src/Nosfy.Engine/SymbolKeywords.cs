@@ -30,7 +30,7 @@ namespace Nosfy.Engine
             "field" => symbol => symbol is IFieldSymbol,
             "event" => symbol => symbol is IEventSymbol,
             "parameter" => symbol => symbol is IParameterSymbol,
-            "typeparam" => symbol => symbol is ITypeParameterSymbol,
+            "type_parameter" => symbol => symbol is ITypeParameterSymbol,
             "local_function" => symbol => symbol is IMethodSymbol { MethodKind: MethodKind.LocalFunction },
             "local" => symbol => symbol is ILocalSymbol,
 

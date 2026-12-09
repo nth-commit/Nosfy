@@ -19,8 +19,8 @@ namespace Nosfy.Compiler.Binding
         /// <param name="Name">With its '$', as in "$T".</param>
         /// <param name="Nested">Whether it is inside another type argument, as in <c>IHandler&lt;List&lt;$T&gt;&gt;</c>.</param>
         /// <param name="ReportedElsewhere">
-        /// Whether binding its reference reports a type argument there already: after
-        /// `attribute`, before a name's last part, or in a pattern with wildcards.
+        /// Whether binding its reference reports a type argument there already: on
+        /// an attribute, before a name's last part, or in a pattern with wildcards.
         /// </param>
         public sealed record Use(string Name, TextSpan Span, bool Nested, bool ReportedElsewhere);
 
@@ -54,12 +54,13 @@ namespace Nosfy.Compiler.Binding
                     // A type argument's own type arguments are nested.
                     CollectChildren(node, nested: true, elsewhere, uses);
                     return;
-                case Kind.Primary when new NosfyGrammar.PrimarySyntax(node).Choice?.Value is NosfyGrammar.AttributePrimarySyntax:
-                case Kind.FixAction when new NosfyGrammar.FixActionSyntax(node).Choice?.Value is NosfyGrammar.RemoveAttributeFixActionSyntax:
+                case Kind.Part when new NosfyGrammar.PartSyntax(node).Choice?.Value is NosfyGrammar.AttributePartPartSyntax:
+                case Kind.HeaderPart when new NosfyGrammar.HeaderPartSyntax(node).Choice?.Value is NosfyGrammar.AttributeHeaderPartHeaderPartSyntax:
+                case Kind.FixAction when new NosfyGrammar.FixActionSyntax(node).Choice?.Value is NosfyGrammar.RemoveAttributeFixActionFixActionSyntax:
                 case Kind.Pattern when new NosfyGrammar.PatternSyntax(node).HasWildcards:
                     CollectChildren(node, nested, elsewhere: true, uses);
                     return;
-                case Kind.TypeRef or Kind.Pattern or Kind.AssemblyName:
+                case Kind.TypeRef or Kind.Pattern:
                     // Only a name's last part may have type arguments other than '_'.
                     var parts = node.Children.OfType<Node>().ToList();
                     for (var i = 0; i < parts.Count; i++)

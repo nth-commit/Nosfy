@@ -8,103 +8,109 @@ using static Nosfy.Compiler.Language.TreeReading;
 namespace Nosfy.Compiler.Binding
 {
     /// <summary>
-    /// Binds the tests of a declaration's name, which join into one name, and the globs of
-    /// `file`.
+    /// Binds the facets of a declaration's name, which join into one name test, and the globs of
+    /// `file=`.
     /// </summary>
     internal static class NameBinder
     {
-        /// <summary>A name test's keyword: prefix, suffix, case or word.</summary>
-        public static Token NameKeyword(NosfyGrammar.NameTestSyntax test) => Keyword(test.Node);
+        /// <summary>A facet's key: prefix, suffix, word or capitalization.</summary>
+        public static Token FacetKey(NosfyGrammar.FacetSyntax facet) => Keyword(facet.Node);
 
-        /// <summary>The strings of a prefix, suffix or word test, or the case keyword of a case test.</summary>
-        private static List<Token> NameValues(NosfyGrammar.NameTestSyntax test) => test.Choice switch
+        /// <summary>The strings of a prefix, suffix or word facet; empty for a capitalization.</summary>
+        private static List<Token> Values(NosfyGrammar.FacetSyntax facet) => facet.Choice?.Value switch
         {
-            NosfyGrammar.PrefixNameTestSyntax prefix => Strings(prefix.StringSet),
-            NosfyGrammar.SuffixNameTestSyntax suffix => Strings(suffix.StringSet),
-            NosfyGrammar.WordNameTestSyntax word => Strings(word.StringSet),
-            NosfyGrammar.CaseNameTestSyntax => test.Node.First(NosfyGrammar.Kind.Case) is { } @case ? new List<Token> { Keyword(@case) } : new List<Token>(),
-            null => new List<Token>(),
+            NosfyGrammar.PrefixFacetSyntax prefix => Strings(prefix.Literals),
+            NosfyGrammar.SuffixFacetSyntax suffix => Strings(suffix.Literals),
+            NosfyGrammar.WordFacetSyntax word => Strings(word.Literals),
+            _ => new List<Token>(),
         };
 
-        private static List<Token> Strings(NosfyGrammar.StringSetSyntax? set) =>
-            set?.Strings.Select(s => s.Token).ToList() ?? new List<Token>();
+        private static List<Token> Strings(NosfyGrammar.LiteralsSyntax? literals) =>
+            literals?.Strings.Select(s => s.Token).ToList() ?? new List<Token>();
 
-        /// <summary>Name tests side by side, as one test: a prefix, a suffix, a case and a word, each at most once.</summary>
-        public static Bound<BoundNameShape> BindNameShape(IReadOnlyList<NosfyGrammar.NameTestSyntax> tests)
+        /// <summary>A style's Nosfy.Engine.NameCase member name.</summary>
+        private static string CaseName(NosfyGrammar.Capitalization style) => style switch
         {
-            // Each kind of test counts once: the first of a kind is the name's, and each test reports what is wrong with it.
-            var firsts = tests.GroupBy(test => NameKeyword(test).Text).ToDictionary(kind => kind.Key, kind => kind.First());
-            var problems = tests.Select(test => NameTestProblem(test, firsts[NameKeyword(test).Text] != test)).OfType<Problem>().ToList();
+            NosfyGrammar.Capitalization.PascalCase => "Pascal",
+            NosfyGrammar.Capitalization.CamelCase => "Camel",
+            NosfyGrammar.Capitalization.AllUpper => "UpperSnake",
+            NosfyGrammar.Capitalization.AllLower => "LowerSnake",
+            _ => "FirstWordUpper",
+        };
+
+        /// <summary>A name's facets, as one test: a prefix, a suffix, a capitalization and a word, each at most once.</summary>
+        public static Bound<BoundNameShape> BindNameShape(IReadOnlyList<NosfyGrammar.FacetSyntax> facets)
+        {
+            // Each key counts once: the first of a key is the name's, and each facet reports what is wrong with it.
+            var firsts = facets.GroupBy(facet => FacetKey(facet).Text).ToDictionary(key => key.Key, key => key.First());
+            var problems = facets.Select(facet => FacetProblem(facet, firsts[FacetKey(facet).Text] != facet)).OfType<Problem>().ToList();
             if (problems.Count > 0)
             {
                 return Fail<BoundNameShape>(problems);
             }
 
-            ImmutableArray<string> Values(string kind) =>
-                firsts.TryGetValue(kind, out var test) ? NameValues(test).Select(v => v.Text).ToImmutableArray() : ImmutableArray<string>.Empty;
+            ImmutableArray<string> Of(string key) =>
+                firsts.TryGetValue(key, out var facet) ? Values(facet).Select(v => v.Text).ToImmutableArray() : ImmutableArray<string>.Empty;
 
-            var @case = firsts.TryGetValue("case", out var caseTest) && NameValues(caseTest) is { Count: > 0 } caseValues
-                ? caseValues[0].Text switch
-                {
-                    "pascal" => "Pascal",
-                    "camel" => "Camel",
-                    "upper_snake" => "UpperSnake",
-                    _ => "LowerSnake",
-                }
-                : "None";
-            return Bound<BoundNameShape>.Of(new BoundNameShape(Values("prefix"), Values("suffix"), @case, Values("word")));
+            var cases = firsts.TryGetValue("capitalization", out var capitalization) && capitalization.Choice?.Value is NosfyGrammar.CapitalizationFacetSyntax styles
+                ? styles.Capitalizations.Select(CaseName).Distinct().ToImmutableArray()
+                : ImmutableArray<string>.Empty;
+            return Bound<BoundNameShape>.Of(new BoundNameShape(Of("prefix"), Of("suffix"), cases, Of("word")));
         }
 
-        /// <summary>What is wrong with a name test: a second test of its kind, or an empty string.</summary>
-        private static Problem? NameTestProblem(NosfyGrammar.NameTestSyntax test, bool again)
+        /// <summary>What is wrong with a facet: a second facet of its key, or an empty string.</summary>
+        private static Problem? FacetProblem(NosfyGrammar.FacetSyntax facet, bool again)
         {
-            var kind = NameKeyword(test).Text;
+            var key = FacetKey(facet).Text;
             if (again)
             {
-                return Error(test.Node.Span, kind == "case"
-                    ? "A name has one case, and this is its second 'case'"
-                    : $"A name has one '{kind}' test, and this is its second; give the alternatives in one, as in '{kind} (\"A\" or \"B\")'");
+                return Error(facet.Node.Span, $"A name has one '{key}=', and this is its second; give the alternatives in one, separated by '|', as in '{key}={(key == "capitalization" ? "pascal_case|camel_case" : "\"A\"|\"B\"")}'");
             }
 
-            return kind != "case" && NameValues(test).Where(v => v.Text.Length == 0).Select(v => (Token?)v).FirstOrDefault() is { } empty
-                ? Error(empty.Span, kind == "word"
+            return Values(facet).Where(v => v.Text.Length == 0).Select(v => (Token?)v).FirstOrDefault() is { } empty
+                ? Error(empty.Span, key == "word"
                     ? "A word has at least one letter or digit; give the word to look for"
-                    : $"An empty {kind} holds for every name; give the text it must have")
+                    : $"An empty {key} holds for every name; give the text it must have")
                 : null;
         }
 
         /// <summary>
         /// A file glob matches a document's name without its directories, and holds no
-        /// placeholder but {name}.
+        /// placeholder but {name}. `{{` and `}}` write a brace.
         /// </summary>
-        public static Bound<string> BindFileGlob(NosfyGrammar.FilePrimarySyntax file)
+        public static Bound<string> BindFileGlob(NosfyGrammar.StringToken token)
         {
-            if (file.String is not { } token)
-            {
-                return Bound<string>.Failed;
-            }
-
             var glob = token.Text;
-            var unknown = System.Text.RegularExpressions.Regex.Matches(glob, @"\{([^}]*)\}")
+            var unknown = System.Text.RegularExpressions.Regex.Matches(glob.Replace("{{", "").Replace("}}", ""), @"\{([^}]*)\}")
                 .Cast<System.Text.RegularExpressions.Match>()
                 .FirstOrDefault(match => match.Groups[1].Value != "name");
             return glob.Length == 0 ? Fail<string>(Error(token.Span, "A file glob needs a file name to match, as in \"{name}.cs\""))
                 : glob.IndexOfAny(new[] { '/', '\\' }) >= 0 ? Fail<string>(Error(token.Span, "A file glob matches a document's file name, and directories aren't compared; leave out the directories"))
-                : unknown != null ? Fail<string>(Error(token.Span, $"Unknown placeholder '{unknown.Value}' in a file glob; use {{name}}, the symbol's simple name"))
+                : unknown != null ? Fail<string>(Error(token.Span, $"Unknown placeholder '{unknown.Value}' in a file glob; use {{name}}, the type's simple name"))
                 : Bound<string>.Of(glob);
         }
 
-        /// <summary>A name test as written, as in `prefix ("Is" or "Has")`, for messages.</summary>
-        public static string Describe(NosfyGrammar.NameTestSyntax test)
+        /// <summary>A name's facets as written, as in `prefix="Is"|"Has" capitalization=pascal_case`, for messages.</summary>
+        public static string Describe(IEnumerable<NosfyGrammar.FacetSyntax> facets) => string.Join(" ", facets.Select(Describe));
+
+        private static string Describe(NosfyGrammar.FacetSyntax facet)
         {
-            var keyword = NameKeyword(test).Text;
-            if (keyword == "case")
+            var key = FacetKey(facet).Text;
+            if (facet.Choice?.Value is NosfyGrammar.CapitalizationFacetSyntax styles)
             {
-                return $"case {NameValues(test).Select(v => v.Text).FirstOrDefault()}";
+                return $"{key}={string.Join("|", styles.Capitalizations.Select(Style))}";
             }
 
-            var values = NameValues(test).Select(v => $"\"{v.Text}\"").ToList();
-            return values.Count == 1 ? $"{keyword} {values[0]}" : $"{keyword} ({string.Join(" or ", values)})";
+            return $"{key}={string.Join("|", Values(facet).Select(v => $"\"{v.Text}\""))}";
         }
+
+        private static string Style(NosfyGrammar.Capitalization style) => style switch
+        {
+            NosfyGrammar.Capitalization.PascalCase => "pascal_case",
+            NosfyGrammar.Capitalization.CamelCase => "camel_case",
+            NosfyGrammar.Capitalization.AllUpper => "all_upper",
+            NosfyGrammar.Capitalization.AllLower => "all_lower",
+            _ => "first_word_upper",
+        };
     }
 }

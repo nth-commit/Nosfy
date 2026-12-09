@@ -6,14 +6,13 @@ using Microsoft.CodeAnalysis.Text;
 using Nosfy.Compiler.Language;
 using static Nosfy.Compiler.Binding.BoundProblems;
 using static Nosfy.Compiler.Language.TreeReading;
-using Kind = Nosfy.Compiler.Language.NosfyGrammar.Kind;
-using Node = Nosfy.Compiler.Language.NosfyGrammar.Node;
 
 namespace Nosfy.Compiler.Binding
 {
     /// <summary>
-    /// Binds conditions: the lines of a selector or an effect, and the operands of `not`, `or`,
-    /// `in`, `to`, `either`, `neither` and the relations.
+    /// Binds tests: the lines of a selector, of an occurrence and of a clause, each with the lines
+    /// indented under it, and the operands of `not`, `or`, `either`, `except`, `base`, `any`,
+    /// `declared in` and `returns`.
     /// </summary>
     internal sealed class ConditionBinder : SectionBinder
     {
@@ -23,376 +22,250 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>
-        /// One of a body's conditions in order: a factor, an `or` of terms, an `in` or `to`
-        /// keyword, or a line that didn't parse. Juxtaposed factors join the lines' AND, so
-        /// `type X` then `to Y` is all(type, X, to(Y)).
+        /// Lines that all hold, as under a line or in a selector. A line the parser couldn't read,
+        /// or read out of place, has its error already, and fails the lines. Lines that are each a
+        /// lone name test join into one test of the name, since the prefix and suffix come off
+        /// before the capitalization is checked.
         /// </summary>
-        public union Segment(NosfyGrammar.FactorSyntax, NosfyGrammar.OrExprSyntax, NosfyGrammar.LocateSyntax, ConversionSegment, Unread);
+        public Bound<BoundPredicate> BindLines(IReadOnlyList<NosfyGrammar.BlockLine> lines, ConditionContext context) =>
+            BindJoined(
+                    lines,
+                    line => line.Value is NosfyGrammar.LineSyntax { Broken: false, Block: null } read ? NameTestOf(read.Tests) : null,
+                    line => line.Value is NosfyGrammar.LineSyntax { Broken: false } read ? BindLine(read, context) : Bound<BoundPredicate>.Failed)
+                .Select(All);
 
         /// <summary>
-        /// `X as Y`: a line's conditions before `as`, which test the type converted from, and the
-        /// conversion. Only an effect's verb lines may hold one: it makes the occurrence a conversion.
+        /// A line: its tests, joined by `or`, and the lines indented under it, which refine it. A
+        /// line that ends in `either` or `except` takes the lines under it as the alternatives.
         /// </summary>
-        public sealed record ConversionSegment(NosfyGrammar.OrExprSyntax? Source, NosfyGrammar.ConversionSyntax Conversion)
+        public Bound<BoundPredicate> BindLine(NosfyGrammar.LineSyntax line, ConditionContext context) =>
+            line.Broken || line.Tests is not { } tests ? Bound<BoundPredicate>.Failed : BindLine(tests, line.Block, context);
+
+        /// <summary>Tests and the lines indented under them, as a line or an occurrence has.</summary>
+        public Bound<BoundPredicate> BindLine(NosfyGrammar.TestsSyntax tests, NosfyGrammar.BlockSyntax? lines, ConditionContext context)
         {
-            public TextSpan Span => TextSpan.FromBounds(Source?.Node.Span.Start ?? Conversion.Node.Span.Start, Conversion.Node.Span.End);
+            var block = lines?.Lines ?? Array.Empty<NosfyGrammar.BlockLine>();
+            if (tests.Tests.Count == 1 && TakesBlock(tests.Tests[0]))
+            {
+                return BindTest(tests.Tests[0], context, lines);
+            }
+
+            var own = BindTests(tests, context);
+            if (block.Count == 0)
+            {
+                return own;
+            }
+
+            // A lone name test on the line joins the name tests under it.
+            if (NameTestOf(tests) != null)
+            {
+                return BindJoined(
+                        new[] { (NosfyGrammar.BlockLine?)null }.Concat(block.Select(l => (NosfyGrammar.BlockLine?)l)).ToList(),
+                        l => l == null ? NameTestOf(tests) : l.Value is NosfyGrammar.LineSyntax { Broken: false, Block: null } read ? NameTestOf(read.Tests) : null,
+                        l => l == null ? own : l.Value is NosfyGrammar.LineSyntax { Broken: false } read ? BindLine(read, context) : Bound<BoundPredicate>.Failed)
+                    .Select(All);
+            }
+
+            return own.Zip(BindLines(block, context), (first, rest) => All(ImmutableArray.Create(first, rest)));
         }
 
-        /// <summary>
-        /// A line the parser couldn't read or read out of place, or conditions it found none of.
-        /// The parser reported why; a condition holding one can't be bound, and says nothing more.
-        /// </summary>
-        public sealed record Unread
+        /// <summary>Tests joined by `or`, on one line. `either` and `except` take lines of their own.</summary>
+        public Bound<BoundPredicate> BindTests(NosfyGrammar.TestsSyntax tests, ConditionContext context)
         {
-            public static readonly Unread Line = new Unread();
+            if (tests.Tests.Count == 1)
+            {
+                return BindTest(tests.Tests[0], context, block: null);
+            }
+
+            var problems = tests.Tests.Where(TakesBlock)
+                .Select(test => Error(BlockTaker(test).Node.Span, $"'{Keyword(BlockTaker(test).Node).Text}' takes its alternatives on the lines indented under it, so it can't be one side of 'or'; put the other tests among them"))
+                .ToList();
+            if (problems.Count > 0)
+            {
+                return Fail<BoundPredicate>(problems);
+            }
+
+            return BindJoined(tests.Tests, test => test.Choice?.Value is NosfyGrammar.NameTestTestSyntax name ? name.Facets : null, test => BindTest(test, context, block: null))
+                .Select(operands => operands.Length == 1 ? operands[0] : (BoundPredicate)new BoundOrPredicate(operands));
         }
 
-        /// <summary>An effect's conditions, as <see cref="Parts"/> reads them.</summary>
-        /// <param name="Occurrence">The conditions of each of the occurrence's lines: the effect's own line, if it has any, and the lines under it before the first clause.</param>
-        public sealed record EffectParts(ImmutableArray<ImmutableArray<Segment>> Occurrence, ImmutableArray<EffectClause> Clauses);
+        /// <summary>Whether a test ends in `either` or `except`, so it takes the lines under its line.</summary>
+        public static bool TakesBlock(NosfyGrammar.TestSyntax test) => BlockTaker(test).Choice?.Value is NosfyGrammar.EitherTestTestSyntax or NosfyGrammar.ExceptTestTestSyntax;
 
-        /// <summary>`in`, `to` or `when`, with its conditions, joined by AND.</summary>
-        /// <param name="Kind">Null when the parser stopped before the keyword.</param>
-        public sealed record EffectClause(Token Keyword, NosfyGrammar.ClauseKind? Kind, ImmutableArray<Segment> Segments);
-
-        public static List<Segment> Segments(IReadOnlyList<NosfyGrammar.BlockLine> lines)
+        /// <summary>The test at the end of a chain of keywords that take a test, as `returns either` ends in `either`.</summary>
+        private static NosfyGrammar.TestSyntax BlockTaker(NosfyGrammar.TestSyntax test) => test.Choice?.Value switch
         {
-            var segments = new List<Segment>();
-            foreach (var line in lines)
-            {
-                switch (line.Value)
-                {
-                    case NosfyGrammar.LineSyntax read:
-                        AddLine(read, segments);
-                        break;
-                    case NosfyGrammar.ErrorSyntax or NosfyGrammar.MisplacedSyntax:
-                        segments.Add(Unread.Line);
-                        break;
-                }
-            }
-
-            if (segments.Count == 0)
-            {
-                segments.Add(Unread.Line);
-            }
-
-            return segments;
-        }
-
-        /// <summary>
-        /// An effect's conditions: its verb's, line by line, then each clause with the conditions
-        /// on its line and the lines under it. A line the parser couldn't read is an
-        /// <see cref="Unread"/> where it stands. A verb with no conditions has no occurrence, as in
-        /// a 'forbid' of everything in a place.
-        /// </summary>
-        public static EffectParts Parts(NosfyGrammar.VerbSyntax verb, IEnumerable<NosfyGrammar.ClauseSyntax> clauses) =>
-            new EffectParts(
-                verb.Conditions == null ? ImmutableArray<ImmutableArray<Segment>>.Empty : ConditionLines(verb.Conditions),
-                clauses.Select(clause => new EffectClause(Keyword(clause.Node), clause.Kind, ConditionLines(clause.Conditions).SelectMany(line => line).ToImmutableArray())).ToImmutableArray());
-
-        /// <summary>The segments of a verb's or clause's lines, one list per line. Missing conditions are one <see cref="Unread"/>.</summary>
-        private static ImmutableArray<ImmutableArray<Segment>> ConditionLines(NosfyGrammar.ConditionsSyntax? conditions)
-        {
-            if (conditions == null)
-            {
-                return ImmutableArray.Create(ImmutableArray.Create<Segment>(Unread.Line));
-            }
-
-            return conditions.Lines.Select(LineSegments).ToImmutableArray();
-        }
-
-        private static ImmutableArray<Segment> LineSegments(NosfyGrammar.ConditionBlockLine line)
-        {
-            var segments = new List<Segment>();
-            switch (line.Value)
-            {
-                case NosfyGrammar.ConditionLineSyntax read when read.Conversion is { } conversion:
-                    segments.Add(new ConversionSegment(read.OrExpr, conversion));
-                    break;
-                case NosfyGrammar.ConditionLineSyntax read:
-                    AddOr(read.OrExpr, segments);
-                    break;
-                default:
-                    segments.Add(Unread.Line);
-                    break;
-            }
-
-            return segments.ToImmutableArray();
-        }
-
-        private static List<Segment> Segments(NosfyGrammar.LineSyntax line)
-        {
-            var segments = new List<Segment>();
-            AddLine(line, segments);
-            return segments;
-        }
-
-        // Line ::= OrExpr Conversion? Locate? | Locate, and Locate ::= 'in' OrExpr | 'to' OrExpr
-        private static void AddLine(NosfyGrammar.LineSyntax line, List<Segment> segments)
-        {
-            if (line.Conversion is { } conversion)
-            {
-                segments.Add(new ConversionSegment(line.OrExpr, conversion));
-            }
-            else
-            {
-                AddOr(line.OrExpr, segments);
-            }
-
-            if (line.Locate is { } locate)
-            {
-                segments.Add(locate);
-                AddOr(locate.OrExpr, segments);
-            }
-        }
-
-        // OrExpr ::= Term ( 'or' Term )*, and Term ::= Factor+
-        private static void AddOr(NosfyGrammar.OrExprSyntax? or, List<Segment> segments)
-        {
-            if (or == null)
-            {
-                return;
-            }
-
-            if (or.Terms.Count != 1)
-            {
-                segments.Add(or);
-                return;
-            }
-
-            foreach (var factor in or.Terms[0].Factors)
-            {
-                segments.Add(factor);
-            }
-        }
-
-        /// <summary>Where a segment is, for errors.</summary>
-        public static TextSpan SpanOf(Segment segment) => segment switch
-        {
-            NosfyGrammar.FactorSyntax factor => factor.Node.Span,
-            NosfyGrammar.OrExprSyntax or => or.Node.Span,
-            NosfyGrammar.LocateSyntax locate => locate.Node.Span,
-            ConversionSegment conversion => conversion.Span,
-            Unread => default,
+            NosfyGrammar.NotTestTestSyntax { Test: { } operand } => BlockTaker(operand),
+            NosfyGrammar.BaseTestTestSyntax { Test: { } operand } => BlockTaker(operand),
+            NosfyGrammar.AnyTestTestSyntax { Test: { } operand } => BlockTaker(operand),
+            NosfyGrammar.DeclaredInTestTestSyntax { Test: { } operand } => BlockTaker(operand),
+            NosfyGrammar.ReturnsTestTestSyntax { Test: { } operand } => BlockTaker(operand),
+            _ => test,
         };
 
-        /// <summary>
-        /// What a condition of the occurrence attaches it to: `attribute T`, `modifier M`, a name
-        /// test or `file "G"`, not inside `not` or parentheses. Null for any other condition.
-        /// </summary>
-        public static object? Attached(Segment segment) =>
-            segment is NosfyGrammar.FactorSyntax factor && factor.Choice?.Value is NosfyGrammar.PrimarySyntax primary
-                ? primary.Choice?.Value switch
-                {
-                    NosfyGrammar.AttributePrimarySyntax attribute => attribute,
-                    NosfyGrammar.ModifierPrimarySyntax modifier => modifier,
-                    NosfyGrammar.NameTestSyntax test => test,
-                    NosfyGrammar.FilePrimarySyntax file => file,
-                    _ => null,
-                }
-                : null;
-
-        /// <summary>
-        /// The `implements X` or `derives X` a factor is, not inside `not` or parentheses; null for
-        /// any other factor. A `require` with no attribute, modifier, name or file makes its first
-        /// one the occurrence.
-        /// </summary>
-        public static RelationFactor? RelationOf(NosfyGrammar.FactorSyntax factor) =>
-            factor.Choice?.Value is NosfyGrammar.PrimarySyntax primary
-                ? primary.Choice?.Value switch
-                {
-                    NosfyGrammar.ImplementsPrimarySyntax implements => new RelationFactor(BoundRelation.Implements, primary.Node, implements.Factor),
-                    NosfyGrammar.DerivesPrimarySyntax derives => new RelationFactor(BoundRelation.Derives, primary.Node, derives.Factor),
-                    _ => null,
-                }
-                : null;
-
-        /// <summary>A relation's operand, which tests a type on its own.</summary>
-        public Bound<BoundPredicate> BindRelationOperand(NosfyGrammar.FactorSyntax operand) => BindFactor(operand, ConditionContext.Symbol);
-
-        /// <summary>
-        /// Lowers the conditions from <paramref name="from"/> on, joined by AND. An `in` or `to`
-        /// takes every condition after it as its operand.
-        /// </summary>
-        public Bound<BoundPredicate> BindConditions(IReadOnlyList<Segment> segments, int from, ConditionContext context)
-        {
-            var at = -1;
-            for (var i = from; i < segments.Count && at < 0; i++)
-            {
-                if (segments[i] is NosfyGrammar.LocateSyntax)
-                {
-                    at = i;
-                }
-            }
-
-            var operands = segments.Skip(from).Take((at >= 0 ? at : segments.Count) - from).ToList();
-            var bound = BindOperands(operands, context);
-            if (at < 0 || segments[at] is not NosfyGrammar.LocateSyntax locate)
-            {
-                return bound.Select(And);
-            }
-
-            return bound.Zip(BindLocate(locate, segments, at + 1, context), (all, located) => And(all.Add(located)));
-        }
-
-        private static BoundPredicate And(ImmutableArray<BoundPredicate> predicates) =>
-            predicates.Length == 1 ? predicates[0] : new BoundAndPredicate(predicates);
-
-        private Bound<BoundPredicate> BindSegment(Segment segment, ConditionContext context) => segment switch
-        {
-            NosfyGrammar.FactorSyntax factor => BindFactor(factor, context),
-            NosfyGrammar.OrExprSyntax or => BindOr(or, context),
-
-            // A locate keyword is bound with the conditions after it, in BindConditions.
-            NosfyGrammar.LocateSyntax => Bound<BoundPredicate>.Failed,
-
-            // An effect binds its own conversion, in EffectBinder; anywhere else it is misplaced.
-            ConversionSegment conversion => MisplacedConversion(conversion, context),
-
-            // The parser reported why the line is broken; nothing more to say about it.
-            Unread => Bound<BoundPredicate>.Failed,
-        };
-
-        /// <summary>Reports an `as` that isn't on one of an effect's verb lines, and what is wrong inside it.</summary>
-        private Bound<BoundPredicate> MisplacedConversion(ConversionSegment conversion, ConditionContext context)
-        {
-            var keyword = Keyword(conversion.Conversion.Node);
-            var misplaced = Error(keyword.Span, context.Place == ConditionPlace.Symbol
-                ? "'as' makes an effect's occurrence a conversion, so it can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own"
-                : "'as' makes the effect's occurrence a conversion, so it goes on the lines of its 'forbid' or 'restrict', outside parentheses, 'either' and 'neither'");
-            var (source, target) = BindConversionParts(conversion);
-            return Fail<BoundPredicate>(new[] { misplaced }.Concat(source.Problems).Concat(target.Problems));
-        }
-
-        /// <summary>The conditions on the two sides of `as`, each testing a type on its own.</summary>
-        public (Bound<BoundPredicate> Source, Bound<BoundPredicate> Target) BindConversionParts(ConversionSegment conversion) =>
-            (conversion.Source is { } source ? BindOr(source, ConditionContext.Symbol) : Bound<BoundPredicate>.Failed,
-             conversion.Conversion.Factor is { } target ? BindFactor(target, ConditionContext.Symbol) : Bound<BoundPredicate>.Failed);
-
-        // OrExpr ::= Term ( 'or' Term )*
-        private Bound<BoundPredicate> BindOr(NosfyGrammar.OrExprSyntax or, ConditionContext context) =>
-            or.Terms.Count == 1
-                ? BindTerm(or.Terms[0], context)
-                : BindJoined(or.Terms, t => t.Factors is { Count: 1 } one ? NameTestOf(one[0]) : null, t => BindTerm(t, context))
-                    .Select(operands => (BoundPredicate)new BoundOrPredicate(operands));
-
-        // Term ::= Factor+
-        private Bound<BoundPredicate> BindTerm(NosfyGrammar.TermSyntax term, ConditionContext context)
-        {
-            var factors = term.Factors;
-            return factors.Count == 1
-                ? BindFactor(factors[0], context)
-                : BindJoined(factors, f => NameTestOf(f), f => BindFactor(f, context)).Select(operands => (BoundPredicate)new BoundAndPredicate(operands));
-        }
-
-        // Factor ::= 'not' Factor | Primary
-        private Bound<BoundPredicate> BindFactor(NosfyGrammar.FactorSyntax factor, ConditionContext context) => factor.Choice switch
-        {
-            NosfyGrammar.NotFactorSyntax not => not.Factor is { } operand
-                ? BindFactor(operand, context).Select(bound => (BoundPredicate)new BoundNotPredicate(bound))
-                : Bound<BoundPredicate>.Failed,
-            NosfyGrammar.PrimarySyntax primary => BindPrimary(primary, context),
-            null => Bound<BoundPredicate>.Failed,
-        };
-
-        /// <summary>Lowers the conditions the engine can test.</summary>
-        private Bound<BoundPredicate> BindPrimary(NosfyGrammar.PrimarySyntax primary, ConditionContext context)
+        /// <summary>A test the engine can run.</summary>
+        /// <param name="block">The lines under the test's line, for an `either` or `except` at its end; null for none.</param>
+        public Bound<BoundPredicate> BindTest(NosfyGrammar.TestSyntax test, ConditionContext context, NosfyGrammar.BlockSyntax? block)
         {
             var failed = Bound<BoundPredicate>.Failed;
-            TextSpan span = primary.Node.Span;
-            return primary.Choice switch
+            var span = test.Node.Span;
+            return test.Choice?.Value switch
             {
-                NosfyGrammar.ParenthesizedPrimarySyntax parenthesized => parenthesized.Line is { } line ? BindConditions(Segments(line), 0, context) : failed,
-                NosfyGrammar.IdentifierToken name => BindSelectorReference(name),
-                NosfyGrammar.PatternSyntax { HasWildcards: true } pattern => References.BindGlob(pattern),
-                NosfyGrammar.PatternSyntax pattern => References.BindSymbol(pattern.PatternParts.Select(p => p.Choice?.Value).OfType<NosfyGrammar.NamePartSyntax>().ToList(), pattern.Node.Span),
-
-                // A symbol kind or a bare modifier.
-                NosfyGrammar.SymbolKind => Of(new BoundKeywordPredicate(primary.Node.Words())),
-                NosfyGrammar.Modifier => Of(new BoundKeywordPredicate(primary.Node.Words())),
-                NosfyGrammar.NestedPrimarySyntax => Of(new BoundKeywordPredicate("nested")),
-                NosfyGrammar.AnyPrimarySyntax => Of(new BoundKeywordPredicate("any")),
-                NosfyGrammar.IsPrimarySyntax @is => @is.SymbolRef?.TypeRef is { } symbol ? References.BindIs(symbol) : failed,
-                NosfyGrammar.DerivesPrimarySyntax derives => BindRelation(BoundRelation.Derives, derives.Factor),
-                NosfyGrammar.ImplementsPrimarySyntax implements => BindRelation(BoundRelation.Implements, implements.Factor),
-                NosfyGrammar.ReturnsPrimarySyntax returns => BindRelation(BoundRelation.Returns, returns.Factor),
-                NosfyGrammar.ParametersPrimarySyntax parameters => BindParameters(parameters),
-                NosfyGrammar.AssemblyPrimarySyntax => Fail<BoundPredicate>(NotSupported(span, "'assembly'")),
-                NosfyGrammar.AttributePrimarySyntax attribute => attribute.TypeRef is { } type
-                    ? References.BindAttributeType(type).Select(bound => (BoundPredicate)new BoundAttributePredicate(bound))
-                    : failed,
-                NosfyGrammar.ModifierPrimarySyntax modifier => ModifierText(modifier.Node) is { } keyword ? Of(new BoundModifierPredicate(keyword)) : failed,
-                NosfyGrammar.NameTestSyntax test => NameBinder.BindNameShape(new[] { test }).Select(shape => (BoundPredicate)new BoundNamePredicate(shape)),
-                NosfyGrammar.FilePrimarySyntax file => NameBinder.BindFileGlob(file).Select(glob => (BoundPredicate)new BoundFilePredicate(glob)),
-                NosfyGrammar.EitherPrimarySyntax either => either.Block is { } block
-                    ? BindBlock(block, context).Select(operands => (BoundPredicate)new BoundOrPredicate(operands))
-                    : failed,
-                NosfyGrammar.NeitherPrimarySyntax neither => neither.Block is { } block
-                    ? BindBlock(block, context).Select(operands => (BoundPredicate)new BoundNotPredicate(new BoundOrPredicate(operands)))
-                    : failed,
-                NosfyGrammar.CustomPrimarySyntax custom => custom.Identifier is { } method ? BindCustom(method, context) : failed,
-                NosfyGrammar.ExpressionPrimarySyntax => BindExpression(span, context),
-                NosfyGrammar.ViaPrimarySyntax via => BindVia(via, context),
-                null => failed,
+                NosfyGrammar.NotTestTestSyntax { Test: { } operand } => BindTest(operand, context, block).Select(bound => (BoundPredicate)new BoundNotPredicate(bound)),
+                NosfyGrammar.EitherTestTestSyntax => BindAlternatives(test, block, context).Select(operands => (BoundPredicate)new BoundOrPredicate(operands)),
+                NosfyGrammar.ExceptTestTestSyntax => BindAlternatives(test, block, context).Select(operands => (BoundPredicate)new BoundNotPredicate(new BoundOrPredicate(operands))),
+                NosfyGrammar.BaseTestTestSyntax { Test: { } operand } => BindTest(operand, ConditionContext.Symbol, block).Select(bound => (BoundPredicate)new BoundRelationPredicate(BoundRelation.Base, bound)),
+                NosfyGrammar.AnyTestTestSyntax { Test: null } => Of(new BoundKeywordPredicate("any")),
+                NosfyGrammar.AnyTestTestSyntax { Test: { } operand } => BindTest(operand, ConditionContext.Symbol, block)
+                    .Select(bound => (BoundPredicate)new BoundOrPredicate(ImmutableArray.Create(bound, (BoundPredicate)new BoundRelationPredicate(BoundRelation.Base, bound)))),
+                NosfyGrammar.DeclaredInTestTestSyntax { Test: { } operand } => BindTest(operand, ConditionContext.Symbol, block).Select(bound => (BoundPredicate)new BoundDeclaredInPredicate(bound)),
+                NosfyGrammar.ReturnsTestTestSyntax { Test: { } operand } => BindTest(operand, ConditionContext.Symbol, block).Select(bound => (BoundPredicate)new BoundRelationPredicate(BoundRelation.Returns, bound)),
+                NosfyGrammar.ModifierTestTestSyntax modifier => ModifierText(modifier.Node) is { } keyword ? Of(new BoundModifierPredicate(keyword)) : failed,
+                NosfyGrammar.CustomTestTestSyntax { Identifier: { } method } => BindCustom(method, context),
+                NosfyGrammar.ExpressionTestTestSyntax => Fail<BoundPredicate>(Error(span, context.Place == ConditionPlace.Around
+                    ? "'expression' stands alone on an 'inside' or 'outside' line; put the other tests on a clause line of their own"
+                    : "'expression' is a place an occurrence can be written in, so it goes after a clause: 'inside expression' or 'outside expression'")),
+                NosfyGrammar.NameTestTestSyntax name => NameBinder.BindNameShape(name.Facets).Select(shape => (BoundPredicate)new BoundNamePredicate(shape)),
+                NosfyGrammar.FileTestTestSyntax { Literals: { } literals } => BindFiles(literals),
+                NosfyGrammar.DeclarationHeaderSyntax header => BindHeader(header),
+                NosfyGrammar.NameRefTestSyntax { Pattern: { } pattern } reference => BindNameRef(pattern, reference.Parameters),
+                _ => failed,
             };
         }
 
         private static Bound<BoundPredicate> Of(BoundPredicate predicate) => Bound<BoundPredicate>.Of(predicate);
 
-        /// <summary>The lines of an `either` or `neither` block: one operand each.</summary>
-        private Bound<ImmutableArray<BoundPredicate>> BindBlock(NosfyGrammar.BlockSyntax block, ConditionContext context)
+        /// <summary>The lines under an `either` or `except`: one alternative each, refined by the lines under it.</summary>
+        private Bound<ImmutableArray<BoundPredicate>> BindAlternatives(NosfyGrammar.TestSyntax test, NosfyGrammar.BlockSyntax? block, ConditionContext context)
         {
-            // A line the parser couldn't read, or read out of place, is reported already.
-            var lines = block.Node.Children.OfType<NosfyGrammar.Node>()
-                .Select(child => NosfyGrammar.LineSyntax.From(child) is { } line && line.Node.ErrorAtEnd() == null ? Segments(line) : null)
-                .ToList();
+            if (block == null)
+            {
+                return Fail<ImmutableArray<BoundPredicate>>(Error(test.Node.Span, $"'{Keyword(test.Node).Text}' takes its alternatives on the lines indented under it, one per line"));
+            }
+
             return BindJoined(
-                lines,
-                segments => segments is { Count: 1 } one ? NameTestOf(one[0]) : null,
-                segments => segments == null ? Bound<BoundPredicate>.Failed : BindConditions(segments, 0, context));
+                block.Lines,
+                line => line.Value is NosfyGrammar.LineSyntax { Broken: false, Block: null } read ? NameTestOf(read.Tests) : null,
+                line => line.Value is NosfyGrammar.LineSyntax { Broken: false } read ? BindLine(read, context) : Bound<BoundPredicate>.Failed);
         }
 
         /// <summary>
-        /// `in` tests the declarations around a symbol or reference. A `restrict`'s top-level `to`
-        /// is bound with its effect, so any `to` here is misplaced.
+        /// A C# declaration header: attributes, modifiers and a kind, each a test, and a parameter
+        /// list after them. They all hold.
         /// </summary>
-        /// <param name="from">Where the locate's operand starts: every condition after the keyword.</param>
-        public Bound<BoundPredicate> BindLocate(NosfyGrammar.LocateSyntax locate, IReadOnlyList<Segment> segments, int from, ConditionContext context)
+        private Bound<BoundPredicate> BindHeader(NosfyGrammar.DeclarationHeaderSyntax header)
         {
-            var keyword = Keyword(locate.Node);
-            if (keyword.Text == "in")
+            var parts = Bound.All(header.HeaderParts, part => part.Choice?.Value switch
             {
-                // The operand tests declarations, each on its own.
-                return BindConditions(segments, from, ConditionContext.Symbol).Select(operand => (BoundPredicate)new BoundInPredicate(operand));
+                NosfyGrammar.AttributeHeaderPartHeaderPartSyntax { TypeRef: { } type } => References.BindAttributeType(type).Select(bound => (BoundPredicate)new BoundAttributePredicate(bound)),
+                NosfyGrammar.Modifier or NosfyGrammar.SymbolKind => Of(new BoundKeywordPredicate(part.Node.Words())),
+                _ => Bound<BoundPredicate>.Failed,
+            });
+            if (header.Parameters is { } parameters)
+            {
+                return parts.Zip(BindParameters(parameters), (bound, list) => All(bound.Append(list).ToImmutableArray()));
             }
 
-            var misplaced = context.Place == ConditionPlace.Symbol
-                ? Error(keyword.Span, $"'{keyword.Text}' can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; use 'in' for the declarations around it")
-                : Error(keyword.Span, context.Place == ConditionPlace.Restrict
-                    ? "'to' goes on a line of its own in an 'effect' block, after the 'restrict', as in 'to Contoso.**.Composition'"
-                    : "'to' belongs to 'restrict'; use 'in' to say where an occurrence is");
-
-            // Bind the operand only for what is wrong inside it.
-            return Fail<BoundPredicate>(new[] { misplaced }.Concat(BindConditions(segments, from, ConditionContext.Symbol).Problems));
+            return parts.Select(bound => All(bound.ToImmutableArray()));
         }
+
+        /// <summary>
+        /// A name: a symbol's full name, a pattern with wildcards, or a single name, which is a
+        /// selector, an alias, or a C# type keyword. A parameter list after it tests the member's
+        /// parameters too.
+        /// </summary>
+        private Bound<BoundPredicate> BindNameRef(NosfyGrammar.PatternSyntax pattern, NosfyGrammar.ParametersSyntax? parameters)
+        {
+            var name = BindName(pattern);
+            return parameters == null ? name : name.Zip(BindParameters(parameters), (symbol, list) => All(ImmutableArray.Create(symbol, list)));
+        }
+
+        private Bound<BoundPredicate> BindName(NosfyGrammar.PatternSyntax pattern)
+        {
+            var parts = pattern.PatternParts;
+            if (parts.Count == 1)
+            {
+                switch (parts[0].Choice)
+                {
+                    case NosfyGrammar.OneSegmentPatternPartSyntax or NosfyGrammar.AnySegmentsPatternPartSyntax:
+                        var wildcard = FirstToken(parts[0].Node);
+                        return Fail<BoundPredicate>(Error(wildcard.Span, $"'{wildcard.Text}' needs a dotted name, as in 'Contoso.{wildcard.Text}'; write 'any' to match every symbol"));
+                    case NosfyGrammar.NamePartSyntax { Identifier: { } single, GenericSuffix: null } part:
+                        return BindSingleName(single, part);
+                    case NosfyGrammar.NamePartSyntax { Identifier: { } single } when !Session.Facts.Aliases.Targets.ContainsKey(single.Text):
+                        return Fail<BoundPredicate>(Error(single.Span, $"'{single.Text}' is not qualified; write its full name, as in 'System.Collections.Generic.{pattern}', or shorten it with an alias"));
+                }
+            }
+
+            if (pattern.HasWildcards)
+            {
+                return References.BindGlob(pattern);
+            }
+
+            return References.BindSymbol(parts.Select(p => p.Choice?.Value).OfType<NosfyGrammar.NamePartSyntax>().ToList(), pattern.Node.Span);
+        }
+
+        /// <summary>A single name: a C# type keyword names that type, an alias the name it stands for, and any other name is a selector.</summary>
+        private Bound<BoundPredicate> BindSingleName(NosfyGrammar.IdentifierToken reference, NosfyGrammar.NamePartSyntax part)
+        {
+            if (ReferenceBinder.CSharpTypeNames.TryGetValue(reference.Text, out var metadataName))
+            {
+                return Of(new BoundSymbolPredicate(metadataName, reference.Span, ImmutableArray<BoundName>.Empty));
+            }
+
+            return Selectors.Refer(reference) switch
+            {
+                (false, _) when Session.Facts.Aliases.Targets.ContainsKey(reference.Text) =>
+                    References.BindSymbol(new[] { part }, reference.Span),
+                (false, _) => Fail<BoundPredicate>(Error(reference.Span, $"No selector or alias is named '{reference.Text}'; write a symbol's full name, as in 'Contoso.Orders.{reference.Text}', or declare a selector, as in 'selector {reference.Text} = class'")),
+                (true, { } loop) => Of(new BoundSelectorPredicate(reference.Text, reference.Span)).With(loop),
+                (true, null) => Of(new BoundSelectorPredicate(reference.Text, reference.Span)),
+            };
+        }
+
+        /// <summary>
+        /// A parameter list, as in `M(string)` or `M(.., T, ..)`: each entry a type, so a C# type
+        /// keyword stands for its System type, or `..` for any run of parameters.
+        /// </summary>
+        private Bound<BoundPredicate> BindParameters(NosfyGrammar.ParametersSyntax parameters) =>
+            Bound.All(parameters.Parameters, parameter => parameter.Choice?.Value switch
+                {
+                    NosfyGrammar.AnyParametersParameterSyntax => Bound<ParameterEntry>.Of(new ParameterEntry(null)),
+                    NosfyGrammar.TypeRefSyntax type => References.BindType(type).Select(bound => new ParameterEntry(bound)),
+                    _ => Bound<ParameterEntry>.Failed,
+                })
+                .SelectMany(pattern => pattern.Count > 0 && pattern.All(t => t.Type == null)
+                    ? Fail<BoundPredicate>(Error(parameters.Node.Span, "'(..)' holds for every parameter list; leave it out, or list a type to look for, as in '(.., string, ..)'"))
+                    : Of(new BoundParametersPredicate(pattern.Select(t => t.Type).ToImmutableArray())));
+
+        /// <summary>A parameter list's entry: a type, or null for `..`.</summary>
+        private readonly record struct ParameterEntry(BoundTypeName? Type);
+
+        /// <summary>`file="G"`, with alternatives: a declaration of the symbol is in a document whose name matches one.</summary>
+        private static Bound<BoundPredicate> BindFiles(NosfyGrammar.LiteralsSyntax literals) =>
+            Bound.All(literals.Strings, NameBinder.BindFileGlob)
+                .Select(globs => globs.Count == 1
+                    ? (BoundPredicate)new BoundFilePredicate(globs[0])
+                    : new BoundOrPredicate(globs.Select(glob => (BoundPredicate)new BoundFilePredicate(glob)).ToImmutableArray()));
 
         /// <summary>
         /// `custom Name` binds to a static method on the generated analyzer's partial class, by its
-        /// signature. A method that takes a Reference tests a reference, so it can only be one of a
-        /// reference occurrence's conditions.
+        /// signature. A method that takes a Reference tests a reference, so it can only follow
+        /// `where`.
         /// </summary>
         private Bound<BoundPredicate> BindCustom(NosfyGrammar.IdentifierToken method, ConditionContext context)
         {
             var name = method.Text;
             if (Session.Customs == null)
             {
-                return Of(new BoundCustomPredicate(name, CustomForm.Symbol, method.Span));
+                return Of(new BoundCustomPredicate(name, context.Place == ConditionPlace.Where ? CustomForm.Reference : CustomForm.Symbol, method.Span));
             }
 
             var overloads = Session.Customs.Find(Session.AnalyzerType, name);
             if (overloads.IsEmpty)
             {
-                return Fail<BoundPredicate>(Error(method.Span, $"'custom {name}' calls a static method {name} on the partial class {Session.AnalyzerType}, and it has none; add one such as 'static bool {name}(ISymbol symbol)'"));
+                var signature = context.Place == ConditionPlace.Where ? $"static bool {name}(Reference reference)" : $"static bool {name}(ISymbol symbol)";
+                return Fail<BoundPredicate>(Error(method.Span, $"'custom {name}' calls a static method {name} on the partial class {Session.AnalyzerType}, and it has none; add one such as '{signature}'"));
             }
 
             var usable = overloads.Where(o => o.Form is { } f && f != CustomForm.Fix).ToList();
@@ -407,157 +280,74 @@ namespace Nosfy.Compiler.Binding
             }
 
             var form = usable[0].Form!.Value;
-            if (form is CustomForm.Reference or CustomForm.ReferenceSetup)
+            var takesReference = form is CustomForm.Reference or CustomForm.ReferenceSetup;
+            if (takesReference && context.Place != ConditionPlace.Where)
             {
-                if (context.Place == ConditionPlace.Symbol)
-                {
-                    return Fail<BoundPredicate>(Error(method.Span, $"'custom {name}' takes a Reference, but selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; take an ISymbol instead"));
-                }
+                return Fail<BoundPredicate>(Error(method.Span, $"'custom {name}' takes a Reference, which tests the occurrence itself, so it follows 'where', as in 'where custom {name}'; here it tests a symbol, so take an ISymbol instead"));
+            }
 
-                if (context.AttachedOccurrence is { } attached)
-                {
-                    return Fail<BoundPredicate>(Error(method.Span, $"'custom {name}' takes a Reference, but this effect's occurrence is {attached}, and its conditions test the declaration carrying it; take an ISymbol instead"));
-                }
+            if (!takesReference && context.Place == ConditionPlace.Where)
+            {
+                return Fail<BoundPredicate>(Error(method.Span, $"'where' tests the occurrence itself, so its 'custom {name}' takes a Reference, as in 'static bool {name}(Reference reference)'; to test the referenced symbol, put 'custom {name}' under the occurrence"));
             }
 
             return Of(new BoundCustomPredicate(name, form, method.Span));
         }
 
         /// <summary>
-        /// `expression` tests whether a reference or conversion is in an expression tree, so it can only be one of such an
-        /// occurrence's conditions.
+        /// Binds operands side by side, joining the name tests among them into one test. An AND,
+        /// an `or` and an `either` block bind their operands this way.
         /// </summary>
-        private static Bound<BoundPredicate> BindExpression(TextSpan span, ConditionContext context)
-        {
-            if (context.Place == ConditionPlace.Symbol)
-            {
-                return Fail<BoundPredicate>(Error(span, "'expression' tests whether an occurrence is inside an expression tree, but selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; put it among the effect's conditions"));
-            }
-
-            if (context.AttachedOccurrence is { } attached)
-            {
-                return Fail<BoundPredicate>(Error(span, $"'expression' tests whether a reference or conversion is inside an expression tree, and this effect's occurrence is {attached}, which a declaration carries"));
-            }
-
-            return Of(BoundExpressionPredicate.Instance);
-        }
-
-        /// <summary>
-        /// `via M` tests the member a conversion's value is passed to, so it can only be one of a
-        /// conversion occurrence's conditions. Its operand tests the member on its own.
-        /// </summary>
-        private Bound<BoundPredicate> BindVia(NosfyGrammar.ViaPrimarySyntax via, ConditionContext context)
-        {
-            var keyword = Keyword(via.Node).Span;
-            var misplaced = context.Place == ConditionPlace.Symbol
-                ? Error(keyword, "'via' tests the method a converted value is passed to, but selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; put it among the effect's conditions")
-                : !context.Conversion
-                    ? Error(keyword, "'via' tests the method a converted value is passed to, so it belongs to an effect with 'as', as in 'forbid System.Linq.IQueryable as System.Collections.IEnumerable not via System.Linq.Queryable.*'")
-                    : null;
-            var operand = via.Factor != null ? BindFactor(via.Factor, ConditionContext.Symbol) : Bound<BoundPredicate>.Failed;
-            return misplaced == null
-                ? operand.Select(method => (BoundPredicate)new BoundViaPredicate(method))
-                : Fail<BoundPredicate>(new[] { misplaced }.Concat(operand.Problems));
-        }
-
-        private Bound<BoundPredicate> BindRelation(BoundRelation kind, NosfyGrammar.FactorSyntax? operand) =>
-            operand != null
-                ? BindFactor(operand, ConditionContext.Symbol).Select(bound => (BoundPredicate)new BoundRelationPredicate(kind, bound))
-                : Bound<BoundPredicate>.Failed;
-
-        /// <summary>`parameters (T, …)`: each name must be a type, so a C# type keyword stands for its System type.</summary>
-        private Bound<BoundPredicate> BindParameters(NosfyGrammar.ParametersPrimarySyntax parameters)
-        {
-            var list = parameters.ParameterList?.TypeRefs ?? Array.Empty<NosfyGrammar.TypeRefSyntax>();
-            return Bound.All(list, References.BindType)
-                .SelectMany(types => parameters.Contains && types.Count == 0
-                    ? Fail<BoundPredicate>(Error(parameters.Node.Span, "'parameters contains ()' holds for every method; list the types to look for, as in 'parameters contains (string)'"))
-                    : Of(new BoundParametersPredicate(parameters.Contains, types.ToImmutableArray())));
-        }
-
-        /// <summary>A single name in a condition: a C# type keyword names that type; any other name is a selector.</summary>
-        private Bound<BoundPredicate> BindSelectorReference(NosfyGrammar.IdentifierToken reference)
-        {
-            if (ReferenceBinder.CSharpTypeNames.TryGetValue(reference.Text, out var metadataName))
-            {
-                return Of(new BoundSymbolPredicate(metadataName, reference.Span, ImmutableArray<BoundName>.Empty));
-            }
-
-            return Selectors.Refer(reference) switch
-            {
-                (false, _) when Session.Facts.Aliases.Targets.TryGetValue(reference.Text, out var target) =>
-                    Fail<BoundPredicate>(Error(reference.Span, $"'{reference.Text}' is an alias, which shortens other names; to use it as a condition, replace the alias with a selector, as in 'selector {reference.Text} {target}'")),
-                (false, _) => Fail<BoundPredicate>(Error(reference.Span, $"No selector is named '{reference.Text}'; a single name must be a selector or a C# type keyword such as 'bool'")),
-                (true, { } loop) => Of(new BoundSelectorPredicate(reference.Text, reference.Span)).With(loop),
-                (true, null) => Of(new BoundSelectorPredicate(reference.Text, reference.Span)),
-            };
-        }
-
-        /// <summary>
-        /// Operands that all hold. Name tests among them join into one test of the name, since
-        /// the prefix and suffix come off before the case is checked.
-        /// </summary>
-        public Bound<ImmutableArray<BoundPredicate>> BindOperands(IReadOnlyList<Segment> operands, ConditionContext context) =>
-            BindJoined(operands, NameTestOf, o => BindSegment(o, context));
-
-        /// <summary>
-        /// Binds operands side by side, joining the name tests among them into one test, as
-        /// <see cref="BindOperands"/> does for an AND. An `or` and an `either` block bind their
-        /// operands the same way.
-        /// </summary>
-        /// <param name="nameTestOf">The name test an operand is on its own; null for any other operand.</param>
-        private static Bound<ImmutableArray<BoundPredicate>> BindJoined<T>(IReadOnlyList<T> operands, Func<T, NosfyGrammar.NameTestSyntax?> nameTestOf, Func<T, Bound<BoundPredicate>> bind)
+        /// <param name="facetsOf">The facets of the name test an operand is on its own; null for any other operand.</param>
+        private static Bound<ImmutableArray<BoundPredicate>> BindJoined<T>(IReadOnlyList<T> operands, Func<T, IReadOnlyList<NosfyGrammar.FacetSyntax>?> facetsOf, Func<T, Bound<BoundPredicate>> bind)
         {
             // The name tests bind together, where the first of them stands.
-            var nameTests = operands.Select(nameTestOf).OfType<NosfyGrammar.NameTestSyntax>().ToList();
+            var named = operands.Select((operand, i) => (Facets: facetsOf(operand), Index: i)).Where(o => o.Facets != null).ToList();
             return Bound.All(
-                    operands.Where(o => nameTestOf(o) is not { } test || test.Node == nameTests[0].Node),
-                    o => nameTestOf(o) == null
-                        ? bind(o)
-                        : NameBinder.BindNameShape(nameTests).Select(shape => (BoundPredicate)new BoundNamePredicate(shape)))
+                    operands.Where((operand, i) => named.Count == 0 || !named.Any(n => n.Index == i) || named[0].Index == i).ToList(),
+                    operand => facetsOf(operand) == null
+                        ? bind(operand)
+                        : NameBinder.BindNameShape(named.SelectMany(n => n.Facets!).ToList()).Select(shape => (BoundPredicate)new BoundNamePredicate(shape)))
                 .Select(bound => bound.ToImmutableArray());
         }
 
-        /// <summary>The name test a segment is, not inside `not` or parentheses; null for any other.</summary>
-        private static NosfyGrammar.NameTestSyntax? NameTestOf(Segment segment) =>
-            segment is NosfyGrammar.FactorSyntax factor && factor.Choice?.Value is NosfyGrammar.PrimarySyntax primary
-                ? primary.Choice?.Value as NosfyGrammar.NameTestSyntax
-                : null;
+        /// <summary>The facets of a line's tests when they are one name test; null for any other tests.</summary>
+        private static IReadOnlyList<NosfyGrammar.FacetSyntax>? NameTestOf(NosfyGrammar.TestsSyntax? tests) =>
+            tests is { Tests: { Count: 1 } one } && one[0].Choice?.Value is NosfyGrammar.NameTestTestSyntax name ? name.Facets : null;
+
+        /// <summary>The tests that are there, joined by AND: `any` for none, the test itself for one.</summary>
+        public static BoundPredicate All(ImmutableArray<BoundPredicate> tests)
+        {
+            var present = tests.SelectMany(t => t is BoundAndPredicate and ? and.Operands : ImmutableArray.Create(t)).ToImmutableArray();
+            return present.Length switch
+            {
+                0 => new BoundKeywordPredicate("any"),
+                1 => present[0],
+                _ => new BoundAndPredicate(present),
+            };
+        }
     }
 
-    /// <summary>`implements X` or `derives X` as a factor of its own.</summary>
-    /// <param name="Node">The whole condition, keyword and operand.</param>
-    /// <param name="Operand">X; null when the parser stopped before it.</param>
-    internal sealed record RelationFactor(BoundRelation Relation, Node Node, NosfyGrammar.FactorSyntax? Operand)
-    {
-        public string Keyword => Relation == BoundRelation.Implements ? "implements" : "derives";
-    }
-
-    /// <summary>Where a condition is, which decides what `in`, `at` and `to` may do there.</summary>
+    /// <summary>What a test tests, which decides what `custom` may take there.</summary>
     internal enum ConditionPlace
     {
-        /// <summary>An effect's conditions: they test an occurrence, and `in` tests where it is.</summary>
-        Effect,
-
-        /// <summary>A `restrict`'s conditions, where `to` belongs.</summary>
-        Restrict,
-
-        /// <summary>A selector, or the operand of a relation: a symbol on its own, where `at` and `to` mean nothing.</summary>
+        /// <summary>A symbol: the one a reference refers to, a declaration, or one on its own, as in a selector.</summary>
         Symbol,
+
+        /// <summary>The occurrence itself, after `where`.</summary>
+        Where,
+
+        /// <summary>The declarations around the occurrence, after `inside` or `outside`.</summary>
+        Around,
     }
 
-    /// <summary>What a condition's parent tells it: where it is, and the occurrence its effect attaches to or converts, if any.</summary>
-    /// <param name="AttachedOccurrence">
-    /// The occurrence an effect's attribute, modifier, name or file makes, as in "an attribute",
-    /// while that effect's other conditions bind; they test the declaration carrying it.
-    /// </param>
-    /// <param name="Conversion">Whether the effect's occurrence is a conversion, where `via` belongs.</param>
-    internal readonly record struct ConditionContext(ConditionPlace Place, string? AttachedOccurrence = null, bool Conversion = false)
+    /// <summary>What a test's parent tells it: where it is.</summary>
+    internal readonly record struct ConditionContext(ConditionPlace Place)
     {
-        public static ConditionContext Effect => new ConditionContext(ConditionPlace.Effect);
-
-        public static ConditionContext Restrict => new ConditionContext(ConditionPlace.Restrict);
-
         public static ConditionContext Symbol => new ConditionContext(ConditionPlace.Symbol);
+
+        public static ConditionContext Where => new ConditionContext(ConditionPlace.Where);
+
+        public static ConditionContext Around => new ConditionContext(ConditionPlace.Around);
     }
 }

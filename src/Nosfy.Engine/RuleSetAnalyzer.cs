@@ -194,25 +194,14 @@ namespace Nosfy.Engine
 
                         // A required type the compilation can't have, as one from a library the
                         // project doesn't reference, leaves nothing that could satisfy the case.
-                        case RequireImplements requireImplements when !requireImplements.Type.CandidatesIn(binding).IsNone:
-                            if (requireImplements.Variables.IsEmpty)
+                        case RequireBase requireBase when !requireBase.Type.CandidatesIn(binding).IsNone:
+                            if (requireBase.Variables.IsEmpty)
                             {
-                                requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireImplements.Declaration.Bind(binding), SymbolPredicate.Implements(requireImplements.Type).Bind(binding), derives: false, requireImplements.Target));
+                                requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireBase.Declaration.Bind(binding), SymbolPredicate.Base(requireBase.Type).Bind(binding), requireBase.Target));
                             }
-                            else if (RequireCase.Bindings(binding, requireImplements.Bindings) is { } bindings)
+                            else if (RequireCase.Bindings(binding, requireBase.Bindings) is { } bindings)
                             {
-                                requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireImplements.Declaration.Bind(binding), SymbolPredicate.Implements(requireImplements.Type).BindVariables(binding), derives: false, requireImplements.Target, requireImplements.Variables, bindings));
-                            }
-
-                            break;
-                        case RequireDerives requireDerives when !requireDerives.Type.CandidatesIn(binding).IsNone:
-                            if (requireDerives.Variables.IsEmpty)
-                            {
-                                requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireDerives.Declaration.Bind(binding), SymbolPredicate.Derives(requireDerives.Type).Bind(binding), derives: true, requireDerives.Target));
-                            }
-                            else if (RequireCase.Bindings(binding, requireDerives.Bindings) is { } bindings)
-                            {
-                                requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireDerives.Declaration.Bind(binding), SymbolPredicate.Derives(requireDerives.Type).BindVariables(binding), derives: true, requireDerives.Target, requireDerives.Variables, bindings));
+                                requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireBase.Declaration.Bind(binding), SymbolPredicate.Base(requireBase.Type).BindVariables(binding), requireBase.Target, requireBase.Variables, bindings));
                             }
 
                             break;
@@ -333,8 +322,7 @@ namespace Nosfy.Engine
             ForbidModifier forbidModifier => forbidModifier.Declaration,
             RequireModifier requireModifier => requireModifier.Declaration,
             RequireAttribute requireAttribute => requireAttribute.Declaration,
-            RequireImplements requireImplements => requireImplements.Declaration,
-            RequireDerives requireDerives => requireDerives.Declaration,
+            RequireBase requireBase => requireBase.Declaration,
             ForbidName forbidName => forbidName.Declaration,
             RequireName requireName => requireName.Declaration,
             ForbidFile forbidFile => forbidFile.Declaration,
@@ -393,14 +381,7 @@ namespace Nosfy.Engine
                         {
                             display ??= symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
                             site ??= DescribeSite(symbol);
-                            context.ReportDiagnostic(Diagnostic.Create(
-                                match.Descriptor,
-                                token.GetLocation(),
-                                DiagnosticArguments.Properties(match.Number, display, match.Keyword, site, rule.Rule.Title),
-                                display,
-                                match.Keyword,
-                                site,
-                                rule.Rule.Title));
+                            context.ReportDiagnostic(DiagnosticArguments.Create(match.Descriptor, token.GetLocation(), match.Number, display, match.Keyword, site, name: DiagnosticArguments.NameOf(symbol)));
                         }
                     }
                 }
@@ -436,32 +417,21 @@ namespace Nosfy.Engine
                 {
                     foreach (var failure in failures!)
                     {
-                        var values = failure.Values.Display();
-                        var arguments = new object[DiagnosticArguments.FirstVariableSlot + values.Length];
-                        arguments[0] = display;
-                        arguments[1] = target;
-                        arguments[2] = site;
-                        arguments[3] = rule.Rule.Title;
-                        arguments[4] = "";
-                        Array.Copy(values, 0, arguments, DiagnosticArguments.FirstVariableSlot, values.Length);
-                        context.ReportDiagnostic(Diagnostic.Create(
+                        context.ReportDiagnostic(DiagnosticArguments.Create(
                             match.Descriptor,
                             BaseListLocation(symbol, failure.Through, context.Compilation, context.CancellationToken) ?? symbol.Locations[0],
-                            DiagnosticArguments.Properties(match.Number, display, target, site, rule.Rule.Title, "", values),
-                            arguments));
+                            match.Number,
+                            display,
+                            target,
+                            site,
+                            name: DiagnosticArguments.NameOf(symbol),
+                            variables: failure.Values.Display()));
                     }
 
                     continue;
                 }
 
-                context.ReportDiagnostic(Diagnostic.Create(
-                    match.Descriptor,
-                    symbol.Locations[0],
-                    DiagnosticArguments.Properties(match.Number, display, target, site, rule.Rule.Title),
-                    display,
-                    target,
-                    site,
-                    rule.Rule.Title));
+                context.ReportDiagnostic(DiagnosticArguments.Create(match.Descriptor, symbol.Locations[0], match.Number, display, target, site, name: DiagnosticArguments.NameOf(symbol)));
             }
         }
 
@@ -532,15 +502,7 @@ namespace Nosfy.Engine
                     display ??= DescribeDeclaration(symbol);
                     site ??= DescribeSite(symbol);
                     var expected = match.Require ? match.Name.Expected(name) : "";
-                    context.ReportDiagnostic(Diagnostic.Create(
-                        match.Descriptor,
-                        identifier.GetLocation(),
-                        DiagnosticArguments.Properties(match.Number, display, name, site, rule.Rule.Title, expected),
-                        display,
-                        name,
-                        site,
-                        rule.Rule.Title,
-                        expected));
+                    context.ReportDiagnostic(DiagnosticArguments.Create(match.Descriptor, identifier.GetLocation(), match.Number, display, name, site, expected, name));
                 }
             }
         }
@@ -618,15 +580,7 @@ namespace Nosfy.Engine
                 {
                     display ??= DescribeDeclaration(type);
                     site ??= DescribeSite(type);
-                    context.ReportDiagnostic(Diagnostic.Create(
-                        @case.Descriptor,
-                        location,
-                        DiagnosticArguments.Properties(@case.Number, display, file, site, rule.Rule.Title, expected),
-                        display,
-                        file,
-                        site,
-                        rule.Rule.Title,
-                        expected));
+                    context.ReportDiagnostic(DiagnosticArguments.Create(@case.Descriptor, location, @case.Number, display, file, site, expected, DiagnosticArguments.NameOf(type)));
                 }
             }
         }
@@ -727,14 +681,7 @@ namespace Nosfy.Engine
                     : declaration.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
                 var target = type.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
                 var site = declaration is IAssemblySymbol ? display : DescribeSite(declaration);
-                context.ReportDiagnostic(Diagnostic.Create(
-                    match.Descriptor,
-                    attribute.GetLocation(),
-                    DiagnosticArguments.Properties(match.Number, display, target, site, rule.Rule.Title),
-                    display,
-                    target,
-                    site,
-                    rule.Rule.Title));
+                context.ReportDiagnostic(DiagnosticArguments.Create(match.Descriptor, attribute.GetLocation(), match.Number, display, target, site, name: declaration is IAssemblySymbol ? display : DiagnosticArguments.NameOf(declaration)));
             }
         }
 
@@ -1118,14 +1065,7 @@ namespace Nosfy.Engine
                     site ??= DescribeSite(model.GetEnclosingSymbol(at.SpanStart, cancellationToken));
                     var from = source.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
                     var to = target.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
-                    context.ReportDiagnostic(Diagnostic.Create(
-                        @case.Descriptor,
-                        location,
-                        DiagnosticArguments.Properties(@case.Number, from, to, site, rule.Rule.Title),
-                        from,
-                        to,
-                        site,
-                        rule.Rule.Title));
+                    context.ReportDiagnostic(DiagnosticArguments.Create(@case.Descriptor, location, @case.Number, from, to, site));
                     break;
                 }
             }
@@ -1322,14 +1262,7 @@ namespace Nosfy.Engine
 
                     site ??= DescribeSite(model.GetEnclosingSymbol(at.SpanStart, cancellationToken));
                     var display = match.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
-                    report(Diagnostic.Create(
-                        @case.Descriptor,
-                        location,
-                        DiagnosticArguments.Properties(@case.Number, display, display, site, rule.Rule.Title),
-                        display,
-                        display,
-                        site,
-                        rule.Rule.Title));
+                    report(DiagnosticArguments.Create(@case.Descriptor, location, @case.Number, display, display, site, name: DiagnosticArguments.NameOf(match)));
                     break;
                 }
             }
@@ -1546,29 +1479,26 @@ namespace Nosfy.Engine
 
         /// <summary>
         /// `require modifier M`, with <see cref="Keyword"/>, `require attribute T`, with
-        /// <see cref="Types"/>, or `require implements X` or `require derives X`, with <see cref="Relation"/>.
+        /// <see cref="Types"/>, or `require base X`, with <see cref="Relation"/>.
         /// </summary>
         private sealed class RequireCase
         {
-            /// <param name="relation">Whether a type implements, or derives from, a type that matches X.</param>
-            /// <param name="derives">Whether the case requires a base class; otherwise an interface.</param>
-            /// <param name="target">What {target} prints.</param>
-            public RequireCase(int number, DiagnosticDescriptor descriptor, SymbolTest declaration, SymbolTest relation, bool derives, string target)
+            /// <param name="relation">Whether a type has a base class or interface that matches X.</param>
+            /// <param name="target">What {expected} prints.</param>
+            public RequireCase(int number, DiagnosticDescriptor descriptor, SymbolTest declaration, SymbolTest relation, string target)
                 : this(number, descriptor, declaration, null, ImmutableArray<INamedTypeSymbol>.Empty)
             {
                 Relation = relation;
-                Derives = derives;
                 Target = target;
             }
 
-            /// <summary>`require implements X` or `require derives X`, where X uses type variables that <paramref name="bindings"/> bind.</summary>
-            /// <param name="relation">Whether a type implements, or derives from, a type that matches X, with the variables bound.</param>
+            /// <summary>`require base X`, where X uses type variables that <paramref name="bindings"/> bind.</summary>
+            /// <param name="relation">Whether a type has a base class or interface that matches X, with the variables bound.</param>
             /// <param name="variables">The variables, in the order of the message's slots.</param>
-            public RequireCase(int number, DiagnosticDescriptor descriptor, SymbolTest declaration, VariableTest relation, bool derives, string target, ImmutableArray<string> variables, Binding[] bindings)
+            public RequireCase(int number, DiagnosticDescriptor descriptor, SymbolTest declaration, VariableTest relation, string target, ImmutableArray<string> variables, Binding[] bindings)
                 : this(number, descriptor, declaration, null, ImmutableArray<INamedTypeSymbol>.Empty)
             {
                 VariableRelation = relation;
-                Derives = derives;
                 Target = target;
                 _variables = variables.ToArray();
                 _bindings = bindings;
@@ -1586,15 +1516,11 @@ namespace Nosfy.Engine
             /// <summary>A condition that binds type variables, resolved: each construction of one of <see cref="Targets"/> binds them.</summary>
             public sealed class Binding
             {
-                public Binding(bool derives, ImmutableArray<INamedTypeSymbol> targets, TypeArguments arguments)
+                public Binding(ImmutableArray<INamedTypeSymbol> targets, TypeArguments arguments)
                 {
-                    Derives = derives;
                     Targets = targets;
                     Arguments = arguments;
                 }
-
-                /// <summary>Whether the constructions are base classes, however far up; otherwise interfaces, directly or not.</summary>
-                public bool Derives { get; }
 
                 public ImmutableArray<INamedTypeSymbol> Targets { get; }
 
@@ -1629,16 +1555,15 @@ namespace Nosfy.Engine
                         return null;
                     }
 
-                    resolved[i] = new Binding(bindings[i].IsDerives, targets, arguments);
+                    resolved[i] = new Binding(targets, arguments);
                 }
 
                 return resolved;
             }
 
-            /// <summary>Whether the symbol could implement an interface, or derive from a class, as the case requires.</summary>
+            /// <summary>Whether the symbol could have a base class or interface of its choosing.</summary>
             public bool CanRelate(ISymbol symbol) =>
-                symbol is INamedTypeSymbol { IsStatic: false } type
-                && (Derives ? type.TypeKind == TypeKind.Class : type.TypeKind is TypeKind.Class or TypeKind.Struct or TypeKind.Interface);
+                symbol is INamedTypeSymbol { IsStatic: false, TypeKind: TypeKind.Class or TypeKind.Struct or TypeKind.Interface };
 
             /// <summary>
             /// Each binding of the variables that the type matches and that leaves it without its
@@ -1652,7 +1577,7 @@ namespace Nosfy.Engine
                 foreach (var binding in _bindings)
                 {
                     var next = new List<(TypeValues Values, ITypeSymbol? Through)>();
-                    foreach (var construction in Constructions(type, binding.Derives))
+                    foreach (var construction in SymbolPredicate.BasesOf(type))
                     {
                         if (construction is not INamedTypeSymbol named || !IsOneOf(named.OriginalDefinition, binding.Targets))
                         {
@@ -1682,23 +1607,6 @@ namespace Nosfy.Engine
                 }
 
                 return failures;
-            }
-
-            /// <summary>A type's base classes, however far up, or its interfaces, directly or not.</summary>
-            private static IEnumerable<ITypeSymbol> Constructions(INamedTypeSymbol type, bool derives)
-            {
-                if (!derives)
-                {
-                    return type.AllInterfaces;
-                }
-
-                var bases = new List<ITypeSymbol>();
-                for (var current = type.TypeKind == TypeKind.Class ? type.BaseType : null; current != null; current = current.BaseType)
-                {
-                    bases.Add(current);
-                }
-
-                return bases;
             }
 
             private static bool IsOneOf(INamedTypeSymbol definition, ImmutableArray<INamedTypeSymbol> targets)
@@ -1751,8 +1659,6 @@ namespace Nosfy.Engine
             public ImmutableArray<INamedTypeSymbol> Types { get; }
 
             public SymbolTest? Relation { get; }
-
-            public bool Derives { get; }
 
             public string? Target { get; }
 

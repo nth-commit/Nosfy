@@ -34,6 +34,10 @@ namespace Nosfy.Compiler.Binding
         public static bool HasSyntaxErrors(this IEnumerable<Problem> problems) =>
             problems.Any(problem => problem.Stage == Stage.Syntax);
 
+        /// <summary>Whether any of the problems is an error.</summary>
+        public static bool HasErrors(this IEnumerable<Problem> problems) =>
+            problems.Any(problem => problem.IsError);
+
         /// <summary>No value, because of <paramref name="problems"/>.</summary>
         public static Bound<T> Fail<T>(IEnumerable<Problem> problems)
             where T : notnull =>

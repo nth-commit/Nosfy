@@ -63,7 +63,7 @@ namespace Nosfy.Compiler.Binding
                 ? Fail<BoundTypeName>(Error(type.Node.Span, "'_' stands for any type argument; a parameter list names each type"))
                 : Bound<BoundTypeName>.Of(new BoundTypeName(bound.Reference, type.Node.Span, bound.Arguments)));
 
-        /// <summary>`attribute T`'s name, resolved like any other, with the "Attribute" suffix optional.</summary>
+        /// <summary>An attribute's name, as in `[T]`, resolved like any other, with the "Attribute" suffix optional.</summary>
         public Bound<BoundAttributeType> BindAttributeType(NosfyGrammar.TypeRefSyntax reference) =>
             BindReference(reference.NameParts, Session.Facts.Aliases).SelectMany(bound => bound.HasArguments
                 ? Fail<BoundAttributeType>(NotSupported(reference.Node.Span, "A type argument on an attribute type"))
@@ -136,11 +136,15 @@ namespace Nosfy.Compiler.Binding
         /// <summary>
         /// A type argument: <c>_</c> for any type, a type variable as written, as in <c>$T</c>, a C#
         /// type keyword for its System type, or a name, with the names it mentions, each of which
-        /// must be a type. Where a variable may stand is checked in <see cref="TypeVariables"/>.
+        /// must be a type. <c>any X</c> is X's reference after <see cref="AnyPrefix"/>. Where a
+        /// variable may stand is checked in <see cref="TypeVariables"/>.
         /// </summary>
         private static Bound<BoundReference> BindArgument(NosfyGrammar.TypeArgumentSyntax argument, AliasFacts aliases) => argument.Choice?.Value switch
         {
             NosfyGrammar.TypeRefSyntax type => BindArgument(type, aliases),
+            NosfyGrammar.AnyTypeArgumentTypeArgumentSyntax { TypeRef: { } type } => BindArgument(type, aliases).SelectMany(bound => bound.Reference == TypeArgumentAny
+                ? Fail<BoundReference>(Error(argument.Node.Span, "'_' is any type already, so 'any _' says no more; write '_'"))
+                : Bound<BoundReference>.Of(bound with { Reference = AnyPrefix + bound.Reference })),
             NosfyGrammar.VariableTypeArgumentSyntax { Name: { } variable } => Bound<BoundReference>.Of(new BoundReference(variable, ImmutableArray<BoundName>.Empty)),
             _ => Bound<BoundReference>.Failed,
         };
@@ -189,6 +193,12 @@ namespace Nosfy.Compiler.Binding
             }
 
             var name = reference.Substring(start, position - start);
+            var any = name.StartsWith(AnyPrefix, System.StringComparison.Ordinal);
+            if (any)
+            {
+                name = name.Substring(AnyPrefix.Length);
+            }
+
             List<string>? arguments = null;
             if (position < reference.Length && reference[position] == '[')
             {
@@ -205,7 +215,7 @@ namespace Nosfy.Compiler.Binding
 
             if (arguments == null && CSharpTypeNames.FirstOrDefault(keyword => keyword.Value == name).Key is { } keyword)
             {
-                return keyword;
+                return any ? "any " + keyword : keyword;
             }
 
             var parts = name.Split('.');
@@ -219,11 +229,14 @@ namespace Nosfy.Compiler.Binding
                 }
             }
 
-            return string.Join(".", parts);
+            return (any ? "any " : "") + string.Join(".", parts);
         }
 
         /// <summary>A type argument that stands for any type.</summary>
         private const string TypeArgumentAny = "_";
+
+        /// <summary>Marks a type argument written as <c>any X</c>, as the engine's TypePattern reads it.</summary>
+        private const string AnyPrefix = "+";
 
         /// <param name="Reference">As for <see cref="BoundSymbolPredicate.Reference"/>.</param>
         /// <param name="Arguments">The names the type arguments mention, as for <see cref="BoundSymbolPredicate.Arguments"/>.</param>

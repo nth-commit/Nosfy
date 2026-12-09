@@ -10,7 +10,7 @@ namespace Nosfy.Compiler.Language
     /// <see cref="Lexer"/>: MiniDsl's generated Lex can't read Nosfy's comments, strings, code
     /// blocks or parentheses yet. <see cref="NosfyGrammar"/> parses its tokens.
     /// </summary>
-    [GeneratedLexer("nosfy.ebnf", Terminals = new[] { "Identifier", "String", "Integer", "CodeBlock", "NEWLINE", "INDENT", "DEDENT" })]
+    [GeneratedLexer("nosfy.ebnf", Terminals = new[] { "Identifier", "String", "Integer", "InlineCode", "AttributeCode", "CodeBlock", "NEWLINE", "INDENT", "DEDENT" })]
     public static partial class NosfyLexer
     {
         /// <summary>Nosfy's <see cref="Lexer"/>; what it can't read is a lexical problem.</summary>

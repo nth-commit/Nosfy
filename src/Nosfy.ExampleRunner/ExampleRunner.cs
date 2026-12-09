@@ -357,13 +357,12 @@ namespace Nosfy.ExampleRunner
                         var fixName = fixes.Count > 1 ? $"fix {i + 1}" : "fix";
                         foreach (var example in fixes[i].FixBody?.FixExamples ?? Array.Empty<NosfyGrammar.FixExampleSyntax>())
                         {
-                            if (example.Integer is { } reference)
+                            if (example.Before == null && example.String is { } reference)
                             {
-                                // The binder checked the number. The example was checked as an
+                                // The binder checked the description. The example was checked as an
                                 // example already; when it failed, its failure stands for both.
-                                var (referenced, passed) = violations[int.Parse(reference.Text) - 1];
-                                var label = referenced.String is { } l ? $" (\"{l.Text}\")" : "";
-                                var name = $"{checkedId} {fixName} example {reference.Text}{label}";
+                                var (referenced, passed) = violations.First(v => v.Item1.String?.Text == reference.Text);
+                                var name = $"{checkedId} {fixName} example \"{reference.Text}\"";
                                 Count(passed == true
                                     ? await CheckFixAsync(setup, id, caseNumber, i + 1, name, analyzers, example, referenced.CodeBlock!.Token, Path(referenced), checkBefore: false)
                                     : null);
@@ -435,12 +434,11 @@ namespace Nosfy.ExampleRunner
                             _cancellationToken.ThrowIfCancellationRequested();
                             string name;
                             string? path;
-                            if (example.Integer is { } reference)
+                            if (example.Before == null && example.String is { } reference)
                             {
                                 // The referenced example compiled with the body's examples.
-                                var referenced = violations[int.Parse(reference.Text) - 1];
-                                var label = referenced.String is { } l ? $" (\"{l.Text}\")" : "";
-                                name = $"{checkedId} {fixName} example {reference.Text}{label}";
+                                var referenced = violations.First(v => v.String?.Text == reference.Text);
+                                name = $"{checkedId} {fixName} example \"{reference.Text}\"";
                                 path = Path(referenced);
                             }
                             else
@@ -1036,6 +1034,7 @@ namespace Nosfy.ExampleRunner
             BoundRelationPredicate relation => SelectorReferences(relation.Operand),
             BoundViaPredicate via => SelectorReferences(via.Method),
             BoundInPredicate @in => SelectorReferences(@in.Operand),
+            BoundDeclaredInPredicate declaredIn => SelectorReferences(declaredIn.Operand),
             BoundSymbolPredicate or BoundKeywordPredicate or BoundGlobPredicate or BoundAttributePredicate or BoundCustomPredicate or BoundParametersPredicate or BoundModifierPredicate or BoundNamePredicate or BoundFilePredicate or BoundExpressionPredicate => Enumerable.Empty<string>(),
         };
 
@@ -1046,7 +1045,7 @@ namespace Nosfy.ExampleRunner
             return example.String is { } label ? $"{keyword} \"{label.Text}\"" : keyword;
         }
 
-        /// <summary>The example's document path, from <c>in "path"</c>.</summary>
+        /// <summary>The example's document path, from <c>file="path"</c>.</summary>
         private static string? Path(NosfyGrammar.ExampleSyntax example) => example.FileName?.String?.Text;
 
         private static string Describe(Token? label) => label is { } l ? $"example \"{l.Text}\"" : "example";

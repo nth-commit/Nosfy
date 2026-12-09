@@ -8,22 +8,35 @@ namespace Nosfy.Engine
     /// <summary>
     /// A type a rules file writes in a parameter list or a type argument list: one type, matched by
     /// identity; a generic definition, which matches each of its constructions; or a definition
-    /// with type arguments, as in <c>List&lt;int&gt;</c> or <c>IHandler&lt;Command, _&gt;</c>.
+    /// with type arguments, as in <c>List&lt;int&gt;</c> or <c>IHandler&lt;Command, _&gt;</c>. A
+    /// reference that starts with <see cref="AnyPrefix"/>, written <c>any X</c>, matches X and the
+    /// types deriving from or implementing it too.
     /// </summary>
     internal sealed class TypePattern
     {
+        /// <summary>Marks a reference written as <c>any X</c>.</summary>
+        public const string AnyPrefix = "+";
+
         private readonly ITypeSymbol _type;
         private readonly TypeArguments? _arguments;
+        private readonly bool _inherited;
 
-        private TypePattern(ITypeSymbol type, TypeArguments? arguments)
+        private TypePattern(ITypeSymbol type, TypeArguments? arguments, bool inherited)
         {
             _type = type;
             _arguments = arguments;
+            _inherited = inherited;
         }
 
         /// <returns>A pattern for each type <paramref name="reference"/> names; empty when it or one of its type arguments names none.</returns>
         public static ImmutableArray<TypePattern> Resolve(Compilation compilation, string reference)
         {
+            var inherited = reference.StartsWith(AnyPrefix, System.StringComparison.Ordinal);
+            if (inherited)
+            {
+                reference = reference.Substring(AnyPrefix.Length);
+            }
+
             var definition = TypeArguments.Split(reference, out var arguments);
             if (!TypeArguments.TryResolve(compilation, arguments, out var resolved))
             {
@@ -32,11 +45,29 @@ namespace Nosfy.Engine
 
             return SymbolResolver.Resolve(compilation, definition)
                 .OfType<ITypeSymbol>()
-                .Select(type => new TypePattern(type, resolved))
+                .Select(type => new TypePattern(type, resolved, inherited))
                 .ToImmutableArray();
         }
 
         public bool Matches(ITypeSymbol type)
+        {
+            if (!_inherited)
+            {
+                return MatchesItself(type);
+            }
+
+            for (var current = type; current != null; current = current.BaseType)
+            {
+                if (MatchesItself(current))
+                {
+                    return true;
+                }
+            }
+
+            return type.AllInterfaces.Any(MatchesItself);
+        }
+
+        private bool MatchesItself(ITypeSymbol type)
         {
             if (_arguments != null)
             {

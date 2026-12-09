@@ -123,12 +123,24 @@ namespace Nosfy.Engine
         }
 
         /// <summary>
-        /// For a conversion, the method, constructor, indexer or delegate invoke method its value is
-        /// an argument of, as written in source; an extension method's receiver is its first
-        /// argument. Null for a conversion that isn't an argument, and for any other place.
+        /// The method, constructor, indexer or delegate invoke method the value of a conversion or
+        /// reference is an argument of, as written in source, past the implicit conversions and
+        /// parentheses around it; an extension method's receiver is its first argument. Null for a
+        /// value that isn't an argument.
         /// </summary>
-        public ISymbol? Via =>
-            Operation is IConversionOperation { Parent: IArgumentOperation { Parameter.ContainingSymbol: { } receiver } } ? receiver : null;
+        public ISymbol? Via
+        {
+            get
+            {
+                var value = Operation;
+                while (value?.Parent is IConversionOperation { IsImplicit: true } or IParenthesizedOperation)
+                {
+                    value = value.Parent;
+                }
+
+                return value?.Parent is IArgumentOperation { Parameter.ContainingSymbol: { } receiver } ? receiver : null;
+            }
+        }
 
         /// <summary>System.Linq.Expressions.Expression, or a type deriving from it, as Expression&lt;TDelegate&gt;.</summary>
         private static bool IsExpressionTree(ITypeSymbol type)

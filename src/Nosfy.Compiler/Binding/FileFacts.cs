@@ -53,7 +53,7 @@ namespace Nosfy.Compiler.Binding
         /// <summary>The aliases the parser read whole, in file order.</summary>
         public ImmutableArray<NosfyGrammar.AliasSyntax> AliasLines { get; }
 
-        /// <summary>The file's items in order: selectors, rules, preludes, targets, packages and assemblies.</summary>
+        /// <summary>The file's items in order: aliases, selectors, rules, preludes, targets, packages and assemblies.</summary>
         public ImmutableArray<Node> Items { get; }
 
         /// <summary>The rule set's namespace, empty when there is none, and the error that says why.</summary>
@@ -79,9 +79,9 @@ namespace Nosfy.Compiler.Binding
                 .ToImmutableArray();
 
             // An alias the parser stopped in has its error.
-            var aliasLines = lines
-                .Where(line => line.Node.Kind == Kind.Alias && line.Node.ErrorAtEnd() == null)
-                .Select(line => new NosfyGrammar.AliasSyntax(line.Node))
+            var aliasLines = items
+                .Where(item => item.Kind == Kind.Alias && item.ErrorAtEnd() == null)
+                .Select(item => new NosfyGrammar.AliasSyntax(item))
                 .ToImmutableArray();
 
             // The parser reported a header it read out of place.
@@ -115,7 +115,8 @@ namespace Nosfy.Compiler.Binding
     }
 
     /// <summary>
-    /// A file's aliases: `alias Name Target` stands for the target where a name starts with it.
+    /// A file's aliases: `alias Name = Target` stands for the target where a name starts with it,
+    /// wherever the alias is declared.
     /// Nothing checks the target itself, only the full names that start with it.
     /// </summary>
     internal sealed record AliasFacts(

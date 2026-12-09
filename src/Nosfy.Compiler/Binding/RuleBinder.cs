@@ -257,8 +257,7 @@ namespace Nosfy.Compiler.Binding
             switch (line.Kind)
             {
                 case Kind.Effect:
-                case Kind.Verb:
-                case Kind.Error when FirstToken(line) is { Kind: TokenKind.Keyword, Text: "forbid" or "require" or "restrict" or "effect" }:
+                case Kind.Error when FirstToken(line) is { Kind: TokenKind.Keyword, Text: "forbid" or "require" }:
                     body.Started = true;
                     if (body.Effect == null)
                     {
@@ -375,7 +374,7 @@ namespace Nosfy.Compiler.Binding
         private (Bound<BoundEffect> Effect, Bound<ImmutableArray<BoundFix>> Fixes) BindBody(Body body)
         {
             // An effect that is missing, or didn't parse, has its error already.
-            var effect = body.Effect is { Kind: Kind.Effect or Kind.Verb } node
+            var effect = body.Effect is { Kind: Kind.Effect } node
                 ? Effects.BindEffect(new NosfyGrammar.EffectSyntax(node))
                 : Bound<BoundEffect>.Failed;
             var fixes = Fixes.BindFixes(body.Fixes, body.Owner, effect);
@@ -383,25 +382,38 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>
-        /// Each `example N` in a fix names one of the body's `example`s, counted from 1. Nonexamples
-        /// aren't counted, since a fix needs code that raises the rule.
+        /// A fix's `example "description"` without a code block takes the body's example with that
+        /// description, so the body has exactly one. Nonexamples don't count, since a fix needs
+        /// code that raises the rule.
         /// </summary>
         private static IReadOnlyList<Problem> ExampleReferenceErrors(Body body)
         {
             var owner = body.Owner;
-            var count = body.Examples.Count(e => e.Kind == NosfyGrammar.ExampleKind.Example);
-            return body.Fixes
-                .SelectMany(f => f.FixBody?.FixExamples ?? Array.Empty<NosfyGrammar.FixExampleSyntax>())
-                .Select(e => e.Integer?.Token)
-                .OfType<Token>()
-                .Where(reference => !(int.TryParse(reference.Text, out var n) && n >= 1 && n <= count))
-                .Select(reference => Error(reference.Span, count switch
+            var described = body.Examples
+                .Where(e => e.Kind == NosfyGrammar.ExampleKind.Example && e.String != null)
+                .GroupBy(e => e.String!.Text)
+                .ToDictionary(g => g.Key, g => g.Count());
+            var problems = new List<Problem>();
+            foreach (var example in body.Fixes.SelectMany(f => f.FixBody?.FixExamples ?? Array.Empty<NosfyGrammar.FixExampleSyntax>()).Where(e => e.Before == null))
+            {
+                if (example.String is not { } description)
                 {
-                    0 => $"This {owner} has no examples for 'example {reference.Text}' to refer to; give the fix's example a code block of its own",
-                    1 => $"This {owner} has one example, so a fix refers to it as 'example 1'; nonexamples aren't counted",
-                    _ => $"This {owner} has {count} examples, so 'example {reference.Text}' refers to none; a fix refers to them as 'example 1' to 'example {count}', counting the {owner}'s examples but not its nonexamples",
-                }))
-                .ToList();
+                    problems.Add(Error(Keyword(example.Node).Span, $"A fix's example needs its code in a block, or the description of one of the {owner}'s examples, as in 'example \"on a plain class\"'"));
+                }
+                else if (!described.TryGetValue(description.Text, out var count))
+                {
+                    var known = described.Keys.Select(k => $"\"{k}\"").ToList();
+                    problems.Add(Error(description.Token.Span, known.Count == 0
+                        ? $"This {owner} has no example described \"{description.Text}\" for the fix to take; give the fix's example a code block of its own"
+                        : $"This {owner} has no example described \"{description.Text}\"; its examples are {string.Join(", ", known)}"));
+                }
+                else if (count > 1)
+                {
+                    problems.Add(Error(description.Token.Span, $"This {owner} has {count} examples described \"{description.Text}\"; give each its own description"));
+                }
+            }
+
+            return problems;
         }
     }
 }
