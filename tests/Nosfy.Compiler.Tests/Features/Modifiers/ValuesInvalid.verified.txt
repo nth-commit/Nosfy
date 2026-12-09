@@ -14,16 +14,12 @@ error NOSFY003 (13,20): A 'require access=' gives the one accessibility each dec
   13 |     require access=public|internal
      |                    ^^^^^^^^^^^^^^^
 
-error NOSFY003 (17,20): A 'require' asks for a keyword, and 'access=none' is the lack of one; write 'require access=' with the keyword each declaration must have
-  17 |     require access=none
-     |                    ^^^^
-
-error NOSFY001 (22,16): Expected a test, such as a name, a kind or 'modifier=static', found 'static'
-  22 |         inside static
+error NOSFY001 (18,16): Expected a test, such as a name, a kind or 'modifier=static', found 'static'
+  18 |         inside static
      |                ^^^^^^
 
-error NOSFY001 (24,29): Expected 'static', 'abstract', 'sealed', 'virtual', 'override', 'async', 'readonly', 'partial' or 'const', found the end of the file
-  24 | selector NoValue = modifier=
+error NOSFY001 (20,29): Expected 'static', 'abstract', 'sealed', 'virtual', 'override', 'async', 'readonly', 'partial' or 'const', found the end of the file
+  20 | selector NoValue = modifier=
      |                             ^
 
 No analyzer generated.

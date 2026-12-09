@@ -27,16 +27,17 @@ selector PublicAsync = method access=public modifier=async
 
 selector InternalOrPrivate = access=internal|private
 
-    // Only the written keywords: a class or field without one is 'access=none'.
+    // What C# works out: a class without a keyword is internal, and a field
+    // without one is private.
     example ```
         internal class [|Helper|]
         {
             private int [|_count|];
-            int _total;
+            int [|_total|];
             public int Count => _count + _total;
         }
 
-        class Plain { }
+        class [|Plain|] { }
         ```
 
 // A symbol from a referenced assembly has no declaration to read, so it writes
@@ -52,16 +53,17 @@ rule VAL001 "Static methods of the framework"
         }
         ```
 
-// 'require access=' asks for the keyword written, so a class that leaves it out
-// is reported, and the fix writes it.
-rule VAL002 "Classes say they are internal"
+// 'require access=' asks for the accessibility C# works out, so a class without
+// a keyword is internal already. The fix writes the keyword in place of the one
+// written.
+rule VAL002 "Classes are internal"
     require access=internal
         on class
 
     example ```
         public class [|Shown|] { }
 
-        class [|Hidden|] { }
+        class Hidden { }
 
         internal class Plain { }
         ```
@@ -71,7 +73,7 @@ rule VAL002 "Classes say they are internal"
         becomes ```
             internal class Shown { }
 
-            internal class Hidden { }
+            class Hidden { }
 
             internal class Plain { }
             ```

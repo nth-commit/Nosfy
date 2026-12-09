@@ -1,9 +1,10 @@
-// 'access=' tests the accessibility keywords a declaration writes, as 'modifier='
-// does: a field written without one is 'access=none', though C# makes it private.
+// 'access=' tests the accessibility C# works out, defaults included: a member
+// without a keyword is private, a top-level type without one is internal, and an
+// interface member is public.
 
 selector Public = access=public
 
-    // An interface member is public to C#, but doesn't write the keyword.
+    // An interface member is public without the keyword.
     example ```
         public class [|Outer|]
         {
@@ -22,7 +23,7 @@ selector Public = access=public
 
         internal interface IPort
         {
-            void Open();
+            void [|Open|]();
         }
 
         class Hidden { }
@@ -30,9 +31,8 @@ selector Public = access=public
 
 selector Internal = access=internal
 
-    // A top-level type without a keyword is internal to C#, but doesn't write it.
-    // 'access=internal' is internal alone: protected internal is
-    // 'access=protected_internal'.
+    // A top-level type without a keyword is internal. 'access=internal' is
+    // internal alone: protected internal is 'access=protected_internal'.
     example ```
         public class Outer
         {
@@ -54,7 +54,7 @@ selector Internal = access=internal
             void Open();
         }
 
-        class Hidden { }
+        class [|Hidden|] { }
         ```
 
 selector Protected = access=protected
@@ -87,8 +87,8 @@ selector Protected = access=protected
 
 selector Private = access=private
 
-    // A member without a keyword is private to C#, but doesn't write it. Private
-    // protected is 'access=private_protected'.
+    // A member or nested type without a keyword is private. Private protected is
+    // 'access=private_protected'.
     example ```
         public class Outer
         {
@@ -98,9 +98,9 @@ selector Private = access=private
             private int [|D|];
             protected internal int E;
             private protected int F;
-            int G;
+            int [|G|];
 
-            class Inner { }
+            class [|Inner|] { }
 
             public void M(int p) { }
         }
@@ -167,8 +167,8 @@ selector PrivateProtected = access=private_protected
 
 selector NotPublic = not access=public
 
-    // Parameters, locals and namespaces write no accessibility, and neither does
-    // an interface member.
+    // Parameters, locals and namespaces have no accessibility, so no 'access='
+    // value holds for them.
     example ```
         public class Outer
         {
@@ -187,45 +187,8 @@ selector NotPublic = not access=public
 
         internal interface [|IPort|]
         {
-            void [|Open|]();
+            void Open();
         }
 
         class [|Hidden|] { }
-        ```
-
-selector None = access=none
-
-    // No accessibility keyword, whatever C# makes of it.
-    example ```
-        public class Outer
-        {
-            public int A;
-            private int D;
-            int [|G|];
-
-            class [|Inner|] { }
-
-            public void M(int [|p|]) { }
-        }
-
-        internal interface IPort
-        {
-            void [|Open|]();
-        }
-
-        class [|Hidden|] { }
-        ```
-
-// For what C# makes private, name both.
-selector PrivateToCSharp
-    field
-    access=private|none
-
-    example ```
-        public class Outer
-        {
-            public int A;
-            private int [|D|];
-            int [|G|];
-        }
         ```

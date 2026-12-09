@@ -106,7 +106,7 @@ rule REQ002 "Audited public methods"
 
 rule REQ003 "Private fields are readonly"
     require modifier=readonly
-        on field access=private|none
+        on field access=private
 
     example "a const field can't be readonly, and each variable of a field is reported" ```
         public class Order

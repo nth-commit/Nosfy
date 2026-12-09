@@ -1,26 +1,18 @@
-reported VAL001 (warning) (51,45): Static methods of the framework
-  51 |             public int M() => System.Math.[|Abs|](-1) + System.Math.[|Max|](1, 2);
+reported VAL001 (warning) (52,45): Static methods of the framework
+  52 |             public int M() => System.Math.[|Abs|](-1) + System.Math.[|Max|](1, 2);
      |                                             ^^^
 
-reported VAL001 (warning) (51,71): Static methods of the framework
-  51 |             public int M() => System.Math.[|Abs|](-1) + System.Math.[|Max|](1, 2);
+reported VAL001 (warning) (52,71): Static methods of the framework
+  52 |             public int M() => System.Math.[|Abs|](-1) + System.Math.[|Max|](1, 2);
      |                                                                       ^^^
 
-reported VAL002 (warning) (62,24): Classes say they are internal
-  62 |         public class [|Shown|] { }
+reported VAL002 (warning) (64,24): Classes are internal
+  64 |         public class [|Shown|] { }
      |                        ^^^^^
 
-reported VAL002 (warning) (64,17): Classes say they are internal
-  64 |         class [|Hidden|] { }
-     |                 ^^^^^^
-
-fixed VAL002 (62,24): Make Shown internal
-  62 |         public class [|Shown|] { }
+fixed VAL002 (64,24): Make Shown internal
+  64 |         public class [|Shown|] { }
      |                        ^^^^^
-
-fixed VAL002 (64,17): Make Hidden internal
-  64 |         class [|Hidden|] { }
-     |                 ^^^^^^
 
 matched StaticOrConst (9,33): field Settings.Instances
    9 |             public static int [|Instances|];
@@ -34,12 +26,20 @@ matched PublicAsync (22,33): method Orders.LoadAsync()
   22 |             public async Task [|LoadAsync|]() => await Task.Yield();
      |                                 ^^^^^^^^^
 
-matched InternalOrPrivate (32,26): class Helper
-  32 |         internal class [|Helper|]
+matched InternalOrPrivate (33,26): class Helper
+  33 |         internal class [|Helper|]
      |                          ^^^^^^
 
-matched InternalOrPrivate (34,27): field Helper._count
-  34 |             private int [|_count|];
+matched InternalOrPrivate (35,27): field Helper._count
+  35 |             private int [|_count|];
      |                           ^^^^^^
+
+matched InternalOrPrivate (36,19): field Helper._total
+  36 |             int [|_total|];
+     |                   ^^^^^^
+
+matched InternalOrPrivate (40,17): class Plain
+  40 |         class [|Plain|] { }
+     |                 ^^^^^
 
 Examples: 6 passed, 0 failed.

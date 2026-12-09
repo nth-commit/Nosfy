@@ -52,7 +52,7 @@ The lines under a line refine it. What "refine" means depends only on the parent
 
 A line holds tests that read one way only:
 
-- Tests that take no operand share a line, and each holds: a kind, `[A]`, `modifier=`, `access=`, `file=` and the facets of one name. `field access=private|none not modifier=static|const`.
+- Tests that take no operand share a line, and each holds: a kind, `[A]`, `modifier=`, `access=`, `file=` and the facets of one name. `field access=private not modifier=static|const`.
 - `not` takes the one test after it. A name's facets are one test, so a `not` before several of them takes them in parentheses: `type not (prefix="I" capitalization=pascal_case)`.
 - An `or` chain joins single tests: `System.DateTime.Now or System.DateTime.UtcNow`. A side of `or` can't be several tests, since `method or property not modifier=static` would read two ways.
 - A test that takes an operand (`base`, `any`, `returns`, `declared in`), a name or pattern, `custom` and a selector name each go on a line of their own. Such a keyword takes the rest of its line as its operand, as a clause word does, so `base A or B` is `base (A or B)`.
@@ -97,9 +97,11 @@ Reasoning: a name that includes subtypes in some positions and not others makes 
 
 ### 2.7 Code as written
 
-A test of how a declaration is written matches the keywords it writes, not what C# implies. `modifier=static` doesn't hold for a const, though C# makes a const static. `access=private` doesn't hold for a field written without a keyword, though C# makes it private; that field is `access=none`, and `access=private|none` is what C# makes private. A symbol from a referenced assembly has no text, so it writes what the compiler records, less what C# implies. A member the compiler generates in source, such as a default constructor, has no text either, and no code a reader could check, so no test of how it is written holds for it, not even `access=none`.
+`modifier=K` matches the keywords a declaration writes, not what C# implies. `modifier=static` doesn't hold for a const, though C# makes a const static. A symbol from a referenced assembly has no text, so it writes what the compiler records, less what C# implies. A member the compiler generates in source, such as a default constructor, has no text either, and no code a reader could check, so no `modifier=` value holds for it.
 
-Reasoning: the reader of a rule checks it against the code in front of them, and the code shows keywords. When a test means the computed value, the reader has to know C#'s defaults and implications to predict it, and two tests of the same `key=value` shape followed opposite rules. Written keywords also make fixes exact: `require access=internal` reports a class that leaves its keyword out, and its derived fix writes `internal`, which is the one change that satisfies the rule.
+Reasoning: the reader of a rule checks it against the code in front of them, and the code shows modifiers, which are almost always written when they apply. Written keywords also make fixes exact: `require modifier=sealed` reports a class that leaves the keyword out, and its derived fix writes `sealed`, which is the one change that satisfies the rule.
+
+Accessibility is the exception. `access=A` is the accessibility C# works out, defaults included, so `access=private` holds for a field without a keyword (5.14).
 
 ### 2.8 No hidden behaviour
 
@@ -156,7 +158,7 @@ Reasoning: an example is the cheapest check that the text means what its author 
 | `capitalization=pascal_case`, `camel_case`, `all_upper`, `all_lower`, `first_word_upper` | `.editorconfig` naming styles, `dotnet_naming_style.<name>.capitalization = pascal_case` | The same key and values, for the same C# names. A team that has an `.editorconfig` already knows them. |
 | `prefix=`, `suffix=` | `.editorconfig` `required_prefix` and `required_suffix` | The same concept, shortened since the context is a name test. |
 | `type_parameter`, `local_function`, `local`, `parameter`, `namespace` | `.editorconfig` `applicable_kinds` | The kind names C# tooling already uses, spelled with `_`. |
-| `modifier=static`, `access=private_protected` | `.editorconfig` `required_modifiers` and `applicable_accessibilities` | A key with a value from a fixed set, and the same value names. `access=` tests the keywords written where `.editorconfig` uses the computed accessibility; see section 6. |
+| `modifier=static`, `access=private_protected` | `.editorconfig` `required_modifiers` and `applicable_accessibilities` | A key with a value from a fixed set, and the same value names. `access=` is the computed accessibility, as in `.editorconfig`. |
 | `[Xunit.Fact] method access=public` | C# source | The attribute in brackets and the kind read as the declaration they match. |
 | `WriteLine(string)`, `Join(.., char, ..)`, `Func<.., bool>` | C# XML-doc `cref` signatures, and C# list patterns for `..` | A member is named as a `cref` names it. `..` reads as "any run", as in `[.., x, ..]`, among parameters and type arguments alike. |
 | `base X` | C#'s base list and `base` keyword; the C# specification calls base classes and base interfaces "base types" | One word for both, as the C# specification uses one term. |
@@ -179,7 +181,7 @@ A new keyword, test, clause or symbol should pass each of these. A proposal that
 2. **The verb line names the occurrence.** The feature doesn't let a selector, an operand or a default decide what is flagged, and doesn't add a second occurrence to an effect. Check: replace each selector in a rule that uses the feature with its body. The occurrence must stay the same.
 3. **Clause words are the only subject switch.** If the feature changes what a condition tests, it is a clause word, or a test that names a related symbol for its own operand only. Check: for each line of a rule using it, say which subject the line tests. Each change of subject must sit on a visible word.
 4. **Literals use `=`.** A test against literal text, a fixed set of values or a version is `key=value`, with `|` for alternatives. A test against a condition is a keyword followed by the condition.
-5. **Code as written.** A test of how a declaration is written matches the text, not what C# implies. Check: find a declaration where C# implies the feature's value without writing it, and make sure the test doesn't hold for it, or that the feature tests something no keyword spells.
+5. **Code as written.** A test of how a declaration is written matches the text, not what C# implies, unless the code usually leaves the value to its default, as accessibility (5.14). Check: find a declaration where C# implies the feature's value without writing it, and make sure the test doesn't hold for it, or that the feature tests something no keyword spells, or that rules mean the implied value.
 6. **No hidden behaviour.** The feature adds no allowance, default or exception that the rule text doesn't show. Check: write a rule with the feature, cover the text that isn't on screen, and ask whether a reader would predict its output.
 7. **Exact by default.** A name in the feature means that symbol exactly. A wider match uses `any`, `base` or a glob.
 8. **A line reads one way.** If the feature's test takes no operand, it may share a line with other such tests, and `not` before it takes it alone. If it takes an operand, it stands on a line of its own and its operand is the rest of the line. Check: write it beside `not`, `or` and another test, and say what each line means. Only one reading may come out.
@@ -302,16 +304,16 @@ Now any test without an operand may share a line, with `not` before any of them:
 
 A name's facets are one test, since the capitalization is checked after the prefix comes off. A `not` before several of them takes them in parentheses, because `type not prefix="I" capitalization=pascal_case` looked like `class not modifier=abstract access=public` and meant something else. The alternatives were an `except` block, which needs a line of its own, and a `name(…)` group, which would give the parentheses a keyword. The bare group after `not` is the smallest form that shows the grouping (2.11).
 
-### 5.14 `modifier=` and `access=` as written
+### 5.14 `modifier=` as written, `access=` computed
 
-Bare modifier words read as C# and were first given C#'s meaning: `static` held for a const. They became `modifier=K` (2.5), and `modifier=K` was defined as the keyword written (2.7), because a reader compares a rule with the keywords on the page and a derived fix has to add exactly what is missing.
-
-`access=A` first kept the computed meaning, since a default accessibility has no keyword to read. Then `access=private` held for a field with no keyword while `modifier=static` didn't hold for a const: two tests of the same shape on one line, following opposite rules. `access=` now tests the keywords written too, with `access=none` for none. The alternatives were:
+Bare modifier words read as C# and were first given C#'s meaning: `static` held for a const. They became `modifier=K` (2.5), and `modifier=K` was defined as the keyword written (2.7), because a reader compares a rule with the keywords on the page and a derived fix has to add exactly what is missing. The alternatives were:
 
 - `modifier=` semantic as well, with a `written=` facet for the text. It is closer to what some rules mean, but a fix derived from `require modifier=static` would add `static` to a const, which doesn't compile.
 - Renaming `modifier=` to `keyword=` to show the difference. It names the difference but keeps it.
 
-The cost is `access=private|none` where a rule means "private to C#", recorded in section 6.
+`access=A` first kept the computed meaning, since a default accessibility has no keyword to read. Then `access=private` held for a field with no keyword while `modifier=static` didn't hold for a const, two tests of the same shape following opposite rules, so `access=` was made to test the keywords written too, with `access=none` for none (L41).
+
+That was reverted (L44). Accessibility is often left to its default, so the written and computed values differ for many declarations, and a rule about private or public members almost always means what C# makes them. A real rule written as `outside nested access=private` compiled, passed every example, and stopped exempting a nested class without a keyword. A warning on `access=private` without `none` would have patched the trap and warned on the rules that do mean the keyword. Requiring written accessibility keywords is a style rule that IDE0040 already covers. The cost is that two tests of the same shape follow different rules, recorded in section 6.
 
 ### 5.15 Arity and NOSFY014
 
@@ -325,10 +327,10 @@ The warning was chosen. Its first suggestion, `any Task`, works only where the g
 ## 6. Trade-offs accepted on purpose
 
 - **Longer verb lines.** `forbid reference System.Console` is one word longer than a form that infers the occurrence. The word buys 2.1. A default to references when the word is missing would make `forbid Repository` and `forbid prefix="I"` look alike again.
-- **Some lines stay tall.** A name, a `base` test or a `custom` takes a line of its own, so `method` and `**.Main` are two lines. Tests without an operand share a line, so `type not nested` and `field access=private|none not modifier=static|const` are one.
+- **Some lines stay tall.** A name, a `base` test or a `custom` takes a line of its own, so `method` and `**.Main` are two lines. Tests without an operand share a line, so `type not nested` and `field access=private not modifier=static|const` are one.
 - **Indentation can still pick a subject.** A test meant for the occurrence and indented under a clause tests the clause's declaration instead, and compiles. Ordering catches the opposite slip (2.2); examples catch this one.
 - **`any` where subtypes are wanted.** Rules that rely on subtypes need `any`. Examples catch a missing one at build time, and NOSFY014 catches the generic case.
-- **`access=private|none` for what C# makes private.** Written keywords make the common "private field" rule one value longer. `.editorconfig`'s `applicable_accessibilities = private` uses the computed meaning, so `access=private` departs from it on purpose (2.7).
+- **`modifier=` and `access=` follow different rules.** `modifier=static` doesn't hold for a const, while `access=private` holds for a field without a keyword. Modifiers are written when they apply and accessibility often isn't, so each test means what rules usually mean by it (5.14).
 - **`base` doesn't say class or interface.** A rule that cares adds `class` or `interface` beside it.
 - **No sigil.** A declared name can clash with a C# name. The example runner reports a clash with a type or namespace it can see.
 - **`declared in` is two words.** It is rare, and its length keeps it apart from `inside`.

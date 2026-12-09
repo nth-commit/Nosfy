@@ -37,10 +37,11 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// An <c>access=</c> value: the accessibility keywords a declaration
-        /// writes, or <c>none</c> for none, whatever C# makes of it. Each value
-        /// is those keywords alone, so <c>access=internal</c> doesn't hold for
-        /// <c>protected internal</c>; that one is <c>access=protected_internal</c>.
+        /// An <c>access=</c> value: the accessibility C# works out for a
+        /// declaration, defaults included, so a field without a keyword is
+        /// <c>private</c>. Each value is that accessibility alone, so
+        /// <c>access=internal</c> doesn't hold for <c>protected internal</c>;
+        /// that one is <c>access=protected_internal</c>.
         /// </remarks>
         public sealed partial class AccessSyntax
         {

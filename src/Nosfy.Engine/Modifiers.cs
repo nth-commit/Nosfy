@@ -101,57 +101,11 @@ namespace Nosfy.Engine
 
         /// <summary>
         /// Whether a declaration has what `require modifier=K` or `require access=A` asks for: the
-        /// keyword written.
+        /// modifier keyword written, or the accessibility C# works out, defaults included.
         /// </summary>
-        public static bool Has(ISymbol symbol, string keyword) => AccessibilityOf(keyword) != null || keyword == "none"
-            ? WrittenAccess(symbol) == keyword
+        public static bool Has(ISymbol symbol, string keyword) => AccessibilityOf(keyword) is { } accessibility
+            ? symbol.DeclaredAccessibility == accessibility
             : Spells(symbol, keyword);
-
-        /// <summary>
-        /// `access=A`: the accessibility keywords the symbol's declaration writes, as an `access=`
-        /// value: "private_protected" for `private protected`, and "none" when it writes none, as a
-        /// field with no keyword or any local. A symbol from a referenced assembly has no
-        /// declaration to read, so it writes what the compiler records, except where C# implies
-        /// it: an interface or enum member's public, and an accessor's own property's. A member
-        /// the compiler generates in source, such as a default constructor, has no declaration, so
-        /// it writes no value at all, not even "none": null.
-        /// </summary>
-        public static string? WrittenAccess(ISymbol symbol)
-        {
-            if (IsGenerated(symbol))
-            {
-                return null;
-            }
-
-            if (!symbol.DeclaringSyntaxReferences.IsEmpty)
-            {
-                var written = Lists(symbol).SelectMany(list => list).Select(token => token.Kind()).ToList();
-                var isPrivate = written.Contains(SyntaxKind.PrivateKeyword);
-                var isProtected = written.Contains(SyntaxKind.ProtectedKeyword);
-                var isInternal = written.Contains(SyntaxKind.InternalKeyword);
-                return written.Contains(SyntaxKind.PublicKeyword) ? "public"
-                    : isPrivate && isProtected ? "private_protected"
-                    : isProtected && isInternal ? "protected_internal"
-                    : isPrivate ? "private"
-                    : isProtected ? "protected"
-                    : isInternal ? "internal"
-                    : "none";
-            }
-
-            var implied = symbol is INamespaceSymbol or ILocalSymbol or IParameterSymbol or ITypeParameterSymbol
-                || (symbol.ContainingType is { TypeKind: TypeKind.Interface or TypeKind.Enum } && symbol.DeclaredAccessibility == Accessibility.Public)
-                || (symbol is IMethodSymbol { AssociatedSymbol: { } property } && property.DeclaredAccessibility == symbol.DeclaredAccessibility);
-            return implied ? "none" : symbol.DeclaredAccessibility switch
-            {
-                Accessibility.Public => "public",
-                Accessibility.Internal => "internal",
-                Accessibility.Protected => "protected",
-                Accessibility.Private => "private",
-                Accessibility.ProtectedAndInternal => "private_protected",
-                Accessibility.ProtectedOrInternal => "protected_internal",
-                _ => "none",
-            };
-        }
 
         /// <summary>
         /// Whether the compiler generated the symbol in source code, as a default constructor or a

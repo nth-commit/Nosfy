@@ -378,11 +378,6 @@ namespace Nosfy.Compiler.Binding
                         return Fail<BoundEffect>(problems.Append(Error(accesses.Node.Span, "A 'require access=' gives the one accessibility each declaration must have")));
                     }
 
-                    if (keywords[0] == "none")
-                    {
-                        return Fail<BoundEffect>(problems.Append(Error(accesses.Node.Span, "A 'require' asks for a keyword, and 'access=none' is the lack of one; write 'require access=' with the keyword each declaration must have")));
-                    }
-
                     CheckVariables(verb.Text, part.Node, clauses, null, problems);
                     return problems.HasErrors() ? Fail<BoundEffect>(problems)
                         : Bound<BoundEffect>.Of(new BoundRequireModifier(keywords[0], declared)).With(problems);

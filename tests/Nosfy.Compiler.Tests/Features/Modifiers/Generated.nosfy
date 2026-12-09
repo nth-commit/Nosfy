@@ -1,15 +1,15 @@
 target "net8.0"
 
-// Tests of how code is written check the code as written. A member the compiler
-// generates, as a default constructor or a record's Equals, writes nothing, so no
-// 'access=' or 'modifier=' value holds for it, not even 'access=none'. A
-// declaration that can't write a keyword, as a record's positional property or an
-// explicit interface implementation, isn't reported by 'require'.
+// 'modifier=' checks the code as written, so a member the compiler generates, as
+// a record's Equals, writes no modifier. 'access=' is the accessibility C# works
+// out, so a generated default constructor is public. A declaration that can't
+// write a keyword, as a record's positional property or an explicit interface
+// implementation, isn't reported by 'require'.
 
-rule GEN001 "Public constructors, as written"
+rule GEN001 "Public constructors"
     forbid reference constructor access=public
 
-    example "a written constructor is public, and a generated one writes nothing" ```
+    example "a written constructor and a generated one are both public" ```
         public class Written
         {
             public Written() { }
@@ -22,25 +22,8 @@ rule GEN001 "Public constructors, as written"
             public static void M()
             {
                 _ = new [|Written|]();
-                _ = new Implicit();
+                _ = new [|Implicit|]();
             }
-        }
-        ```
-
-rule GEN002 "Constructors without an access keyword"
-    forbid reference constructor access=none
-
-    example "a generated constructor writes no keyword, but isn't 'access=none'" ```
-        public class Written
-        {
-            Written(int x) { }
-
-            public static Written Make() => new [|Written|](1);
-        }
-
-        public class Implicit
-        {
-            public static Implicit Make() => new Implicit();
         }
         ```
 
@@ -61,16 +44,16 @@ rule GEN003 "Virtual methods, as written"
         }
         ```
 
-rule GEN004 "Members say they are public"
+rule GEN004 "Members are public"
     require access=public
         on property or method
 
-    example "positional properties and explicit implementations can't say it; an interface member can" ```
+    example "positional properties and explicit implementations can't say it, and an interface member is public" ```
         public record Order(int Id);
 
         public interface IPort
         {
-            void [|Open|]();
+            void Open();
         }
 
         public class Port : IPort

@@ -93,7 +93,7 @@ rule NAM004 "Private instance fields are _camelCase"
     message "Field {declaration} should be named {expected}"
 
     require prefix="_" capitalization=camel_case
-        on field access=private|none
+        on field access=private
             except
                 modifier=static
                 modifier=const

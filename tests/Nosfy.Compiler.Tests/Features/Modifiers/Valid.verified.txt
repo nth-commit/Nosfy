@@ -1,14 +1,18 @@
-matched Public (8,24): class Outer
-   8 |         public class [|Outer|]
+matched Public (9,24): class Outer
+   9 |         public class [|Outer|]
      |                        ^^^^^
 
-matched Public (10,26): field Outer.A
-  10 |             public int [|A|];
+matched Public (11,26): field Outer.A
+  11 |             public int [|A|];
      |                          ^
 
-matched Public (20,27): method Outer.M(int)
-  20 |             public void [|M|](int p) { }
+matched Public (21,27): method Outer.M(int)
+  21 |             public void [|M|](int p) { }
      |                           ^
+
+matched Public (26,20): method IPort.Open()
+  26 |             void [|Open|]();
+     |                    ^^^^
 
 matched Internal (40,28): field Outer.B
   40 |             internal int [|B|];
@@ -18,6 +22,10 @@ matched Internal (52,30): interface IPort
   52 |         internal interface [|IPort|]
      |                              ^^^^^
 
+matched Internal (57,17): class Hidden
+  57 |         class [|Hidden|] { }
+     |                 ^^^^^^
+
 matched Protected (69,29): field Outer.C
   69 |             protected int [|C|];
      |                             ^
@@ -25,6 +33,14 @@ matched Protected (69,29): field Outer.C
 matched Private (98,27): field Outer.D
   98 |             private int [|D|];
      |                           ^
+
+matched Private (101,19): field Outer.G
+ 101 |             int [|G|];
+     |                   ^
+
+matched Private (103,21): class Outer.Inner
+ 103 |             class [|Inner|] { }
+     |                     ^^^^^
 
 matched ProtectedInternal (125,38): field Outer.E
  125 |             protected internal int [|E|];
@@ -70,40 +86,8 @@ matched NotPublic (188,30): interface IPort
  188 |         internal interface [|IPort|]
      |                              ^^^^^
 
-matched NotPublic (190,20): method IPort.Open()
- 190 |             void [|Open|]();
-     |                    ^^^^
-
 matched NotPublic (193,17): class Hidden
  193 |         class [|Hidden|] { }
      |                 ^^^^^^
 
-matched None (204,19): field Outer.G
- 204 |             int [|G|];
-     |                   ^
-
-matched None (206,21): class Outer.Inner
- 206 |             class [|Inner|] { }
-     |                     ^^^^^
-
-matched None (208,33): parameter p in Outer.M(int)
- 208 |             public void M(int [|p|]) { }
-     |                                 ^
-
-matched None (213,20): method IPort.Open()
- 213 |             void [|Open|]();
-     |                    ^^^^
-
-matched None (216,17): class Hidden
- 216 |         class [|Hidden|] { }
-     |                 ^^^^^^
-
-matched PrivateToCSharp (228,27): field Outer.D
- 228 |             private int [|D|];
-     |                           ^
-
-matched PrivateToCSharp (229,19): field Outer.G
- 229 |             int [|G|];
-     |                   ^
-
-Examples: 9 passed, 0 failed.
+Examples: 7 passed, 0 failed.

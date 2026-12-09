@@ -203,13 +203,11 @@ A parameter list follows a name or a declaration header: `System.Console.WriteLi
 
 A symbol from a referenced assembly has no declaration to read. It writes a keyword when the compiler records it and C# doesn't imply it, by the list above. `async` and `partial` don't survive compilation, so they never hold for one. A member the compiler generates in source writes no keyword, so no `modifier=` value holds for it.
 
-`access=A` holds for a declaration that writes the accessibility keywords `A`. The values are `public`, `internal`, `protected`, `private`, `private_protected`, `protected_internal` and `none`. Each matches those keywords alone: `access=internal` doesn't hold for `protected internal`. `access=none` holds for a declaration that writes no accessibility keyword, whatever C# makes of it: a member without one, which is private, a top-level type without one, which is internal, an interface member, and every parameter, local and namespace. For what C# makes private, write `access=private|none`.
+`access=A` holds for a declaration whose accessibility, as C# works it out, is `A`, defaults included. The values are `public`, `internal`, `protected`, `private`, `private_protected` and `protected_internal`. A member or nested type without a keyword is `private`, a top-level type without one is `internal`, and an interface or enum member is `public`. Each value is that accessibility alone: `access=internal` doesn't hold for `protected internal`. Parameters, locals and namespaces have no accessibility, so no `access=` value holds for them.
 
-A symbol from a referenced assembly writes the accessibility the compiler records, except where C# implies it: an interface or enum member's `public`, and an accessor's when it is its property's. A member the compiler generates in source, such as a default constructor or a record's `Equals`, writes nothing: no `access=` value holds for it, not even `access=none`.
+`modifier=` reads the keywords written and `access=` the accessibility C# works out, because rules mean different things by them. A modifier is almost always written when it applies, while accessibility is often left to its default, and a rule about private members means what C# makes private. To require that accessibility keywords are written, use the IDE0040 analyzer that ships with the .NET SDK.
 
-Both tests check the code as it is written, so a rule says what a reader sees on the declaration. See [What Nosfy describes](architecture.md#what-nosfy-describes).
-
-Both take alternatives with `|`: `modifier=static|const`, `access=internal|private`. Either holds when one of the alternatives does.
+Both take alternatives with `|`: `modifier=static|const`, `access=public|protected`. Either holds when one of the alternatives does.
 
 ### Tests that share a line
 

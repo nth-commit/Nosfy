@@ -12,7 +12,7 @@ Terms used throughout:
 - **Subject**: the thing a condition tests: a symbol, a declaration, a type or the occurrence itself.
 - **Test**: one condition that holds or doesn't hold for a subject, such as `modifier=static`, `System.Console` or `returns bool`.
 - **Clause**: a line under the verb that starts with a clause word (`on`, `inside`, `outside`, `via`, `not via`, `where`) and says where the occurrence is.
-- **Code as written**: a test of how a declaration is written checks the keywords it writes, not what C# implies. `modifier=static` doesn't hold for a const, and `access=private` doesn't hold for a field without an access keyword. A symbol from a referenced assembly has no text, so it writes what the compiler records, less what C# implies.
+- **Code as written**: `modifier=` checks the keywords a declaration writes, not what C# implies. `modifier=static` doesn't hold for a const. A symbol from a referenced assembly has no text, so it writes what the compiler records, less what C# implies. `access=` is the exception: it is the accessibility C# works out (section 6.9).
 - "Is an error" means the compiler reports a diagnostic and generates no analyzer for the file. Section 12 gives each error's ID and message.
 
 ## 1. Overview
@@ -225,7 +225,7 @@ suffix="Async"
 word="Manager"|"Helper"
 capitalization=pascal_case
 modifier=static|const
-access=private|none
+access=private|protected
 file="{name}.cs"
 ```
 
@@ -623,7 +623,7 @@ The word after the verb names what the rule flags. A selector or a bare name nev
 | `conversion C1 to C2` | Each value whose type matches C1, used as a type matching C2 that doesn't match C1 | `forbid` |
 | `[A]` | Each attribute A, or one deriving from A, on a declaration | `forbid`, `require` |
 | `modifier=K` | Each keyword K a declaration writes. One keyword | `forbid`, `require` |
-| `access=A` | The accessibility keywords a declaration writes. One value, not `none` | `require` |
+| `access=A` | A declaration's accessibility. One value | `require` |
 | `prefix=`, `suffix=`, `word=`, `capitalization=` | A declaration's name. The facets of one name share the line | `forbid`, `require` |
 | `file="glob"` | The document a top-level type is declared in. One glob | `forbid`, `require` |
 | `base C` | A declaration's base types | `require` |
@@ -750,12 +750,11 @@ require access=internal
         not nested
 ```
 
-`require access=A` reports each declaration that `on` matches and that doesn't write the accessibility keywords A, a declaration that writes no access keyword included. A is one of `public`, `internal`, `protected`, `private`, `private_protected` and `protected_internal` (section 6.9).
+`require access=A` reports each declaration that `on` matches and whose accessibility, as C# works it out, isn't A. A class without a keyword is internal, so the rule above doesn't report it. Its derived fix writes A in place of the accessibility keywords written. A is one of `public`, `internal`, `protected`, `private`, `private_protected` and `protected_internal` (section 6.9).
 
 Edge cases:
 
 - As an occurrence, `access=` takes one value. `require access=public|internal` is an error.
-- `require access=none` is an error: there is no keyword to require.
 - `forbid access=A` is NOSFY002. Test `access=` under `on`, or require the accessibility each declaration must have.
 
 #### 5.3.6 Name facets
@@ -1193,29 +1192,31 @@ Edge cases:
 ### 6.9 `access=`
 
 ```text
-on field access=private|none
+on field access=private
 on method access=public
 ```
 
-`access=A` holds for a declaration that writes the accessibility keywords A:
+`access=A` holds for a declaration whose accessibility, as C# works it out, is A, defaults included:
 
-| Value | Holds for a declaration that writes |
+| Value | Accessibility |
 | --- | --- |
-| `public` | `public` |
-| `internal` | `internal` |
-| `protected` | `protected` |
-| `private` | `private` |
+| `public` | Public, as a member with `public` or an interface or enum member |
+| `internal` | Internal, as a top-level type with `internal` or without a keyword |
+| `protected` | Protected |
+| `private` | Private, as a member or nested type with `private` or without a keyword |
 | `private_protected` | `private protected` |
 | `protected_internal` | `protected internal` |
-| `none` | No accessibility keyword |
 
-Each value matches those keywords alone: `access=internal` doesn't hold for `protected internal`. `access=none` holds for a declaration that writes no accessibility keyword, whatever C# makes of it: a member without one, which is private, a top-level type without one, which is internal, an interface member, and every parameter, local and namespace. For what C# makes private, write `access=private|none`.
+Each value is that accessibility alone: `access=internal` doesn't hold for `protected internal`.
 
 Edge cases:
 
 - `|` separates alternatives, and the test holds when one does.
-- A symbol from a referenced assembly writes the accessibility the compiler records, except where C# implies it: an interface or enum member's `public`, and an accessor's when it is its property's.
-- A member the compiler generates in source, such as a default constructor or a record's `Equals`, writes nothing: no `access=` value holds for it, not even `access=none`.
+- Parameters, locals, type parameters and namespaces have no accessibility, so no value holds for them.
+- An accessor has its property's accessibility unless it writes its own.
+- A member the compiler generates in source has the accessibility the compiler gives it: a default constructor of a class is public.
+- A symbol from a referenced assembly has the accessibility the compiler records.
+- Unlike `modifier=`, `access=` doesn't read the keywords written. To require that accessibility keywords are written, use the IDE0040 analyzer from the .NET SDK.
 
 ### 6.10 `modifier=`
 
@@ -1524,7 +1525,7 @@ This works after `reference` (whose block is the tests under the verb), `require
 
 Two forms put more than one test on a line:
 
-- **Tests without an operand**: a kind, `[A]`, `modifier=`, `access=`, `file=` and the facets of one name. They share a line in any order, each with an optional `not` before it, and each holds (AND): `type not nested`, `class not modifier=abstract access=public`, `[Xunit.Fact] method access=public`, `field access=private|none not modifier=static|const`, `interface prefix="I" capitalization=pascal_case file="I*.cs"`. A parameter list may follow the last of them and goes with it. The docs write the kind first, then attributes, then `key=` tests, though examples also put an attribute first.
+- **Tests without an operand**: a kind, `[A]`, `modifier=`, `access=`, `file=` and the facets of one name. They share a line in any order, each with an optional `not` before it, and each holds (AND): `type not nested`, `class not modifier=abstract access=public`, `[Xunit.Fact] method access=public`, `field access=private not modifier=static|const`, `interface prefix="I" capitalization=pascal_case file="I*.cs"`. A parameter list may follow the last of them and goes with it. The docs write the kind first, then attributes, then `key=` tests, though examples also put an attribute first.
 - **An `or` chain** of single tests: `System.DateTime.Now or System.DateTime.UtcNow`.
 
 A keyword and its operand share a line: `returns bool`, `base class modifier=abstract`, `declared in Contoso.**`, `not modifier=static`, `on interface`. The operand of `base`, `any`, `returns` and `declared in` is the rest of the line.
@@ -1931,7 +1932,7 @@ Tokens:
 
 The rule ID is an `IDENT`; its form is checked after parsing. Inside parentheses the lexer emits no layout tokens.
 
-The grammar accepts some text that later checks reject. Those checks are in section 12, among them: the order of a rule's lines, which clauses go with which occurrence, a test after a clause or under a part, the reach of `base`, `any`, `returns` and `declared in` over the rest of an `or` chain, the grouping of a name's facets and the `not` before them, an `or` side of several tests, `inside not` and `outside not`, one value in an occurrence's `modifier=`, `access=` and `file=`, `require access=none`, type arguments and type variables where they aren't supported, and placeholder use.
+The grammar accepts some text that later checks reject. Those checks are in section 12, among them: the order of a rule's lines, which clauses go with which occurrence, a test after a clause or under a part, the reach of `base`, `any`, `returns` and `declared in` over the rest of an `or` chain, the grouping of a name's facets and the `not` before them, an `or` side of several tests, `inside not` and `outside not`, one value in an occurrence's `modifier=`, `access=` and `file=`, type arguments and type variables where they aren't supported, and placeholder use.
 
 ## 12. Diagnostics
 
@@ -2024,7 +2025,6 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | An `on` whose declarations can't have the part | NOSFY003 | `This rule's declarations are namespaces, which can't be 'sealed', so it would never report; 'modifier=sealed' goes on classes, methods, properties and events` |
 | `require modifier=const` | NOSFY003 | `A const needs a constant value, so adding the keyword can't meet 'require modifier=const'; use 'forbid' for the declarations that must not be const` |
 | Several values in an occurrence | NOSFY003 | `A 'forbid modifier=' takes one keyword; for several, use a 'case' for each`; `A 'require access=' gives the one accessibility each declaration must have`; `A 'require file=' gives the one file name each type must be declared in` |
-| `require access=none` | NOSFY003 | `A 'require' asks for a keyword, and 'access=none' is the lack of one; write 'require access=' with the keyword each declaration must have` |
 | `require word=` | NOSFY003 | `A 'require' with 'word=' can't say which name would satisfy it; require a 'prefix=' or 'suffix=', or use 'word=' in a 'forbid'` |
 | `require file=` with `*` or `?` | NOSFY003 | `A 'require file=' with a wildcard can't say which file name would satisfy it; give the whole name, as in 'file="{name}.cs"'` |
 | A type variable that the occurrence uses and nothing binds | NOSFY003 | `Nothing binds '$T'; bind it in a 'base' line under 'on', as in 'on class' with 'base IValidator<$T>' under it, or write '_' for any type` |
