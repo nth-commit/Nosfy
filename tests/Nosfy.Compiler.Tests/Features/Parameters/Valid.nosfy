@@ -86,7 +86,7 @@ rule PAR003 "Each type among the parameters"
 
 rule PAR004 "A generic type definition matches each construction"
     forbid System.String.Join
-        parameters (string, Generic.IEnumerable<>)
+        parameters (string, Generic.IEnumerable<_>)
 
     example "as declared, IEnumerable<string> and IEnumerable<T>" ```
         using System.Collections.Generic;

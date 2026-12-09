@@ -10,8 +10,8 @@ error NOSFY003 (12,9): 'expression' tests whether a reference or conversion is i
   12 |         expression
      |         ^^^^^^^^^^
 
-error NOSFY003 (15,44): 'expression' tests whether an occurrence is inside an expression tree, but selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; put it among the effect's conditions
-  15 |     forbid System.Linq.IQueryable<> as not expression
-     |                                            ^^^^^^^^^^
+error NOSFY003 (15,45): 'expression' tests whether an occurrence is inside an expression tree, but selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; put it among the effect's conditions
+  15 |     forbid System.Linq.IQueryable<_> as not expression
+     |                                             ^^^^^^^^^^
 
 No analyzer generated.

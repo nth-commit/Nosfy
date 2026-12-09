@@ -193,11 +193,18 @@ namespace Nosfy.Engine
         };
 
         /// <summary>Whether <paramref name="type"/> is <paramref name="target"/>, a construction of it, or derives from or implements it.</summary>
-        internal static bool IsOrInherits(ITypeSymbol type, INamedTypeSymbol target)
+        internal static bool IsOrInherits(ITypeSymbol type, INamedTypeSymbol target) => IsOrInherits(type, target, null);
+
+        /// <summary>
+        /// Whether <paramref name="type"/> is <paramref name="target"/>, a construction of it, or
+        /// derives from or implements it, where the construction's type arguments match
+        /// <paramref name="arguments"/> when there are any.
+        /// </summary>
+        private static bool IsOrInherits(ITypeSymbol type, INamedTypeSymbol target, TypeArguments? arguments)
         {
             for (var current = type; current != null; current = current.BaseType)
             {
-                if (SymbolEqualityComparer.Default.Equals(current.OriginalDefinition, target))
+                if (IsConstruction(current, target, arguments))
                 {
                     return true;
                 }
@@ -210,7 +217,7 @@ namespace Nosfy.Engine
 
             foreach (var @interface in type.AllInterfaces)
             {
-                if (SymbolEqualityComparer.Default.Equals(@interface.OriginalDefinition, target))
+                if (IsConstruction(@interface, target, arguments))
                 {
                     return true;
                 }
@@ -218,6 +225,9 @@ namespace Nosfy.Engine
 
             return false;
         }
+
+        private static bool IsConstruction(ITypeSymbol type, INamedTypeSymbol target, TypeArguments? arguments) =>
+            SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, target) && (arguments == null || arguments.Match(type));
 
         private static IEnumerable<ITypeSymbol> DerivesFrom(ISymbol symbol)
         {
@@ -609,25 +619,28 @@ namespace Nosfy.Engine
         private sealed class SymbolReferencePredicate : SymbolPredicate
         {
             private readonly string _reference;
+            private readonly string[]? _arguments;
 
             public SymbolReferencePredicate(string reference)
             {
                 _reference = reference;
+                TypeArguments.Split(reference, out _arguments);
             }
 
             internal override SymbolTest Bind(Binding binding)
             {
+                // A reference with type arguments resolves to its generic definition.
                 var targets = binding.Resolve(_reference);
-                if (targets.IsEmpty)
+                if (targets.IsEmpty || !TypeArguments.TryResolve(binding.Compilation, _arguments, out var arguments))
                 {
-                    // The referenced library isn't part of this compilation: nothing can use it.
+                    // The referenced library, or a type argument's, isn't part of this compilation: nothing can use it.
                     return (_, _, _, _) => false;
                 }
 
                 var namespaces = targets.OfType<INamespaceSymbol>().Select(n => n.ToDisplayString()).ToImmutableArray();
                 var types = targets.OfType<INamedTypeSymbol>().ToImmutableArray();
                 var members = targets.Where(t => !(t is INamedTypeSymbol) && !(t is INamespaceSymbol)).ToImmutableArray();
-                return (symbol, _, _, _) => Matches(symbol, namespaces, types, members);
+                return (symbol, _, _, _) => Matches(symbol, namespaces, types, members, arguments);
             }
 
             /// <summary>
@@ -655,7 +668,8 @@ namespace Nosfy.Engine
                 member is IMethodSymbol { IsStatic: true, Parameters.Length: > 0 } method
                 && method.Parameters[method.Parameters.Length - 1].Type is INamedTypeSymbol { Name: "ReadOnlySpan" };
 
-            private static bool Matches(ISymbol symbol, ImmutableArray<string> namespaces, ImmutableArray<INamedTypeSymbol> types, ImmutableArray<ISymbol> members)
+            /// <param name="arguments">The type arguments written after the name; a member then matches only as a generic method constructed with them.</param>
+            private static bool Matches(ISymbol symbol, ImmutableArray<string> namespaces, ImmutableArray<INamedTypeSymbol> types, ImmutableArray<ISymbol> members, TypeArguments? arguments)
             {
                 switch (symbol)
                 {
@@ -665,7 +679,7 @@ namespace Nosfy.Engine
                     case ITypeSymbol type:
                         foreach (var target in types)
                         {
-                            if (IsOrInherits(type, target))
+                            if (IsOrInherits(type, target, arguments))
                             {
                                 return true;
                             }
@@ -673,6 +687,11 @@ namespace Nosfy.Engine
 
                         return false;
                     default:
+                        if (arguments != null && !(symbol is IMethodSymbol method && arguments.Match(method.TypeArguments)))
+                        {
+                            return false;
+                        }
+
                         foreach (var target in members)
                         {
                             if (IsOrOverrides(symbol, target))
@@ -888,7 +907,7 @@ namespace Nosfy.Engine
             internal override SymbolTest Bind(Binding binding)
             {
                 var types = _types
-                    .Select(t => SymbolResolver.Resolve(binding.Compilation, t).OfType<ITypeSymbol>().ToImmutableArray())
+                    .Select(t => TypePattern.Resolve(binding.Compilation, t))
                     .ToArray();
                 if (types.Any(t => t.IsEmpty))
                 {
@@ -929,10 +948,10 @@ namespace Nosfy.Engine
                 }
             }
 
-            private static bool Exactly((ITypeSymbol Used, ITypeSymbol Declared)[] signature, ImmutableArray<ITypeSymbol>[] types) =>
+            private static bool Exactly((ITypeSymbol Used, ITypeSymbol Declared)[] signature, ImmutableArray<TypePattern>[] types) =>
                 signature.Length == types.Length && signature.Select((p, i) => Matches(p, types[i])).All(m => m);
 
-            private static bool Contains((ITypeSymbol Used, ITypeSymbol Declared)[] signature, ImmutableArray<ITypeSymbol>[] types)
+            private static bool Contains((ITypeSymbol Used, ITypeSymbol Declared)[] signature, ImmutableArray<TypePattern>[] types)
             {
                 var unused = signature.ToList();
                 foreach (var type in types)
@@ -949,15 +968,8 @@ namespace Nosfy.Engine
                 return true;
             }
 
-            private static bool Matches((ITypeSymbol Used, ITypeSymbol Declared) parameter, ImmutableArray<ITypeSymbol> types) =>
-                types.Any(t => Is(parameter.Used, t) || Is(parameter.Declared, t));
-
-            /// <summary>The type itself; for a generic type definition, any construction of it too.</summary>
-            private static bool Is(ITypeSymbol type, ITypeSymbol target) =>
-                SymbolEqualityComparer.Default.Equals(type, target)
-                || target is INamedTypeSymbol { IsGenericType: true } definition
-                    && SymbolEqualityComparer.Default.Equals(definition, definition.OriginalDefinition)
-                    && SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, definition);
+            private static bool Matches((ITypeSymbol Used, ITypeSymbol Declared) parameter, ImmutableArray<TypePattern> types) =>
+                types.Any(t => t.Matches(parameter.Used) || t.Matches(parameter.Declared));
         }
 
         private sealed class AttributePredicate : SymbolPredicate

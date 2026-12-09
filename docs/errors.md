@@ -26,7 +26,7 @@ These features are NOSFY002 today:
 | Feature | Docs |
 |---|---|
 | `assembly` condition | [Symbols](conditions.md#symbols) |
-| Closed generic type names, such as `IHandler<Foo, Bar>` | [Symbol names](conditions.md#symbol-names) |
+| Type arguments other than `_` before a name's last part (`Task<int>.Result`), after `attribute`, and in patterns with wildcards | [Type arguments](conditions.md#type-arguments) |
 | `remove statement` fix action | [Actions](fixes.md#actions) |
 | `todo` fix action | [Actions](fixes.md#actions) |
 | `on symbol` for a rule that flags references | [Targets](fixes.md#targets) |

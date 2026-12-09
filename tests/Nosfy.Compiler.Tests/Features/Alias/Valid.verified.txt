@@ -1,25 +1,29 @@
-reported ALI001 (warning) (13,67): Through a namespace alias
-  13 |             public object M() => new System.Collections.Generic.[|List<int>|]();
+reported ALI001 (warning) (14,67): Through a namespace alias
+  14 |             public object M() => new System.Collections.Generic.[|List<int>|]();
      |                                                                   ^^^^^^^^^
 
-reported ALI002 (warning) (23,49): Through a type alias
-  23 |             public void M() => System.Console.[|WriteLine|]();
+reported ALI002 (warning) (24,49): Through a type alias
+  24 |             public void M() => System.Console.[|WriteLine|]();
      |                                                 ^^^^^^^^^
 
-reported ALI003 (warning) (33,44): In a pattern
-  33 |             public void M() => System.IO.[|File|].[|Delete|]("x");
+reported ALI003 (warning) (34,44): In a pattern
+  34 |             public void M() => System.IO.[|File|].[|Delete|]("x");
      |                                            ^^^^
 
-reported ALI003 (warning) (33,53): In a pattern
-  33 |             public void M() => System.IO.[|File|].[|Delete|]("x");
+reported ALI003 (warning) (34,53): In a pattern
+  34 |             public void M() => System.IO.[|File|].[|Delete|]("x");
      |                                                     ^^^^^^
 
-reported ALI004 (warning) (41,12): The whole name, where a name is expected
-  41 |         [[|System.Obsolete|]]
+reported ALI004 (warning) (42,12): The whole name, where a name is expected
+  42 |         [[|System.Obsolete|]]
      |            ^^^^^^^^^^^^^^^
 
-reported ALI005 (warning) (51,53): Full names still resolve as written
-  51 |             public void M() => System.Environment.[|Exit|](1);
+reported ALI005 (warning) (52,53): Full names still resolve as written
+  52 |             public void M() => System.Environment.[|Exit|](1);
      |                                                     ^^^^
 
-Examples: 5 passed, 0 failed.
+reported ALI006 (warning) (66,40): Inside a type argument, nested ones included
+  66 |             public object M() => new [|Dictionary<Stream, List<StringBuilder>>|]();
+     |                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Examples: 7 passed, 0 failed.

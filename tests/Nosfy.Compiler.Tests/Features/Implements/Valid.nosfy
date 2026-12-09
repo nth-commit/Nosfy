@@ -46,7 +46,7 @@ selector Walkers
         ```
 
 selector Handlers
-    implements Zoo.IHandler<,>
+    implements Zoo.IHandler<_, _>
     not abstract
 
     // An open generic matches every construction. This is the sample's Handler
@@ -70,7 +70,7 @@ selector Handlers
         ```
 
 selector AnyHandler
-    implements Zoo.IHandler<,>
+    implements Zoo.IHandler<_, _>
 
     example ```
         using Contoso.Zoo;

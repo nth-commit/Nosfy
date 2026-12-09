@@ -1,0 +1,13 @@
+error NOSFY011 (3,44): 'Strng' doesn't name a type in the examples' references (netstandard2.0)
+   3 |     forbid System.Collections.Generic.List<Strng>
+     |                                            ^^^^^
+
+error NOSFY011 (6,44): 'System.Console.Out' doesn't name a type in the examples' references (netstandard2.0)
+   6 |     forbid System.Collections.Generic.List<System.Console.Out>
+     |                                            ^^^^^^^^^^^^^^^^^^
+
+error NOSFY011 (9,76): 'Strng' doesn't name a type in the examples' references (netstandard2.0)
+   9 |     forbid System.Collections.Generic.List<System.Collections.Generic.List<Strng>>
+     |                                                                            ^^^^^
+
+Examples: 0 passed, 0 failed.

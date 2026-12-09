@@ -1,0 +1,136 @@
+target "net8.0"
+
+prelude ```
+    namespace Contoso.Zoo
+    {
+        public interface IHandler<TRequest> { }
+        public interface IHandler<TRequest, TResult> { }
+        public class Box<T> { }
+
+        public record Command;
+        public record OtherCommand;
+    }
+    ```
+
+// A type argument other than `_` matches that type, by identity: a closed
+// generic matches only its own construction.
+rule TYA001 "A closed generic: one construction"
+    forbid System.Collections.Generic.List<int>
+
+    example ```
+        public class C
+        {
+            public object M() => new System.Collections.Generic.[|List<int>|]();
+        }
+        ```
+
+    nonexample ```
+        public class C
+        {
+            public object M() => new System.Collections.Generic.List<long>();
+        }
+        ```
+
+// `_` matches any one type argument, so `<_, _>` is every construction. It
+// mixes with types.
+selector CommandHandlers
+    implements Contoso.Zoo.IHandler<Contoso.Zoo.Command, _>
+
+    example ```
+        using Contoso.Zoo;
+
+        public class [|Returns|] : IHandler<Command, int> { }
+        public class [|Inherits|] : Returns { }
+        public class Other : IHandler<OtherCommand, int> { }
+        public class OneArgument : IHandler<Command> { }
+        public class Generic<TRequest> : IHandler<TRequest, int> { }
+        ```
+
+// A type argument is a type, not a type that derives from it.
+selector ObjectHandlers
+    implements Contoso.Zoo.IHandler<object>
+
+    example ```
+        using Contoso.Zoo;
+
+        public class [|Objects|] : IHandler<object> { }
+        public class Commands : IHandler<Command> { }
+        ```
+
+// Nullable annotations don't count, so `string` matches `string?`.
+selector StringHandlers
+    implements Contoso.Zoo.IHandler<string>
+
+    example ```
+        #nullable enable
+        using Contoso.Zoo;
+
+        public class [|Strings|] : IHandler<string> { }
+        public class [|MaybeStrings|] : IHandler<string?> { }
+        ```
+
+// A type argument can be a generic type, with type arguments of its own.
+selector ListHandlers
+    implements Contoso.Zoo.IHandler<System.Collections.Generic.List<_>>
+
+    example ```
+        using Contoso.Zoo;
+        using System.Collections.Generic;
+
+        public class [|Lists|] : IHandler<List<Command>> { }
+        public class [|Numbers|] : IHandler<List<int>> { }
+        public class Sets : IHandler<HashSet<Command>> { }
+        ```
+
+selector IntBoxes
+    derives Contoso.Zoo.Box<int>
+
+    example ```
+        using Contoso.Zoo;
+
+        public class [|IntBox|] : Box<int> { }
+        public class [|Deeper|] : IntBox { }
+        public class StringBox : Box<string> { }
+        ```
+
+rule TYA002 "Return types"
+    forbid method returns System.Threading.Tasks.Task<int>
+
+    example ```
+        public class C
+        {
+            public System.Threading.Tasks.Task<int> Count() => null;
+            public System.Threading.Tasks.Task<string> Name() => null;
+        }
+
+        public class D
+        {
+            public int M(C c) => c.[|Count|]().Result + c.Name().Result.Length;
+        }
+        ```
+
+rule TYA003 "Parameter types"
+    forbid System.String.Join
+        parameters (string, System.Collections.Generic.IEnumerable<string>)
+
+    example ```
+        public class C
+        {
+            public string M(System.Collections.Generic.List<string> names, System.Collections.Generic.List<int> numbers) =>
+                string.[|Join|](", ", names) + string.Join(", ", numbers);
+        }
+        ```
+
+// A generic method's type arguments, at a call.
+rule TYA004 "Generic methods"
+    forbid System.Linq.Enumerable.Cast<int>
+
+    example ```
+        using System.Linq;
+
+        public class C
+        {
+            public object M(System.Collections.IEnumerable items) =>
+                items.[|Cast<int>|]().Concat(items.Cast<long>().Select(x => (int)x));
+        }
+        ```

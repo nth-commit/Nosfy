@@ -187,13 +187,16 @@ namespace Nosfy.Compiler.Language
 
         /// <remarks>
         /// <para>
-        /// An open generic matches every construction of that definition.
+        /// A type argument is a type, matched by identity, or <c>_</c> for any
+        /// type, so <c>IHandler&lt;_, _&gt;</c> matches every construction of the
+        /// definition. Only a name's last part may have type arguments other
+        /// than <c>_</c>.
         /// </para>
         /// <para>
-        /// <c>'&lt;' ','* '&gt;'</c>: open generic: IHandler&lt;,&gt;
+        /// <c>'&lt;' ','* '&gt;'</c>: the empty form, as in IHandler&lt;,&gt;, is an error that suggests IHandler&lt;_, _&gt;
         /// </para>
         /// <para>
-        /// <c>'&lt;' TypeRef ( ',' TypeRef )* '&gt;'</c>: closed generic: IHandler&lt;Foo, Bar&gt;
+        /// <c>'&lt;' TypeRef ( ',' TypeRef )* '&gt;'</c>: type arguments: IHandler&lt;Command, _&gt;
         /// </para>
         /// </remarks>
         public sealed partial class GenericSuffixSyntax
@@ -391,12 +394,11 @@ namespace Nosfy.Compiler.Language
         /// twice). Selects overloads. Holds only
         /// for methods and indexers. A parameter
         /// matches its type as used or as
-        /// declared, so <c>IEnumerable&lt;&gt;</c> matches
+        /// declared, so <c>IEnumerable&lt;_&gt;</c> matches
         /// both Join(string, IEnumerable&lt;string&gt;)
-        /// and Join&lt;T&gt;(string, IEnumerable&lt;T&gt;).
-        /// A generic type definition matches each
-        /// of its constructions; a closed generic
-        /// type is not supported. An extension
+        /// and Join&lt;T&gt;(string, IEnumerable&lt;T&gt;),
+        /// and <c>IEnumerable&lt;string&gt;</c> only
+        /// the first. An extension
         /// method's receiver is its first
         /// parameter, whether it is called as an
         /// extension or as a static method.

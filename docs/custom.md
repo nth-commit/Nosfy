@@ -6,7 +6,7 @@ When a condition or fix can't be written in Nosfy, `custom` calls a C# method in
 rule MIN004 "Await tasks in async code"
     message "{site} blocks on {target}; await the task instead"
 
-    forbid System.Threading.Tasks.Task<>.Result or System.Threading.Tasks.Task.Wait
+    forbid System.Threading.Tasks.Task<_>.Result or System.Threading.Tasks.Task.Wait
         custom InAsyncCode
 
     fix "Await the task"
@@ -75,7 +75,7 @@ These are errors (NOSFY003):
 
 The analyzer looks up only the names a rule can match. A `custom` condition alone can match any name, so the analyzer then binds every name in the code. In a reference occurrence, a `custom` that no name narrows is a warning (NOSFY005).
 
-A name narrows a `custom` when it is joined to it by AND: a symbol name, a pattern with a name in it, or a selector or `or` made only of such names. MIN004 above names `Task<>.Result` and `Task.Wait`, so it binds only code that uses those names.
+A name narrows a `custom` when it is joined to it by AND: a symbol name, a pattern with a name in it, or a selector or `or` made only of such names. MIN004 above names `Task<_>.Result` and `Task.Wait`, so it binds only code that uses those names.
 
 ## Custom fixes
 

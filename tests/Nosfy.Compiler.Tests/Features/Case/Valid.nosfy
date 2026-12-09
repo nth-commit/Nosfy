@@ -127,7 +127,7 @@ rule CAS003 "No Obsolete without a replacement"
 rule CAS004 "Queries run asynchronously"
     case
         message "{symbol} is enumerated synchronously as {target}"
-        forbid System.Linq.IQueryable<> as System.Collections.IEnumerable
+        forbid System.Linq.IQueryable<_> as System.Collections.IEnumerable
 
         example ```
             using System.Collections.Generic;

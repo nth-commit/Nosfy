@@ -6,8 +6,8 @@ error NOSFY001 (5,12): '**' needs a dotted name, as in '**.Main'; use 'any' to m
    5 |     forbid **
      |            ^^
 
-error NOSFY002 (8,23): A closed generic type reference is not supported by this version of the rules compiler
+error NOSFY002 (8,27): A type argument in a pattern with wildcards is not supported by this version of the rules compiler
    8 |     forbid Contoso.**.List<int>
-     |                       ^^^^^^^^^
+     |                           ^^^^^
 
 No analyzer generated.

@@ -271,7 +271,12 @@ namespace Nosfy.Compiler.Binding
     /// `alias` already expanded.
     /// </param>
     /// <param name="Span">Where the reference is written in the rules file.</param>
-    public sealed record BoundSymbolPredicate(string Reference, TextSpan Span);
+    /// <param name="Arguments">
+    /// The names its type arguments mention, nested ones included, each of which must be a type.
+    /// The reference carries the arguments themselves, as in "Contoso.IHandler`2[Contoso.Command,_]",
+    /// where "_" is any type.
+    /// </param>
+    public sealed record BoundSymbolPredicate(string Reference, TextSpan Span, ImmutableArray<BoundName> Arguments);
 
     public sealed record BoundOrPredicate(ImmutableArray<BoundPredicate> Operands);
 
@@ -320,7 +325,8 @@ namespace Nosfy.Compiler.Binding
 
     /// <summary>A type's name, as in a parameter list.</summary>
     /// <param name="Reference">As for <see cref="BoundSymbolPredicate.Reference"/>.</param>
-    public sealed record BoundTypeName(string Reference, TextSpan Span);
+    /// <param name="Arguments">As for <see cref="BoundSymbolPredicate.Arguments"/>.</param>
+    public sealed record BoundTypeName(string Reference, TextSpan Span, ImmutableArray<BoundName> Arguments);
 
     /// <summary>`custom Name`: a static method on the generated analyzer's partial class.</summary>
     /// <param name="Form">How the method is called, by its signature.</param>

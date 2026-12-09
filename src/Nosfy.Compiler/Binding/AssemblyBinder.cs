@@ -82,7 +82,7 @@ namespace Nosfy.Compiler.Binding
                 return Fail<BoundProvides>(Error(span, "'provides' takes an exact name, or one followed by '.**' for everything under it, as in 'Contoso.Orders.**'"));
             }
 
-            return ReferenceBinder.BindName(names!, aliases).Select(name => new BoundProvides(name, below, span));
+            return ReferenceBinder.BindDeclaredName(names!, aliases).Select(name => new BoundProvides(name, below, span));
         }
 
         /// <summary>

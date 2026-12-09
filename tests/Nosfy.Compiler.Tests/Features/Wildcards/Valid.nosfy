@@ -94,7 +94,7 @@ selector Constructors
         ```
 
 selector PairHandler
-    Contoso.*.IHandler<,>
+    Contoso.*.IHandler<_, _>
 
     example "a generic suffix matches that arity only" ```
         namespace Contoso.Messaging

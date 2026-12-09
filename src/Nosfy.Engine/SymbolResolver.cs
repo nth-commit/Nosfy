@@ -12,9 +12,14 @@ namespace Nosfy.Engine
     /// </summary>
     public static class SymbolResolver
     {
-        /// <returns>The type, every overload of the member, or the namespace; empty when nothing matches.</returns>
+        /// <returns>
+        /// The type, every overload of the member, or the namespace; empty when nothing matches.
+        /// For a reference with type arguments, the generic definition; <see cref="TypeArguments"/>
+        /// holds the arguments.
+        /// </returns>
         public static ImmutableArray<ISymbol> Resolve(Compilation compilation, string reference)
         {
+            reference = TypeArguments.Split(reference, out _);
             var member = ResolveTypeOrMember(compilation, reference);
             if (!member.IsEmpty)
             {
@@ -62,12 +67,28 @@ namespace Nosfy.Engine
             return ImmutableArray<ISymbol>.Empty;
         }
 
-        /// <summary>A reference as a rules file writes it: <c>Cache&lt;,&gt;</c> for <c>Cache`2</c>.</summary>
-        public static string Display(string reference) => string.Join(".", reference.Split('.').Select(part =>
+        /// <summary>
+        /// A reference as a rules file writes it: <c>Cache&lt;_, _&gt;</c> for <c>Cache`2</c>, and
+        /// <c>Cache&lt;string, _&gt;</c> for <c>Cache`2[System.String,_]</c>.
+        /// </summary>
+        public static string Display(string reference)
         {
-            var (name, arity) = SplitArity(part);
-            return arity == 0 ? name : $"{name}<{new string(',', arity - 1)}>";
-        }));
+            var definition = TypeArguments.Split(reference, out var arguments);
+            var parts = definition.Split('.');
+            return string.Join(".", parts.Select((part, i) =>
+            {
+                var (name, arity) = SplitArity(part);
+                if (arity == 0)
+                {
+                    return name;
+                }
+
+                var written = i == parts.Length - 1 && arguments != null
+                    ? arguments.Select(argument => argument == TypeArguments.Any ? argument : Display(argument))
+                    : Enumerable.Repeat(TypeArguments.Any, arity);
+                return $"{name}<{string.Join(", ", written)}>";
+            }));
+        }
 
         private static ImmutableArray<ISymbol> Walk(INamedTypeSymbol type, string[] parts, int index)
         {

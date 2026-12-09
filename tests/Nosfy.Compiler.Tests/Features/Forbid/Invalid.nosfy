@@ -1,8 +1,8 @@
 rule FBD001 "A single name is a selector"
     forbid Unknown
 
-rule FBD002 "Closed generics"
-    forbid System.Collections.Generic.List<int>
+rule FBD002 "Open generics are written with '_'"
+    forbid System.Collections.Generic.Dictionary<,>
 
 rule FBD003 "A missing condition"
     forbid

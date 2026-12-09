@@ -66,13 +66,13 @@ A selector names a set of symbols. Rules use selectors, and selectors use other 
 
 | Select by | Example |
 |---|---|
-| Name | `System.Console`, `System.DateTime.Now`, `MediatR.IRequestHandler<,>` |
+| Name | `System.Console`, `System.DateTime.Now`, `MediatR.IRequestHandler<_, _>` |
 | Name shortened by `alias Mvc Microsoft.AspNetCore.Mvc` | `Mvc.ControllerBase`, `Mvc.**` |
 | Glob over full names | `Contoso.**.Infrastructure`, `**.Main` |
 | Kind | `class`, `interface`, `method`, `property`, `parameter`, `local_function` |
 | Modifier and accessibility | `static`, `abstract`, `async`, `public`, `private` |
 | Base type | `derives Microsoft.AspNetCore.Mvc.ControllerBase` |
-| Interface | `implements MediatR.IRequestHandler<,>` |
+| Interface | `implements MediatR.IRequestHandler<_, _>` |
 | Return or declared type | `returns bool`, `returns either …` |
 | Parameters | `parameters (string)`, `parameters contains (Newtonsoft.Json.JsonSerializerSettings)` |
 | Attribute | `attribute Xunit.Fact` |
@@ -86,7 +86,7 @@ Selectors from the samples:
 
 ```text
 selector Handler
-    implements MediatR.IRequestHandler<,>
+    implements MediatR.IRequestHandler<_, _>
     not abstract
 
 selector Awaitable
@@ -94,7 +94,7 @@ selector Awaitable
     returns either
         System.Threading.Tasks.Task
         System.Threading.Tasks.ValueTask
-        System.Threading.Tasks.ValueTask<>
+        System.Threading.Tasks.ValueTask<_>
 
 selector TestMethod
     method
@@ -123,7 +123,7 @@ selector Legacy
 
 ```text
 rule MIN004 "Await tasks in async code"
-    forbid System.Threading.Tasks.Task<>.Result or System.Threading.Tasks.Task.Wait
+    forbid System.Threading.Tasks.Task<_>.Result or System.Threading.Tasks.Task.Wait
         custom InAsyncCode
 ```
 
@@ -304,7 +304,7 @@ Selectors can have tests in the same way rules have tests:
 
 ````text
 selector Handler
-    implements MediatR.IRequestHandler<,>
+    implements MediatR.IRequestHandler<_, _>
     not abstract
 
     example ```

@@ -98,7 +98,7 @@ rule EXP002 "Expression trees can't format"
         ```
 
 rule EXP003 "Don't enumerate a query synchronously"
-    forbid System.Linq.IQueryable<> as System.Collections.IEnumerable
+    forbid System.Linq.IQueryable<_> as System.Collections.IEnumerable
         not expression
 
     example ```

@@ -32,12 +32,12 @@ prelude ```
     ```
 
 selector Query
-    System.Linq.IQueryable<>
+    System.Linq.IQueryable<_>
 
 rule CONV001 "Don't enumerate a query synchronously"
     message "{symbol} is used as {target} in {site}"
 
-    forbid System.Linq.IQueryable<> as System.Collections.IEnumerable
+    forbid System.Linq.IQueryable<_> as System.Collections.IEnumerable
 
     example "every way a query becomes a sequence" ```
         public class Orders
@@ -104,7 +104,7 @@ rule CONV002 "Only reports enumerate queries"
     message "{site} enumerates {symbol}"
 
     // Selectors on either side; `to` tests the declarations around the conversion.
-    restrict Query as System.Collections.Generic.IEnumerable<>
+    restrict Query as System.Collections.Generic.IEnumerable<_>
         to Reports.**
 
     example ```
@@ -127,8 +127,8 @@ rule CONV002 "Only reports enumerate queries"
 
 rule CONV003 "Queries in pages only"
     // The other conditions test the type converted from, and `in` where the conversion is.
-    forbid System.Linq.IQueryable<> as System.Collections.IEnumerable
-        not System.Linq.IOrderedQueryable<>
+    forbid System.Linq.IQueryable<_> as System.Collections.IEnumerable
+        not System.Linq.IOrderedQueryable<_>
         in Pages.**
 
     example ```

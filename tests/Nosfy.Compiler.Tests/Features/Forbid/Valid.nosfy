@@ -35,7 +35,7 @@ rule FBD003 "A virtual member: its overrides too"
         ```
 
 rule FBD004 "An open generic: every construction"
-    forbid System.Collections.Generic.List<>
+    forbid System.Collections.Generic.List<_>
 
     example ```
         public class C

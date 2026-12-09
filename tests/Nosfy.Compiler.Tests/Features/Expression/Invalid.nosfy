@@ -12,4 +12,4 @@ rule BAD002 "Expression with an attribute occurrence"
         expression
 
 rule BAD003 "Expression on a side of as"
-    forbid System.Linq.IQueryable<> as not expression
+    forbid System.Linq.IQueryable<_> as not expression

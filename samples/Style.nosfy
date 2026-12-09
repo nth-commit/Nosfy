@@ -25,7 +25,7 @@ selector Awaitable
     returns either
         System.Threading.Tasks.Task
         System.Threading.Tasks.ValueTask
-        System.Threading.Tasks.ValueTask<>
+        System.Threading.Tasks.ValueTask<_>
 
 rule STYLE001 "Interfaces start with I"
     severity warning

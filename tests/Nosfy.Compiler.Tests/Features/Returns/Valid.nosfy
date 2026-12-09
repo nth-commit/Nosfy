@@ -129,7 +129,7 @@ selector Sequences
         ```
 
 selector Nullables
-    returns System.Nullable<>
+    returns System.Nullable<_>
 
     example ```
         public class Order
@@ -189,7 +189,7 @@ selector Generic
         ```
 
 selector Tasks
-    returns System.Threading.Tasks.Task<>
+    returns System.Threading.Tasks.Task<_>
 
     // An async method returns its declared Task type.
     example ```

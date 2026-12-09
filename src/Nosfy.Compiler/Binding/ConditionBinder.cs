@@ -430,13 +430,7 @@ namespace Nosfy.Compiler.Binding
         private Bound<BoundPredicate> BindParameters(NosfyGrammar.ParametersPrimarySyntax parameters)
         {
             var list = parameters.ParameterList?.TypeRefs ?? Array.Empty<NosfyGrammar.TypeRefSyntax>();
-            return Bound.All(list, type =>
-                {
-                    var parts = type.NameParts;
-                    return parts.Count == 1 && parts[0].GenericSuffix == null && ReferenceBinder.CSharpTypeNames.TryGetValue(parts[0].Identifier?.Text ?? "", out var metadataName)
-                        ? Bound<BoundTypeName>.Of(new BoundTypeName(metadataName, type.Node.Span))
-                        : References.BindName(parts).Select(name => new BoundTypeName(name, type.Node.Span));
-                })
+            return Bound.All(list, References.BindType)
                 .SelectMany(types => parameters.Contains && types.Count == 0
                     ? Fail<BoundPredicate>(Error(parameters.Node.Span, "'parameters contains ()' holds for every method; list the types to look for, as in 'parameters contains (string)'"))
                     : Of(new BoundParametersPredicate(parameters.Contains, types.ToImmutableArray())));
@@ -447,7 +441,7 @@ namespace Nosfy.Compiler.Binding
         {
             if (ReferenceBinder.CSharpTypeNames.TryGetValue(reference.Text, out var metadataName))
             {
-                return Of(new BoundSymbolPredicate(metadataName, reference.Span));
+                return Of(new BoundSymbolPredicate(metadataName, reference.Span, ImmutableArray<BoundName>.Empty));
             }
 
             return Selectors.Refer(reference) switch

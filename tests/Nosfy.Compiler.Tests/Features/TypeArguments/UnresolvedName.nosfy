@@ -1,0 +1,9 @@
+// Each type argument must name a type in the examples' references or preludes.
+rule TYA001 "A misspelled type argument"
+    forbid System.Collections.Generic.List<Strng>
+
+rule TYA002 "A member is not a type argument"
+    forbid System.Collections.Generic.List<System.Console.Out>
+
+rule TYA003 "A nested type argument"
+    forbid System.Collections.Generic.List<System.Collections.Generic.List<Strng>>

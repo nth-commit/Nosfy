@@ -71,7 +71,7 @@ A `custom` condition runs after the conditions beside it, whatever order they ar
 | `in P` | A symbol inside, or attached to, a declaration matching `P`. See [`in` and `to`](#in-and-to) |
 | `assembly Contoso.*` | A symbol declared in an assembly whose name matches. Not supported yet (NOSFY002) |
 
-The operand of `derives`, `implements` and `returns` is a condition on its own: `derives Microsoft.AspNetCore.Mvc.ControllerBase`, `returns either …`, `implements MediatR.IRequestHandler<,>`. So are both sides of a [conversion](rules.md#conversions), `X as Y`, and the operand of `via`.
+The operand of `derives`, `implements` and `returns` is a condition on its own: `derives Microsoft.AspNetCore.Mvc.ControllerBase`, `returns either …`, `implements MediatR.IRequestHandler<_, _>`. So are both sides of a [conversion](rules.md#conversions), `X as Y`, and the operand of `via`.
 
 ### Symbol names
 
@@ -81,9 +81,29 @@ A dotted name without wildcards names a symbol, resolved like a C# `cref`: the l
 - A member matches itself and its overrides.
 - A namespace matches itself, not the namespaces inside it. `in Contoso.Orders` covers those.
 - A method name matches every overload. Narrow it with `parameters`: `System.Console.WriteLine parameters (string)`.
-- An open generic matches every construction of its definition: `MediatR.IRequestHandler<,>`. A closed generic, such as `IHandler<Foo, Bar>`, is not supported yet (NOSFY002).
+- A generic name's type arguments are types, or `_` for any type. See [Type arguments](#type-arguments).
 - A single identifier is always a selector or a C# type keyword (`bool`, `byte`, `sbyte`, `char`, `decimal`, `double`, `float`, `int`, `uint`, `nint`, `nuint`, `long`, `ulong`, `short`, `ushort`, `object`, `string`, `void`). A type outside any namespace needs `is`: `is Program`.
 - A parenthesized condition right after a name, as in `System.Console.WriteLine(string)`, is an error that suggests `parameters (string)`.
+
+### Type arguments
+
+A generic name writes a type argument for each of its type parameters: a type, or `_` for any type.
+
+| Name | Matches |
+|---|---|
+| `MediatR.IRequestHandler<_, _>` | Every construction of the definition |
+| `Contoso.IHandler<Contoso.Command, _>` | Constructions whose first argument is `Command` |
+| `System.Collections.Generic.List<int>` | `List<int>` only |
+| `Contoso.IHandler<System.Collections.Generic.List<_>>` | `IHandler<List<T>>` for any `T` |
+
+- A type argument matches by identity. It doesn't match a type that derives from it or a conversion, so `IHandler<object>` doesn't match `IHandler<string>`. Nullable annotations don't count: `IHandler<string>` matches `IHandler<string?>`.
+- The name as a whole matches as before: a class matches `implements IHandler<Command, _>` when it, a base class or an interface it extends implements a matching construction.
+- A type parameter is a type argument of its own, so `IHandler<Command, _>` doesn't match `IHandler<TRequest, int>`.
+- A C# type keyword stands for its `System` type, as in `List<int>`. A type argument can have type arguments of its own.
+- A generic method's name takes its type arguments the same way: `System.Linq.Enumerable.Cast<int>` matches a call of `Cast<int>`.
+- Only a name's last part may have type arguments other than `_`: `Task<_>.Result` names the property on every construction, and `Task<int>.Result` is not supported yet (NOSFY002). Nor are type arguments other than `_` after `attribute` or in a pattern with wildcards.
+- The empty form, as in `IHandler<,>`, is an error that suggests `IHandler<_, _>`.
+- The [example runner](examples.md#when-examples-run) checks that each type argument names a type.
 
 ### Name resolution
 
@@ -115,7 +135,7 @@ Contoso.**            Contoso and every namespace below it
 - A type doesn't match through its base types.
 - Only namespaces, types and members have a full name. Parameters, locals, type parameters, local functions, lambdas and accessors never match.
 - A constructor is named after its type (`**.Order.Order`). An explicit interface implementation is named after the member it implements.
-- A part with a generic suffix (`IHandler<,>`) matches that arity only. A part without one matches the name at any arity.
+- A part with a generic suffix (`IHandler<_, _>`) matches that arity only. A part without one matches the name at any arity.
 - A lone `*` or `**` is an error that suggests `any`.
 - The example runner doesn't check globs, since a glob that matches nothing in the examples may match the analyzed code. A glob under a name that an [`assembly`](files.md#assemblies) provides is checked when that assembly builds.
 
@@ -180,8 +200,8 @@ Combinations follow from AND, as in C#: `protected internal` and `private protec
 
 `parameters (A, B)` holds for a method or indexer whose parameter types are exactly `A, B`, in order. `parameters contains (A)` needs each listed type among the parameters; a type listed twice must appear twice.
 
-- A parameter matches its type as used or as declared, so `IEnumerable<>` matches both `Join(string, IEnumerable<string>)` and `Join<T>(string, IEnumerable<T>)`.
-- A generic type definition matches each of its constructions. A closed generic type is not supported yet.
+- A parameter matches its type as used or as declared, so `IEnumerable<_>` matches both `Join(string, IEnumerable<string>)` and `Join<T>(string, IEnumerable<T>)`.
+- A listed type matches as a [type argument](#type-arguments) does: `IEnumerable<_>` matches each construction, and `IEnumerable<string>` only that one.
 - An extension method's receiver is its first parameter, whether it is called as an extension or as a static method.
 - `parameters contains ()` is an error.
 
@@ -242,7 +262,7 @@ A selector names a condition. Its lines all hold (AND).
 
 ````text
 selector Handler
-    implements MediatR.IRequestHandler<,>
+    implements MediatR.IRequestHandler<_, _>
     not abstract
 
     example ```

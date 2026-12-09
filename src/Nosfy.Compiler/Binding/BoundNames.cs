@@ -44,6 +44,16 @@ namespace Nosfy.Compiler.Binding
         };
 
         /// <summary>
+        /// A reference without its type arguments: "Contoso.IHandler`2" for
+        /// "Contoso.IHandler`2[Contoso.Command,_]". The arguments' own names are checked on their own.
+        /// </summary>
+        public static string Definition(string reference)
+        {
+            var open = reference.IndexOf('[');
+            return open < 0 ? reference : reference.Substring(0, open);
+        }
+
+        /// <summary>
         /// The names in a condition, each place once, not counting those inside the selectors it
         /// uses. A `restrict` tests its occurrence's conditions twice.
         /// </summary>
@@ -52,9 +62,9 @@ namespace Nosfy.Compiler.Binding
 
         private static IEnumerable<BoundName> All(BoundPredicate predicate) => predicate switch
         {
-            BoundSymbolPredicate symbol => new[] { new BoundName(symbol.Reference, symbol.Span, BoundNameKind.Symbol) },
+            BoundSymbolPredicate symbol => symbol.Arguments.Insert(0, new BoundName(Definition(symbol.Reference), symbol.Span, BoundNameKind.Symbol)),
             BoundAttributePredicate attribute => new[] { new BoundName(attribute.Attribute.Reference, attribute.Attribute.Span, BoundNameKind.Attribute) },
-            BoundParametersPredicate parameters => parameters.Types.Select(t => new BoundName(t.Reference, t.Span, BoundNameKind.Type)),
+            BoundParametersPredicate parameters => parameters.Types.SelectMany(t => t.Arguments.Insert(0, new BoundName(Definition(t.Reference), t.Span, BoundNameKind.Type))),
             BoundGlobPredicate glob => new[] { new BoundName(string.Join(".", glob.Parts), glob.Span, BoundNameKind.Glob) },
             BoundOrPredicate or => or.Operands.SelectMany(All),
             BoundAndPredicate and => and.Operands.SelectMany(All),

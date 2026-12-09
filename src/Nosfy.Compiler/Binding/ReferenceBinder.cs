@@ -47,7 +47,7 @@ namespace Nosfy.Compiler.Binding
             if (parts.Count == 1 && parts[0].GenericSuffix == null &&
                 CSharpTypeNames.TryGetValue(parts[0].Identifier?.Text ?? "", out var metadataName))
             {
-                return Bound<BoundPredicate>.Of(new BoundSymbolPredicate(metadataName, symbol.Node.Span));
+                return Bound<BoundPredicate>.Of(new BoundSymbolPredicate(metadataName, symbol.Node.Span, ImmutableArray<BoundName>.Empty));
             }
 
             return BindSymbol(parts, symbol.Node.Span);
@@ -55,44 +55,117 @@ namespace Nosfy.Compiler.Binding
 
         /// <summary>Lowers a reference, expanding a leading alias.</summary>
         public Bound<BoundPredicate> BindSymbol(IReadOnlyList<NosfyGrammar.NamePartSyntax> reference, TextSpan span) =>
-            BindName(reference).Select(name => (BoundPredicate)new BoundSymbolPredicate(name, span));
+            BindReference(reference, Session.Facts.Aliases).Select(bound => (BoundPredicate)new BoundSymbolPredicate(bound.Reference, span, bound.Arguments));
+
+        /// <summary>A type in a parameter list. A C# type keyword stands for its System type.</summary>
+        public Bound<BoundTypeName> BindType(NosfyGrammar.TypeRefSyntax type) =>
+            BindArgument(type, Session.Facts.Aliases).SelectMany(bound => bound.Reference == TypeArgumentAny
+                ? Fail<BoundTypeName>(Error(type.Node.Span, "'_' stands for any type argument; a parameter list names each type"))
+                : Bound<BoundTypeName>.Of(new BoundTypeName(bound.Reference, type.Node.Span, bound.Arguments)));
 
         /// <summary>`attribute T`'s name, resolved like any other, with the "Attribute" suffix optional.</summary>
         public Bound<BoundAttributeType> BindAttributeType(NosfyGrammar.TypeRefSyntax reference) =>
-            BindName(reference.NameParts).Select(name => new BoundAttributeType(name, reference.Node.Span));
-
-        /// <summary>A name in metadata form, with a leading alias expanded.</summary>
-        public Bound<string> BindName(IReadOnlyList<NosfyGrammar.NamePartSyntax> reference) =>
-            BindName(reference, Session.Facts.Aliases);
+            BindReference(reference.NameParts, Session.Facts.Aliases).SelectMany(bound => bound.HasArguments
+                ? Fail<BoundAttributeType>(NotSupported(reference.Node.Span, "A type argument on an attribute type"))
+                : Bound<BoundAttributeType>.Of(new BoundAttributeType(bound.Reference, reference.Node.Span)));
 
         /// <summary>
-        /// A name in the engine's dotted metadata-style form, with a leading alias expanded. The
-        /// first closed generic stops it.
+        /// A name in the engine's dotted metadata-style form, with a leading alias expanded, for
+        /// `provides`, which names what an assembly declares, so takes no type arguments.
         /// </summary>
-        public static Bound<string> BindName(IReadOnlyList<NosfyGrammar.NamePartSyntax> reference, AliasFacts aliases) =>
-            reference.Count == 0 ? Bound<string>.Failed
-            : reference.FirstOrDefault(part => part.GenericSuffix is { TypeRefs.Count: > 0 }) is { } closed
-                ? Fail<string>(NotSupported(closed.Node.Span, "A closed generic type reference"))
-                : Bound<string>.Of(string.Join(".", aliases.Expand(reference.Select(MetadataName).ToImmutableArray())));
+        public static Bound<string> BindDeclaredName(IReadOnlyList<NosfyGrammar.NamePartSyntax> reference, AliasFacts aliases) =>
+            BindReference(reference, aliases).SelectMany(bound => bound.HasArguments
+                ? Fail<string>(Error(TextSpan.FromBounds(reference[0].Node.Span.Start, reference[reference.Count - 1].Node.Span.End),
+                    "'provides' names what an assembly declares, so it takes no type arguments; write '_' for each one"))
+                : Bound<string>.Of(bound.Reference));
 
-        /// <summary>A pattern with wildcards, with a leading alias expanded. It matches full names.</summary>
+        /// <summary>
+        /// A name in the engine's dotted metadata-style form, with a leading alias expanded. Type
+        /// arguments on its last part follow in brackets, as in <c>Contoso.IHandler`2[Contoso.Command,_]</c>;
+        /// a part whose arguments are all <c>_</c> carries only its arity, as in <c>Task`1</c>.
+        /// </summary>
+        private static Bound<BoundReference> BindReference(IReadOnlyList<NosfyGrammar.NamePartSyntax> reference, AliasFacts aliases) =>
+            reference.Count == 0 ? Bound<BoundReference>.Failed
+            : Bound.All(Enumerable.Range(0, reference.Count), i => BindPart(reference[i], i == reference.Count - 1, aliases))
+                .Select(parts => new BoundReference(
+                    string.Join(".", aliases.Expand(parts.Select(part => part.Name).ToImmutableArray())),
+                    parts.SelectMany(part => part.Arguments).ToImmutableArray()));
+
+        /// <summary>A pattern with wildcards, with a leading alias expanded. It matches full names, so its parts take no type arguments.</summary>
         public Bound<BoundPredicate> BindGlob(NosfyGrammar.PatternSyntax pattern) =>
             Bound.All(pattern.PatternParts, part => part.Choice switch
                 {
                     NosfyGrammar.OneSegmentPatternPartSyntax => Bound<string>.Of("*"),
                     NosfyGrammar.AnySegmentsPatternPartSyntax => Bound<string>.Of("**"),
-                    NosfyGrammar.NamePartSyntax name when name.GenericSuffix is { TypeRefs.Count: > 0 } =>
-                        Fail<string>(NotSupported(name.Node.Span, "A closed generic type reference")),
-                    NosfyGrammar.NamePartSyntax name => Bound<string>.Of(MetadataName(name)),
+                    NosfyGrammar.NamePartSyntax name => BindPart(name, last: true, Session.Facts.Aliases).SelectMany(bound => bound.Arguments.IsEmpty && !bound.Name.Contains("[")
+                        ? Bound<string>.Of(bound.Name)
+                        : Fail<string>(NotSupported(name.GenericSuffix!.Node.Span, "A type argument in a pattern with wildcards"))),
                     null => Bound<string>.Failed,
                 })
                 .Select(parts => (BoundPredicate)new BoundGlobPredicate(Session.Facts.Aliases.Expand(parts.ToImmutableArray()), pattern.Node.Span));
 
-        /// <summary>A name part in metadata form: <c>List`1</c> for <c>List&lt;&gt;</c>.</summary>
-        private static string MetadataName(NosfyGrammar.NamePartSyntax part)
+        /// <summary>
+        /// A name part in metadata form: <c>List`1</c> for <c>List&lt;_&gt;</c>, and
+        /// <c>List`1[System.Int32]</c> for <c>List&lt;int&gt;</c>, with the names its type
+        /// arguments mention. Only a name's last part may have type arguments other than <c>_</c>.
+        /// </summary>
+        private static Bound<(string Name, ImmutableArray<BoundName> Arguments)> BindPart(NosfyGrammar.NamePartSyntax part, bool last, AliasFacts aliases)
         {
             var name = part.Identifier?.Text ?? "";
-            return part.GenericSuffix is { OpenArity: > 0 } open ? $"{name}`{open.OpenArity}" : name;
+            switch (part.GenericSuffix)
+            {
+                case null:
+                    return Bound<(string, ImmutableArray<BoundName>)>.Of((name, ImmutableArray<BoundName>.Empty));
+                case { OpenArity: > 0 } open:
+                    var any = string.Join(", ", Enumerable.Repeat(TypeArgumentAny, open.OpenArity));
+                    return Fail<(string, ImmutableArray<BoundName>)>(Error(open.Node.Span, $"Write '{name}<{any}>' for any type arguments; '_' stands for one"));
+                default:
+                    var suffix = part.GenericSuffix;
+                    var arity = suffix.TypeRefs.Count;
+                    return Bound.All(suffix.TypeRefs, argument => BindArgument(argument, aliases)).SelectMany(arguments =>
+                        arguments.All(argument => argument.Reference == TypeArgumentAny)
+                            ? Bound<(string, ImmutableArray<BoundName>)>.Of(($"{name}`{arity}", ImmutableArray<BoundName>.Empty))
+                        : !last
+                            ? Fail<(string, ImmutableArray<BoundName>)>(NotSupported(suffix.Node.Span, "A type argument before a name's last part"))
+                        : Bound<(string, ImmutableArray<BoundName>)>.Of((
+                            $"{name}`{arity}[{string.Join(",", arguments.Select(argument => argument.Reference))}]",
+                            arguments.SelectMany(argument => argument.Arguments).ToImmutableArray())));
+            }
+        }
+
+        /// <summary>
+        /// A type argument: <c>_</c> for any type, a C# type keyword for its System type, or a name,
+        /// with the names it mentions, each of which must be a type.
+        /// </summary>
+        private static Bound<BoundReference> BindArgument(NosfyGrammar.TypeRefSyntax argument, AliasFacts aliases)
+        {
+            var parts = argument.NameParts;
+            if (parts.Count == 1 && parts[0].GenericSuffix == null && parts[0].Identifier?.Text is { } single)
+            {
+                if (single == TypeArgumentAny)
+                {
+                    return Bound<BoundReference>.Of(new BoundReference(TypeArgumentAny, ImmutableArray<BoundName>.Empty));
+                }
+
+                if (CSharpTypeNames.TryGetValue(single, out var metadataName))
+                {
+                    return Bound<BoundReference>.Of(new BoundReference(metadataName, ImmutableArray<BoundName>.Empty));
+                }
+            }
+
+            return BindReference(parts, aliases).Select(bound => new BoundReference(
+                bound.Reference,
+                bound.Arguments.Insert(0, new BoundName(BoundNames.Definition(bound.Reference), argument.Node.Span, BoundNameKind.Type))));
+        }
+
+        /// <summary>A type argument that stands for any type.</summary>
+        private const string TypeArgumentAny = "_";
+
+        /// <param name="Reference">As for <see cref="BoundSymbolPredicate.Reference"/>.</param>
+        /// <param name="Arguments">The names the type arguments mention, as for <see cref="BoundSymbolPredicate.Arguments"/>.</param>
+        private sealed record BoundReference(string Reference, ImmutableArray<BoundName> Arguments)
+        {
+            public bool HasArguments => Reference.Contains("[");
         }
     }
 }

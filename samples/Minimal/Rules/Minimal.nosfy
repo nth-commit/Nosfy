@@ -100,7 +100,7 @@ rule MIN004 "Await tasks in async code"
     severity warning
     message "{site} blocks on {target}; await the task instead"
 
-    forbid System.Threading.Tasks.Task<>.Result or System.Threading.Tasks.Task.Wait
+    forbid System.Threading.Tasks.Task<_>.Result or System.Threading.Tasks.Task.Wait
         custom InAsyncCode
 
     example ```

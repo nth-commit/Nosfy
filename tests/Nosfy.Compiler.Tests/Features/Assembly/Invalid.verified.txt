@@ -14,9 +14,9 @@ error NOSFY003 (7,14): 'provides' takes an exact name, or one followed by '.**' 
    7 |     provides **
      |              ^^
 
-error NOSFY002 (8,22): A closed generic type reference is not supported by this version of the rules compiler
+error NOSFY003 (8,14): 'provides' names what an assembly declares, so it takes no type arguments; write '_' for each one
    8 |     provides Contoso.List<int>
-     |                      ^^^^^^^^^
+     |              ^^^^^^^^^^^^^^^^^
 
 error NOSFY001 (9,13): Expected a name, found the end of the line
    9 |     provides

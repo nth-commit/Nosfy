@@ -66,7 +66,7 @@ selector Classes
         ```
 
 selector Boxes
-    derives Zoo.Box<>
+    derives Zoo.Box<_>
 
     // An open generic matches every construction of it.
     example ```

@@ -2,8 +2,8 @@ error NOSFY003 (3,9): 'parameters contains ()' holds for every method; list the 
    3 |         parameters contains ()
      |         ^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY002 (7,56): A closed generic type reference is not supported by this version of the rules compiler
-   7 |         parameters (string, System.Collections.Generic.IEnumerable<string>)
-     |                                                        ^^^^^^^^^^^^^^^^^^^
+error NOSFY003 (7,29): '_' stands for any type argument; a parameter list names each type
+   7 |         parameters (string, _)
+     |                             ^
 
 No analyzer generated.

@@ -15,7 +15,7 @@ target "net8.0"
 // A `forbid` of references whose `custom` has nothing beside it that names a
 // type or member warns (NOSFY005): the analyzer can't tell which names the
 // method matches, so it binds every name in the code to call it. CUS001 and
-// CUS002 warn; CUS004 also names Task<>.Result, so it doesn't.
+// CUS002 warn; CUS004 also names Task<_>.Result, so it doesn't.
 
 selector ManyParameters
     method
@@ -111,7 +111,7 @@ rule CUS003 "A string method's result is used"
         ```
 
 rule CUS004 "Async code doesn't block on a task"
-    forbid System.Threading.Tasks.Task<>.Result
+    forbid System.Threading.Tasks.Task<_>.Result
         custom BlocksInAsync
 
     example "Result in an async method or an async lambda" ```

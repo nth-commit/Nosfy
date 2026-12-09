@@ -3,9 +3,10 @@ alias Gen System.Collections.Generic
 alias Io System.IO
 alias Out System.Console
 alias Obsolete System.ObsoleteAttribute
+alias Builder System.Text.StringBuilder
 
 rule ALI001 "Through a namespace alias"
-    forbid Gen.List<>
+    forbid Gen.List<_>
 
     example ```
         public class C
@@ -49,5 +50,29 @@ rule ALI005 "Full names still resolve as written"
         public class C
         {
             public void M() => System.Environment.[|Exit|](1);
+        }
+        ```
+
+rule ALI006 "Inside a type argument, nested ones included"
+    forbid Gen.Dictionary<Io.Stream, Gen.List<Builder>>
+
+    example ```
+        using System.Collections.Generic;
+        using System.IO;
+        using System.Text;
+
+        public class C
+        {
+            public object M() => new [|Dictionary<Stream, List<StringBuilder>>|]();
+        }
+        ```
+
+    nonexample ```
+        using System.Collections.Generic;
+        using System.IO;
+
+        public class C
+        {
+            public object M() => new Dictionary<Stream, List<string>>();
         }
         ```

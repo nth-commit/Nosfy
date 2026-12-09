@@ -19,7 +19,7 @@ assembly ""Contoso.Orders.Api""
     provides Contoso.Startup
 
 selector Cached
-    Contoso.Orders.Cache<>
+    Contoso.Orders.Cache<_>
 
 rule ASM001 ""Bans""
     forbid Contoso.Orders.Order.Total or Cached
@@ -55,7 +55,7 @@ rule ASM002 ""Attributes""
                 new[]
                 {
                     "NOSFY020: 'Contoso.Orders.Audit' in Checks.nosfy(18,22) isn't declared in Contoso.Orders",
-                    "NOSFY020: 'Contoso.Orders.Cache<>' in Checks.nosfy(11,5) isn't declared in Contoso.Orders",
+                    "NOSFY020: 'Contoso.Orders.Cache<_>' in Checks.nosfy(11,5) isn't declared in Contoso.Orders",
                     "NOSFY020: 'Contoso.Orders.Order.Total' in Checks.nosfy(14,12) isn't declared in Contoso.Orders",
                 },
                 (await Check("Contoso.Orders", "namespace Contoso.Orders { public class Order { } public class Cache { } public class Audit { } }")).OrderBy(d => d, System.StringComparer.Ordinal));

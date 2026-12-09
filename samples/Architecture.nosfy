@@ -83,7 +83,7 @@ selector DataAccess
         ```
 
 selector Handler
-    implements MediatR.IRequestHandler<,>
+    implements MediatR.IRequestHandler<_, _>
     not abstract
 
     example ```
