@@ -30,16 +30,16 @@ reported FBD004 (warning) (76,67): An open generic: every construction
   76 |             public object M() => new System.Collections.Generic.[|List<int>|]();
      |                                                                   ^^^^^^^^^
 
-reported FBD005 (warning) (91,61): System.DateTime.Now is local time
-  91 |             public System.DateTime A() => System.DateTime.[|Now|];
+reported FBD005 (warning) (90,61): System.DateTime.Now is local time
+  90 |             public System.DateTime A() => System.DateTime.[|Now|];
      |                                                             ^^^
 
-reported FBD005 (warning) (93,61): System.DateTime.Today is local time
-  93 |             public System.DateTime D() => System.DateTime.[|Today|];
+reported FBD005 (warning) (92,61): System.DateTime.Today is local time
+  92 |             public System.DateTime D() => System.DateTime.[|Today|];
      |                                                             ^^^^^
 
-reported FBD006 (warning) (108,49): Lines under the occurrence all hold
- 108 |             public void M() => System.Console.[|Write|]("x");
+reported FBD006 (warning) (106,49): Lines under the occurrence all hold
+ 106 |             public void M() => System.Console.[|Write|]("x");
      |                                                 ^^^^^
 
 Examples: 7 passed, 0 failed.

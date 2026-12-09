@@ -14,20 +14,20 @@ reported EFF003 (warning) (65,34): Tests side by side all hold, and 'or' joins a
   65 |                 System.Console.[|Write|]("b");
      |                                  ^^^^^
 
-reported EFF004 (warning) (87,49): An occurrence with lines of its own goes under the verb
-  87 |             public void Delete() => System.IO.[|File|].Delete("x");
+reported EFF004 (warning) (85,49): Tests under the verb narrow the occurrence, beside the clauses
+  85 |             public void Delete() => System.IO.[|File|].Delete("x");
      |                                                 ^^^^
 
-reported EFF005 (warning) (106,27): A first test on the clause's line, and more under it
- 106 |             public Task [|Save|]() => Task.CompletedTask;
+reported EFF005 (warning) (104,27): A first test on the clause's line, and more under it
+ 104 |             public Task [|Save|]() => Task.CompletedTask;
      |                           ^^^^
 
-reported EFF006 (warning) (127,38): Contoso.Cli.Program in the API
- 127 |                 public Contoso.Cli.[|Program|] Program() => null;
+reported EFF006 (warning) (125,38): Contoso.Cli.Program in the API
+ 125 |                 public Contoso.Cli.[|Program|] Program() => null;
      |                                      ^^^^^^^
 
-reported EFF007 (warning) (157,48): 'outside': where the occurrence may be
- 157 |                 public void Show() => System.[|Console|].WriteLine("ready");
+reported EFF007 (warning) (155,48): 'outside': where the occurrence may be
+ 155 |                 public void Show() => System.[|Console|].WriteLine("ready");
      |                                                ^^^^^^^
 
 Examples: 7 passed, 0 failed.

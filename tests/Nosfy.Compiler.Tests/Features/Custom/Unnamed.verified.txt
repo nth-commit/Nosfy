@@ -22,12 +22,12 @@ reported UNN001 (warning) (31,51): Alone, it warns
   31 |                 public [|Ledger|] Open() => new [|Ledger|]();
      |                                                   ^^^^^^
 
-reported UNN010 (warning) (82,26): Before a pattern, it runs after it
-  82 |                 public [|Ledger|] Open()
+reported UNN010 (warning) (79,26): Before a pattern, it runs after it
+  79 |                 public [|Ledger|] Open()
      |                          ^^^^^^
 
-reported UNN010 (warning) (85,34): Before a pattern, it runs after it
-  85 |                     return new [|Ledger|]();
+reported UNN010 (warning) (82,34): Before a pattern, it runs after it
+  82 |                     return new [|Ledger|]();
      |                                  ^^^^^^
 
 Examples: 2 passed, 0 failed.

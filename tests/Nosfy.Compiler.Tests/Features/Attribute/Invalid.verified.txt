@@ -1,4 +1,4 @@
-error NOSFY001 (2,20): Expected the end of the line, found '['
+error NOSFY001 (2,20): Expected the end of the line, found '['; the part an effect flags stands alone on the verb's line, so test its declaration on a line under it, as in 'on class'
    2 |     forbid [Audit] [Reviewed]
      |                    ^
 

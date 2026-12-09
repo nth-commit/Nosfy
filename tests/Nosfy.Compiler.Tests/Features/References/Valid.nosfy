@@ -152,9 +152,8 @@ rule REF001 "The app doesn't use infrastructure"
 rule REF002 "The app doesn't use infrastructure types"
     message "{member} uses {symbol}"
 
-    forbid
-        reference type
-            Infra
+    forbid reference type
+        Infra
         inside Contoso.App.**
 
     example "var, new(), new[] and generic method calls infer a type" ```

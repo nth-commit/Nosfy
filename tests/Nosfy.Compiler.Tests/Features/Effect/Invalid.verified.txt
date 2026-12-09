@@ -1,57 +1,53 @@
-error NOSFY001 (10,9): The occurrence is on the 'forbid' line, so the lines under it are clauses: 'on', 'inside', 'outside', 'via' or 'where'; to give the occurrence lines of its own, put 'forbid' alone on its line and the occurrence under it
+error NOSFY001 (10,9): An effect has one occurrence, on the verb's line; for several checks under one ID, use 'case' blocks
   10 |         reference System.IO.File
      |         ^^^^^^^^^
 
-error NOSFY001 (15,9): An effect has one occurrence; for several checks under one ID, use 'case' blocks
-  15 |         reference System.IO.File
-     |         ^^^^^^^^^
-
-error NOSFY001 (20,9): The occurrence comes first under 'forbid', before the clauses
-  20 |         reference System.Console
-     |         ^^^^^^^^^
-
-error NOSFY001 (23,5): A 'forbid' needs what it forbids, as in 'forbid reference System.Console'; to forbid every reference in a place, write 'forbid reference any' with 'inside Contoso.Domain' under it
-  23 |     forbid
-     |     ^^^^^^
-
-error NOSFY001 (27,11): A 'forbid' needs what it forbids, as in 'forbid reference System.Console'; to forbid every reference in a place, write 'forbid reference any' with 'inside Contoso.Domain' under it
-  27 |     forbid
+error NOSFY001 (13,11): A 'forbid' needs what it forbids on its line, as in 'forbid reference System.Console'; to forbid every reference in a place, write 'forbid reference any' with 'inside Contoso.Domain' under it
+  13 |     forbid
      |           ^
 
-error NOSFY001 (31,5): 'inside' is a clause of an effect, so it goes under 'forbid' or 'require', indented
-  31 |     inside Contoso.Api
+error NOSFY003 (19,9): An attribute has nothing to narrow, so the lines under it are clauses; test its declaration under 'on', as in 'on class'
+  19 |         method
+     |         ^^^^^^
+
+error NOSFY001 (22,11): A 'forbid' needs what it forbids on its line, as in 'forbid reference System.Console'; to forbid every reference in a place, write 'forbid reference any' with 'inside Contoso.Domain' under it
+  22 |     forbid
+     |           ^
+
+error NOSFY001 (26,5): 'inside' is a clause of an effect, so it goes under 'forbid' or 'require', indented
+  26 |     inside Contoso.Api
      |     ^^^^^^
 
-error NOSFY001 (34,37): 'inside' is a clause, so it goes on a line of its own, indented under the verb; to test the declarations around a symbol, write 'declared in'
-  34 |     forbid reference System.Console inside Contoso.Api
+error NOSFY001 (29,37): 'inside' is a clause, so it goes on a line of its own, indented under the verb; to test the declarations around a symbol, write 'declared in'
+  29 |     forbid reference System.Console inside Contoso.Api
      |                                     ^^^^^^
 
-error NOSFY001 (39,13): 'inside' is a clause, so it goes on a line of its own, indented under the verb; to test the declarations around a symbol, write 'declared in'
-  39 |             inside Contoso.Api
+error NOSFY001 (34,13): 'inside' is a clause, so it goes on a line of its own, indented under the verb; to test the declarations around a symbol, write 'declared in'
+  34 |             inside Contoso.Api
      |             ^^^^^^
 
-error NOSFY003 (43,9): 'on' tests the declaration that owns a part, such as a modifier; a reference's symbol is tested on the lines under 'reference', and where it is written by 'inside' or 'outside'
-  43 |         on method
+error NOSFY003 (38,9): 'on' tests the declaration that owns a part, such as a modifier; a reference's symbol is tested on the lines under 'reference', and where it is written by 'inside' or 'outside'
+  38 |         on method
      |         ^^
 
-error NOSFY003 (47,9): 'where' tests a reference with a 'custom' method that takes a Reference, and this effect flags an attribute
-  47 |         where custom IsLegacy
+error NOSFY003 (42,9): 'where' tests a reference with a 'custom' method that takes a Reference, and this effect flags an attribute
+  42 |         where custom IsLegacy
      |         ^^^^^
 
-error NOSFY003 (51,9): 'via' tests what a value is passed to, so it goes with 'reference' or 'conversion', and this effect flags a modifier
-  51 |         via System.Console
+error NOSFY003 (46,9): 'via' tests what a value is passed to, so it goes with 'reference' or 'conversion', and this effect flags a modifier
+  46 |         via System.Console
      |         ^^^
 
-error NOSFY003 (54,13): A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report references, write 'forbid reference …'
-  54 |     require reference System.Console
+error NOSFY003 (49,13): A 'require' needs the part each declaration must have, such as 'modifier=sealed' or 'base System.IDisposable'; to report references, write 'forbid reference …'
+  49 |     require reference System.Console
      |             ^^^^^^^^^
 
-error NOSFY003 (58,9): 'not inside' is 'outside'; write 'outside Contoso.Api'
-  58 |         not inside Contoso.Api
+error NOSFY003 (53,9): 'not inside' is 'outside'; write 'outside Contoso.Api'
+  53 |         not inside Contoso.Api
      |         ^^^
 
-error NOSFY003 (62,9): 'inside not …' would hold inside any declaration that doesn't match, such as a namespace around it; write 'outside Contoso.Api' for no declaration around it to match
-  62 |         inside not Contoso.Api
+error NOSFY003 (57,9): 'inside not …' would hold inside any declaration that doesn't match, such as a namespace around it; write 'outside Contoso.Api' for no declaration around it to match
+  57 |         inside not Contoso.Api
      |         ^^^^^^^^^^^^^^^^^^^^^^
 
 No analyzer generated.

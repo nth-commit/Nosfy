@@ -44,14 +44,12 @@ rule UNN004 "Under 'inside', it warns"
         inside custom IsObsolete
 
 rule UNN005 "After a name, it doesn't"
-    forbid
-        reference System.Console
-            custom IsObsolete
+    forbid reference System.Console
+        custom IsObsolete
 
 rule UNN006 "After a pattern with a name in it, it doesn't"
-    forbid
-        reference Contoso.Legacy.**
-            custom IsObsolete
+    forbid reference Contoso.Legacy.**
+        custom IsObsolete
 
 rule UNN007 "In a selector that names its symbols, it doesn't"
     forbid reference LegacyConsole
@@ -68,9 +66,8 @@ rule UNN009 "On declarations, it doesn't"
 // it sees only symbols that pass them. IsLedger casts to a type, and the
 // example's code also refers to methods.
 rule UNN010 "Before a pattern, it runs after it"
-    forbid
-        reference custom IsLedger
-            Contoso.Orders.*
+    forbid reference custom IsLedger
+        Contoso.Orders.*
 
     example ```
         namespace Contoso.Orders

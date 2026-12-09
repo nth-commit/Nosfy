@@ -166,9 +166,8 @@ rule OUT003 "Console belongs to entry points and the CLI"
 // The occurrence can take lines of its own. `outside` names the internal namespaces, so an
 // internal type may use another.
 rule OUT004 "Internal types stay with internal code and the composition root"
-    forbid
-        reference type
-            Contoso.**.Internal.*
+    forbid reference type
+        Contoso.**.Internal.*
         outside Contoso.**.Composition or Contoso.**.Internal
 
     example "a type outside the internal namespaces" ```

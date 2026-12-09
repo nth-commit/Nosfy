@@ -127,9 +127,8 @@ rule CONV002 "Only reports enumerate queries"
 rule CONV003 "Queries in pages only"
     // The lines under the conversion refine the type converted from, and `inside` tests where
     // the conversion is.
-    forbid
-        conversion any System.Linq.IQueryable<_> to any System.Collections.IEnumerable
-            not any System.Linq.IOrderedQueryable<_>
+    forbid conversion any System.Linq.IQueryable<_> to any System.Collections.IEnumerable
+        not any System.Linq.IOrderedQueryable<_>
         inside Pages.**
 
     example ```

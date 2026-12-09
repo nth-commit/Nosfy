@@ -26,7 +26,7 @@ error NOSFY003 (27,13): The '{expected}' placeholder is what a 'require' asks fo
   27 |     message "{declaration} should be in {expected}"
      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY001 (32,26): Expected the end of the line, found 'modifier'
+error NOSFY001 (32,26): Expected the end of the line, found 'modifier'; the part an effect flags stands alone on the verb's line, so test its declaration on a line under it, as in 'on class'
   32 |     forbid file="*.g.cs" modifier=partial
      |                          ^^^^^^^^
 

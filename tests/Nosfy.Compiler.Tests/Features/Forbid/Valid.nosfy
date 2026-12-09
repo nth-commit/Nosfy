@@ -80,10 +80,9 @@ rule FBD004 "An open generic: every construction"
 rule FBD005 "'or' and 'except'"
     message "{symbol} is local time"
 
-    forbid
-        reference System.DateTime.Now or System.DateTime.UtcNow or System.DateTime.Today
-            except
-                System.DateTime.UtcNow
+    forbid reference System.DateTime.Now or System.DateTime.UtcNow or System.DateTime.Today
+        except
+            System.DateTime.UtcNow
 
     example ```
         public class C
@@ -95,12 +94,11 @@ rule FBD005 "'or' and 'except'"
         ```
 
 rule FBD006 "Lines under the occurrence all hold"
-    forbid
-        reference any
-            either
-                System.Console.Write
-                System.Console.WriteLine
-            not System.Console.Error
+    forbid reference any
+        either
+            System.Console.Write
+            System.Console.WriteLine
+        not System.Console.Error
 
     example ```
         public class C

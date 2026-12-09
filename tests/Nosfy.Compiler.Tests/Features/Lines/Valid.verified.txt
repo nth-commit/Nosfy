@@ -1,0 +1,33 @@
+reported SHL001 (warning) (55,49): Tests narrow the occurrence beside the clauses
+  55 |             public void M() => System.Console.[|WriteLine|]();
+     |                                                 ^^^^^^^^^
+
+reported SHL002 (warning) (72,48): Two 'inside' lines
+  72 |                 public void Ship() => System.[|Console|].WriteLine();
+     |                                                ^^^^^^^
+
+reported SHL003 (warning) (95,48): Two 'outside' lines
+  95 |                 public void Ship() => System.[|Console|].WriteLine();
+     |                                                ^^^^^^^
+
+matched TopLevel (14,24): class Outer
+  14 |         public class [|Outer|]
+     |                        ^^^^^
+
+matched ConcretePublic (23,24): class Order
+  23 |         public class [|Order|] { }
+     |                        ^^^^^
+
+matched NotInterfaceNamed (33,28): interface Iorders
+  33 |         public interface [|Iorders|] { }
+     |                            ^^^^^^^
+
+matched NotInterfaceNamed (34,24): class Order
+  34 |         public class [|Order|] { }
+     |                        ^^^^^
+
+matched LeadingNot (42,25): struct Money
+  42 |         public struct [|Money|] { }
+     |                         ^^^^^
+
+Examples: 7 passed, 0 failed.

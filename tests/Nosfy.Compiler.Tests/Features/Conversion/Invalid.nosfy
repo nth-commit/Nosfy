@@ -4,23 +4,20 @@ namespace Contoso.Conversion
 selector Sequence = conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
 
 rule BAD001 "Two conversions"
-    forbid
-        conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
+    forbid conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
         conversion System.Linq.IQueryable<_> to object
 
 rule BAD002 "A require of a conversion"
     require conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
 
 rule BAD003 "A conversion and an attribute"
-    forbid
-        [System.ObsoleteAttribute]
+    forbid [System.ObsoleteAttribute]
         conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
 
 rule BAD004 "A conversion inside either"
-    forbid
-        reference either
-            conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
-            System.Console
+    forbid reference either
+        conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
+        System.Console
 
 rule BAD005 "A fix to derive"
     forbid conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable

@@ -39,15 +39,16 @@ namespace Nosfy.Compiler.Binding
         /// line that ends in `either` or `except` takes the lines under it as the alternatives.
         /// </summary>
         public Bound<BoundPredicate> BindLine(NosfyGrammar.LineSyntax line, ConditionContext context) =>
-            line.Broken || line.Tests is not { } tests ? Bound<BoundPredicate>.Failed : BindLine(tests, line.Block, context);
+            line.Broken || line.Tests is not { } tests ? Bound<BoundPredicate>.Failed : BindLine(tests, line.Block?.Lines, context);
 
         /// <summary>Tests and the lines indented under them, as a line or an occurrence has.</summary>
-        public Bound<BoundPredicate> BindLine(NosfyGrammar.TestsSyntax tests, NosfyGrammar.BlockSyntax? lines, ConditionContext context)
+        /// <param name="under">The lines under the tests; null for none.</param>
+        public Bound<BoundPredicate> BindLine(NosfyGrammar.TestsSyntax tests, IReadOnlyList<NosfyGrammar.BlockLine>? under, ConditionContext context)
         {
-            var block = lines?.Lines ?? Array.Empty<NosfyGrammar.BlockLine>();
+            var block = under ?? Array.Empty<NosfyGrammar.BlockLine>();
             if (tests.Tests.Count == 1 && TakesBlock(tests.Tests[0]))
             {
-                return BindTest(tests.Tests[0], context, lines);
+                return BindTest(tests.Tests[0], context, under);
             }
 
             var own = BindTests(tests, context);
@@ -69,7 +70,11 @@ namespace Nosfy.Compiler.Binding
             return own.Zip(BindLines(block, context), (first, rest) => All(ImmutableArray.Create(first, rest)));
         }
 
-        /// <summary>Tests joined by `or`, on one line. `either` and `except` take lines of their own.</summary>
+        /// <summary>
+        /// Tests joined by `or`, on one line. Each side is one test, so tests that share a line
+        /// can't be one: `method or property not modifier=static` would read two ways. `either`
+        /// and `except` take lines of their own.
+        /// </summary>
         public Bound<BoundPredicate> BindTests(NosfyGrammar.TestsSyntax tests, ConditionContext context)
         {
             if (tests.Tests.Count == 1)
@@ -80,12 +85,14 @@ namespace Nosfy.Compiler.Binding
             var problems = tests.Tests.Where(TakesBlock)
                 .Select(test => Error(BlockTaker(test).Node.Span, $"'{FirstToken(BlockTaker(test).Node).Text}' takes its alternatives on the lines indented under it, so it can't be one side of 'or'; put the other tests among them"))
                 .ToList();
+            problems.AddRange(tests.Tests.Where(test => HeaderOf(test) is { } header && header.HeaderItems.Count > 0)
+                .Select(test => Error(test.Node.Span, "'or' joins single tests, and this side has several; for alternatives of several tests each, write 'either' with one alternative on each line under it")));
             if (problems.Count > 0)
             {
                 return Fail<BoundPredicate>(problems);
             }
 
-            return BindJoined(tests.Tests, test => test.Choice?.Value is NosfyGrammar.NameTestTestSyntax name ? name.Facets : null, test => BindTest(test, context, block: null))
+            return BindJoined(tests.Tests, FacetsOf, test => BindTest(test, context, block: null))
                 .Select(operands => operands.Length == 1 ? operands[0] : (BoundPredicate)new BoundOrPredicate(operands));
         }
 
@@ -105,12 +112,13 @@ namespace Nosfy.Compiler.Binding
 
         /// <summary>A test the engine can run.</summary>
         /// <param name="block">The lines under the test's line, for an `either` or `except` at its end; null for none.</param>
-        public Bound<BoundPredicate> BindTest(NosfyGrammar.TestSyntax test, ConditionContext context, NosfyGrammar.BlockSyntax? block)
+        public Bound<BoundPredicate> BindTest(NosfyGrammar.TestSyntax test, ConditionContext context, IReadOnlyList<NosfyGrammar.BlockLine>? block)
         {
             var failed = Bound<BoundPredicate>.Failed;
             var span = test.Node.Span;
             return test.Choice?.Value switch
             {
+                NosfyGrammar.NotTestTestSyntax { Test.Choice.Value: NosfyGrammar.DeclarationHeaderSyntax header } => BindHeader(header, notFirst: true),
                 NosfyGrammar.NotTestTestSyntax { Test: { } operand } => BindTest(operand, context, block).Select(bound => (BoundPredicate)new BoundNotPredicate(bound)),
                 NosfyGrammar.EitherTestTestSyntax => BindAlternatives(test, block, context).Select(operands => (BoundPredicate)new BoundOrPredicate(operands)),
                 NosfyGrammar.ExceptTestTestSyntax => BindAlternatives(test, block, context).Select(operands => (BoundPredicate)new BoundNotPredicate(new BoundOrPredicate(operands))),
@@ -124,9 +132,7 @@ namespace Nosfy.Compiler.Binding
                 NosfyGrammar.ExpressionTestTestSyntax => Fail<BoundPredicate>(Error(span, context.Place == ConditionPlace.Around
                     ? "'expression' stands alone on an 'inside' or 'outside' line; put the other tests on a clause line of their own"
                     : "'expression' is a place an occurrence can be written in, so it goes after a clause: 'inside expression' or 'outside expression'")),
-                NosfyGrammar.NameTestTestSyntax name => NameBinder.BindNameShape(name.Facets).Select(shape => (BoundPredicate)new BoundNamePredicate(shape)),
-                NosfyGrammar.FileTestTestSyntax { Literals: { } literals } => BindFiles(literals),
-                NosfyGrammar.DeclarationHeaderSyntax header => BindHeader(header),
+                NosfyGrammar.DeclarationHeaderSyntax header => BindHeader(header, notFirst: false),
                 NosfyGrammar.NameRefTestSyntax { Pattern: { } pattern } reference => BindNameRef(pattern, reference.Parameters),
                 _ => failed,
             };
@@ -146,7 +152,7 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>The lines under an `either` or `except`: one alternative each, refined by the lines under it.</summary>
-        private Bound<ImmutableArray<BoundPredicate>> BindAlternatives(NosfyGrammar.TestSyntax test, NosfyGrammar.BlockSyntax? block, ConditionContext context)
+        private Bound<ImmutableArray<BoundPredicate>> BindAlternatives(NosfyGrammar.TestSyntax test, IReadOnlyList<NosfyGrammar.BlockLine>? block, ConditionContext context)
         {
             if (block == null)
             {
@@ -154,31 +160,110 @@ namespace Nosfy.Compiler.Binding
             }
 
             return BindJoined(
-                block.Lines,
+                block,
                 line => line.Value is NosfyGrammar.LineSyntax { Broken: false, Block: null } read ? NameTestOf(read.Tests) : null,
                 line => line.Value is NosfyGrammar.LineSyntax { Broken: false } read ? BindLine(read, context) : Bound<BoundPredicate>.Failed);
         }
 
         /// <summary>
-        /// A C# declaration header: attributes, modifiers and a kind, each a test, and a parameter
-        /// list after them. They all hold.
+        /// Tests that share a line: kinds, attributes, `modifier=`, `access=`, `file=` and the
+        /// facets of one name, each of which holds. A `not` takes the one test after it, or all of
+        /// a name's facets, which stand side by side. A parameter list after them goes with the
+        /// last test.
         /// </summary>
-        private Bound<BoundPredicate> BindHeader(NosfyGrammar.DeclarationHeaderSyntax header)
+        /// <param name="notFirst">Whether a `not` stands before the first test, as the parser reads `not class modifier=static`.</param>
+        private Bound<BoundPredicate> BindHeader(NosfyGrammar.DeclarationHeaderSyntax header, bool notFirst)
         {
-            var parts = Bound.All(header.HeaderParts, part => part.Choice?.Value switch
+            var items = new List<(bool Not, NosfyGrammar.HeaderPartSyntax Part)>();
+            if (header.HeaderPart is { } first)
             {
+                items.Add((notFirst, first));
+            }
+
+            items.AddRange(header.HeaderItems.Where(i => i.HeaderPart != null).Select(i => (i.Not, i.HeaderPart!)));
+
+            // Side by side, a name's facets are one test.
+            var groups = new List<(bool Not, List<NosfyGrammar.HeaderPartSyntax> Parts)>();
+            var problems = new List<Problem>();
+            var named = false;
+            foreach (var (not, part) in items)
+            {
+                var facet = part.Choice?.Value is NosfyGrammar.FacetSyntax;
+                var previous = groups.Count > 0 ? groups[groups.Count - 1] : default;
+                if (facet && groups.Count > 0 && previous.Parts[previous.Parts.Count - 1].Choice?.Value is NosfyGrammar.FacetSyntax)
+                {
+                    if (not)
+                    {
+                        problems.Add(Error(part.Node.Span, "'not' takes all of a name's facets, so it goes before the first of them"));
+                    }
+
+                    previous.Parts.Add(part);
+                    continue;
+                }
+
+                if (facet && named)
+                {
+                    problems.Add(Error(part.Node.Span, "A name's facets are one test, so they stand side by side on the line"));
+                }
+
+                named |= facet;
+                groups.Add((not, new List<NosfyGrammar.HeaderPartSyntax> { part }));
+            }
+
+            if (problems.Count > 0)
+            {
+                return Fail<BoundPredicate>(problems);
+            }
+
+            return Bound.All(Enumerable.Range(0, groups.Count).ToList(), i =>
+                {
+                    var (not, parts) = groups[i];
+                    var bound = BindHeaderGroup(parts);
+                    if (i == groups.Count - 1 && header.Parameters is { } parameters)
+                    {
+                        bound = bound.Zip(BindParameters(parameters), (test, list) => All(ImmutableArray.Create(test, list)));
+                    }
+
+                    return not ? bound.Select(test => (BoundPredicate)new BoundNotPredicate(test)) : bound;
+                })
+                .Select(bound => All(bound.ToImmutableArray()));
+        }
+
+        /// <summary>One test of a shared line: a kind, an attribute, a key's values, or a name's facets.</summary>
+        private Bound<BoundPredicate> BindHeaderGroup(IReadOnlyList<NosfyGrammar.HeaderPartSyntax> parts)
+        {
+            var part = parts[0];
+            return part.Choice?.Value switch
+            {
+                NosfyGrammar.FacetSyntax => NameBinder.BindNameShape(parts.Select(p => p.Choice?.Value).OfType<NosfyGrammar.FacetSyntax>().ToList()).Select(shape => (BoundPredicate)new BoundNamePredicate(shape)),
                 NosfyGrammar.AttributeHeaderPartHeaderPartSyntax { TypeRef: { } type } => References.BindAttributeType(type).Select(bound => (BoundPredicate)new BoundAttributePredicate(bound)),
                 NosfyGrammar.ModifierHeaderPartHeaderPartSyntax { Modifiers: { } modifiers } => Of(AnyOf(KeyValuesOf(modifiers.Node, NosfyGrammar.Kind.ModifierKeyword).Select(m => (BoundPredicate)new BoundModifierPredicate(m)))),
                 NosfyGrammar.AccessHeaderPartHeaderPartSyntax { Accesses: { } accesses } => Of(AnyOf(KeyValuesOf(accesses.Node, NosfyGrammar.Kind.Access).Select(a => (BoundPredicate)new BoundKeywordPredicate(a)))),
+                NosfyGrammar.FileHeaderPartHeaderPartSyntax { Literals: { } literals } => BindFiles(literals),
                 NosfyGrammar.SymbolKind => Of(new BoundKeywordPredicate(part.Node.Words())),
                 _ => Bound<BoundPredicate>.Failed,
-            });
-            if (header.Parameters is { } parameters)
+            };
+        }
+
+        /// <summary>The shared line a test is, with or without a `not` before it; null for any other test.</summary>
+        private static NosfyGrammar.DeclarationHeaderSyntax? HeaderOf(NosfyGrammar.TestSyntax test) => test.Choice?.Value switch
+        {
+            NosfyGrammar.DeclarationHeaderSyntax header => header,
+            NosfyGrammar.NotTestTestSyntax { Test.Choice.Value: NosfyGrammar.DeclarationHeaderSyntax header } => header,
+            _ => null,
+        };
+
+        /// <summary>The facets of a test that is one name test and nothing else; null for any other test.</summary>
+        private static IReadOnlyList<NosfyGrammar.FacetSyntax>? FacetsOf(NosfyGrammar.TestSyntax test)
+        {
+            if (test.Choice?.Value is not NosfyGrammar.DeclarationHeaderSyntax { Parameters: null } header
+                || header.HeaderPart?.Choice?.Value is not NosfyGrammar.FacetSyntax first
+                || header.HeaderItems.Any(i => i.Not || i.HeaderPart?.Choice?.Value is not NosfyGrammar.FacetSyntax))
             {
-                return parts.Zip(BindParameters(parameters), (bound, list) => All(bound.Append(list).ToImmutableArray()));
+                return null;
             }
 
-            return parts.Select(bound => All(bound.ToImmutableArray()));
+            return new[] { first }.Concat(header.HeaderItems.Select(i => (NosfyGrammar.FacetSyntax)i.HeaderPart!.Choice!.Value.Value!)).ToList();
         }
 
         /// <summary>
@@ -325,7 +410,7 @@ namespace Nosfy.Compiler.Binding
 
         /// <summary>The facets of a line's tests when they are one name test; null for any other tests.</summary>
         private static IReadOnlyList<NosfyGrammar.FacetSyntax>? NameTestOf(NosfyGrammar.TestsSyntax? tests) =>
-            tests is { Tests: { Count: 1 } one } && one[0].Choice?.Value is NosfyGrammar.NameTestTestSyntax name ? name.Facets : null;
+            tests is { Tests: { Count: 1 } one } ? FacetsOf(one[0]) : null;
 
         /// <summary>The tests that are there, joined by AND: `any` for none, the test itself for one.</summary>
         public static BoundPredicate All(ImmutableArray<BoundPredicate> tests)

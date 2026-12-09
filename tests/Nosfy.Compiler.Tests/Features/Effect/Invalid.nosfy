@@ -9,19 +9,14 @@ rule EFF001 "A second occurrence under one on the verb's line"
     forbid reference System.Console
         reference System.IO.File
 
-rule EFF002 "Two occurrences under the verb"
+rule EFF002 "The occurrence under the verb"
     forbid
         reference System.Console
-        reference System.IO.File
-
-rule EFF003 "A clause before the occurrence"
-    forbid
         inside Contoso.Api
-        reference System.Console
 
-rule EFF004 "Only clauses"
-    forbid
-        inside Contoso.Api
+rule EFF004 "Tests under a part"
+    forbid [System.Obsolete]
+        method
 
 rule EFF005 "Nothing to forbid"
     forbid

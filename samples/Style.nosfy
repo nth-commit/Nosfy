@@ -122,8 +122,7 @@ rule STYLE005 "Private instance fields are _camelCase"
     message "Field {declaration} should be named {expected}"
 
     require prefix="_" capitalization=camel_case
-        on field access=private
-            not modifier=static|const
+        on field access=private not modifier=static|const
 
     nonexample "static and const fields are covered by other rules" ```
         public class Counter
@@ -157,7 +156,8 @@ rule STYLE006 "Constants are PascalCase"
     message "Constant {declaration} should be named {expected}"
 
     require capitalization=pascal_case
-        on field modifier=const or local modifier=const
+        on modifier=const
+            field or local
 
     fix "Rename to {expected}"
         example ```
@@ -180,8 +180,7 @@ rule STYLE007 "Parameters and locals are camelCase"
     require capitalization=camel_case
         on either
             parameter
-            local
-                not modifier=const
+            local not modifier=const
 
     fix "Rename to {expected}"
         example ```
@@ -261,8 +260,7 @@ rule STYLE010 "Top-level types live in a file named after them"
     message "{declaration} should be declared in {expected}"
 
     require file="{name}.cs"
-        on type
-            not nested
+        on type not nested
 
     nonexample "nested types are exempt" file="Orders/OrderService.cs" ```
         namespace Contoso.Orders;

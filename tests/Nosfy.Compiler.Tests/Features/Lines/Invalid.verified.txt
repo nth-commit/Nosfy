@@ -1,0 +1,29 @@
+error NOSFY001 (2,27): Expected the end of the line, found identifier 'System'; a selector written with '=' has its test on that line; for two or more tests, leave out the '=' and put each on a line of its own under the selector's name
+   2 | selector WithName = class System.IO.File
+     |                           ^^^^^^
+
+error NOSFY001 (4,27): Expected the end of the line, found 'base'; a selector written with '=' has its test on that line; for two or more tests, leave out the '=' and put each on a line of its own under the selector's name
+   4 | selector WithBase = class base System.Exception
+     |                           ^^^^
+
+error NOSFY003 (6,45): A name's facets are one test, so they stand side by side on the line
+   6 | selector FacetsApart = prefix="I" interface capitalization=pascal_case
+     |                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (8,44): 'not' takes all of a name's facets, so it goes before the first of them
+   8 | selector NotInFacets = type prefix="I" not capitalization=pascal_case
+     |                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (11,31): 'or' joins single tests, and this side has several; for alternatives of several tests each, write 'either' with one alternative on each line under it
+  11 | selector OrShared = method or property not modifier=static
+     |                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (15,9): A modifier has nothing to narrow, so the lines under it are clauses; test its declaration under 'on', as in 'on class'
+  15 |         method
+     |         ^^^^^^
+
+error NOSFY001 (18,28): Expected the end of the line, found 'class'; the part an effect flags stands alone on the verb's line, so test its declaration on a line under it, as in 'on class'
+  18 |     forbid modifier=static class
+     |                            ^^^^^
+
+No analyzer generated.

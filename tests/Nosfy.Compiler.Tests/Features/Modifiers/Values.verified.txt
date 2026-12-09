@@ -1,17 +1,17 @@
-reported VAL001 (warning) (49,45): Static methods of the framework
-  49 |             public int M() => System.Math.[|Abs|](-1) + System.Math.[|Max|](1, 2);
+reported VAL001 (warning) (48,45): Static methods of the framework
+  48 |             public int M() => System.Math.[|Abs|](-1) + System.Math.[|Max|](1, 2);
      |                                             ^^^
 
-reported VAL001 (warning) (49,71): Static methods of the framework
-  49 |             public int M() => System.Math.[|Abs|](-1) + System.Math.[|Max|](1, 2);
+reported VAL001 (warning) (48,71): Static methods of the framework
+  48 |             public int M() => System.Math.[|Abs|](-1) + System.Math.[|Max|](1, 2);
      |                                                                       ^^^
 
-reported VAL002 (warning) (58,24): Classes are internal
-  58 |         public class [|Shown|] { }
+reported VAL002 (warning) (57,24): Classes are internal
+  57 |         public class [|Shown|] { }
      |                        ^^^^^
 
-fixed VAL002 (58,24): Make Shown internal
-  58 |         public class [|Shown|] { }
+fixed VAL002 (57,24): Make Shown internal
+  57 |         public class [|Shown|] { }
      |                        ^^^^^
 
 matched StaticOrConst (9,33): field Settings.Instances

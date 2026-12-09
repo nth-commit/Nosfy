@@ -53,8 +53,8 @@ namespace Nosfy.Compiler.Language
             Kind.Line or Kind.Tests or Kind.Test or Kind.Block or Kind.SelectorItem or Kind.DeclarationHeader => ATest,
             Kind.Occurrence => "what the effect flags: 'reference', 'conversion', an attribute such as '[System.Obsolete]', 'modifier', a name test such as 'suffix=\"Async\"', 'file=' or 'base'",
             Kind.Part => "a part of a declaration: an attribute such as '[System.Obsolete]', 'modifier', a name test such as 'suffix=\"Async\"', 'file=' or 'base'",
-            Kind.EffectLine => "the occurrence, or a clause: 'on', 'inside', 'outside', 'via', 'not via' or 'where'",
-            Kind.EffectBlock => "the occurrence or the clauses, one per line, indented on the lines below",
+            Kind.EffectLine => "a clause ('on', 'inside', 'outside', 'via', 'not via' or 'where') or a test that narrows the occurrence",
+            Kind.EffectBlock => "the clauses and the tests that narrow the occurrence, one per line, indented on the lines below",
             Kind.Clause or Kind.ClauseWord => "a clause: 'on', 'inside', 'outside', 'via', 'not via' or 'where'",
             Kind.File => "'namespace', 'alias', 'rule', 'selector', 'prelude', 'target', 'package' or 'assembly'",
             Kind.Item => "'alias', 'rule', 'selector', 'prelude', 'target', 'package' or 'assembly'",
@@ -92,7 +92,7 @@ namespace Nosfy.Compiler.Language
             Position.FixAction_OpenBracket => "an attribute in brackets, as in 'remove [System.Obsolete]',",
             Position.Test_Identifier => "a method name",
             Position.Test_In => "'in', as in 'declared in Contoso.Domain'",
-            Position.Test_Literals or Position.Part_Literals or Position.FileName_String => "a file name, as in \"{name}.cs\"",
+            Position.HeaderPart_Literals or Position.Part_Literals or Position.FileName_String => "a file name, as in \"{name}.cs\"",
             Position.FixExample_Choice => "a code block, or the number of one of the rule's examples, as in 'example 1'",
             Position.FixExample_Newline or Position.FixExample_Becomes => "'becomes' on the next line, at the same indentation as 'example', with the code once the fix has run",
             Position.Occurrence_To => "'to' and the type converted to, as in 'conversion System.Linq.IQueryable to System.Collections.IEnumerable'",
@@ -170,7 +170,7 @@ namespace Nosfy.Compiler.Language
                 report = report.With(report.Span, $"{report.Message}; a type variable such as '$T' stands for a type argument, as in 'IHandler<$T>'");
             }
             else if (error.At is Position.Facet_Prefix_Equals or Position.Facet_Suffix_Equals or Position.Facet_Word_Equals or Position.Facet_Capitalization_Equals
-                    or Position.Part_File_Equals or Position.Part_Modifier_Equals or Position.Part_Access_Equals or Position.HeaderPart_Modifier_Equals or Position.HeaderPart_Access_Equals or Position.Test_Equals or Position.FileName_Equals or Position.Package_Equals or Position.PreludeAssembly_Equals
+                    or Position.Part_File_Equals or Position.Part_Modifier_Equals or Position.Part_Access_Equals or Position.HeaderPart_Modifier_Equals or Position.HeaderPart_Access_Equals or Position.HeaderPart_File_Equals or Position.FileName_Equals or Position.Package_Equals or Position.PreludeAssembly_Equals
                 && TokenBefore(error) is { } key)
             {
                 var value = key.Text switch
@@ -185,11 +185,23 @@ namespace Nosfy.Compiler.Language
                 };
                 report = report.With(report.Span, $"{report.Message}; write '{key.Text}=' and the value, with nothing between, as in '{key.Text}={value}'");
             }
-            else if (error.At == Position.Effect_Choice2 && report.Found == "the end of the line" && FirstKeyword(error) is { } verb)
+            else if (error.At is Position.Effect_Occurrence or Position.Occurrence_Choice && report.Found == "the end of the line"
+                && error.Path.LastOrDefault(n => n.Kind == Kind.Effect) is { } effect && TreeReading.FirstLeaf(effect)?.Token.Text is { } verb)
             {
                 report = report.With(report.Span, verb == "require"
-                    ? "A 'require' needs the part each declaration must have, as in 'require modifier=sealed', with 'on class' under it"
-                    : "A 'forbid' needs what it forbids, as in 'forbid reference System.Console'; to forbid every reference in a place, write 'forbid reference any' with 'inside Contoso.Domain' under it");
+                    ? "A 'require' needs the part each declaration must have on its line, as in 'require modifier=sealed', with 'on class' under it"
+                    : "A 'forbid' needs what it forbids on its line, as in 'forbid reference System.Console'; to forbid every reference in a place, write 'forbid reference any' with 'inside Contoso.Domain' under it");
+            }
+            else if (word is "reference" or "conversion" && error.Path.Any(n => n.Kind == Kind.EffectBlock))
+            {
+                // Under a verb alone on its line, the verb's error says where the occurrence goes.
+                report = error.Path.LastOrDefault(n => n.Kind == Kind.Effect)?.First(Kind.Occurrence) is { } occurrence && !Broken(occurrence)
+                    ? report.With(report.Span, "An effect has one occurrence, on the verb's line; for several checks under one ID, use 'case' blocks")
+                    : null;
+            }
+            else if (word != null && report.Found != "the end of the line" && AfterPart(error))
+            {
+                report = report.With(report.Span, $"{report.Message}; the part an effect flags stands alone on the verb's line, so test its declaration on a line under it, as in 'on class'");
             }
             else if (word is "on" or "inside" or "outside" or "via" or "where" && (InTests(error) || error.Path[error.Path.Count - 1].Kind is Kind.Effect or Kind.EffectLine))
             {
@@ -225,9 +237,20 @@ namespace Nosfy.Compiler.Language
             }
             else if (AfterTest(error) && word != null && (char.IsLetter(word[0]) || word is "*" or "**" or "["))
             {
-                report = report.With(report.Span, $"{report.Message}; each test goes on a line of its own, so put it on the line under, indented, where it refines the line above, as in 'type' over 'not nested'");
+                report = report.With(report.Span, $"{report.Message}; only kinds, attributes and 'key=' tests share a line, so put this test on the line under, indented, where it refines the line above");
             }
         }
+
+        /// <summary>Whether a parser's error follows a part of a declaration on the verb's line, as in 'forbid modifier=static class'.</summary>
+        private static bool AfterPart(Diagnostic error) =>
+            error.Node.Kind == Kind.Error && error.Path.Count > 0
+            && error.Path[error.Path.Count - 1] is { Kind: Kind.Effect } effect
+            && effect.First(Kind.Occurrence) is { } occurrence
+            && occurrence.Span.End <= error.Span.Start
+            && TreeReading.FirstLeaf(occurrence)?.Token is not { Kind: TokenKind.Keyword, Text: "reference" or "conversion" };
+
+        /// <summary>Whether the parser stopped partway through a node.</summary>
+        private static bool Broken(Node node) => node.ErrorAtEnd() != null || node.Kind == Kind.Error || node.Children.OfType<Node>().Any(c => c.Kind == Kind.Error);
 
         /// <summary>The word a syntax error found, without its quotes: a keyword's, a punctuation's or an identifier's text. Null for any other token.</summary>
         private static string? FoundWord(string found)
@@ -530,15 +553,15 @@ namespace Nosfy.Compiler.Language
                 : RuleCases.Select(c => c.RuleBody).OfType<RuleBodySyntax>().ToList();
         }
 
-        /// <summary>Effect ::= ( 'forbid' | 'require' ) ( Occurrence EffectBlock? | EffectBlock )</summary>
+        /// <summary>Effect ::= ( 'forbid' | 'require' ) Occurrence EffectBlock?</summary>
         public sealed partial class EffectSyntax
         {
             /// <summary>The verb's token: 'forbid' or 'require'.</summary>
             public Token Verb => TreeReading.FirstToken(Node);
 
             /// <summary>
-            /// The effect's indented lines in order: the occurrence, when it isn't on the verb's
-            /// line, and the clauses. A line the parser couldn't read is the Error node in its
+            /// The effect's indented lines in order: the clauses, and the tests that narrow the
+            /// occurrence. A line the parser couldn't read is the Error node in its
             /// place, and a line it read out of place is the Misplaced node; their errors are
             /// already reported.
             /// </summary>

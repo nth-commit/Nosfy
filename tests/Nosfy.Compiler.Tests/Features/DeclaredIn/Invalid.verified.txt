@@ -2,12 +2,8 @@ error NOSFY001 (2,25): 'inside' is a clause of an effect, and a selector tests a
    2 | selector InsideOrders = inside Contoso.Orders
      |                         ^^^^^^
 
-error NOSFY001 (4,31): Expected a test, such as a name, a kind or 'modifier=static', found the end of the line
+error NOSFY001 (4,31): Expected a test, such as a name, a kind or 'modifier=static', found the end of the file
    4 | selector Nothing = declared in
      |                               ^
-
-error NOSFY001 (9,9): Expected the occurrence, or a clause: 'on', 'inside', 'outside', 'via', 'not via' or 'where', found 'declared'; 'declared in' tests the declarations around a symbol; for where an occurrence is written, write 'inside X'
-   9 |         declared in Contoso.Cli
-     |         ^^^^^^^^
 
 No analyzer generated.

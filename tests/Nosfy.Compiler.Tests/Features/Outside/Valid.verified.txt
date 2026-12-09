@@ -22,24 +22,24 @@ reported OUT003 (warning) (143,48): Console belongs to entry points and the CLI
  143 |                 public void Ship() => System.[|Console|].WriteLine("shipped");
      |                                                ^^^^^^^
 
-reported OUT004 (warning) (184,50): Internal types stay with internal code and the composition root
- 184 |                 public Contoso.Orders.Internal.[|PriceRules|] Rules = new Contoso.Orders.Internal.[|PriceRules|]();
+reported OUT004 (warning) (183,50): Internal types stay with internal code and the composition root
+ 183 |                 public Contoso.Orders.Internal.[|PriceRules|] Rules = new Contoso.Orders.Internal.[|PriceRules|]();
      |                                                  ^^^^^^^^^^
 
-reported OUT004 (warning) (184,101): Internal types stay with internal code and the composition root
- 184 |                 public Contoso.Orders.Internal.[|PriceRules|] Rules = new Contoso.Orders.Internal.[|PriceRules|]();
+reported OUT004 (warning) (183,101): Internal types stay with internal code and the composition root
+ 183 |                 public Contoso.Orders.Internal.[|PriceRules|] Rules = new Contoso.Orders.Internal.[|PriceRules|]();
      |                                                                                                     ^^^^^^^^^^
 
-reported OUT005 (warning) (217,52): Connections are used by repositories
- 217 |                 public OrderService(Contoso.Data.[|IConnection|] connection) => connection.Open();
+reported OUT005 (warning) (216,52): Connections are used by repositories
+ 216 |                 public OrderService(Contoso.Data.[|IConnection|] connection) => connection.Open();
      |                                                    ^^^^^^^^^^^
 
-reported OUT006 (warning) (256,36): Infrastructure is used by composition code only
- 256 |                 private readonly [|SqlConnectionFactory|] _connections = new [|SqlConnectionFactory|]();
+reported OUT006 (warning) (255,36): Infrastructure is used by composition code only
+ 255 |                 private readonly [|SqlConnectionFactory|] _connections = new [|SqlConnectionFactory|]();
      |                                    ^^^^^^^^^^^^^^^^^^^^
 
-reported OUT006 (warning) (256,80): Infrastructure is used by composition code only
- 256 |                 private readonly [|SqlConnectionFactory|] _connections = new [|SqlConnectionFactory|]();
+reported OUT006 (warning) (255,80): Infrastructure is used by composition code only
+ 255 |                 private readonly [|SqlConnectionFactory|] _connections = new [|SqlConnectionFactory|]();
      |                                                                                ^^^^^^^^^^^^^^^^^^^^
 
 Examples: 13 passed, 0 failed.

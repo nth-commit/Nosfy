@@ -105,10 +105,9 @@ namespace Nosfy.Compiler.Tests
                 "namespace Contoso.Time\n" +
                 "rule TIME1 \"Read UTC time\"\n" +
                 "    message \"{symbol} is local time\"\n" +
-                "    forbid\n" +
-                "        reference System.DateTime.Now or System.DateTime.UtcNow or System.DateTime.Today\n" +
-                "            except\n" +
-                "                System.DateTime.UtcNow\n";
+                "    forbid reference System.DateTime.Now or System.DateTime.UtcNow or System.DateTime.Today\n" +
+                "        except\n" +
+                "            System.DateTime.UtcNow\n";
             var analyzer = BuildAnalyzerFromText("Time.nosfy", rules);
             const string code =
                 "using System;\n" +
@@ -158,11 +157,10 @@ namespace Nosfy.Compiler.Tests
             var text =
                 "namespace Contoso.Names\n" +
                 "rule NAME1 \"Title\"\n" +
-                "    forbid\n" +
-                "        reference System.Console or bool\n" +
-                "            except\n" +
-                "                System.Console.Out\n" +
-                "                System.Console.Error\n";
+                "    forbid reference System.Console or bool\n" +
+                "        except\n" +
+                "            System.Console.Out\n" +
+                "            System.Console.Error\n";
 
             var result = NosfyGenerator.Compile("Test.nosfy", text);
 

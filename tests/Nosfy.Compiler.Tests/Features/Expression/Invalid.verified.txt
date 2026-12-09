@@ -2,20 +2,20 @@ error NOSFY003 (4,23): 'expression' is a place an occurrence can be written in, 
    4 | selector Translated = expression
      |                       ^^^^^^^^^^
 
-error NOSFY003 (9,13): 'expression' is a place an occurrence can be written in, so it goes after a clause: 'inside expression' or 'outside expression'
-   9 |             expression
-     |             ^^^^^^^^^^
+error NOSFY003 (8,9): 'expression' is a place an occurrence can be written in, so it goes after a clause: 'inside expression' or 'outside expression'
+   8 |         expression
+     |         ^^^^^^^^^^
 
-error NOSFY003 (14,16): A declaration isn't written in an expression lambda, so 'inside expression' goes with 'reference' or 'conversion', and this effect flags an attribute
-  14 |         inside expression
+error NOSFY003 (13,16): A declaration isn't written in an expression lambda, so 'inside expression' goes with 'reference' or 'conversion', and this effect flags an attribute
+  13 |         inside expression
      |                ^^^^^^^^^^
 
-error NOSFY003 (17,52): 'expression' is a place an occurrence can be written in, so it goes after a clause: 'inside expression' or 'outside expression'
-  17 |     forbid conversion System.Linq.IQueryable<_> to expression
+error NOSFY003 (16,52): 'expression' is a place an occurrence can be written in, so it goes after a clause: 'inside expression' or 'outside expression'
+  16 |     forbid conversion System.Linq.IQueryable<_> to expression
      |                                                    ^^^^^^^^^^
 
-error NOSFY003 (22,13): 'expression' stands alone on an 'inside' or 'outside' line; put the other tests on a clause line of their own
-  22 |             expression
+error NOSFY003 (21,13): 'expression' stands alone on an 'inside' or 'outside' line; put the other tests on a clause line of their own
+  21 |             expression
      |             ^^^^^^^^^^
 
 No analyzer generated.

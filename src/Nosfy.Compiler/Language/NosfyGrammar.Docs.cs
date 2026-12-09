@@ -63,10 +63,9 @@ namespace Nosfy.Compiler.Language
 
         /// <remarks>
         /// <para>
-        /// A verb, an occurrence, and clauses, one per line. The occurrence may
-        /// sit on the verb's line; then the lines under the verb are clauses.
-        /// When the occurrence needs lines of its own, the verb stands alone and
-        /// the occurrence is its first line. See docs/rules.md, Effects.
+        /// A verb and an occurrence on one line, then clauses and tests that
+        /// narrow the occurrence, one per line under the verb, in any order. A
+        /// clause starts with its word. See docs/rules.md, Effects.
         /// <code>
         /// forbid reference System.Console
         ///
@@ -77,11 +76,10 @@ namespace Nosfy.Compiler.Language
         ///     on class
         ///         suffix="Connection"
         ///
-        /// forbid
-        ///     reference type
-        ///         System.IO.*
-        ///         not System.IO.Path
-        ///     inside method
+        /// forbid reference type
+        ///     System.IO.*
+        ///     not System.IO.Path
+        ///     inside method not modifier=static
         /// </code>
         /// </para>
         /// <para>
@@ -95,8 +93,9 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// A line under a verb that stands alone: the occurrence, with its own
-        /// lines under it, or a clause.
+        /// A line under the verb: a clause, or a test that narrows the
+        /// occurrence. A part of a declaration has nothing to narrow, so only
+        /// clauses go under it.
         /// </remarks>
         public sealed partial class EffectLineSyntax
         {
@@ -223,9 +222,9 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// One test, or single tests joined by <c>or</c>. Besides an
-        /// <c>or</c> chain, a line holds one test: a declaration header, or the
-        /// facets of one name. Everything else goes on a line of its own.
+        /// One test, or single tests joined by <c>or</c>. Tests that take no
+        /// operand share a line (see DeclarationHeader), but can't be a side
+        /// of <c>or</c>. Everything else goes on a line of its own.
         /// </remarks>
         public sealed partial class TestsSyntax
         {
@@ -308,20 +307,6 @@ namespace Nosfy.Compiler.Language
         {
         }
 
-        /// <remarks>
-        /// The symbol's name, by its facets. See Facet.
-        /// </remarks>
-        public sealed partial class NameTestTestSyntax
-        {
-        }
-
-        /// <remarks>
-        /// A glob over the name, without directories, of a document that
-        /// declares the symbol. <c>{name}</c> is the symbol's simple name.
-        /// </remarks>
-        public sealed partial class FileTestTestSyntax
-        {
-        }
 
         /// <remarks>
         /// <para>
@@ -341,13 +326,23 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// Attributes, a kind, and <c>modifier=</c> and <c>access=</c> tests on
-        /// one line: <c>[Xunit.Fact] method</c>, <c>field access=private</c>,
-        /// <c>class access=public modifier=static</c>. Each part holds. A
-        /// parameter list may follow the last part:
-        /// <c>method(.., Contoso.Order, ..)</c>.
+        /// Tests that take no operand, on one line, each of which holds: a
+        /// kind, an attribute, <c>modifier=</c>, <c>access=</c>, <c>file=</c>
+        /// and a name's facets. <c>type not nested</c>,
+        /// <c>class not modifier=abstract access=public</c>. A <c>not</c>
+        /// takes the test after it, or all of a name's facets, which stand
+        /// side by side. A parameter list may follow the last test, and goes
+        /// with it: <c>method(.., Contoso.Order, ..)</c>.
         /// </remarks>
         public sealed partial class DeclarationHeaderSyntax
+        {
+        }
+
+        /// <remarks>
+        /// A glob over the name, without directories, of a document that
+        /// declares the symbol. <c>{name}</c> is the symbol's simple name.
+        /// </remarks>
+        public sealed partial class FileHeaderPartHeaderPartSyntax
         {
         }
 

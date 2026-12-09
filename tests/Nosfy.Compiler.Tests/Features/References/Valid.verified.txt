@@ -94,72 +94,72 @@ reported REF001 (warning) (129,43): Contoso.App.Checkout.Fill() uses Contoso.Inf
  129 |                     return collected is [|(0, 0)|];
      |                                           ^^^^^^
 
+reported REF002 (warning) (169,23): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
+ 169 |                     [|var|] store = Stores.Create();
+     |                       ^^^
+
 reported REF002 (warning) (170,23): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
- 170 |                     [|var|] store = Stores.Create();
+ 170 |                     [|var|] passed = Stores.[|Pass|](store);
      |                       ^^^
 
-reported REF002 (warning) (171,23): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
- 171 |                     [|var|] passed = Stores.[|Pass|](store);
-     |                       ^^^
-
-reported REF002 (warning) (171,47): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
- 171 |                     [|var|] passed = Stores.[|Pass|](store);
+reported REF002 (warning) (170,47): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
+ 170 |                     [|var|] passed = Stores.[|Pass|](store);
      |                                               ^^^^
 
-reported REF002 (warning) (172,23): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
- 172 |                     [|var|] stores = [|new|][] { store, passed };
+reported REF002 (warning) (171,23): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
+ 171 |                     [|var|] stores = [|new|][] { store, passed };
      |                       ^^^
 
-reported REF002 (warning) (172,40): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
- 172 |                     [|var|] stores = [|new|][] { store, passed };
+reported REF002 (warning) (171,40): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
+ 171 |                     [|var|] stores = [|new|][] { store, passed };
      |                                        ^^^
 
-reported REF002 (warning) (173,23): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
- 173 |                     [|Store|] made = [|new|]();
+reported REF002 (warning) (172,23): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
+ 172 |                     [|Store|] made = [|new|]();
      |                       ^^^^^
 
-reported REF002 (warning) (173,40): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
- 173 |                     [|Store|] made = [|new|]();
+reported REF002 (warning) (172,40): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
+ 172 |                     [|Store|] made = [|new|]();
      |                                        ^^^
 
-reported REF002 (warning) (174,32): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
- 174 |                     foreach ([|var|] each in stores) { }
+reported REF002 (warning) (173,32): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
+ 173 |                     foreach ([|var|] each in stores) { }
      |                                ^^^
 
-reported REF002 (warning) (190,39): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
- 190 |                     var store = new [|Store|]();
+reported REF002 (warning) (189,39): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
+ 189 |                     var store = new [|Store|]();
      |                                       ^^^^^
 
+reported REF002 (warning) (190,48): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
+ 190 |                     var passed = Stores.Pass<[|Store|]>(store);
+     |                                                ^^^^^
+
 reported REF002 (warning) (191,48): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
- 191 |                     var passed = Stores.Pass<[|Store|]>(store);
+ 191 |                     var stores = new[] { new [|Store|]() };
      |                                                ^^^^^
 
-reported REF002 (warning) (192,48): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
- 192 |                     var stores = new[] { new [|Store|]() };
-     |                                                ^^^^^
-
-reported REF002 (warning) (203,16): Contoso.App.Checkout uses Contoso.Infra.AuditAttribute
- 203 |             [[|Audit|]]
+reported REF002 (warning) (202,16): Contoso.App.Checkout uses Contoso.Infra.AuditAttribute
+ 202 |             [[|Audit|]]
      |                ^^^^^
 
-reported REF003 (warning) (238,43): Contoso.App.AuditedStore.AuditedStore() uses Contoso.Infra.Store.Store()
- 238 |                 public AuditedStore() : [|base|]() { }
+reported REF003 (warning) (237,43): Contoso.App.AuditedStore.AuditedStore() uses Contoso.Infra.Store.Store()
+ 237 |                 public AuditedStore() : [|base|]() { }
      |                                           ^^^^
 
-reported REF003 (warning) (245,41): Contoso.App.Checkout.Run() uses Contoso.Infra.Store.Store()
- 245 |                     Store store = new [|Store|]();
+reported REF003 (warning) (244,41): Contoso.App.Checkout.Run() uses Contoso.Infra.Store.Store()
+ 244 |                     Store store = new [|Store|]();
      |                                         ^^^^^
 
-reported REF003 (warning) (246,36): Contoso.App.Checkout.Run() uses Contoso.Infra.Store.Store()
- 246 |                     Store made = [|new|]();
+reported REF003 (warning) (245,36): Contoso.App.Checkout.Run() uses Contoso.Infra.Store.Store()
+ 245 |                     Store made = [|new|]();
      |                                    ^^^
 
-reported REF003 (warning) (247,41): Contoso.App.Checkout.Run() uses Contoso.Infra.Store.Store()
- 247 |                     Store collected = [|[1, 2]|];
+reported REF003 (warning) (246,41): Contoso.App.Checkout.Run() uses Contoso.Infra.Store.Store()
+ 246 |                     Store collected = [|[1, 2]|];
      |                                         ^^^^^^
 
-reported REF004 (warning) (274,57): Nothing calls int's members
- 274 |                 public int Compare(int a, int b) => a.[|CompareTo|](b);
+reported REF004 (warning) (273,57): Nothing calls int's members
+ 273 |                 public int Compare(int a, int b) => a.[|CompareTo|](b);
      |                                                         ^^^^^^^^^
 
 Examples: 12 passed, 0 failed.

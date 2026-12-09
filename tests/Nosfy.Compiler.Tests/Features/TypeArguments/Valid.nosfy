@@ -94,9 +94,8 @@ selector IntBoxes
         ```
 
 rule TYA002 "Return types"
-    forbid
-        reference method
-            returns System.Threading.Tasks.Task<int>
+    forbid reference method
+        returns System.Threading.Tasks.Task<int>
 
     example ```
         public class C

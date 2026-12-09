@@ -62,6 +62,7 @@ namespace Nosfy.Compiler.Language
             FixPlace,
             GenericSuffix,
             Header,
+            HeaderItem,
             HeaderPart,
             Item,
             Line,
@@ -230,32 +231,29 @@ namespace Nosfy.Compiler.Language
             /// <summary>ClauseWord ::= ... | 'where' ^</summary>
             ClauseWord_Where,
 
-            /// <summary>DeclarationHeader ::= HeaderPart+ ^ Parameters?</summary>
+            /// <summary>DeclarationHeader ::= HeaderPart ^ HeaderItem* Parameters?</summary>
             DeclarationHeader_HeaderPart,
 
-            /// <summary>DeclarationHeader ::= HeaderPart+ Parameters? ^</summary>
+            /// <summary>DeclarationHeader ::= HeaderPart HeaderItem* ^ Parameters?</summary>
+            DeclarationHeader_HeaderItem,
+
+            /// <summary>DeclarationHeader ::= HeaderPart HeaderItem* Parameters? ^</summary>
             DeclarationHeader_Parameters,
 
-            /// <summary>Effect ::= ( 'forbid' | 'require' ) ^ ( Occurrence EffectBlock? | EffectBlock )</summary>
+            /// <summary>Effect ::= ( 'forbid' | 'require' ) ^ Occurrence EffectBlock?</summary>
             Effect_Choice,
 
-            /// <summary>Effect ::= ( 'forbid' ^ | 'require' ) ( Occurrence EffectBlock? | EffectBlock )</summary>
+            /// <summary>Effect ::= ( 'forbid' ^ | 'require' ) Occurrence EffectBlock?</summary>
             Effect_Forbid,
 
-            /// <summary>Effect ::= ( 'forbid' | 'require' ^ ) ( Occurrence EffectBlock? | EffectBlock )</summary>
+            /// <summary>Effect ::= ( 'forbid' | 'require' ^ ) Occurrence EffectBlock?</summary>
             Effect_Require,
 
-            /// <summary>Effect ::= ( 'forbid' | 'require' ) ( Occurrence EffectBlock? | EffectBlock ) ^</summary>
-            Effect_Choice2,
-
-            /// <summary>Effect ::= ( 'forbid' | 'require' ) ( Occurrence ^ EffectBlock? | EffectBlock )</summary>
+            /// <summary>Effect ::= ( 'forbid' | 'require' ) Occurrence ^ EffectBlock?</summary>
             Effect_Occurrence,
 
-            /// <summary>Effect ::= ( 'forbid' | 'require' ) ( Occurrence EffectBlock? ^ | EffectBlock )</summary>
+            /// <summary>Effect ::= ( 'forbid' | 'require' ) Occurrence EffectBlock? ^</summary>
             Effect_EffectBlock,
-
-            /// <summary>Effect ::= ( 'forbid' | 'require' ) ( Occurrence EffectBlock? | EffectBlock ^ )</summary>
-            Effect_EffectBlock2,
 
             /// <summary>EffectBlock ::= INDENT ^ EffectLine ( NEWLINE EffectLine )* DEDENT</summary>
             EffectBlock_Indent,
@@ -275,14 +273,11 @@ namespace Nosfy.Compiler.Language
             /// <summary>Where EffectLine chooses one of its options.</summary>
             EffectLine_Choice,
 
-            /// <summary>EffectLine ::= Occurrence ^ Block? | ...</summary>
-            EffectLine_Occurrence,
-
-            /// <summary>EffectLine ::= Occurrence Block? ^ | ...</summary>
-            EffectLine_Block,
-
-            /// <summary>EffectLine ::= ... | Clause ^</summary>
+            /// <summary>EffectLine ::= Clause ^ | ...</summary>
             EffectLine_Clause,
+
+            /// <summary>EffectLine ::= ... | Line ^</summary>
+            EffectLine_Line,
 
             /// <summary>Where Example chooses one of its options.</summary>
             Example_Choice,
@@ -584,6 +579,12 @@ namespace Nosfy.Compiler.Language
             /// <summary>Header ::= ... | 'version' Integer ^</summary>
             Header_Version_Integer2,
 
+            /// <summary>HeaderItem ::= 'not'? ^ HeaderPart</summary>
+            HeaderItem_Not,
+
+            /// <summary>HeaderItem ::= 'not'? HeaderPart ^</summary>
+            HeaderItem_HeaderPart,
+
             /// <summary>Where HeaderPart chooses one of its options.</summary>
             HeaderPart_Choice,
 
@@ -613,6 +614,18 @@ namespace Nosfy.Compiler.Language
 
             /// <summary>HeaderPart ::= ... | 'access' '=' Accesses ^ | ...</summary>
             HeaderPart_Accesses,
+
+            /// <summary>HeaderPart ::= ... | 'file' ^ '=' Literals | ...</summary>
+            HeaderPart_File,
+
+            /// <summary>HeaderPart ::= ... | 'file' '=' ^ Literals | ...</summary>
+            HeaderPart_File_Equals,
+
+            /// <summary>HeaderPart ::= ... | 'file' '=' Literals ^ | ...</summary>
+            HeaderPart_Literals,
+
+            /// <summary>HeaderPart ::= ... | Facet ^ | ...</summary>
+            HeaderPart_Facet,
 
             /// <summary>HeaderPart ::= ... | SymbolKind ^</summary>
             HeaderPart_SymbolKind,
@@ -1183,18 +1196,6 @@ namespace Nosfy.Compiler.Language
 
             /// <summary>Test ::= ... | 'expression' ^ | ...</summary>
             Test_Expression,
-
-            /// <summary>Test ::= ... | Facet+ ^ | ...</summary>
-            Test_Facet,
-
-            /// <summary>Test ::= ... | 'file' ^ '=' Literals | ...</summary>
-            Test_File,
-
-            /// <summary>Test ::= ... | 'file' '=' ^ Literals | ...</summary>
-            Test_Equals,
-
-            /// <summary>Test ::= ... | 'file' '=' Literals ^ | ...</summary>
-            Test_Literals,
 
             /// <summary>Test ::= ... | DeclarationHeader ^ | ...</summary>
             Test_DeclarationHeader,
@@ -2099,7 +2100,7 @@ namespace Nosfy.Compiler.Language
             Where,
         }
 
-        /// <summary>A DeclarationHeader node: <c>HeaderPart+ Parameters?</c></summary>
+        /// <summary>A DeclarationHeader node: <c>HeaderPart HeaderItem* Parameters?</c></summary>
         public sealed partial class DeclarationHeaderSyntax
         {
             /// <summary>A view of <paramref name="node"/>, a DeclarationHeader node.</summary>
@@ -2111,14 +2112,17 @@ namespace Nosfy.Compiler.Language
             /// <summary>The view of <paramref name="element"/> when it is a DeclarationHeader node; otherwise null.</summary>
             public static DeclarationHeaderSyntax? From(global::Nosfy.Compiler.Language.NosfyGrammar.Element? element) => element is global::Nosfy.Compiler.Language.NosfyGrammar.Node { Kind: global::Nosfy.Compiler.Language.NosfyGrammar.Kind.DeclarationHeader } node ? new DeclarationHeaderSyntax(node) : null;
 
-            /// <summary>Each HeaderPart at a ^ in <c>DeclarationHeader ::= HeaderPart+ ^ Parameters?</c>, in order.</summary>
-            public global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyGrammar.HeaderPartSyntax> HeaderParts => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.HeaderPart), n => new global::Nosfy.Compiler.Language.NosfyGrammar.HeaderPartSyntax(n)));
+            /// <summary>The HeaderPart at the ^ in <c>DeclarationHeader ::= HeaderPart ^ HeaderItem* Parameters?</c>. Null when the parser stopped before it.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.HeaderPartSyntax? HeaderPart => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.HeaderPart) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.HeaderPartSyntax(n) : null;
 
-            /// <summary>The Parameters at the ^ in <c>DeclarationHeader ::= HeaderPart+ Parameters? ^</c>. Null when the parser stopped before it.</summary>
+            /// <summary>Each HeaderItem at a ^ in <c>DeclarationHeader ::= HeaderPart HeaderItem* ^ Parameters?</c>, in order.</summary>
+            public global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyGrammar.HeaderItemSyntax> HeaderItems => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.HeaderItem), n => new global::Nosfy.Compiler.Language.NosfyGrammar.HeaderItemSyntax(n)));
+
+            /// <summary>The Parameters at the ^ in <c>DeclarationHeader ::= HeaderPart HeaderItem* Parameters? ^</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.ParametersSyntax? Parameters => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Parameters) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.ParametersSyntax(n) : null;
         }
 
-        /// <summary>A Effect node: <c>( 'forbid' | 'require' ) ( Occurrence EffectBlock? | EffectBlock )</c></summary>
+        /// <summary>A Effect node: <c>( 'forbid' | 'require' ) Occurrence EffectBlock?</c></summary>
         public sealed partial class EffectSyntax
         {
             /// <summary>A view of <paramref name="node"/>, a Effect node.</summary>
@@ -2130,10 +2134,10 @@ namespace Nosfy.Compiler.Language
             /// <summary>The view of <paramref name="element"/> when it is a Effect node; otherwise null.</summary>
             public static EffectSyntax? From(global::Nosfy.Compiler.Language.NosfyGrammar.Element? element) => element is global::Nosfy.Compiler.Language.NosfyGrammar.Node { Kind: global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Effect } node ? new EffectSyntax(node) : null;
 
-            /// <summary>The Occurrence at the ^ in <c>Effect ::= ( 'forbid' | 'require' ) ( Occurrence ^ EffectBlock? | EffectBlock )</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The Occurrence at the ^ in <c>Effect ::= ( 'forbid' | 'require' ) Occurrence ^ EffectBlock?</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.OccurrenceSyntax? Occurrence => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Occurrence) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.OccurrenceSyntax(n) : null;
 
-            /// <summary>The EffectBlock at the ^ in <c>Effect ::= ( 'forbid' | 'require' ) ( Occurrence EffectBlock? ^ | EffectBlock ^ )</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The EffectBlock at the ^ in <c>Effect ::= ( 'forbid' | 'require' ) Occurrence EffectBlock? ^</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.EffectBlockSyntax? EffectBlock => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.EffectBlock) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.EffectBlockSyntax(n) : null;
 
             /// <summary>The keyword of the choice in the node.</summary>
@@ -2198,7 +2202,7 @@ namespace Nosfy.Compiler.Language
             }
         }
 
-        /// <summary>A EffectLine node: <c>Occurrence Block? | Clause</c></summary>
+        /// <summary>A EffectLine node: <c>Clause | Line</c></summary>
         public sealed partial class EffectLineSyntax
         {
             /// <summary>A view of <paramref name="node"/>, a EffectLine node.</summary>
@@ -2210,45 +2214,28 @@ namespace Nosfy.Compiler.Language
             /// <summary>The view of <paramref name="element"/> when it is a EffectLine node; otherwise null.</summary>
             public static EffectLineSyntax? From(global::Nosfy.Compiler.Language.NosfyGrammar.Element? element) => element is global::Nosfy.Compiler.Language.NosfyGrammar.Node { Kind: global::Nosfy.Compiler.Language.NosfyGrammar.Kind.EffectLine } node ? new EffectLineSyntax(node) : null;
 
-            /// <summary>The Occurrence at the ^ in <c>EffectLine ::= Occurrence ^ Block? | ...</c>. Null when the parser stopped before it.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.OccurrenceSyntax? Occurrence => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Occurrence) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.OccurrenceSyntax(n) : null;
-
-            /// <summary>The Block at the ^ in <c>EffectLine ::= Occurrence Block? ^ | ...</c>. Null when the parser stopped before it.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.BlockSyntax? Block => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Block) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.BlockSyntax(n) : null;
-
-            /// <summary>The Clause at the ^ in <c>EffectLine ::= ... | Clause ^</c>. Null when the parser stopped before it.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.ClauseSyntax? Clause => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Clause) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.ClauseSyntax(n) : null;
-
-            /// <summary>The node's lines in order: Clause, and the Error and Misplaced nodes the parser put in place of a line.</summary>
-            public global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyGrammar.EffectLineLine> Lines => global::Nosfy.Compiler.Language.NosfyGrammar.EffectLineLine.Read(Node);
-        }
-
-        /// <summary>A line of a EffectLine node: Clause, or the Error or Misplaced node the parser put in its place.</summary>
-        public union EffectLineLine(global::Nosfy.Compiler.Language.NosfyGrammar.ClauseSyntax, global::Nosfy.Compiler.Language.NosfyGrammar.ErrorSyntax, global::Nosfy.Compiler.Language.NosfyGrammar.MisplacedSyntax)
-        {
-            /// <summary>The lines of a EffectLine node, in order.</summary>
-            public static global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyGrammar.EffectLineLine> Read(global::Nosfy.Compiler.Language.NosfyGrammar.Node node)
+            /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.EffectLineChoice? Choice
             {
-                var lines = new global::System.Collections.Generic.List<global::Nosfy.Compiler.Language.NosfyGrammar.EffectLineLine>();
-                foreach (var line in node.Lines(true))
+                get
                 {
-                    switch (line.Kind)
+                    if (Node.HasNode(0, global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Clause))
                     {
-                        case global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Clause:
-                            lines.Add(new global::Nosfy.Compiler.Language.NosfyGrammar.EffectLineLine(new global::Nosfy.Compiler.Language.NosfyGrammar.ClauseSyntax(line)));
-                            break;
-                        case global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Error:
-                            lines.Add(new global::Nosfy.Compiler.Language.NosfyGrammar.EffectLineLine(new global::Nosfy.Compiler.Language.NosfyGrammar.ErrorSyntax(line)));
-                            break;
-                        case global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Misplaced:
-                            lines.Add(new global::Nosfy.Compiler.Language.NosfyGrammar.EffectLineLine(new global::Nosfy.Compiler.Language.NosfyGrammar.MisplacedSyntax(line)));
-                            break;
+                        return new global::Nosfy.Compiler.Language.NosfyGrammar.EffectLineChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.ClauseSyntax((global::Nosfy.Compiler.Language.NosfyGrammar.Node)Node.Children[0]));
                     }
-                }
 
-                return lines;
+                    if (Node.HasNode(0, global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Line))
+                    {
+                        return new global::Nosfy.Compiler.Language.NosfyGrammar.EffectLineChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.LineSyntax((global::Nosfy.Compiler.Language.NosfyGrammar.Node)Node.Children[0]));
+                    }
+
+                    return null;
+                }
             }
         }
+
+        /// <summary>The option a EffectLine node holds: <c>Clause | Line</c></summary>
+        public union EffectLineChoice(ClauseSyntax, LineSyntax);
 
         /// <summary>A Example node: <c>'example' String? FileName? CodeBlock | 'nonexample' String? FileName? CodeBlock</c></summary>
         public sealed partial class ExampleSyntax
@@ -2832,7 +2819,26 @@ namespace Nosfy.Compiler.Language
             public global::Nosfy.Compiler.Language.NosfyGrammar.IntegerToken? Integer => Node.Find("Integer") is { } leaf ? new global::Nosfy.Compiler.Language.NosfyGrammar.IntegerToken(leaf) : null;
         }
 
-        /// <summary>A HeaderPart node: <c>'[' TypeRef ']' | 'modifier' '=' Modifiers | 'access' '=' Accesses | SymbolKind</c></summary>
+        /// <summary>A HeaderItem node: <c>'not'? HeaderPart</c></summary>
+        public sealed partial class HeaderItemSyntax
+        {
+            /// <summary>A view of <paramref name="node"/>, a HeaderItem node.</summary>
+            public HeaderItemSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
+
+            /// <summary>The node the view reads.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
+
+            /// <summary>The view of <paramref name="element"/> when it is a HeaderItem node; otherwise null.</summary>
+            public static HeaderItemSyntax? From(global::Nosfy.Compiler.Language.NosfyGrammar.Element? element) => element is global::Nosfy.Compiler.Language.NosfyGrammar.Node { Kind: global::Nosfy.Compiler.Language.NosfyGrammar.Kind.HeaderItem } node ? new HeaderItemSyntax(node) : null;
+
+            /// <summary>The HeaderPart at the ^ in <c>HeaderItem ::= 'not'? HeaderPart ^</c>. Null when the parser stopped before it.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.HeaderPartSyntax? HeaderPart => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.HeaderPart) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.HeaderPartSyntax(n) : null;
+
+            /// <summary>Whether the node holds 'not'.</summary>
+            public bool Not => Node.HasRun("'not'");
+        }
+
+        /// <summary>A HeaderPart node: <c>'[' TypeRef ']' | 'modifier' '=' Modifiers | 'access' '=' Accesses | 'file' '=' Literals | Facet | SymbolKind</c></summary>
         public sealed partial class HeaderPartSyntax
         {
             /// <summary>A view of <paramref name="node"/>, a HeaderPart node.</summary>
@@ -2864,6 +2870,16 @@ namespace Nosfy.Compiler.Language
                         return new global::Nosfy.Compiler.Language.NosfyGrammar.HeaderPartChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.AccessHeaderPartHeaderPartSyntax(Node));
                     }
 
+                    if (Node.HasLeaf(0, "'file'"))
+                    {
+                        return new global::Nosfy.Compiler.Language.NosfyGrammar.HeaderPartChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.FileHeaderPartHeaderPartSyntax(Node));
+                    }
+
+                    if (Node.HasNode(0, global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Facet))
+                    {
+                        return new global::Nosfy.Compiler.Language.NosfyGrammar.HeaderPartChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.FacetSyntax((global::Nosfy.Compiler.Language.NosfyGrammar.Node)Node.Children[0]));
+                    }
+
                     if (Node.HasNode(0, global::Nosfy.Compiler.Language.NosfyGrammar.Kind.SymbolKind))
                     {
                         return new global::Nosfy.Compiler.Language.NosfyGrammar.HeaderPartChoice(global::Nosfy.Compiler.Language.NosfyGrammar.SymbolKindSyntax.Read((global::Nosfy.Compiler.Language.NosfyGrammar.Node)Node.Children[0]));
@@ -2874,8 +2890,8 @@ namespace Nosfy.Compiler.Language
             }
         }
 
-        /// <summary>The option a HeaderPart node holds: <c>'[' TypeRef ']' | 'modifier' '=' Modifiers | 'access' '=' Accesses | SymbolKind</c></summary>
-        public union HeaderPartChoice(AttributeHeaderPartHeaderPartSyntax, ModifierHeaderPartHeaderPartSyntax, AccessHeaderPartHeaderPartSyntax, SymbolKind);
+        /// <summary>The option a HeaderPart node holds: <c>'[' TypeRef ']' | 'modifier' '=' Modifiers | 'access' '=' Accesses | 'file' '=' Literals | Facet | SymbolKind</c></summary>
+        public union HeaderPartChoice(AttributeHeaderPartHeaderPartSyntax, ModifierHeaderPartHeaderPartSyntax, AccessHeaderPartHeaderPartSyntax, FileHeaderPartHeaderPartSyntax, FacetSyntax, SymbolKind);
 
         /// <summary>A HeaderPart node of the option <c>'[' TypeRef ']'</c>.</summary>
         public sealed partial class AttributeHeaderPartHeaderPartSyntax
@@ -2914,6 +2930,19 @@ namespace Nosfy.Compiler.Language
 
             /// <summary>The Accesses at the ^ in <c>HeaderPart ::= ... | 'access' '=' Accesses ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.AccessesSyntax? Accesses => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Accesses) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.AccessesSyntax(n) : null;
+        }
+
+        /// <summary>A HeaderPart node of the option <c>'file' '=' Literals</c>.</summary>
+        public sealed partial class FileHeaderPartHeaderPartSyntax
+        {
+            /// <summary>A view of <paramref name="node"/>, a HeaderPart node.</summary>
+            public FileHeaderPartHeaderPartSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
+
+            /// <summary>The node the view reads.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
+
+            /// <summary>The Literals at the ^ in <c>HeaderPart ::= ... | 'file' '=' Literals ^ | ...</c>. Null when the parser stopped before it.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.LiteralsSyntax? Literals => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Literals) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.LiteralsSyntax(n) : null;
         }
 
         /// <summary>A Item node: <c>Alias | Selector | Prelude | Target | Package | Assembly | Rule</c></summary>
@@ -4165,7 +4194,7 @@ namespace Nosfy.Compiler.Language
         /// <summary>The option a Template node holds: <c>String | InlineCode | CodeBlock</c></summary>
         public union TemplateChoice(StringToken, InlineCodeToken, CodeBlockToken);
 
-        /// <summary>A Test node: <c>'not' Test | 'either' | 'except' | 'base' Test | 'any' Test? | 'declared' 'in' Test | 'returns' Test | 'custom' Identifier | 'expression' | Facet+ | 'file' '=' Literals | DeclarationHeader | Pattern Parameters?</c></summary>
+        /// <summary>A Test node: <c>'not' Test | 'either' | 'except' | 'base' Test | 'any' Test? | 'declared' 'in' Test | 'returns' Test | 'custom' Identifier | 'expression' | DeclarationHeader | Pattern Parameters?</c></summary>
         public sealed partial class TestSyntax
         {
             /// <summary>A view of <paramref name="node"/>, a Test node.</summary>
@@ -4227,11 +4256,6 @@ namespace Nosfy.Compiler.Language
                         return new global::Nosfy.Compiler.Language.NosfyGrammar.TestChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.ExpressionTestTestSyntax(Node));
                     }
 
-                    if (Node.HasLeaf(0, "'file'"))
-                    {
-                        return new global::Nosfy.Compiler.Language.NosfyGrammar.TestChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.FileTestTestSyntax(Node));
-                    }
-
                     if (Node.HasNode(0, global::Nosfy.Compiler.Language.NosfyGrammar.Kind.DeclarationHeader))
                     {
                         return new global::Nosfy.Compiler.Language.NosfyGrammar.TestChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.DeclarationHeaderSyntax((global::Nosfy.Compiler.Language.NosfyGrammar.Node)Node.Children[0]));
@@ -4242,18 +4266,13 @@ namespace Nosfy.Compiler.Language
                         return new global::Nosfy.Compiler.Language.NosfyGrammar.TestChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.NameRefTestSyntax(Node));
                     }
 
-                    if (true)
-                    {
-                        return new global::Nosfy.Compiler.Language.NosfyGrammar.TestChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.NameTestTestSyntax(Node));
-                    }
-
                     return null;
                 }
             }
         }
 
-        /// <summary>The option a Test node holds: <c>'not' Test | 'either' | 'except' | 'base' Test | 'any' Test? | 'declared' 'in' Test | 'returns' Test | 'custom' Identifier | 'expression' | Facet+ | 'file' '=' Literals | DeclarationHeader | Pattern Parameters?</c></summary>
-        public union TestChoice(NotTestTestSyntax, EitherTestTestSyntax, ExceptTestTestSyntax, BaseTestTestSyntax, AnyTestTestSyntax, DeclaredInTestTestSyntax, ReturnsTestTestSyntax, CustomTestTestSyntax, ExpressionTestTestSyntax, NameTestTestSyntax, FileTestTestSyntax, DeclarationHeaderSyntax, NameRefTestSyntax);
+        /// <summary>The option a Test node holds: <c>'not' Test | 'either' | 'except' | 'base' Test | 'any' Test? | 'declared' 'in' Test | 'returns' Test | 'custom' Identifier | 'expression' | DeclarationHeader | Pattern Parameters?</c></summary>
+        public union TestChoice(NotTestTestSyntax, EitherTestTestSyntax, ExceptTestTestSyntax, BaseTestTestSyntax, AnyTestTestSyntax, DeclaredInTestTestSyntax, ReturnsTestTestSyntax, CustomTestTestSyntax, ExpressionTestTestSyntax, DeclarationHeaderSyntax, NameRefTestSyntax);
 
         /// <summary>A Test node of the option <c>'not' Test</c>.</summary>
         public sealed partial class NotTestTestSyntax
@@ -4361,32 +4380,6 @@ namespace Nosfy.Compiler.Language
 
             /// <summary>The node the view reads.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
-        }
-
-        /// <summary>A Test node of the option <c>Facet+</c>.</summary>
-        public sealed partial class NameTestTestSyntax
-        {
-            /// <summary>A view of <paramref name="node"/>, a Test node.</summary>
-            public NameTestTestSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
-
-            /// <summary>The node the view reads.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
-
-            /// <summary>Each Facet at a ^ in <c>Test ::= ... | Facet+ ^ | ...</c>, in order.</summary>
-            public global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyGrammar.FacetSyntax> Facets => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Facet), n => new global::Nosfy.Compiler.Language.NosfyGrammar.FacetSyntax(n)));
-        }
-
-        /// <summary>A Test node of the option <c>'file' '=' Literals</c>.</summary>
-        public sealed partial class FileTestTestSyntax
-        {
-            /// <summary>A view of <paramref name="node"/>, a Test node.</summary>
-            public FileTestTestSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
-
-            /// <summary>The node the view reads.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
-
-            /// <summary>The Literals at the ^ in <c>Test ::= ... | 'file' '=' Literals ^ | ...</c>. Null when the parser stopped before it.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.LiteralsSyntax? Literals => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Literals) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.LiteralsSyntax(n) : null;
         }
 
         /// <summary>A Test node of the option <c>Pattern Parameters?</c>.</summary>
@@ -4539,7 +4532,7 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <summary>The view of any node: one per production, and Error and Misplaced.</summary>
-        public union Syntax(ErrorSyntax, MisplacedSyntax, AccessSyntax, AccessesSyntax, AccessibilitySyntax, AliasSyntax, AssemblySyntax, BlockSyntax, CapitalizationSyntax, ClauseSyntax, ClauseWordSyntax, DeclarationHeaderSyntax, EffectSyntax, EffectBlockSyntax, EffectLineSyntax, ExampleSyntax, FacetSyntax, FileSyntax, FileBodySyntax, FileNameSyntax, FixSyntax, FixActionSyntax, FixBodySyntax, FixExampleSyntax, FixPlaceSyntax, GenericSuffixSyntax, HeaderSyntax, HeaderPartSyntax, ItemSyntax, LineSyntax, LiteralsSyntax, ModifierSyntax, ModifierKeywordSyntax, ModifiersSyntax, NamePartSyntax, OccurrenceSyntax, PackageSyntax, ParameterSyntax, ParametersSyntax, PartSyntax, PatternSyntax, PatternPartSyntax, PreludeSyntax, PreludeAssemblySyntax, ProvidesSyntax, QualifiedNameSyntax, RuleSyntax, RuleBodySyntax, RuleCaseSyntax, SelectorSyntax, SelectorBlockSyntax, SelectorItemSyntax, SettingSyntax, SeveritySyntax, SymbolKindSyntax, TargetSyntax, TemplateSyntax, TestSyntax, TestsSyntax, TypeArgumentSyntax, TypeRefSyntax)
+        public union Syntax(ErrorSyntax, MisplacedSyntax, AccessSyntax, AccessesSyntax, AccessibilitySyntax, AliasSyntax, AssemblySyntax, BlockSyntax, CapitalizationSyntax, ClauseSyntax, ClauseWordSyntax, DeclarationHeaderSyntax, EffectSyntax, EffectBlockSyntax, EffectLineSyntax, ExampleSyntax, FacetSyntax, FileSyntax, FileBodySyntax, FileNameSyntax, FixSyntax, FixActionSyntax, FixBodySyntax, FixExampleSyntax, FixPlaceSyntax, GenericSuffixSyntax, HeaderSyntax, HeaderItemSyntax, HeaderPartSyntax, ItemSyntax, LineSyntax, LiteralsSyntax, ModifierSyntax, ModifierKeywordSyntax, ModifiersSyntax, NamePartSyntax, OccurrenceSyntax, PackageSyntax, ParameterSyntax, ParametersSyntax, PartSyntax, PatternSyntax, PatternPartSyntax, PreludeSyntax, PreludeAssemblySyntax, ProvidesSyntax, QualifiedNameSyntax, RuleSyntax, RuleBodySyntax, RuleCaseSyntax, SelectorSyntax, SelectorBlockSyntax, SelectorItemSyntax, SettingSyntax, SeveritySyntax, SymbolKindSyntax, TargetSyntax, TemplateSyntax, TestSyntax, TestsSyntax, TypeArgumentSyntax, TypeRefSyntax)
         {
             /// <summary>The view of <paramref name="node"/>, by its kind.</summary>
             public static Syntax From(Node node)
@@ -4573,6 +4566,7 @@ namespace Nosfy.Compiler.Language
                     case Kind.FixPlace: return new Syntax(new FixPlaceSyntax(node));
                     case Kind.GenericSuffix: return new Syntax(new GenericSuffixSyntax(node));
                     case Kind.Header: return new Syntax(new HeaderSyntax(node));
+                    case Kind.HeaderItem: return new Syntax(new HeaderItemSyntax(node));
                     case Kind.HeaderPart: return new Syntax(new HeaderPartSyntax(node));
                     case Kind.Item: return new Syntax(new ItemSyntax(node));
                     case Kind.Line: return new Syntax(new LineSyntax(node));
@@ -5744,7 +5738,7 @@ namespace Nosfy.Compiler.Language
                 into.Add(Make(Kind.ClauseWord, children, from));
             }
 
-            // DeclarationHeader ::= HeaderPart+ Parameters?
+            // DeclarationHeader ::= HeaderPart HeaderItem* Parameters?
             private void Parse_DeclarationHeader(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
@@ -5755,9 +5749,9 @@ namespace Nosfy.Compiler.Language
                     while (true)
                     {
                         var before11 = _pos;
-                        if (At(0, "'['") || At(0, "'access'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'delegate'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'parameter'") || At(0, "'property'") || At(0, "'record'") || At(0, "'struct'") || At(0, "'type'") || At(0, "'type_parameter'"))
+                        if (At(0, "'['") || At(0, "'access'") || At(0, "'capitalization'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'delegate'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'file'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'parameter'") || At(0, "'prefix'") || At(0, "'property'") || At(0, "'record'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'word'"))
                         {
-                            Parse_HeaderPart(children, Position.DeclarationHeader_HeaderPart);
+                            Parse_HeaderItem(children, Position.DeclarationHeader_HeaderItem);
                         }
                         else
                         {
@@ -5781,7 +5775,7 @@ namespace Nosfy.Compiler.Language
                 into.Add(Make(Kind.DeclarationHeader, children, from));
             }
 
-            // Effect ::= ( 'forbid' | 'require' ) ( Occurrence EffectBlock? | EffectBlock )
+            // Effect ::= ( 'forbid' | 'require' ) Occurrence EffectBlock?
             private void Parse_Effect(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
@@ -5810,74 +5804,20 @@ namespace Nosfy.Compiler.Language
                                     labels.Add(Label(Position.Effect_Require, "'require'"));
                                 }));
                             }
+                            Parse_Occurrence(children, Position.Effect_Occurrence);
+                            if (!(At(0, "INDENT") || At(0, "NEWLINE") || At(0, "DEDENT") || IsEnd(Peek(0))))
+                            {
+                                throw new Failure(_pos, null, EndOfLine);
+                            }
                         }
                         catch (Failure failure)
                         {
                             RecoverPart(failure, children, from12, mark12, depth12, block: false);
                         }
                     }
-                    if (At(0, "'['") || At(0, "'access'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'conversion'") || At(0, "'file'") || At(0, "'modifier'") || At(0, "'prefix'") || At(0, "'reference'") || At(0, "'suffix'") || At(0, "'word'"))
+                    if (At(0, "INDENT"))
                     {
-                        {
-                            var from13 = _pos;
-                            var mark13 = children.Count;
-                            var depth13 = _depth;
-                            try
-                            {
-                                Parse_Occurrence(children, Position.Effect_Occurrence);
-                                if (!(At(0, "INDENT") || At(0, "NEWLINE") || At(0, "DEDENT") || IsEnd(Peek(0))))
-                                {
-                                    throw new Failure(_pos, null, EndOfLine);
-                                }
-                            }
-                            catch (Failure failure)
-                            {
-                                RecoverPart(failure, children, from13, mark13, depth13, block: false);
-                            }
-                        }
-                        if (At(0, "INDENT"))
-                        {
-                            Parse_EffectBlock(children, Position.Effect_EffectBlock);
-                        }
-                    }
-                    else if (At(0, "INDENT"))
-                    {
-                        Parse_EffectBlock(children, Position.Effect_EffectBlock2);
-                    }
-                    else
-                    {
-                        if (!(At(0, "NEWLINE") || At(0, "INDENT") || At(0, "DEDENT") || IsEnd(Peek(0))))
-                        {
-                            {
-                                var from14 = _pos;
-                                var mark14 = children.Count;
-                                var depth14 = _depth;
-                                try
-                                {
-                                    Parse_Occurrence(children, Position.Effect_Occurrence);
-                                    if (!(At(0, "INDENT") || At(0, "NEWLINE") || At(0, "DEDENT") || IsEnd(Peek(0))))
-                                    {
-                                        throw new Failure(_pos, null, EndOfLine);
-                                    }
-                                }
-                                catch (Failure failure)
-                                {
-                                    RecoverPart(failure, children, from14, mark14, depth14, block: false);
-                                }
-                            }
-                            if (At(0, "INDENT"))
-                            {
-                                Parse_EffectBlock(children, Position.Effect_EffectBlock);
-                            }
-                        }
-                        else
-                        {
-                            throw new Failure(_pos, Position.Effect_Choice2, ExpectedLabel(Position.Effect_Choice2) ?? Join(static labels =>
-                            {
-                                Expected_Occurrence(labels, Position.Effect_Occurrence);
-                                Expected_EffectBlock(labels, Position.Effect_EffectBlock2);
-                            }));
-                        }
+                        Parse_EffectBlock(children, Position.Effect_EffectBlock);
                     }
                 }
                 catch (Failure failure) when (Unwind(failure, from, Kind.Effect, at, children))
@@ -5897,15 +5837,15 @@ namespace Nosfy.Compiler.Language
                 {
                     Expect(children, "INDENT", Position.EffectBlock_Indent);
                     {
-                        var from15 = _pos;
-                        var mark15 = children.Count;
-                        var depth15 = _depth;
+                        var from13 = _pos;
+                        var mark13 = children.Count;
+                        var depth13 = _depth;
                         try
                         {
                             {
-                                var from16 = _pos;
-                                var mark16 = children.Count;
-                                var depth16 = _depth;
+                                var from14 = _pos;
+                                var mark14 = children.Count;
+                                var depth14 = _depth;
                                 while (true)
                                 {
                                     try
@@ -5914,23 +5854,23 @@ namespace Nosfy.Compiler.Language
                                     }
                                     catch (Failure failure)
                                     {
-                                        var misplaced16 = Recover(failure, children, from16, mark16, depth16, Kind.EffectBlock);
-                                        if (!misplaced16 || !At(0, "NEWLINE") || _depth != depth16 || (At(0, "NEWLINE") && (At(1, "'['") || At(1, "'access'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'conversion'") || At(1, "'file'") || At(1, "'inside'") || At(1, "'modifier'") || At(1, "'not'") || At(1, "'on'") || At(1, "'outside'") || At(1, "'prefix'") || At(1, "'reference'") || At(1, "'suffix'") || At(1, "'via'") || At(1, "'where'") || At(1, "'word'"))))
+                                        var misplaced14 = Recover(failure, children, from14, mark14, depth14, Kind.EffectBlock);
+                                        if (!misplaced14 || !At(0, "NEWLINE") || _depth != depth14 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'inside'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'on'") || At(1, "'outside'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'via'") || At(1, "'where'") || At(1, "'word'") || At(1, "Identifier"))))
                                         {
                                             break;
                                         }
                                         children.Add(new Leaf(Advance(), "NEWLINE"));
-                                        from16 = _pos;
-                                        mark16 = children.Count;
+                                        from14 = _pos;
+                                        mark14 = children.Count;
                                         continue;
                                     }
-                                    EndLine(children, from16, mark16, depth16);
+                                    EndLine(children, from14, mark14, depth14);
                                     break;
                                 }
                             }
                             while (true)
                             {
-                                var before17 = _pos;
+                                var before15 = _pos;
                                 if (At(0, "NEWLINE"))
                                 {
                                     Expect(children, "NEWLINE", Position.EffectBlock_Newline, static labels =>
@@ -5938,9 +5878,9 @@ namespace Nosfy.Compiler.Language
                                         Expected_EffectLine(labels, Position.EffectBlock_Newline_EffectLine);
                                     });
                                     {
-                                        var from18 = _pos;
-                                        var mark18 = children.Count;
-                                        var depth18 = _depth;
+                                        var from16 = _pos;
+                                        var mark16 = children.Count;
+                                        var depth16 = _depth;
                                         while (true)
                                         {
                                             try
@@ -5949,17 +5889,17 @@ namespace Nosfy.Compiler.Language
                                             }
                                             catch (Failure failure)
                                             {
-                                                var misplaced18 = Recover(failure, children, from18, mark18, depth18, Kind.EffectBlock);
-                                                if (!misplaced18 || !At(0, "NEWLINE") || _depth != depth18 || (At(0, "NEWLINE") && (At(1, "'['") || At(1, "'access'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'conversion'") || At(1, "'file'") || At(1, "'inside'") || At(1, "'modifier'") || At(1, "'not'") || At(1, "'on'") || At(1, "'outside'") || At(1, "'prefix'") || At(1, "'reference'") || At(1, "'suffix'") || At(1, "'via'") || At(1, "'where'") || At(1, "'word'"))))
+                                                var misplaced16 = Recover(failure, children, from16, mark16, depth16, Kind.EffectBlock);
+                                                if (!misplaced16 || !At(0, "NEWLINE") || _depth != depth16 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'inside'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'on'") || At(1, "'outside'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'via'") || At(1, "'where'") || At(1, "'word'") || At(1, "Identifier"))))
                                                 {
                                                     break;
                                                 }
                                                 children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                from18 = _pos;
-                                                mark18 = children.Count;
+                                                from16 = _pos;
+                                                mark16 = children.Count;
                                                 continue;
                                             }
-                                            EndLine(children, from18, mark18, depth18);
+                                            EndLine(children, from16, mark16, depth16);
                                             break;
                                         }
                                     }
@@ -5975,7 +5915,7 @@ namespace Nosfy.Compiler.Language
                                 {
                                     break;
                                 }
-                                if (_pos == before17)
+                                if (_pos == before15)
                                 {
                                     break;
                                 }
@@ -5983,7 +5923,7 @@ namespace Nosfy.Compiler.Language
                         }
                         catch (Failure failure)
                         {
-                            RecoverPart(failure, children, from15, mark15, depth15, block: true);
+                            RecoverPart(failure, children, from13, mark13, depth13, block: true);
                         }
                     }
                     Expect(children, "DEDENT", Position.EffectBlock_Dedent);
@@ -5996,43 +5936,19 @@ namespace Nosfy.Compiler.Language
                 into.Add(Make(Kind.EffectBlock, children, from));
             }
 
-            // EffectLine ::= Occurrence Block? | Clause
+            // EffectLine ::= Clause | Line
             private void Parse_EffectLine(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
                 try
                 {
-                    if (At(0, "'['") || At(0, "'access'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'conversion'") || At(0, "'file'") || At(0, "'modifier'") || At(0, "'prefix'") || At(0, "'reference'") || At(0, "'suffix'") || At(0, "'word'"))
+                    if (At(0, "'inside'") || (At(0, "'not'") && (At(1, "'inside'") || At(1, "'on'") || At(1, "'outside'") || At(1, "'via'") || At(1, "'where'"))) || At(0, "'on'") || At(0, "'outside'") || At(0, "'via'") || At(0, "'where'"))
                     {
                         {
-                            var from19 = _pos;
-                            var mark19 = children.Count;
-                            var depth19 = _depth;
-                            try
-                            {
-                                Parse_Occurrence(children, Position.EffectLine_Occurrence);
-                                if (!(At(0, "INDENT") || At(0, "NEWLINE") || At(0, "DEDENT") || IsEnd(Peek(0))))
-                                {
-                                    throw new Failure(_pos, null, EndOfLine);
-                                }
-                            }
-                            catch (Failure failure)
-                            {
-                                RecoverPart(failure, children, from19, mark19, depth19, block: false);
-                            }
-                        }
-                        if (At(0, "INDENT"))
-                        {
-                            Parse_Block(children, Position.EffectLine_Block);
-                        }
-                    }
-                    else if (At(0, "'inside'") || At(0, "'not'") || At(0, "'on'") || At(0, "'outside'") || At(0, "'via'") || At(0, "'where'"))
-                    {
-                        {
-                            var from20 = _pos;
-                            var mark20 = children.Count;
-                            var depth20 = _depth;
+                            var from17 = _pos;
+                            var mark17 = children.Count;
+                            var depth17 = _depth;
                             while (true)
                             {
                                 try
@@ -6041,55 +5957,57 @@ namespace Nosfy.Compiler.Language
                                 }
                                 catch (Failure failure)
                                 {
-                                    var misplaced20 = Recover(failure, children, from20, mark20, depth20, Kind.EffectLine);
-                                    if (!misplaced20 || !At(0, "NEWLINE") || _depth != depth20 || (At(0, "NEWLINE") && (At(1, "'['") || At(1, "'access'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'conversion'") || At(1, "'file'") || At(1, "'inside'") || At(1, "'modifier'") || At(1, "'not'") || At(1, "'on'") || At(1, "'outside'") || At(1, "'prefix'") || At(1, "'reference'") || At(1, "'suffix'") || At(1, "'via'") || At(1, "'where'") || At(1, "'word'"))))
+                                    var misplaced17 = Recover(failure, children, from17, mark17, depth17, Kind.EffectLine);
+                                    if (!misplaced17 || !At(0, "NEWLINE") || _depth != depth17 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'inside'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'on'") || At(1, "'outside'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'via'") || At(1, "'where'") || At(1, "'word'") || At(1, "Identifier"))))
                                     {
                                         break;
                                     }
                                     children.Add(new Leaf(Advance(), "NEWLINE"));
-                                    from20 = _pos;
-                                    mark20 = children.Count;
+                                    from17 = _pos;
+                                    mark17 = children.Count;
                                     continue;
                                 }
-                                EndLine(children, from20, mark20, depth20);
+                                EndLine(children, from17, mark17, depth17);
+                                break;
+                            }
+                        }
+                    }
+                    else if (At(0, "'*'") || At(0, "'**'") || At(0, "'['") || At(0, "'access'") || At(0, "'any'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'declared'") || At(0, "'delegate'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'except'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || (At(0, "'not'") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))) || At(0, "'parameter'") || At(0, "'prefix'") || At(0, "'property'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'word'") || At(0, "Identifier"))
+                    {
+                        {
+                            var from18 = _pos;
+                            var mark18 = children.Count;
+                            var depth18 = _depth;
+                            while (true)
+                            {
+                                try
+                                {
+                                    Parse_Line(children, Position.EffectLine_Line);
+                                }
+                                catch (Failure failure)
+                                {
+                                    var misplaced18 = Recover(failure, children, from18, mark18, depth18, Kind.EffectLine);
+                                    if (!misplaced18 || !At(0, "NEWLINE") || _depth != depth18 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'inside'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'not'") || At(1, "'on'") || At(1, "'outside'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'via'") || At(1, "'where'") || At(1, "'word'") || At(1, "Identifier"))))
+                                    {
+                                        break;
+                                    }
+                                    children.Add(new Leaf(Advance(), "NEWLINE"));
+                                    from18 = _pos;
+                                    mark18 = children.Count;
+                                    continue;
+                                }
+                                EndLine(children, from18, mark18, depth18);
                                 break;
                             }
                         }
                     }
                     else
                     {
-                        if (!(At(0, "NEWLINE") || At(0, "INDENT") || At(0, "DEDENT") || IsEnd(Peek(0))))
+                        throw new Failure(_pos, Position.EffectLine_Choice, ExpectedLabel(Position.EffectLine_Choice) ?? Join(static labels =>
                         {
-                            {
-                                var from21 = _pos;
-                                var mark21 = children.Count;
-                                var depth21 = _depth;
-                                try
-                                {
-                                    Parse_Occurrence(children, Position.EffectLine_Occurrence);
-                                    if (!(At(0, "INDENT") || At(0, "NEWLINE") || At(0, "DEDENT") || IsEnd(Peek(0))))
-                                    {
-                                        throw new Failure(_pos, null, EndOfLine);
-                                    }
-                                }
-                                catch (Failure failure)
-                                {
-                                    RecoverPart(failure, children, from21, mark21, depth21, block: false);
-                                }
-                            }
-                            if (At(0, "INDENT"))
-                            {
-                                Parse_Block(children, Position.EffectLine_Block);
-                            }
-                        }
-                        else
-                        {
-                            throw new Failure(_pos, Position.EffectLine_Choice, ExpectedLabel(Position.EffectLine_Choice) ?? Join(static labels =>
-                            {
-                                Expected_Occurrence(labels, Position.EffectLine_Occurrence);
-                                Expected_Clause(labels, Position.EffectLine_Clause);
-                            }));
-                        }
+                            Expected_Clause(labels, Position.EffectLine_Clause);
+                            Expected_Line(labels, Position.EffectLine_Line);
+                        }));
                     }
                 }
                 catch (Failure failure) when (Unwind(failure, from, Kind.EffectLine, at, children))
@@ -6182,7 +6100,7 @@ namespace Nosfy.Compiler.Language
                         Parse_Capitalization(children, Position.Facet_Equals_Capitalization);
                         while (true)
                         {
-                            var before22 = _pos;
+                            var before19 = _pos;
                             if (At(0, "'|'"))
                             {
                                 Expect(children, "'|'", Position.Facet_Bar);
@@ -6192,7 +6110,7 @@ namespace Nosfy.Compiler.Language
                             {
                                 break;
                             }
-                            if (_pos == before22)
+                            if (_pos == before19)
                             {
                                 break;
                             }
@@ -6227,9 +6145,9 @@ namespace Nosfy.Compiler.Language
                     if (At(0, "'alias'") || At(0, "'assembly'") || At(0, "'namespace'") || At(0, "'package'") || At(0, "'prelude'") || At(0, "'rule'") || At(0, "'selector'") || At(0, "'target'") || At(0, "'version'"))
                     {
                         {
-                            var from23 = _pos;
-                            var mark23 = children.Count;
-                            var depth23 = _depth;
+                            var from20 = _pos;
+                            var mark20 = children.Count;
+                            var depth20 = _depth;
                             while (true)
                             {
                                 try
@@ -6237,9 +6155,9 @@ namespace Nosfy.Compiler.Language
                                     if (At(0, "'namespace'") || At(0, "'version'"))
                                     {
                                         {
-                                            var from24 = _pos;
-                                            var mark24 = children.Count;
-                                            var depth24 = _depth;
+                                            var from21 = _pos;
+                                            var mark21 = children.Count;
+                                            var depth21 = _depth;
                                             while (true)
                                             {
                                                 try
@@ -6248,17 +6166,17 @@ namespace Nosfy.Compiler.Language
                                                 }
                                                 catch (Failure failure)
                                                 {
-                                                    var misplaced24 = Recover(failure, children, from24, mark24, depth24, Kind.File);
-                                                    if (!misplaced24 || !At(0, "NEWLINE") || _depth != depth24 || (At(0, "NEWLINE") && (At(1, "'alias'") || At(1, "'assembly'") || At(1, "'package'") || At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
+                                                    var misplaced21 = Recover(failure, children, from21, mark21, depth21, Kind.File);
+                                                    if (!misplaced21 || !At(0, "NEWLINE") || _depth != depth21 || (At(0, "NEWLINE") && (At(1, "'alias'") || At(1, "'assembly'") || At(1, "'package'") || At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
                                                     {
                                                         break;
                                                     }
                                                     children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                    from24 = _pos;
-                                                    mark24 = children.Count;
+                                                    from21 = _pos;
+                                                    mark21 = children.Count;
                                                     continue;
                                                 }
-                                                EndLine(children, from24, mark24, depth24);
+                                                EndLine(children, from21, mark21, depth21);
                                                 break;
                                             }
                                         }
@@ -6269,9 +6187,9 @@ namespace Nosfy.Compiler.Language
                                                 Expected_FileBody(labels, Position.File_Newline_FileBody);
                                             });
                                             {
-                                                var from25 = _pos;
-                                                var mark25 = children.Count;
-                                                var depth25 = _depth;
+                                                var from22 = _pos;
+                                                var mark22 = children.Count;
+                                                var depth22 = _depth;
                                                 while (true)
                                                 {
                                                     try
@@ -6280,17 +6198,17 @@ namespace Nosfy.Compiler.Language
                                                     }
                                                     catch (Failure failure)
                                                     {
-                                                        Recover(failure, children, from25, mark25, depth25, Kind.File);
-                                                        if (!At(0, "NEWLINE") || _depth != depth25)
+                                                        Recover(failure, children, from22, mark22, depth22, Kind.File);
+                                                        if (!At(0, "NEWLINE") || _depth != depth22)
                                                         {
                                                             break;
                                                         }
                                                         children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                        from25 = _pos;
-                                                        mark25 = children.Count;
+                                                        from22 = _pos;
+                                                        mark22 = children.Count;
                                                         continue;
                                                     }
-                                                    EndLine(children, from25, mark25, depth25);
+                                                    EndLine(children, from22, mark22, depth22);
                                                     break;
                                                 }
                                             }
@@ -6299,9 +6217,9 @@ namespace Nosfy.Compiler.Language
                                     else if (At(0, "'alias'") || At(0, "'assembly'") || At(0, "'package'") || At(0, "'prelude'") || At(0, "'rule'") || At(0, "'selector'") || At(0, "'target'"))
                                     {
                                         {
-                                            var from26 = _pos;
-                                            var mark26 = children.Count;
-                                            var depth26 = _depth;
+                                            var from23 = _pos;
+                                            var mark23 = children.Count;
+                                            var depth23 = _depth;
                                             while (true)
                                             {
                                                 try
@@ -6310,17 +6228,17 @@ namespace Nosfy.Compiler.Language
                                                 }
                                                 catch (Failure failure)
                                                 {
-                                                    Recover(failure, children, from26, mark26, depth26, Kind.File);
-                                                    if (!At(0, "NEWLINE") || _depth != depth26)
+                                                    Recover(failure, children, from23, mark23, depth23, Kind.File);
+                                                    if (!At(0, "NEWLINE") || _depth != depth23)
                                                     {
                                                         break;
                                                     }
                                                     children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                    from26 = _pos;
-                                                    mark26 = children.Count;
+                                                    from23 = _pos;
+                                                    mark23 = children.Count;
                                                     continue;
                                                 }
-                                                EndLine(children, from26, mark26, depth26);
+                                                EndLine(children, from23, mark23, depth23);
                                                 break;
                                             }
                                         }
@@ -6336,17 +6254,17 @@ namespace Nosfy.Compiler.Language
                                 }
                                 catch (Failure failure)
                                 {
-                                    Recover(failure, children, from23, mark23, depth23, Kind.File);
-                                    if (!At(0, "NEWLINE") || _depth != depth23)
+                                    Recover(failure, children, from20, mark20, depth20, Kind.File);
+                                    if (!At(0, "NEWLINE") || _depth != depth20)
                                     {
                                         break;
                                     }
                                     children.Add(new Leaf(Advance(), "NEWLINE"));
-                                    from23 = _pos;
-                                    mark23 = children.Count;
+                                    from20 = _pos;
+                                    mark20 = children.Count;
                                     continue;
                                 }
-                                EndLine(children, from23, mark23, depth23);
+                                EndLine(children, from20, mark20, depth20);
                                 break;
                             }
                         }
@@ -6368,9 +6286,9 @@ namespace Nosfy.Compiler.Language
                 try
                 {
                     {
-                        var from27 = _pos;
-                        var mark27 = children.Count;
-                        var depth27 = _depth;
+                        var from24 = _pos;
+                        var mark24 = children.Count;
+                        var depth24 = _depth;
                         while (true)
                         {
                             try
@@ -6379,23 +6297,23 @@ namespace Nosfy.Compiler.Language
                             }
                             catch (Failure failure)
                             {
-                                var misplaced27 = Recover(failure, children, from27, mark27, depth27, Kind.FileBody);
-                                if (!misplaced27 || !At(0, "NEWLINE") || _depth != depth27 || (At(0, "NEWLINE") && (At(1, "'alias'") || At(1, "'assembly'") || At(1, "'package'") || At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
+                                var misplaced24 = Recover(failure, children, from24, mark24, depth24, Kind.FileBody);
+                                if (!misplaced24 || !At(0, "NEWLINE") || _depth != depth24 || (At(0, "NEWLINE") && (At(1, "'alias'") || At(1, "'assembly'") || At(1, "'package'") || At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
                                 {
                                     break;
                                 }
                                 children.Add(new Leaf(Advance(), "NEWLINE"));
-                                from27 = _pos;
-                                mark27 = children.Count;
+                                from24 = _pos;
+                                mark24 = children.Count;
                                 continue;
                             }
-                            EndLine(children, from27, mark27, depth27);
+                            EndLine(children, from24, mark24, depth24);
                             break;
                         }
                     }
                     while (true)
                     {
-                        var before28 = _pos;
+                        var before25 = _pos;
                         if (At(0, "NEWLINE"))
                         {
                             Expect(children, "NEWLINE", Position.FileBody_Newline, static labels =>
@@ -6403,9 +6321,9 @@ namespace Nosfy.Compiler.Language
                                 Expected_Item(labels, Position.FileBody_Newline_Item);
                             });
                             {
-                                var from29 = _pos;
-                                var mark29 = children.Count;
-                                var depth29 = _depth;
+                                var from26 = _pos;
+                                var mark26 = children.Count;
+                                var depth26 = _depth;
                                 while (true)
                                 {
                                     try
@@ -6414,17 +6332,17 @@ namespace Nosfy.Compiler.Language
                                     }
                                     catch (Failure failure)
                                     {
-                                        var misplaced29 = Recover(failure, children, from29, mark29, depth29, Kind.FileBody);
-                                        if (!misplaced29 || !At(0, "NEWLINE") || _depth != depth29 || (At(0, "NEWLINE") && (At(1, "'alias'") || At(1, "'assembly'") || At(1, "'package'") || At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
+                                        var misplaced26 = Recover(failure, children, from26, mark26, depth26, Kind.FileBody);
+                                        if (!misplaced26 || !At(0, "NEWLINE") || _depth != depth26 || (At(0, "NEWLINE") && (At(1, "'alias'") || At(1, "'assembly'") || At(1, "'package'") || At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
                                         {
                                             break;
                                         }
                                         children.Add(new Leaf(Advance(), "NEWLINE"));
-                                        from29 = _pos;
-                                        mark29 = children.Count;
+                                        from26 = _pos;
+                                        mark26 = children.Count;
                                         continue;
                                     }
-                                    EndLine(children, from29, mark29, depth29);
+                                    EndLine(children, from26, mark26, depth26);
                                     break;
                                 }
                             }
@@ -6440,7 +6358,7 @@ namespace Nosfy.Compiler.Language
                         {
                             break;
                         }
-                        if (_pos == before28)
+                        if (_pos == before25)
                         {
                             break;
                         }
@@ -6481,9 +6399,9 @@ namespace Nosfy.Compiler.Language
                 try
                 {
                     {
-                        var from30 = _pos;
-                        var mark30 = children.Count;
-                        var depth30 = _depth;
+                        var from27 = _pos;
+                        var mark27 = children.Count;
+                        var depth27 = _depth;
                         try
                         {
                             Expect(children, "'fix'", Position.Fix_Fix);
@@ -6495,7 +6413,7 @@ namespace Nosfy.Compiler.Language
                         }
                         catch (Failure failure)
                         {
-                            RecoverPart(failure, children, from30, mark30, depth30, block: false);
+                            RecoverPart(failure, children, from27, mark27, depth27, block: false);
                         }
                     }
                     if (At(0, "INDENT"))
@@ -6612,15 +6530,15 @@ namespace Nosfy.Compiler.Language
                 {
                     Expect(children, "INDENT", Position.FixBody_Indent);
                     {
-                        var from31 = _pos;
-                        var mark31 = children.Count;
-                        var depth31 = _depth;
+                        var from28 = _pos;
+                        var mark28 = children.Count;
+                        var depth28 = _depth;
                         try
                         {
                             {
-                                var from32 = _pos;
-                                var mark32 = children.Count;
-                                var depth32 = _depth;
+                                var from29 = _pos;
+                                var mark29 = children.Count;
+                                var depth29 = _depth;
                                 while (true)
                                 {
                                     try
@@ -6628,9 +6546,9 @@ namespace Nosfy.Compiler.Language
                                         if (At(0, "'add'") || At(0, "'custom'") || At(0, "'remove'") || At(0, "'substitute'"))
                                         {
                                             {
-                                                var from33 = _pos;
-                                                var mark33 = children.Count;
-                                                var depth33 = _depth;
+                                                var from30 = _pos;
+                                                var mark30 = children.Count;
+                                                var depth30 = _depth;
                                                 while (true)
                                                 {
                                                     try
@@ -6639,23 +6557,23 @@ namespace Nosfy.Compiler.Language
                                                     }
                                                     catch (Failure failure)
                                                     {
-                                                        var misplaced33 = Recover(failure, children, from33, mark33, depth33, Kind.FixBody);
-                                                        if (!misplaced33 || !At(0, "NEWLINE") || _depth != depth33 || (At(0, "NEWLINE") && (At(1, "'add'") || At(1, "'custom'") || At(1, "'example'") || At(1, "'remove'") || At(1, "'substitute'"))))
+                                                        var misplaced30 = Recover(failure, children, from30, mark30, depth30, Kind.FixBody);
+                                                        if (!misplaced30 || !At(0, "NEWLINE") || _depth != depth30 || (At(0, "NEWLINE") && (At(1, "'add'") || At(1, "'custom'") || At(1, "'example'") || At(1, "'remove'") || At(1, "'substitute'"))))
                                                         {
                                                             break;
                                                         }
                                                         children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                        from33 = _pos;
-                                                        mark33 = children.Count;
+                                                        from30 = _pos;
+                                                        mark30 = children.Count;
                                                         continue;
                                                     }
-                                                    EndLine(children, from33, mark33, depth33);
+                                                    EndLine(children, from30, mark30, depth30);
                                                     break;
                                                 }
                                             }
                                             while (true)
                                             {
-                                                var before34 = _pos;
+                                                var before31 = _pos;
                                                 if ((At(0, "NEWLINE") && (At(1, "'add'") || At(1, "'custom'") || At(1, "'remove'") || At(1, "'substitute'"))))
                                                 {
                                                     Expect(children, "NEWLINE", Position.FixBody_Newline, static labels =>
@@ -6663,9 +6581,9 @@ namespace Nosfy.Compiler.Language
                                                         Expected_FixAction(labels, Position.FixBody_Newline_FixAction);
                                                     });
                                                     {
-                                                        var from35 = _pos;
-                                                        var mark35 = children.Count;
-                                                        var depth35 = _depth;
+                                                        var from32 = _pos;
+                                                        var mark32 = children.Count;
+                                                        var depth32 = _depth;
                                                         while (true)
                                                         {
                                                             try
@@ -6674,17 +6592,17 @@ namespace Nosfy.Compiler.Language
                                                             }
                                                             catch (Failure failure)
                                                             {
-                                                                var misplaced35 = Recover(failure, children, from35, mark35, depth35, Kind.FixBody);
-                                                                if (!misplaced35 || !At(0, "NEWLINE") || _depth != depth35 || (At(0, "NEWLINE") && (At(1, "'add'") || At(1, "'custom'") || At(1, "'example'") || At(1, "'remove'") || At(1, "'substitute'"))))
+                                                                var misplaced32 = Recover(failure, children, from32, mark32, depth32, Kind.FixBody);
+                                                                if (!misplaced32 || !At(0, "NEWLINE") || _depth != depth32 || (At(0, "NEWLINE") && (At(1, "'add'") || At(1, "'custom'") || At(1, "'example'") || At(1, "'remove'") || At(1, "'substitute'"))))
                                                                 {
                                                                     break;
                                                                 }
                                                                 children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                                from35 = _pos;
-                                                                mark35 = children.Count;
+                                                                from32 = _pos;
+                                                                mark32 = children.Count;
                                                                 continue;
                                                             }
-                                                            EndLine(children, from35, mark35, depth35);
+                                                            EndLine(children, from32, mark32, depth32);
                                                             break;
                                                         }
                                                     }
@@ -6706,8 +6624,89 @@ namespace Nosfy.Compiler.Language
                                                 {
                                                     break;
                                                 }
-                                                if (_pos == before34)
+                                                if (_pos == before31)
                                                 {
+                                                    break;
+                                                }
+                                            }
+                                            while (true)
+                                            {
+                                                var before33 = _pos;
+                                                if (At(0, "NEWLINE"))
+                                                {
+                                                    Expect(children, "NEWLINE", Position.FixBody_Newline2, static labels =>
+                                                    {
+                                                        Expected_FixExample(labels, Position.FixBody_Newline_FixExample);
+                                                    });
+                                                    {
+                                                        var from34 = _pos;
+                                                        var mark34 = children.Count;
+                                                        var depth34 = _depth;
+                                                        while (true)
+                                                        {
+                                                            try
+                                                            {
+                                                                Parse_FixExample(children, Position.FixBody_Newline_FixExample);
+                                                            }
+                                                            catch (Failure failure)
+                                                            {
+                                                                var misplaced34 = Recover(failure, children, from34, mark34, depth34, Kind.FixBody);
+                                                                if (!misplaced34 || !At(0, "NEWLINE") || _depth != depth34 || (At(0, "NEWLINE") && (At(1, "'example'"))))
+                                                                {
+                                                                    break;
+                                                                }
+                                                                children.Add(new Leaf(Advance(), "NEWLINE"));
+                                                                from34 = _pos;
+                                                                mark34 = children.Count;
+                                                                continue;
+                                                            }
+                                                            EndLine(children, from34, mark34, depth34);
+                                                            break;
+                                                        }
+                                                    }
+                                                }
+                                                else if (At(0, "NEWLINE") && !(At(0, "DEDENT")))
+                                                {
+                                                    BadLine(children, Position.FixBody_Newline_FixExample, static labels =>
+                                                    {
+                                                        Expected_FixExample(labels, Position.FixBody_Newline_FixExample);
+                                                    }, Kind.FixBody);
+                                                }
+                                                else
+                                                {
+                                                    break;
+                                                }
+                                                if (_pos == before33)
+                                                {
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                        else if (At(0, "'example'"))
+                                        {
+                                            {
+                                                var from35 = _pos;
+                                                var mark35 = children.Count;
+                                                var depth35 = _depth;
+                                                while (true)
+                                                {
+                                                    try
+                                                    {
+                                                        Parse_FixExample(children, Position.FixBody_FixExample);
+                                                    }
+                                                    catch (Failure failure)
+                                                    {
+                                                        var misplaced35 = Recover(failure, children, from35, mark35, depth35, Kind.FixBody);
+                                                        if (!misplaced35 || !At(0, "NEWLINE") || _depth != depth35 || (At(0, "NEWLINE") && (At(1, "'example'"))))
+                                                        {
+                                                            break;
+                                                        }
+                                                        children.Add(new Leaf(Advance(), "NEWLINE"));
+                                                        from35 = _pos;
+                                                        mark35 = children.Count;
+                                                        continue;
+                                                    }
+                                                    EndLine(children, from35, mark35, depth35);
                                                     break;
                                                 }
                                             }
@@ -6716,9 +6715,9 @@ namespace Nosfy.Compiler.Language
                                                 var before36 = _pos;
                                                 if (At(0, "NEWLINE"))
                                                 {
-                                                    Expect(children, "NEWLINE", Position.FixBody_Newline2, static labels =>
+                                                    Expect(children, "NEWLINE", Position.FixBody_Newline3, static labels =>
                                                     {
-                                                        Expected_FixExample(labels, Position.FixBody_Newline_FixExample);
+                                                        Expected_FixExample(labels, Position.FixBody_Newline_FixExample2);
                                                     });
                                                     {
                                                         var from37 = _pos;
@@ -6728,7 +6727,7 @@ namespace Nosfy.Compiler.Language
                                                         {
                                                             try
                                                             {
-                                                                Parse_FixExample(children, Position.FixBody_Newline_FixExample);
+                                                                Parse_FixExample(children, Position.FixBody_Newline_FixExample2);
                                                             }
                                                             catch (Failure failure)
                                                             {
@@ -6749,87 +6748,6 @@ namespace Nosfy.Compiler.Language
                                                 }
                                                 else if (At(0, "NEWLINE") && !(At(0, "DEDENT")))
                                                 {
-                                                    BadLine(children, Position.FixBody_Newline_FixExample, static labels =>
-                                                    {
-                                                        Expected_FixExample(labels, Position.FixBody_Newline_FixExample);
-                                                    }, Kind.FixBody);
-                                                }
-                                                else
-                                                {
-                                                    break;
-                                                }
-                                                if (_pos == before36)
-                                                {
-                                                    break;
-                                                }
-                                            }
-                                        }
-                                        else if (At(0, "'example'"))
-                                        {
-                                            {
-                                                var from38 = _pos;
-                                                var mark38 = children.Count;
-                                                var depth38 = _depth;
-                                                while (true)
-                                                {
-                                                    try
-                                                    {
-                                                        Parse_FixExample(children, Position.FixBody_FixExample);
-                                                    }
-                                                    catch (Failure failure)
-                                                    {
-                                                        var misplaced38 = Recover(failure, children, from38, mark38, depth38, Kind.FixBody);
-                                                        if (!misplaced38 || !At(0, "NEWLINE") || _depth != depth38 || (At(0, "NEWLINE") && (At(1, "'example'"))))
-                                                        {
-                                                            break;
-                                                        }
-                                                        children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                        from38 = _pos;
-                                                        mark38 = children.Count;
-                                                        continue;
-                                                    }
-                                                    EndLine(children, from38, mark38, depth38);
-                                                    break;
-                                                }
-                                            }
-                                            while (true)
-                                            {
-                                                var before39 = _pos;
-                                                if (At(0, "NEWLINE"))
-                                                {
-                                                    Expect(children, "NEWLINE", Position.FixBody_Newline3, static labels =>
-                                                    {
-                                                        Expected_FixExample(labels, Position.FixBody_Newline_FixExample2);
-                                                    });
-                                                    {
-                                                        var from40 = _pos;
-                                                        var mark40 = children.Count;
-                                                        var depth40 = _depth;
-                                                        while (true)
-                                                        {
-                                                            try
-                                                            {
-                                                                Parse_FixExample(children, Position.FixBody_Newline_FixExample2);
-                                                            }
-                                                            catch (Failure failure)
-                                                            {
-                                                                var misplaced40 = Recover(failure, children, from40, mark40, depth40, Kind.FixBody);
-                                                                if (!misplaced40 || !At(0, "NEWLINE") || _depth != depth40 || (At(0, "NEWLINE") && (At(1, "'example'"))))
-                                                                {
-                                                                    break;
-                                                                }
-                                                                children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                                from40 = _pos;
-                                                                mark40 = children.Count;
-                                                                continue;
-                                                            }
-                                                            EndLine(children, from40, mark40, depth40);
-                                                            break;
-                                                        }
-                                                    }
-                                                }
-                                                else if (At(0, "NEWLINE") && !(At(0, "DEDENT")))
-                                                {
                                                     BadLine(children, Position.FixBody_Newline_FixExample2, static labels =>
                                                     {
                                                         Expected_FixExample(labels, Position.FixBody_Newline_FixExample2);
@@ -6839,7 +6757,7 @@ namespace Nosfy.Compiler.Language
                                                 {
                                                     break;
                                                 }
-                                                if (_pos == before39)
+                                                if (_pos == before36)
                                                 {
                                                     break;
                                                 }
@@ -6856,24 +6774,24 @@ namespace Nosfy.Compiler.Language
                                     }
                                     catch (Failure failure)
                                     {
-                                        Recover(failure, children, from32, mark32, depth32, Kind.FixBody);
-                                        if (!At(0, "NEWLINE") || _depth != depth32)
+                                        Recover(failure, children, from29, mark29, depth29, Kind.FixBody);
+                                        if (!At(0, "NEWLINE") || _depth != depth29)
                                         {
                                             break;
                                         }
                                         children.Add(new Leaf(Advance(), "NEWLINE"));
-                                        from32 = _pos;
-                                        mark32 = children.Count;
+                                        from29 = _pos;
+                                        mark29 = children.Count;
                                         continue;
                                     }
-                                    EndLine(children, from32, mark32, depth32);
+                                    EndLine(children, from29, mark29, depth29);
                                     break;
                                 }
                             }
                         }
                         catch (Failure failure)
                         {
-                            RecoverPart(failure, children, from31, mark31, depth31, block: true);
+                            RecoverPart(failure, children, from28, mark28, depth28, block: true);
                         }
                     }
                     Expect(children, "DEDENT", Position.FixBody_Dedent);
@@ -6999,7 +6917,7 @@ namespace Nosfy.Compiler.Language
                         Expect(children, "'<'", Position.GenericSuffix_LessThan);
                         while (true)
                         {
-                            var before41 = _pos;
+                            var before38 = _pos;
                             if (At(0, "','"))
                             {
                                 Expect(children, "','", Position.GenericSuffix_LessThan_Comma);
@@ -7008,7 +6926,7 @@ namespace Nosfy.Compiler.Language
                             {
                                 break;
                             }
-                            if (_pos == before41)
+                            if (_pos == before38)
                             {
                                 break;
                             }
@@ -7021,7 +6939,7 @@ namespace Nosfy.Compiler.Language
                         Parse_TypeArgument(children, Position.GenericSuffix_LessThan_TypeArgument);
                         while (true)
                         {
-                            var before42 = _pos;
+                            var before39 = _pos;
                             if (At(0, "','"))
                             {
                                 Expect(children, "','", Position.GenericSuffix_Comma);
@@ -7031,7 +6949,7 @@ namespace Nosfy.Compiler.Language
                             {
                                 break;
                             }
-                            if (_pos == before42)
+                            if (_pos == before39)
                             {
                                 break;
                             }
@@ -7103,7 +7021,28 @@ namespace Nosfy.Compiler.Language
                 into.Add(Make(Kind.Header, children, from));
             }
 
-            // HeaderPart ::= '[' TypeRef ']' | 'modifier' '=' Modifiers | 'access' '=' Accesses | SymbolKind
+            // HeaderItem ::= 'not'? HeaderPart
+            private void Parse_HeaderItem(global::System.Collections.Generic.List<Element> into, Position? at)
+            {
+                var from = _pos;
+                var children = new global::System.Collections.Generic.List<Element>();
+                try
+                {
+                    if (At(0, "'not'"))
+                    {
+                        Expect(children, "'not'", Position.HeaderItem_Not);
+                    }
+                    Parse_HeaderPart(children, Position.HeaderItem_HeaderPart);
+                }
+                catch (Failure failure) when (Unwind(failure, from, Kind.HeaderItem, at, children))
+                {
+                    throw;
+                }
+
+                into.Add(Make(Kind.HeaderItem, children, from));
+            }
+
+            // HeaderPart ::= '[' TypeRef ']' | 'modifier' '=' Modifiers | 'access' '=' Accesses | 'file' '=' Literals | Facet | SymbolKind
             private void Parse_HeaderPart(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
@@ -7128,6 +7067,16 @@ namespace Nosfy.Compiler.Language
                         Expect(children, "'='", Position.HeaderPart_Access_Equals);
                         Parse_Accesses(children, Position.HeaderPart_Accesses);
                     }
+                    else if (At(0, "'file'"))
+                    {
+                        Expect(children, "'file'", Position.HeaderPart_File);
+                        Expect(children, "'='", Position.HeaderPart_File_Equals);
+                        Parse_Literals(children, Position.HeaderPart_Literals);
+                    }
+                    else if (At(0, "'capitalization'") || At(0, "'prefix'") || At(0, "'suffix'") || At(0, "'word'"))
+                    {
+                        Parse_Facet(children, Position.HeaderPart_Facet);
+                    }
                     else if (At(0, "'class'") || At(0, "'constructor'") || At(0, "'delegate'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'parameter'") || At(0, "'property'") || At(0, "'record'") || At(0, "'struct'") || At(0, "'type'") || At(0, "'type_parameter'"))
                     {
                         Parse_SymbolKind(children, Position.HeaderPart_SymbolKind);
@@ -7139,6 +7088,8 @@ namespace Nosfy.Compiler.Language
                             labels.Add(Label(Position.HeaderPart_OpenBracket, "'['"));
                             labels.Add(Label(Position.HeaderPart_Modifier, "'modifier'"));
                             labels.Add(Label(Position.HeaderPart_Access, "'access'"));
+                            labels.Add(Label(Position.HeaderPart_File, "'file'"));
+                            Expected_Facet(labels, Position.HeaderPart_Facet);
                             Expected_SymbolKind(labels, Position.HeaderPart_SymbolKind);
                         }));
                     }
@@ -7161,6 +7112,93 @@ namespace Nosfy.Compiler.Language
                     if (At(0, "'alias'"))
                     {
                         {
+                            var from40 = _pos;
+                            var mark40 = children.Count;
+                            var depth40 = _depth;
+                            while (true)
+                            {
+                                try
+                                {
+                                    Parse_Alias(children, Position.Item_Alias);
+                                }
+                                catch (Failure failure)
+                                {
+                                    var misplaced40 = Recover(failure, children, from40, mark40, depth40, Kind.Item);
+                                    if (!misplaced40 || !At(0, "NEWLINE") || _depth != depth40 || (At(0, "NEWLINE") && (At(1, "'alias'") || At(1, "'assembly'") || At(1, "'package'") || At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
+                                    {
+                                        break;
+                                    }
+                                    children.Add(new Leaf(Advance(), "NEWLINE"));
+                                    from40 = _pos;
+                                    mark40 = children.Count;
+                                    continue;
+                                }
+                                EndLine(children, from40, mark40, depth40);
+                                break;
+                            }
+                        }
+                    }
+                    else if (At(0, "'selector'"))
+                    {
+                        {
+                            var from41 = _pos;
+                            var mark41 = children.Count;
+                            var depth41 = _depth;
+                            while (true)
+                            {
+                                try
+                                {
+                                    Parse_Selector(children, Position.Item_Selector);
+                                }
+                                catch (Failure failure)
+                                {
+                                    var misplaced41 = Recover(failure, children, from41, mark41, depth41, Kind.Item);
+                                    if (!misplaced41 || !At(0, "NEWLINE") || _depth != depth41 || (At(0, "NEWLINE") && (At(1, "'alias'") || At(1, "'assembly'") || At(1, "'package'") || At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
+                                    {
+                                        break;
+                                    }
+                                    children.Add(new Leaf(Advance(), "NEWLINE"));
+                                    from41 = _pos;
+                                    mark41 = children.Count;
+                                    continue;
+                                }
+                                EndLine(children, from41, mark41, depth41);
+                                break;
+                            }
+                        }
+                    }
+                    else if (At(0, "'prelude'"))
+                    {
+                        {
+                            var from42 = _pos;
+                            var mark42 = children.Count;
+                            var depth42 = _depth;
+                            while (true)
+                            {
+                                try
+                                {
+                                    Parse_Prelude(children, Position.Item_Prelude);
+                                }
+                                catch (Failure failure)
+                                {
+                                    var misplaced42 = Recover(failure, children, from42, mark42, depth42, Kind.Item);
+                                    if (!misplaced42 || !At(0, "NEWLINE") || _depth != depth42 || (At(0, "NEWLINE") && (At(1, "'alias'") || At(1, "'assembly'") || At(1, "'package'") || At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
+                                    {
+                                        break;
+                                    }
+                                    children.Add(new Leaf(Advance(), "NEWLINE"));
+                                    from42 = _pos;
+                                    mark42 = children.Count;
+                                    continue;
+                                }
+                                EndLine(children, from42, mark42, depth42);
+                                break;
+                            }
+                        }
+                    }
+                    else if (At(0, "'target'"))
+                    {
+                        {
                             var from43 = _pos;
                             var mark43 = children.Count;
                             var depth43 = _depth;
@@ -7168,7 +7206,7 @@ namespace Nosfy.Compiler.Language
                             {
                                 try
                                 {
-                                    Parse_Alias(children, Position.Item_Alias);
+                                    Parse_Target(children, Position.Item_Target);
                                 }
                                 catch (Failure failure)
                                 {
@@ -7187,7 +7225,7 @@ namespace Nosfy.Compiler.Language
                             }
                         }
                     }
-                    else if (At(0, "'selector'"))
+                    else if (At(0, "'package'"))
                     {
                         {
                             var from44 = _pos;
@@ -7197,7 +7235,7 @@ namespace Nosfy.Compiler.Language
                             {
                                 try
                                 {
-                                    Parse_Selector(children, Position.Item_Selector);
+                                    Parse_Package(children, Position.Item_Package);
                                 }
                                 catch (Failure failure)
                                 {
@@ -7216,7 +7254,7 @@ namespace Nosfy.Compiler.Language
                             }
                         }
                     }
-                    else if (At(0, "'prelude'"))
+                    else if (At(0, "'assembly'"))
                     {
                         {
                             var from45 = _pos;
@@ -7226,7 +7264,7 @@ namespace Nosfy.Compiler.Language
                             {
                                 try
                                 {
-                                    Parse_Prelude(children, Position.Item_Prelude);
+                                    Parse_Assembly(children, Position.Item_Assembly);
                                 }
                                 catch (Failure failure)
                                 {
@@ -7245,7 +7283,7 @@ namespace Nosfy.Compiler.Language
                             }
                         }
                     }
-                    else if (At(0, "'target'"))
+                    else if (At(0, "'rule'"))
                     {
                         {
                             var from46 = _pos;
@@ -7255,7 +7293,7 @@ namespace Nosfy.Compiler.Language
                             {
                                 try
                                 {
-                                    Parse_Target(children, Position.Item_Target);
+                                    Parse_Rule(children, Position.Item_Rule);
                                 }
                                 catch (Failure failure)
                                 {
@@ -7270,93 +7308,6 @@ namespace Nosfy.Compiler.Language
                                     continue;
                                 }
                                 EndLine(children, from46, mark46, depth46);
-                                break;
-                            }
-                        }
-                    }
-                    else if (At(0, "'package'"))
-                    {
-                        {
-                            var from47 = _pos;
-                            var mark47 = children.Count;
-                            var depth47 = _depth;
-                            while (true)
-                            {
-                                try
-                                {
-                                    Parse_Package(children, Position.Item_Package);
-                                }
-                                catch (Failure failure)
-                                {
-                                    var misplaced47 = Recover(failure, children, from47, mark47, depth47, Kind.Item);
-                                    if (!misplaced47 || !At(0, "NEWLINE") || _depth != depth47 || (At(0, "NEWLINE") && (At(1, "'alias'") || At(1, "'assembly'") || At(1, "'package'") || At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
-                                    {
-                                        break;
-                                    }
-                                    children.Add(new Leaf(Advance(), "NEWLINE"));
-                                    from47 = _pos;
-                                    mark47 = children.Count;
-                                    continue;
-                                }
-                                EndLine(children, from47, mark47, depth47);
-                                break;
-                            }
-                        }
-                    }
-                    else if (At(0, "'assembly'"))
-                    {
-                        {
-                            var from48 = _pos;
-                            var mark48 = children.Count;
-                            var depth48 = _depth;
-                            while (true)
-                            {
-                                try
-                                {
-                                    Parse_Assembly(children, Position.Item_Assembly);
-                                }
-                                catch (Failure failure)
-                                {
-                                    var misplaced48 = Recover(failure, children, from48, mark48, depth48, Kind.Item);
-                                    if (!misplaced48 || !At(0, "NEWLINE") || _depth != depth48 || (At(0, "NEWLINE") && (At(1, "'alias'") || At(1, "'assembly'") || At(1, "'package'") || At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
-                                    {
-                                        break;
-                                    }
-                                    children.Add(new Leaf(Advance(), "NEWLINE"));
-                                    from48 = _pos;
-                                    mark48 = children.Count;
-                                    continue;
-                                }
-                                EndLine(children, from48, mark48, depth48);
-                                break;
-                            }
-                        }
-                    }
-                    else if (At(0, "'rule'"))
-                    {
-                        {
-                            var from49 = _pos;
-                            var mark49 = children.Count;
-                            var depth49 = _depth;
-                            while (true)
-                            {
-                                try
-                                {
-                                    Parse_Rule(children, Position.Item_Rule);
-                                }
-                                catch (Failure failure)
-                                {
-                                    var misplaced49 = Recover(failure, children, from49, mark49, depth49, Kind.Item);
-                                    if (!misplaced49 || !At(0, "NEWLINE") || _depth != depth49 || (At(0, "NEWLINE") && (At(1, "'alias'") || At(1, "'assembly'") || At(1, "'package'") || At(1, "'prelude'") || At(1, "'rule'") || At(1, "'selector'") || At(1, "'target'"))))
-                                    {
-                                        break;
-                                    }
-                                    children.Add(new Leaf(Advance(), "NEWLINE"));
-                                    from49 = _pos;
-                                    mark49 = children.Count;
-                                    continue;
-                                }
-                                EndLine(children, from49, mark49, depth49);
                                 break;
                             }
                         }
@@ -7391,9 +7342,9 @@ namespace Nosfy.Compiler.Language
                 try
                 {
                     {
-                        var from50 = _pos;
-                        var mark50 = children.Count;
-                        var depth50 = _depth;
+                        var from47 = _pos;
+                        var mark47 = children.Count;
+                        var depth47 = _depth;
                         try
                         {
                             Parse_Tests(children, Position.Line_Tests);
@@ -7404,7 +7355,7 @@ namespace Nosfy.Compiler.Language
                         }
                         catch (Failure failure)
                         {
-                            RecoverPart(failure, children, from50, mark50, depth50, block: false);
+                            RecoverPart(failure, children, from47, mark47, depth47, block: false);
                         }
                     }
                     if (At(0, "INDENT"))
@@ -7430,7 +7381,7 @@ namespace Nosfy.Compiler.Language
                     Expect(children, "String", Position.Literals_String);
                     while (true)
                     {
-                        var before51 = _pos;
+                        var before48 = _pos;
                         if (At(0, "'|'"))
                         {
                             Expect(children, "'|'", Position.Literals_Bar);
@@ -7440,7 +7391,7 @@ namespace Nosfy.Compiler.Language
                         {
                             break;
                         }
-                        if (_pos == before51)
+                        if (_pos == before48)
                         {
                             break;
                         }
@@ -7563,7 +7514,7 @@ namespace Nosfy.Compiler.Language
                     Parse_ModifierKeyword(children, Position.Modifiers_ModifierKeyword);
                     while (true)
                     {
-                        var before52 = _pos;
+                        var before49 = _pos;
                         if (At(0, "'|'"))
                         {
                             Expect(children, "'|'", Position.Modifiers_Bar);
@@ -7573,7 +7524,7 @@ namespace Nosfy.Compiler.Language
                         {
                             break;
                         }
-                        if (_pos == before52)
+                        if (_pos == before49)
                         {
                             break;
                         }
@@ -7715,7 +7666,7 @@ namespace Nosfy.Compiler.Language
                         Parse_Parameter(children, Position.Parameters_OpenParen_Parameter);
                         while (true)
                         {
-                            var before53 = _pos;
+                            var before50 = _pos;
                             if (At(0, "','"))
                             {
                                 Expect(children, "','", Position.Parameters_Comma);
@@ -7725,7 +7676,7 @@ namespace Nosfy.Compiler.Language
                             {
                                 break;
                             }
-                            if (_pos == before53)
+                            if (_pos == before50)
                             {
                                 break;
                             }
@@ -7753,7 +7704,7 @@ namespace Nosfy.Compiler.Language
                         Parse_Facet(children, Position.Part_Facet);
                         while (true)
                         {
-                            var before54 = _pos;
+                            var before51 = _pos;
                             if (At(0, "'capitalization'") || At(0, "'prefix'") || At(0, "'suffix'") || At(0, "'word'"))
                             {
                                 Parse_Facet(children, Position.Part_Facet);
@@ -7762,7 +7713,7 @@ namespace Nosfy.Compiler.Language
                             {
                                 break;
                             }
-                            if (_pos == before54)
+                            if (_pos == before51)
                             {
                                 break;
                             }
@@ -7798,7 +7749,7 @@ namespace Nosfy.Compiler.Language
                         Parse_Test(children, Position.Part_Base_Test);
                         while (true)
                         {
-                            var before55 = _pos;
+                            var before52 = _pos;
                             if (At(0, "'or'"))
                             {
                                 Expect(children, "'or'", Position.Part_Or);
@@ -7809,7 +7760,7 @@ namespace Nosfy.Compiler.Language
                             {
                                 break;
                             }
-                            if (_pos == before55)
+                            if (_pos == before52)
                             {
                                 break;
                             }
@@ -7846,7 +7797,7 @@ namespace Nosfy.Compiler.Language
                     Parse_PatternPart(children, Position.Pattern_PatternPart);
                     while (true)
                     {
-                        var before56 = _pos;
+                        var before53 = _pos;
                         if (At(0, "'.'"))
                         {
                             Expect(children, "'.'", Position.Pattern_Dot);
@@ -7856,7 +7807,7 @@ namespace Nosfy.Compiler.Language
                         {
                             break;
                         }
-                        if (_pos == before56)
+                        if (_pos == before53)
                         {
                             break;
                         }
@@ -7959,7 +7910,7 @@ namespace Nosfy.Compiler.Language
                     Parse_PatternPart(children, Position.Provides_Provides_PatternPart);
                     while (true)
                     {
-                        var before57 = _pos;
+                        var before54 = _pos;
                         if (At(0, "'.'"))
                         {
                             Expect(children, "'.'", Position.Provides_Dot);
@@ -7969,7 +7920,7 @@ namespace Nosfy.Compiler.Language
                         {
                             break;
                         }
-                        if (_pos == before57)
+                        if (_pos == before54)
                         {
                             break;
                         }
@@ -7993,7 +7944,7 @@ namespace Nosfy.Compiler.Language
                     Expect(children, "Identifier", Position.QualifiedName_Identifier);
                     while (true)
                     {
-                        var before58 = _pos;
+                        var before55 = _pos;
                         if (At(0, "'.'"))
                         {
                             Expect(children, "'.'", Position.QualifiedName_Dot);
@@ -8003,7 +7954,7 @@ namespace Nosfy.Compiler.Language
                         {
                             break;
                         }
-                        if (_pos == before58)
+                        if (_pos == before55)
                         {
                             break;
                         }
@@ -8025,9 +7976,9 @@ namespace Nosfy.Compiler.Language
                 try
                 {
                     {
-                        var from59 = _pos;
-                        var mark59 = children.Count;
-                        var depth59 = _depth;
+                        var from56 = _pos;
+                        var mark56 = children.Count;
+                        var depth56 = _depth;
                         try
                         {
                             Expect(children, "'rule'", Position.Rule_Rule);
@@ -8040,25 +7991,25 @@ namespace Nosfy.Compiler.Language
                         }
                         catch (Failure failure)
                         {
-                            RecoverPart(failure, children, from59, mark59, depth59, block: false);
+                            RecoverPart(failure, children, from56, mark56, depth56, block: false);
                         }
                     }
                     Expect(children, "INDENT", Position.Rule_Indent);
                     {
-                        var from60 = _pos;
-                        var mark60 = children.Count;
-                        var depth60 = _depth;
+                        var from57 = _pos;
+                        var mark57 = children.Count;
+                        var depth57 = _depth;
                         try
                         {
                             while (true)
                             {
-                                var before61 = _pos;
+                                var before58 = _pos;
                                 if (At(0, "'because'") || At(0, "'category'") || At(0, "'help'") || At(0, "'message'") || At(0, "'severity'"))
                                 {
                                     {
-                                        var from62 = _pos;
-                                        var mark62 = children.Count;
-                                        var depth62 = _depth;
+                                        var from59 = _pos;
+                                        var mark59 = children.Count;
+                                        var depth59 = _depth;
                                         while (true)
                                         {
                                             try
@@ -8067,26 +8018,26 @@ namespace Nosfy.Compiler.Language
                                             }
                                             catch (Failure failure)
                                             {
-                                                var misplaced62 = Recover(failure, children, from62, mark62, depth62, Kind.Rule);
-                                                if (!misplaced62 || !At(0, "NEWLINE") || _depth != depth62 || (At(0, "NEWLINE") && (At(1, "'because'") || At(1, "'case'") || At(1, "'category'") || At(1, "'forbid'") || At(1, "'help'") || At(1, "'message'") || At(1, "'require'") || At(1, "'severity'"))))
+                                                var misplaced59 = Recover(failure, children, from59, mark59, depth59, Kind.Rule);
+                                                if (!misplaced59 || !At(0, "NEWLINE") || _depth != depth59 || (At(0, "NEWLINE") && (At(1, "'because'") || At(1, "'case'") || At(1, "'category'") || At(1, "'forbid'") || At(1, "'help'") || At(1, "'message'") || At(1, "'require'") || At(1, "'severity'"))))
                                                 {
                                                     break;
                                                 }
                                                 children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                from62 = _pos;
-                                                mark62 = children.Count;
+                                                from59 = _pos;
+                                                mark59 = children.Count;
                                                 continue;
                                             }
-                                            EndLine(children, from62, mark62, depth62);
+                                            EndLine(children, from59, mark59, depth59);
                                             break;
                                         }
                                     }
                                     Expect(children, "NEWLINE", Position.Rule_Newline, static labels =>
                                     {
                                         Expected_Setting(labels, Position.Rule_Setting);
-                                        if (ExpectedLabel(Position.Rule_Choice) is { } label63)
+                                        if (ExpectedLabel(Position.Rule_Choice) is { } label60)
                                         {
-                                            labels.Add(label63);
+                                            labels.Add(label60);
                                         }
                                         else
                                         {
@@ -8099,15 +8050,15 @@ namespace Nosfy.Compiler.Language
                                 {
                                     break;
                                 }
-                                if (_pos == before61)
+                                if (_pos == before58)
                                 {
                                     break;
                                 }
                             }
                             {
-                                var from64 = _pos;
-                                var mark64 = children.Count;
-                                var depth64 = _depth;
+                                var from61 = _pos;
+                                var mark61 = children.Count;
+                                var depth61 = _depth;
                                 while (true)
                                 {
                                     try
@@ -8115,9 +8066,9 @@ namespace Nosfy.Compiler.Language
                                         if (At(0, "'forbid'") || At(0, "'require'"))
                                         {
                                             {
-                                                var from65 = _pos;
-                                                var mark65 = children.Count;
-                                                var depth65 = _depth;
+                                                var from62 = _pos;
+                                                var mark62 = children.Count;
+                                                var depth62 = _depth;
                                                 while (true)
                                                 {
                                                     try
@@ -8126,17 +8077,17 @@ namespace Nosfy.Compiler.Language
                                                     }
                                                     catch (Failure failure)
                                                     {
-                                                        Recover(failure, children, from65, mark65, depth65, Kind.Rule);
-                                                        if (!At(0, "NEWLINE") || _depth != depth65)
+                                                        Recover(failure, children, from62, mark62, depth62, Kind.Rule);
+                                                        if (!At(0, "NEWLINE") || _depth != depth62)
                                                         {
                                                             break;
                                                         }
                                                         children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                        from65 = _pos;
-                                                        mark65 = children.Count;
+                                                        from62 = _pos;
+                                                        mark62 = children.Count;
                                                         continue;
                                                     }
-                                                    EndLine(children, from65, mark65, depth65);
+                                                    EndLine(children, from62, mark62, depth62);
                                                     break;
                                                 }
                                             }
@@ -8144,9 +8095,9 @@ namespace Nosfy.Compiler.Language
                                         else if (At(0, "'case'"))
                                         {
                                             {
-                                                var from66 = _pos;
-                                                var mark66 = children.Count;
-                                                var depth66 = _depth;
+                                                var from63 = _pos;
+                                                var mark63 = children.Count;
+                                                var depth63 = _depth;
                                                 while (true)
                                                 {
                                                     try
@@ -8155,17 +8106,17 @@ namespace Nosfy.Compiler.Language
                                                     }
                                                     catch (Failure failure)
                                                     {
-                                                        var misplaced66 = Recover(failure, children, from66, mark66, depth66, Kind.Rule);
-                                                        if (!misplaced66 || !At(0, "NEWLINE") || _depth != depth66 || (At(0, "NEWLINE") && (At(1, "'case'"))))
+                                                        var misplaced63 = Recover(failure, children, from63, mark63, depth63, Kind.Rule);
+                                                        if (!misplaced63 || !At(0, "NEWLINE") || _depth != depth63 || (At(0, "NEWLINE") && (At(1, "'case'"))))
                                                         {
                                                             break;
                                                         }
                                                         children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                        from66 = _pos;
-                                                        mark66 = children.Count;
+                                                        from63 = _pos;
+                                                        mark63 = children.Count;
                                                         continue;
                                                     }
-                                                    EndLine(children, from66, mark66, depth66);
+                                                    EndLine(children, from63, mark63, depth63);
                                                     break;
                                                 }
                                             }
@@ -8174,9 +8125,9 @@ namespace Nosfy.Compiler.Language
                                                 Expected_RuleCase(labels, Position.Rule_Newline_RuleCase);
                                             });
                                             {
-                                                var from67 = _pos;
-                                                var mark67 = children.Count;
-                                                var depth67 = _depth;
+                                                var from64 = _pos;
+                                                var mark64 = children.Count;
+                                                var depth64 = _depth;
                                                 while (true)
                                                 {
                                                     try
@@ -8185,23 +8136,23 @@ namespace Nosfy.Compiler.Language
                                                     }
                                                     catch (Failure failure)
                                                     {
-                                                        var misplaced67 = Recover(failure, children, from67, mark67, depth67, Kind.Rule);
-                                                        if (!misplaced67 || !At(0, "NEWLINE") || _depth != depth67 || (At(0, "NEWLINE") && (At(1, "'case'"))))
+                                                        var misplaced64 = Recover(failure, children, from64, mark64, depth64, Kind.Rule);
+                                                        if (!misplaced64 || !At(0, "NEWLINE") || _depth != depth64 || (At(0, "NEWLINE") && (At(1, "'case'"))))
                                                         {
                                                             break;
                                                         }
                                                         children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                        from67 = _pos;
-                                                        mark67 = children.Count;
+                                                        from64 = _pos;
+                                                        mark64 = children.Count;
                                                         continue;
                                                     }
-                                                    EndLine(children, from67, mark67, depth67);
+                                                    EndLine(children, from64, mark64, depth64);
                                                     break;
                                                 }
                                             }
                                             while (true)
                                             {
-                                                var before68 = _pos;
+                                                var before65 = _pos;
                                                 if (At(0, "NEWLINE"))
                                                 {
                                                     Expect(children, "NEWLINE", Position.Rule_Newline2, static labels =>
@@ -8209,9 +8160,9 @@ namespace Nosfy.Compiler.Language
                                                         Expected_RuleCase(labels, Position.Rule_Newline_RuleCase);
                                                     });
                                                     {
-                                                        var from69 = _pos;
-                                                        var mark69 = children.Count;
-                                                        var depth69 = _depth;
+                                                        var from66 = _pos;
+                                                        var mark66 = children.Count;
+                                                        var depth66 = _depth;
                                                         while (true)
                                                         {
                                                             try
@@ -8220,17 +8171,17 @@ namespace Nosfy.Compiler.Language
                                                             }
                                                             catch (Failure failure)
                                                             {
-                                                                var misplaced69 = Recover(failure, children, from69, mark69, depth69, Kind.Rule);
-                                                                if (!misplaced69 || !At(0, "NEWLINE") || _depth != depth69 || (At(0, "NEWLINE") && (At(1, "'case'"))))
+                                                                var misplaced66 = Recover(failure, children, from66, mark66, depth66, Kind.Rule);
+                                                                if (!misplaced66 || !At(0, "NEWLINE") || _depth != depth66 || (At(0, "NEWLINE") && (At(1, "'case'"))))
                                                                 {
                                                                     break;
                                                                 }
                                                                 children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                                from69 = _pos;
-                                                                mark69 = children.Count;
+                                                                from66 = _pos;
+                                                                mark66 = children.Count;
                                                                 continue;
                                                             }
-                                                            EndLine(children, from69, mark69, depth69);
+                                                            EndLine(children, from66, mark66, depth66);
                                                             break;
                                                         }
                                                     }
@@ -8246,7 +8197,7 @@ namespace Nosfy.Compiler.Language
                                                 {
                                                     break;
                                                 }
-                                                if (_pos == before68)
+                                                if (_pos == before65)
                                                 {
                                                     break;
                                                 }
@@ -8263,24 +8214,24 @@ namespace Nosfy.Compiler.Language
                                     }
                                     catch (Failure failure)
                                     {
-                                        Recover(failure, children, from64, mark64, depth64, Kind.Rule);
-                                        if (!At(0, "NEWLINE") || _depth != depth64)
+                                        Recover(failure, children, from61, mark61, depth61, Kind.Rule);
+                                        if (!At(0, "NEWLINE") || _depth != depth61)
                                         {
                                             break;
                                         }
                                         children.Add(new Leaf(Advance(), "NEWLINE"));
-                                        from64 = _pos;
-                                        mark64 = children.Count;
+                                        from61 = _pos;
+                                        mark61 = children.Count;
                                         continue;
                                     }
-                                    EndLine(children, from64, mark64, depth64);
+                                    EndLine(children, from61, mark61, depth61);
                                     break;
                                 }
                             }
                         }
                         catch (Failure failure)
                         {
-                            RecoverPart(failure, children, from60, mark60, depth60, block: true);
+                            RecoverPart(failure, children, from57, mark57, depth57, block: true);
                         }
                     }
                     Expect(children, "DEDENT", Position.Rule_Dedent);
@@ -8301,9 +8252,9 @@ namespace Nosfy.Compiler.Language
                 try
                 {
                     {
-                        var from70 = _pos;
-                        var mark70 = children.Count;
-                        var depth70 = _depth;
+                        var from67 = _pos;
+                        var mark67 = children.Count;
+                        var depth67 = _depth;
                         while (true)
                         {
                             try
@@ -8312,23 +8263,23 @@ namespace Nosfy.Compiler.Language
                             }
                             catch (Failure failure)
                             {
-                                var misplaced70 = Recover(failure, children, from70, mark70, depth70, Kind.RuleBody);
-                                if (!misplaced70 || !At(0, "NEWLINE") || _depth != depth70 || (At(0, "NEWLINE") && (At(1, "'example'") || At(1, "'fix'") || At(1, "'nonexample'"))))
+                                var misplaced67 = Recover(failure, children, from67, mark67, depth67, Kind.RuleBody);
+                                if (!misplaced67 || !At(0, "NEWLINE") || _depth != depth67 || (At(0, "NEWLINE") && (At(1, "'example'") || At(1, "'fix'") || At(1, "'nonexample'"))))
                                 {
                                     break;
                                 }
                                 children.Add(new Leaf(Advance(), "NEWLINE"));
-                                from70 = _pos;
-                                mark70 = children.Count;
+                                from67 = _pos;
+                                mark67 = children.Count;
                                 continue;
                             }
-                            EndLine(children, from70, mark70, depth70);
+                            EndLine(children, from67, mark67, depth67);
                             break;
                         }
                     }
                     while (true)
                     {
-                        var before71 = _pos;
+                        var before68 = _pos;
                         if ((At(0, "NEWLINE") && (At(1, "'example'") || At(1, "'nonexample'"))))
                         {
                             Expect(children, "NEWLINE", Position.RuleBody_Newline, static labels =>
@@ -8336,9 +8287,9 @@ namespace Nosfy.Compiler.Language
                                 Expected_Example(labels, Position.RuleBody_Example);
                             });
                             {
-                                var from72 = _pos;
-                                var mark72 = children.Count;
-                                var depth72 = _depth;
+                                var from69 = _pos;
+                                var mark69 = children.Count;
+                                var depth69 = _depth;
                                 while (true)
                                 {
                                     try
@@ -8347,17 +8298,17 @@ namespace Nosfy.Compiler.Language
                                     }
                                     catch (Failure failure)
                                     {
-                                        var misplaced72 = Recover(failure, children, from72, mark72, depth72, Kind.RuleBody);
-                                        if (!misplaced72 || !At(0, "NEWLINE") || _depth != depth72 || (At(0, "NEWLINE") && (At(1, "'example'") || At(1, "'fix'") || At(1, "'nonexample'"))))
+                                        var misplaced69 = Recover(failure, children, from69, mark69, depth69, Kind.RuleBody);
+                                        if (!misplaced69 || !At(0, "NEWLINE") || _depth != depth69 || (At(0, "NEWLINE") && (At(1, "'example'") || At(1, "'fix'") || At(1, "'nonexample'"))))
                                         {
                                             break;
                                         }
                                         children.Add(new Leaf(Advance(), "NEWLINE"));
-                                        from72 = _pos;
-                                        mark72 = children.Count;
+                                        from69 = _pos;
+                                        mark69 = children.Count;
                                         continue;
                                     }
-                                    EndLine(children, from72, mark72, depth72);
+                                    EndLine(children, from69, mark69, depth69);
                                     break;
                                 }
                             }
@@ -8379,14 +8330,14 @@ namespace Nosfy.Compiler.Language
                         {
                             break;
                         }
-                        if (_pos == before71)
+                        if (_pos == before68)
                         {
                             break;
                         }
                     }
                     while (true)
                     {
-                        var before73 = _pos;
+                        var before70 = _pos;
                         if (At(0, "NEWLINE"))
                         {
                             Expect(children, "NEWLINE", Position.RuleBody_Newline2, static labels =>
@@ -8394,9 +8345,9 @@ namespace Nosfy.Compiler.Language
                                 Expected_Fix(labels, Position.RuleBody_Fix);
                             });
                             {
-                                var from74 = _pos;
-                                var mark74 = children.Count;
-                                var depth74 = _depth;
+                                var from71 = _pos;
+                                var mark71 = children.Count;
+                                var depth71 = _depth;
                                 while (true)
                                 {
                                     try
@@ -8405,17 +8356,17 @@ namespace Nosfy.Compiler.Language
                                     }
                                     catch (Failure failure)
                                     {
-                                        var misplaced74 = Recover(failure, children, from74, mark74, depth74, Kind.RuleBody);
-                                        if (!misplaced74 || !At(0, "NEWLINE") || _depth != depth74 || (At(0, "NEWLINE") && (At(1, "'fix'"))))
+                                        var misplaced71 = Recover(failure, children, from71, mark71, depth71, Kind.RuleBody);
+                                        if (!misplaced71 || !At(0, "NEWLINE") || _depth != depth71 || (At(0, "NEWLINE") && (At(1, "'fix'"))))
                                         {
                                             break;
                                         }
                                         children.Add(new Leaf(Advance(), "NEWLINE"));
-                                        from74 = _pos;
-                                        mark74 = children.Count;
+                                        from71 = _pos;
+                                        mark71 = children.Count;
                                         continue;
                                     }
-                                    EndLine(children, from74, mark74, depth74);
+                                    EndLine(children, from71, mark71, depth71);
                                     break;
                                 }
                             }
@@ -8431,7 +8382,7 @@ namespace Nosfy.Compiler.Language
                         {
                             break;
                         }
-                        if (_pos == before73)
+                        if (_pos == before70)
                         {
                             break;
                         }
@@ -8453,9 +8404,9 @@ namespace Nosfy.Compiler.Language
                 try
                 {
                     {
-                        var from75 = _pos;
-                        var mark75 = children.Count;
-                        var depth75 = _depth;
+                        var from72 = _pos;
+                        var mark72 = children.Count;
+                        var depth72 = _depth;
                         try
                         {
                             Expect(children, "'case'", Position.RuleCase_Case);
@@ -8466,14 +8417,14 @@ namespace Nosfy.Compiler.Language
                         }
                         catch (Failure failure)
                         {
-                            RecoverPart(failure, children, from75, mark75, depth75, block: false);
+                            RecoverPart(failure, children, from72, mark72, depth72, block: false);
                         }
                     }
                     Expect(children, "INDENT", Position.RuleCase_Indent);
                     {
-                        var from76 = _pos;
-                        var mark76 = children.Count;
-                        var depth76 = _depth;
+                        var from73 = _pos;
+                        var mark73 = children.Count;
+                        var depth73 = _depth;
                         try
                         {
                             if (At(0, "'message'"))
@@ -8486,9 +8437,9 @@ namespace Nosfy.Compiler.Language
                                 });
                             }
                             {
-                                var from77 = _pos;
-                                var mark77 = children.Count;
-                                var depth77 = _depth;
+                                var from74 = _pos;
+                                var mark74 = children.Count;
+                                var depth74 = _depth;
                                 while (true)
                                 {
                                     try
@@ -8497,24 +8448,24 @@ namespace Nosfy.Compiler.Language
                                     }
                                     catch (Failure failure)
                                     {
-                                        Recover(failure, children, from77, mark77, depth77, Kind.RuleCase);
-                                        if (!At(0, "NEWLINE") || _depth != depth77)
+                                        Recover(failure, children, from74, mark74, depth74, Kind.RuleCase);
+                                        if (!At(0, "NEWLINE") || _depth != depth74)
                                         {
                                             break;
                                         }
                                         children.Add(new Leaf(Advance(), "NEWLINE"));
-                                        from77 = _pos;
-                                        mark77 = children.Count;
+                                        from74 = _pos;
+                                        mark74 = children.Count;
                                         continue;
                                     }
-                                    EndLine(children, from77, mark77, depth77);
+                                    EndLine(children, from74, mark74, depth74);
                                     break;
                                 }
                             }
                         }
                         catch (Failure failure)
                         {
-                            RecoverPart(failure, children, from76, mark76, depth76, block: true);
+                            RecoverPart(failure, children, from73, mark73, depth73, block: true);
                         }
                     }
                     Expect(children, "DEDENT", Position.RuleCase_Dedent);
@@ -8535,9 +8486,9 @@ namespace Nosfy.Compiler.Language
                 try
                 {
                     {
-                        var from78 = _pos;
-                        var mark78 = children.Count;
-                        var depth78 = _depth;
+                        var from75 = _pos;
+                        var mark75 = children.Count;
+                        var depth75 = _depth;
                         try
                         {
                             Expect(children, "'selector'", Position.Selector_Selector);
@@ -8545,15 +8496,15 @@ namespace Nosfy.Compiler.Language
                         }
                         catch (Failure failure)
                         {
-                            RecoverPart(failure, children, from78, mark78, depth78, block: false);
+                            RecoverPart(failure, children, from75, mark75, depth75, block: false);
                         }
                     }
                     if (At(0, "'='"))
                     {
                         {
-                            var from79 = _pos;
-                            var mark79 = children.Count;
-                            var depth79 = _depth;
+                            var from76 = _pos;
+                            var mark76 = children.Count;
+                            var depth76 = _depth;
                             try
                             {
                                 Expect(children, "'='", Position.Selector_Equals);
@@ -8565,7 +8516,7 @@ namespace Nosfy.Compiler.Language
                             }
                             catch (Failure failure)
                             {
-                                RecoverPart(failure, children, from79, mark79, depth79, block: false);
+                                RecoverPart(failure, children, from76, mark76, depth76, block: false);
                             }
                         }
                         if (At(0, "INDENT"))
@@ -8582,9 +8533,9 @@ namespace Nosfy.Compiler.Language
                         if (!(At(0, "NEWLINE") || At(0, "INDENT") || At(0, "DEDENT") || IsEnd(Peek(0))))
                         {
                             {
-                                var from80 = _pos;
-                                var mark80 = children.Count;
-                                var depth80 = _depth;
+                                var from77 = _pos;
+                                var mark77 = children.Count;
+                                var depth77 = _depth;
                                 try
                                 {
                                     Expect(children, "'='", Position.Selector_Equals);
@@ -8596,7 +8547,7 @@ namespace Nosfy.Compiler.Language
                                 }
                                 catch (Failure failure)
                                 {
-                                    RecoverPart(failure, children, from80, mark80, depth80, block: false);
+                                    RecoverPart(failure, children, from77, mark77, depth77, block: false);
                                 }
                             }
                             if (At(0, "INDENT"))
@@ -8631,15 +8582,15 @@ namespace Nosfy.Compiler.Language
                 {
                     Expect(children, "INDENT", Position.SelectorBlock_Indent);
                     {
-                        var from81 = _pos;
-                        var mark81 = children.Count;
-                        var depth81 = _depth;
+                        var from78 = _pos;
+                        var mark78 = children.Count;
+                        var depth78 = _depth;
                         try
                         {
                             {
-                                var from82 = _pos;
-                                var mark82 = children.Count;
-                                var depth82 = _depth;
+                                var from79 = _pos;
+                                var mark79 = children.Count;
+                                var depth79 = _depth;
                                 while (true)
                                 {
                                     try
@@ -8648,23 +8599,23 @@ namespace Nosfy.Compiler.Language
                                     }
                                     catch (Failure failure)
                                     {
-                                        var misplaced82 = Recover(failure, children, from82, mark82, depth82, Kind.SelectorBlock);
-                                        if (!misplaced82 || !At(0, "NEWLINE") || _depth != depth82 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))))
+                                        var misplaced79 = Recover(failure, children, from79, mark79, depth79, Kind.SelectorBlock);
+                                        if (!misplaced79 || !At(0, "NEWLINE") || _depth != depth79 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))))
                                         {
                                             break;
                                         }
                                         children.Add(new Leaf(Advance(), "NEWLINE"));
-                                        from82 = _pos;
-                                        mark82 = children.Count;
+                                        from79 = _pos;
+                                        mark79 = children.Count;
                                         continue;
                                     }
-                                    EndLine(children, from82, mark82, depth82);
+                                    EndLine(children, from79, mark79, depth79);
                                     break;
                                 }
                             }
                             while (true)
                             {
-                                var before83 = _pos;
+                                var before80 = _pos;
                                 if (At(0, "NEWLINE"))
                                 {
                                     Expect(children, "NEWLINE", Position.SelectorBlock_Newline, static labels =>
@@ -8672,9 +8623,9 @@ namespace Nosfy.Compiler.Language
                                         Expected_SelectorItem(labels, Position.SelectorBlock_Newline_SelectorItem);
                                     });
                                     {
-                                        var from84 = _pos;
-                                        var mark84 = children.Count;
-                                        var depth84 = _depth;
+                                        var from81 = _pos;
+                                        var mark81 = children.Count;
+                                        var depth81 = _depth;
                                         while (true)
                                         {
                                             try
@@ -8683,17 +8634,17 @@ namespace Nosfy.Compiler.Language
                                             }
                                             catch (Failure failure)
                                             {
-                                                var misplaced84 = Recover(failure, children, from84, mark84, depth84, Kind.SelectorBlock);
-                                                if (!misplaced84 || !At(0, "NEWLINE") || _depth != depth84 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))))
+                                                var misplaced81 = Recover(failure, children, from81, mark81, depth81, Kind.SelectorBlock);
+                                                if (!misplaced81 || !At(0, "NEWLINE") || _depth != depth81 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))))
                                                 {
                                                     break;
                                                 }
                                                 children.Add(new Leaf(Advance(), "NEWLINE"));
-                                                from84 = _pos;
-                                                mark84 = children.Count;
+                                                from81 = _pos;
+                                                mark81 = children.Count;
                                                 continue;
                                             }
-                                            EndLine(children, from84, mark84, depth84);
+                                            EndLine(children, from81, mark81, depth81);
                                             break;
                                         }
                                     }
@@ -8709,7 +8660,7 @@ namespace Nosfy.Compiler.Language
                                 {
                                     break;
                                 }
-                                if (_pos == before83)
+                                if (_pos == before80)
                                 {
                                     break;
                                 }
@@ -8717,7 +8668,7 @@ namespace Nosfy.Compiler.Language
                         }
                         catch (Failure failure)
                         {
-                            RecoverPart(failure, children, from81, mark81, depth81, block: true);
+                            RecoverPart(failure, children, from78, mark78, depth78, block: true);
                         }
                     }
                     Expect(children, "DEDENT", Position.SelectorBlock_Dedent);
@@ -8740,9 +8691,9 @@ namespace Nosfy.Compiler.Language
                     if (At(0, "'*'") || At(0, "'**'") || At(0, "'['") || At(0, "'access'") || At(0, "'any'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'declared'") || At(0, "'delegate'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'except'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'parameter'") || At(0, "'prefix'") || At(0, "'property'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'word'") || At(0, "Identifier"))
                     {
                         {
-                            var from85 = _pos;
-                            var mark85 = children.Count;
-                            var depth85 = _depth;
+                            var from82 = _pos;
+                            var mark82 = children.Count;
+                            var depth82 = _depth;
                             while (true)
                             {
                                 try
@@ -8751,17 +8702,17 @@ namespace Nosfy.Compiler.Language
                                 }
                                 catch (Failure failure)
                                 {
-                                    var misplaced85 = Recover(failure, children, from85, mark85, depth85, Kind.SelectorItem);
-                                    if (!misplaced85 || !At(0, "NEWLINE") || _depth != depth85 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))))
+                                    var misplaced82 = Recover(failure, children, from82, mark82, depth82, Kind.SelectorItem);
+                                    if (!misplaced82 || !At(0, "NEWLINE") || _depth != depth82 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))))
                                     {
                                         break;
                                     }
                                     children.Add(new Leaf(Advance(), "NEWLINE"));
-                                    from85 = _pos;
-                                    mark85 = children.Count;
+                                    from82 = _pos;
+                                    mark82 = children.Count;
                                     continue;
                                 }
-                                EndLine(children, from85, mark85, depth85);
+                                EndLine(children, from82, mark82, depth82);
                                 break;
                             }
                         }
@@ -8769,9 +8720,9 @@ namespace Nosfy.Compiler.Language
                     else if (At(0, "'example'") || At(0, "'nonexample'"))
                     {
                         {
-                            var from86 = _pos;
-                            var mark86 = children.Count;
-                            var depth86 = _depth;
+                            var from83 = _pos;
+                            var mark83 = children.Count;
+                            var depth83 = _depth;
                             while (true)
                             {
                                 try
@@ -8780,17 +8731,17 @@ namespace Nosfy.Compiler.Language
                                 }
                                 catch (Failure failure)
                                 {
-                                    var misplaced86 = Recover(failure, children, from86, mark86, depth86, Kind.SelectorItem);
-                                    if (!misplaced86 || !At(0, "NEWLINE") || _depth != depth86 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))))
+                                    var misplaced83 = Recover(failure, children, from83, mark83, depth83, Kind.SelectorItem);
+                                    if (!misplaced83 || !At(0, "NEWLINE") || _depth != depth83 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'['") || At(1, "'access'") || At(1, "'any'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'class'") || At(1, "'constructor'") || At(1, "'custom'") || At(1, "'declared'") || At(1, "'delegate'") || At(1, "'either'") || At(1, "'enum'") || At(1, "'event'") || At(1, "'example'") || At(1, "'except'") || At(1, "'expression'") || At(1, "'field'") || At(1, "'file'") || At(1, "'interface'") || At(1, "'local'") || At(1, "'local_function'") || At(1, "'member'") || At(1, "'method'") || At(1, "'modifier'") || At(1, "'namespace'") || At(1, "'nested'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameter'") || At(1, "'prefix'") || At(1, "'property'") || At(1, "'record'") || At(1, "'returns'") || At(1, "'struct'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'type_parameter'") || At(1, "'word'") || At(1, "Identifier"))))
                                     {
                                         break;
                                     }
                                     children.Add(new Leaf(Advance(), "NEWLINE"));
-                                    from86 = _pos;
-                                    mark86 = children.Count;
+                                    from83 = _pos;
+                                    mark83 = children.Count;
                                     continue;
                                 }
-                                EndLine(children, from86, mark86, depth86);
+                                EndLine(children, from83, mark83, depth83);
                                 break;
                             }
                         }
@@ -9078,7 +9029,7 @@ namespace Nosfy.Compiler.Language
                 into.Add(Make(Kind.Template, children, from));
             }
 
-            // Test ::= 'not' Test | 'either' | 'except' | 'base' Test | 'any' Test? | 'declared' 'in' Test | 'returns' Test | 'custom' Identifier | 'expression' | Facet+ | 'file' '=' Literals | DeclarationHeader | Pattern Parameters?
+            // Test ::= 'not' Test | 'either' | 'except' | 'base' Test | 'any' Test? | 'declared' 'in' Test | 'returns' Test | 'custom' Identifier | 'expression' | DeclarationHeader | Pattern Parameters?
             private void Parse_Test(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
@@ -9131,33 +9082,7 @@ namespace Nosfy.Compiler.Language
                     {
                         Expect(children, "'expression'", Position.Test_Expression);
                     }
-                    else if (At(0, "'capitalization'") || At(0, "'prefix'") || At(0, "'suffix'") || At(0, "'word'"))
-                    {
-                        Parse_Facet(children, Position.Test_Facet);
-                        while (true)
-                        {
-                            var before87 = _pos;
-                            if (At(0, "'capitalization'") || At(0, "'prefix'") || At(0, "'suffix'") || At(0, "'word'"))
-                            {
-                                Parse_Facet(children, Position.Test_Facet);
-                            }
-                            else
-                            {
-                                break;
-                            }
-                            if (_pos == before87)
-                            {
-                                break;
-                            }
-                        }
-                    }
-                    else if (At(0, "'file'"))
-                    {
-                        Expect(children, "'file'", Position.Test_File);
-                        Expect(children, "'='", Position.Test_Equals);
-                        Parse_Literals(children, Position.Test_Literals);
-                    }
-                    else if (At(0, "'['") || At(0, "'access'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'delegate'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'parameter'") || At(0, "'property'") || At(0, "'record'") || At(0, "'struct'") || At(0, "'type'") || At(0, "'type_parameter'"))
+                    else if (At(0, "'['") || At(0, "'access'") || At(0, "'capitalization'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'delegate'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'field'") || At(0, "'file'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'parameter'") || At(0, "'prefix'") || At(0, "'property'") || At(0, "'record'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'word'"))
                     {
                         Parse_DeclarationHeader(children, Position.Test_DeclarationHeader);
                     }
@@ -9182,8 +9107,6 @@ namespace Nosfy.Compiler.Language
                             labels.Add(Label(Position.Test_Returns, "'returns'"));
                             labels.Add(Label(Position.Test_Custom, "'custom'"));
                             labels.Add(Label(Position.Test_Expression, "'expression'"));
-                            Expected_Facet(labels, Position.Test_Facet);
-                            labels.Add(Label(Position.Test_File, "'file'"));
                             Expected_DeclarationHeader(labels, Position.Test_DeclarationHeader);
                             Expected_Pattern(labels, Position.Test_Pattern);
                         }));
@@ -9207,7 +9130,7 @@ namespace Nosfy.Compiler.Language
                     Parse_Test(children, Position.Tests_Test);
                     while (true)
                     {
-                        var before88 = _pos;
+                        var before84 = _pos;
                         if (At(0, "'or'"))
                         {
                             Expect(children, "'or'", Position.Tests_Or);
@@ -9217,7 +9140,7 @@ namespace Nosfy.Compiler.Language
                         {
                             break;
                         }
-                        if (_pos == before88)
+                        if (_pos == before84)
                         {
                             break;
                         }
@@ -9280,7 +9203,7 @@ namespace Nosfy.Compiler.Language
                     Parse_NamePart(children, Position.TypeRef_NamePart);
                     while (true)
                     {
-                        var before89 = _pos;
+                        var before85 = _pos;
                         if (At(0, "'.'"))
                         {
                             Expect(children, "'.'", Position.TypeRef_Dot);
@@ -9290,7 +9213,7 @@ namespace Nosfy.Compiler.Language
                         {
                             break;
                         }
-                        if (_pos == before89)
+                        if (_pos == before85)
                         {
                             break;
                         }
@@ -9436,13 +9359,13 @@ namespace Nosfy.Compiler.Language
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'['") || At(0, "'access'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'conversion'") || At(0, "'file'") || At(0, "'inside'") || At(0, "'modifier'") || At(0, "'not'") || At(0, "'on'") || At(0, "'outside'") || At(0, "'prefix'") || At(0, "'reference'") || At(0, "'suffix'") || At(0, "'via'") || At(0, "'where'") || At(0, "'word'")) && TryLine(from, depth, children => Parse_EffectLine(children, null)) is { } line18)
+                    if ((At(0, "'forbid'") || At(0, "'require'")) && TryLine(from, depth, children => Parse_RuleBody(children, null)) is { } line18)
                     {
                         return line18;
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'forbid'") || At(0, "'require'")) && TryLine(from, depth, children => Parse_RuleBody(children, null)) is { } line19)
+                    if ((At(0, "'*'") || At(0, "'**'") || At(0, "'['") || At(0, "'access'") || At(0, "'any'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'custom'") || At(0, "'declared'") || At(0, "'delegate'") || At(0, "'either'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'except'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'file'") || At(0, "'inside'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'modifier'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'on'") || At(0, "'outside'") || At(0, "'parameter'") || At(0, "'prefix'") || At(0, "'property'") || At(0, "'record'") || At(0, "'returns'") || At(0, "'struct'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'via'") || At(0, "'where'") || At(0, "'word'") || At(0, "Identifier")) && TryLine(from, depth, children => Parse_EffectLine(children, null)) is { } line19)
                     {
                         return line19;
                     }
@@ -9511,9 +9434,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.Accessibility_Choice) is { } label90)
+                    if (ExpectedLabel(Position.Accessibility_Choice) is { } label86)
                     {
-                        labels.Add(label90);
+                        labels.Add(label86);
                     }
                     else
                     {
@@ -9590,9 +9513,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.ClauseWord_Choice) is { } label91)
+                    if (ExpectedLabel(Position.ClauseWord_Choice) is { } label87)
                     {
-                        labels.Add(label91);
+                        labels.Add(label87);
                     }
                     else
                     {
@@ -9622,23 +9545,6 @@ namespace Nosfy.Compiler.Language
                 }
             }
 
-            /// <summary>What a syntax error says was expected where EffectBlock starts, at <paramref name="at"/>.</summary>
-            private static void Expected_EffectBlock(global::System.Collections.Generic.List<string> labels, Position? at)
-            {
-                if (at is { } place && ExpectedLabel(place) is { } label)
-                {
-                    labels.Add(label);
-                }
-                else if (ExpectedLabel(Kind.EffectBlock) is { } production)
-                {
-                    labels.Add(production);
-                }
-                else
-                {
-                    labels.Add(Label(Position.EffectBlock_Indent, "INDENT"));
-                }
-            }
-
             /// <summary>What a syntax error says was expected where EffectLine starts, at <paramref name="at"/>.</summary>
             private static void Expected_EffectLine(global::System.Collections.Generic.List<string> labels, Position? at)
             {
@@ -9652,14 +9558,14 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.EffectLine_Choice) is { } label92)
+                    if (ExpectedLabel(Position.EffectLine_Choice) is { } label88)
                     {
-                        labels.Add(label92);
+                        labels.Add(label88);
                     }
                     else
                     {
-                        Expected_Occurrence(labels, Position.EffectLine_Occurrence);
                         Expected_Clause(labels, Position.EffectLine_Clause);
+                        Expected_Line(labels, Position.EffectLine_Line);
                     }
                 }
             }
@@ -9677,9 +9583,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.Example_Choice) is { } label93)
+                    if (ExpectedLabel(Position.Example_Choice) is { } label89)
                     {
-                        labels.Add(label93);
+                        labels.Add(label89);
                     }
                     else
                     {
@@ -9702,9 +9608,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.Facet_Choice) is { } label94)
+                    if (ExpectedLabel(Position.Facet_Choice) is { } label90)
                     {
-                        labels.Add(label94);
+                        labels.Add(label90);
                     }
                     else
                     {
@@ -9729,9 +9635,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.File_Choice) is { } label95)
+                    if (ExpectedLabel(Position.File_Choice) is { } label91)
                     {
-                        labels.Add(label95);
+                        labels.Add(label91);
                     }
                     else
                     {
@@ -9805,9 +9711,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.FixAction_Choice) is { } label96)
+                    if (ExpectedLabel(Position.FixAction_Choice) is { } label92)
                     {
-                        labels.Add(label96);
+                        labels.Add(label92);
                     }
                     else
                     {
@@ -9851,9 +9757,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.Header_Choice) is { } label97)
+                    if (ExpectedLabel(Position.Header_Choice) is { } label93)
                     {
-                        labels.Add(label97);
+                        labels.Add(label93);
                     }
                     else
                     {
@@ -9876,15 +9782,17 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.HeaderPart_Choice) is { } label98)
+                    if (ExpectedLabel(Position.HeaderPart_Choice) is { } label94)
                     {
-                        labels.Add(label98);
+                        labels.Add(label94);
                     }
                     else
                     {
                         labels.Add(Label(Position.HeaderPart_OpenBracket, "'['"));
                         labels.Add(Label(Position.HeaderPart_Modifier, "'modifier'"));
                         labels.Add(Label(Position.HeaderPart_Access, "'access'"));
+                        labels.Add(Label(Position.HeaderPart_File, "'file'"));
+                        Expected_Facet(labels, Position.HeaderPart_Facet);
                         Expected_SymbolKind(labels, Position.HeaderPart_SymbolKind);
                     }
                 }
@@ -9903,9 +9811,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.Item_Choice) is { } label99)
+                    if (ExpectedLabel(Position.Item_Choice) is { } label95)
                     {
-                        labels.Add(label99);
+                        labels.Add(label95);
                     }
                     else
                     {
@@ -9950,9 +9858,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.Modifier_Choice) is { } label100)
+                    if (ExpectedLabel(Position.Modifier_Choice) is { } label96)
                     {
-                        labels.Add(label100);
+                        labels.Add(label96);
                     }
                     else
                     {
@@ -9975,9 +9883,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.ModifierKeyword_Choice) is { } label101)
+                    if (ExpectedLabel(Position.ModifierKeyword_Choice) is { } label97)
                     {
-                        labels.Add(label101);
+                        labels.Add(label97);
                     }
                     else
                     {
@@ -10011,32 +9919,6 @@ namespace Nosfy.Compiler.Language
                 }
             }
 
-            /// <summary>What a syntax error says was expected where Occurrence starts, at <paramref name="at"/>.</summary>
-            private static void Expected_Occurrence(global::System.Collections.Generic.List<string> labels, Position? at)
-            {
-                if (at is { } place && ExpectedLabel(place) is { } label)
-                {
-                    labels.Add(label);
-                }
-                else if (ExpectedLabel(Kind.Occurrence) is { } production)
-                {
-                    labels.Add(production);
-                }
-                else
-                {
-                    if (ExpectedLabel(Position.Occurrence_Choice) is { } label102)
-                    {
-                        labels.Add(label102);
-                    }
-                    else
-                    {
-                        labels.Add(Label(Position.Occurrence_Reference, "'reference'"));
-                        labels.Add(Label(Position.Occurrence_Conversion, "'conversion'"));
-                        Expected_Part(labels, Position.Occurrence_Part);
-                    }
-                }
-            }
-
             /// <summary>What a syntax error says was expected where Package starts, at <paramref name="at"/>.</summary>
             private static void Expected_Package(global::System.Collections.Generic.List<string> labels, Position? at)
             {
@@ -10067,9 +9949,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.Part_Choice) is { } label103)
+                    if (ExpectedLabel(Position.Part_Choice) is { } label98)
                     {
-                        labels.Add(label103);
+                        labels.Add(label98);
                     }
                     else
                     {
@@ -10113,9 +9995,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.PatternPart_Choice) is { } label104)
+                    if (ExpectedLabel(Position.PatternPart_Choice) is { } label99)
                     {
-                        labels.Add(label104);
+                        labels.Add(label99);
                     }
                     else
                     {
@@ -10207,9 +10089,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.Effect_Choice) is { } label105)
+                    if (ExpectedLabel(Position.Effect_Choice) is { } label100)
                     {
-                        labels.Add(label105);
+                        labels.Add(label100);
                     }
                     else
                     {
@@ -10283,9 +10165,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.SelectorItem_Choice) is { } label106)
+                    if (ExpectedLabel(Position.SelectorItem_Choice) is { } label101)
                     {
-                        labels.Add(label106);
+                        labels.Add(label101);
                     }
                     else
                     {
@@ -10308,9 +10190,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.Setting_Choice) is { } label107)
+                    if (ExpectedLabel(Position.Setting_Choice) is { } label102)
                     {
-                        labels.Add(label107);
+                        labels.Add(label102);
                     }
                     else
                     {
@@ -10336,9 +10218,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.SymbolKind_Choice) is { } label108)
+                    if (ExpectedLabel(Position.SymbolKind_Choice) is { } label103)
                     {
-                        labels.Add(label108);
+                        labels.Add(label103);
                     }
                     else
                     {
@@ -10412,9 +10294,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.Test_Choice) is { } label109)
+                    if (ExpectedLabel(Position.Test_Choice) is { } label104)
                     {
-                        labels.Add(label109);
+                        labels.Add(label104);
                     }
                     else
                     {
@@ -10427,8 +10309,6 @@ namespace Nosfy.Compiler.Language
                         labels.Add(Label(Position.Test_Returns, "'returns'"));
                         labels.Add(Label(Position.Test_Custom, "'custom'"));
                         labels.Add(Label(Position.Test_Expression, "'expression'"));
-                        Expected_Facet(labels, Position.Test_Facet);
-                        labels.Add(Label(Position.Test_File, "'file'"));
                         Expected_DeclarationHeader(labels, Position.Test_DeclarationHeader);
                         Expected_Pattern(labels, Position.Test_Pattern);
                     }
@@ -10448,9 +10328,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.TypeArgument_Choice) is { } label110)
+                    if (ExpectedLabel(Position.TypeArgument_Choice) is { } label105)
                     {
-                        labels.Add(label110);
+                        labels.Add(label105);
                     }
                     else
                     {

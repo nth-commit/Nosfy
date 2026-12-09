@@ -30,8 +30,8 @@ error NOSFY003 (36,22): 'where' tests the occurrence itself, so its 'custom IsDo
   36 |         where custom IsDomain
      |                      ^^^^^^^^
 
-error NOSFY001 (40,9): Expected the occurrence, or a clause: 'on', 'inside', 'outside', 'via', 'not via' or 'where', found 'custom'
+error NOSFY003 (40,16): 'custom InAsync' takes a Reference, which tests the occurrence itself, so it follows 'where', as in 'where custom InAsync'; here it tests a symbol, so take an ISymbol instead
   40 |         custom InAsync
-     |         ^^^^^^
+     |                ^^^^^^^
 
 No analyzer generated.

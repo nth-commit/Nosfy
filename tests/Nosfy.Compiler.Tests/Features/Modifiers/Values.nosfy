@@ -39,9 +39,8 @@ selector InternalOrPrivate = access=internal|private
 // A symbol from a referenced assembly has no declaration to read, so it writes
 // what the compiler records, less what C# implies.
 rule VAL001 "Static methods of the framework"
-    forbid
-        reference method modifier=static
-            declared in System.Math
+    forbid reference method modifier=static
+        declared in System.Math
 
     example ```
         public class C

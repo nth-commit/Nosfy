@@ -2,60 +2,60 @@ error NOSFY001 (4,21): Expected a test, such as a name, a kind or 'modifier=stat
    4 | selector Sequence = conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
      |                     ^^^^^^^^^^
 
-error NOSFY001 (9,9): An effect has one occurrence; for several checks under one ID, use 'case' blocks
-   9 |         conversion System.Linq.IQueryable<_> to object
+error NOSFY001 (8,9): An effect has one occurrence, on the verb's line; for several checks under one ID, use 'case' blocks
+   8 |         conversion System.Linq.IQueryable<_> to object
      |         ^^^^^^^^^^
 
-error NOSFY003 (12,13): A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report conversions, write 'forbid conversion …'
-  12 |     require conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
+error NOSFY003 (11,13): A 'require' needs the part each declaration must have, such as 'modifier=sealed' or 'base System.IDisposable'; to report conversions, write 'forbid conversion …'
+  11 |     require conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
      |             ^^^^^^^^^^
 
-error NOSFY001 (17,9): An effect has one occurrence; for several checks under one ID, use 'case' blocks
-  17 |         conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
+error NOSFY001 (15,9): An effect has one occurrence, on the verb's line; for several checks under one ID, use 'case' blocks
+  15 |         conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
      |         ^^^^^^^^^^
 
-error NOSFY001 (22,13): Expected a test, such as a name, a kind or 'modifier=static', found 'conversion'
-  22 |             conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
-     |             ^^^^^^^^^^
+error NOSFY001 (19,9): An effect has one occurrence, on the verb's line; for several checks under one ID, use 'case' blocks
+  19 |         conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
+     |         ^^^^^^^^^^
 
-error NOSFY003 (28,9): There is no autofix for a rule 'forbid conversion …'. The body of the fix must be defined
-  28 |     fix "Make it async"
+error NOSFY003 (25,9): There is no autofix for a rule 'forbid conversion …'. The body of the fix must be defined
+  25 |     fix "Make it async"
      |         ^^^^^^^^^^^^^^^
 
-error NOSFY002 (34,9): 'substitute' for a rule that flags conversions is not supported by this version of the rules compiler; write the change in C#, as a 'custom' fix
-  34 |         substitute `ToListAsync()`
+error NOSFY002 (31,9): 'substitute' for a rule that flags conversions is not supported by this version of the rules compiler; write the change in C#, as a 'custom' fix
+  31 |         substitute `ToListAsync()`
      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY001 (37,51): Expected a test, such as a name, a kind or 'modifier=static', found the end of the line
-  37 |     forbid conversion System.Linq.IQueryable<_> to
+error NOSFY001 (34,51): Expected a test, such as a name, a kind or 'modifier=static', found the end of the line
+  34 |     forbid conversion System.Linq.IQueryable<_> to
      |                                                   ^
 
-error NOSFY001 (40,48): Expected 'to' and the type converted to, as in 'conversion System.Linq.IQueryable to System.Collections.IEnumerable', found the end of the line
-  40 |     forbid conversion System.Linq.IQueryable<_>
+error NOSFY001 (37,48): Expected 'to' and the type converted to, as in 'conversion System.Linq.IQueryable to System.Collections.IEnumerable', found the end of the line
+  37 |     forbid conversion System.Linq.IQueryable<_>
      |                                                ^
 
-error NOSFY001 (44,16): 'via' is a clause, so it goes on a line of its own, indented under the verb
-  44 |         inside via System.Linq.Queryable.*
+error NOSFY001 (41,16): 'via' is a clause, so it goes on a line of its own, indented under the verb
+  41 |         inside via System.Linq.Queryable.*
      |                ^^^
 
-error NOSFY003 (49,9): 'via' tests what a value is passed to, so it goes with 'reference' or 'conversion', and this effect flags an attribute
-  49 |         via System.Linq.Queryable.*
+error NOSFY003 (46,9): 'via' tests what a value is passed to, so it goes with 'reference' or 'conversion', and this effect flags an attribute
+  46 |         via System.Linq.Queryable.*
      |         ^^^
 
-error NOSFY001 (53,16): Expected a test, such as a name, a kind or 'modifier=static', found the end of the line
-  53 |         not via
+error NOSFY001 (50,16): Expected a test, such as a name, a kind or 'modifier=static', found the end of the line
+  50 |         not via
      |                ^
 
-error NOSFY003 (57,9): 'on' tests the declaration that owns a part, such as a modifier; a conversion's types are tested on its line, and where it is written by 'inside' or 'outside'
-  57 |         on method
+error NOSFY003 (54,9): 'on' tests the declaration that owns a part, such as a modifier; a conversion's types are tested on its line, and where it is written by 'inside' or 'outside'
+  54 |         on method
      |         ^^
 
-error NOSFY003 (61,9): 'where' tests a reference with a 'custom' method that takes a Reference, and this effect flags a conversion
-  61 |         where custom IsQuery
+error NOSFY003 (58,9): 'where' tests a reference with a 'custom' method that takes a Reference, and this effect flags a conversion
+  58 |         where custom IsQuery
      |         ^^^^^
 
-error NOSFY001 (63,24): 'via' is a clause of an effect, and a selector tests a symbol on its own
-  63 | selector ViaSelector = via System.Linq.Queryable.*
+error NOSFY001 (60,24): 'via' is a clause of an effect, and a selector tests a symbol on its own
+  60 | selector ViaSelector = via System.Linq.Queryable.*
      |                        ^^^
 
 No analyzer generated.

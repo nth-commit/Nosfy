@@ -64,12 +64,12 @@ Severity        ::= 'error' | 'warning' | 'info' | 'hidden'
 /* Effects                                                             */
 /* ------------------------------------------------------------------ */
 
-Effect          ::= ( 'forbid' | 'require' ) ( Occurrence EffectBlock? | EffectBlock )
+Effect          ::= ( 'forbid' | 'require' ) Occurrence EffectBlock?
 
 EffectBlock     ::= INDENT EffectLine ( NEWLINE EffectLine )* DEDENT
 
-EffectLine      ::= Occurrence Block?
-                  | Clause
+EffectLine      ::= Clause
+                  | Line
 
 Occurrence      ::= 'reference' Tests /*= ReferenceOccurrence */
                   | 'conversion' Tests 'to' Tests /*= ConversionOccurrence */
@@ -106,16 +106,18 @@ Test            ::= 'not' Test /*= NotTest */
                   | 'returns' Test /*= ReturnsTest */
                   | 'custom' Identifier /*= CustomTest */
                   | 'expression' /*= ExpressionTest */
-                  | Facet+ /*= NameTest */
-                  | 'file' '=' Literals /*= FileTest */
                   | DeclarationHeader
                   | Pattern Parameters? /*= NameRef */
 
-DeclarationHeader ::= HeaderPart+ Parameters?
+DeclarationHeader ::= HeaderPart HeaderItem* Parameters?
+
+HeaderItem      ::= 'not'? HeaderPart
 
 HeaderPart      ::= '[' TypeRef ']' /*= AttributeHeaderPart */
                   | 'modifier' '=' Modifiers /*= ModifierHeaderPart */
                   | 'access' '=' Accesses /*= AccessHeaderPart */
+                  | 'file' '=' Literals /*= FileHeaderPart */
+                  | Facet
                   | SymbolKind
 
 SymbolKind      ::= 'namespace'

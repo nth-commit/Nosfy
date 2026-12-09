@@ -1,0 +1,114 @@
+prelude ```
+    namespace Contoso.Api { public class Controller { } }
+    namespace Contoso.Cli { public class Entry { } }
+    namespace Contoso.Tools { public class Entry { } }
+    ```
+
+// Tests without an operand share a line, and each holds: a kind, an attribute,
+// 'modifier=', 'access=', 'file=' and a name's facets. A 'not' takes the one
+// test after it, or all of a name's facets.
+
+selector TopLevel = type not nested
+
+    example ```
+        public class [|Outer|]
+        {
+            public class Inner { }
+        }
+        ```
+
+selector ConcretePublic = class not modifier=abstract access=public
+
+    example ```
+        public class [|Order|] { }
+        public abstract class Shape { }
+        internal class Helper { }
+        ```
+
+selector NotInterfaceNamed = type not prefix="I" capitalization=pascal_case
+
+    // The facets are one name test: 'IOrders' is it, 'Iorders' isn't.
+    example ```
+        public interface IOrders { }
+        public interface [|Iorders|] { }
+        public class [|Order|] { }
+        ```
+
+selector LeadingNot = not class access=public
+
+    // The 'not' takes 'class' alone.
+    example ```
+        public class Order { }
+        public struct [|Money|] { }
+        internal struct Point { }
+        ```
+
+rule SHL001 "Tests narrow the occurrence beside the clauses"
+    forbid reference method
+        declared in System.Console
+        not access=private
+        inside method not modifier=static
+
+    example ```
+        public class C
+        {
+            public void M() => System.Console.[|WriteLine|]();
+            public static void S() => System.Console.WriteLine();
+        }
+        ```
+
+// Repeated clause lines each hold, each for a declaration of its own.
+rule SHL002 "Two 'inside' lines"
+    forbid reference System.Console
+        inside Contoso.Api
+        inside method
+
+    example ```
+        namespace Contoso.Api
+        {
+            public class Orders
+            {
+                public Orders() { System.Console.WriteLine(); }
+                public void Ship() => System.[|Console|].WriteLine();
+            }
+        }
+
+        namespace Contoso.Cli
+        {
+            public class Program
+            {
+                public void Run() => System.Console.WriteLine();
+            }
+        }
+        ```
+
+rule SHL003 "Two 'outside' lines"
+    forbid reference System.Console
+        outside Contoso.Cli
+        outside Contoso.Tools
+
+    example ```
+        namespace Contoso.Api
+        {
+            public class Orders
+            {
+                public void Ship() => System.[|Console|].WriteLine();
+            }
+        }
+
+        namespace Contoso.Cli
+        {
+            public class Program
+            {
+                public void Run() => System.Console.WriteLine();
+            }
+        }
+
+        namespace Contoso.Tools
+        {
+            public class Tool
+            {
+                public void Run() => System.Console.WriteLine();
+            }
+        }
+        ```

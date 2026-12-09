@@ -10,7 +10,7 @@ error NOSFY003 (9,13): This rule's declarations are classes and interfaces, whic
    9 |     require modifier=async
      |             ^^^^^^^^^^^^^^
 
-error NOSFY003 (13,13): A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report references, write 'forbid reference …'
+error NOSFY003 (13,13): A 'require' needs the part each declaration must have, such as 'modifier=sealed' or 'base System.IDisposable'; to report references, write 'forbid reference …'
   13 |     require reference System.Console
      |             ^^^^^^^^^
 

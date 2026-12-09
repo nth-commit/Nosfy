@@ -4,9 +4,8 @@ namespace Contoso.Expression
 selector Translated = expression
 
 rule BAD001 "Expression among the reference's tests"
-    forbid
-        reference System.Console
-            expression
+    forbid reference System.Console
+        expression
 
 rule BAD002 "Expression with an attribute occurrence"
     forbid [System.ObsoleteAttribute]

@@ -1,8 +1,8 @@
 // How an effect is written. 'forbid' or 'require' comes first, then what the
-// effect flags: the occurrence. It goes on the verb's line, or alone on the
-// first line under it when it needs lines of its own. The other lines under the
-// verb are clauses: 'on', 'inside', 'outside', 'via' and 'where'. Each clause
-// takes tests after its word, and more tests on the lines indented under it.
+// effect flags: the occurrence, on the verb's line. The lines under the verb are
+// clauses, which start with 'on', 'inside', 'outside', 'via' or 'where', and
+// tests that narrow the occurrence. Each clause takes tests after its word, and
+// more tests on the lines indented under it.
 
 prelude ```
     namespace Contoso.Api
@@ -73,13 +73,11 @@ rule EFF003 "Tests side by side all hold, and 'or' joins alternatives"
         }
         ```
 
-rule EFF004 "An occurrence with lines of its own goes under the verb"
-    forbid
-        reference type
-            System.IO.*
-            not System.IO.Path
-        inside method
-            not modifier=static
+rule EFF004 "Tests under the verb narrow the occurrence, beside the clauses"
+    forbid reference type
+        System.IO.*
+        not System.IO.Path
+        inside method not modifier=static
 
     example ```
         public class Files

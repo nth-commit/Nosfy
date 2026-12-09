@@ -209,7 +209,7 @@ namespace Nosfy.Compiler.Tests
             var header = Assert.IsType<NosfyGrammar.DeclarationHeaderSyntax>(Assert.Single(selector.Tests!.Tests).Choice?.Value);
             Assert.Equal(
                 new object?[] { NosfyGrammar.SymbolKind.Field, NosfyGrammar.ModifierKeyword.Const },
-                header.HeaderParts.Select(p => p.Choice?.Value switch
+                new[] { header.HeaderPart! }.Concat(header.HeaderItems.Select(i => i.HeaderPart!)).Select(p => p.Choice?.Value switch
                 {
                     NosfyGrammar.ModifierHeaderPartHeaderPartSyntax m => (object?)Assert.Single(m.Modifiers!.ModifierKeywords),
                     NosfyGrammar.SymbolKind k => k,
@@ -221,7 +221,7 @@ namespace Nosfy.Compiler.Tests
             var effect = rule.RuleBody!.Effect!;
             Assert.Equal(NosfyGrammar.EffectKind.Require, effect.Kind);
             var lines = effect.Lines.Select(l => Assert.IsType<NosfyGrammar.EffectLineSyntax>(l.Value)).ToList();
-            var on = lines[0].Clause!;
+            var on = Assert.IsType<NosfyGrammar.ClauseSyntax>(lines[0].Choice?.Value);
             var under = on.Line!.Block!.Lines.Select(l => Assert.IsType<NosfyGrammar.LineSyntax>(l.Value)).ToList();
 
             // Options named by a comment: OneSegment, AnySegments.
@@ -237,7 +237,7 @@ namespace Nosfy.Compiler.Tests
             Assert.IsType<NosfyGrammar.TypeRefSyntax>(parameters.Parameters[1].Choice?.Value);
 
             // Alternatives on one line.
-            var inside = lines[1].Clause!;
+            var inside = Assert.IsType<NosfyGrammar.ClauseSyntax>(lines[1].Choice?.Value);
             Assert.Equal(2, inside.Line!.Tests!.Tests.Count);
 
             // Options that share a keyword, named by the keyword and what follows it.

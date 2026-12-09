@@ -1,3 +1,4 @@
+EffectLine: Clause | Line: both start 'not'
 FixAction: 'add' AttributeCode FixPlace? | 'add' Modifier FixPlace?: both start 'add'
 FixAction: 'remove' '[' TypeRef ']' FixPlace? | 'remove' Modifier FixPlace?: both start 'remove'
 FixBody, at ( NEWLINE FixAction )*: NEWLINE FixAction | what follows: both start NEWLINE

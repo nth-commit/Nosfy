@@ -1,0 +1,19 @@
+// A test with an operand, a name or a pattern goes on a line of its own.
+selector WithName = class System.IO.File
+
+selector WithBase = class base System.Exception
+
+selector FacetsApart = prefix="I" interface capitalization=pascal_case
+
+selector NotInFacets = type prefix="I" not capitalization=pascal_case
+
+// 'or' joins single tests.
+selector OrShared = method or property not modifier=static
+
+rule SHI001 "Tests under a part"
+    forbid modifier=static
+        method
+
+rule SHI002 "The occurrence stands alone on the verb's line"
+    forbid modifier=static class
+        on type
