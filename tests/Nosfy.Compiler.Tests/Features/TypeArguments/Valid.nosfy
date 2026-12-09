@@ -15,7 +15,7 @@ prelude ```
 // A type argument other than `_` matches that type, by identity: a closed
 // generic matches only its own construction.
 rule TYA001 "A closed generic: one construction"
-    forbid System.Collections.Generic.List<int>
+    forbid reference System.Collections.Generic.List<int>
 
     example ```
         public class C
@@ -34,7 +34,7 @@ rule TYA001 "A closed generic: one construction"
 // `_` matches any one type argument, so `<_, _>` is every construction. It
 // mixes with types.
 selector CommandHandlers
-    implements Contoso.Zoo.IHandler<Contoso.Zoo.Command, _>
+    base Contoso.Zoo.IHandler<Contoso.Zoo.Command, _>
 
     example ```
         using Contoso.Zoo;
@@ -48,7 +48,7 @@ selector CommandHandlers
 
 // A type argument is a type, not a type that derives from it.
 selector ObjectHandlers
-    implements Contoso.Zoo.IHandler<object>
+    base Contoso.Zoo.IHandler<object>
 
     example ```
         using Contoso.Zoo;
@@ -59,7 +59,7 @@ selector ObjectHandlers
 
 // Nullable annotations don't count, so `string` matches `string?`.
 selector StringHandlers
-    implements Contoso.Zoo.IHandler<string>
+    base Contoso.Zoo.IHandler<string>
 
     example ```
         #nullable enable
@@ -71,7 +71,7 @@ selector StringHandlers
 
 // A type argument can be a generic type, with type arguments of its own.
 selector ListHandlers
-    implements Contoso.Zoo.IHandler<System.Collections.Generic.List<_>>
+    base Contoso.Zoo.IHandler<System.Collections.Generic.List<_>>
 
     example ```
         using Contoso.Zoo;
@@ -83,7 +83,7 @@ selector ListHandlers
         ```
 
 selector IntBoxes
-    derives Contoso.Zoo.Box<int>
+    base Contoso.Zoo.Box<int>
 
     example ```
         using Contoso.Zoo;
@@ -94,7 +94,9 @@ selector IntBoxes
         ```
 
 rule TYA002 "Return types"
-    forbid method returns System.Threading.Tasks.Task<int>
+    forbid
+        reference method
+            returns System.Threading.Tasks.Task<int>
 
     example ```
         public class C
@@ -110,8 +112,7 @@ rule TYA002 "Return types"
         ```
 
 rule TYA003 "Parameter types"
-    forbid System.String.Join
-        parameters (string, System.Collections.Generic.IEnumerable<string>)
+    forbid reference System.String.Join(string, System.Collections.Generic.IEnumerable<string>)
 
     example ```
         public class C
@@ -123,7 +124,7 @@ rule TYA003 "Parameter types"
 
 // A generic method's type arguments, at a call.
 rule TYA004 "Generic methods"
-    forbid System.Linq.Enumerable.Cast<int>
+    forbid reference System.Linq.Enumerable.Cast<int>
 
     example ```
         using System.Linq;

@@ -1,8 +1,8 @@
-// How an effect is written. With no clause, it is one line. With `in`, `to` or
-// `when`, it is an `effect` block: `forbid`, `require` or `restrict` first, then
-// `in` (or `to` in a `restrict`), then `when`, each on a line of its own and at
-// most once. Each line takes conditions after its keyword, or on the lines
-// indented under it.
+// How an effect is written. 'forbid' or 'require' comes first, then what the
+// effect flags: the occurrence. It goes on the verb's line, or alone on the
+// first line under it when it needs lines of its own. The other lines under the
+// verb are clauses: 'on', 'inside', 'outside', 'via' and 'where'. Each clause
+// takes tests after its word, and more tests on the lines indented under it.
 
 prelude ```
     namespace Contoso.Api
@@ -17,7 +17,7 @@ prelude ```
     ```
 
 rule EFF001 "No clause: one line"
-    forbid System.Console
+    forbid reference System.Console
 
     example ```
         public class C
@@ -26,11 +26,10 @@ rule EFF001 "No clause: one line"
         }
         ```
 
-rule EFF002 "The verb, then 'in', then 'when'"
-    effect
-        forbid attribute System.ObsoleteAttribute
-        in Contoso.Api
-        when method
+rule EFF002 "Clauses go under the verb, in any order"
+    forbid [System.Obsolete]
+        inside Contoso.Api
+        on method
 
     example ```
         namespace Contoso.Api
@@ -52,10 +51,10 @@ rule EFF002 "The verb, then 'in', then 'when'"
         }
         ```
 
-rule EFF003 "Conditions side by side all hold, and 'or' joins them"
-    effect
-        forbid System.Console.WriteLine or System.Console.Write
-        in class not static
+rule EFF003 "Tests side by side all hold, and 'or' joins alternatives"
+    forbid reference System.Console.WriteLine or System.Console.Write
+        inside class
+            not static
 
     example ```
         public class Report
@@ -74,13 +73,12 @@ rule EFF003 "Conditions side by side all hold, and 'or' joins them"
         }
         ```
 
-rule EFF004 "More lines of conditions go under their keyword"
-    effect
-        forbid
-            type System.IO.*
+rule EFF004 "An occurrence with lines of its own goes under the verb"
+    forbid
+        reference type
+            System.IO.*
             not System.IO.Path
-        in
-            method
+        inside method
             not static
 
     example ```
@@ -94,11 +92,10 @@ rule EFF004 "More lines of conditions go under their keyword"
         }
         ```
 
-rule EFF005 "A first condition on the keyword's line, and more under it"
-    effect
-        require suffix "Async"
-        when method
-            returns System.Threading.Tasks.Task
+rule EFF005 "A first test on the clause's line, and more under it"
+    require suffix="Async"
+        on method
+            returns any System.Threading.Tasks.Task
             not override
 
     example ```
@@ -116,12 +113,11 @@ rule EFF005 "A first condition on the keyword's line, and more under it"
         }
         ```
 
-rule EFF006 "A 'forbid' with only 'in': every reference there"
-    message "{target} in the API"
+rule EFF006 "'reference any': every reference in a place"
+    message "{symbol} in the API"
 
-    effect
-        forbid
-        in Contoso.Api
+    forbid reference any
+        inside Contoso.Api
 
     example ```
         namespace Contoso.Api
@@ -141,10 +137,9 @@ rule EFF006 "A 'forbid' with only 'in': every reference there"
         }
         ```
 
-rule EFF007 "A 'restrict': the verb, then 'to'"
-    effect
-        restrict System.Console
-        to Contoso.Cli
+rule EFF007 "'outside': where the occurrence may be"
+    forbid reference System.Console
+        outside Contoso.Cli
 
     example ```
         namespace Contoso.Cli

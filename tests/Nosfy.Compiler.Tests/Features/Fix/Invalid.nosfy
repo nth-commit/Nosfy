@@ -1,15 +1,15 @@
 rule FIX001 "A reference has no derived fix"
-    forbid System.Console
+    forbid reference System.Console
 
     fix "Remove the call"
 
 rule FIX002 "An unknown placeholder in a title"
-    forbid attribute System.Obsolete
+    forbid [System.Obsolete]
 
     fix "Remove [Obsolete] from {nope}"
 
 rule FIX003 "A 'becomes' block outside a fix"
-    forbid attribute System.Obsolete
+    forbid [System.Obsolete]
 
     example ```
         [[|System.Obsolete|]]
@@ -22,7 +22,7 @@ rule FIX003 "A 'becomes' block outside a fix"
     fix "Remove [Obsolete]"
 
 rule FIX004 "A fix's example without a 'becomes' block"
-    forbid attribute System.Obsolete
+    forbid [System.Obsolete]
 
     fix "Remove [Obsolete]"
         example ```
@@ -31,61 +31,78 @@ rule FIX004 "A fix's example without a 'becomes' block"
             ```
 
 rule FIX005 "A nonexample inside a fix"
-    forbid attribute System.Obsolete
+    forbid [System.Obsolete]
 
     fix "Remove [Obsolete]"
         nonexample ```
             public class C { }
             ```
 
-rule FIX006 "A reference past the rule's examples"
-    forbid attribute System.Obsolete
+rule FIX006 "A description no example of the rule has"
+    forbid [System.Obsolete]
 
-    example ```
+    example "on a class" ```
         [[|System.Obsolete|]]
         public class C { }
         ```
 
-    nonexample ```
-        public class C { }
-        ```
-
     fix "Remove [Obsolete]"
-        example 2
+        example "on a method"
         becomes ```
             public class C { }
             ```
 
-rule FIX007 "A reference with no examples"
-    forbid attribute System.Obsolete
+rule FIX007 "A description with no examples"
+    forbid [System.Obsolete]
 
     fix "Remove [Obsolete]"
-        example 1
+        example "on a class"
         becomes ```
             public class C { }
             ```
 
-rule FIX008 "A reference past a case's examples"
+rule FIX008 "A description from another case"
     case
-        effect
-            forbid attribute System.Obsolete
-            when class
+        forbid [System.Obsolete]
+            on class
 
-        example ```
+        example "on a class" ```
             [[|System.Obsolete|]]
             public class C { }
-            ```
-
-        example ```
-            [[|System.Obsolete|]]
-            public class D { }
             ```
 
         fix "Remove [Obsolete]"
-            example 3
+            example "on a method"
             becomes ```
                 public class C { }
                 ```
 
     case
-        forbid attribute System.Obsolete
+        forbid [System.Obsolete]
+
+        example "on a method" ```
+            public class C
+            {
+                [[|System.Obsolete|]]
+                public void M() { }
+            }
+            ```
+
+rule FIX009 "A description two examples have"
+    forbid [System.Obsolete]
+
+    example "obsolete" ```
+        [[|System.Obsolete|]]
+        public class C { }
+        ```
+
+    example "obsolete" ```
+        [[|System.Obsolete|]]
+        public class D { }
+        ```
+
+    fix "Remove [Obsolete]"
+        example "obsolete"
+        becomes ```
+            public class C { }
+            ```

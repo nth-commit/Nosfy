@@ -5,62 +5,73 @@ prelude ```
     }
     ```
 
-rule EFF001 "'in' after 'when'"
-    effect
-        forbid attribute System.ObsoleteAttribute
-        when method
-        in Contoso.Api
+rule EFF001 "A second occurrence under one on the verb's line"
+    forbid reference System.Console
+        reference System.IO.File
 
-rule EFF002 "A second 'when'"
-    effect
-        forbid attribute System.ObsoleteAttribute
-        when method
-        when public
-
-rule EFF003 "Two verbs"
-    effect
-        forbid System.Console
-        forbid System.IO.File
-
-rule EFF004 "A clause before the verb"
-    effect
-        in Contoso.Api
-        forbid System.Console
-
-rule EFF005 "No verb"
-    effect
-        in Contoso.Api
-
-rule EFF006 "Nothing in the block"
-    effect
-
-rule EFF007 "A clause outside an effect block"
-    forbid System.Console
-    in Contoso.Api
-
-rule EFF008 "A clause in the middle of a line"
-    forbid System.Console in Contoso.Api
-
-rule EFF009 "A clause among another clause's conditions"
-    effect
-        forbid attribute System.ObsoleteAttribute
-        when
-            method
-            in Contoso.Api
-
-rule EFF010 "A declaration condition beside an attribute"
-    effect
-        forbid attribute System.ObsoleteAttribute method
-
-rule EFF011 "'when' on a reference"
-    effect
-        forbid System.Console
-        when method
-
-rule EFF012 "'when' with no occurrence"
-    effect
-        forbid
-        when class
-
-rule EFF013 "Nothing to forbid"
+rule EFF002 "Two occurrences under the verb"
     forbid
+        reference System.Console
+        reference System.IO.File
+
+rule EFF003 "A clause before the occurrence"
+    forbid
+        inside Contoso.Api
+        reference System.Console
+
+rule EFF004 "Only clauses"
+    forbid
+        inside Contoso.Api
+
+rule EFF005 "Nothing to forbid"
+    forbid
+
+rule EFF006 "A clause outside the effect"
+    forbid reference System.Console
+    inside Contoso.Api
+
+rule EFF007 "A clause in the middle of a line"
+    forbid reference System.Console inside Contoso.Api
+
+rule EFF008 "A clause among another clause's tests"
+    forbid [System.Obsolete]
+        on method
+            inside Contoso.Api
+
+rule EFF009 "'on' on a reference"
+    forbid reference System.Console
+        on method
+
+rule EFF010 "'where' on a part"
+    forbid [System.Obsolete]
+        where custom IsLegacy
+
+rule EFF011 "'via' on a part"
+    forbid modifier static
+        via System.Console
+
+rule EFF012 "'require' with a reference"
+    require reference System.Console
+
+rule EFF013 "'not inside'"
+    forbid reference System.Console
+        not inside Contoso.Api
+
+rule EFF014 "'inside not'"
+    forbid reference System.Console
+        inside not Contoso.Api
+
+rule EFF015 "The old 'effect' block"
+    effect
+        forbid reference System.Console
+
+rule EFF016 "The old 'when'"
+    forbid [System.Obsolete]
+        when method
+
+rule EFF017 "The old 'in'"
+    forbid reference System.Console
+        in Contoso.Api
+
+rule EFF018 "The old 'restrict'"
+    restrict System.Console

@@ -2,36 +2,36 @@ reported PAR001 (warning) (36,49): Exactly these types, in order
   36 |             public void M() => System.Console.[|WriteLine|]("x");
      |                                                 ^^^^^^^^^
 
-reported PAR002 (warning) (58,49): No parameters
-  58 |             public void M() => System.Console.[|WriteLine|]();
+reported PAR002 (warning) (57,49): No parameters
+  57 |             public void M() => System.Console.[|WriteLine|]();
      |                                                 ^^^^^^^^^
 
-reported PAR003 (warning) (76,57): Each type among the parameters
-  76 |             public string M(string[] parts) => string.[|Join|](',', parts);
+reported PAR003 (warning) (74,57): Each type among the parameters
+  74 |             public string M(string[] parts) => string.[|Join|](',', parts);
      |                                                         ^^^^
 
-reported PAR004 (warning) (97,26): A generic type definition matches each construction
-  97 |                 string.[|Join|](", ", names) + string.[|Join|](", ", numbers);
+reported PAR004 (warning) (94,26): A generic type definition matches each construction
+  94 |                 string.[|Join|](", ", names) + string.[|Join|](", ", numbers);
      |                          ^^^^
 
-reported PAR004 (warning) (97,57): A generic type definition matches each construction
-  97 |                 string.[|Join|](", ", names) + string.[|Join|](", ", numbers);
+reported PAR004 (warning) (94,57): A generic type definition matches each construction
+  94 |                 string.[|Join|](", ", names) + string.[|Join|](", ", numbers);
      |                                                         ^^^^
 
-reported PAR005 (warning) (119,25): An extension method's receiver is its first parameter
- 119 |                 order.[|Archive|]("old");
+reported PAR005 (warning) (115,25): An extension method's receiver is its first parameter
+ 115 |                 order.[|Archive|]("old");
      |                         ^^^^^^^
 
-reported PAR005 (warning) (120,43): An extension method's receiver is its first parameter
- 120 |                 Contoso.OrderExtensions.[|Archive|](order, "old");
+reported PAR005 (warning) (116,43): An extension method's receiver is its first parameter
+ 116 |                 Contoso.OrderExtensions.[|Archive|](order, "old");
      |                                           ^^^^^^^
 
-reported PAR006 (warning) (141,60): An indexer has parameters
- 141 |             public int M(Contoso.Ledger ledger) => ledger[|["cash"]|];
+reported PAR006 (warning) (136,60): An indexer has parameters
+ 136 |             public int M(Contoso.Ledger ledger) => ledger[|["cash"]|];
      |                                                            ^^^^^^^^
 
-matched TakesOrder (161,31): method Shipper.Ship(Order, int)
- 161 |                 public void [|Ship|](Contoso.Order order, int priority) { }
+matched TakesOrder (154,31): method Shipper.Ship(Order, int)
+ 154 |                 public void [|Ship|](Contoso.Order order, int priority) { }
      |                               ^^^^
 
 Examples: 13 passed, 0 failed.

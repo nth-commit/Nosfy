@@ -1,36 +1,44 @@
 namespace Contoso.Custom
 
 rule CST001 "No method"
-    forbid custom Missing
+    forbid reference custom Missing
 
 rule CST002 "A signature custom can't call"
-    forbid custom Counts
+    forbid reference custom Counts
 
 rule CST003 "Not static"
-    forbid custom Instance
+    forbid reference custom Instance
 
 rule CST004 "Two overloads it could call"
-    forbid custom Overloaded
+    forbid reference custom Overloaded
 
 selector Async
     custom InAsync
 
 rule CST005 "A reference test in a selector"
-    forbid Async
+    forbid reference Async
 
-rule CST006 "A reference test in the operand of in"
-    effect
-        forbid
-            System.Console
-        in custom InAsync
+rule CST006 "A reference test under 'inside'"
+    forbid reference System.Console
+        inside custom InAsync
 
 rule CST007 "A reference test of an attribute occurrence"
-    effect
-        forbid attribute System.ObsoleteAttribute
-        when custom InAsync
+    forbid [System.ObsoleteAttribute]
+        on custom InAsync
 
 rule CST008 "A symbol test is fine in all of those places"
-    effect
-        forbid attribute System.ObsoleteAttribute
-        in custom IsDomain
-        when custom IsDomain
+    forbid [System.ObsoleteAttribute]
+        inside custom IsDomain
+        on custom IsDomain
+
+rule CST009 "A symbol test under 'where'"
+    forbid reference System.Console
+        where custom IsDomain
+
+rule CST010 "A reference test where the occurrence's tests go"
+    forbid reference System.Console
+        custom InAsync
+
+rule CST011 "A reference test under 'where' is fine"
+    forbid reference System.Console
+        where custom InAsync

@@ -1,4 +1,4 @@
-alias Mvc Microsoft.AspNetCore.Mvc
+alias Mvc = Microsoft.AspNetCore.Mvc
 
 target "net8.0"
 
@@ -14,7 +14,8 @@ prelude ```
     }
     ```
 
-// Selectors may refer to selectors declared after them.
+// A selector's tests go on lines under it, or after '=' when they fit on one
+// line. Selectors may refer to selectors declared after them.
 selector ApiController
     Controller
     public
@@ -26,8 +27,7 @@ selector ApiController
         internal class AdminController : ControllerBase { }
         ```
 
-selector Controller
-    derives Mvc.ControllerBase
+selector Controller = base Mvc.ControllerBase
 
     example "direct and indirect controllers" ```
         using Microsoft.AspNetCore.Mvc;
@@ -46,8 +46,8 @@ selector Controller
 
 selector DataAccess
     either
-        Microsoft.EntityFrameworkCore.DbContext
-        System.Data.IDbConnection
+        any Microsoft.EntityFrameworkCore.DbContext
+        any System.Data.IDbConnection
 
     // A marked reference checks the symbol it refers to.
     example ```
@@ -63,11 +63,10 @@ selector DataAccess
         ```
 
 rule FLT001 "Controllers must not use data access directly"
-    message "{site} uses {target} directly"
+    message "{member} uses {symbol} directly"
 
-    effect
-        forbid DataAccess
-        in Controller
+    forbid reference DataAccess
+        inside Controller
 
     example ```
         using System.Data;

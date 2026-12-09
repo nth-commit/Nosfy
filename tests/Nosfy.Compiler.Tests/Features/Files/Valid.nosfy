@@ -1,17 +1,16 @@
-// `file "G"` matches the name of a document, without its directories. `*`
-// stands for any run of characters, `?` for one, and {name} for the symbol's
-// simple name without generic arity. As an effect's occurrence it tests the
-// documents a top-level type is declared in. An example's document is
-// Example.cs unless the example names one with `in`.
+// `file="G"` matches the name of a document, without its directories. `*`
+// stands for any run of characters and `?` for one. {name} stands for the
+// symbol's simple name without generic arity. As a part an effect flags, it
+// tests the documents a top-level type is declared in. An example's document
+// is Example.cs unless the example names one with `file=`.
 
 rule FIL001 "Top-level types live in a file named after them"
-    message "{symbol} is in {target}; declare it in {expected}"
+    message "{declaration} is in {file}; declare it in {expected}"
 
-    effect
-        require file "{name}.cs"
-        when type
+    require file="{name}.cs"
+        on type
 
-    example "directories aren't compared" in "Orders/Service.cs" ```
+    example "directories aren't compared" file="Orders/Service.cs" ```
         namespace Contoso.Orders;
 
         public class [|OrderService|] { }
@@ -21,80 +20,76 @@ rule FIL001 "Top-level types live in a file named after them"
         public enum [|Status|] { Open, Closed }
         ```
 
-    nonexample "generic arity is not part of the file name" in "Cache.cs" ```
+    nonexample "generic arity is not part of the file name" file="Cache.cs" ```
         public class Cache<T> { }
         ```
 
-    nonexample "nested types are exempt" in "Orders/OrderService.cs" ```
+    nonexample "nested types are exempt" file="Orders/OrderService.cs" ```
         public class OrderService
         {
             private sealed class Cache { }
         }
         ```
 
-    nonexample "a type in a file named after it" in "Ledger.cs" ```
+    nonexample "a type in a file named after it" file="Ledger.cs" ```
         public class Ledger { }
         ```
 
 rule FIL002 "No grab-bag files"
-    message "{symbol} is declared in {target}"
+    message "{declaration} is declared in {file}"
 
-    effect
-        forbid file "*Utils.cs"
-        when class
+    forbid file="*Utils.cs"
+        on class
 
-    example in "StringUtils.cs" ```
+    example file="StringUtils.cs" ```
         public static class [|StringUtils|] { }
         ```
 
-    nonexample in "Strings.cs" ```
+    nonexample file="Strings.cs" ```
         public static class Strings { }
         ```
 
 rule FIL003 "Wrong case"
-    effect
-        require file "{name}.cs"
-        when class
+    require file="{name}.cs"
+        on class
 
-    example "file names compare with their case" in "ledger.cs" ```
+    example "file names compare with their case" file="ledger.cs" ```
         public class [|Ledger|] { }
         ```
 
-selector Generated
-    file "*.g.cs"
+selector Generated = file="*.g.cs"
 
-    example in "Orders.g.cs" ```
+    example file="Orders.g.cs" ```
         namespace [|Contoso|]
         {
             public class [|Order|] { }
         }
         ```
 
-    nonexample in "Order.cs" ```
+    nonexample file="Order.cs" ```
         public class Order { }
         ```
 
 selector InOwnFile
     type
-    file "{name}.cs"
+    file="{name}.cs"
 
-    example "{name} is each symbol's own name" in "Order.cs" ```
+    example "{name} is each symbol's own name" file="Order.cs" ```
         public class [|Order|] { }
         public class Line { }
         ```
 
 selector Legacy
     type
-    file "Legacy*.cs"
+    file="Legacy*.cs"
 
 rule FIL004 "Methods don't use legacy types"
     message "{symbol} is declared in a legacy file"
 
-    effect
-        forbid Legacy
-        in method
+    forbid reference Legacy
+        inside method
 
-    example "'file' tests where a symbol in the compilation's source is declared" in "LegacyOrders.cs" ```
+    example "'file=' tests where a symbol in the compilation's source is declared" file="LegacyOrders.cs" ```
         public class OldOrder { }
 
         public class Shop

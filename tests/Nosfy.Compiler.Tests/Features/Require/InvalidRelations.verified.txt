@@ -1,33 +1,33 @@
-error NOSFY003 (5,17): 'or' joins whole conditions, so this reads as '(implements …) or …', which a 'require' can't ask of a declaration; to require any of several types, put them in parentheses, as in 'implements (A or B)'
-   5 |         require implements Requests.IHandler<_> or Requests.IHandler<_, _>
-     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+error NOSFY001 (4,42): Expected 'base', found identifier 'Requests'
+   4 |     require base Requests.IHandler<_> or Requests.IHandler<_, _>
+     |                                          ^^^^^^^^
 
-error NOSFY003 (10,17): 'or' joins whole conditions, so this reads as '(implements …) or …', which a 'require' can't ask of a declaration; to require any of several types, put them in parentheses, as in 'implements (A or B)'
-  10 |         require implements Requests.IHandler<_> or implements Requests.IHandler<_, _>
-     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+error NOSFY001 (8,13): Expected what the effect flags: 'reference', 'conversion', an attribute such as '[System.Obsolete]', 'modifier', a name test such as 'suffix="Async"', 'file=' or 'base', found identifier 'implements'; write 'base X', which holds when a base class or interface, at any depth, matches X
+   8 |     require implements System.IDisposable
+     |             ^^^^^^^^^^
 
-error NOSFY003 (14,5): A 'require' needs 'when' or 'in' to say which declarations must have 'implements System.IDisposable', as in 'require modifier sealed' and 'when class' in an 'effect' block
-  14 |     require implements System.IDisposable
+error NOSFY003 (12,5): A 'require' needs 'on' to say which declarations must have 'base System.IDisposable', as in 'require base System.IDisposable' with 'on class' under it
+  12 |     require base System.IDisposable
      |     ^^^^^^^
 
-error NOSFY003 (18,17): This rule's declarations are enums and delegates, which can't implement an interface, so it would never report; 'require implements' goes on classes, structs and interfaces
-  18 |         require implements System.IDisposable
-     |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+error NOSFY003 (15,13): This rule's declarations are enums and delegates, which can't have a base class or interface, so it would never report; 'require base' goes on classes, structs and interfaces
+  15 |     require base System.IDisposable
+     |             ^^^^
 
-error NOSFY003 (25,17): This rule's declarations are structs, which can't derive from a class, so it would never report; 'require derives' goes on classes
-  25 |         require derives System.Exception
-     |                 ^^^^^^^^^^^^^^^^^^^^^^^^
+error NOSFY003 (21,13): This rule's declarations are delegates, which can't have a base class or interface, so it would never report; 'require base' goes on classes, structs and interfaces
+  21 |     require base System.IDisposable
+     |             ^^^^
 
-error NOSFY003 (30,17): This rule's declarations are interfaces, which can't derive from a class, so it would never report; 'require derives' goes on classes
-  30 |         require derives System.Exception
-     |                 ^^^^^^^^^^^^^^^^^^^^^^^^
-
-error NOSFY003 (38,9): There is no autofix for a rule 'require implements …'. The body of the fix must be defined
-  38 |     fix "Implement IDisposable"
+error NOSFY003 (28,9): There is no autofix for a rule 'require base …'. The body of the fix must be defined
+  28 |     fix "Implement IDisposable"
      |         ^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (41,5): A 'require' needs what each declaration must have, such as 'modifier sealed', 'attribute Serializable', 'suffix "Async"', 'file "{name}.cs"' or 'implements System.IDisposable'
-  41 |     require not implements System.IDisposable
-     |     ^^^^^^^
+error NOSFY001 (31,13): Expected what the effect flags: 'reference', 'conversion', an attribute such as '[System.Obsolete]', 'modifier', a name test such as 'suffix="Async"', 'file=' or 'base', found 'not'
+  31 |     require not base System.IDisposable
+     |             ^^^
+
+error NOSFY002 (35,12): 'forbid base' is not supported by this version of the rules compiler; to flag where a type is used as a base, write 'forbid reference' with the type, or test 'base' under 'on'
+  35 |     forbid base System.IDisposable
+     |            ^^^^
 
 No analyzer generated.

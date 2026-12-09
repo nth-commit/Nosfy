@@ -1,81 +1,81 @@
-reported CONV001 (warning) (45,60): Table<Order> is used as System.Collections.Generic.IEnumerable<Order> in Orders.All(Shop)
-  45 |             public List<Order> All(Shop db) => db.Orders.[|ToList|]();
+reported CONV001 (warning) (44,60): Table<Order> is used as System.Collections.Generic.IEnumerable<Order> in Orders.All(Shop)
+  44 |             public List<Order> All(Shop db) => db.Orders.[|ToList|]();
      |                                                            ^^^^^^
 
-reported CONV001 (warning) (47,61): Table<Order> is used as System.Collections.Generic.IEnumerable<Order> in Orders.Total(Shop)
-  47 |             public int Total(Shop db) => Enumerable.Count([|db.Orders|]);
+reported CONV001 (warning) (46,61): Table<Order> is used as System.Collections.Generic.IEnumerable<Order> in Orders.Total(Shop)
+  46 |             public int Total(Shop db) => Enumerable.Count([|db.Orders|]);
      |                                                             ^^^^^^^^^
 
-reported CONV001 (warning) (49,67): Table<Order> is used as System.Collections.Generic.IEnumerable<Order> in Orders.Copy(Shop)
-  49 |             public List<Order> Copy(Shop db) => new List<Order>([|db.Orders|]);
+reported CONV001 (warning) (48,67): Table<Order> is used as System.Collections.Generic.IEnumerable<Order> in Orders.Copy(Shop)
+  48 |             public List<Order> Copy(Shop db) => new List<Order>([|db.Orders|]);
      |                                                                   ^^^^^^^^^
 
-reported CONV001 (warning) (51,63): System.Linq.IQueryable<int> is used as System.Collections.Generic.IEnumerable<int> in Orders.Ids(Shop)
-  51 |             public string Ids(Shop db) => string.Join(", ", [|db.Orders.Select(o => o.Id)|]);
+reported CONV001 (warning) (50,63): System.Linq.IQueryable<int> is used as System.Collections.Generic.IEnumerable<int> in Orders.Ids(Shop)
+  50 |             public string Ids(Shop db) => string.Join(", ", [|db.Orders.Select(o => o.Id)|]);
      |                                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-reported CONV001 (warning) (53,62): Table<Order> is used as System.Collections.Generic.IEnumerable<Order> in Orders.Returned(Shop)
-  53 |             public IEnumerable<Order> Returned(Shop db) => [|db.Orders|];
+reported CONV001 (warning) (52,62): Table<Order> is used as System.Collections.Generic.IEnumerable<Order> in Orders.Returned(Shop)
+  52 |             public IEnumerable<Order> Returned(Shop db) => [|db.Orders|];
      |                                                              ^^^^^^^^^
 
-reported CONV001 (warning) (55,78): Table<Order> is used as System.Collections.Generic.IEnumerable<Order> in Orders.Cast(Shop)
-  55 |             public IEnumerable<Order> Cast(Shop db) => (IEnumerable<Order>)[|db.Orders|];
+reported CONV001 (warning) (54,78): Table<Order> is used as System.Collections.Generic.IEnumerable<Order> in Orders.Cast(Shop)
+  54 |             public IEnumerable<Order> Cast(Shop db) => (IEnumerable<Order>)[|db.Orders|];
      |                                                                              ^^^^^^^^^
 
-reported CONV001 (warning) (59,41): Table<Order> is used as System.Collections.Generic.IEnumerable<Order> in Orders.Print(Shop)
-  59 |                 foreach (var order in [|db.Orders|])
+reported CONV001 (warning) (58,41): Table<Order> is used as System.Collections.Generic.IEnumerable<Order> in Orders.Print(Shop)
+  58 |                 foreach (var order in [|db.Orders|])
      |                                         ^^^^^^^^^
 
-reported CONV001 (warning) (66,41): System.Linq.IQueryable<Order> is used as System.Collections.Generic.IEnumerable<Order> in Orders.Print(System.Linq.IQueryable<Order>)
-  66 |                 foreach (var order in [|query|])
+reported CONV001 (warning) (65,41): System.Linq.IQueryable<Order> is used as System.Collections.Generic.IEnumerable<Order> in Orders.Print(System.Linq.IQueryable<Order>)
+  65 |                 foreach (var order in [|query|])
      |                                         ^^^^^
 
-reported CONV002 (warning) (124,64): Pages.Home.All(Shop) enumerates Table<Order>
- 124 |                 public List<Order> All(Shop db) => db.Orders.[|ToList|]();
+reported CONV002 (warning) (122,64): Pages.Home.All(Shop) enumerates Table<Order>
+ 122 |                 public List<Order> All(Shop db) => db.Orders.[|ToList|]();
      |                                                                ^^^^^^
 
-reported CONV003 (warning) (141,64): Queries in pages only
- 141 |                 public List<Order> All(Shop db) => db.Orders.[|ToList|]();
+reported CONV003 (warning) (140,64): Queries in pages only
+ 140 |                 public List<Order> All(Shop db) => db.Orders.[|ToList|]();
      |                                                                ^^^^^^
 
-reported CONV004 (warning) (171,64): Table<Order> is used as System.Collections.Generic.IEnumerable<Order>
- 171 |             public List<Order> All(Shop shop) => shop.Orders.[|ToList|]();
+reported CONV004 (warning) (170,64): Table<Order> is used as System.Collections.Generic.IEnumerable<Order>
+ 170 |             public List<Order> All(Shop shop) => shop.Orders.[|ToList|]();
      |                                                                ^^^^^^
 
-reported CONV004 (warning) (173,69): Table<Order> is used as System.Collections.Generic.IEnumerable<Order>
- 173 |             public List<Order> Copy(Shop shop) => new List<Order>([|shop.Orders|]);
+reported CONV004 (warning) (172,69): Table<Order> is used as System.Collections.Generic.IEnumerable<Order>
+ 172 |             public List<Order> Copy(Shop shop) => new List<Order>([|shop.Orders|]);
      |                                                                     ^^^^^^^^^^^
 
-reported CONV004 (warning) (175,62): Table<Order> is used as System.Collections.Generic.IEnumerable<Order>
- 175 |             public IEnumerable<Order> Return(Shop shop) => [|shop.Orders|];
+reported CONV004 (warning) (174,62): Table<Order> is used as System.Collections.Generic.IEnumerable<Order>
+ 174 |             public IEnumerable<Order> Return(Shop shop) => [|shop.Orders|];
      |                                                              ^^^^^^^^^^^
 
-reported CONV004 (warning) (177,65): Table<Order> is used as System.Collections.Generic.IEnumerable<Order>
- 177 |             public string Join(Shop shop) => string.Join(",", [|shop.Orders|]);
+reported CONV004 (warning) (176,65): Table<Order> is used as System.Collections.Generic.IEnumerable<Order>
+ 176 |             public string Join(Shop shop) => string.Join(",", [|shop.Orders|]);
      |                                                                 ^^^^^^^^^^^
 
-reported CONV005 (warning) (218,64): Copy queries asynchronously
- 218 |             public List<Order> All(Shop shop) => shop.Orders.[|ToList|]();
+reported CONV005 (warning) (217,64): Copy queries asynchronously
+ 217 |             public List<Order> All(Shop shop) => shop.Orders.[|ToList|]();
      |                                                                ^^^^^^
 
-reported CONV006 (warning) (239,65): Don't copy queries
- 239 |             public string Join(Shop shop) => string.Join(",", [|shop.Orders|]);
+reported CONV006 (warning) (238,65): Don't copy queries
+ 238 |             public string Join(Shop shop) => string.Join(",", [|shop.Orders|]);
      |                                                                 ^^^^^^^^^^^
 
-reported CONV006 (warning) (241,69): Don't copy queries
- 241 |             public List<Order> Copy(Shop shop) => new List<Order>([|shop.Orders|]);
+reported CONV006 (warning) (240,69): Don't copy queries
+ 240 |             public List<Order> Copy(Shop shop) => new List<Order>([|shop.Orders|]);
      |                                                                     ^^^^^^^^^^^
 
-reported CONV007 (warning) (263,65): Don't join a query in one segment
- 263 |             public string Join(Shop shop) => string.Join(",", [|shop.Orders|]);
+reported CONV007 (warning) (262,65): Don't join a query in one segment
+ 262 |             public string Join(Shop shop) => string.Join(",", [|shop.Orders|]);
      |                                                                 ^^^^^^^^^^^
 
-reported CONV008 (warning) (283,65): Don't join a query anywhere
- 283 |             public string Join(Shop shop) => string.Join(",", [|shop.Orders|]);
+reported CONV008 (warning) (282,65): Don't join a query anywhere
+ 282 |             public string Join(Shop shop) => string.Join(",", [|shop.Orders|]);
      |                                                                 ^^^^^^^^^^^
 
-reported CONV008 (warning) (286,30): Don't join a query anywhere
- 286 |                 other.Join([|shop.Orders|], a => a.Id, b => b.Id, (a, b) => a);
+reported CONV008 (warning) (285,30): Don't join a query anywhere
+ 285 |                 other.Join([|shop.Orders|], a => a.Id, b => b.Id, (a, b) => a);
      |                              ^^^^^^^^^^^
 
 Examples: 18 passed, 0 failed.

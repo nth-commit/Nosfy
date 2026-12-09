@@ -2,28 +2,33 @@ rule REQ001 "Which declarations"
     require modifier sealed
 
 rule REQ002 "A kind that can't spell the keyword"
-    effect
-        require modifier sealed
-        when namespace
+    require modifier sealed
+        on namespace
 
 rule REQ003 "A selector's kinds"
-    effect
-        require modifier async
-        when Types
+    require modifier async
+        on Types
 
-rule REQ004 "Nothing to require"
-    require System.Console
-        class
+rule REQ004 "A reference to require"
+    require reference System.Console
+        on class
 
 rule REQ005 "Const"
+    require modifier const
+        on field
+
+rule REQ006 "The old effect block"
     effect
-        require modifier const
-        when field
+        require modifier sealed
+        on class
+
+rule REQ007 "The old 'when'"
+    require modifier sealed
+        when class
 
 rule REQ008 "Forbid on a kind that can't spell it"
-    effect
-        forbid modifier virtual
-        when either
+    forbid modifier virtual
+        on either
             class
             struct
 

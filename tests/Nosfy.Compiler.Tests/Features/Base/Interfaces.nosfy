@@ -1,4 +1,4 @@
-alias Zoo Contoso.Zoo
+alias Zoo = Contoso.Zoo
 
 target "net8.0"
 
@@ -19,10 +19,9 @@ prelude ```
     }
     ```
 
-// `implements`: an interface the type implements, directly or not, matches the operand.
+// `base X` covers interfaces too: an interface the type implements, directly or not, matches X.
 
-selector Walkers
-    implements Zoo.IWalker
+selector Walkers = base Zoo.IWalker
 
     // Directly, through another interface, or through a base class. An
     // interface that extends IWalker implements it too, and so does a type
@@ -46,7 +45,7 @@ selector Walkers
         ```
 
 selector Handlers
-    implements Zoo.IHandler<_, _>
+    base Zoo.IHandler<_, _>
     not abstract
 
     // An open generic matches every construction. This is the sample's Handler
@@ -69,8 +68,7 @@ selector Handlers
         public class Plain { }
         ```
 
-selector AnyHandler
-    implements Zoo.IHandler<_, _>
+selector AnyHandler = base Zoo.IHandler<_, _>
 
     example ```
         using Contoso.Zoo;
@@ -90,8 +88,7 @@ selector AnyHandler
         public class Plain { }
         ```
 
-selector Disposable
-    implements System.IDisposable
+selector Disposable = base System.IDisposable
 
     example ```
         using Contoso.Zoo;
@@ -111,8 +108,7 @@ selector Disposable
         public class Plain { }
         ```
 
-selector Enumerable
-    implements System.Collections.IEnumerable
+selector Enumerable = base System.Collections.IEnumerable
 
     // Interfaces of base classes in the framework count. Enums implement
     // IComparable and others, but not IEnumerable.
@@ -134,10 +130,9 @@ selector Enumerable
         public class Plain { }
         ```
 
-selector ImplementsAnything
-    implements any
+selector Implementers = base interface
 
-    // Enums implement IComparable, IConvertible and more through System.Enum.
+    // `base interface` holds for a type with any interface. Enums implement IComparable, IConvertible and more through System.Enum.
     // Type parameters have their constraints' interfaces.
     example ```
         using Contoso.Zoo;
@@ -158,7 +153,8 @@ selector ImplementsAnything
         ```
 
 selector Constrained
-    typeparam implements any
+    type_parameter
+    base interface
 
     // A type parameter implements the interfaces of its constraints.
     example ```

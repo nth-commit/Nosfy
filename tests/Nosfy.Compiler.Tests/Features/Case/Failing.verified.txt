@@ -1,17 +1,17 @@
-error NOSFY010 (12,9): CAS001 case 2 example: expected CAS001 case 2 at 'WriteLine' (3,39), but it wasn't reported. Case 1 reported 'WriteLine' (3,39) first. An occurrence goes to the first case that matches it. Move case 2 above case 1, or narrow case 1.
-  12 |         example ```
+error NOSFY010 (11,9): CAS001 case 2 example: expected CAS001 case 2 at 'WriteLine' (3,39), but it wasn't reported. Case 1 reported 'WriteLine' (3,39) first. An occurrence goes to the first case that matches it. Move case 2 above case 1, or narrow case 1.
+  11 |         example ```
      |         ^^^^^^^^^^^
 
-error NOSFY010 (26,9): CAS002 case 1 example: expected CAS002 case 1 at 'WriteLine' (3,39), but it wasn't reported
-  26 |         example ```
+error NOSFY010 (24,9): CAS002 case 1 example: expected CAS002 case 1 at 'WriteLine' (3,39), but it wasn't reported
+  24 |         example ```
      |         ^^^^^^^^^^^
 
-reported CAS001 (warning) (15,53): Console
-  15 |                 public void M() => System.Console.[|WriteLine|]("x");
+reported CAS001 (warning) (14,53): Console
+  14 |                 public void M() => System.Console.[|WriteLine|]("x");
      |                                                     ^^^^^^^^^
 
-reported CAS002 (warning) (29,53): Console
-  29 |                 public void M() => System.Console.[|WriteLine|]("x");
+reported CAS002 (warning) (27,53): Console
+  27 |                 public void M() => System.Console.[|WriteLine|]("x");
      |                                                     ^^^^^^^^^
 
 Examples: 0 passed, 2 failed.

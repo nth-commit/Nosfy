@@ -6,7 +6,7 @@ prelude ```
     }
     ```
 
-prelude "Contoso.Services" ```
+prelude assembly="Contoso.Services" ```
     namespace Contoso.Services
     {
         public class Scheduler
@@ -17,4 +17,4 @@ prelude "Contoso.Services" ```
     ```
 
 rule PRE001 "No Console"
-    forbid System.Console
+    forbid reference System.Console

@@ -1,6 +1,6 @@
 // Contoso.Modern has assemblies for net8.0 only, and this file's target is the
 // default, netstandard2.0.
-package "Contoso.Modern" "1.0.0"
+package "Contoso.Modern" version="1.0.0"
 
 rule PKG001 "No Console"
-    forbid System.Console
+    forbid reference System.Console

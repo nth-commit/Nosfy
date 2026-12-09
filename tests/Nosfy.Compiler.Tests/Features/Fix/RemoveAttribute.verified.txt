@@ -1,5 +1,5 @@
-reported RAT001 (warning) (14,37): Nothing is obsolete
-  14 |             [System.Serializable, [|System.Obsolete|]]
+reported RAT001 (warning) (15,37): Nothing is obsolete
+  15 |             [System.Serializable, [|System.Obsolete|]]
      |                                     ^^^^^^^^^^^^^^^
 
 reported RAT002 (warning) (34,49): No Console in code the debugger skips
@@ -10,8 +10,8 @@ reported RAT002 (warning) (51,49): No Console in code the debugger skips
   51 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
      |                                                 ^^^^^^^
 
-fixed RAT001 (14,37): Remove [Obsolete]
-  14 |             [System.Serializable, [|System.Obsolete|]]
+fixed RAT001 (15,37): Remove [Obsolete]
+  15 |             [System.Serializable, [|System.Obsolete|]]
      |                                     ^^^^^^^^^^^^^^^
 
 fixed RAT002 (34,49): Let the debugger into Greeter.Greet()

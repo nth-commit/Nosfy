@@ -1,6 +1,6 @@
 // Without `target`, a named prelude compiles against netstandard2.0, which has
 // no TimeProvider. Examples don't run until the preludes compile.
-prelude "Contoso.Clocks" ```
+prelude assembly="Contoso.Clocks" ```
     namespace Contoso.Clocks
     {
         public static class SystemClock
@@ -11,7 +11,7 @@ prelude "Contoso.Clocks" ```
     ```
 
 rule TGT001 "Read the clock through TimeProvider"
-    forbid System.DateTime.UtcNow
+    forbid reference System.DateTime.UtcNow
 
     example ```
         public class Clock

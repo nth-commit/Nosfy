@@ -3,8 +3,7 @@ target "net8.0"
 
 // Modifiers about storage test what a symbol is, not the keywords it spells out.
 
-selector Static
-    static
+selector Static = static
 
     // Static classes, members, constructors and local functions. A const is
     // static too.
@@ -50,8 +49,7 @@ selector Static
         }
         ```
 
-selector ReadOnly
-    readonly
+selector ReadOnly = readonly
 
     // Readonly fields, readonly structs and their members, readonly members of
     // other structs, and properties without a setter. An init-only property has
@@ -98,8 +96,7 @@ selector ReadOnly
         }
         ```
 
-selector Const
-    const
+selector Const = const
 
     // Const fields and const locals.
     example ```
@@ -145,7 +142,8 @@ selector Const
         ```
 
 selector StaticFields
-    field static not const
+    static field
+    not const
 
     example ```
         public static class Extensions

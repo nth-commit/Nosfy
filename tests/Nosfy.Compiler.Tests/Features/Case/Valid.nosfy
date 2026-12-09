@@ -10,12 +10,11 @@ prelude ```
     ```
 
 rule CAS001 "Write through ILogger"
-    message "{target} writes to the console; use ILogger"
+    message "{symbol} writes to the console; use ILogger"
 
     case
-        message "{target} writes a string; use ILogger.LogInformation"
-        forbid System.Console.WriteLine
-            parameters (string)
+        message "{symbol} writes a string; use ILogger.LogInformation"
+        forbid reference System.Console.WriteLine(string)
 
         example ```
             public class C
@@ -32,7 +31,7 @@ rule CAS001 "Write through ILogger"
             ```
 
     case
-        forbid System.Console.WriteLine or System.Console.Write
+        forbid reference System.Console.WriteLine or System.Console.Write
 
         example "the rule's message" ```
             public class C
@@ -52,13 +51,12 @@ rule CAS001 "Write through ILogger"
             }
             ```
 
-// Each case may restrict or forbid, with conditions of its own.
+// Each case has clauses of its own.
 rule CAS002 "Files stay in infrastructure"
     case
-        message "{site} deletes a file; only Contoso.Infrastructure may"
-        effect
-            restrict System.IO.File.Delete
-            to Contoso.Infrastructure
+        message "{member} deletes a file; only Contoso.Infrastructure may"
+        forbid reference System.IO.File.Delete
+            outside Contoso.Infrastructure
 
         example ```
             namespace Contoso.Domain
@@ -81,10 +79,9 @@ rule CAS002 "Files stay in infrastructure"
             ```
 
     case
-        message "{site} uses {target} in the domain"
-        effect
-            forbid System.IO.File
-            in Contoso.Domain
+        message "{member} uses {symbol} in the domain"
+        forbid reference System.IO.File
+            inside Contoso.Domain
 
         example ```
             namespace Contoso.Domain
@@ -99,10 +96,9 @@ rule CAS002 "Files stay in infrastructure"
 // A rule's cases may all flag attributes.
 rule CAS003 "No Obsolete without a replacement"
     case
-        message "{symbol} is an obsolete type; delete it instead"
-        effect
-            forbid attribute System.Obsolete
-            when class
+        message "{declaration} is an obsolete type; delete it instead"
+        forbid [System.Obsolete]
+            on class
 
         example ```
             [[|System.Obsolete|]]
@@ -110,8 +106,8 @@ rule CAS003 "No Obsolete without a replacement"
             ```
 
     case
-        message "{symbol} is obsolete; say what replaces it"
-        forbid attribute System.Obsolete
+        message "{declaration} is obsolete; say what replaces it"
+        forbid [System.Obsolete]
 
         example ```
             public class Order
@@ -130,8 +126,8 @@ rule CAS003 "No Obsolete without a replacement"
 // order of cases matters only among cases of one kind.
 rule CAS004 "Queries run asynchronously"
     case
-        message "{symbol} is enumerated synchronously as {target}"
-        forbid System.Linq.IQueryable<_> as System.Collections.IEnumerable
+        message "A query of {from} is enumerated synchronously as {to}"
+        forbid conversion System.Linq.IQueryable<_> to any System.Collections.IEnumerable
 
         example ```
             using System.Collections.Generic;
@@ -153,8 +149,8 @@ rule CAS004 "Queries run asynchronously"
             ```
 
     case
-        message "{target} runs the query synchronously"
-        forbid System.Linq.Queryable.Count
+        message "{symbol} runs the query synchronously"
+        forbid reference System.Linq.Queryable.Count
 
         example ```
             using System.Linq;
@@ -179,8 +175,8 @@ rule CAS004 "Queries run asynchronously"
 // occurrence and a reference to its type.
 rule CAS005 "No Obsolete"
     case
-        message "{symbol} is marked obsolete"
-        forbid attribute System.Obsolete
+        message "{declaration} is marked obsolete"
+        forbid [System.Obsolete]
 
         example ```
             [[|System.Obsolete|]]
@@ -188,8 +184,8 @@ rule CAS005 "No Obsolete"
             ```
 
     case
-        message "{target} is referenced"
-        forbid System.ObsoleteAttribute
+        message "{symbol} is referenced"
+        forbid reference System.ObsoleteAttribute
 
         example ```
             [System.[|Obsolete|]]

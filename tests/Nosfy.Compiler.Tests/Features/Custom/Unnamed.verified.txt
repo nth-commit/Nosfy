@@ -1,18 +1,18 @@
-warning NOSFY005 (19,19): 'custom IsObsolete' runs on every reference in the project. Refine the selection to reduce calls to the custom method.
-  19 |     forbid custom IsObsolete
-     |                   ^^^^^^^^^^
+warning NOSFY005 (19,29): 'custom IsObsolete' runs on every reference in the project. Refine the selection to reduce calls to the custom method.
+  19 |     forbid reference custom IsObsolete
+     |                             ^^^^^^^^^^
 
-warning NOSFY005 (37,37): 'custom IsObsolete' runs on every reference in the project. Refine the selection to reduce calls to the custom method.
-  37 |     forbid System.Console or custom IsObsolete
-     |                                     ^^^^^^^^^^
+warning NOSFY005 (37,47): 'custom IsObsolete' runs on every reference in the project. Refine the selection to reduce calls to the custom method.
+  37 |     forbid reference System.Console or custom IsObsolete
+     |                                               ^^^^^^^^^^
 
-warning NOSFY005 (40,12): 'custom IsObsolete' in selector Legacy runs on every reference in the project. Refine the selection to reduce calls to the custom method.
-  40 |     forbid Legacy
-     |            ^^^^^^
+warning NOSFY005 (40,22): 'custom IsObsolete' in selector Legacy runs on every reference in the project. Refine the selection to reduce calls to the custom method.
+  40 |     forbid reference Legacy
+     |                      ^^^^^^
 
-warning NOSFY005 (45,19): 'custom IsObsolete' runs on every reference in the project. Refine the selection to reduce calls to the custom method.
-  45 |         in custom IsObsolete
-     |                   ^^^^^^^^^^
+warning NOSFY005 (44,23): 'custom IsObsolete' runs on every reference in the project. Refine the selection to reduce calls to the custom method.
+  44 |         inside custom IsObsolete
+     |                       ^^^^^^^^^^
 
 reported UNN001 (warning) (31,26): Alone, it warns
   31 |                 public [|Ledger|] Open() => new [|Ledger|]();

@@ -1,7 +1,7 @@
-// In a rule, conditions test the symbol each reference refers to.
+// In a `reference` occurrence, the tests test the symbol each reference refers to.
 
 rule KND001 "References to locals"
-    forbid local
+    forbid reference local
 
     example ```
         public class C
@@ -18,7 +18,7 @@ rule KND001 "References to locals"
         ```
 
 rule KND002 "References to enums"
-    forbid enum
+    forbid reference enum
 
     example "the enum, not its members" ```
         public enum Color { Red, Green }
@@ -30,7 +30,7 @@ rule KND002 "References to enums"
         ```
 
 rule KND003 "References to static fields"
-    forbid field static
+    forbid reference static field
 
     example "a const is a static field" ```
         public class Settings
@@ -44,7 +44,7 @@ rule KND003 "References to static fields"
         ```
 
 rule KND004 "References to async methods"
-    forbid method async
+    forbid reference async method
 
     example ```
         using System.Threading.Tasks;

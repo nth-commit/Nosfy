@@ -1,5 +1,5 @@
 error NU1101 (4,1): Unable to find package Contoso.Missing. No packages exist with this id in source(s): local
-   4 | package "Contoso.Missing" "1.0.0"
-     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   4 | package "Contoso.Missing" version="1.0.0"
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Examples: 0 passed, 0 failed.

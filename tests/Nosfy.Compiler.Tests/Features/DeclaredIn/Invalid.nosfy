@@ -1,0 +1,12 @@
+// The earlier `in` in a selector is `declared in`.
+selector InOrders = in Contoso.Orders
+
+// `inside` tests where an occurrence is written, and a selector tests a symbol on its own.
+selector InsideOrders = inside Contoso.Orders
+
+selector Nothing = declared in
+
+// Under an effect, where a reference is written is `inside`.
+rule DIN001 "declared in as a clause"
+    forbid reference System.Console
+        declared in Contoso.Cli

@@ -1,8 +1,7 @@
-// A namespace after `in` must exist when the examples compile.
-rule IN001 "A misspelled namespace"
-    effect
-        forbid System.Console
-        in Contoso.Ordrs
+// A namespace after `inside` must exist when the examples compile.
+rule INS001 "A misspelled namespace"
+    forbid reference System.Console
+        inside Contoso.Ordrs
 
     example ```
         namespace Contoso.Orders

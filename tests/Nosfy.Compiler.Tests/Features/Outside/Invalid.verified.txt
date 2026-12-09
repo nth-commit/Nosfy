@@ -1,25 +1,29 @@
-error NOSFY003 (2,5): A 'restrict' needs 'to' and where the occurrence is allowed, as in 'restrict Infrastructure' and 'to Contoso.**.Composition' in an 'effect' block
+error NOSFY001 (2,5): Expected a setting, an effect ('forbid' or 'require'), 'case', 'fix' or an example, found identifier 'restrict'; 'restrict X to P' is gone: write 'forbid reference X' with 'outside P' under it
    2 |     restrict System.Console
      |     ^^^^^^^^
 
-error NOSFY003 (7,9): A 'restrict' says where the occurrence is allowed with 'to', so it has no 'in'
-   7 |         in Contoso.Orders
+error NOSFY001 (6,9): Expected the occurrence, or a clause: 'on', 'inside', 'outside', 'via', 'not via' or 'where', found 'to'; 'to' only follows a conversion's types, as in 'conversion A to B'; for where an occurrence may be, write 'outside P'
+   6 |         to Contoso.Cli
      |         ^^
 
-error NOSFY003 (11,5): A 'restrict' needs 'to' and where the occurrence is allowed, as in 'restrict Infrastructure' and 'to Contoso.**.Composition' in an 'effect' block
-  11 |     restrict System.Console
-     |     ^^^^^^^^
+error NOSFY001 (10,16): Expected a test, such as a name, a kind or a modifier, found the end of the line
+  10 |         outside
+     |                ^
 
-error NOSFY003 (12,14): 'to' goes on a line of its own in an 'effect' block, after the 'restrict', as in 'to Contoso.**.Composition'
-  12 |         not (to Contoso.Cli)
-     |              ^^
+error NOSFY001 (14,29): Expected the end of the line, found identifier 'Contoso'; for either of two places, join them with 'or', as in 'outside Contoso.Cli or Contoso.Web'
+  14 |         outside Contoso.Cli Contoso.Web
+     |                             ^^^^^^^
 
-error NOSFY001 (17,24): 'to' goes on a line of its own in an 'effect' block, after the 'forbid', 'require' or 'restrict'
-  17 |         to Contoso.Cli to Contoso.Web
-     |                        ^^
+error NOSFY003 (18,9): 'not inside' is 'outside'; write 'outside Contoso.Cli'
+  18 |         not inside Contoso.Cli
+     |         ^^^
 
-error NOSFY003 (21,9): A 'restrict' needs an occurrence, such as a name or a selector
-  21 |         restrict
-     |         ^^^^^^^^
+error NOSFY003 (23,17): A declaration isn't written in an expression lambda, so 'outside expression' goes with 'reference' or 'conversion', and this effect flags an attribute
+  23 |         outside expression
+     |                 ^^^^^^^^^^
+
+error NOSFY003 (27,9): 'outside not …' would need every declaration around the occurrence to match, the namespaces around it too; write 'inside Contoso.Cli' for a declaration around it to match
+  27 |         outside not Contoso.Cli
+     |         ^^^^^^^^^^^^^^^^^^^^^^^
 
 No analyzer generated.

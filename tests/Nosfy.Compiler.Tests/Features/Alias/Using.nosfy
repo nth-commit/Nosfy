@@ -5,6 +5,6 @@ using System;
 using
 
 rule USE001 "Placeholder"
-    forbid System.Console
+    forbid reference System.Console
 
 using static System.Math

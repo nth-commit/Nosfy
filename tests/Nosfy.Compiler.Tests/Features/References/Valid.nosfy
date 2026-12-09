@@ -60,15 +60,13 @@ prelude ```
     }
     ```
 
-selector Infra
-    Contoso.Infra.**
+selector Infra = Contoso.Infra.**
 
 rule REF001 "The app doesn't use infrastructure"
-    message "{site} uses {target}"
+    message "{member} uses {symbol}"
 
-    effect
-        forbid Infra
-        in Contoso.App.**
+    forbid reference Infra
+        inside Contoso.App.**
 
     example "operators, conversions and indexers" ```
         using Contoso.Infra;
@@ -152,11 +150,12 @@ rule REF001 "The app doesn't use infrastructure"
         ```
 
 rule REF002 "The app doesn't use infrastructure types"
-    message "{site} uses {target}"
+    message "{member} uses {symbol}"
 
-    effect
-        forbid type Infra
-        in Contoso.App.**
+    forbid
+        reference type
+            Infra
+        inside Contoso.App.**
 
     example "var, new(), new[] and generic method calls infer a type" ```
         using Contoso.Composition;
@@ -224,11 +223,10 @@ rule REF002 "The app doesn't use infrastructure types"
         ```
 
 rule REF003 "The app doesn't construct stores"
-    message "{site} uses {target}"
+    message "{member} uses {symbol}"
 
-    effect
-        forbid **.Store.Store
-        in Contoso.App.**
+    forbid reference **.Store.Store
+        inside Contoso.App.**
 
     example "new, new(), base(…) and a collection expression call a constructor" ```
         using Contoso.Infra;
@@ -266,7 +264,7 @@ rule REF003 "The app doesn't construct stores"
         ```
 
 rule REF004 "Nothing calls int's members"
-    forbid System.Int32.*
+    forbid reference System.Int32.*
 
     example "a method call" ```
         namespace Contoso.App

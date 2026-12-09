@@ -1,7 +1,7 @@
 target "net8.0"
 
 // A named prelude compiles to an assembly of its own.
-prelude "Contoso.Abstractions" ```
+prelude assembly="Contoso.Abstractions" ```
     namespace Contoso.Abstractions
     {
         public interface IClock
@@ -12,7 +12,7 @@ prelude "Contoso.Abstractions" ```
     ```
 
 // A named prelude sees the named preludes before it.
-prelude "Contoso.Clocks" ```
+prelude assembly="Contoso.Clocks" ```
     namespace Contoso.Clocks
     {
         public sealed class SystemClock : Contoso.Abstractions.IClock
@@ -34,9 +34,9 @@ prelude ```
     ```
 
 rule PRE001 "Inject IClock instead of creating a SystemClock"
-    message "{site} uses {target}; inject IClock"
+    message "{member} uses {symbol}; inject IClock"
 
-    forbid Contoso.Clocks.SystemClock
+    forbid reference Contoso.Clocks.SystemClock
 
     example ```
         public class Orders

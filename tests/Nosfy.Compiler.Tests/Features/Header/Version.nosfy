@@ -2,4 +2,4 @@
 version 2
 
 rule HDR001 "No Console"
-    forbid System.Console
+    forbid reference System.Console

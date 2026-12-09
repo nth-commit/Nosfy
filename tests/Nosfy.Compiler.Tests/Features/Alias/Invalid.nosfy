@@ -1,18 +1,11 @@
-alias Gen System.Collections.Generic
-alias Gen System.Collections
-alias bool System.Boolean
-alias Out System.Console
-alias Orders Contoso.Orders
-alias Gen2
+alias Gen = System.Collections.Generic
+alias Gen = System.Collections
+alias bool = System.Boolean
+alias Out = System.Console
+alias Orders = Contoso.Orders
+alias Gen2 =
 alias
 alias System.IO
-alias Io = System.IO
+alias Io System.IO
 
-// An alias shortens a name; on its own it isn't a condition.
-rule ALI001 "A bare alias"
-    forbid Out
-
-selector Orders
-    class
-
-alias Text System.Text
+selector Orders = class

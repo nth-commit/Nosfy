@@ -1,5 +1,5 @@
 rule EXM001 "No Console"
-    forbid System.Console
+    forbid reference System.Console
 
     example "marked in the wrong place" ```
         public class Greeter

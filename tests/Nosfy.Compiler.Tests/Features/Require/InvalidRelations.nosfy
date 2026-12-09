@@ -1,45 +1,38 @@
-alias Requests Contoso.Requests
+alias Requests = Contoso.Requests
 
-rule REL001 "'or' joins whole conditions"
-    effect
-        require implements Requests.IHandler<_> or Requests.IHandler<_, _>
-        when class
+rule REL001 "'or' joins whole tests"
+    require base Requests.IHandler<_> or Requests.IHandler<_, _>
+        on class
 
-rule REL002 "Two relations joined by 'or'"
-    effect
-        require implements Requests.IHandler<_> or implements Requests.IHandler<_, _>
-        when class
+rule REL002 "The old 'implements'"
+    require implements System.IDisposable
+        on class
 
 rule REL003 "Which declarations"
-    require implements System.IDisposable
+    require base System.IDisposable
 
-rule REL004 "Kinds that can't implement an interface"
-    effect
-        require implements System.IDisposable
-        when either
+rule REL004 "Kinds that can't have a base type"
+    require base System.IDisposable
+        on either
             enum
             delegate
 
-rule REL005 "Kinds that can't derive from a class"
-    effect
-        require derives System.Exception
-        when struct
-
-rule REL006 "A selector's kinds"
-    effect
-        require derives System.Exception
-        when Interfaces
+rule REL005 "A selector's kinds"
+    require base System.IDisposable
+        on Delegates
 
 rule REL007 "No derived fix"
-    effect
-        require implements System.IDisposable
-        when class
+    require base System.IDisposable
+        on class
 
     fix "Implement IDisposable"
 
 rule REL008 "Nothing to require after 'not'"
-    require not implements System.IDisposable
-        class
+    require not base System.IDisposable
+        on class
 
-selector Interfaces
-    interface
+rule REL009 "Forbidding a base type"
+    forbid base System.IDisposable
+        on class
+
+selector Delegates = delegate

@@ -1,5 +1,5 @@
-error NOSFY011 (5,12): 'Contoso.Ordrs' doesn't name a namespace, type or member in the examples' references (netstandard2.0)
-   5 |         in Contoso.Ordrs
-     |            ^^^^^^^^^^^^^
+error NOSFY011 (4,16): 'Contoso.Ordrs' doesn't name a namespace, type or member in the examples' references (netstandard2.0)
+   4 |         inside Contoso.Ordrs
+     |                ^^^^^^^^^^^^^
 
 Examples: 0 passed, 0 failed.

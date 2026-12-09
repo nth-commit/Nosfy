@@ -3,23 +3,23 @@
 // error is reported once, in the selector.
 
 selector Controller
-    derives Microsoft.AspNetCore.Mvc.ControllerBase
+    base Microsoft.AspNetCore.Mvc.ControllerBase
 
     example ```
         public class [|OrdersController|] { }
         ```
 
 selector ApiController
-    Controller public
+    Controller
+    public
 
     example ```
         public class [|OrdersController|] { }
         ```
 
 rule FLT001 "Uses the selector"
-    effect
-        forbid System.Console
-        in Controller
+    forbid reference System.Console
+        inside Controller
 
     example ```
         public class OrdersController

@@ -1,4 +1,4 @@
 rule LAY001 "Dedent to no enclosing level"
     severity error
-      forbid System.Console
+      forbid reference System.Console
  message "x"

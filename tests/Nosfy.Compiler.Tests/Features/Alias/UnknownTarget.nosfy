@@ -1,15 +1,14 @@
 // An alias's target isn't checked, but the full names that start with it are.
-alias Mvc Microsoft.AspNetCor.Mvc
-alias Unused Contoso.Missing
+alias Mvc = Microsoft.AspNetCor.Mvc
+alias Unused = Contoso.Missing
 
 rule ALI001 "A mistake in an alias shows in the full name"
-    effect
-        forbid Mvc.ControllerBase
-        in attribute Mvc.ApiController
+    forbid reference Mvc.ControllerBase
+        inside [Mvc.ApiController]
 
 // Other rules and their examples still run. A pattern isn't checked, as without an alias.
 rule ALI002 "No Console"
-    forbid System.Console or Mvc.**
+    forbid reference System.Console or Mvc.**
 
     example ```
         public class C

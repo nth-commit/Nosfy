@@ -1,7 +1,11 @@
+// A message's placeholders name the things the rule's words introduce:
+// {symbol} for what a 'reference' refers to, {member} for the member it is
+// written in, {name} for the symbol's simple name and {rule} for the rule ID.
+// Doubled braces write a brace.
 rule MSG001 "Clock reads"
-    message "{rule}: {site} reads {target} ({symbol}); {0} and { braces } stay as written"
+    message "{rule}: {member} reads {symbol} ({name}); {{0}} and {{ braces }} stay as written"
 
-    forbid System.DateTime.Now
+    forbid reference System.DateTime.Now
 
     example ```
         public class Clock

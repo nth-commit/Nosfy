@@ -26,4 +26,8 @@ reported ALI006 (warning) (66,40): Inside a type argument, nested ones included
   66 |             public object M() => new [|Dictionary<Stream, List<StringBuilder>>|]();
      |                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Examples: 7 passed, 0 failed.
+reported ALI007 (warning) (87,52): Before the alias's line
+  87 |             public object M() => new System.Text.[|StringBuilder|]();
+     |                                                    ^^^^^^^^^^^^^
+
+Examples: 8 passed, 0 failed.

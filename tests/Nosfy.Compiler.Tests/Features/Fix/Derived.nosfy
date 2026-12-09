@@ -1,15 +1,17 @@
-// A fix without actions is derived from the effect, when the effect says what
-// the code should be. `forbid modifier M` removes the keyword, and `require
-// modifier M` adds it in the usual order; an access keyword replaces the
-// declaration's own. `require attribute A` adds the attribute in brackets of
-// its own. A rename covers the whole solution: `require` with name tests
-// renames to {expected}, and `forbid prefix P` or `forbid suffix S` renames
-// without them. `require file F` renames the document.
+// A fix without actions is derived from the effect when the effect says what the code should be.
+// `forbid modifier M` removes the keyword.
+// `require modifier M` adds it in the usual order of C# modifiers.
+// An access keyword replaces the declaration's own.
+// `require [A]` adds the attribute in brackets of its own.
+// A rename covers the whole solution.
+// `require` with `prefix=` or `suffix=` renames to {expected}.
+// `forbid prefix=` and `forbid suffix=` rename to the name without them.
+// `require file=` renames the document.
 
 rule DER001 "No virtual members"
     forbid modifier virtual
 
-    fix "Remove 'virtual' from {symbol}"
+    fix "Remove 'virtual' from {declaration}"
         example ```
             public class Order
             {
@@ -28,11 +30,10 @@ rule DER001 "No virtual members"
             ```
 
 rule DER002 "Classes are sealed"
-    effect
-        require modifier sealed
-        when class
+    require modifier sealed
+        on class
 
-    fix "Seal {symbol}"
+    fix "Seal {declaration}"
         example ```
             public partial class [|Order|] { }
 
@@ -55,12 +56,11 @@ rule DER002 "Classes are sealed"
             ```
 
 rule DER003 "Services are public"
-    effect
-        require modifier public
-        in Contoso.Services.**
-        when class
+    require modifier public
+        inside Contoso.Services.**
+        on class
 
-    fix "Make {symbol} public"
+    fix "Make {declaration} public"
         example ```
             namespace Contoso.Services;
 
@@ -77,12 +77,11 @@ rule DER003 "Services are public"
             ```
 
 rule DER004 "DTOs are serializable"
-    effect
-        require attribute System.Serializable
-        in Contoso.Dtos.**
-        when class
+    require [System.Serializable]
+        inside Contoso.Dtos.**
+        on class
 
-    fix "Mark {symbol} [Serializable]"
+    fix "Mark {declaration} [Serializable]"
         example "written in full where no using reaches it" ```
             namespace Contoso.Dtos
             {
@@ -121,9 +120,8 @@ rule DER004 "DTOs are serializable"
             ```
 
 rule DER005 "Interfaces start with I"
-    effect
-        require prefix "I" case pascal
-        when interface
+    require prefix="I" capitalization=pascal_case
+        on interface
 
     fix "Rename to {expected}"
         example "the references are renamed too" ```
@@ -144,10 +142,8 @@ rule DER005 "Interfaces start with I"
             ```
 
 rule DER006 "Flags read as questions"
-    effect
-        require prefix ("Is" or "Has" or "Can") case pascal
-        when
-            property
+    require prefix="Is"|"Has"|"Can" capitalization=pascal_case
+        on property
             returns bool
 
     fix "Rename to {expected}"
@@ -165,9 +161,8 @@ rule DER006 "Flags read as questions"
             ```
 
 rule DER007 "No I on classes"
-    effect
-        forbid prefix "I"
-        when class
+    forbid prefix="I"
+        on class
 
     fix "Rename to {expected}"
         example ```
@@ -188,9 +183,8 @@ rule DER007 "No I on classes"
             ```
 
 rule DER008 "No Impl"
-    effect
-        forbid suffix "Impl"
-        when class
+    forbid suffix="Impl"
+        on class
 
     fix "Rename to {expected}"
         example ```
@@ -201,19 +195,17 @@ rule DER008 "No Impl"
             ```
 
 rule DER009 "One type per file"
-    effect
-        require file "{name}.cs"
-        when
-            type
+    require file="{name}.cs"
+        on type
             not nested
 
     fix "Rename file to {expected}"
-        example in "Orders/Service.cs" ```
+        example file="Orders/Service.cs" ```
             namespace Contoso.Orders;
 
             public class [|OrderService|] { }
             ```
-        becomes in "Orders/OrderService.cs" ```
+        becomes file="Orders/OrderService.cs" ```
             namespace Contoso.Orders;
 
             public class OrderService { }

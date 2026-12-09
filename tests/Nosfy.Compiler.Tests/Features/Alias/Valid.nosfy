@@ -1,12 +1,12 @@
 // `alias` gives a namespace or type a short name, which other names can start with.
-alias Gen System.Collections.Generic
-alias Io System.IO
-alias Out System.Console
-alias Obsolete System.ObsoleteAttribute
-alias Builder System.Text.StringBuilder
+alias Gen = System.Collections.Generic
+alias Io = System.IO
+alias Out = System.Console
+alias Obsolete = System.ObsoleteAttribute
+alias Builder = System.Text.StringBuilder
 
 rule ALI001 "Through a namespace alias"
-    forbid Gen.List<_>
+    forbid reference Gen.List<_>
 
     example ```
         public class C
@@ -16,7 +16,7 @@ rule ALI001 "Through a namespace alias"
         ```
 
 rule ALI002 "Through a type alias"
-    forbid Out.WriteLine
+    forbid reference Out.WriteLine
 
     example ```
         public class C
@@ -26,7 +26,7 @@ rule ALI002 "Through a type alias"
         ```
 
 rule ALI003 "In a pattern"
-    forbid Io.**
+    forbid reference Io.**
 
     example ```
         public class C
@@ -36,7 +36,7 @@ rule ALI003 "In a pattern"
         ```
 
 rule ALI004 "The whole name, where a name is expected"
-    forbid attribute Obsolete
+    forbid [Obsolete]
 
     example ```
         [[|System.Obsolete|]]
@@ -44,7 +44,7 @@ rule ALI004 "The whole name, where a name is expected"
         ```
 
 rule ALI005 "Full names still resolve as written"
-    forbid System.Environment.Exit
+    forbid reference System.Environment.Exit
 
     example ```
         public class C
@@ -54,7 +54,7 @@ rule ALI005 "Full names still resolve as written"
         ```
 
 rule ALI006 "Inside a type argument, nested ones included"
-    forbid Gen.Dictionary<Io.Stream, Gen.List<Builder>>
+    forbid reference Gen.Dictionary<Io.Stream, Gen.List<Builder>>
 
     example ```
         using System.Collections.Generic;
@@ -76,3 +76,16 @@ rule ALI006 "Inside a type argument, nested ones included"
             public object M() => new Dictionary<Stream, List<string>>();
         }
         ```
+
+// An alias may come after the rules that use it.
+rule ALI007 "Before the alias's line"
+    forbid reference Text.StringBuilder
+
+    example ```
+        public class C
+        {
+            public object M() => new System.Text.[|StringBuilder|]();
+        }
+        ```
+
+alias Text = System.Text

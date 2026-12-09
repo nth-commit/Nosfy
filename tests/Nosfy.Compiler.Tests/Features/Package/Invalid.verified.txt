@@ -1,28 +1,28 @@
 error NOSFY003 (1,9): 'Contoso Clocks' isn't a package ID; an ID is letters, digits, '.', '-' and '_', as in 'Microsoft.EntityFrameworkCore'
-   1 | package "Contoso Clocks" "1.0.0"
+   1 | package "Contoso Clocks" version="1.0.0"
      |         ^^^^^^^^^^^^^^^^
 
-error NOSFY003 (2,26): '1.0.0.0.0' isn't a package version; give one exact version, as in '8.0.0' or '9.0.0-preview.1'
-   2 | package "Contoso.Clocks" "1.0.0.0.0"
-     |                          ^^^^^^^^^^^
+error NOSFY003 (2,34): '1.0.0.0.0' isn't a package version; give one exact version, as in '8.0.0' or '9.0.0-preview.1'
+   2 | package "Contoso.Clocks" version="1.0.0.0.0"
+     |                                  ^^^^^^^^^^^
 
 error NOSFY003 (3,1): The package 'contoso.clocks' is already referenced
-   3 | package "contoso.clocks" "1.0.0"
-     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   3 | package "contoso.clocks" version="1.0.0"
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (4,26): A package's version is one exact version, as in '8.0.0', so every build compiles the examples against the same assemblies; '[1.0.0,2.0.0)' is a range
-   4 | package "Contoso.Modern" "[1.0.0,2.0.0)"
-     |                          ^^^^^^^^^^^^^^^
+error NOSFY003 (4,34): A package's version is one exact version, as in '8.0.0', so every build compiles the examples against the same assemblies; '[1.0.0,2.0.0)' is a range
+   4 | package "Contoso.Modern" version="[1.0.0,2.0.0)"
+     |                                  ^^^^^^^^^^^^^^^
 
-error NOSFY003 (5,25): A package's version is one exact version, as in '8.0.0', so every build compiles the examples against the same assemblies; '1.*' floats
-   5 | package "Contoso.Other" "1.*"
-     |                         ^^^^^
+error NOSFY003 (5,33): A package's version is one exact version, as in '8.0.0', so every build compiles the examples against the same assemblies; '1.*' floats
+   5 | package "Contoso.Other" version="1.*"
+     |                                 ^^^^^
 
-error NOSFY003 (6,25): 'latest' isn't a package version; give one exact version, as in '8.0.0' or '9.0.0-preview.1'
-   6 | package "Contoso.Third" "latest"
-     |                         ^^^^^^^^
+error NOSFY003 (6,33): 'latest' isn't a package version; give one exact version, as in '8.0.0' or '9.0.0-preview.1'
+   6 | package "Contoso.Third" version="latest"
+     |                                 ^^^^^^^^
 
-error NOSFY001 (7,25): Expected the package's version, as in "8.0.0", found the end of the line
+error NOSFY001 (7,25): Expected the package's version, as in 'version="8.0.0"', found the end of the line
    7 | package "Contoso.Fourth"
      |                         ^
 

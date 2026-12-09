@@ -2,6 +2,6 @@
 rule CAS002 "A case's message"
     case
         message "{nope} is used"
-        forbid System.Console
+        forbid reference System.Console
     case
-        forbid System.IO.File
+        forbid reference System.IO.File

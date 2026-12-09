@@ -10,7 +10,8 @@ target "net8.0"
 //   static bool Name(Reference reference)                  a reference
 //   static Func<Reference, bool> Name(Compilation c)       the same, set up once per compilation
 // A Reference has the referenced symbol, its syntax, operation and semantic
-// model, so it only exists for an occurrence that is a reference.
+// model, so it only exists for an occurrence that is a reference, and its test
+// goes under 'where'.
 //
 // A `forbid` of references whose `custom` has nothing beside it that names a
 // type or member warns (NOSFY005): the analyzer can't tell which names the
@@ -43,9 +44,9 @@ selector ManyParameters
         ```
 
 rule CUS001 "Methods with many parameters take a request object"
-    message "{site} calls {target}, which has more than three parameters"
+    message "{member} calls {symbol}, which has more than three parameters"
 
-    forbid ManyParameters
+    forbid reference ManyParameters
 
     example ```
         namespace Contoso.Orders
@@ -60,10 +61,8 @@ rule CUS001 "Methods with many parameters take a request object"
         ```
 
 rule CUS002 "Task types stay out of the domain"
-    effect
-        forbid
-            custom IsTaskType
-        in Contoso.**.Domain
+    forbid reference custom IsTaskType
+        inside Contoso.**.Domain
 
     example "a setup method looks up Task once per compilation" ```
         using System.Threading.Tasks;
@@ -91,11 +90,10 @@ rule CUS002 "Task types stay out of the domain"
         ```
 
 rule CUS003 "A string method's result is used"
-    message "{target} returns a new string, and {site} discards it"
+    message "{symbol} returns a new string, and {member} discards it"
 
-    forbid
-        System.String.*
-        custom ResultDiscarded
+    forbid reference System.String.*
+        where custom ResultDiscarded
 
     example "the reference's operation is the call, whose parent is a statement" ```
         namespace Contoso.Orders
@@ -112,8 +110,8 @@ rule CUS003 "A string method's result is used"
         ```
 
 rule CUS004 "Async code doesn't block on a task"
-    forbid System.Threading.Tasks.Task<_>.Result
-        custom BlocksInAsync
+    forbid reference System.Threading.Tasks.Task<_>.Result
+        where custom BlocksInAsync
 
     example "Result in an async method or an async lambda" ```
         using System;

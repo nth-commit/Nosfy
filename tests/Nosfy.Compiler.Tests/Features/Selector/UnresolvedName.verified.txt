@@ -1,6 +1,6 @@
-error NOSFY011 (6,13): 'Microsoft.AspNetCore.Mvc.ControllerBase' doesn't name a namespace, type or member in the examples' references (netstandard2.0)
-   6 |     derives Microsoft.AspNetCore.Mvc.ControllerBase
-     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+error NOSFY011 (6,10): 'Microsoft.AspNetCore.Mvc.ControllerBase' doesn't name a namespace, type or member in the examples' references (netstandard2.0)
+   6 |     base Microsoft.AspNetCore.Mvc.ControllerBase
+     |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 matched Fine (35,24): class Order
   35 |         public class [|Order|] { }

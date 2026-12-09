@@ -1,9 +1,5 @@
-error NOSFY002 (7,9): 'remove statement' is not supported by this version of the rules compiler
-   7 |         remove statement
-     |         ^^^^^^^^^^^^^^^^
-
-error NOSFY002 (10,9): 'todo' is not supported by this version of the rules compiler
-  10 |         todo "Delete this"
-     |         ^^^^^^^^^^^^^^^^^^
+error NOSFY002 (7,9): 'replace with' for a rule that flags conversions is not supported by this version of the rules compiler; write the change in C#, as a 'custom' fix
+   7 |         replace with `{symbol}.ToList()`
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 No analyzer generated.

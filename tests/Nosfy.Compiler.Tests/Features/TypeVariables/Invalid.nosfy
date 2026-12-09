@@ -1,99 +1,92 @@
-// A `require implements X` or `require derives X` binds type variables in its
-// top-level `implements` and `derives` conditions, and X uses them. A variable
-// that nothing binds is NOSFY003. A variable anywhere else is NOSFY002, for now.
+// A `require base X` binds type variables in the 'base' lines under 'on', and X
+// uses them. A variable that nothing binds is NOSFY003. A variable anywhere else
+// is NOSFY002, for now.
 
 rule VAR001 "A variable only in the occurrence"
-    effect
-        require implements Contoso.IHandler<$T>
-        when class
+    require base Contoso.IHandler<$T>
+        on class
 
-rule VAR002 "A variable inside 'or', 'not', 'either' or 'neither'"
-    effect
-        require implements Contoso.IHandler<$T>
-        when class implements Contoso.IValidator<$T> or struct implements Contoso.IValidator<$T>
+rule VAR002 "A variable in 'or'"
+    require base Contoso.IHandler<$T>
+        on class
+            base Contoso.IValidator<$T> or base Contoso.ICommandValidator<$T>
 
 rule VAR003 "A variable under 'not'"
-    effect
-        require implements Contoso.IHandler<_>
-        when
-            class
-            not implements Contoso.IValidator<$T>
+    require base Contoso.IHandler<_>
+        on class
+            not base Contoso.IValidator<$T>
 
-rule VAR004 "A variable in 'or' inside the relation"
-    effect
-        require implements Contoso.IHandler<$T>
-        when class implements (Contoso.IValidator<$T> or Contoso.ICommandValidator<$T>)
+rule VAR004 "A variable in a line under the 'base' line"
+    require base Contoso.IHandler<$T>
+        on class
+            base Contoso.IValidator<$T>
+                base Contoso.ICommandValidator<$T>
 
 rule VAR005 "A variable in 'either'"
-    effect
-        require implements Contoso.IHandler<_>
-        when
-            class
+    require base Contoso.IHandler<_>
+        on class
             either
-                implements Contoso.IValidator<$T>
-                derives Contoso.ValidatorBase<$T>
+                base Contoso.IValidator<$T>
+                base Contoso.ValidatorBase<$T>
 
-rule VAR006 "A variable in a condition other than 'implements' or 'derives'"
-    effect
-        require implements Contoso.IHandler<_>
-        when class returns Contoso.IValidator<$T>
+rule VAR006 "A variable in a test other than 'base'"
+    require base Contoso.IHandler<_>
+        on class
+            declared in Contoso.IValidator<$T>
 
-rule VAR007 "A variable under 'in'"
-    effect
-        require implements Contoso.IHandler<_>
-        in implements Contoso.IValidator<$T>
-        when class
+rule VAR007 "A variable under 'inside'"
+    require base Contoso.IHandler<_>
+        on class
+        inside class
+            base Contoso.IValidator<$T>
 
 rule VAR008 "A variable in a 'forbid'"
-    forbid Contoso.IValidator<$T>
+    forbid reference Contoso.IValidator<$T>
 
-rule VAR009 "A variable in a 'restrict'"
-    effect
-        restrict Contoso.IValidator<$T>
-        to Contoso.**
+rule VAR009 "A variable in a 'forbid' with 'outside'"
+    forbid reference Contoso.IValidator<$T>
+        outside Contoso.**
 
-rule VAR010 "A variable in a 'require' whose occurrence isn't a relation"
-    effect
-        require modifier sealed
-        when class implements Contoso.IValidator<$T>
+rule VAR010 "A variable in a 'require' whose occurrence isn't a base type"
+    require modifier sealed
+        on class
+            base Contoso.IValidator<$T>
 
 rule VAR011 "A variable inside another type argument"
-    effect
-        require implements Contoso.IHandler<System.Collections.Generic.List<$T>>
-        when class implements Contoso.IValidator<System.Collections.Generic.List<$T>>
+    require base Contoso.IHandler<System.Collections.Generic.List<$T>>
+        on class
+            base Contoso.IValidator<System.Collections.Generic.List<$T>>
 
-selector Validator implements Contoso.IValidator<$T>
+selector Validator = base Contoso.IValidator<$T>
 
 rule VAR012 "A placeholder for a variable the effect doesn't bind"
-    message "{symbol} validates {$U}"
+    message "{declaration} validates {$U}"
 
-    effect
-        require implements Contoso.IHandler<$T>
-        when class implements Contoso.IValidator<$T>
+    require base Contoso.IHandler<$T>
+        on class
+            base Contoso.IValidator<$T>
 
 rule VAR013 "A placeholder for a variable in a rule without them"
-    message "{symbol} lacks {$T}"
+    message "{declaration} lacks {$T}"
 
-    effect
-        require implements Contoso.IHandler<_>
-        when class
+    require base Contoso.IHandler<_>
+        on class
 
 rule VAR014 "A placeholder for a variable in a fix title"
-    effect
-        require implements Contoso.IHandler<$T>
-        when
-            class implements Contoso.IValidator<$T>
-            not attribute System.Obsolete
+    require base Contoso.IHandler<$T>
+        on class
+            base Contoso.IValidator<$T>
+            not [System.Obsolete]
 
-    fix "Mark {symbol} obsolete until it handles {$U}"
-        add attribute "global::System.Obsolete"
+    fix "Mark {declaration} obsolete until it handles {$U}"
+        add [global::System.Obsolete]
 
 rule VAR015 "A variable outside a type argument"
-    effect
-        require implements $T
-        when class implements Contoso.IValidator<$T>
+    require base $T
+        on class
+            base Contoso.IValidator<$T>
 
 rule VAR016 "A '$' without its name"
-    effect
-        require implements Contoso.IHandler<$ T>
-        when class implements Contoso.IValidator<$T>
+    require base Contoso.IHandler<$ T>
+        on class
+            base Contoso.IValidator<$T>

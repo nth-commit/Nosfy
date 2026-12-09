@@ -1,12 +1,12 @@
-prelude "Contoso.Stubs" ```
+prelude assembly="Contoso.Stubs" ```
     namespace A { }
     ```
 
-prelude "Contoso.Stubs" ```
+prelude assembly="Contoso.Stubs" ```
     namespace B { }
     ```
 
-prelude "not an assembly name!" ```
+prelude assembly="not an assembly name!" ```
     namespace C { }
     ```
 

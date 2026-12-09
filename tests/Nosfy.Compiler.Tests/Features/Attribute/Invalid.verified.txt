@@ -1,9 +1,17 @@
-error NOSFY003 (2,28): Conditions on the declaration go in 'when', as in 'when method'
-   2 |     forbid attribute Audit attribute Reviewed
-     |                            ^^^^^^^^^^^^^^^^^^
+error NOSFY001 (2,20): Expected the end of the line, found '['
+   2 |     forbid [Audit] [Reviewed]
+     |                    ^
 
-error NOSFY002 (5,22): A type argument on an attribute type is not supported by this version of the rules compiler
-   5 |     forbid attribute Contoso.Tag<int>
-     |                      ^^^^^^^^^^^^^^^^
+error NOSFY002 (5,13): A type argument on an attribute type is not supported by this version of the rules compiler
+   5 |     forbid [Contoso.Tag<int>]
+     |             ^^^^^^^^^^^^^^^^
+
+error NOSFY001 (8,12): Expected what the effect flags: 'reference', 'conversion', an attribute such as '[System.Obsolete]', 'modifier', a name test such as 'suffix="Async"', 'file=' or 'base', found identifier 'attribute'; write an attribute in brackets, as in '[System.Obsolete]'
+   8 |     forbid attribute System.Obsolete
+     |            ^^^^^^^^^
+
+error NOSFY003 (12,9): 'via' tests what a value is passed to, so it goes with 'reference' or 'conversion', and this effect flags an attribute
+  12 |         via System.Console
+     |         ^^^
 
 No analyzer generated.

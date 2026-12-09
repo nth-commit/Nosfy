@@ -1,7 +1,7 @@
 // A name must resolve when the examples compile. This rule's examples are skipped;
 // the other rule's still run.
 rule FBD001 "A typo"
-    forbid System.Consol
+    forbid reference System.Consol
 
     example ```
         public class C
@@ -11,7 +11,7 @@ rule FBD001 "A typo"
         ```
 
 rule FBD002 "Spelled right"
-    forbid System.Console
+    forbid reference System.Console
 
     example ```
         public class C

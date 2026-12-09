@@ -1,7 +1,7 @@
 target "net8.0"
 
-// In a selector, `in` tests the declarations around a symbol: the symbols that
-// contain it, up to the namespaces, but not the symbol itself.
+// `declared in X` tests the declarations around a symbol: the symbols that contain it, up to the
+// namespaces. The symbol itself doesn't count.
 
 prelude ```
     namespace Contoso.Orders
@@ -10,8 +10,7 @@ prelude ```
     }
     ```
 
-selector InOrders
-    in Contoso.Orders
+selector InOrders = declared in Contoso.Orders
 
     example "every declaration inside the namespace, at any depth" ```
         namespace Contoso.Orders
@@ -36,8 +35,7 @@ selector InOrders
         }
         ```
 
-selector InMethods
-    in method
+selector InMethods = declared in method
 
     example "local functions and lambdas are inside the method; accessors and constructors aren't methods" ```
         public class Calculator<T>
@@ -61,8 +59,7 @@ selector InMethods
         }
         ```
 
-selector InProperties
-    in property
+selector InProperties = declared in property
 
     example "a local in an accessor, and an indexer's parameters" ```
         public class Grid
@@ -79,7 +76,8 @@ selector InProperties
         ```
 
 selector NestedTypes
-    type in type
+    type
+    declared in type
 
     example "the same types as `nested`" ```
         public class Outer
@@ -94,9 +92,11 @@ selector NestedTypes
         ```
 
 selector OrderParameters
-    parameter in (constructor in Contoso.Orders)
+    parameter
+    declared in constructor
+        declared in Contoso.Orders
 
-    example "conditions in the operand test each declaration around the symbol" ```
+    example "lines under `declared in X` refine X, and each declaration around the symbol is tested on its own" ```
         namespace Contoso.Orders
         {
             public class Shipment
@@ -115,7 +115,7 @@ selector OrderParameters
 
 selector TopLevelTypes
     type
-    not (in any)
+    not declared in any
 
     example "the global namespace isn't a declaration, so a top-level type is in nothing" ```
         public class [|Outer|]

@@ -1,33 +1,33 @@
-reported FIL001 (warning) (17,24): Contoso.Orders.OrderService is in Service.cs; declare it in OrderService.cs
-  17 |         public class [|OrderService|] { }
+reported FIL001 (warning) (16,24): Contoso.Orders.OrderService is in Service.cs; declare it in OrderService.cs
+  16 |         public class [|OrderService|] { }
      |                        ^^^^^^^^^^^^
 
-reported FIL001 (warning) (21,23): Status is in Example.cs; declare it in Status.cs
-  21 |         public enum [|Status|] { Open, Closed }
+reported FIL001 (warning) (20,23): Status is in Example.cs; declare it in Status.cs
+  20 |         public enum [|Status|] { Open, Closed }
      |                       ^^^^^^
 
-reported FIL002 (warning) (47,31): StringUtils is declared in StringUtils.cs
-  47 |         public static class [|StringUtils|] { }
+reported FIL002 (warning) (45,31): StringUtils is declared in StringUtils.cs
+  45 |         public static class [|StringUtils|] { }
      |                               ^^^^^^^^^^^
 
-reported FIL003 (warning) (60,24): Wrong case
-  60 |         public class [|Ledger|] { }
+reported FIL003 (warning) (57,24): Wrong case
+  57 |         public class [|Ledger|] { }
      |                        ^^^^^^
 
-reported FIL004 (warning) (102,43): OldOrder is declared in a legacy file
- 102 |             public object Load() => new [|OldOrder|]();
+reported FIL004 (warning) (97,43): OldOrder is declared in a legacy file
+  97 |             public object Load() => new [|OldOrder|]();
      |                                           ^^^^^^^^
 
-matched Generated (67,21): namespace Contoso
-  67 |         namespace [|Contoso|]
+matched Generated (63,21): namespace Contoso
+  63 |         namespace [|Contoso|]
      |                     ^^^^^^^
 
-matched Generated (69,28): class Order
-  69 |             public class [|Order|] { }
+matched Generated (65,28): class Order
+  65 |             public class [|Order|] { }
      |                            ^^^^^
 
-matched InOwnFile (82,24): class Order
-  82 |         public class [|Order|] { }
+matched InOwnFile (78,24): class Order
+  78 |         public class [|Order|] { }
      |                        ^^^^^
 
 Examples: 12 passed, 0 failed.

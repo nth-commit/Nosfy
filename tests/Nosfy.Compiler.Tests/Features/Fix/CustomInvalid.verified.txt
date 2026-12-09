@@ -6,8 +6,8 @@ error NOSFY003 (13,16): A fix's 'custom IsConsole' can't call static bool IsCons
   13 |         custom IsConsole
      |                ^^^^^^^^^
 
-error NOSFY003 (17,16): 'custom Rewrite' can't call static Task<Document> Rewrite(Document document, Diagnostic diagnostic, CancellationToken cancellationToken); it calls 'static bool Rewrite(ISymbol symbol)' or 'static bool Rewrite(Reference reference)', or a 'static Func<ISymbol, bool> Rewrite(Compilation compilation)' or 'static Func<Reference, bool> Rewrite(Compilation compilation)' that returns the test
-  17 |         custom Rewrite
-     |                ^^^^^^^
+error NOSFY003 (17,22): 'custom Rewrite' can't call static Task<Document> Rewrite(Document document, Diagnostic diagnostic, CancellationToken cancellationToken); it calls 'static bool Rewrite(ISymbol symbol)' or 'static bool Rewrite(Reference reference)', or a 'static Func<ISymbol, bool> Rewrite(Compilation compilation)' or 'static Func<Reference, bool> Rewrite(Compilation compilation)' that returns the test
+  17 |         where custom Rewrite
+     |                      ^^^^^^^
 
 No analyzer generated.

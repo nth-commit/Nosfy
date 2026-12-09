@@ -1,14 +1,15 @@
-// `remove attribute A` removes each A, or attribute derived from it, on a
-// declaration, and its brackets when nothing else is left in them. Where a rule
-// flags declarations, that is the flagged declaration. Where it flags
-// references, it is the member around the reference (`on site`, the default)
-// or its type (`on site type`).
+// `remove [A]` removes each A, or attribute derived from it, on a declaration.
+// It removes the brackets too when nothing else is left in them.
+// Where a rule flags a declaration part, that is the flagged declaration.
+// Where a rule flags references, it is the member around the reference.
+// `from member` says so; it is the default.
+// `from type` removes it from the member's type instead.
 
 rule RAT001 "Nothing is obsolete"
-    forbid attribute System.Obsolete
+    forbid [System.Obsolete]
 
     fix "Remove [Obsolete]"
-        remove attribute System.Obsolete
+        remove [System.Obsolete]
 
         example "from the flagged declaration, keeping the attributes beside it" ```
             [System.Serializable, [|System.Obsolete|]]
@@ -20,12 +21,11 @@ rule RAT001 "Nothing is obsolete"
             ```
 
 rule RAT002 "No Console in code the debugger skips"
-    effect
-        forbid System.Console
-        in attribute System.Diagnostics.DebuggerNonUserCode
+    forbid reference System.Console
+        inside [System.Diagnostics.DebuggerNonUserCode]
 
-    fix "Let the debugger into {site}"
-        remove attribute System.Diagnostics.DebuggerNonUserCode
+    fix "Let the debugger into {member}"
+        remove [System.Diagnostics.DebuggerNonUserCode]
 
         example "from the member around the reference" ```
             public class Greeter
@@ -42,7 +42,7 @@ rule RAT002 "No Console in code the debugger skips"
             ```
 
     fix "Let the debugger into the type"
-        remove attribute System.Diagnostics.DebuggerNonUserCode on site type
+        remove [System.Diagnostics.DebuggerNonUserCode] from type
 
         example "from the type around the reference" ```
             [System.Diagnostics.DebuggerNonUserCode]

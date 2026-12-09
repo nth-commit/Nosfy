@@ -1,181 +1,181 @@
-matched Namespaces (12,21): namespace Contoso
-  12 |         namespace [|Contoso|].[|Shapes|]
+matched Namespaces (11,21): namespace Contoso
+  11 |         namespace [|Contoso|].[|Shapes|]
      |                     ^^^^^^^
 
-matched Namespaces (12,33): namespace Contoso.Shapes
-  12 |         namespace [|Contoso|].[|Shapes|]
+matched Namespaces (11,33): namespace Contoso.Shapes
+  11 |         namespace [|Contoso|].[|Shapes|]
      |                                 ^^^^^^
 
-matched Types (35,28): class Circle
-  35 |             public class [|Circle|]
+matched Types (33,28): class Circle
+  33 |             public class [|Circle|]
      |                            ^^^^^^
 
-matched Types (37,32): class Circle.Builder
-  37 |                 public class [|Builder|] { }
+matched Types (35,32): class Circle.Builder
+  35 |                 public class [|Builder|] { }
      |                                ^^^^^^^
 
-matched Types (40,29): struct Point
-  40 |             public struct [|Point|] { }
+matched Types (38,29): struct Point
+  38 |             public struct [|Point|] { }
      |                             ^^^^^
 
-matched Types (41,32): interface IShape
-  41 |             public interface [|IShape|] { }
+matched Types (39,32): interface IShape
+  39 |             public interface [|IShape|] { }
      |                                ^^^^^^
 
-matched Types (42,29): record Square
-  42 |             public record [|Square|](int Side);
+matched Types (40,29): record Square
+  40 |             public record [|Square|](int Side);
      |                             ^^^^^^
 
-matched Types (43,36): record struct Size
-  43 |             public record struct [|Size|](int Width, int Height);
+matched Types (41,36): record struct Size
+  41 |             public record struct [|Size|](int Width, int Height);
      |                                    ^^^^
 
-matched Types (44,27): enum Color
-  44 |             public enum [|Color|] { Red, Green }
+matched Types (42,27): enum Color
+  42 |             public enum [|Color|] { Red, Green }
      |                           ^^^^^
 
-matched Types (45,36): delegate Drawn
-  45 |             public delegate void [|Drawn|](IShape shape);
+matched Types (43,36): delegate Drawn
+  43 |             public delegate void [|Drawn|](IShape shape);
      |                                    ^^^^^
 
-matched Classes (56,28): class Circle
-  56 |             public class [|Circle|]
+matched Classes (53,28): class Circle
+  53 |             public class [|Circle|]
      |                            ^^^^^^
 
-matched Classes (58,32): class Circle.Builder
-  58 |                 public class [|Builder|] { }
+matched Classes (55,32): class Circle.Builder
+  55 |                 public class [|Builder|] { }
      |                                ^^^^^^^
 
-matched Classes (63,29): record Square
-  63 |             public record [|Square|](int Side);
+matched Classes (60,29): record Square
+  60 |             public record [|Square|](int Side);
      |                             ^^^^^^
 
-matched Structs (82,29): struct Point
-  82 |             public struct [|Point|] { }
+matched Structs (78,29): struct Point
+  78 |             public struct [|Point|] { }
      |                             ^^^^^
 
-matched Structs (85,36): record struct Size
-  85 |             public record struct [|Size|](int Width, int Height);
+matched Structs (81,36): record struct Size
+  81 |             public record struct [|Size|](int Width, int Height);
      |                                    ^^^^
 
-matched Interfaces (103,32): interface IShape
- 103 |             public interface [|IShape|] { }
+matched Interfaces (98,32): interface IShape
+  98 |             public interface [|IShape|] { }
      |                                ^^^^^^
 
-matched Records (125,29): record Square
- 125 |             public record [|Square|](int Side);
+matched Records (119,29): record Square
+ 119 |             public record [|Square|](int Side);
      |                             ^^^^^^
 
-matched Records (126,36): record struct Size
- 126 |             public record struct [|Size|](int Width, int Height);
+matched Records (120,36): record struct Size
+ 120 |             public record struct [|Size|](int Width, int Height);
      |                                    ^^^^
 
-matched Enums (147,27): enum Color
- 147 |             public enum [|Color|] { Red, Green }
+matched Enums (140,27): enum Color
+ 140 |             public enum [|Color|] { Red, Green }
      |                           ^^^^^
 
-matched Delegates (168,36): delegate Drawn
- 168 |             public delegate void [|Drawn|](IShape shape);
+matched Delegates (160,36): delegate Drawn
+ 160 |             public delegate void [|Drawn|](IShape shape);
      |                                    ^^^^^
 
-matched NestedTypes (181,32): class Circle.Builder
- 181 |                 public class [|Builder|] { }
+matched NestedTypes (172,32): class Circle.Builder
+ 172 |                 public class [|Builder|] { }
      |                                ^^^^^^^
 
-matched Everything (199,21): namespace Contoso
- 199 |         namespace [|Contoso|].[|Shapes|]
+matched Everything (189,21): namespace Contoso
+ 189 |         namespace [|Contoso|].[|Shapes|]
      |                     ^^^^^^^
 
-matched Everything (199,33): namespace Contoso.Shapes
- 199 |         namespace [|Contoso|].[|Shapes|]
+matched Everything (189,33): namespace Contoso.Shapes
+ 189 |         namespace [|Contoso|].[|Shapes|]
      |                                 ^^^^^^
 
-matched Everything (201,28): class Circle
- 201 |             public class [|Circle|]
+matched Everything (191,28): class Circle
+ 191 |             public class [|Circle|]
      |                            ^^^^^^
 
-matched Everything (203,32): class Circle.Builder
- 203 |                 public class [|Builder|] { }
+matched Everything (193,32): class Circle.Builder
+ 193 |                 public class [|Builder|] { }
      |                                ^^^^^^^
 
-matched Everything (206,29): struct Point
- 206 |             public struct [|Point|] { }
+matched Everything (196,29): struct Point
+ 196 |             public struct [|Point|] { }
      |                             ^^^^^
 
-matched Everything (207,32): interface IShape
- 207 |             public interface [|IShape|] { }
+matched Everything (197,32): interface IShape
+ 197 |             public interface [|IShape|] { }
      |                                ^^^^^^
 
-matched Everything (208,29): record Square
- 208 |             public record [|Square|](int [|Side|]);
+matched Everything (198,29): record Square
+ 198 |             public record [|Square|](int [|Side|]);
      |                             ^^^^^^
 
-matched Everything (208,44): parameter Side in Square.Square(int)
- 208 |             public record [|Square|](int [|Side|]);
+matched Everything (198,44): parameter Side in Square.Square(int)
+ 198 |             public record [|Square|](int [|Side|]);
      |                                            ^^^^
 
-matched Everything (209,36): record struct Size
- 209 |             public record struct [|Size|](int [|Width|], int [|Height|]);
+matched Everything (199,36): record struct Size
+ 199 |             public record struct [|Size|](int [|Width|], int [|Height|]);
      |                                    ^^^^
 
-matched Everything (209,49): parameter Width in Size.Size(int, int)
- 209 |             public record struct [|Size|](int [|Width|], int [|Height|]);
+matched Everything (199,49): parameter Width in Size.Size(int, int)
+ 199 |             public record struct [|Size|](int [|Width|], int [|Height|]);
      |                                                 ^^^^^
 
-matched Everything (209,64): parameter Height in Size.Size(int, int)
- 209 |             public record struct [|Size|](int [|Width|], int [|Height|]);
+matched Everything (199,64): parameter Height in Size.Size(int, int)
+ 199 |             public record struct [|Size|](int [|Width|], int [|Height|]);
      |                                                                ^^^^^^
 
-matched Everything (210,27): enum Color
- 210 |             public enum [|Color|] { [|Red|], [|Green|] }
+matched Everything (200,27): enum Color
+ 200 |             public enum [|Color|] { [|Red|], [|Green|] }
      |                           ^^^^^
 
-matched Everything (210,39): enum member Color.Red
- 210 |             public enum [|Color|] { [|Red|], [|Green|] }
+matched Everything (200,39): enum member Color.Red
+ 200 |             public enum [|Color|] { [|Red|], [|Green|] }
      |                                       ^^^
 
-matched Everything (210,48): enum member Color.Green
- 210 |             public enum [|Color|] { [|Red|], [|Green|] }
+matched Everything (200,48): enum member Color.Green
+ 200 |             public enum [|Color|] { [|Red|], [|Green|] }
      |                                                ^^^^^
 
-matched Everything (211,36): delegate Drawn
- 211 |             public delegate void [|Drawn|](IShape [|shape|]);
+matched Everything (201,36): delegate Drawn
+ 201 |             public delegate void [|Drawn|](IShape [|shape|]);
      |                                    ^^^^^
 
-matched Everything (211,53): parameter shape in Drawn.Invoke(IShape)
- 211 |             public delegate void [|Drawn|](IShape [|shape|]);
+matched Everything (201,53): parameter shape in Drawn.Invoke(IShape)
+ 201 |             public delegate void [|Drawn|](IShape [|shape|]);
      |                                                     ^^^^^
 
-matched NotTypes (220,21): namespace Contoso
- 220 |         namespace [|Contoso|].[|Shapes|]
+matched NotTypes (209,21): namespace Contoso
+ 209 |         namespace [|Contoso|].[|Shapes|]
      |                     ^^^^^^^
 
-matched NotTypes (220,33): namespace Contoso.Shapes
- 220 |         namespace [|Contoso|].[|Shapes|]
+matched NotTypes (209,33): namespace Contoso.Shapes
+ 209 |         namespace [|Contoso|].[|Shapes|]
      |                                 ^^^^^^
 
-matched NotTypes (229,40): parameter Side in Square.Square(int)
- 229 |             public record Square(int [|Side|]);
+matched NotTypes (218,40): parameter Side in Square.Square(int)
+ 218 |             public record Square(int [|Side|]);
      |                                        ^^^^
 
-matched NotTypes (230,45): parameter Width in Size.Size(int, int)
- 230 |             public record struct Size(int [|Width|], int [|Height|]);
+matched NotTypes (219,45): parameter Width in Size.Size(int, int)
+ 219 |             public record struct Size(int [|Width|], int [|Height|]);
      |                                             ^^^^^
 
-matched NotTypes (230,60): parameter Height in Size.Size(int, int)
- 230 |             public record struct Size(int [|Width|], int [|Height|]);
+matched NotTypes (219,60): parameter Height in Size.Size(int, int)
+ 219 |             public record struct Size(int [|Width|], int [|Height|]);
      |                                                            ^^^^^^
 
-matched NotTypes (231,35): enum member Color.Red
- 231 |             public enum Color { [|Red|], [|Green|] }
+matched NotTypes (220,35): enum member Color.Red
+ 220 |             public enum Color { [|Red|], [|Green|] }
      |                                   ^^^
 
-matched NotTypes (231,44): enum member Color.Green
- 231 |             public enum Color { [|Red|], [|Green|] }
+matched NotTypes (220,44): enum member Color.Green
+ 220 |             public enum Color { [|Red|], [|Green|] }
      |                                            ^^^^^
 
-matched NotTypes (232,49): parameter shape in Drawn.Invoke(IShape)
- 232 |             public delegate void Drawn(IShape [|shape|]);
+matched NotTypes (221,49): parameter shape in Drawn.Invoke(IShape)
+ 221 |             public delegate void Drawn(IShape [|shape|]);
      |                                                 ^^^^^
 
 Examples: 11 passed, 0 failed.

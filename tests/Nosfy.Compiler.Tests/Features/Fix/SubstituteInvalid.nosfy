@@ -1,95 +1,91 @@
 rule SIN001 "Not a reference"
-    forbid attribute System.Obsolete
+    forbid [System.Obsolete]
 
     fix "Swap it"
-        substitute "global::System.ObsoleteAttribute"
+        replace with `global::System.ObsoleteAttribute`
 
 rule SIN002 "Not an expression"
-    forbid System.DateTime.Now
+    forbid reference System.DateTime.Now
 
     fix "Broken"
-        substitute "global::System.DateTime.UtcNow;;"
+        replace with `global::System.DateTime.UtcNow;;`
 
 rule SIN003 "A lone brace"
-    forbid System.DateTime.Now
+    forbid reference System.DateTime.Now
 
     fix "Array"
-        substitute "new[] { global::System.DateTime.UtcNow }"
+        replace with `new[] { global::System.DateTime.UtcNow }`
 
 rule SIN004 "An unclosed todo"
-    forbid System.DateTime.Now
+    forbid reference System.DateTime.Now
 
     fix "Unclosed"
-        substitute "$todo(\"Finish\", global::System.DateTime.UtcNow"
+        replace with `$todo("Finish", global::System.DateTime.UtcNow`
 
 rule SIN005 "A todo without a note"
-    forbid System.DateTime.Now
+    forbid reference System.DateTime.Now
 
     fix "Empty"
-        substitute "$todo(\"\")"
+        replace with `$todo("")`
 
 rule SIN006 "An empty template"
-    forbid System.DateTime.Now
+    forbid reference System.DateTime.Now
 
     fix "Nothing"
-        substitute "  "
+        replace with `  `
 
 rule SIN007 "An error after an escape and a todo"
-    forbid System.DateTime.Now
+    forbid reference System.DateTime.Now
 
     fix "Misplaced"
-        substitute "global::System.String.Concat(\"a\", $todo(\"Pick\"), +)"
+        replace with `global::System.String.Concat("a", $todo("Pick"), +)`
 
 rule SIN008 "An error on a later line of a code block"
-    forbid System.DateTime.Now
+    forbid reference System.DateTime.Now
 
     fix "Multiline"
-        substitute ```
+        replace with ```
             global::System.DateTime
                 .UtcNow
                 .AddDays(1 +)
             ```
 
 rule SIN009 "An unknown placeholder"
-    forbid System.DateTime.Now
+    forbid reference System.DateTime.Now
 
     fix "Receiver"
-        substitute "{receiver}.ToUniversalTime()"
+        replace with `{receiver}.ToUniversalTime()`
 
 rule SIN010 "An unknown placeholder in a note"
-    forbid System.DateTime.Now
+    forbid reference System.DateTime.Now
 
     fix "Note"
-        substitute "$todo(\"Use {arguments}\")"
+        replace with `$todo("Use {arguments}")`
 
 rule SIN011 "A global:: name in an interpolation hole"
-    forbid System.DateTime.Now
+    forbid reference System.DateTime.Now
 
     fix "Stamp"
-        substitute "$\"{{global::System.DateTime.UtcNow}}\""
+        replace with `$"{{global::System.DateTime.UtcNow}}"`
 
 rule SIN012 "A rename with a todo"
-    effect
-        require suffix "Async"
-        when
-            method
+    require suffix="Async"
+        on method
             returns System.Threading.Tasks.Task
 
     fix "Rename"
-        substitute "{name}$todo(\"Pick a suffix\")"
+        rename to "{name}$todo(\"Pick a suffix\")"
 
 rule SIN013 "A rename that isn't a name"
-    effect
-        require suffix "Async"
-        when
-            method
+    require suffix="Async"
+        on method
             returns System.Threading.Tasks.Task
 
     fix "Rename"
-        substitute "{name} Async"
+        rename to "{name} Async"
 
-rule SIN014 "A placeholder only a note may name"
-    forbid System.DateTime.Now
+rule SIN014 "A message placeholder in a template"
+    forbid reference System.DateTime.Now
 
     fix "Target"
-        substitute "{target}"
+        replace with `{declaration}`

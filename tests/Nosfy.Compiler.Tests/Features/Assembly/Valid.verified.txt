@@ -1,5 +1,5 @@
-reported ASM002 (warning) (20,48): Console only in the printer
-  20 |         class Order { void Print() => System.[|Console|].WriteLine(); }
+reported ASM002 (warning) (18,48): Console only in the printer
+  18 |         class Order { void Print() => System.[|Console|].WriteLine(); }
      |                                                ^^^^^^^
 
 Examples: 1 passed, 0 failed.

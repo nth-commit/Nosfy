@@ -1,21 +1,21 @@
-reported DER001 (warning) (16,26): No virtual members
-  16 |                 public [|virtual|] void Save() { }
+reported DER001 (warning) (18,26): No virtual members
+  18 |                 public [|virtual|] void Save() { }
      |                          ^^^^^^^
 
-reported DER001 (warning) (18,19): No virtual members
-  18 |                 [|virtual|] protected internal int Count { get; set; }
+reported DER001 (warning) (20,19): No virtual members
+  20 |                 [|virtual|] protected internal int Count { get; set; }
      |                   ^^^^^^^
 
-reported DER002 (warning) (37,36): Classes are sealed
-  37 |             public partial class [|Order|] { }
+reported DER002 (warning) (38,36): Classes are sealed
+  38 |             public partial class [|Order|] { }
      |                                    ^^^^^
 
-reported DER002 (warning) (39,28): Classes are sealed
-  39 |             public class [|Shipment|] { }
+reported DER002 (warning) (40,28): Classes are sealed
+  40 |             public class [|Shipment|] { }
      |                            ^^^^^^^^
 
-reported DER002 (warning) (42,21): Classes are sealed
-  42 |             class [|Line|] { }
+reported DER002 (warning) (43,21): Classes are sealed
+  43 |             class [|Line|] { }
      |                     ^^^^
 
 reported DER003 (warning) (67,37): Services are public
@@ -26,56 +26,56 @@ reported DER003 (warning) (69,28): Services are public
   69 |             static class [|LineService|] { }
      |                            ^^^^^^^^^^^
 
-reported DER004 (warning) (89,32): DTOs are serializable
-  89 |                 public class [|OrderDto|] { }
+reported DER004 (warning) (88,32): DTOs are serializable
+  88 |                 public class [|OrderDto|] { }
      |                                ^^^^^^^^
 
-reported DER004 (warning) (92,32): DTOs are serializable
-  92 |                 public class [|LineDto|] { }
+reported DER004 (warning) (91,32): DTOs are serializable
+  91 |                 public class [|LineDto|] { }
      |                                ^^^^^^^
 
-reported DER004 (warning) (112,28): DTOs are serializable
- 112 |             public class [|OrderDto|] { }
+reported DER004 (warning) (111,28): DTOs are serializable
+ 111 |             public class [|OrderDto|] { }
      |                            ^^^^^^^^
 
-reported DER005 (warning) (130,32): Interfaces start with I
- 130 |             public interface [|Repository|] { }
+reported DER005 (warning) (128,32): Interfaces start with I
+ 128 |             public interface [|Repository|] { }
      |                                ^^^^^^^^^^
 
-reported DER006 (warning) (157,31): Flags read as questions
- 157 |                 public bool [|Shipped|] { get; set; }
+reported DER006 (warning) (153,31): Flags read as questions
+ 153 |                 public bool [|Shipped|] { get; set; }
      |                               ^^^^^^^
 
-reported DER007 (warning) (174,28): No I on classes
- 174 |             public class [|IOrder|] { }
+reported DER007 (warning) (169,28): No I on classes
+ 169 |             public class [|IOrder|] { }
      |                            ^^^^^^
 
-reported DER008 (warning) (197,28): No Impl
- 197 |             public class [|OrderStoreImpl|] { }
+reported DER008 (warning) (191,28): No Impl
+ 191 |             public class [|OrderStoreImpl|] { }
      |                            ^^^^^^^^^^^^^^
 
-reported DER009 (warning) (214,28): One type per file
- 214 |             public class [|OrderService|] { }
+reported DER009 (warning) (206,28): One type per file
+ 206 |             public class [|OrderService|] { }
      |                            ^^^^^^^^^^^^
 
-fixed DER001 (16,26): Remove 'virtual' from Order.Save()
-  16 |                 public [|virtual|] void Save() { }
+fixed DER001 (18,26): Remove 'virtual' from Order.Save()
+  18 |                 public [|virtual|] void Save() { }
      |                          ^^^^^^^
 
-fixed DER001 (18,19): Remove 'virtual' from Order.Count
-  18 |                 [|virtual|] protected internal int Count { get; set; }
+fixed DER001 (20,19): Remove 'virtual' from Order.Count
+  20 |                 [|virtual|] protected internal int Count { get; set; }
      |                   ^^^^^^^
 
-fixed DER002 (37,36): Seal Order
-  37 |             public partial class [|Order|] { }
+fixed DER002 (38,36): Seal Order
+  38 |             public partial class [|Order|] { }
      |                                    ^^^^^
 
-fixed DER002 (39,28): Seal Shipment
-  39 |             public class [|Shipment|] { }
+fixed DER002 (40,28): Seal Shipment
+  40 |             public class [|Shipment|] { }
      |                            ^^^^^^^^
 
-fixed DER002 (42,21): Seal Line
-  42 |             class [|Line|] { }
+fixed DER002 (43,21): Seal Line
+  43 |             class [|Line|] { }
      |                     ^^^^
 
 fixed DER003 (67,37): Make Contoso.Services.OrderService public
@@ -86,36 +86,36 @@ fixed DER003 (69,28): Make Contoso.Services.LineService public
   69 |             static class [|LineService|] { }
      |                            ^^^^^^^^^^^
 
-fixed DER004 (89,32): Mark Contoso.Dtos.OrderDto [Serializable]
-  89 |                 public class [|OrderDto|] { }
+fixed DER004 (88,32): Mark Contoso.Dtos.OrderDto [Serializable]
+  88 |                 public class [|OrderDto|] { }
      |                                ^^^^^^^^
 
-fixed DER004 (92,32): Mark Contoso.Dtos.LineDto [Serializable]
-  92 |                 public class [|LineDto|] { }
+fixed DER004 (91,32): Mark Contoso.Dtos.LineDto [Serializable]
+  91 |                 public class [|LineDto|] { }
      |                                ^^^^^^^
 
-fixed DER004 (112,28): Mark Contoso.Dtos.OrderDto [Serializable]
- 112 |             public class [|OrderDto|] { }
+fixed DER004 (111,28): Mark Contoso.Dtos.OrderDto [Serializable]
+ 111 |             public class [|OrderDto|] { }
      |                            ^^^^^^^^
 
-fixed DER005 (130,32): Rename to IRepository
- 130 |             public interface [|Repository|] { }
+fixed DER005 (128,32): Rename to IRepository
+ 128 |             public interface [|Repository|] { }
      |                                ^^^^^^^^^^
 
-fixed DER006 (157,31): Rename to IsShipped
- 157 |                 public bool [|Shipped|] { get; set; }
+fixed DER006 (153,31): Rename to IsShipped
+ 153 |                 public bool [|Shipped|] { get; set; }
      |                               ^^^^^^^
 
-fixed DER007 (174,28): Rename to Order
- 174 |             public class [|IOrder|] { }
+fixed DER007 (169,28): Rename to Order
+ 169 |             public class [|IOrder|] { }
      |                            ^^^^^^
 
-fixed DER008 (197,28): Rename to OrderStore
- 197 |             public class [|OrderStoreImpl|] { }
+fixed DER008 (191,28): Rename to OrderStore
+ 191 |             public class [|OrderStoreImpl|] { }
      |                            ^^^^^^^^^^^^^^
 
-fixed DER009 (214,28): Rename file to OrderService.cs
- 214 |             public class [|OrderService|] { }
+fixed DER009 (206,28): Rename file to OrderService.cs
+ 206 |             public class [|OrderService|] { }
      |                            ^^^^^^^^^^^^
 
 Examples: 10 passed, 0 failed.

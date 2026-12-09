@@ -1,10 +1,7 @@
-// `remove statement` and `todo` aren't built. Each change they describe can be
-// written in C#, as a `custom` fix, until the language earns it.
-rule UNS002 "Other actions"
-    forbid System.Console.WriteLine
+// 'replace with' isn't built for conversions. A conversion has no code of its
+// own to replace, so a `custom` fix writes the change in C#.
+rule UNS002 "Replace a conversion"
+    forbid conversion any System.Linq.IQueryable to any System.Collections.IEnumerable
 
-    fix "Remove the statement"
-        remove statement
-
-    fix "Leave a note"
-        todo "Delete this"
+    fix "Materialize first"
+        replace with `{symbol}.ToList()`

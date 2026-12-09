@@ -4,8 +4,7 @@ target "net8.0"
 // Symbol kinds that name types, and `nested` and `any`, each tested against the
 // same declarations.
 
-selector Namespaces
-    namespace
+selector Namespaces = namespace
 
     // Each part of a dotted namespace name declares a namespace.
     example ```
@@ -25,8 +24,7 @@ selector Namespaces
         }
         ```
 
-selector Types
-    type
+selector Types = type
 
     // Every named type, nested ones included.
     example ```
@@ -46,8 +44,7 @@ selector Types
         }
         ```
 
-selector Classes
-    class
+selector Classes = class
 
     // A record class is a class.
     example ```
@@ -67,8 +64,7 @@ selector Classes
         }
         ```
 
-selector Structs
-    struct
+selector Structs = struct
 
     // A record struct is a struct; an enum is not.
     example ```
@@ -88,8 +84,7 @@ selector Structs
         }
         ```
 
-selector Interfaces
-    interface
+selector Interfaces = interface
 
     example ```
         namespace Contoso.Shapes
@@ -108,8 +103,7 @@ selector Interfaces
         }
         ```
 
-selector Records
-    record
+selector Records = record
 
     // Record classes and record structs.
     example ```
@@ -129,8 +123,7 @@ selector Records
         }
         ```
 
-selector Enums
-    enum
+selector Enums = enum
 
     example ```
         namespace Contoso.Shapes
@@ -149,8 +142,7 @@ selector Enums
         }
         ```
 
-selector Delegates
-    delegate
+selector Delegates = delegate
 
     example ```
         namespace Contoso.Shapes
@@ -169,8 +161,7 @@ selector Delegates
         }
         ```
 
-selector NestedTypes
-    nested
+selector NestedTypes = nested
 
     // A type declared inside another type.
     example ```
@@ -190,8 +181,7 @@ selector NestedTypes
         }
         ```
 
-selector Everything
-    any
+selector Everything = any
 
     // Every declared symbol. The properties a positional record declares
     // have no name of their own in the source, so they aren't checked.
@@ -212,8 +202,7 @@ selector Everything
         }
         ```
 
-selector NotTypes
-    not type
+selector NotTypes = not type
 
     // Namespaces, parameters and enum members.
     example ```

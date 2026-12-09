@@ -1,11 +1,11 @@
-package "Contoso Clocks" "1.0.0"
-package "Contoso.Clocks" "1.0.0.0.0"
-package "contoso.clocks" "1.0.0"
-package "Contoso.Modern" "[1.0.0,2.0.0)"
-package "Contoso.Other" "1.*"
-package "Contoso.Third" "latest"
+package "Contoso Clocks" version="1.0.0"
+package "Contoso.Clocks" version="1.0.0.0.0"
+package "contoso.clocks" version="1.0.0"
+package "Contoso.Modern" version="[1.0.0,2.0.0)"
+package "Contoso.Other" version="1.*"
+package "Contoso.Third" version="latest"
 package "Contoso.Fourth"
 package
 
 rule PKG001 "No Console"
-    forbid System.Console
+    forbid reference System.Console

@@ -1,0 +1,21 @@
+namespace Contoso.Base
+
+// `derives`, `implements` and `is` are gone: `base X` covers base classes and interfaces, and
+// `any X` is X and the types deriving from or implementing it.
+selector Derived
+    derives System.Exception
+
+selector Implementing
+    implements System.IDisposable
+
+selector Is
+    is System.IO.Stream
+
+selector Nothing = base
+
+rule BAD001 "base on a declaration's part needs 'on'"
+    require base System.IDisposable
+
+rule BAD002 "base on declarations that can't have one"
+    require base System.IDisposable
+        on method

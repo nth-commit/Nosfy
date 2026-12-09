@@ -16,7 +16,7 @@ selector LegacyConsole
     custom IsObsolete
 
 rule UNN001 "Alone, it warns"
-    forbid custom IsObsolete
+    forbid reference custom IsObsolete
 
     example ```
         using System;
@@ -34,43 +34,43 @@ rule UNN001 "Alone, it warns"
         ```
 
 rule UNN002 "Beside a name with 'or', it warns"
-    forbid System.Console or custom IsObsolete
+    forbid reference System.Console or custom IsObsolete
 
 rule UNN003 "Through a selector, it warns at the reference"
-    forbid Legacy
+    forbid reference Legacy
 
-rule UNN004 "Under 'in', it warns"
-    effect
-        forbid
-        in custom IsObsolete
+rule UNN004 "Under 'inside', it warns"
+    forbid reference any
+        inside custom IsObsolete
 
 rule UNN005 "After a name, it doesn't"
-    forbid System.Console
-        custom IsObsolete
+    forbid
+        reference System.Console
+            custom IsObsolete
 
 rule UNN006 "After a pattern with a name in it, it doesn't"
-    forbid Contoso.Legacy.**
-        custom IsObsolete
+    forbid
+        reference Contoso.Legacy.**
+            custom IsObsolete
 
 rule UNN007 "In a selector that names its symbols, it doesn't"
-    forbid LegacyConsole
+    forbid reference LegacyConsole
 
-rule UNN008 "In a restrict, its occurrence names the symbols"
-    effect
-        restrict Contoso.Infrastructure.**
-        to custom IsObsolete
+rule UNN008 "Under 'outside', its occurrence names the symbols"
+    forbid reference Contoso.Infrastructure.**
+        outside custom IsObsolete
 
 rule UNN009 "On declarations, it doesn't"
-    effect
-        forbid attribute System.ObsoleteAttribute
-        when custom IsObsolete
+    forbid [System.ObsoleteAttribute]
+        on custom IsObsolete
 
 // A `custom` runs after the conditions beside it, wherever it is written, so
 // it sees only symbols that pass them. IsLedger casts to a type, and the
 // example's code also refers to methods.
 rule UNN010 "Before a pattern, it runs after it"
-    forbid custom IsLedger
-        Contoso.Orders.*
+    forbid
+        reference custom IsLedger
+            Contoso.Orders.*
 
     example ```
         namespace Contoso.Orders

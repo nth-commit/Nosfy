@@ -1,105 +1,105 @@
-matched Members (13,32): const Account.Limit
-  13 |             public const int [|Limit|] = 10;
+matched Members (12,32): const Account.Limit
+  12 |             public const int [|Limit|] = 10;
      |                                ^^^^^
 
-matched Members (14,31): field Account._balance
-  14 |             private decimal [|_balance|];
+matched Members (13,31): field Account._balance
+  13 |             private decimal [|_balance|];
      |                               ^^^^^^^^
 
-matched Members (16,22): static constructor Account.Account()
-  16 |             static [|Account|]() { }
+matched Members (15,22): static constructor Account.Account()
+  15 |             static [|Account|]() { }
      |                      ^^^^^^^
 
-matched Members (17,25): constructor Account.Account()
-  17 |             protected [|Account|]() { }
+matched Members (16,25): constructor Account.Account()
+  16 |             protected [|Account|]() { }
      |                         ^^^^^^^
 
-matched Members (18,16): destructor Account.~Account()
-  18 |             ~[|Account|]() { }
+matched Members (17,16): destructor Account.~Account()
+  17 |             ~[|Account|]() { }
      |                ^^^^^^^
 
-matched Members (20,30): property Account.Balance
-  20 |             public decimal [|Balance|] => _balance;
+matched Members (19,30): property Account.Balance
+  19 |             public decimal [|Balance|] => _balance;
      |                              ^^^^^^^
 
-matched Members (21,30): indexer Account.this[int]
-  21 |             public decimal [|this|][int month] => 0;
+matched Members (20,30): indexer Account.this[int]
+  20 |             public decimal [|this|][int month] => 0;
      |                              ^^^^
 
-matched Members (22,48): event Account.Changed
-  22 |             public event System.EventHandler [|Changed|];
+matched Members (21,48): event Account.Changed
+  21 |             public event System.EventHandler [|Changed|];
      |                                                ^^^^^^^
 
-matched Members (23,48): event Account.Closed
-  23 |             public event System.EventHandler [|Closed|] { add { } remove { } }
+matched Members (22,48): event Account.Closed
+  22 |             public event System.EventHandler [|Closed|] { add { } remove { } }
      |                                                ^^^^^^
 
-matched Members (25,27): method Account.Deposit(decimal)
-  25 |             public void [|Deposit|](decimal amount) { }
+matched Members (24,27): method Account.Deposit(decimal)
+  24 |             public void [|Deposit|](decimal amount) { }
      |                           ^^^^^^^
 
-matched Members (26,36): method Account.Close()
-  26 |             public abstract void [|Close|]();
+matched Members (25,36): method Account.Close()
+  25 |             public abstract void [|Close|]();
      |                                    ^^^^^
 
-matched Members (27,46): operator Account.operator +(Account, Account)
-  27 |             public static Account operator [|+|](Account a, Account b) => a;
+matched Members (26,46): operator Account.operator +(Account, Account)
+  26 |             public static Account operator [|+|](Account a, Account b) => a;
      |                                              ^
 
-matched Members (28,47): conversion Account.implicit operator decimal(Account)
-  28 |             public static implicit operator [|decimal|](Account account) => account._balance;
+matched Members (27,47): conversion Account.implicit operator decimal(Account)
+  27 |             public static implicit operator [|decimal|](Account account) => account._balance;
      |                                               ^^^^^^^
 
-matched Methods (44,16): destructor Account.~Account()
-  44 |             ~[|Account|]() { }
+matched Methods (42,16): destructor Account.~Account()
+  42 |             ~[|Account|]() { }
      |                ^^^^^^^
 
-matched Methods (51,27): method Account.Deposit(decimal)
-  51 |             public void [|Deposit|](decimal amount) { }
+matched Methods (49,27): method Account.Deposit(decimal)
+  49 |             public void [|Deposit|](decimal amount) { }
      |                           ^^^^^^^
 
-matched Methods (52,36): method Account.Close()
-  52 |             public abstract void [|Close|]();
+matched Methods (50,36): method Account.Close()
+  50 |             public abstract void [|Close|]();
      |                                    ^^^^^
 
-matched Methods (53,46): operator Account.operator +(Account, Account)
-  53 |             public static Account operator [|+|](Account a, Account b) => a;
+matched Methods (51,46): operator Account.operator +(Account, Account)
+  51 |             public static Account operator [|+|](Account a, Account b) => a;
      |                                              ^
 
-matched Methods (54,47): conversion Account.implicit operator decimal(Account)
-  54 |             public static implicit operator [|decimal|](Account account) => account._balance;
+matched Methods (52,47): conversion Account.implicit operator decimal(Account)
+  52 |             public static implicit operator [|decimal|](Account account) => account._balance;
      |                                               ^^^^^^^
 
-matched Constructors (68,22): static constructor Account.Account()
-  68 |             static [|Account|]() { }
+matched Constructors (65,22): static constructor Account.Account()
+  65 |             static [|Account|]() { }
      |                      ^^^^^^^
 
-matched Constructors (69,25): constructor Account.Account()
-  69 |             protected [|Account|]() { }
+matched Constructors (66,25): constructor Account.Account()
+  66 |             protected [|Account|]() { }
      |                         ^^^^^^^
 
-matched Properties (98,30): property Account.Balance
-  98 |             public decimal [|Balance|] => _balance;
+matched Properties (94,30): property Account.Balance
+  94 |             public decimal [|Balance|] => _balance;
      |                              ^^^^^^^
 
-matched Properties (99,30): indexer Account.this[int]
-  99 |             public decimal [|this|][int month] => 0;
+matched Properties (95,30): indexer Account.this[int]
+  95 |             public decimal [|this|][int month] => 0;
      |                              ^^^^
 
-matched Fields (117,32): const Account.Limit
- 117 |             public const int [|Limit|] = 10;
+matched Fields (112,32): const Account.Limit
+ 112 |             public const int [|Limit|] = 10;
      |                                ^^^^^
 
-matched Fields (118,31): field Account._balance
- 118 |             private decimal [|_balance|];
+matched Fields (113,31): field Account._balance
+ 113 |             private decimal [|_balance|];
      |                               ^^^^^^^^
 
-matched Events (152,48): event Account.Changed
- 152 |             public event System.EventHandler [|Changed|];
+matched Events (146,48): event Account.Changed
+ 146 |             public event System.EventHandler [|Changed|];
      |                                                ^^^^^^^
 
-matched Events (153,48): event Account.Closed
- 153 |             public event System.EventHandler [|Closed|] { add { } remove { } }
+matched Events (147,48): event Account.Closed
+ 147 |             public event System.EventHandler [|Closed|] { add { } remove { } }
      |                                                ^^^^^^
 
 Examples: 6 passed, 0 failed.

@@ -2,7 +2,7 @@
 // RootNamespace, here Contoso.Features: this file compiles to
 // Contoso.Features.NoHeader.
 rule HDR001 "No Console"
-    forbid System.Console
+    forbid reference System.Console
 
     example ```
         public class C

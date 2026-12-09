@@ -1,5 +1,5 @@
 rule FIX001 "No Obsolete"
-    forbid attribute System.Obsolete
+    forbid [System.Obsolete]
 
     fix "Remove [Obsolete]"
         example "the becomes block differs" ```
@@ -22,7 +22,7 @@ rule FIX001 "No Obsolete"
 // When the example a fix refers to fails, its failure stands for the fix's
 // example too.
 rule FIX002 "No Serializable"
-    forbid attribute System.Serializable
+    forbid [System.Serializable]
 
     example "marked in the wrong place" ```
         [System.Serializable]
@@ -30,14 +30,14 @@ rule FIX002 "No Serializable"
         ```
 
     fix "Remove [Serializable]"
-        example 1
+        example "marked in the wrong place"
         becomes ```
             public class Order { }
             ```
 
-// A failure names the example a fix refers to by its place and its label.
+// A failure names the example a fix refers to by its description.
 rule FIX003 "No NonSerialized"
-    forbid attribute System.NonSerialized
+    forbid [System.NonSerialized]
 
     example "on a field" ```
         public class Order
@@ -48,7 +48,7 @@ rule FIX003 "No NonSerialized"
         ```
 
     fix "Remove [NonSerialized]"
-        example 1
+        example "on a field"
         becomes ```
             public class Order
             {
@@ -56,26 +56,24 @@ rule FIX003 "No NonSerialized"
             }
             ```
 
-// A fix that renames the document needs 'becomes in' with the new name.
+// A fix that renames the document needs 'becomes file=' with the new name.
 rule FIX004 "One type per file"
-    effect
-        require file "{name}.cs"
-        when
-            type
+    require file="{name}.cs"
+        on type
             not nested
 
     fix "Rename file to {expected}"
-        example in "Service.cs" ```
+        example file="Service.cs" ```
             public class [|OrderService|] { }
             ```
         becomes ```
             public class OrderService { }
             ```
 
-        example in "Service.cs" ```
+        example file="Service.cs" ```
             public class [|OrderService|] { }
             ```
-        becomes in "Orders.cs" ```
+        becomes file="Orders.cs" ```
             public class OrderService { }
             ```
 
@@ -83,10 +81,10 @@ rule FIX004 "One type per file"
 // write: here a call's missing argument. A misspelled name in the template
 // still fails the 'becomes' block.
 rule FIX005 "No Console.WriteLine"
-    forbid System.Console.WriteLine
+    forbid reference System.Console.WriteLine
 
     fix "Log it"
-        substitute "global::System.Diagnostics.Trace.TraceInformatio($todo(\"Pass the message\"))"
+        replace with `global::System.Diagnostics.Trace.TraceInformatio($todo("Pass the message"))`
 
         example ```
             public class Greeter

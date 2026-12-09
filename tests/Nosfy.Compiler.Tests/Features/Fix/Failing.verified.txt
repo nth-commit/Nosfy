@@ -10,20 +10,20 @@ error NOSFY010 (27,5): FIX002 example "marked in the wrong place": expected FIX0
   27 |     example "marked in the wrong place" ```
      |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY010 (51,9): FIX003 fix example 1 ("on a field"): the fixed code differs from the 'becomes' block at line 3: expected '    private int count;', but the fix wrote '    private int _count;'
-  51 |         example 1
-     |         ^^^^^^^^^
+error NOSFY010 (51,9): FIX003 fix example "on a field": the fixed code differs from the 'becomes' block at line 3: expected '    private int count;', but the fix wrote '    private int _count;'
+  51 |         example "on a field"
+     |         ^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY010 (68,9): FIX004 fix example: the fix renamed the document to "OrderService.cs"; say so with 'becomes in "OrderService.cs"'
-  68 |         example in "Service.cs" ```
-     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+error NOSFY010 (66,9): FIX004 fix example: the fix renamed the document to "OrderService.cs"; say so with 'becomes in "OrderService.cs"'
+  66 |         example file="Service.cs" ```
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY010 (75,9): FIX004 fix example: the 'becomes' block is in "Orders.cs", but the fix left the document in "OrderService.cs"
-  75 |         example in "Service.cs" ```
-     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+error NOSFY010 (73,9): FIX004 fix example: the 'becomes' block is in "Orders.cs", but the fix left the document in "OrderService.cs"
+  73 |         example file="Service.cs" ```
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error CS0117 (102,46): FIX005 fix example, its 'becomes' block: 'Trace' does not contain a definition for 'TraceInformatio'
- 102 |                 public void Greet() => Trace.TraceInformatio(/* TODO(FIX005): Pass the message */);
+error CS0117 (100,46): FIX005 fix example, its 'becomes' block: 'Trace' does not contain a definition for 'TraceInformatio'
+ 100 |                 public void Greet() => Trace.TraceInformatio(/* TODO(FIX005): Pass the message */);
      |                                              ^^^^^^^^^^^^^^^
 
 reported FIX001 (warning) (6,16): No Obsolete
@@ -38,16 +38,16 @@ reported FIX003 (warning) (45,16): No NonSerialized
   45 |             [[|System.NonSerialized|]]
      |                ^^^^^^^^^^^^^^^^^^^^
 
-reported FIX004 (warning) (69,28): One type per file
-  69 |             public class [|OrderService|] { }
+reported FIX004 (warning) (67,28): One type per file
+  67 |             public class [|OrderService|] { }
      |                            ^^^^^^^^^^^^
 
-reported FIX004 (warning) (76,28): One type per file
-  76 |             public class [|OrderService|] { }
+reported FIX004 (warning) (74,28): One type per file
+  74 |             public class [|OrderService|] { }
      |                            ^^^^^^^^^^^^
 
-reported FIX005 (warning) (94,57): No Console.WriteLine
-  94 |                 public void Greet() => System.Console.[|WriteLine|]("Hello");
+reported FIX005 (warning) (92,57): No Console.WriteLine
+  92 |                 public void Greet() => System.Console.[|WriteLine|]("Hello");
      |                                                         ^^^^^^^^^
 
 fixed FIX001 (6,16): Remove [Obsolete]
@@ -58,16 +58,16 @@ fixed FIX003 (45,16): Remove [NonSerialized]
   45 |             [[|System.NonSerialized|]]
      |                ^^^^^^^^^^^^^^^^^^^^
 
-fixed FIX004 (69,28): Rename file to OrderService.cs
-  69 |             public class [|OrderService|] { }
+fixed FIX004 (67,28): Rename file to OrderService.cs
+  67 |             public class [|OrderService|] { }
      |                            ^^^^^^^^^^^^
 
-fixed FIX004 (76,28): Rename file to OrderService.cs
-  76 |             public class [|OrderService|] { }
+fixed FIX004 (74,28): Rename file to OrderService.cs
+  74 |             public class [|OrderService|] { }
      |                            ^^^^^^^^^^^^
 
-fixed FIX005 (94,57): Log it
-  94 |                 public void Greet() => System.Console.[|WriteLine|]("Hello");
+fixed FIX005 (92,57): Log it
+  92 |                 public void Greet() => System.Console.[|WriteLine|]("Hello");
      |                                                         ^^^^^^^^^
 
 Examples: 1 passed, 7 failed.

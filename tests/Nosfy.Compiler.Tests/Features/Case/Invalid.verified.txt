@@ -1,4 +1,4 @@
-error NOSFY003 (4,17): Unknown placeholder '{nope}' in message; use {symbol}, {target}, {site}, {rule} or {expected}
+error NOSFY003 (4,17): Unknown placeholder '{nope}' in message; use {rule}, {symbol}, {declaration}, {member}, {attribute}, {modifier}, {file}, {from}, {to}, {expected} or {name}
    4 |         message "{nope} is used"
      |                 ^^^^^^^^^^^^^^^^
 

@@ -1,97 +1,97 @@
-reported IN001 (warning) (34,19): Report.Print() uses System.Console
-  34 |                 [|Console|].WriteLine("print");
+reported IN001 (warning) (33,19): Report.Print() uses System.Console
+  33 |                 [|Console|].WriteLine("print");
      |                   ^^^^^^^
 
-reported IN001 (warning) (36,35): Report.Print() uses System.Console
-  36 |                 void Local() => [|Console|].WriteLine("local");
+reported IN001 (warning) (35,35): Report.Print() uses System.Console
+  35 |                 void Local() => [|Console|].WriteLine("local");
      |                                   ^^^^^^^
 
-reported IN001 (warning) (37,41): Report.Print() uses System.Console
-  37 |                 Action lambda = () => [|Console|].WriteLine("lambda");
+reported IN001 (warning) (36,41): Report.Print() uses System.Console
+  36 |                 Action lambda = () => [|Console|].WriteLine("lambda");
      |                                         ^^^^^^^
 
-reported IN002 (warning) (56,25): In a property
-  56 |                 get { [|Console|].WriteLine("get"); return _name; }
+reported IN002 (warning) (54,25): In a property
+  54 |                 get { [|Console|].WriteLine("get"); return _name; }
      |                         ^^^^^^^
 
-reported IN002 (warning) (57,25): In a property
-  57 |                 set { [|Console|].WriteLine(value); _name = value; }
+reported IN002 (warning) (55,25): In a property
+  55 |                 set { [|Console|].WriteLine(value); _name = value; }
      |                         ^^^^^^^
 
-reported IN002 (warning) (60,35): In a property
-  60 |             public int Width => [|Console|].WindowWidth;
+reported IN002 (warning) (58,35): In a property
+  58 |             public int Width => [|Console|].WindowWidth;
      |                                   ^^^^^^^
 
-reported IN002 (warning) (62,48): In a property
-  62 |             public string this[int index] => [|Console|].Title;
+reported IN002 (warning) (60,48): In a property
+  60 |             public string this[int index] => [|Console|].Title;
      |                                                ^^^^^^^
 
-reported IN003 (warning) (78,29): In a parameter
-  78 |             public Logger([|TextWriter|] output) { }
+reported IN003 (warning) (75,29): In a parameter
+  75 |             public Logger([|TextWriter|] output) { }
      |                             ^^^^^^^^^^
 
-reported IN003 (warning) (80,33): In a parameter
-  80 |             public void Write([|TextWriter|] writer, string text) { }
+reported IN003 (warning) (77,33): In a parameter
+  77 |             public void Write([|TextWriter|] writer, string text) { }
      |                                 ^^^^^^^^^^
 
-reported IN003 (warning) (82,65): In a parameter
-  82 |             public System.Func<TextWriter, int> Measure() => ([|TextWriter|] w) => 0;
+reported IN003 (warning) (79,65): In a parameter
+  79 |             public System.Func<TextWriter, int> Measure() => ([|TextWriter|] w) => 0;
      |                                                                 ^^^^^^^^^^
 
-reported IN004 (warning) (98,23): In a field
-  98 |             private [|TextWriter|] _output = [|TextWriter|].Null;
+reported IN004 (warning) (94,23): In a field
+  94 |             private [|TextWriter|] _output = [|TextWriter|].Null;
      |                       ^^^^^^^^^^
 
-reported IN004 (warning) (98,48): In a field
-  98 |             private [|TextWriter|] _output = [|TextWriter|].Null;
+reported IN004 (warning) (94,48): In a field
+  94 |             private [|TextWriter|] _output = [|TextWriter|].Null;
      |                                                ^^^^^^^^^^
 
-reported IN004 (warning) (99,23): In a field
-  99 |             private [|TextWriter|] _first, _second;
+reported IN004 (warning) (95,23): In a field
+  95 |             private [|TextWriter|] _first, _second;
      |                       ^^^^^^^^^^
 
-reported IN005 (warning) (122,19): In a local
- 122 |                 [|TextWriter|] writer = [|TextWriter|].Null;
+reported IN005 (warning) (117,19): In a local
+ 117 |                 [|TextWriter|] writer = [|TextWriter|].Null;
      |                   ^^^^^^^^^^
 
-reported IN005 (warning) (122,43): In a local
- 122 |                 [|TextWriter|] writer = [|TextWriter|].Null;
+reported IN005 (warning) (117,43): In a local
+ 117 |                 [|TextWriter|] writer = [|TextWriter|].Null;
      |                                           ^^^^^^^^^^
 
-reported IN005 (warning) (123,31): In a local
- 123 |                 var other = [|TextWriter|].Null;
+reported IN005 (warning) (118,31): In a local
+ 118 |                 var other = [|TextWriter|].Null;
      |                               ^^^^^^^^^^
 
-reported IN006 (warning) (138,38): In a class, however deep
- 138 |         public class OrderFailed : [|Exception|] { }
+reported IN006 (warning) (132,38): In a class, however deep
+ 132 |         public class OrderFailed : [|Exception|] { }
      |                                      ^^^^^^^^^
 
-reported IN006 (warning) (149,26): In a class, however deep
- 149 |                 public [|Exception|] Error;
+reported IN006 (warning) (143,26): In a class, however deep
+ 143 |                 public [|Exception|] Error;
      |                          ^^^^^^^^^
 
-reported IN007 (warning) (164,47): In a namespace
- 164 |                 public void Get() => System.[|Console|].WriteLine("get");
+reported IN007 (warning) (157,47): In a namespace
+ 157 |                 public void Get() => System.[|Console|].WriteLine("get");
      |                                               ^^^^^^^
 
-reported IN008 (warning) (186,45): Not in a method
- 186 |             private readonly int _width = [|Console|].WindowWidth;
+reported IN008 (warning) (179,45): Not in a method
+ 179 |             private readonly int _width = [|Console|].WindowWidth;
      |                                             ^^^^^^^
 
-reported IN009 (warning) (205,47): In a selector, and in conditions
- 205 |                 public void Get() => System.[|Console|].WriteLine("get");
+reported IN009 (warning) (198,47): Inside a selector
+ 198 |                 public void Get() => System.[|Console|].WriteLine("get");
      |                                               ^^^^^^^
 
-reported IN010 (warning) (231,34): An occurrence and where it is, in one line
- 231 |             public Logger() => [|Console|].WriteLine("new");
-     |                                  ^^^^^^^
+reported IN010 (warning) (226,38): Each occurrence where it is
+ 226 |                 public Logger() => [|Console|].WriteLine("new");
+     |                                      ^^^^^^^
 
-reported IN010 (warning) (233,37): An occurrence and where it is, in one line
- 233 |             public void Write() { [|TextWriter|] writer = [|TextWriter|].Null; }
-     |                                     ^^^^^^^^^^
+reported IN010 (warning) (243,41): Each occurrence where it is
+ 243 |                 public void Write() { [|TextWriter|] writer = [|TextWriter|].Null; }
+     |                                         ^^^^^^^^^^
 
-reported IN010 (warning) (233,61): An occurrence and where it is, in one line
- 233 |             public void Write() { [|TextWriter|] writer = [|TextWriter|].Null; }
-     |                                                             ^^^^^^^^^^
+reported IN010 (warning) (243,65): Each occurrence where it is
+ 243 |                 public void Write() { [|TextWriter|] writer = [|TextWriter|].Null; }
+     |                                                                 ^^^^^^^^^^
 
-Examples: 11 passed, 0 failed.
+Examples: 12 passed, 0 failed.

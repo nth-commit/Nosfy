@@ -1,0 +1,17 @@
+error NOSFY001 (2,21): Expected a test, such as a name, a kind or a modifier, found 'in'; a selector tests a symbol on its own; write 'declared in X' for the declarations around it
+   2 | selector InOrders = in Contoso.Orders
+     |                     ^^
+
+error NOSFY001 (5,25): 'inside' is a clause of an effect, and a selector tests a symbol on its own; to test the declarations around it, write 'declared in', as in 'declared in Contoso.Domain'
+   5 | selector InsideOrders = inside Contoso.Orders
+     |                         ^^^^^^
+
+error NOSFY001 (7,31): Expected a test, such as a name, a kind or a modifier, found the end of the line
+   7 | selector Nothing = declared in
+     |                               ^
+
+error NOSFY001 (12,9): Expected the occurrence, or a clause: 'on', 'inside', 'outside', 'via', 'not via' or 'where', found 'declared'; 'declared in' tests the declarations around a symbol; for where an occurrence is written, write 'inside X'
+  12 |         declared in Contoso.Cli
+     |         ^^^^^^^^
+
+No analyzer generated.

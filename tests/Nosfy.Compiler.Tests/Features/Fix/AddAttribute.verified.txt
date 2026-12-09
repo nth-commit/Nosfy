@@ -1,5 +1,5 @@
-reported ADD001 (warning) (22,28): DTOs are serializable
-  22 |             public class [|OrderDto|] { }
+reported ADD001 (warning) (23,28): DTOs are serializable
+  23 |             public class [|OrderDto|] { }
      |                            ^^^^^^^^
 
 reported ADD002 (warning) (45,49): Console only in code the debugger skips
@@ -14,20 +14,20 @@ reported ADD003 (warning) (87,68): Read the clock in UTC
   87 |                 public System.DateTime Read() => System.DateTime.[|Now|];
      |                                                                    ^^^
 
-reported ADD004 (warning) (112,49): Console only in code the debugger steps over
- 112 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
+reported ADD004 (warning) (111,49): Console only in code the debugger steps over
+ 111 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
      |                                                 ^^^^^^^
 
-reported ADD005 (warning) (136,49): Console only in code the debugger skips, said in brackets
- 136 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
+reported ADD005 (warning) (134,49): Console only in code the debugger skips, said in brackets
+ 134 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
      |                                                 ^^^^^^^
 
-reported ADD006 (warning) (159,28): Types say what they are
- 159 |             public class [|Order|] { }
+reported ADD006 (warning) (156,28): Types say what they are
+ 156 |             public class [|Order|] { }
      |                            ^^^^^
 
-fixed ADD001 (22,28): Mark Contoso.Dtos.OrderDto [Serializable]
-  22 |             public class [|OrderDto|] { }
+fixed ADD001 (23,28): Mark Contoso.Dtos.OrderDto [Serializable]
+  23 |             public class [|OrderDto|] { }
      |                            ^^^^^^^^
 
 fixed ADD002 (45,49): Mark Greeter.Greet()
@@ -42,16 +42,16 @@ fixed ADD003 (87,68): Use UtcNow and say so
   87 |                 public System.DateTime Read() => System.DateTime.[|Now|];
      |                                                                    ^^^
 
-fixed ADD004 (112,49): Mark Greeter.Greet()
- 112 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
+fixed ADD004 (111,49): Mark Greeter.Greet()
+ 111 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
      |                                                 ^^^^^^^
 
-fixed ADD005 (136,49): Mark Greeter.Greet()
- 136 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
+fixed ADD005 (134,49): Mark Greeter.Greet()
+ 134 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
      |                                                 ^^^^^^^
 
-fixed ADD006 (159,28): Describe Order
- 159 |             public class [|Order|] { }
+fixed ADD006 (156,28): Describe Order
+ 156 |             public class [|Order|] { }
      |                            ^^^^^
 
 Examples: 7 passed, 0 failed.

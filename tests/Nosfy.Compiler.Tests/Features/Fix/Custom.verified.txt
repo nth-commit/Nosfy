@@ -1,5 +1,5 @@
-error NOSFY010 (83,9): FIX003 fix example "the becomes block still raises the rule", its 'becomes' block: expected no FIX003, but it was reported: (3,39) FIX003 A fix that leaves the diagnostic
-  83 |         example "the becomes block still raises the rule" ```
+error NOSFY010 (84,9): FIX003 fix example "the becomes block still raises the rule", its 'becomes' block: expected no FIX003, but it was reported: (3,39) FIX003 A fix that leaves the diagnostic
+  84 |         example "the becomes block still raises the rule" ```
      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 reported FIX001 (warning) (20,38): Write to the debugger
@@ -10,16 +10,16 @@ reported FIX001 (warning) (21,38): Write to the debugger
   21 |                     System.Console.[|WriteLine|](42);
      |                                      ^^^^^^^^^
 
-reported FIX002 (warning) (51,16): No Obsolete
-  51 |             [[|System.Obsolete|]]
+reported FIX002 (warning) (52,16): No Obsolete
+  52 |             [[|System.Obsolete|]]
      |                ^^^^^^^^^^^^^^^
 
-reported FIX003 (warning) (86,53): A fix that leaves the diagnostic
-  86 |                 public void M() => System.Console.[|Write|]("x");
+reported FIX003 (warning) (87,53): A fix that leaves the diagnostic
+  87 |                 public void M() => System.Console.[|Write|]("x");
      |                                                     ^^^^^
 
-reported FIX003 (warning) (92,51): A fix that leaves the diagnostic
-  92 |                 public void M() => System.Console.Write("x");
+reported FIX003 (warning) (93,51): A fix that leaves the diagnostic
+  93 |                 public void M() => System.Console.Write("x");
      |                                                   ^^^^^
 
 fixed FIX001 (20,38): Use Debug.WriteLine
@@ -30,16 +30,16 @@ fixed FIX001 (21,38): Use Debug.WriteLine
   21 |                     System.Console.[|WriteLine|](42);
      |                                      ^^^^^^^^^
 
-fixed FIX002 (51,16): Remove [Obsolete]
-  51 |             [[|System.Obsolete|]]
+fixed FIX002 (52,16): Remove [Obsolete]
+  52 |             [[|System.Obsolete|]]
      |                ^^^^^^^^^^^^^^^
 
-fixed FIX002 (51,16): Hide Order.Save() from IntelliSense
-  51 |             [[|System.Obsolete|]]
+fixed FIX002 (52,16): Hide Order.Save() from IntelliSense
+  52 |             [[|System.Obsolete|]]
      |                ^^^^^^^^^^^^^^^
 
-fixed FIX003 (86,53): Do nothing
-  86 |                 public void M() => System.Console.[|Write|]("x");
+fixed FIX003 (87,53): Do nothing
+  87 |                 public void M() => System.Console.[|Write|]("x");
      |                                                     ^^^^^
 
 Examples: 5 passed, 1 failed.

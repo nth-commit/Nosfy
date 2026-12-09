@@ -1,25 +1,33 @@
-error NOSFY003 (2,5): A 'require' needs 'when' or 'in' to say which declarations must have 'modifier sealed', as in 'require modifier sealed' and 'when class' in an 'effect' block
+error NOSFY003 (2,5): A 'require' needs 'on' to say which declarations must have 'modifier sealed', as in 'require modifier sealed' with 'on class' under it
    2 |     require modifier sealed
      |     ^^^^^^^
 
-error NOSFY003 (6,17): This rule's declarations are namespaces, which can't be 'sealed', so it would never report; 'modifier sealed' goes on classes, methods, properties and events
-   6 |         require modifier sealed
-     |                 ^^^^^^^^^^^^^^^
+error NOSFY003 (5,13): This rule's declarations are namespaces, which can't be 'sealed', so it would never report; 'modifier sealed' goes on classes, methods, properties and events
+   5 |     require modifier sealed
+     |             ^^^^^^^^^^^^^^^
 
-error NOSFY003 (11,17): This rule's declarations are classes and interfaces, which can't be 'async', so it would never report; 'modifier async' goes on methods and local functions
-  11 |         require modifier async
-     |                 ^^^^^^^^^^^^^^
+error NOSFY003 (9,13): This rule's declarations are classes and interfaces, which can't be 'async', so it would never report; 'modifier async' goes on methods and local functions
+   9 |     require modifier async
+     |             ^^^^^^^^^^^^^^
 
-error NOSFY003 (15,5): A 'require' needs what each declaration must have, such as 'modifier sealed', 'attribute Serializable', 'suffix "Async"', 'file "{name}.cs"' or 'implements System.IDisposable'
-  15 |     require System.Console
-     |     ^^^^^^^
+error NOSFY003 (13,13): A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report references, write 'forbid reference …'
+  13 |     require reference System.Console
+     |             ^^^^^^^^^
 
-error NOSFY003 (20,17): A const needs a constant value, so adding the keyword can't meet 'require modifier const'; use 'forbid' for the declarations that must not be const
-  20 |         require modifier const
-     |                 ^^^^^^^^^^^^^^
+error NOSFY003 (17,13): A const needs a constant value, so adding the keyword can't meet 'require modifier const'; use 'forbid' for the declarations that must not be const
+  17 |     require modifier const
+     |             ^^^^^^^^^^^^^^
 
-error NOSFY003 (25,16): This rule's declarations are classes and structs, which can't be 'virtual', so it would never report; 'modifier virtual' goes on methods, properties and events
-  25 |         forbid modifier virtual
-     |                ^^^^^^^^^^^^^^^^
+error NOSFY001 (21,5): Expected a setting, an effect ('forbid' or 'require'), 'case', 'fix' or an example, found identifier 'effect'; there is no 'effect' block: write 'forbid' or 'require', then the occurrence and its clauses, as in 'forbid reference System.Console' with 'inside method' under it
+  21 |     effect
+     |     ^^^^^^
+
+error NOSFY001 (27,9): Expected the occurrence, or a clause: 'on', 'inside', 'outside', 'via', 'not via' or 'where', found identifier 'when'; 'when' is now 'on', which tests the declaration that owns the part, as in 'require modifier sealed' with 'on class' under it
+  27 |         when class
+     |         ^^^^
+
+error NOSFY003 (30,12): This rule's declarations are classes and structs, which can't be 'virtual', so it would never report; 'modifier virtual' goes on methods, properties and events
+  30 |     forbid modifier virtual
+     |            ^^^^^^^^^^^^^^^^
 
 No analyzer generated.

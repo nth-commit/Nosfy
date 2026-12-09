@@ -1,5 +1,5 @@
-error NOSFY011 (4,12): 'Data.DbContext' (System.Data.DbContext) doesn't name a namespace, type or member in the examples' references (netstandard2.0)
-   4 |     forbid Data.DbContext
-     |            ^^^^^^^^^^^^^^
+error NOSFY011 (4,22): 'Data.DbContext' (System.Data.DbContext) doesn't name a namespace, type or member in the examples' references (netstandard2.0)
+   4 |     forbid reference Data.DbContext
+     |                      ^^^^^^^^^^^^^^
 
 Examples: 0 passed, 0 failed.

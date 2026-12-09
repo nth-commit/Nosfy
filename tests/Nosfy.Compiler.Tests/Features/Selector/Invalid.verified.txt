@@ -1,21 +1,33 @@
-error NOSFY003 (4,10): A selector named 'Controller' is already defined
-   4 | selector Controller
+error NOSFY003 (3,10): A selector named 'Controller' is already defined
+   3 | selector Controller
      |          ^^^^^^^^^^
 
-error NOSFY003 (8,5): 'to' can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; use 'in' for the declarations around it
-   8 |     to Contoso.Orders
-     |     ^^
+error NOSFY001 (7,5): 'inside' is a clause of an effect, and a selector tests a symbol on its own; to test the declarations around it, write 'declared in', as in 'declared in Contoso.Domain'
+   7 |     inside Contoso.Orders
+     |     ^^^^^^
 
-error NOSFY003 (11,14): 'to' can't be used here: selectors, and the operands of 'in', 'to', 'derives', 'implements', 'returns', 'as' and 'via', test a symbol on its own; use 'in' for the declarations around it
-  11 |     derives (to class)
-     |              ^^
+error NOSFY001 (10,10): 'on' is a clause of an effect, and a selector tests a symbol on its own; to test the declarations around it, write 'declared in', as in 'declared in Contoso.Domain'
+  10 |     base on class
+     |          ^^
 
-error NOSFY003 (14,5): No selector is named 'Missing'; a single name must be a selector or a C# type keyword such as 'bool'
-  14 |     Missing
-     |     ^^^^^^^
+error NOSFY003 (12,20): No selector or alias is named 'Missing'; write a symbol's full name, as in 'Contoso.Orders.Missing', or declare a selector, as in 'selector Missing = class'
+  12 | selector Unknown = Missing
+     |                    ^^^^^^^
 
-error NOSFY001 (17,11): Expected the end of the line, found ','
-  17 |     class ,
+error NOSFY001 (15,11): Expected the end of the line, found ','
+  15 |     class ,
      |           ^
+
+error NOSFY001 (17,17): Expected a test, such as a name, a kind or a modifier, found the end of the line
+  17 | selector Empty =
+     |                 ^
+
+error NOSFY001 (20,5): A selector written with '=' has its test on that line, and only examples under it; to write its tests on lines of their own, leave out the '=' and indent them under the selector's name
+  20 |     struct
+     |     ^^^^^^
+
+error NOSFY001 (22,20): Expected a test, such as a name, a kind or a modifier, found '('; parentheses only hold a parameter list after a name or kind; to group tests, put them on lines of their own, indented under the line they refine
+  22 | selector Grouped = (class or struct)
+     |                    ^
 
 No analyzer generated.

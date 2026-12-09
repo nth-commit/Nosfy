@@ -1,85 +1,85 @@
-error NOSFY003 (7,45): Nothing binds '$T'; bind it in an 'implements' or 'derives' condition under 'when', as in 'when class implements IValidator<$T>', or write '_' for any type
-   7 |         require implements Contoso.IHandler<$T>
-     |                                             ^^
+error NOSFY003 (6,35): Nothing binds '$T'; bind it in a 'base' line under 'on', as in 'on class' with 'base IValidator<$T>' under it, or write '_' for any type
+   6 |     require base Contoso.IHandler<$T>
+     |                                   ^^
 
-error NOSFY002 (13,50): A type variable inside 'or', 'either', 'not' or 'neither' under 'when' is not supported by this version of the rules compiler
-  13 |         when class implements Contoso.IValidator<$T> or struct implements Contoso.IValidator<$T>
-     |                                                  ^^
+error NOSFY003 (10,35): Nothing binds '$T'; bind it in a 'base' line under 'on', as in 'on class' with 'base IValidator<$T>' under it, or write '_' for any type
+  10 |     require base Contoso.IHandler<$T>
+     |                                   ^^
 
-error NOSFY002 (13,94): A type variable inside 'or', 'either', 'not' or 'neither' under 'when' is not supported by this version of the rules compiler
-  13 |         when class implements Contoso.IValidator<$T> or struct implements Contoso.IValidator<$T>
-     |                                                                                              ^^
-
-error NOSFY002 (20,47): A type variable inside 'or', 'either', 'not' or 'neither' under 'when' is not supported by this version of the rules compiler
-  20 |             not implements Contoso.IValidator<$T>
-     |                                               ^^
-
-error NOSFY002 (25,51): A type variable inside 'or', 'either', 'not' or 'neither' under 'when' is not supported by this version of the rules compiler
-  25 |         when class implements (Contoso.IValidator<$T> or Contoso.ICommandValidator<$T>)
-     |                                                   ^^
-
-error NOSFY002 (25,84): A type variable inside 'or', 'either', 'not' or 'neither' under 'when' is not supported by this version of the rules compiler
-  25 |         when class implements (Contoso.IValidator<$T> or Contoso.ICommandValidator<$T>)
-     |                                                                                    ^^
-
-error NOSFY002 (33,47): A type variable inside 'or', 'either', 'not' or 'neither' under 'when' is not supported by this version of the rules compiler
-  33 |                 implements Contoso.IValidator<$T>
-     |                                               ^^
-
-error NOSFY002 (34,47): A type variable inside 'or', 'either', 'not' or 'neither' under 'when' is not supported by this version of the rules compiler
-  34 |                 derives Contoso.ValidatorBase<$T>
-     |                                               ^^
-
-error NOSFY002 (39,47): A type variable in a condition other than 'implements' or 'derives' is not supported by this version of the rules compiler
-  39 |         when class returns Contoso.IValidator<$T>
-     |                                               ^^
-
-error NOSFY002 (44,42): A type variable under 'in' or 'to' is not supported by this version of the rules compiler
-  44 |         in implements Contoso.IValidator<$T>
-     |                                          ^^
-
-error NOSFY002 (48,31): A type variable in a 'forbid' is not supported by this version of the rules compiler
-  48 |     forbid Contoso.IValidator<$T>
-     |                               ^^
-
-error NOSFY002 (52,37): A type variable in a 'restrict' is not supported by this version of the rules compiler
-  52 |         restrict Contoso.IValidator<$T>
+error NOSFY002 (12,37): A type variable in a test other than a 'base' line under 'on' is not supported by this version of the rules compiler
+  12 |             base Contoso.IValidator<$T> or base Contoso.ICommandValidator<$T>
      |                                     ^^
 
-error NOSFY002 (58,50): A type variable in a 'require' whose occurrence isn't 'implements' or 'derives' is not supported by this version of the rules compiler
-  58 |         when class implements Contoso.IValidator<$T>
-     |                                                  ^^
+error NOSFY002 (12,75): A type variable in a test other than a 'base' line under 'on' is not supported by this version of the rules compiler
+  12 |             base Contoso.IValidator<$T> or base Contoso.ICommandValidator<$T>
+     |                                                                           ^^
 
-error NOSFY002 (62,77): A type variable inside another type argument, as in 'IHandler<List<$T>>', is not supported by this version of the rules compiler
-  62 |         require implements Contoso.IHandler<System.Collections.Generic.List<$T>>
-     |                                                                             ^^
+error NOSFY002 (17,41): A type variable in a test other than a 'base' line under 'on' is not supported by this version of the rules compiler
+  17 |             not base Contoso.IValidator<$T>
+     |                                         ^^
 
-error NOSFY002 (63,82): A type variable inside another type argument, as in 'IHandler<List<$T>>', is not supported by this version of the rules compiler
-  63 |         when class implements Contoso.IValidator<System.Collections.Generic.List<$T>>
-     |                                                                                  ^^
+error NOSFY002 (23,48): A type variable in a test other than a 'base' line under 'on' is not supported by this version of the rules compiler
+  23 |                 base Contoso.ICommandValidator<$T>
+     |                                                ^^
 
-error NOSFY002 (65,50): A type variable in a selector is not supported by this version of the rules compiler
-  65 | selector Validator implements Contoso.IValidator<$T>
-     |                                                  ^^
+error NOSFY002 (29,41): A type variable in a test other than a 'base' line under 'on' is not supported by this version of the rules compiler
+  29 |                 base Contoso.IValidator<$T>
+     |                                         ^^
 
-error NOSFY003 (68,13): Unknown placeholder '{$U}' in message; this rule's effect binds {$T}
-  68 |     message "{symbol} validates {$U}"
-     |             ^^^^^^^^^^^^^^^^^^^^^^^^^
+error NOSFY002 (30,44): A type variable in a test other than a 'base' line under 'on' is not supported by this version of the rules compiler
+  30 |                 base Contoso.ValidatorBase<$T>
+     |                                            ^^
 
-error NOSFY003 (75,13): Unknown placeholder '{$T}' in message; this rule's effect binds no type variables
-  75 |     message "{symbol} lacks {$T}"
-     |             ^^^^^^^^^^^^^^^^^^^^^
+error NOSFY002 (35,44): A type variable in a test other than a 'base' line under 'on' is not supported by this version of the rules compiler
+  35 |             declared in Contoso.IValidator<$T>
+     |                                            ^^
 
-error NOSFY003 (88,9): Unknown placeholder '{$U}' in fix title; this rule's effect binds {$T}
-  88 |     fix "Mark {symbol} obsolete until it handles {$U}"
-     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+error NOSFY002 (41,37): A type variable in a test other than a 'base' line under 'on' is not supported by this version of the rules compiler
+  41 |             base Contoso.IValidator<$T>
+     |                                     ^^
 
-error NOSFY001 (93,28): Expected a condition, found '$'; a type variable such as '$T' stands for a type argument, as in 'IHandler<$T>'
-  93 |         require implements $T
-     |                            ^
+error NOSFY002 (44,41): A type variable in a 'forbid' is not supported by this version of the rules compiler
+  44 |     forbid reference Contoso.IValidator<$T>
+     |                                         ^^
 
-error NOSFY001 (98,45): '$' starts a type variable, and its name follows with nothing between, as in 'IHandler<$T>'
-  98 |         require implements Contoso.IHandler<$ T>
-     |                                             ^
+error NOSFY002 (47,41): A type variable in a 'forbid' is not supported by this version of the rules compiler
+  47 |     forbid reference Contoso.IValidator<$T>
+     |                                         ^^
+
+error NOSFY002 (53,37): A type variable in a 'require' whose occurrence isn't 'base' is not supported by this version of the rules compiler
+  53 |             base Contoso.IValidator<$T>
+     |                                     ^^
+
+error NOSFY002 (56,67): A type variable inside another type argument, as in 'IHandler<List<$T>>', is not supported by this version of the rules compiler
+  56 |     require base Contoso.IHandler<System.Collections.Generic.List<$T>>
+     |                                                                   ^^
+
+error NOSFY002 (58,69): A type variable inside another type argument, as in 'IHandler<List<$T>>', is not supported by this version of the rules compiler
+  58 |             base Contoso.IValidator<System.Collections.Generic.List<$T>>
+     |                                                                     ^^
+
+error NOSFY002 (60,46): A type variable in a selector is not supported by this version of the rules compiler
+  60 | selector Validator = base Contoso.IValidator<$T>
+     |                                              ^^
+
+error NOSFY003 (63,13): Unknown placeholder '{$U}' in message; this rule's effect binds {$T}
+  63 |     message "{declaration} validates {$U}"
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (70,13): Unknown placeholder '{$T}' in message; this rule's effect binds no type variables
+  70 |     message "{declaration} lacks {$T}"
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (81,9): Unknown placeholder '{$U}' in fix title; this rule's effect binds {$T}
+  81 |     fix "Mark {declaration} obsolete until it handles {$U}"
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY001 (85,18): Expected a test, such as a name, a kind or a modifier, found '$'; a type variable such as '$T' stands for a type argument, as in 'IHandler<$T>'
+  85 |     require base $T
+     |                  ^
+
+error NOSFY001 (90,35): '$' starts a type variable, and its name follows with nothing between, as in 'IHandler<$T>'
+  90 |     require base Contoso.IHandler<$ T>
+     |                                   ^
 
 No analyzer generated.

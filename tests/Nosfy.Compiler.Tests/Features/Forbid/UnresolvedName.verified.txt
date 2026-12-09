@@ -1,6 +1,6 @@
-error NOSFY011 (4,12): 'System.Consol' doesn't name a namespace, type or member in the examples' references (netstandard2.0)
-   4 |     forbid System.Consol
-     |            ^^^^^^^^^^^^^
+error NOSFY011 (4,22): 'System.Consol' doesn't name a namespace, type or member in the examples' references (netstandard2.0)
+   4 |     forbid reference System.Consol
+     |                      ^^^^^^^^^^^^^
 
 reported FBD002 (warning) (19,41): Spelled right
   19 |             public void M() => System.[|Console|].WriteLine();

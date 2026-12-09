@@ -1,17 +1,21 @@
-error NOSFY003 (2,12): No selector is named 'Unknown'; a single name must be a selector or a C# type keyword such as 'bool'
-   2 |     forbid Unknown
-     |            ^^^^^^^
+error NOSFY003 (2,22): No selector or alias is named 'Unknown'; write a symbol's full name, as in 'Contoso.Orders.Unknown', or declare a selector, as in 'selector Unknown = class'
+   2 |     forbid reference Unknown
+     |                      ^^^^^^^
 
-error NOSFY003 (5,49): Write 'Dictionary<_, _>' for any type arguments; '_' stands for one
-   5 |     forbid System.Collections.Generic.Dictionary<,>
-     |                                                 ^^^
+error NOSFY003 (5,59): Write 'Dictionary<_, _>' for any type arguments; '_' stands for one
+   5 |     forbid reference System.Collections.Generic.Dictionary<,>
+     |                                                           ^^^
 
-error NOSFY003 (8,5): A 'forbid' needs what it forbids, such as a name or a selector, or an 'in' for everything in a place, as in 'forbid' and 'in Contoso.Domain' in an 'effect' block
-   8 |     forbid
-     |     ^^^^^^
+error NOSFY001 (8,21): Expected a test, such as a name, a kind or a modifier, found the end of the line
+   8 |     forbid reference
+     |                     ^
 
-error NOSFY001 (11,27): Expected the end of the line, found ','
-  11 |     forbid System.Console ,
-     |                           ^
+error NOSFY001 (11,37): Expected the end of the line, found ','
+  11 |     forbid reference System.Console ,
+     |                                     ^
+
+error NOSFY001 (14,12): Expected what the effect flags: 'reference', 'conversion', an attribute such as '[System.Obsolete]', 'modifier', a name test such as 'suffix="Async"', 'file=' or 'base', found identifier 'System'; to report where a symbol is used, write 'reference' before it, as in 'forbid reference System.Console'
+  14 |     forbid System.Console
+     |            ^^^^^^
 
 No analyzer generated.

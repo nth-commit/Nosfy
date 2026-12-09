@@ -1,19 +1,20 @@
-// `add attribute "T"` adds the attributes the template writes, one or several
-// separated by commas, in brackets of their own after the declaration's other
-// attributes. The template may write those brackets itself. Names written in full get a
-// using directive and their short form. Where a rule flags declarations, the
-// attribute goes on the flagged declaration. Where it flags references, it goes
-// on the member around the reference (`on site`, the default) or its type
-// (`on site type`). A fix's actions apply in order, as one code action.
+// `add [A]` adds the attributes the brackets hold, one or several separated by commas.
+// They go in brackets of their own after the declaration's other attributes.
+// The brackets hold C#, so quotes inside them need no escaping.
+// Names written in full get a using directive and their short form.
+// Where a rule flags a declaration part, the attribute goes on the flagged declaration.
+// Where a rule flags references, it goes on the member around the reference.
+// `to member` says so; it is the default.
+// `to type` puts it on the member's type instead.
+// A fix's actions apply in order, as one code action.
 
 rule ADD001 "DTOs are serializable"
-    effect
-        require attribute System.Serializable
-        in Contoso.Dtos.**
-        when class
+    require [System.Serializable]
+        inside Contoso.Dtos.**
+        on class
 
-    fix "Mark {symbol} [Serializable]"
-        add attribute "global::System.Serializable"
+    fix "Mark {declaration} [Serializable]"
+        add [global::System.Serializable]
 
         example ```
             namespace Contoso.Dtos;
@@ -32,12 +33,11 @@ rule ADD001 "DTOs are serializable"
             ```
 
 rule ADD002 "Console only in code the debugger skips"
-    effect
-        restrict System.Console
-        to attribute System.Diagnostics.DebuggerNonUserCode
+    forbid reference System.Console
+        outside [System.Diagnostics.DebuggerNonUserCode]
 
-    fix "Mark {site}"
-        add attribute "global::System.Diagnostics.DebuggerNonUserCode" on site
+    fix "Mark {member}"
+        add [global::System.Diagnostics.DebuggerNonUserCode] to member
 
         example "on the member around the reference" ```
             public class Greeter
@@ -56,7 +56,7 @@ rule ADD002 "Console only in code the debugger skips"
             ```
 
     fix "Mark the type"
-        add attribute "global::System.Diagnostics.DebuggerNonUserCode" on site type
+        add [global::System.Diagnostics.DebuggerNonUserCode] to type
 
         example "on the type around the reference" ```
             public class Greeter
@@ -75,11 +75,11 @@ rule ADD002 "Console only in code the debugger skips"
             ```
 
 rule ADD003 "Read the clock in UTC"
-    forbid System.DateTime.Now
+    forbid reference System.DateTime.Now
 
     fix "Use UtcNow and say so"
-        substitute "global::System.DateTime.UtcNow"
-        add attribute "global::System.ComponentModel.Description(\"Reads the clock in UTC\")"
+        replace with `global::System.DateTime.UtcNow`
+        add [global::System.ComponentModel.Description("Reads the clock in UTC")]
 
         example "the second action finds the member after the first changed it" ```
             public class Clock
@@ -99,12 +99,11 @@ rule ADD003 "Read the clock in UTC"
             ```
 
 rule ADD004 "Console only in code the debugger steps over"
-    effect
-        restrict System.Console
-        to attribute System.Diagnostics.DebuggerStepThrough
+    forbid reference System.Console
+        outside [System.Diagnostics.DebuggerStepThrough]
 
-    fix "Mark {site}"
-        add attribute "global::System.Diagnostics.DebuggerNonUserCode, global::System.Diagnostics.DebuggerStepThrough"
+    fix "Mark {member}"
+        add [global::System.Diagnostics.DebuggerNonUserCode, global::System.Diagnostics.DebuggerStepThrough]
 
         example "several attributes in one pair of brackets" ```
             public class Greeter
@@ -123,12 +122,11 @@ rule ADD004 "Console only in code the debugger steps over"
             ```
 
 rule ADD005 "Console only in code the debugger skips, said in brackets"
-    effect
-        restrict System.Console
-        to attribute System.Diagnostics.DebuggerNonUserCode
+    forbid reference System.Console
+        outside [System.Diagnostics.DebuggerNonUserCode]
 
-    fix "Mark {site}"
-        add attribute "[global::System.Diagnostics.DebuggerNonUserCode, global::System.ComponentModel.Description(\"Writes to [stdout]\")]"
+    fix "Mark {member}"
+        add [global::System.Diagnostics.DebuggerNonUserCode, global::System.ComponentModel.Description("Writes to [stdout]")]
 
         example "the template writes its own brackets" ```
             public class Greeter
@@ -148,12 +146,11 @@ rule ADD005 "Console only in code the debugger skips, said in brackets"
             ```
 
 rule ADD006 "Types say what they are"
-    effect
-        require attribute System.ComponentModel.Description
-        when class
+    require [System.ComponentModel.Description]
+        on class
 
-    fix "Describe {symbol}"
-        add attribute "global::System.ComponentModel.Description(\"The {name} type\")"
+    fix "Describe {declaration}"
+        add [global::System.ComponentModel.Description("The {name} type")]
 
         example "{name} is the flagged declaration's simple name" ```
             public class [|Order|] { }

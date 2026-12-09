@@ -1,17 +1,22 @@
-selector Controller
-    class
+selector Controller = class
 
 selector Controller
     struct
 
 selector Allowed
-    to Contoso.Orders
+    inside Contoso.Orders
 
 selector Related
-    derives (to class)
+    base on class
 
-selector Unknown
-    Missing
+selector Unknown = Missing
 
 selector Broken
     class ,
+
+selector Empty =
+
+selector Both = class
+    struct
+
+selector Grouped = (class or struct)

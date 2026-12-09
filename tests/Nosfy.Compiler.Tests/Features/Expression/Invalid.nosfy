@@ -1,17 +1,26 @@
 namespace Contoso.Expression
 
-selector Translated
-    expression
+// `expression` is a place an occurrence is written in, so it follows 'inside' or 'outside'.
+selector Translated = expression
 
-rule BAD001 "Expression in the operand of in"
-    effect
-        forbid System.Console
-        in expression
+rule BAD001 "Expression among the reference's tests"
+    forbid
+        reference System.Console
+            expression
 
 rule BAD002 "Expression with an attribute occurrence"
-    effect
-        forbid attribute System.ObsoleteAttribute
-        when expression
+    forbid [System.ObsoleteAttribute]
+        on method
+        inside expression
 
-rule BAD003 "Expression on a side of as"
-    forbid System.Linq.IQueryable<_> as not expression
+rule BAD003 "Expression on a side of a conversion"
+    forbid conversion System.Linq.IQueryable<_> to expression
+
+rule BAD004 "Expression among the tests of 'inside'"
+    forbid reference System.Console
+        inside method
+            expression
+
+rule BAD005 "The earlier bare 'expression' clause"
+    forbid reference System.Console
+        not expression

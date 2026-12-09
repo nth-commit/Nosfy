@@ -5,20 +5,18 @@ selector Itself
     class
     not Itself
 
-selector Ping
-    Pong or class
+selector Ping = Pong or class
 
-selector Pong
-    Ping
+selector Pong = Ping
 
 selector First
     Second
 
 selector Second
-    derives Third
+    base Third
 
 selector Third
-    in First
+    declared in First
 
 // Referring to a selector in a loop is fine on its own.
 selector Outside

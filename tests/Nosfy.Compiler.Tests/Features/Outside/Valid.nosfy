@@ -1,9 +1,8 @@
 target "net8.0"
 
-// `restrict X to P` forbids X, except where the reference is in P: inside, or
-// attached to, a declaration that matches P. A reference is also allowed where
-// a declaration around it matches X's own conditions, so infrastructure may use
-// infrastructure.
+// `forbid reference X` with `outside P` reports X except inside, or attached to, a declaration
+// that matches P. Nothing else is allowed. For infrastructure to use infrastructure, `outside`
+// names it with `or`.
 
 prelude ```
     namespace Contoso.Data
@@ -15,15 +14,13 @@ prelude ```
     }
     ```
 
-selector Infrastructure
-    in Contoso.**.Infrastructure
+selector Infrastructure = declared in Contoso.**.Infrastructure
 
-rule RST001 "Infrastructure is used by infrastructure and composition code"
-    message "{site} uses {target}"
+rule OUT001 "Infrastructure is used by infrastructure and composition code"
+    message "{member} uses {symbol}"
 
-    effect
-        restrict Infrastructure
-        to Contoso.**.Composition
+    forbid reference Infrastructure
+        outside Contoso.**.Composition or Infrastructure
 
     example "the API layer reaches into infrastructure" ```
         namespace Contoso.Orders.Infrastructure
@@ -100,12 +97,12 @@ rule RST001 "Infrastructure is used by infrastructure and composition code"
         ```
 
 selector SystemClock
-    class **.SystemClock
+    class
+    **.SystemClock
 
-rule RST002 "Only the system clock reads the time"
-    effect
-        restrict System.DateTime.Now or System.DateTime.UtcNow
-        to SystemClock
+rule OUT002 "Only the system clock reads the time"
+    forbid reference System.DateTime.Now or System.DateTime.UtcNow
+        outside SystemClock
 
     example ```
         using System;
@@ -134,10 +131,9 @@ rule RST002 "Only the system clock reads the time"
         }
         ```
 
-rule RST003 "Console belongs to entry points and the CLI"
-    effect
-        restrict System.Console
-        to **.Main or Contoso.**.Cli
+rule OUT003 "Console belongs to entry points and the CLI"
+    forbid reference System.Console
+        outside **.Main or Contoso.**.Cli
 
     example ```
         namespace Contoso.Orders
@@ -167,12 +163,13 @@ rule RST003 "Console belongs to entry points and the CLI"
         }
         ```
 
-// The conditions can take lines of their own; they hold together.
-rule RST004 "Internal types stay with internal code and the composition root"
-    effect
-        restrict
-            type Contoso.**.Internal.*
-        to Contoso.**.Composition
+// The occurrence can take lines of its own. `outside` names the internal namespaces, so an
+// internal type may use another.
+rule OUT004 "Internal types stay with internal code and the composition root"
+    forbid
+        reference type
+            Contoso.**.Internal.*
+        outside Contoso.**.Composition or Contoso.**.Internal
 
     example "a type outside the internal namespaces" ```
         namespace Contoso.Orders.Internal
@@ -204,16 +201,13 @@ rule RST004 "Internal types stay with internal code and the composition root"
         }
         ```
 
-selector DataAccess
-    is Contoso.Data.IConnection
+selector DataAccess = any Contoso.Data.IConnection
 
-selector Repository
-    in Contoso.**.Repositories
+selector Repository = declared in Contoso.**.Repositories
 
-rule RST005 "Connections are used by repositories"
-    effect
-        restrict DataAccess
-        to Repository
+rule OUT005 "Connections are used by repositories"
+    forbid reference DataAccess
+        outside Repository or DataAccess
 
     example "a service takes a connection; calling its members is no reference to the type" ```
         namespace Contoso.Orders
@@ -243,6 +237,23 @@ rule RST005 "Connections are used by repositories"
                 public PooledConnection(Contoso.Data.IConnection inner) => _inner = inner;
 
                 public void Open() => _inner.Open();
+            }
+        }
+        ```
+
+// Without `or Infrastructure`, infrastructure using infrastructure is reported.
+rule OUT006 "Infrastructure is used by composition code only"
+    forbid reference Infrastructure
+        outside Contoso.**.Composition
+
+    example ```
+        namespace Contoso.Orders.Infrastructure
+        {
+            public class SqlConnectionFactory { }
+
+            public class SqlOrderStore
+            {
+                private readonly [|SqlConnectionFactory|] _connections = new [|SqlConnectionFactory|]();
             }
         }
         ```

@@ -1,45 +1,57 @@
-error NOSFY003 (3,17): A 'require' with 'word' can't say which name would satisfy it; require a 'prefix' or 'suffix', or use 'word' in a 'forbid'
-   3 |         require word "Order"
-     |                 ^^^^
+error NOSFY003 (2,13): A 'require' with 'word=' can't say which name would satisfy it; require a 'prefix=' or 'suffix=', or use 'word=' in a 'forbid'
+   2 |     require word="Order"
+     |             ^^^^^^^^^^^^
 
-error NOSFY003 (8,28): A name has one 'prefix' test, and this is its second; give the alternatives in one, as in 'prefix ("A" or "B")'
-   8 |         require prefix "I" prefix "T"
-     |                            ^^^^^^^^^^
+error NOSFY003 (6,24): A name has one 'prefix=', and this is its second; give the alternatives in one, separated by '|', as in 'prefix="A"|"B"'
+   6 |     require prefix="I" prefix="T"
+     |                        ^^^^^^^^^^
 
-error NOSFY003 (13,28): A name has one case, and this is its second 'case'
-  13 |         forbid case pascal case camel
-     |                            ^^^^^^^^^^
+error NOSFY003 (10,39): A name has one 'capitalization=', and this is its second; give the alternatives in one, separated by '|', as in 'capitalization=pascal_case|camel_case'
+  10 |     forbid capitalization=pascal_case capitalization=camel_case
+     |                                       ^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (18,24): An empty prefix holds for every name; give the text it must have
-  18 |         require prefix ""
-     |                        ^^
+error NOSFY003 (14,20): An empty prefix holds for every name; give the text it must have
+  14 |     require prefix=""
+     |                    ^^
 
-error NOSFY003 (23,35): A word has at least one letter or digit; give the word to look for
-  23 |         forbid word ("Manager" or "")
-     |                                   ^^
+error NOSFY003 (18,27): A word has at least one letter or digit; give the word to look for
+  18 |     forbid word="Manager"|""
+     |                           ^^
 
-error NOSFY003 (27,13): The '{expected}' placeholder is the name that a 'require' with name tests or 'file' asks for, and this message is for a rule that flags names
-  27 |     message "{symbol} should be {expected}"
-     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+error NOSFY003 (22,13): The '{expected}' placeholder is what a 'require' asks for, and this message is for a rule that flags names
+  22 |     message "{declaration} should be {expected}"
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (33,13): The '{expected}' placeholder is the name that a 'require' with name tests or 'file' asks for, and this message is for a rule that flags declarations that lack something
-  33 |     message "{symbol} should be {expected}"
-     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+error NOSFY003 (27,13): The '{expected}' placeholder is what a 'require' asks for, and this message is for a rule that flags modifiers
+  27 |     message "{declaration} should be {expected}"
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (40,28): Conditions on the declaration go in 'when', as in 'when method'
-  40 |         require prefix "I" modifier sealed
-     |                            ^^^^^^^^^^^^^^^
+error NOSFY001 (32,24): Expected the end of the line, found 'modifier'
+  32 |     require prefix="I" modifier sealed
+     |                        ^^^^^^^^
 
-error NOSFY003 (44,5): A 'require' needs 'when' or 'in' to say which declarations must have 'prefix "I"', as in 'require modifier sealed' and 'when class' in an 'effect' block
-  44 |     require prefix "I"
+error NOSFY003 (36,5): A 'require' needs 'on' to say which declarations must have 'prefix="I"', as in 'require prefix="I"' with 'on class' under it
+  36 |     require prefix="I"
      |     ^^^^^^^
 
-error NOSFY003 (51,9): There is no autofix for a rule 'forbid case …' or 'forbid word …'. The body of the fix must be defined
-  51 |     fix "Rename"
+error NOSFY003 (42,9): There is no autofix for a rule 'forbid capitalization=…' or 'forbid word=…'. The body of the fix must be defined
+  42 |     fix "Rename"
      |         ^^^^^^^^
 
-error NOSFY003 (57,16): A name has one 'prefix' test, and this is its second; give the alternatives in one, as in 'prefix ("A" or "B")'
-  57 |     prefix "I" prefix "T"
+error NOSFY003 (48,16): A name has one 'prefix=', and this is its second; give the alternatives in one, separated by '|', as in 'prefix="A"|"B"'
+  48 |     prefix="I" prefix="T"
      |                ^^^^^^^^^^
+
+error NOSFY001 (51,20): Expected '=', found string "I"; write 'prefix=' and the value, with nothing between, as in 'prefix="Async"'
+  51 |     require prefix "I"
+     |                    ^^^
+
+error NOSFY001 (55,40): Expected the end of the line, found 'case'; write 'capitalization=pascal_case', or another style
+  55 |     require capitalization=pascal_case case camel
+     |                                        ^^^^
+
+error NOSFY001 (59,28): Expected pascal_case, camel_case, all_upper, all_lower or first_word_upper, found identifier 'snake_case'
+  59 |     require capitalization=snake_case
+     |                            ^^^^^^^^^^
 
 No analyzer generated.

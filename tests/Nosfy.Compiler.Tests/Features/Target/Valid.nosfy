@@ -4,7 +4,7 @@
 target "net8.0"
 
 // A named prelude compiles to its own assembly against the target.
-prelude "Contoso.Clocks" ```
+prelude assembly="Contoso.Clocks" ```
     namespace Contoso.Clocks
     {
         public static class SystemClock
@@ -23,7 +23,7 @@ prelude ```
     ```
 
 rule TGT001 "Read the clock through TimeProvider"
-    forbid System.DateTime.UtcNow
+    forbid reference System.DateTime.UtcNow
 
     example "an example compiles against the target" ```
         public class Clock : IClock

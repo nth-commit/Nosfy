@@ -1,14 +1,26 @@
-rule IN001 "to belongs to restrict"
-    effect
-        forbid System.Console
-        to Contoso.Cli
+rule INS001 "The earlier 'in' clause"
+    forbid reference System.Console
+        in Contoso.Cli
 
-rule IN002 "Nothing after in"
-    effect
-        forbid System.Console
-        in
+rule INS002 "Nothing after inside"
+    forbid reference System.Console
+        inside
 
-rule IN003 "An unknown selector after in"
-    effect
-        forbid System.Console
-        in Controller
+rule INS003 "An unknown selector after inside"
+    forbid reference System.Console
+        inside Controller
+
+rule INS004 "inside not, for outside"
+    forbid reference System.Console
+        inside not Contoso.Cli
+
+rule INS005 "not outside, for inside"
+    forbid reference System.Console
+        not outside Contoso.Cli
+
+rule INS006 "A clause on the occurrence's line"
+    forbid reference System.Console inside method
+
+rule INS007 "A clause outside an effect"
+    forbid reference System.Console
+    inside method

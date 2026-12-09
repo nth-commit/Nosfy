@@ -1,19 +1,16 @@
-// The allowance tests a restrict's occurrence conditions a second time, but
-// each unresolved name is reported once. The rule's examples are skipped.
+// The occurrence and `outside` resolve their names once each. The rule's examples are skipped.
 
-rule RST001 "Unresolved names"
-    effect
-        restrict Contoso.Missing.Thing
-        to Contoso.Absent.Place
+rule OUT001 "Unresolved names"
+    forbid reference Contoso.Missing.Thing
+        outside Contoso.Absent.Place
 
     example ```
         public class Service { }
         ```
 
-rule RST002 "Resolves"
-    effect
-        restrict System.Console
-        to **.Main
+rule OUT002 "Resolves"
+    forbid reference System.Console
+        outside **.Main
 
     example ```
         public class Service

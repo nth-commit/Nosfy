@@ -1,11 +1,14 @@
-rule FBD001 "A single name is a selector"
-    forbid Unknown
+rule FBD001 "A single name is a selector or an alias"
+    forbid reference Unknown
 
 rule FBD002 "Open generics are written with '_'"
-    forbid System.Collections.Generic.Dictionary<,>
+    forbid reference System.Collections.Generic.Dictionary<,>
 
-rule FBD003 "A missing condition"
-    forbid
+rule FBD003 "A missing test"
+    forbid reference
 
 rule FBD004 "A stray token"
-    forbid System.Console ,
+    forbid reference System.Console ,
+
+rule FBD005 "A bare name after 'forbid'"
+    forbid System.Console

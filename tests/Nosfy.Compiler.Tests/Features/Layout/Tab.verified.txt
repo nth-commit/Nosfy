@@ -1,5 +1,5 @@
 error NOSFY001 (2,1): Indent with spaces, not tabs
-   2 |  forbid System.Console
+   2 |  forbid reference System.Console
      | ^
 
 No analyzer generated.

@@ -1,7 +1,7 @@
 target "net8.0"
 
 // `returns`: the return type, or the type of a property, field, parameter or
-// local, matches the operand.
+// local, matches the operand. A type name is exact; `any` includes its subtypes.
 
 selector Ints
     returns int
@@ -67,7 +67,7 @@ selector Void
         ```
 
 selector Arrays
-    returns System.Array
+    returns any System.Array
 
     // Array types derive from System.Array.
     example ```
@@ -98,7 +98,7 @@ selector Arrays
         ```
 
 selector Sequences
-    returns System.Collections.IEnumerable
+    returns any System.Collections.IEnumerable
 
     // string, arrays and lists all implement IEnumerable.
     example ```
@@ -159,7 +159,7 @@ selector Nullables
         ```
 
 selector Generic
-    returns typeparam
+    returns type_parameter
 
     example ```
         public class Order

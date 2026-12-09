@@ -1,57 +1,60 @@
 rule NIN001 "Require a word"
-    effect
-        require word "Order"
-        when class
+    require word="Order"
+        on class
 
 rule NIN002 "Two prefixes"
-    effect
-        require prefix "I" prefix "T"
-        when interface
+    require prefix="I" prefix="T"
+        on interface
 
 rule NIN003 "Two cases"
-    effect
-        forbid case pascal case camel
-        when class
+    forbid capitalization=pascal_case capitalization=camel_case
+        on class
 
 rule NIN004 "An empty prefix"
-    effect
-        require prefix ""
-        when interface
+    require prefix=""
+        on interface
 
 rule NIN005 "An empty word"
-    effect
-        forbid word ("Manager" or "")
-        when class
+    forbid word="Manager"|""
+        on class
 
 rule NIN006 "Expected in a forbid of a name"
-    message "{symbol} should be {expected}"
-    effect
-        forbid word "Manager"
-        when class
+    message "{declaration} should be {expected}"
+    forbid word="Manager"
+        on class
 
-rule NIN007 "Expected in a require of a modifier"
-    message "{symbol} should be {expected}"
-    effect
-        require modifier sealed
-        when class
+rule NIN007 "Expected in a forbid of a modifier"
+    message "{declaration} should be {expected}"
+    forbid modifier sealed
+        on class
 
 rule NIN008 "A name and a modifier"
-    effect
-        require prefix "I" modifier sealed
-        when class
+    require prefix="I" modifier sealed
+        on class
 
 rule NIN009 "Which declarations"
-    require prefix "I"
+    require prefix="I"
 
 rule NIN010 "No fix to derive"
-    effect
-        forbid word "Manager"
-        when class
+    forbid word="Manager"
+        on class
 
     fix "Rename"
 
 rule NIN012 "Two prefixes in a selector"
-    forbid Prefixed
+    forbid reference Prefixed
 
 selector Prefixed
-    prefix "I" prefix "T"
+    prefix="I" prefix="T"
+
+rule NIN013 "A name test written the old way"
+    require prefix "I"
+        on interface
+
+rule NIN014 "The old 'case'"
+    require capitalization=pascal_case case camel
+        on class
+
+rule NIN015 "An unknown capitalization"
+    require capitalization=snake_case
+        on class

@@ -5,7 +5,7 @@ rule RUL001 "Console output is reserved for the CLI"
     because "Services write through ILogger, so output can be filtered."
     help "https://example.com/rules/RUL001"
 
-    forbid System.Console
+    forbid reference System.Console
 
     example ```
         public class C
@@ -16,9 +16,9 @@ rule RUL001 "Console output is reserved for the CLI"
 
 rule RUL002 "Hidden rules still run their examples"
     severity hidden
-    message "{target} is discouraged"
+    message "{symbol} is discouraged"
 
-    forbid System.Environment.Exit
+    forbid reference System.Environment.Exit
 
     example ```
         public class C

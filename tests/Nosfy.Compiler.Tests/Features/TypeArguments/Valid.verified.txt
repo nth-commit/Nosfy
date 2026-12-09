@@ -2,16 +2,16 @@ reported TYA001 (warning) (23,67): A closed generic: one construction
   23 |             public object M() => new System.Collections.Generic.[|List<int>|]();
      |                                                                   ^^^^^^^^^
 
-reported TYA002 (warning) (108,38): Return types
- 108 |             public int M(C c) => c.[|Count|]().Result + c.Name().Result.Length;
+reported TYA002 (warning) (110,38): Return types
+ 110 |             public int M(C c) => c.[|Count|]().Result + c.Name().Result.Length;
      |                                      ^^^^^
 
-reported TYA003 (warning) (120,26): Parameter types
- 120 |                 string.[|Join|](", ", names) + string.Join(", ", numbers);
+reported TYA003 (warning) (121,26): Parameter types
+ 121 |                 string.[|Join|](", ", names) + string.Join(", ", numbers);
      |                          ^^^^
 
-reported TYA004 (warning) (134,25): Generic methods
- 134 |                 items.[|Cast<int>|]().Concat(items.Cast<long>().Select(x => (int)x));
+reported TYA004 (warning) (135,25): Generic methods
+ 135 |                 items.[|Cast<int>|]().Concat(items.Cast<long>().Select(x => (int)x));
      |                         ^^^^^^^^^
 
 matched CommandHandlers (42,24): class Returns

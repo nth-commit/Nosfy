@@ -2,8 +2,7 @@ target "net8.0"
 
 // `async` and `partial`.
 
-selector Async
-    async
+selector Async = async
 
     // Async methods and local functions. A method that returns a Task without
     // `async` isn't async.
@@ -29,8 +28,7 @@ selector Async
         public class Brush { }
         ```
 
-selector Partial
-    partial
+selector Partial = partial
 
     // Each part of a partial type declares the same type, so marking one part is
     // enough. A partial method's declaration and implementation are two symbols.

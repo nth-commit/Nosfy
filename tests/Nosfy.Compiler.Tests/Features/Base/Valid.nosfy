@@ -1,4 +1,4 @@
-alias Zoo Contoso.Zoo
+alias Zoo = Contoso.Zoo
 
 target "net8.0"
 
@@ -19,10 +19,10 @@ prelude ```
     }
     ```
 
-// `derives`: a strict base class matches the operand.
+// `base X` holds when a base class or an interface of the type, at any depth, matches X. The type
+// itself isn't its own base.
 
-selector Mammals
-    derives Zoo.Animal
+selector Mammals = base Zoo.Animal
 
     // A base class however far up. The base class itself doesn't derive from
     // itself, and it isn't declared here anyway.
@@ -43,11 +43,10 @@ selector Mammals
         public class Plain { }
         ```
 
-selector Classes
-    derives object
+selector Objects = base object
 
-    // Every class and record class derives from object. Structs, enums,
-    // interfaces and delegates never match `derives`.
+    // Every class, struct, enum and delegate has object as a base class, through System.ValueType,
+    // System.Enum or System.Delegate where it has those. An interface has no base class.
     example ```
         using Contoso.Zoo;
 
@@ -57,16 +56,15 @@ selector Classes
         public class [|IntBox|] : Box<int> { }
         public class [|Crate|]<T> : Box<T> { }
         public record [|Cat|] : Pet;
-        public record struct Size(int Width);
-        public struct Point { }
-        public enum Color { Red }
-        public delegate void Drawn();
+        public record struct [|Size|](int Width);
+        public struct [|Point|] { }
+        public enum [|Color|] { Red }
+        public delegate void [|Drawn|]();
         public interface IShape { }
         public class [|Plain|] { }
         ```
 
-selector Boxes
-    derives Zoo.Box<_>
+selector Boxes = base Zoo.Box<_>
 
     // An open generic matches every construction of it.
     example ```
@@ -86,8 +84,7 @@ selector Boxes
         public class Plain { }
         ```
 
-selector Pets
-    derives Zoo.Pet
+selector Pets = base Zoo.Pet
 
     // Records derive from records.
     example ```
@@ -107,10 +104,10 @@ selector Pets
         public class Plain { }
         ```
 
-selector ShapeLike
-    derives (abstract class)
+selector ShapeLike = base abstract class
 
-    // The operand is any condition, tested on each base class on its own.
+    // The operand is a test, tested on each base type on its own. System.ValueType, System.Enum
+    // and System.MulticastDelegate are abstract classes, so structs, enums and delegates match.
     example ```
         using Contoso.Zoo;
 
@@ -120,18 +117,17 @@ selector ShapeLike
         public class IntBox : Box<int> { }
         public class Crate<T> : Box<T> { }
         public record Cat : Pet;
-        public record struct Size(int Width);
-        public struct Point { }
-        public enum Color { Red }
-        public delegate void Drawn();
+        public record struct [|Size|](int Width);
+        public struct [|Point|] { }
+        public enum [|Color|] { Red }
+        public delegate void [|Drawn|]();
         public interface IShape { }
         public class Plain { }
         ```
 
-selector FromZoo
-    derives (in Contoso.Zoo)
+selector FromZoo = base declared in Contoso.Zoo
 
-    // `in` in the operand tests the declarations around the base class.
+    // `declared in` in the operand tests the declarations around the base type.
     example ```
         using Contoso.Zoo;
 
@@ -149,8 +145,7 @@ selector FromZoo
         public class Plain { }
         ```
 
-selector Puppies
-    derives Mammals
+selector Puppies = base Mammals
 
     // A selector as the operand.
     example ```
@@ -170,12 +165,10 @@ selector Puppies
         public class Plain { }
         ```
 
-selector ValueTypes
-    derives System.ValueType
+selector ValueTypes = base System.ValueType
 
-    // Structs derive from System.ValueType in metadata, but only classes and
-    // records match `derives`.
-    nonexample ```
+    // Structs and enums have System.ValueType as a base class.
+    example ```
         using Contoso.Zoo;
 
         public class Dog : Animal { }
@@ -184,9 +177,9 @@ selector ValueTypes
         public class IntBox : Box<int> { }
         public class Crate<T> : Box<T> { }
         public record Cat : Pet;
-        public record struct Size(int Width);
-        public struct Point { }
-        public enum Color { Red }
+        public record struct [|Size|](int Width);
+        public struct [|Point|] { }
+        public enum [|Color|] { Red }
         public delegate void Drawn();
         public interface IShape { }
         public class Plain { }

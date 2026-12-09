@@ -8,7 +8,7 @@ prelude ```
     ```
 
 rule TGT001 "Read the clock through TimeProvider"
-    forbid System.DateTime.UtcNow
+    forbid reference System.DateTime.UtcNow
 
     example ```
         public class Clock

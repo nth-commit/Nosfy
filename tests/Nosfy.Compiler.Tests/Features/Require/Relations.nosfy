@@ -1,14 +1,13 @@
-alias Requests Contoso.Requests
-alias Domain Contoso.Domain
+alias Requests = Contoso.Requests
+alias Domain = Contoso.Domain
 
 target "net8.0"
 
-// `require implements X` reports each class, struct or interface that matches
-// the other conditions and implements no interface matching X, directly or
-// not. `require derives X` reports each class that matches and has no base
-// class matching X, however far up. Neither tests a static class, an enum or a
-// delegate. X is a condition of its own, as the operand of `implements` and
-// `derives` is anywhere. The diagnostic goes on the declaration's identifier.
+// `require base X` reports each class, struct or interface that `on` matches
+// and has no base class or interface matching X, however far up. It doesn't
+// test a static class, an enum or a delegate. X is a test of its own, as the
+// operand of `base` is anywhere. `base X or base Y` asks for either one. The
+// diagnostic goes on the declaration's identifier.
 
 prelude ```
     namespace Contoso.Requests
@@ -41,11 +40,11 @@ prelude ```
     ```
 
 rule REL001 "Validators have a handler"
-    message "{symbol} must implement {target}"
+    message "{declaration} must implement {expected}"
 
-    effect
-        require implements (Requests.IHandler<_> or Requests.IHandler<_, _>)
-        when class implements Requests.IValidator<_>
+    require base Requests.IHandler<_> or base Requests.IHandler<_, _>
+        on class
+            base Requests.IValidator<_>
 
     example "a class with a validator and no handler" ```
         using Contoso.Requests;
@@ -75,12 +74,11 @@ rule REL001 "Validators have a handler"
         ```
 
 rule REL002 "Command handlers handle commands"
-    message "{symbol} must implement {target}"
+    message "{declaration} must implement {expected}"
 
-    effect
-        require implements Requests.IHandler<Requests.Command>
-        when
-            class implements Requests.IHandler<_>
+    require base Requests.IHandler<Requests.Command>
+        on class
+            base Requests.IHandler<_>
             not abstract
 
     example "a concrete type argument must match" ```
@@ -94,11 +92,10 @@ rule REL002 "Command handlers handle commands"
         ```
 
 rule REL003 "Connections are disposable"
-    message "{symbol} must implement {target}"
+    message "{declaration} must implement {expected}"
 
-    effect
-        require implements System.IDisposable
-        when suffix "Connection"
+    require base System.IDisposable
+        on suffix="Connection"
 
     example "classes, records, structs and interfaces are tested" ```
         public class [|SqlConnection|] { }
@@ -110,7 +107,7 @@ rule REL003 "Connections are disposable"
         public interface [|IConnection|] { }
         ```
 
-    nonexample "a name test after the relation tests the declaration" ```
+    nonexample "'on' tests the declaration" ```
         public class SqlConnection : System.IDisposable
         {
             public void Dispose() { }
@@ -135,11 +132,11 @@ rule REL003 "Connections are disposable"
         ```
 
 rule REL004 "Aggregates derive from AggregateRoot"
-    message "{symbol} must derive from {target}"
+    message "{declaration} must derive from {expected}"
 
-    effect
-        require derives Domain.AggregateRoot
-        when class suffix "Aggregate"
+    require base Domain.AggregateRoot
+        on class
+            suffix="Aggregate"
 
     example "the diagnostic is on the first declaration of a partial class, once" ```
         using Contoso.Domain;
@@ -164,13 +161,13 @@ rule REL004 "Aggregates derive from AggregateRoot"
         ```
 
 rule REL005 "Records are events"
-    message "{symbol} must derive from {target}"
+    message "{declaration} must derive from {expected}"
 
-    effect
-        require derives Domain.Event
-        when record
+    require base Domain.Event
+        on record
+            not struct
 
-    example "a record class is a class; a record struct has no base class and isn't tested" ```
+    example "'base' covers interfaces, so a record struct would be tested; 'not struct' leaves it out" ```
         using Contoso.Domain;
 
         public record [|Order|];
@@ -181,14 +178,13 @@ rule REL005 "Records are events"
         ```
 
 rule REL006 "In a namespace"
-    message "{symbol} must implement {target}"
+    message "{declaration} must implement {expected}"
 
-    effect
-        require implements System.IDisposable
-        in Contoso.Data
-        when class
+    require base System.IDisposable
+        on class
+        inside Contoso.Data
 
-    example "'in' limits the declarations tested" ```
+    example "'inside' limits the declarations tested" ```
         namespace Contoso.Data
         {
             public class [|Reader|] { }
@@ -201,13 +197,13 @@ rule REL006 "In a namespace"
         ```
 
 rule REL007 "Selectors as the required type"
-    message "{symbol} must implement {target}"
+    message "{declaration} must implement {expected}"
 
-    effect
-        require implements Handler
-        when class implements Requests.IValidator<_>
+    require base Handler
+        on class
+            base Requests.IValidator<_>
 
-    example "{target} is the operand as written when it isn't one name" ```
+    example "{expected} is the operand as written when it isn't one name" ```
         using Contoso.Requests;
 
         public class [|OnlyValidates|] : IValidator<Command> { }
@@ -217,12 +213,11 @@ rule REL007 "Selectors as the required type"
 
 rule REL008 "Cases"
     case
-        message "{symbol} must implement {target}"
+        message "{declaration} must implement {expected}"
 
-        effect
-            require implements System.IDisposable
-            in Contoso.Data
-            when class
+        require base System.IDisposable
+            on class
+            inside Contoso.Data
 
         example "the first case that matches reports, once" ```
             namespace Contoso.Data
@@ -232,12 +227,11 @@ rule REL008 "Cases"
             ```
 
     case
-        message "{symbol} must be '{target}'"
+        message "{declaration} must be '{expected}'"
 
-        effect
-            require modifier sealed
-            in Contoso.Data
-            when class
+        require modifier sealed
+            on class
+            inside Contoso.Data
 
         example "a class that is disposable and not sealed" ```
             namespace Contoso.Data
@@ -256,5 +250,4 @@ rule REL008 "Cases"
             }
             ```
 
-selector Handler
-    Requests.IHandler<_> or Requests.IHandler<_, _>
+selector Handler = Requests.IHandler<_> or Requests.IHandler<_, _>

@@ -1,8 +1,8 @@
 target "net8.0"
 
-// `in` on an effect tests the declarations around each reference: the innermost
-// one, and every one around it up to the namespaces. A reference belongs to the
-// declaration it is written in or attached to.
+// `inside` on an effect tests the declarations around each reference: the innermost one, and
+// every one around it up to the namespaces. A reference belongs to the declaration it is written
+// in or attached to. `outside` holds where `inside` doesn't.
 
 prelude ```
     namespace Contoso.Orders
@@ -12,11 +12,10 @@ prelude ```
     ```
 
 rule IN001 "In a method"
-    message "{site} uses {target}"
+    message "{member} uses {symbol}"
 
-    effect
-        forbid System.Console
-        in method
+    forbid reference System.Console
+        inside method
 
     example "local functions and lambdas are inside the method" ```
         using System;
@@ -40,9 +39,8 @@ rule IN001 "In a method"
         ```
 
 rule IN002 "In a property"
-    effect
-        forbid System.Console
-        in property
+    forbid reference System.Console
+        inside property
 
     example "accessors belong to their property; an indexer is a property" ```
         using System;
@@ -66,9 +64,8 @@ rule IN002 "In a property"
         ```
 
 rule IN003 "In a parameter"
-    effect
-        forbid System.IO.TextWriter
-        in parameter
+    forbid reference System.IO.TextWriter
+        inside parameter
 
     example "a parameter's type belongs to the parameter" ```
         using System.IO;
@@ -86,9 +83,8 @@ rule IN003 "In a parameter"
         ```
 
 rule IN004 "In a field"
-    effect
-        forbid System.IO.TextWriter
-        in field
+    forbid reference System.IO.TextWriter
+        inside field
 
     example "a field's type and initializer belong to the field" ```
         using System.IO;
@@ -106,9 +102,8 @@ rule IN004 "In a field"
         ```
 
 rule IN005 "In a local"
-    effect
-        forbid System.IO.TextWriter
-        in local
+    forbid reference System.IO.TextWriter
+        inside local
 
     example "a local's type and initializer belong to the local; a foreach's collection doesn't" ```
         using System.IO;
@@ -128,9 +123,8 @@ rule IN005 "In a local"
         ```
 
 rule IN006 "In a class, however deep"
-    effect
-        forbid System.Exception
-        in class
+    forbid reference System.Exception
+        inside class
 
     example "a base type belongs to the type; nested declarations are inside their outer ones" ```
         using System;
@@ -152,9 +146,8 @@ rule IN006 "In a class, however deep"
         ```
 
 rule IN007 "In a namespace"
-    effect
-        forbid System.Console
-        in Contoso.Orders
+    forbid reference System.Console
+        inside Contoso.Orders
 
     example "namespaces inside it count" ```
         namespace Contoso.Orders.Api
@@ -175,8 +168,8 @@ rule IN007 "In a namespace"
         ```
 
 rule IN008 "Not in a method"
-    forbid System.Console
-        not (in method)
+    forbid reference System.Console
+        outside method
 
     example ```
         using System;
@@ -190,12 +183,12 @@ rule IN008 "Not in a method"
         ```
 
 selector OrdersApi
-    class in Contoso.Orders
+    class
+    declared in Contoso.Orders
 
-rule IN009 "In a selector, and in conditions"
-    effect
-        forbid System.Console
-        in OrdersApi
+rule IN009 "Inside a selector"
+    forbid reference System.Console
+        inside OrdersApi
 
     example ```
         namespace Contoso.Orders
@@ -219,19 +212,34 @@ rule IN009 "In a selector, and in conditions"
         }
         ```
 
-rule IN010 "An occurrence and where it is, in one line"
-    forbid (System.Console in constructor) or (System.IO.TextWriter in method)
+// Two occurrences, each with its own place, are two cases of one rule.
+rule IN010 "Each occurrence where it is"
+    case
+        forbid reference System.Console
+            inside constructor
 
-    example ```
-        using System;
-        using System.IO;
+        example ```
+            using System;
 
-        public class Logger
-        {
-            public Logger() => [|Console|].WriteLine("new");
+            public class Logger
+            {
+                public Logger() => [|Console|].WriteLine("new");
 
-            public void Write() { [|TextWriter|] writer = [|TextWriter|].Null; }
+                public void Print() => Console.WriteLine("print");
+            }
+            ```
 
-            public void Print() => Console.WriteLine("print");
-        }
-        ```
+    case
+        forbid reference System.IO.TextWriter
+            inside method
+
+        example ```
+            using System.IO;
+
+            public class Logger
+            {
+                public Logger(TextWriter writer) { }
+
+                public void Write() { [|TextWriter|] writer = [|TextWriter|].Null; }
+            }
+            ```

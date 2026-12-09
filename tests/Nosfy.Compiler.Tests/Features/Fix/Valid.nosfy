@@ -1,13 +1,13 @@
-// A fix without actions is derived from the effect. For `forbid attribute A`,
-// and `restrict attribute A`, it removes the attribute. An example inside a
-// fix applies the fix to each diagnostic in its first block, which must raise
-// the rule at its marked spans. The result must equal the `becomes` block,
-// which must not raise the rule.
+// A fix without actions is derived from the effect.
+// For `forbid [A]`, it removes the attribute.
+// An example inside a fix applies the fix to each diagnostic in its code block.
+// That block must raise the rule at its marked spans.
+// The result must equal the `becomes` block, which must not raise the rule.
 
 rule FIX001 "No Obsolete"
-    forbid attribute System.Obsolete
+    forbid [System.Obsolete]
 
-    fix "Remove [Obsolete] from {symbol}"
+    fix "Remove [Obsolete] from {declaration}"
         example "alone in its brackets, on a line of its own" ```
             // An old order.
             [[|System.Obsolete|]]
@@ -45,9 +45,8 @@ rule FIX001 "No Obsolete"
             ```
 
 rule FIX002 "[Serializable] belongs on DTOs"
-    effect
-        restrict attribute System.Serializable
-        to Contoso.Dtos.**
+    forbid [System.Serializable]
+        outside Contoso.Dtos.**
 
     nonexample ```
         namespace Contoso.Dtos
@@ -75,10 +74,9 @@ rule FIX002 "[Serializable] belongs on DTOs"
 // A case's fixes apply to that case's diagnostics only.
 rule FIX003 "Obsolete types are deleted"
     case
-        message "{symbol} is an obsolete type; delete it"
-        effect
-            forbid attribute System.Obsolete
-            when class
+        message "{declaration} is an obsolete type; delete it"
+        forbid [System.Obsolete]
+            on class
 
         fix "Remove [Obsolete]"
             example "the method's attribute is the second case's" ```
@@ -98,8 +96,8 @@ rule FIX003 "Obsolete types are deleted"
                 ```
 
     case
-        message "{symbol} is obsolete"
-        forbid attribute System.Obsolete
+        message "{declaration} is obsolete"
+        forbid [System.Obsolete]
 
         example ```
             public class Order

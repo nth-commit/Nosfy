@@ -1,11 +1,15 @@
-// Comments and blank lines don't count for indentation.
+// Indented lines refine the line above. Comments and blank lines don't count
+// for indentation.
 
-rule LAY001 "No clock reads"
-    message "{target} reads the clock"
+rule LAY001 "No clock reads in methods"
+    message "{symbol} reads the clock"
 
-    // A parenthesized condition may span lines.
-    forbid (System.DateTime.Now
-            or System.DateTime.UtcNow)
+    // A comment at the rule's indentation.
+    forbid reference System.DateTime.Now or System.DateTime.UtcNow
+
+            // A comment indented further than the line after it.
+
+        inside method
 
     example ```
         public class C

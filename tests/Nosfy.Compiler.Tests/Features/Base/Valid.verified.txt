@@ -6,76 +6,120 @@ matched Mammals (33,24): class Puppy
   33 |         public class [|Puppy|] : Dog { }
      |                        ^^^^^
 
-matched Classes (54,24): class Dog
-  54 |         public class [|Dog|] : Animal { }
+matched Objects (53,24): class Dog
+  53 |         public class [|Dog|] : Animal { }
      |                        ^^^
 
-matched Classes (55,24): class Puppy
-  55 |         public class [|Puppy|] : Dog { }
+matched Objects (54,24): class Puppy
+  54 |         public class [|Puppy|] : Dog { }
      |                        ^^^^^
 
-matched Classes (56,24): class Circle
-  56 |         public class [|Circle|] : Shape { }
+matched Objects (55,24): class Circle
+  55 |         public class [|Circle|] : Shape { }
      |                        ^^^^^^
 
-matched Classes (57,24): class IntBox
-  57 |         public class [|IntBox|] : Box<int> { }
+matched Objects (56,24): class IntBox
+  56 |         public class [|IntBox|] : Box<int> { }
      |                        ^^^^^^
 
-matched Classes (58,24): class Crate<T>
-  58 |         public class [|Crate|]<T> : Box<T> { }
+matched Objects (57,24): class Crate<T>
+  57 |         public class [|Crate|]<T> : Box<T> { }
      |                        ^^^^^
 
-matched Classes (59,25): record Cat
-  59 |         public record [|Cat|] : Pet;
+matched Objects (58,25): record Cat
+  58 |         public record [|Cat|] : Pet;
      |                         ^^^
 
-matched Classes (65,24): class Plain
-  65 |         public class [|Plain|] { }
+matched Objects (59,32): record struct Size
+  59 |         public record struct [|Size|](int Width);
+     |                                ^^^^
+
+matched Objects (60,25): struct Point
+  60 |         public struct [|Point|] { }
+     |                         ^^^^^
+
+matched Objects (61,23): enum Color
+  61 |         public enum [|Color|] { Red }
+     |                       ^^^^^
+
+matched Objects (62,32): delegate Drawn
+  62 |         public delegate void [|Drawn|]();
+     |                                ^^^^^
+
+matched Objects (64,24): class Plain
+  64 |         public class [|Plain|] { }
      |                        ^^^^^
 
-matched Boxes (78,24): class IntBox
-  78 |         public class [|IntBox|] : Box<int> { }
+matched Boxes (76,24): class IntBox
+  76 |         public class [|IntBox|] : Box<int> { }
      |                        ^^^^^^
 
-matched Boxes (79,24): class Crate<T>
-  79 |         public class [|Crate|]<T> : Box<T> { }
+matched Boxes (77,24): class Crate<T>
+  77 |         public class [|Crate|]<T> : Box<T> { }
      |                        ^^^^^
 
-matched Pets (101,25): record Cat
- 101 |         public record [|Cat|] : Pet;
+matched Pets (98,25): record Cat
+  98 |         public record [|Cat|] : Pet;
      |                         ^^^
 
-matched ShapeLike (119,24): class Circle
- 119 |         public class [|Circle|] : Shape { }
+matched ShapeLike (116,24): class Circle
+ 116 |         public class [|Circle|] : Shape { }
      |                        ^^^^^^
 
-matched FromZoo (138,24): class Dog
- 138 |         public class [|Dog|] : Animal { }
+matched ShapeLike (120,32): record struct Size
+ 120 |         public record struct [|Size|](int Width);
+     |                                ^^^^
+
+matched ShapeLike (121,25): struct Point
+ 121 |         public struct [|Point|] { }
+     |                         ^^^^^
+
+matched ShapeLike (122,23): enum Color
+ 122 |         public enum [|Color|] { Red }
+     |                       ^^^^^
+
+matched ShapeLike (123,32): delegate Drawn
+ 123 |         public delegate void [|Drawn|]();
+     |                                ^^^^^
+
+matched FromZoo (134,24): class Dog
+ 134 |         public class [|Dog|] : Animal { }
      |                        ^^^
 
-matched FromZoo (139,24): class Puppy
- 139 |         public class [|Puppy|] : Dog { }
+matched FromZoo (135,24): class Puppy
+ 135 |         public class [|Puppy|] : Dog { }
      |                        ^^^^^
 
-matched FromZoo (140,24): class Circle
- 140 |         public class [|Circle|] : Shape { }
+matched FromZoo (136,24): class Circle
+ 136 |         public class [|Circle|] : Shape { }
      |                        ^^^^^^
 
-matched FromZoo (141,24): class IntBox
- 141 |         public class [|IntBox|] : Box<int> { }
+matched FromZoo (137,24): class IntBox
+ 137 |         public class [|IntBox|] : Box<int> { }
      |                        ^^^^^^
 
-matched FromZoo (142,24): class Crate<T>
- 142 |         public class [|Crate|]<T> : Box<T> { }
+matched FromZoo (138,24): class Crate<T>
+ 138 |         public class [|Crate|]<T> : Box<T> { }
      |                        ^^^^^
 
-matched FromZoo (143,25): record Cat
- 143 |         public record [|Cat|] : Pet;
+matched FromZoo (139,25): record Cat
+ 139 |         public record [|Cat|] : Pet;
      |                         ^^^
 
-matched Puppies (160,24): class Puppy
- 160 |         public class [|Puppy|] : Dog { }
+matched Puppies (155,24): class Puppy
+ 155 |         public class [|Puppy|] : Dog { }
      |                        ^^^^^
+
+matched ValueTypes (180,32): record struct Size
+ 180 |         public record struct [|Size|](int Width);
+     |                                ^^^^
+
+matched ValueTypes (181,25): struct Point
+ 181 |         public struct [|Point|] { }
+     |                         ^^^^^
+
+matched ValueTypes (182,23): enum Color
+ 182 |         public enum [|Color|] { Red }
+     |                       ^^^^^
 
 Examples: 8 passed, 0 failed.

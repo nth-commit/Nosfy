@@ -1,0 +1,25 @@
+error NOSFY001 (6,5): 'derives' is not a test; write 'base X', which holds when a base class or interface, at any depth, matches X
+   6 |     derives System.Exception
+     |     ^^^^^^^
+
+error NOSFY001 (9,5): 'implements' is not a test; write 'base X', which holds when a base class or interface, at any depth, matches X
+   9 |     implements System.IDisposable
+     |     ^^^^^^^^^^
+
+error NOSFY001 (12,5): 'is' is not a test; write 'any X' for X and the types deriving from or implementing it, or 'base X' for those types alone
+  12 |     is System.IO.Stream
+     |     ^^
+
+error NOSFY001 (14,24): Expected a test, such as a name, a kind or a modifier, found the end of the line
+  14 | selector Nothing = base
+     |                        ^
+
+error NOSFY003 (17,5): A 'require' needs 'on' to say which declarations must have 'base System.IDisposable', as in 'require base System.IDisposable' with 'on class' under it
+  17 |     require base System.IDisposable
+     |     ^^^^^^^
+
+error NOSFY003 (20,13): This rule's declarations are methods, which can't have a base class or interface, so it would never report; 'require base' goes on classes, structs and interfaces
+  20 |     require base System.IDisposable
+     |             ^^^^
+
+No analyzer generated.

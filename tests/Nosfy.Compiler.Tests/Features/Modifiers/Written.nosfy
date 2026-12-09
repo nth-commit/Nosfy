@@ -1,9 +1,9 @@
 target "net8.0"
 
 // `modifier M` tests the keyword as the declaration spells it. A bare `sealed`
-// tests what the symbol is, so a struct is sealed without saying so. Among an
-// effect's occurrence conditions, `modifier M` makes the occurrence that
-// keyword, and the effect's other conditions test the declaration that spells it.
+// tests what the symbol is, so a struct is sealed without saying so. As the
+// part an effect flags, `modifier M` is the keyword. `on` tests the declaration
+// that spells it.
 
 prelude ```
     namespace Contoso.Generated
@@ -12,8 +12,7 @@ prelude ```
     }
     ```
 
-selector SpelledSealed
-    modifier sealed
+selector SpelledSealed = modifier sealed
 
     example "a struct and an enum are sealed without spelling it" ```
         public sealed class [|Order|] { }
@@ -36,7 +35,7 @@ selector SpelledSealed
         ```
 
 rule MOD001 "Sealed as written"
-    message "{symbol} spells '{target}'"
+    message "{declaration} spells '{modifier}'"
 
     forbid modifier sealed
 
@@ -61,11 +60,9 @@ rule MOD001 "Sealed as written"
         ```
 
 rule MOD002 "Partial types outside generated code"
-    effect
-        forbid modifier partial
-        when
-            type
-            not (in Contoso.Generated)
+    forbid modifier partial
+        on type
+        outside Contoso.Generated
 
     example "each declaration of a partial type spells the keyword" ```
         namespace Contoso.Orders
@@ -92,9 +89,8 @@ rule MOD002 "Partial types outside generated code"
         ```
 
 rule MOD003 "Static fields"
-    effect
-        forbid modifier static
-        when field
+    forbid modifier static
+        on field
 
     example "a field's variables share its modifiers, and the keyword is reported once" ```
         public class Order

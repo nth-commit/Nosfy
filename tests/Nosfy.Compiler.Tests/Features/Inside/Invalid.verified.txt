@@ -1,13 +1,29 @@
-error NOSFY003 (4,9): 'to' belongs to 'restrict'; use 'in' to say where an occurrence is
-   4 |         to Contoso.Cli
+error NOSFY001 (3,9): Expected the occurrence, or a clause: 'on', 'inside', 'outside', 'via', 'not via' or 'where', found 'in'; write 'inside X' for where an occurrence is written, or 'declared in X' for the declarations around a symbol
+   3 |         in Contoso.Cli
      |         ^^
 
-error NOSFY001 (9,11): Expected a condition, found the end of the line
-   9 |         in
-     |           ^
+error NOSFY001 (7,15): Expected a test, such as a name, a kind or a modifier, found the end of the line
+   7 |         inside
+     |               ^
 
-error NOSFY003 (14,12): No selector is named 'Controller'; a single name must be a selector or a C# type keyword such as 'bool'
-  14 |         in Controller
-     |            ^^^^^^^^^^
+error NOSFY003 (11,16): No selector or alias is named 'Controller'; write a symbol's full name, as in 'Contoso.Orders.Controller', or declare a selector, as in 'selector Controller = class'
+  11 |         inside Controller
+     |                ^^^^^^^^^^
+
+error NOSFY003 (15,9): 'inside not …' would hold inside any declaration that doesn't match, such as a namespace around it; write 'outside Contoso.Cli' for no declaration around it to match
+  15 |         inside not Contoso.Cli
+     |         ^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (19,9): 'not outside' is 'inside'; write 'inside Contoso.Cli'
+  19 |         not outside Contoso.Cli
+     |         ^^^
+
+error NOSFY001 (22,37): 'inside' is a clause, so it goes on a line of its own under the verb, at the same indentation as the occurrence; to test the declarations around a symbol, write 'declared in'
+  22 |     forbid reference System.Console inside method
+     |                                     ^^^^^^
+
+error NOSFY001 (26,5): 'inside' is a clause of an effect, so it goes under 'forbid' or 'require', indented
+  26 |     inside method
+     |     ^^^^^^
 
 No analyzer generated.

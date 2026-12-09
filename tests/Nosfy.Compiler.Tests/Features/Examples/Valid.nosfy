@@ -1,7 +1,7 @@
 rule EXM001 "No Console"
-    message "{site} uses {target}"
+    message "{member} uses {symbol}"
 
-    forbid System.Console
+    forbid reference System.Console
 
     example "every marked span, and nothing else" ```
         public class Greeter
@@ -17,7 +17,7 @@ rule EXM001 "No Console"
         }
         ```
 
-    example "in a named document" in "Greeter.cs" ```
+    example "in a named document" file="Greeter.cs" ```
         public class Greeter
         {
             public void Greet() => System.[|Console|].WriteLine();

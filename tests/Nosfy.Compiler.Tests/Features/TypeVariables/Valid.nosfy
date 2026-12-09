@@ -1,11 +1,10 @@
 target "net8.0"
 
 // A type variable, as in `$T`, is a type argument that binds it. A `require
-// implements X` or `require derives X` binds its variables in its top-level
-// `implements` and `derives` conditions, and X uses them. Every use of `$T` in
-// one effect is the same type, and `_` stays any type. The conditions bind once
-// for each construction they match, and the declaration must have X for each
-// binding. Each binding that fails reports, at the base-list entry that bound
+// base X` binds its variables in the 'base' lines under 'on', and X uses them.
+// Every use of `$T` in one effect is the same type, and `_` stays any type. The
+// lines bind once for each construction they match, and the declaration must
+// have X for each binding. Each binding that fails reports, at the base-list entry that bound
 // it, or at the declaration's identifier when a base type brought it in.
 // `{$T}` prints the type `$T` is bound to.
 
@@ -29,11 +28,11 @@ prelude ```
     ```
 
 rule MIN010 "Implement a validator on its request's handler"
-    message "{site} validates {$T} but doesn't handle it"
+    message "{member} validates {$T} but doesn't handle it"
 
-    effect
-        require implements (Contoso.IHandler<$T> or Contoso.IHandler<$T, _>)
-        when class implements Contoso.IValidator<$T>
+    require base Contoso.IHandler<$T> or base Contoso.IHandler<$T, _>
+        on class
+            base Contoso.IValidator<$T>
 
     example "a handler of another interface, or of another request" ```
         using Contoso;
@@ -85,11 +84,11 @@ rule MIN010 "Implement a validator on its request's handler"
         ```
 
 rule MIN011 "A converter to its own type has a handler"
-    message "{symbol} converts {$T} to itself but doesn't handle it"
+    message "{declaration} converts {$T} to itself but doesn't handle it"
 
-    effect
-        require implements Contoso.IHandler<$T>
-        when class implements Contoso.IConverter<$T, $T>
+    require base Contoso.IHandler<$T>
+        on class
+            base Contoso.IConverter<$T, $T>
 
     example "both arguments are the same type" ```
         using Contoso;
@@ -104,11 +103,11 @@ rule MIN011 "A converter to its own type has a handler"
         ```
 
 rule MIN012 "A validator converts its request to itself"
-    message "{symbol} validates {$T} but doesn't convert it to itself"
+    message "{declaration} validates {$T} but doesn't convert it to itself"
 
-    effect
-        require implements Contoso.IConverter<$T, $T>
-        when class implements Contoso.IValidator<$T>
+    require base Contoso.IConverter<$T, $T>
+        on class
+            base Contoso.IValidator<$T>
 
     example "a converter to another type doesn't count" ```
         using Contoso;
@@ -123,15 +122,14 @@ rule MIN012 "A validator converts its request to itself"
         ```
 
 rule MIN013 "An entity has a repository"
-    message "{symbol} has key {$TKey} but no repository"
+    message "{declaration} has key {$TKey} but no repository"
 
-    effect
-        require implements Contoso.IRepository<_>
-        when
-            class derives Contoso.Entity<$TKey>
+    require base Contoso.IRepository<_>
+        on class
+            base Contoso.Entity<$TKey>
             not abstract
 
-    example "`derives` binds at any depth; a binding through a base class's own base reports at the identifier" ```
+    example "`base` binds at any depth; a binding through a base class's own base reports at the identifier" ```
         using Contoso;
 
         public class Order : [|Entity<int>|] { }
@@ -148,16 +146,15 @@ rule MIN013 "An entity has a repository"
         ```
 
 rule MIN014 "Validators and handlers pair up, with a fix"
-    message "{symbol} validates {$T} but doesn't handle it"
+    message "{declaration} validates {$T} but doesn't handle it"
 
-    effect
-        require implements Contoso.IHandler<$T>
-        when
-            class implements Contoso.IValidator<$T>
-            not attribute System.Obsolete
+    require base Contoso.IHandler<$T>
+        on class
+            base Contoso.IValidator<$T>
+            not [System.Obsolete]
 
-    fix "Mark {symbol} obsolete until it handles {$T}"
-        add attribute "global::System.Obsolete"
+    fix "Mark {declaration} obsolete until it handles {$T}"
+        add [global::System.Obsolete]
 
         example ```
             using Contoso;
@@ -173,11 +170,11 @@ rule MIN014 "Validators and handlers pair up, with a fix"
             ```
 
 rule MIN015 "Two variables"
-    message "{symbol} converts {$TFrom} to {$TTo} without handling {$TFrom}"
+    message "{declaration} converts {$TFrom} to {$TTo} without handling {$TFrom}"
 
-    effect
-        require implements Contoso.IHandler<$TFrom>
-        when class implements Contoso.IConverter<$TFrom, $TTo>
+    require base Contoso.IHandler<$TFrom>
+        on class
+            base Contoso.IConverter<$TFrom, $TTo>
 
     example ```
         using Contoso;

@@ -1,65 +1,65 @@
-reported SUB001 (warning) (18,68): Read the clock in UTC
-  18 |                 public System.DateTime Read() => System.DateTime.[|Now|];
+reported SUB001 (warning) (21,68): Read the clock in UTC
+  21 |                 public System.DateTime Read() => System.DateTime.[|Now|];
      |                                                                    ^^^
 
-reported SUB002 (warning) (41,36): No ArrayList
-  41 |                 private readonly [|ArrayList|] _items = new [|ArrayList|]();
+reported SUB002 (warning) (44,36): No ArrayList
+  44 |                 private readonly [|ArrayList|] _items = new [|ArrayList|]();
      |                                    ^^^^^^^^^
 
-reported SUB002 (warning) (41,63): No ArrayList
-  41 |                 private readonly [|ArrayList|] _items = new [|ArrayList|]();
+reported SUB002 (warning) (44,63): No ArrayList
+  44 |                 private readonly [|ArrayList|] _items = new [|ArrayList|]();
      |                                                               ^^^^^^^^^
 
-reported SUB003 (warning) (65,57): No Console.WriteLine
-  65 |                 public void Greet() => System.Console.[|WriteLine|]("Hello");
+reported SUB003 (warning) (68,57): No Console.WriteLine
+  68 |                 public void Greet() => System.Console.[|WriteLine|]("Hello");
      |                                                         ^^^^^^^^^
 
-reported SUB004 (warning) (86,67): No DateTime.Today
-  86 |                 public System.DateTime Day() => System.DateTime.[|Today|];
+reported SUB004 (warning) (89,67): No DateTime.Today
+  89 |                 public System.DateTime Day() => System.DateTime.[|Today|];
      |                                                                   ^^^^^
 
-reported SUB005 (warning) (107,60): Stamp in UTC
- 107 |                 public string Write() => System.DateTime.[|Now|].ToString();
+reported SUB005 (warning) (110,60): Stamp in UTC
+ 110 |                 public string Write() => System.DateTime.[|Now|].ToString();
      |                                                            ^^^
 
-reported SUB006 (warning) (128,68): Read the clock in UTC, by name
- 128 |                 public System.DateTime Read() => System.DateTime.[|Now|];
+reported SUB006 (warning) (131,68): Read the clock in UTC, by name
+ 131 |                 public System.DateTime Read() => System.DateTime.[|Now|];
      |                                                                    ^^^
 
-reported SUB007 (warning) (149,57): Write output through Trace
- 149 |                 public void Greet() => System.Console.[|WriteLine|]("Hello");
+reported SUB007 (warning) (152,57): Write output through Trace
+ 152 |                 public void Greet() => System.Console.[|WriteLine|]("Hello");
      |                                                         ^^^^^^^^^
 
-fixed SUB001 (18,68): Use UtcNow
-  18 |                 public System.DateTime Read() => System.DateTime.[|Now|];
+fixed SUB001 (21,68): Use UtcNow
+  21 |                 public System.DateTime Read() => System.DateTime.[|Now|];
      |                                                                    ^^^
 
-fixed SUB002 (41,36): Use List<object>
-  41 |                 private readonly [|ArrayList|] _items = new [|ArrayList|]();
+fixed SUB002 (44,36): Use List<object>
+  44 |                 private readonly [|ArrayList|] _items = new [|ArrayList|]();
      |                                    ^^^^^^^^^
 
-fixed SUB002 (41,63): Use List<object>
-  41 |                 private readonly [|ArrayList|] _items = new [|ArrayList|]();
+fixed SUB002 (44,63): Use List<object>
+  44 |                 private readonly [|ArrayList|] _items = new [|ArrayList|]();
      |                                                               ^^^^^^^^^
 
-fixed SUB003 (65,57): Log it
-  65 |                 public void Greet() => System.Console.[|WriteLine|]("Hello");
+fixed SUB003 (68,57): Log it
+  68 |                 public void Greet() => System.Console.[|WriteLine|]("Hello");
      |                                                         ^^^^^^^^^
 
-fixed SUB004 (86,67): Use the UTC date
-  86 |                 public System.DateTime Day() => System.DateTime.[|Today|];
+fixed SUB004 (89,67): Use the UTC date
+  89 |                 public System.DateTime Day() => System.DateTime.[|Today|];
      |                                                                   ^^^^^
 
-fixed SUB005 (107,60): Use an interpolated UtcNow
- 107 |                 public string Write() => System.DateTime.[|Now|].ToString();
+fixed SUB005 (110,60): Use an interpolated UtcNow
+ 110 |                 public string Write() => System.DateTime.[|Now|].ToString();
      |                                                            ^^^
 
-fixed SUB006 (128,68): Use the UTC property
- 128 |                 public System.DateTime Read() => System.DateTime.[|Now|];
+fixed SUB006 (131,68): Use the UTC property
+ 131 |                 public System.DateTime Read() => System.DateTime.[|Now|];
      |                                                                    ^^^
 
-fixed SUB007 (149,57): Use Trace
- 149 |                 public void Greet() => System.Console.[|WriteLine|]("Hello");
+fixed SUB007 (152,57): Use Trace
+ 152 |                 public void Greet() => System.Console.[|WriteLine|]("Hello");
      |                                                         ^^^^^^^^^
 
 Examples: 7 passed, 0 failed.

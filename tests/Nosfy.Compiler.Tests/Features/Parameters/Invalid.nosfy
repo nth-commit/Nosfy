@@ -1,7 +1,16 @@
-rule PAR001 "contains needs a type"
-    forbid System.Console.WriteLine
-        parameters contains ()
+rule PAR001 "'..' twice in a row"
+    forbid reference System.Console.WriteLine(.., ..)
 
 rule PAR002 "'_' is a type argument, not a parameter type"
-    forbid System.String.Join
-        parameters (string, _)
+    forbid reference System.String.Join(string, _)
+
+rule PAR003 "The old 'parameters' line"
+    forbid reference System.Console.WriteLine
+        parameters (string)
+
+rule PAR004 "The old 'parameters contains'"
+    forbid reference System.String.Join
+        parameters contains (char)
+
+rule PAR005 "A test other than a type name"
+    forbid reference System.String.Join(.., class, ..)

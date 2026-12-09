@@ -1,7 +1,8 @@
-// `parameters (T, …)` picks overloads by their parameter types, exactly and in
-// order. `parameters contains (T, …)` needs each type among the parameters.
-// A C# type keyword stands for its System type.
-alias Generic System.Collections.Generic
+// A parameter list after a name or kind, as in `WriteLine(string)`, picks
+// overloads by their parameter types, exactly and in order. `..` stands for any
+// run of parameters, including none, so `Join(.., char, ..)` needs a char among
+// them. A C# type keyword stands for its System type.
+alias Generic = System.Collections.Generic
 
 target "net8.0"
 
@@ -27,8 +28,7 @@ prelude ```
     ```
 
 rule PAR001 "Exactly these types, in order"
-    forbid System.Console.WriteLine
-        parameters (string)
+    forbid reference System.Console.WriteLine(string)
 
     example ```
         public class C
@@ -49,8 +49,7 @@ rule PAR001 "Exactly these types, in order"
         ```
 
 rule PAR002 "No parameters"
-    forbid System.Console.WriteLine
-        parameters ()
+    forbid reference System.Console.WriteLine()
 
     example ```
         public class C
@@ -67,8 +66,7 @@ rule PAR002 "No parameters"
         ```
 
 rule PAR003 "Each type among the parameters"
-    forbid System.String.Join
-        parameters contains (char)
+    forbid reference System.String.Join(.., char, ..)
 
     example ```
         public class C
@@ -85,8 +83,7 @@ rule PAR003 "Each type among the parameters"
         ```
 
 rule PAR004 "A generic type definition matches each construction"
-    forbid System.String.Join
-        parameters (string, Generic.IEnumerable<_>)
+    forbid reference System.String.Join(string, Generic.IEnumerable<_>)
 
     example "as declared, IEnumerable<string> and IEnumerable<T>" ```
         using System.Collections.Generic;
@@ -106,8 +103,7 @@ rule PAR004 "A generic type definition matches each construction"
         ```
 
 rule PAR005 "An extension method's receiver is its first parameter"
-    forbid Contoso.OrderExtensions.Archive
-        parameters (Contoso.Order, string)
+    forbid reference Contoso.OrderExtensions.Archive(Contoso.Order, string)
 
     example ```
         using Contoso;
@@ -132,8 +128,7 @@ rule PAR005 "An extension method's receiver is its first parameter"
         ```
 
 rule PAR006 "An indexer has parameters"
-    forbid Contoso.Ledger.*
-        parameters (string)
+    forbid reference Contoso.Ledger.*(string)
 
     example ```
         public class C
@@ -149,9 +144,7 @@ rule PAR006 "An indexer has parameters"
         }
         ```
 
-selector TakesOrder
-    method
-    parameters contains (Contoso.Order)
+selector TakesOrder = method(.., Contoso.Order, ..)
 
     example ```
         namespace Contoso.Shipping

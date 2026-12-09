@@ -1,22 +1,27 @@
-rule RST001 "Without to"
+rule OUT001 "The earlier 'restrict'"
     restrict System.Console
 
-rule RST002 "in before to"
-    effect
-        restrict System.Console
-        in Contoso.Orders
+rule OUT002 "The earlier 'to'"
+    forbid reference System.Console
         to Contoso.Cli
 
-rule RST004 "to under not"
-    restrict System.Console
-        not (to Contoso.Cli)
+rule OUT003 "Nothing after outside"
+    forbid reference System.Console
+        outside
 
-rule RST005 "to inside to"
-    effect
-        restrict System.Console
-        to Contoso.Cli to Contoso.Web
+rule OUT004 "Two places on one outside line"
+    forbid reference System.Console
+        outside Contoso.Cli Contoso.Web
 
-rule RST006 "Nothing before to"
-    effect
-        restrict
-        to Contoso.Cli
+rule OUT005 "not inside, for outside"
+    forbid reference System.Console
+        not inside Contoso.Cli
+
+rule OUT006 "outside with an attribute occurrence"
+    forbid [System.ObsoleteAttribute]
+        on method
+        outside expression
+
+rule OUT007 "outside not, for inside"
+    forbid reference System.Console
+        outside not Contoso.Cli

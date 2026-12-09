@@ -18,4 +18,4 @@ assembly "Contoso.Empty"
 assembly
 
 rule ASM001 "No Console"
-    forbid System.Console
+    forbid reference System.Console

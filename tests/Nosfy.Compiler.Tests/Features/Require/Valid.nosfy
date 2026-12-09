@@ -1,11 +1,12 @@
-alias Annotations Contoso.Annotations
+alias Annotations = Contoso.Annotations
 
 target "net8.0"
 
-// `require` reports each declaration that lacks a modifier or attribute. Its
-// other conditions say which declarations must have it. The analyzer tests
-// only declarations that can have it: a modifier where C# allows the keyword
-// and doesn't imply it, and an attribute where its AttributeUsage allows it.
+// `require` reports each declaration that lacks a modifier or attribute.
+// `on` says which declarations must have it, and `inside` or `outside` where
+// they are. The analyzer tests only declarations that can have it: a modifier
+// where C# allows the keyword and doesn't imply it, and an attribute where its
+// AttributeUsage allows it.
 
 prelude ```
     namespace Contoso.Annotations
@@ -27,15 +28,13 @@ prelude ```
     }
     ```
 
-selector Handler
-    implements Contoso.Handlers.IHandler
+selector Handler = base Contoso.Handlers.IHandler
 
 rule REQ001 "Handlers are sealed"
-    message "{symbol} must be '{target}'"
+    message "{declaration} must be '{expected}'"
 
-    effect
-        require modifier sealed
-        when Handler
+    require modifier sealed
+        on Handler
 
     example "the diagnostic is on the declaration's name" ```
         using Contoso.Handlers;
@@ -67,12 +66,11 @@ rule REQ001 "Handlers are sealed"
         ```
 
 rule REQ002 "Audited public methods"
-    message "{symbol} needs [{target}]"
+    message "{declaration} needs [{expected}]"
 
-    effect
-        require attribute Annotations.Audit
-        in Contoso.Orders
-        when public method
+    require [Annotations.Audit]
+        on public method
+        inside Contoso.Orders
 
     example "an attribute deriving from the one required meets it" ```
         using Contoso.Annotations;
@@ -94,7 +92,7 @@ rule REQ002 "Audited public methods"
         }
         ```
 
-    nonexample "'in' limits the rule to Contoso.Orders" ```
+    nonexample "'inside' limits the rule to Contoso.Orders" ```
         using Contoso.Annotations;
 
         namespace Contoso.Billing
@@ -107,9 +105,8 @@ rule REQ002 "Audited public methods"
         ```
 
 rule REQ003 "Private fields are readonly"
-    effect
-        require modifier readonly
-        when private field
+    require modifier readonly
+        on private field
 
     example "a const field can't be readonly, and each variable of a field is reported" ```
         public class Order
@@ -122,9 +119,8 @@ rule REQ003 "Private fields are readonly"
         ```
 
 rule REQ004 "Kinds that can't carry the attribute"
-    effect
-        require attribute Annotations.Audit
-        when type
+    require [Annotations.Audit]
+        on type
 
     example "AttributeUsage allows [Audit] on classes only, among types" ```
         using Contoso.Annotations;

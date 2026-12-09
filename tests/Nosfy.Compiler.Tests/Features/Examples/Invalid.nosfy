@@ -1,5 +1,5 @@
 rule EXM001 "Code block syntax"
-    forbid System.Console
+    forbid reference System.Console
 
     example ```python
         print("not C#")

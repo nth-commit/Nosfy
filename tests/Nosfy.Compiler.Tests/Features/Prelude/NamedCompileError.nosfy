@@ -1,4 +1,4 @@
-prelude "Contoso.Stubs" ```
+prelude assembly="Contoso.Stubs" ```
     namespace Contoso.Stubs
     {
         public class Clock
@@ -9,4 +9,4 @@ prelude "Contoso.Stubs" ```
     ```
 
 rule PRE001 "No Console"
-    forbid System.Console
+    forbid reference System.Console

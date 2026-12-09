@@ -1,17 +1,15 @@
-// `add M` and `remove M` change a declaration's modifiers. `add` puts the
-// keyword in the usual order of C# modifiers, and an access keyword replaces
-// the declaration's own. Where a rule flags declarations, the declaration is
-// the flagged one. Where it flags references, it is the member around the
-// reference (`on site`, the default) or its type (`on site type`).
+// `add K` and `remove K` change a declaration's modifiers.
+// `add` puts the keyword in the usual order of C# modifiers.
+// An access keyword replaces the declaration's own.
+// Where a rule flags a declaration part, the declaration is the flagged one.
+// Where a rule flags references, it is the member around the reference, or its type with `to type` or `from type`.
 
 rule MOD001 "Public classes are sealed"
-    effect
-        require modifier sealed
-        when
-            class
+    require modifier sealed
+        on class
             public
 
-    fix "Make {symbol} internal"
+    fix "Make {declaration} internal"
         add internal
 
         example "an access keyword replaces the declaration's own" ```
@@ -22,11 +20,10 @@ rule MOD001 "Public classes are sealed"
             ```
 
 rule MOD002 "No Console in static code"
-    effect
-        forbid System.Console
-        in static
+    forbid reference System.Console
+        inside static
 
-    fix "Make {site} an instance method"
+    fix "Make {member} an instance method"
         remove static
 
         example "from the member around the reference" ```

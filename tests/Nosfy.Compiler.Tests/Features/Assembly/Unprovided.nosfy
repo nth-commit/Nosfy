@@ -3,4 +3,4 @@ assembly "Contoso.Orders"
     provides Contoso.Orders.Api.**
 
 rule ASM001 "Names that no assembly provides"
-    forbid Contoso.Orders.Order.Total or Contoso.Orders.Apis.Startup or System.Consol
+    forbid reference Contoso.Orders.Order.Total or Contoso.Orders.Apis.Startup or System.Consol

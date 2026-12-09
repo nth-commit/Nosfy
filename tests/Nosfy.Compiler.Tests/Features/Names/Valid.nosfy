@@ -1,10 +1,10 @@
 target "net8.0"
 
-// Name tests check the name a declaration writes. Top-level name tests in an
-// effect make the occurrence the declaration's name, and the effect's other
-// conditions test the declaration. A `require` reports a name that fails the
-// tests; {expected} is the name that would pass them. A `forbid` reports a
-// name that passes them. Names the code's author doesn't choose are skipped.
+// A name test checks the name a declaration writes: 'prefix=', 'suffix=',
+// 'word=' and 'capitalization='. As an effect's occurrence it flags the name, and
+// 'on' tests the declaration. A `require` reports a name that fails the tests;
+// {expected} is the name that would pass them. A `forbid` reports a name that
+// passes them. Names the code's author doesn't choose are skipped.
 
 prelude ```
     namespace Contoso.Jobs
@@ -17,11 +17,10 @@ prelude ```
     ```
 
 rule NAM001 "Interfaces start with I"
-    message "{symbol} should be named {expected}"
+    message "{declaration} should be named {expected}"
 
-    effect
-        require prefix "I" case pascal
-        when interface
+    require prefix="I" capitalization=pascal_case
+        on interface
 
     example "a missing prefix is added" ```
         public interface [|OrderRepository|] { }
@@ -37,11 +36,10 @@ rule NAM001 "Interfaces start with I"
         ```
 
 rule NAM002 "Type parameters start with T"
-    message "{symbol} should be named {expected}"
+    message "{declaration} should be named {expected}"
 
-    effect
-        require prefix "T" case pascal
-        when typeparam
+    require prefix="T" capitalization=pascal_case
+        on type_parameter
 
     example ```
         public class Cache<[|key|]> { }
@@ -53,12 +51,10 @@ rule NAM002 "Type parameters start with T"
         ```
 
 rule NAM003 "Awaitable methods end with Async"
-    message "{symbol} returns a task; name it {expected}"
+    message "{declaration} returns a task; name it {expected}"
 
-    effect
-        require suffix "Async"
-        when
-            method
+    require suffix="Async"
+        on method
             returns System.Threading.Tasks.Task
 
     example ```
@@ -94,13 +90,11 @@ rule NAM003 "Awaitable methods end with Async"
         ```
 
 rule NAM004 "Private instance fields are _camelCase"
-    message "Field {symbol} should be named {expected}"
+    message "Field {declaration} should be named {expected}"
 
-    effect
-        require prefix "_" case camel
-        when
-            private field
-            neither
+    require prefix="_" capitalization=camel_case
+        on private field
+            except
                 static
                 const
 
@@ -114,12 +108,10 @@ rule NAM004 "Private instance fields are _camelCase"
         ```
 
 rule NAM005 "Constants are PascalCase"
-    message "Constant {symbol} should be named {expected}"
+    message "Constant {declaration} should be named {expected}"
 
-    effect
-        require case pascal
-        when
-            const
+    require capitalization=pascal_case
+        on const
             either
                 field
                 local
@@ -146,11 +138,10 @@ rule NAM005 "Constants are PascalCase"
         ```
 
 rule NAM006 "Parameters and locals are camelCase"
-    message "{symbol} should be named {expected}"
+    message "{declaration} should be named {expected}"
 
-    effect
-        require case camel
-        when either
+    require capitalization=camel_case
+        on either
             parameter
             local
 
@@ -203,12 +194,10 @@ rule NAM006 "Parameters and locals are camelCase"
         ```
 
 rule NAM007 "Boolean properties read as questions"
-    message "{symbol} is a bool; consider {expected}"
+    message "{declaration} is a bool; consider {expected}"
 
-    effect
-        require prefix ("Is" or "Has" or "Can") case pascal
-        when
-            property
+    require prefix="Is"|"Has"|"Can" capitalization=pascal_case
+        on property
             returns bool
 
     example ```
@@ -229,11 +218,10 @@ rule NAM007 "Boolean properties read as questions"
         ```
 
 rule NAM008 "Type names avoid vague words"
-    message "{symbol} contains a vague word"
+    message "{declaration} contains a vague word"
 
-    effect
-        forbid word ("Manager" or "Helper" or "Util" or "Utils")
-        when type
+    forbid word="Manager"|"Helper"|"Util"|"Utils"
+        on type
 
     example ```
         public class [|OrderManager|] { }
@@ -247,9 +235,8 @@ rule NAM008 "Type names avoid vague words"
         ```
 
 rule NAM009 "Classes don't look like interfaces"
-    effect
-        forbid prefix "I" case pascal
-        when class
+    forbid prefix="I" capitalization=pascal_case
+        on class
 
     example ```
         public class [|IOrder|] { }
@@ -261,11 +248,10 @@ rule NAM009 "Classes don't look like interfaces"
         ```
 
 rule NAM010 "Namespaces are PascalCase"
-    message "Namespace {symbol} should be named {expected}"
+    message "Namespace {declaration} should be named {expected}"
 
-    effect
-        require case pascal
-        when namespace
+    require capitalization=pascal_case
+        on namespace
 
     example "each part of a dotted name" ```
         namespace [|billing|].Invoices.[|due_dates|]
@@ -275,11 +261,10 @@ rule NAM010 "Namespaces are PascalCase"
         ```
 
 rule NAM011 "Methods are PascalCase"
-    message "{symbol} should be named {expected}"
+    message "{declaration} should be named {expected}"
 
-    effect
-        require case pascal
-        when method
+    require capitalization=pascal_case
+        on method
 
     example "a partial type's or partial method's name counts once" ```
         public partial class Ledger
@@ -304,7 +289,7 @@ rule NAM011 "Methods are PascalCase"
         ```
 
 selector Repository
-    suffix "Repository" case pascal
+    suffix="Repository" capitalization=pascal_case
 
     example ```
         public class [|OrderRepository|] { }
@@ -314,9 +299,8 @@ selector Repository
 rule NAM012 "Names in a selector"
     message "{symbol} is a repository type"
 
-    effect
-        forbid Repository
-        in class
+    forbid reference Repository
+        inside class
 
     example ```
         public class OrderRepository { }
@@ -329,19 +313,17 @@ rule NAM012 "Names in a selector"
 
 rule NAM013 "Cases"
     case
-        message "{symbol} isn't PascalCase; name it {expected}"
-        effect
-            require case pascal
-            when class
+        message "{declaration} isn't PascalCase; name it {expected}"
+        require capitalization=pascal_case
+            on class
 
         example ```
             public class [|order_line|] { }
             ```
     case
-        message "{symbol} contains a vague word"
-        effect
-            forbid word "Manager"
-            when class
+        message "{declaration} contains a vague word"
+        forbid word="Manager"
+            on class
 
         example ```
             public class [|OrderManager|] { }

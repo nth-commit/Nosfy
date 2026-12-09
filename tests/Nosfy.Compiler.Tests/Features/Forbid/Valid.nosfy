@@ -1,5 +1,7 @@
+// 'forbid reference' flags every place a symbol is used.
+
 rule FBD001 "A type: every reference to it"
-    forbid System.IO.File
+    forbid reference System.IO.File
 
     example ```
         public class C
@@ -9,7 +11,7 @@ rule FBD001 "A type: every reference to it"
         ```
 
 rule FBD002 "A method: every overload"
-    forbid System.Console.WriteLine
+    forbid reference System.Console.WriteLine
 
     example ```
         public class C
@@ -23,7 +25,7 @@ rule FBD002 "A method: every overload"
         ```
 
 rule FBD003 "A virtual member: its overrides too"
-    forbid System.Object.ToString
+    forbid reference System.Object.ToString
 
     example ```
         public class Order
@@ -35,7 +37,7 @@ rule FBD003 "A virtual member: its overrides too"
         ```
 
 rule FBD004 "An open generic: every construction"
-    forbid System.Collections.Generic.List<_>
+    forbid reference System.Collections.Generic.List<_>
 
     example ```
         public class C
@@ -44,12 +46,13 @@ rule FBD004 "An open generic: every construction"
         }
         ```
 
-rule FBD005 "or, not, either and neither"
-    message "{target} is local time"
+rule FBD005 "'or' and 'except'"
+    message "{symbol} is local time"
 
-    forbid System.DateTime.Now or System.DateTime.UtcNow or System.DateTime.Today
-        neither
-            System.DateTime.UtcNow
+    forbid
+        reference System.DateTime.Now or System.DateTime.UtcNow or System.DateTime.Today
+            except
+                System.DateTime.UtcNow
 
     example ```
         public class C
@@ -60,12 +63,13 @@ rule FBD005 "or, not, either and neither"
         }
         ```
 
-rule FBD006 "Lines under the effect all hold"
+rule FBD006 "Lines under the occurrence all hold"
     forbid
-        either
-            System.Console.Write
-            System.Console.WriteLine
-        not System.Console.Error
+        reference any
+            either
+                System.Console.Write
+                System.Console.WriteLine
+            not System.Console.Error
 
     example ```
         public class C

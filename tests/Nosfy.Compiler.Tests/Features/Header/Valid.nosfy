@@ -3,7 +3,7 @@
 namespace Contoso.Header version 1
 
 rule HDR001 "No Console"
-    forbid System.Console
+    forbid reference System.Console
 
     example ```
         public class C

@@ -1,37 +1,36 @@
-rule AIN001 "Brackets of its own"
-    forbid System.DateTime.Now
+rule AIN001 "Two pairs of brackets"
+    forbid reference System.DateTime.Now
 
     fix "Both"
-        add attribute "global::System.Obsolete] [global::System.Serializable"
+        add [global::System.Obsolete] [global::System.Serializable]
 
 rule AIN002 "Not an attribute"
-    forbid System.DateTime.Now
+    forbid reference System.DateTime.Now
 
     fix "Broken"
-        add attribute "global::System.Obsolete("
+        add [global::System.Obsolete(]
 
-rule AIN003 "On site for a declaration"
-    effect
-        require modifier sealed
-        when class
+rule AIN003 "A place for a declaration"
+    require modifier sealed
+        on class
 
     fix "Mark it"
-        add attribute "global::System.Obsolete" on site
+        add [global::System.Obsolete] to member
 
-rule AIN004 "On symbol for a reference"
-    forbid System.DateTime.Now
+rule AIN004 "A place that isn't member or type"
+    forbid reference System.DateTime.Now
 
     fix "Mark DateTime"
-        add attribute "global::System.Obsolete" on symbol
-
-rule AIN005 "Two pairs of brackets"
-    forbid System.DateTime.Now
-
-    fix "Both"
-        add attribute "[global::System.Obsolete] [global::System.Serializable]"
+        add [global::System.Obsolete] to symbol
 
 rule AIN006 "Empty brackets"
-    forbid System.DateTime.Now
+    forbid reference System.DateTime.Now
 
     fix "Nothing"
-        add attribute "[ ]"
+        add [ ]
+
+rule AIN007 "Remove takes from"
+    forbid reference System.DateTime.Now
+
+    fix "Unmark"
+        remove [System.Obsolete] to type

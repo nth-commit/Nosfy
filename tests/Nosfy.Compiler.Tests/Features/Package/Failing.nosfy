@@ -1,10 +1,10 @@
 // A package that doesn't restore is reported at its line under NuGet's own ID,
 // and the file's examples don't run.
-package "Contoso.Clocks" "1.0.0"
-package "Contoso.Missing" "1.0.0"
+package "Contoso.Clocks" version="1.0.0"
+package "Contoso.Missing" version="1.0.0"
 
 rule PKG001 "No Console"
-    forbid System.Console
+    forbid reference System.Console
 
     example ```
         public class C { public void M() => [|System.Console|].WriteLine(); }

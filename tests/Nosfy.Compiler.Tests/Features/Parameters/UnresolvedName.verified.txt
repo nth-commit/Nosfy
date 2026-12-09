@@ -1,9 +1,9 @@
-error NOSFY011 (5,21): 'Strng' doesn't name a type in the examples' references (netstandard2.0)
-   5 |         parameters (Strng)
-     |                     ^^^^^
+error NOSFY011 (4,47): 'Strng' doesn't name a type in the examples' references (netstandard2.0)
+   4 |     forbid reference System.Console.WriteLine(Strng)
+     |                                               ^^^^^
 
-error NOSFY011 (9,21): 'System.Console.Out' doesn't name a type in the examples' references (netstandard2.0)
-   9 |         parameters (System.Console.Out)
-     |                     ^^^^^^^^^^^^^^^^^^
+error NOSFY011 (7,47): 'System.Console.Out' doesn't name a type in the examples' references (netstandard2.0)
+   7 |     forbid reference System.Console.WriteLine(System.Console.Out)
+     |                                               ^^^^^^^^^^^^^^^^^^
 
 Examples: 0 passed, 0 failed.

@@ -1,2 +1,2 @@
 rule LAY001 "Tabs"
-	forbid System.Console
+	forbid reference System.Console

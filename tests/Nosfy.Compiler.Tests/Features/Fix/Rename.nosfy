@@ -1,17 +1,15 @@
-// On a rule that flags declarations by what they lack or by their names,
-// `substitute "T"` renames the flagged declaration across the solution: T is
-// the new name, with {name} for the current one. A rename changes other
-// documents, so fix-all leaves it out.
+// `rename to "T"` renames the flagged declaration across the solution.
+// It works on rules that flag a declaration part.
+// T is the new name, with {name} for the current one.
+// A rename changes other documents, so fix-all leaves it out.
 
 rule REN001 "Awaitable methods end with Async"
-    effect
-        require suffix "Async"
-        when
-            method
+    require suffix="Async"
+        on method
             returns System.Threading.Tasks.Task
 
-    fix "Add Async to {symbol}"
-        substitute "{name}Async"
+    fix "Add Async to {declaration}"
+        rename to "{name}Async"
 
         example "the declaration and its references" ```
             using System.Threading.Tasks;
@@ -34,15 +32,14 @@ rule REN001 "Awaitable methods end with Async"
 
 selector Handler
     class
-    suffix "Handler"
+    suffix="Handler"
 
 rule REN002 "Request handlers are sealed"
-    effect
-        require modifier sealed
-        when Handler
+    require modifier sealed
+        on Handler
 
     fix "Call it a processor"
-        substitute "{name}Processor"
+        rename to "{name}Processor"
 
         example "a rule that flags what a declaration lacks" ```
             public class [|OrderHandler|] { }

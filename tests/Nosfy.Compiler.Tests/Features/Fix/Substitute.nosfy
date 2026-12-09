@@ -1,16 +1,19 @@
-// `substitute T` replaces the flagged reference with the template's C#: a call
-// with its arguments, a member access with its receiver, and a type name where
-// only a type can go. Names written in full get a using directive and their
-// short form. `{{` and `}}` write braces. `$todo("note")` writes a TODO marker comment, and
-// `$todo("note", code)` writes one before the code. A `becomes` block may have
-// the compile errors that unwritten code causes: errors in a marker's code,
-// and a call's complaints about its arguments when a marker is among them.
+// ``replace with `T` `` replaces the flagged reference with the template's C#.
+// A call keeps its arguments, and a member access keeps its receiver.
+// A type name is replaced where only a type can go.
+// A template with more than one line goes in a code block after `replace with`.
+// Names written in full get a using directive and their short form.
+// `{{` and `}}` write braces.
+// `$todo("note")` writes a TODO marker comment.
+// `$todo("note", code)` writes one before the code.
+// A `becomes` block may have the compile errors that unwritten code causes.
+// Those are errors in a marker's code, and a call's complaints about its arguments when a marker is among them.
 
 rule SUB001 "Read the clock in UTC"
-    forbid System.DateTime.Now
+    forbid reference System.DateTime.Now
 
     fix "Use UtcNow"
-        substitute "global::System.DateTime.UtcNow"
+        replace with `global::System.DateTime.UtcNow`
 
         example ```
             public class Clock
@@ -28,10 +31,10 @@ rule SUB001 "Read the clock in UTC"
             ```
 
 rule SUB002 "No ArrayList"
-    forbid System.Collections.ArrayList
+    forbid reference System.Collections.ArrayList
 
     fix "Use List<object>"
-        substitute "global::System.Collections.Generic.List<object>"
+        replace with `global::System.Collections.Generic.List<object>`
 
         example "a type where only a type can go, and a constructor call" ```
             using System.Collections;
@@ -52,10 +55,10 @@ rule SUB002 "No ArrayList"
             ```
 
 rule SUB003 "No Console.WriteLine"
-    forbid System.Console.WriteLine
+    forbid reference System.Console.WriteLine
 
     fix "Log it"
-        substitute ```
+        replace with ```
             global::System.Diagnostics.Trace.TraceInformation($todo("Pass the message"))
             ```
 
@@ -75,10 +78,10 @@ rule SUB003 "No Console.WriteLine"
             ```
 
 rule SUB004 "No DateTime.Today"
-    forbid System.DateTime.Today
+    forbid reference System.DateTime.Today
 
     fix "Use the UTC date"
-        substitute "$todo(\"Check the time zone\", global::System.DateTime.UtcNow.Date)"
+        replace with `$todo("Check the time zone", global::System.DateTime.UtcNow.Date)`
 
         example "a marker before code" ```
             public class Calendar
@@ -96,10 +99,10 @@ rule SUB004 "No DateTime.Today"
             ```
 
 rule SUB005 "Stamp in UTC"
-    forbid System.DateTime.Now
+    forbid reference System.DateTime.Now
 
     fix "Use an interpolated UtcNow"
-        substitute "$\"{{(global::System.DateTime.UtcNow)}}\""
+        replace with `$"{{(global::System.DateTime.UtcNow)}}"`
 
         example "'{{' and '}}' write braces, '$' is C# unless it starts $todo(, and a global:: name in a hole goes in parentheses" ```
             public class Stamp
@@ -117,10 +120,10 @@ rule SUB005 "Stamp in UTC"
             ```
 
 rule SUB006 "Read the clock in UTC, by name"
-    forbid System.DateTime.Now
+    forbid reference System.DateTime.Now
 
     fix "Use the UTC property"
-        substitute "global::System.DateTime.Utc{name}"
+        replace with `global::System.DateTime.Utc{name}`
 
         example "{name} is the simple name of the flagged symbol" ```
             public class Clock
@@ -138,12 +141,12 @@ rule SUB006 "Read the clock in UTC, by name"
             ```
 
 rule SUB007 "Write output through Trace"
-    forbid System.Console.WriteLine
+    forbid reference System.Console.WriteLine
 
     fix "Use Trace"
-        substitute "global::System.Diagnostics.Trace.TraceInformation($todo(\"Pass what {name} wrote in {site}\", null))"
+        replace with `global::System.Diagnostics.Trace.TraceInformation($todo("Pass what {name} wrote in {member}", null))`
 
-        example "a $todo's note may name {name}, {target} and {site}" ```
+        example "a $todo's note may name {name}, {symbol} and {member}" ```
             public class Greeter
             {
                 public void Greet() => System.Console.[|WriteLine|]("Hello");

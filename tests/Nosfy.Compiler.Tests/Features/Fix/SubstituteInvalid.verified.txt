@@ -1,61 +1,61 @@
-error NOSFY003 (5,9): 'substitute' replaces a flagged reference or renames a flagged declaration, and this rule flags attributes
-   5 |         substitute "global::System.ObsoleteAttribute"
-     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+error NOSFY003 (5,9): 'replace with' replaces a flagged reference, and this rule flags attributes; to rename a flagged declaration, write 'rename to "{name}…"'
+   5 |         replace with `global::System.ObsoleteAttribute`
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error CS1073 (11,51): Unexpected token ';'
-  11 |         substitute "global::System.DateTime.UtcNow;;"
-     |                                                   ^
+error CS1073 (11,53): Unexpected token ';'
+  11 |         replace with `global::System.DateTime.UtcNow;;`
+     |                                                     ^
 
-error NOSFY003 (17,27): A '{' in a fix template starts a placeholder; write '{{' for a brace of its own
-  17 |         substitute "new[] { global::System.DateTime.UtcNow }"
-     |                           ^
+error NOSFY003 (17,29): A '{' in a fix template starts a placeholder; write '{{' for a brace of its own
+  17 |         replace with `new[] { global::System.DateTime.UtcNow }`
+     |                             ^
 
-error NOSFY003 (23,20): This template's $todo( has no closing ')'
-  23 |         substitute "$todo(\"Finish\", global::System.DateTime.UtcNow"
-     |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+error NOSFY003 (23,22): This template's $todo( has no closing ')'
+  23 |         replace with `$todo("Finish", global::System.DateTime.UtcNow`
+     |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (29,20): A $todo starts with its note in quotes, on one line and without '*/', as in $todo("Translate the settings")
-  29 |         substitute "$todo(\"\")"
-     |                    ^^^^^^^^^^^^^
+error NOSFY003 (29,22): A $todo starts with its note in quotes, on one line and without '*/', as in $todo("Translate the settings")
+  29 |         replace with `$todo("")`
+     |                      ^^^^^^^^^^^
 
-error NOSFY003 (35,20): A 'substitute' template is a C# expression once its $todo markers are written, and this one is empty
-  35 |         substitute "  "
-     |                    ^^^^
+error NOSFY003 (35,22): A 'replace with' template is a C# expression once its $todo markers are written, and this one is empty
+  35 |         replace with `  `
+     |                      ^^^^
 
-error CS0839 (41,72): Argument missing
-  41 |         substitute "global::System.String.Concat(\"a\", $todo(\"Pick\"), +)"
-     |                                                                        ^
+error CS0839 (41,70): Argument missing
+  41 |         replace with `global::System.String.Concat("a", $todo("Pick"), +)`
+     |                                                                      ^
 
-error CS1525 (41,75): Invalid expression term ')'
-  41 |         substitute "global::System.String.Concat(\"a\", $todo(\"Pick\"), +)"
-     |                                                                           ^
+error CS1525 (41,73): Invalid expression term ')'
+  41 |         replace with `global::System.String.Concat("a", $todo("Pick"), +)`
+     |                                                                         ^
 
 error CS1525 (50,29): Invalid expression term ')'
   50 |                 .AddDays(1 +)
      |                             ^
 
-error NOSFY003 (57,21): Unknown placeholder '{receiver}' in a fix template; use {name}, and '{{' and '}}' for braces of their own
-  57 |         substitute "{receiver}.ToUniversalTime()"
-     |                     ^^^^^^^^^^
+error NOSFY003 (57,23): Unknown placeholder '{receiver}' in a fix template; use {name}, {symbol} or {member}, and '{{' and '}}' for braces of their own
+  57 |         replace with `{receiver}.ToUniversalTime()`
+     |                       ^^^^^^^^^^
 
-error NOSFY003 (63,33): Unknown placeholder '{arguments}' in a $todo's note; use {name}, {target} or {site}, and '{{' and '}}' for braces of their own
-  63 |         substitute "$todo(\"Use {arguments}\")"
-     |                                 ^^^^^^^^^^^
+error NOSFY003 (63,34): Unknown placeholder '{arguments}' in a $todo's note; use {name}, {symbol} or {member}, and '{{' and '}}' for braces of their own
+  63 |         replace with `$todo("Use {arguments}")`
+     |                                  ^^^^^^^^^^^
 
-error NOSFY003 (69,26): In an interpolation hole, C# reads the first ':' of 'global::' as the start of a format; put the expression in parentheses, as in {{(global::System.DateTime.UtcNow)}}
-  69 |         substitute "$\"{{global::System.DateTime.UtcNow}}\""
-     |                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+error NOSFY003 (69,27): In an interpolation hole, C# reads the first ':' of 'global::' as the start of a format; put the expression in parentheses, as in {{(global::System.DateTime.UtcNow)}}
+  69 |         replace with `$"{{global::System.DateTime.UtcNow}}"`
+     |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (79,20): 'substitute' on a rule that flags names renames the declaration, so its template is the new name, as in "{name}Async"; a name has no room for a $todo
-  79 |         substitute "{name}$todo(\"Pick a suffix\")"
-     |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+error NOSFY003 (77,19): 'rename to' gives the new name, as in "{name}Async"; a name has no room for a $todo
+  77 |         rename to "{name}$todo(\"Pick a suffix\")"
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (89,20): 'substitute' on a rule that flags names renames the declaration, so its template is the new name, as in "{name}Async"; this one isn't a C# name
-  89 |         substitute "{name} Async"
-     |                    ^^^^^^^^^^^^^^
+error NOSFY003 (85,19): 'rename to' gives the new name, as in "{name}Async"; this one isn't a C# name
+  85 |         rename to "{name} Async"
+     |                   ^^^^^^^^^^^^^^
 
-error NOSFY003 (95,21): Unknown placeholder '{target}' in a fix template; use {name}, and '{{' and '}}' for braces of their own
-  95 |         substitute "{target}"
-     |                     ^^^^^^^^
+error NOSFY003 (91,23): Unknown placeholder '{declaration}' in a fix template; use {name}, {symbol} or {member}, and '{{' and '}}' for braces of their own
+  91 |         replace with `{declaration}`
+     |                       ^^^^^^^^^^^^^
 
 No analyzer generated.

@@ -1,20 +1,20 @@
 rule RUL001 "Settings appear once"
     severity error
     severity warning
-    forbid System.Console
+    forbid reference System.Console
 
 rule RUL001 "IDs are unique"
-    forbid System.Console
+    forbid reference System.Console
 
 rule rul2 "IDs are capitals and digits, ending in a digit"
-    forbid System.Console
+    forbid reference System.Console
 
 rule RUL003
-    forbid System.Console
+    forbid reference System.Console
 
 rule RUL004 "A rule needs an effect"
     severity error
 
 rule RUL005 "Severity is error, warning, info or hidden"
     severity fatal
-    forbid System.Console
+    forbid reference System.Console

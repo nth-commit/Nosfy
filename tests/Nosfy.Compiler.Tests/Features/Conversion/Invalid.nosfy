@@ -1,55 +1,66 @@
 namespace Contoso.Conversion
 
-selector Sequence
-    System.Linq.IQueryable<_> as System.Collections.IEnumerable
+// A conversion is an effect's occurrence, so a selector can't hold one.
+selector Sequence = conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
 
 rule BAD001 "Two conversions"
-    forbid System.Linq.IQueryable<_> as System.Collections.IEnumerable
-        System.Linq.IQueryable<_> as object
+    forbid
+        conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
+        conversion System.Linq.IQueryable<_> to object
 
 rule BAD002 "A require of a conversion"
-    require System.Linq.IQueryable<_> as System.Collections.IEnumerable
+    require conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
 
 rule BAD003 "A conversion and an attribute"
-    forbid attribute System.ObsoleteAttribute
-        System.Linq.IQueryable<_> as System.Collections.IEnumerable
+    forbid
+        [System.ObsoleteAttribute]
+        conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
 
 rule BAD004 "A conversion inside either"
-    forbid either
-        System.Linq.IQueryable<_> as System.Collections.IEnumerable
-        System.Console
+    forbid
+        reference either
+            conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
+            System.Console
 
 rule BAD005 "A fix to derive"
-    forbid System.Linq.IQueryable<_> as System.Collections.IEnumerable
+    forbid conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
 
     fix "Make it async"
 
-rule BAD006 "A substitute fix"
-    forbid System.Linq.IQueryable<_> as System.Collections.IEnumerable
+rule BAD006 "A replace fix"
+    forbid conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
 
     fix "Make it async"
-        substitute "ToListAsync"
+        replace with `ToListAsync()`
 
-rule BAD008 "Nothing after as"
-    forbid System.Linq.IQueryable<_> as
+rule BAD007 "The earlier 'as'"
+    forbid reference System.Linq.IQueryable<_> as System.Collections.IEnumerable
 
-rule BAD009 "via without a conversion"
-    forbid System.Console
-        not via System.Linq.Queryable.*
+rule BAD008 "Nothing after to"
+    forbid conversion System.Linq.IQueryable<_> to
 
-rule BAD010 "via under in"
-    effect
-        forbid System.Linq.IQueryable<_> as System.Collections.IEnumerable
-        in via System.Linq.Queryable.*
+rule BAD009 "No 'to'"
+    forbid conversion System.Linq.IQueryable<_>
+
+rule BAD010 "via under inside"
+    forbid conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
+        inside via System.Linq.Queryable.*
 
 rule BAD011 "via on an attribute"
-    effect
-        forbid attribute System.Obsolete
-        when via System.Linq.Queryable.*
+    forbid [System.Obsolete]
+        on method
+        via System.Linq.Queryable.*
 
 rule BAD012 "Nothing after via"
-    forbid System.Linq.IQueryable<_> as System.Collections.IEnumerable
+    forbid conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
         not via
 
-selector ViaSelector
-    via System.Linq.Queryable.*
+rule BAD013 "on with a conversion"
+    forbid conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
+        on method
+
+rule BAD014 "where with a conversion"
+    forbid conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
+        where custom IsQuery
+
+selector ViaSelector = via System.Linq.Queryable.*

@@ -1,17 +1,17 @@
-reported FLT001 (warning) (81,32): OrdersController uses System.Data.IDbConnection directly
-  81 |             private readonly [|IDbConnection|] _db;
+reported FLT001 (warning) (80,32): OrdersController uses System.Data.IDbConnection directly
+  80 |             private readonly [|IDbConnection|] _db;
      |                                ^^^^^^^^^^^^^
 
-reported FLT001 (warning) (83,39): OrdersController uses AppDbContext directly
-  83 |             public OrdersController([|AppDbContext|] context, [|IDbConnection|] db) => _db = db;
+reported FLT001 (warning) (82,39): OrdersController uses AppDbContext directly
+  82 |             public OrdersController([|AppDbContext|] context, [|IDbConnection|] db) => _db = db;
      |                                       ^^^^^^^^^^^^
 
-reported FLT001 (warning) (83,65): OrdersController uses System.Data.IDbConnection directly
-  83 |             public OrdersController([|AppDbContext|] context, [|IDbConnection|] db) => _db = db;
+reported FLT001 (warning) (82,65): OrdersController uses System.Data.IDbConnection directly
+  82 |             public OrdersController([|AppDbContext|] context, [|IDbConnection|] db) => _db = db;
      |                                                                 ^^^^^^^^^^^^^
 
-matched ApiController (25,24): class OrdersController
-  25 |         public class [|OrdersController|] : ControllerBase { }
+matched ApiController (26,24): class OrdersController
+  26 |         public class [|OrdersController|] : ControllerBase { }
      |                        ^^^^^^^^^^^^^^^^
 
 matched Controller (35,24): class OrdersController

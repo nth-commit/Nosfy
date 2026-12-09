@@ -2,12 +2,12 @@ error NOSFY003 (6,9): Selector 'Itself' refers to itself: Itself -> Itself
    6 |     not Itself
      |         ^^^^^^
 
-error NOSFY003 (12,5): Selector 'Ping' refers to itself: Ping -> Pong -> Ping
-  12 |     Ping
-     |     ^^^^
+error NOSFY003 (10,17): Selector 'Ping' refers to itself: Ping -> Pong -> Ping
+  10 | selector Pong = Ping
+     |                 ^^^^
 
-error NOSFY003 (21,8): Selector 'First' refers to itself: First -> Second -> Third -> First
-  21 |     in First
-     |        ^^^^^
+error NOSFY003 (19,17): Selector 'First' refers to itself: First -> Second -> Third -> First
+  19 |     declared in First
+     |                 ^^^^^
 
 No analyzer generated.

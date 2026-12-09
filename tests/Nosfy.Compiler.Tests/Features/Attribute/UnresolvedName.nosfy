@@ -1,4 +1,4 @@
-alias Annotations Contoso.Annotations
+alias Annotations = Contoso.Annotations
 
 // An attribute name must resolve to exactly one attribute type, with or
 // without the "Attribute" suffix.
@@ -13,19 +13,18 @@ prelude ```
     ```
 
 rule ATT001 "Unknown"
-    forbid attribute Annotations.Missing
+    forbid [Annotations.Missing]
 
 rule ATT002 "Not an attribute type"
-    forbid attribute Annotations.Plain
+    forbid [Annotations.Plain]
 
 rule ATT003 "Ambiguous with and without the suffix"
-    forbid attribute Annotations.Flag
+    forbid [Annotations.Flag]
 
-selector Marked
-    attribute System.Nope
+selector Marked = [System.Nope]
 
 rule ATT004 "Resolves"
-    forbid attribute System.Obsolete
+    forbid [System.Obsolete]
 
     example ```
         [[|System.Obsolete|]]

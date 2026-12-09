@@ -1,73 +1,73 @@
-matched Abstract (12,33): class Shape
-  12 |         public abstract class [|Shape|]
+matched Abstract (11,33): class Shape
+  11 |         public abstract class [|Shape|]
      |                                 ^^^^^
 
-matched Abstract (14,38): method Shape.Area()
-  14 |             public abstract double [|Area|]();
+matched Abstract (13,38): method Shape.Area()
+  13 |             public abstract double [|Area|]();
      |                                      ^^^^
 
-matched Abstract (30,28): interface IShape
-  30 |         public interface [|IShape|]
+matched Abstract (29,28): interface IShape
+  29 |         public interface [|IShape|]
      |                            ^^^^^^
 
-matched Abstract (32,22): method IShape.Perimeter()
-  32 |             double [|Perimeter|]();
+matched Abstract (31,22): method IShape.Perimeter()
+  31 |             double [|Perimeter|]();
      |                      ^^^^^^^^^
 
-matched Sealed (55,31): class Circle
-  55 |         public sealed class [|Circle|] : Shape
+matched Sealed (53,31): class Circle
+  53 |         public sealed class [|Circle|] : Shape
      |                               ^^^^^^
 
-matched Sealed (58,45): property Circle.Name
-  58 |             public sealed override string [|Name|] => "circle";
+matched Sealed (56,45): property Circle.Name
+  56 |             public sealed override string [|Name|] => "circle";
      |                                             ^^^^
 
-matched Sealed (72,25): struct Point
-  72 |         public struct [|Point|] { }
+matched Sealed (70,25): struct Point
+  70 |         public struct [|Point|] { }
      |                         ^^^^^
 
-matched Sealed (73,23): enum Color
-  73 |         public enum [|Color|] { Red }
+matched Sealed (71,23): enum Color
+  71 |         public enum [|Color|] { Red }
      |                       ^^^^^
 
-matched Sealed (74,32): delegate Drawn
-  74 |         public delegate void [|Drawn|]();
+matched Sealed (72,32): delegate Drawn
+  72 |         public delegate void [|Drawn|]();
      |                                ^^^^^
 
-matched Virtual (86,37): property Shape.Name
-  86 |             public virtual string [|Name|] => "shape";
+matched Virtual (83,37): property Shape.Name
+  83 |             public virtual string [|Name|] => "shape";
      |                                     ^^^^
 
-matched Virtual (104,22): method IShape.Describe()
- 104 |             string [|Describe|]() => "shape";
+matched Virtual (101,22): method IShape.Describe()
+ 101 |             string [|Describe|]() => "shape";
      |                      ^^^^^^^^
 
-matched Override (121,38): method Shape.ToString()
- 121 |             public override string [|ToString|]() => Name;
+matched Override (117,38): method Shape.ToString()
+ 117 |             public override string [|ToString|]() => Name;
      |                                      ^^^^^^^^
 
-matched Override (126,38): method Circle.Area()
- 126 |             public override double [|Area|]() => 0;
+matched Override (122,38): method Circle.Area()
+ 122 |             public override double [|Area|]() => 0;
      |                                      ^^^^
 
-matched Override (127,45): property Circle.Name
- 127 |             public sealed override string [|Name|] => "circle";
+matched Override (123,45): property Circle.Name
+ 123 |             public sealed override string [|Name|] => "circle";
      |                                             ^^^^
 
-matched Override (132,38): method Square.Area()
- 132 |             public override double [|Area|]() => 1;
+matched Override (128,38): method Square.Area()
+ 128 |             public override double [|Area|]() => 1;
      |                                      ^^^^
 
-matched ConcreteClasses (160,31): class Circle
- 160 |         public sealed class [|Circle|] : Shape
+matched ConcreteClasses (157,31): class Circle
+ 157 |         public sealed class [|Circle|] : Shape
      |                               ^^^^^^
 
-matched ConcreteClasses (166,24): class Square
- 166 |         public class [|Square|] : Shape
+matched ConcreteClasses (163,24): class Square
+ 163 |         public class [|Square|] : Shape
      |                        ^^^^^^
 
-matched ConcreteClasses (180,31): class Geometry
- 180 |         public static class [|Geometry|] { }
+matched ConcreteClasses (177,31): class Geometry
+ 177 |         public static class [|Geometry|] { }
      |                               ^^^^^^^^
 
 Examples: 5 passed, 0 failed.

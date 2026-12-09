@@ -2,9 +2,9 @@
 // compile against, with its dependencies, so the rules need no stubs for its
 // types. The tests restore from a local feed (see TestPackages.cs).
 // Contoso.Clocks depends on Contoso.Clocks.Abstractions, which declares IClock.
-alias Clocks Contoso.Clocks
+alias Clocks = Contoso.Clocks
 
-package "Contoso.Clocks" "1.0.0"
+package "Contoso.Clocks" version="1.0.0"
 
 // A prelude sees the package's types too.
 prelude ```
@@ -15,9 +15,8 @@ prelude ```
     ```
 
 rule PKG001 "Take the clock as an IClock"
-    effect
-        forbid Clocks.SystemClock
-        in method
+    forbid reference Clocks.SystemClock
+        inside method
 
     example "a type from the package" ```
         public class Orders

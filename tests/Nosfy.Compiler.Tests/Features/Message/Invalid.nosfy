@@ -1,11 +1,27 @@
 rule MSG001 "Unknown placeholder"
     message "{nope} is not a placeholder"
-    forbid System.Console
+    forbid reference System.Console
 
-rule MSG002 "Expected needs a require with name tests"
+rule MSG002 "Expected needs a require"
     message "rename to {expected}"
-    forbid System.Console
+    forbid reference System.Console
 
 rule MSG003 "Unterminated string"
     message "no closing quote
-    forbid System.Console
+    forbid reference System.Console
+
+rule MSG004 "{target} is gone"
+    message "{target} is used"
+    forbid reference System.Console
+
+rule MSG005 "{site} is now {member}"
+    message "{site} uses the console"
+    forbid reference System.Console
+
+rule MSG006 "A lone brace"
+    message "a { b"
+    forbid reference System.Console
+
+rule MSG007 "{declaration} needs a part"
+    message "{declaration} uses the console"
+    forbid reference System.Console
