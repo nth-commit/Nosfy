@@ -43,7 +43,7 @@ Every rule is enabled by default. `.editorconfig` changes its severity like any 
 | `{declaration}` | Attributes, modifiers, names, files and base types: the declaration that owns the flagged part, which `on` tests |
 | `{member}` | The member or type the occurrence is written in. For a part, the declaration that owns it |
 | `{attribute}` | `[A]` effects: the flagged attribute's class |
-| `{modifier}` | `modifier M` effects: the keyword |
+| `{modifier}` | `modifier=K` and `access=A` effects: the keyword |
 | `{file}` | `file=` effects: the document's file name |
 | `{from}`, `{to}` | Conversions: the value's type, and the type it converts to |
 | `{expected}` | What a `require` asks for: the name or file name that would pass (see [Names](names-and-files.md#expected)), the keyword, the attribute, or the base type, in C# form when it is one name, as in `Contoso.IHandler<Contoso.Command, _>`, and otherwise as written, as in `Contoso.IHandler<_> or Contoso.IHandler<_, _>` |
@@ -86,7 +86,7 @@ forbid reference System.Console
 forbid reference DataAccess
     inside Controller
 
-require modifier sealed
+require modifier=sealed
     on Handler
 
 require suffix="Async"
@@ -99,7 +99,7 @@ forbid reference Infrastructure
 forbid
     reference type
         Contoso.Infrastructure.*
-        not static
+        not modifier=static
     inside Contoso.Domain.**
 ```
 
@@ -125,14 +125,15 @@ The occurrence describes what the rule reports. It is one of these:
 | A reference | `reference` and tests on the referenced symbol: `reference System.Console`, `reference type Infrastructure`, a selector. `reference any` is every reference | `forbid` |
 | A conversion | `conversion X to Y`. See [Conversions](#conversions) | `forbid` |
 | An attribute | `[A]`, as in `[System.Obsolete]` | `forbid`, `require` |
-| A modifier | `modifier M` | `forbid`, `require` |
+| A modifier | `modifier=K`, one keyword | `forbid`, `require` |
+| An accessibility | `access=A`, one value | `require` |
 | A name | `prefix=`, `suffix=`, `word=`, `capitalization=`, side by side on one line. See [Names](names-and-files.md) | `forbid`, `require` |
 | A file | `file="G"`, one glob. See [Files](names-and-files.md#files) | `forbid`, `require` |
 | A base type | `base X`, or `base X or base Y`. See [require](#require) | `require` |
 
 A reference's tests go after `reference` and on the lines under it, and all test the referenced symbol. A reference matches its symbol by name: a type name is that type alone, and a member name is that member, its overrides and, for an interface member, its implementations. `any X` includes the types that derive from or implement X. A conversion's tests test the two types, and the lines under it refine the value's type.
 
-An attribute, modifier, name, file or base type is a part of a declaration, and `on` tests the declaration that owns it. A part takes no lines under it, except `base`. An attribute, `modifier`, name test or `file=` under `on`, `inside` or `outside`, or in a selector, is a test of a declaration. See [Conditions](conditions.md#declarations).
+An attribute, modifier, name, file or base type is a part of a declaration, and `on` tests the declaration that owns it. A part takes no lines under it, except `base`. An attribute, `modifier=`, `access=`, name test or `file=` under `on`, `inside` or `outside`, or in a selector, is a test of a declaration. See [Conditions](conditions.md#declarations).
 
 ```text
 forbid [System.ObsoleteAttribute]
@@ -180,14 +181,15 @@ require base Contoso.IHandler<_> or base Contoso.IHandler<_, _>
 
   | Part | Tested declarations |
   |---|---|
-  | Modifier | Where C# allows the keyword and doesn't imply it: not a struct for `sealed`, not a static or abstract class, not an override for an access keyword, not a member the compiler generates |
+  | Modifier | Where C# allows the keyword and doesn't imply it: not a struct for `sealed`, not a static or abstract class, not a member the compiler generates |
+  | Accessibility | Where C# allows an access keyword: not an override, an explicit interface implementation, a static constructor, an operator or a local function. `protected` and its compounds don't go on a member of a struct or static class |
   | Attribute | Where the attribute's `AttributeUsage` allows it |
   | Name | A name the author chooses. See [Names](names-and-files.md#which-names-are-tested) |
   | File | A top-level type |
   | `base` | A class, struct, record or interface, other than a static class |
 
-- `require modifier const` is an error, since adding the keyword can't make a const. `require word=` is an error, since no name follows from it; require a `prefix=` or `suffix=` instead. `require file=` with a wildcard is an error for the same reason.
-- When kinds, `base` tests, parameter lists and selectors under `on` show that none of the declarations can write the modifier, the rule is an error, as in `require modifier sealed` with `on namespace`. The same holds for `forbid modifier`, for a `file=` occurrence on declarations that include no type, and for `require base` on declarations that include no class, struct or interface.
+- `require modifier=const` is an error, since adding the keyword can't make a const. `forbid access=` is not supported (NOSFY002): a default accessibility has no keyword to flag, so test `access=` under `on`, or `require` the accessibility each declaration must have. `require word=` is an error, since no name follows from it; require a `prefix=` or `suffix=` instead. `require file=` with a wildcard is an error for the same reason.
+- When kinds, `base` tests, parameter lists and selectors under `on` show that none of the declarations can write the modifier, the rule is an error, as in `require modifier=sealed` with `on namespace`. The same holds for `forbid modifier=`, for a `file=` occurrence on declarations that include no type, and for `require base` on declarations that include no class, struct or interface.
 - A `base` part has no derived fix. `custom` fixes work.
 - `forbid base` is not supported yet (NOSFY002). To flag where a type is used as a base, write `forbid reference` with the type, or test `base` under `on`.
 - A required type that the project can't have, as one from a library it doesn't reference, leaves the rule nothing to report, as an attribute type does.

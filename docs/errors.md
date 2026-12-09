@@ -42,7 +42,7 @@ The parser and binder are built to run on every edit in an editor, so each point
 - **Recovery by line.** A line that doesn't parse costs that line and the lines indented under it. The rule, selector, case or list holding it keeps its other lines. A broken header line (`rule`, `selector`, `prelude`) costs its whole item only when the item can't be named.
 - **One error per mistake.** A line reports at most one syntax error, and a line with a syntax error reports no NOSFY003. A character the lexer can't read is reported by the lexer alone, and the parser treats its line as already reported.
 - **Positions.** A missing token is reported as a zero-length span just after the token before it, where an editor puts the caret. An unexpected token is reported on that token.
-- **Messages** say what was expected and what was found: `Expected a test, such as a name, a kind or a modifier, found the end of the line`. Where the line is a common mistake, the message adds what to write, as in `Expected the end of the line, found 'not'; each test goes on a line of its own, so put it on the line under, indented, where it refines the line above, as in 'type' over 'not nested'`.
+- **Messages** say what was expected and what was found: `Expected a test, such as a name, a kind or 'modifier=static', found the end of the line`. Where the line is a common mistake, the message adds what to write, as in `Expected the end of the line, found 'not'; each test goes on a line of its own, so put it on the line under, indented, where it refines the line above, as in 'type' over 'not nested'`.
 
 ### Order
 

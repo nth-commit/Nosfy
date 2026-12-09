@@ -49,8 +49,9 @@ A fix without actions is derived from the effect:
 |---|---|
 | `require [A]` | Add `[A]` |
 | `forbid [A]` | Remove the attribute |
-| `require modifier M` | Add `M` |
-| `forbid modifier M` | Remove `M` |
+| `require modifier=K` | Add `K` |
+| `require access=A` | Replace the declaration's access keywords with `A` |
+| `forbid modifier=K` | Remove `K` |
 | `require` with name tests | Rename to `{expected}`. One code action per alternative when a facet has several |
 | `forbid prefix="P"` | Rename without the prefix |
 | `forbid suffix="S"` | Rename without the suffix |
@@ -58,8 +59,8 @@ A fix without actions is derived from the effect:
 
 Other effects have no derived fix and need actions: `forbid reference`, `forbid conversion`, `require base`, `forbid file=`, and `forbid capitalization=` or `forbid word=`.
 
-- `require modifier M` adds `M` in the usual order of C# modifiers: access, `static`, `extern`, `new`, `virtual`, `abstract`, `sealed`, `override`, `readonly`, `unsafe`, `required`, `volatile`, `async`, `ref`, `partial`. An access keyword replaces the declaration's own: `internal` becomes `public`.
-- `forbid modifier M` removes the keyword and the space after it. The result may not compile, as when `abstract` comes off a member without a body.
+- `require modifier=K` adds `K` in the usual order of C# modifiers: access, `static`, `extern`, `new`, `virtual`, `abstract`, `sealed`, `override`, `readonly`, `unsafe`, `required`, `volatile`, `async`, `ref`, `partial`. `require access=A` replaces the declaration's access keywords, so `internal` becomes `public`; `private_protected` writes `private protected`.
+- `forbid modifier=K` removes the keyword and the space after it. The result may not compile, as when `abstract` comes off a member without a body.
 - `require [A]` adds `[A]` after the declaration's other attributes, on a line of its own when the declaration starts its line. It writes the short name when the document's usings reach the type, and the full name otherwise, without `Attribute` either way. It adds no using.
 - `forbid prefix="P"` and `forbid suffix="S"` rename to the name without the prefix and suffix it holds. `{expected}` in the fix's title is that name. When the result still matches, or isn't an identifier, the fix isn't offered.
 - A rename whose new name isn't an identifier, or is a keyword, isn't offered.

@@ -38,7 +38,7 @@ A keyword that takes a test may take `either` or `except`, and with it the lines
 
 Each line holds one test, with three exceptions, each of which reads as one item:
 
-- A C# declaration header: attributes, accessibility, modifiers and a kind, as C# writes them. `[Xunit.Fact] method`, `private field`, `public static class`, `const local`. See [Declaration headers](#declaration-headers).
+- A declaration header: attributes, a kind, and `modifier=` and `access=` tests. `[Xunit.Fact] method`, `field access=private`, `class access=public modifier=static`. See [Declaration headers](#declaration-headers).
 - An `or` chain of single tests: `System.DateTime.Now or System.DateTime.UtcNow`.
 - The facets of one name: `prefix="I" capitalization=pascal_case`. See [Names](names-and-files.md).
 
@@ -57,10 +57,10 @@ A `custom` test runs after the tests beside it, whatever order they are written 
 | `int`, `string`, … | That C# type |
 | `WriteLine(string)`, `method(.., Order, ..)` | A method, constructor or indexer with those parameter types. See [Parameter lists](#parameter-lists) |
 | `class`, `method`, … | A symbol of that kind. See [Kinds](#kinds) |
-| `static`, `public`, … | A symbol that is static, public, …. See [Modifiers](#modifiers) |
-| `[Xunit.Fact] public method` | Each part of the header holds. See [Declaration headers](#declaration-headers) |
+| `modifier=static` | A declaration that writes the keyword `static`. See [Modifiers and accessibility](#modifiers-and-accessibility) |
+| `access=public` | A symbol whose accessibility is public. See [Modifiers and accessibility](#modifiers-and-accessibility) |
+| `[Xunit.Fact] method access=public` | Each part of the header holds. See [Declaration headers](#declaration-headers) |
 | `[T]` | A declaration with an attribute of type `T`, or of a type deriving from it |
-| `modifier M` | A declaration that writes the keyword `M` |
 | `base T` | A type with a base class or interface, at any depth, that matches `T`. See [Base types and `any`](#base-types-and-any) |
 | `any T` | A symbol that matches `T`, or for which `base T` holds |
 | `any` | Anything |
@@ -188,49 +188,33 @@ A parameter list follows a name or a declaration header: `System.Console.WriteLi
 | `local_function` | A local function |
 | `nested` | A type declared inside another type |
 
-### Modifiers
+### Modifiers and accessibility
 
-A bare modifier tests what the symbol is, not which keywords its declaration writes:
+`modifier=K` holds for a declaration that writes the keyword `K`. The keywords are `static`, `abstract`, `sealed`, `virtual`, `override`, `async`, `readonly`, `partial` and `const`. A keyword that C# implies doesn't count:
 
-| Keyword | Holds for |
-|---|---|
-| `abstract` | Can't be instantiated or called directly: abstract classes and members, and interfaces |
-| `sealed` | Can't be derived from or overridden: sealed classes, structs, enums, delegates, and sealed overrides |
-| `virtual` | Declared virtual. An interface member with a body is virtual too |
-| `override` | An override |
-| `static` | Static classes, members, constructors and local functions, and consts. Never a namespace |
-| `readonly` | Readonly fields, readonly structs and their members, readonly members of other structs, and properties without a setter (an init-only property has one) |
-| `async` | Async methods, local functions and lambdas |
-| `partial` | Types, methods and properties declared partial |
-| `const` | Consts and constant locals |
+- A const doesn't write `static`. Write `modifier=static|const` for both.
+- A struct, enum or delegate doesn't write `sealed`.
+- An interface and its members don't write `abstract`, and an interface member with a body doesn't write `virtual`.
+- A readonly struct's members, and a property without a setter, don't write `readonly`.
 
-So `not abstract` excludes interfaces.
+A symbol from a referenced assembly has no declaration to read. It writes a keyword when the compiler records it and C# doesn't imply it, by the list above. `async` and `partial` don't survive compilation, so they never hold for one.
 
-Each accessibility keyword tests one part of the declared accessibility:
+`access=A` holds for a symbol whose accessibility is `A`, as C# works it out: a member without a keyword is private, a top-level type is internal, and an interface member is public. The values are `public`, `internal`, `protected`, `private`, `private_protected` and `protected_internal`. Each matches that accessibility alone: `access=internal` doesn't hold for `protected internal`. Parameters, locals and namespaces have no accessibility.
 
-| Keyword | Holds for |
-|---|---|
-| `public` | `public` |
-| `internal` | `internal`, `protected internal` |
-| `protected` | `protected`, `protected internal`, `private protected` |
-| `private` | `private`, `private protected` |
-
-In a [declaration header](#declaration-headers) they combine as in C#: `protected internal` and `private protected` match exactly those accessibilities.
-
-`modifier M` tests the keyword as written: a struct is sealed, but doesn't write `sealed`. To test two keywords as written, put each on a line: `modifier protected`, with `modifier internal` under it. `modifier` is the one test that reads syntax.
+Both take alternatives with `|`: `modifier=static|const`, `access=internal|private`. Either holds when one of the alternatives does.
 
 ### Declaration headers
 
-Attributes, accessibility, modifiers and a kind may share a line, in the order C# writes them, and each holds:
+Attributes, a kind, and `modifier=` and `access=` tests may share a line, and each holds:
 
 ```text
-[Xunit.Fact] public method
-private static readonly field
-public static class
-const local
+[Xunit.Fact] method access=public
+field access=private modifier=static modifier=readonly
+class access=public modifier=static
+local modifier=const
 ```
 
-A parameter list may follow: `public method(.., System.Threading.CancellationToken)`. Anything else on the line, such as a name, goes on a line of its own under it.
+A parameter list may follow the last part: `access=public method(.., System.Threading.CancellationToken)`. Anything else on the line, such as a name, goes on a line of its own under it.
 
 ### Base types and `any`
 
@@ -262,7 +246,7 @@ selector OrderParameters
 
 ## Declarations
 
-`[T]`, `modifier M`, name facets, `file=` and `base T` describe a declaration. On the line of `forbid` or `require`, or as the first line under it, they are the [occurrence](rules.md#occurrences): what the rule flags. Anywhere else, such as on an `on` line, under `not` or in a selector, they test a declaration:
+`[T]`, `modifier=K`, name facets, `file=` and `base T` describe a declaration. On the line of `forbid` or `require`, or as the first line under it, they are the [occurrence](rules.md#occurrences): what the rule flags. Anywhere else, such as on an `on` line, under `not` or in a selector, they test a declaration:
 
 ```text
 forbid [Contoso.Audit]
@@ -294,14 +278,14 @@ Clauses go on lines of their own under the verb, at the occurrence's indentation
 | `where custom M` | A C# method that takes the occurrence returns true. Only for a reference. See [Custom code](custom.md) |
 
 ```text
-require modifier sealed
+require modifier=sealed
     on class
-        not abstract
+        not modifier=abstract
     inside Contoso.Orders
 
 forbid reference System.Console
     inside method
-        not static
+        not modifier=static
     outside **.Main
 ```
 
@@ -341,11 +325,11 @@ With `outside expression`, the rule flags `db.Orders.Count()` and skips the `Cou
 A selector names a test. Its test follows `=` on one line, or its lines are indented under it and all hold (AND).
 
 ````text
-selector EntryPoint = static class
+selector EntryPoint = class modifier=static
 
 selector Handler
     base MediatR.IRequestHandler<_, _>
-    not abstract
+    not modifier=abstract
 
     example ```
         public sealed class [|GetOrder|] : MediatR.IRequestHandler<int, string> { }

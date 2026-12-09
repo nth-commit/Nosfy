@@ -37,19 +37,15 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// Each keyword tests one part of the declared accessibility:
-        /// <code>
-        /// public     public
-        /// internal   internal, protected internal
-        /// protected  protected, protected internal, private protected
-        /// private    private, private protected
-        /// </code>
-        /// In a declaration header they combine as in C#:
-        /// <c>protected internal</c> and <c>private protected</c> match exactly
-        /// those accessibilities. To test the keywords as written, use
-        /// <c>modifier</c>: <c>modifier protected</c> with <c>modifier internal</c>
-        /// on the line under it.
+        /// An <c>access=</c> value: the accessibility C# works out, defaults
+        /// included. Each value is that accessibility alone, so
+        /// <c>access=internal</c> doesn't hold for <c>protected internal</c>;
+        /// that one is <c>access=protected_internal</c>.
         /// </remarks>
+        public sealed partial class AccessSyntax
+        {
+        }
+
         public sealed partial class AccessibilitySyntax
         {
         }
@@ -160,8 +156,9 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// The keyword as the declaration spells it. <c>require modifier M</c>
-        /// tests only declarations where C# allows M and doesn't imply it.
+        /// The keyword as the declaration writes it. <c>require modifier=K</c>
+        /// tests only declarations where C# allows K and doesn't imply it. As
+        /// an occurrence it takes one keyword.
         /// </remarks>
         public sealed partial class ModifierPartPartSyntax
         {
@@ -292,13 +289,6 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// The keyword, as written in the declaration.
-        /// </remarks>
-        public sealed partial class ModifierTestTestSyntax
-        {
-        }
-
-        /// <remarks>
         /// A static method on the generated analyzer's partial class:
         /// <c>static bool M(ISymbol symbol)</c>, or a <c>Func&lt;ISymbol, bool&gt;</c>
         /// set up once per compilation. Under <c>where</c> it takes a
@@ -351,10 +341,11 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// Attributes, accessibility, modifiers and a kind on one line, as C#
-        /// writes a declaration: <c>[Xunit.Fact] method</c>, <c>private field</c>,
-        /// <c>public static class</c>. Each part holds. A parameter list may
-        /// follow: <c>method(.., Contoso.Order, ..)</c>.
+        /// Attributes, a kind, and <c>modifier=</c> and <c>access=</c> tests on
+        /// one line: <c>[Xunit.Fact] method</c>, <c>field access=private</c>,
+        /// <c>class access=public modifier=static</c>. Each part holds. A
+        /// parameter list may follow the last part:
+        /// <c>method(.., Contoso.Order, ..)</c>.
         /// </remarks>
         public sealed partial class DeclarationHeaderSyntax
         {
@@ -387,32 +378,20 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// A bare modifier tests what the symbol is, not which keywords its
-        /// declaration spells out:
-        /// <code>
-        /// abstract  cannot be instantiated or called directly:
-        ///           abstract classes and members, and interfaces
-        /// sealed    cannot be derived from or overridden: sealed
-        ///           classes, structs, enums, delegates, and sealed
-        ///           overrides
-        /// virtual   declared virtual; an interface member with a
-        ///           body is virtual too
-        /// static    static classes, members, constructors and local
-        ///           functions, and consts; never a namespace
-        /// readonly  readonly fields, readonly structs and their
-        ///           members, readonly members of other structs, and
-        ///           properties without a setter (an init-only
-        ///           property has one)
-        /// async     async methods, local functions and lambdas
-        /// partial   types, methods and properties declared partial
-        /// const     consts and constant locals
-        /// </code>
-        /// So <c>not abstract</c> excludes interfaces. <c>modifier M</c> tests the
-        /// keyword as written: a struct is sealed, but doesn't spell
-        /// <c>sealed</c>. In fix actions (<c>add</c> / <c>remove</c>), a modifier
-        /// is the keyword.
+        /// A keyword of an <c>add</c> or <c>remove</c> fix action: a modifier or
+        /// an access keyword.
         /// </remarks>
         public sealed partial class ModifierSyntax
+        {
+        }
+
+        /// <remarks>
+        /// A <c>modifier=</c> value: the keyword as the declaration writes it.
+        /// What C# implies doesn't count, so a const isn't <c>static</c> and a
+        /// struct isn't <c>sealed</c>. A symbol from a referenced assembly
+        /// writes what the compiler records, less what C# implies.
+        /// </remarks>
+        public sealed partial class ModifierKeywordSyntax
         {
         }
 
@@ -499,8 +478,9 @@ namespace Nosfy.Compiler.Language
         /// <code>
         /// require [A]           -&gt;  add the attribute A
         /// forbid [A]            -&gt;  remove [A]
-        /// require modifier M    -&gt;  add M
-        /// forbid modifier M     -&gt;  remove M
+        /// require modifier=K    -&gt;  add K
+        /// require access=A      -&gt;  replace the access keywords with A
+        /// forbid modifier=K     -&gt;  remove K
         /// require &lt;facets&gt;     -&gt;  rename to {expected}; one code action
         ///                           per alternative when a facet has
         ///                           several

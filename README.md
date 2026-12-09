@@ -69,14 +69,14 @@ A selector names a set of symbols. Rules use selectors, and selectors use other 
 | Name shortened by `alias Mvc = Microsoft.AspNetCore.Mvc` | `Mvc.ControllerBase`, `Mvc.**` |
 | Glob over full names | `Contoso.**.Infrastructure`, `**.Main` |
 | Kind | `class`, `interface`, `method`, `property`, `parameter`, `local_function` |
-| Modifier and accessibility | `static`, `abstract`, `async`, `public`, `private` |
-| C# declaration header | `public static class`, `[Xunit.Fact] method`, `private field` |
+| Keyword as written | `modifier=static`, `modifier=static\|const`, `modifier=async` |
+| Accessibility, defaults included | `access=public`, `access=internal\|private` |
+| Declaration header | `class access=public modifier=static`, `[Xunit.Fact] method`, `field access=private` |
 | Base class or interface, at any depth | `base Microsoft.AspNetCore.Mvc.ControllerBase`, `base MediatR.IRequestHandler<_, _>` |
 | A type or what derives from it | `any System.Data.IDbConnection` |
 | Return or declared type | `returns bool`, `returns either …` |
 | Parameters | `System.Console.WriteLine(string)`, `method(.., Newtonsoft.Json.JsonSerializerSettings, ..)` |
 | Attribute | `[Xunit.Fact]` |
-| Keyword as written | `modifier partial` |
 | Name shape | `prefix="I" capitalization=pascal_case`, `suffix="Async"`, `word="Manager"` |
 | Document | `file="Legacy*.cs"` |
 | Containing declaration | `declared in Contoso.**.Infrastructure`, `declared in Controller` |
@@ -89,7 +89,7 @@ Selectors from the samples:
 ```text
 selector Handler
     base MediatR.IRequestHandler<_, _>
-    not abstract
+    not modifier=abstract
 
 selector Awaitable
     method
@@ -100,7 +100,7 @@ selector Awaitable
 
 selector TestMethod = [Xunit.Fact] method
 
-selector EntryPoint = static class
+selector EntryPoint = class modifier=static
 
 selector Legacy = file="Legacy*.cs"
 ```
@@ -148,7 +148,7 @@ A rule has one effect: a verb, what it flags (the occurrence), and clauses, one 
 |---|---|
 | `forbid reference X` | Each reference to a symbol matching X |
 | `forbid conversion A to B` | Each value of a type matching A used as a type matching B |
-| `forbid` a part: `[A]`, `modifier K`, a name test, `file="…"` | Each declaration part that matches |
+| `forbid` a part: `[A]`, `modifier=K`, a name test, `file="…"` | Each declaration part that matches |
 | `require` a part, with `on D` | Each declaration matching D that lacks the part |
 
 Clauses say where the occurrence is:
@@ -166,7 +166,7 @@ rule MIN001 "Read the time through TimeProvider"
     forbid reference System.DateTime.Now or System.DateTime.UtcNow
 
 rule ARCH002 "Request handlers must be sealed"
-    require modifier sealed
+    require modifier=sealed
         on Handler
 
 rule ARCH004 "Infrastructure is used only by infrastructure and composition code"
@@ -318,7 +318,7 @@ Selectors can have tests in the same way rules have tests:
 ````text
 selector Handler
     base MediatR.IRequestHandler<_, _>
-    not abstract
+    not modifier=abstract
 
     example ```
         public sealed class [|GetOrder|] : MediatR.IRequestHandler<int, string> { }
@@ -343,13 +343,13 @@ Fixes have their own tests, which show the code a fix writes. See [Fixes](#fixes
 
 ### Fixes
 
-A `fix` is a code fix in the IDE's light bulb. A fix without actions is derived from the effect: `require modifier sealed` adds `sealed`, and `require suffix="Async"` renames across the solution.
+A `fix` is a code fix in the IDE's light bulb. A fix without actions is derived from the effect: `require modifier=sealed` adds `sealed`, and `require suffix="Async"` renames across the solution.
 
 A fix holds its own examples. Each starts from code the rule reports, given inline or as `example N` for the rule's Nth example, and has a `becomes` block with the code the fix must produce:
 
 ````text
 rule ARCH002 "Request handlers must be sealed"
-    require modifier sealed
+    require modifier=sealed
         on Handler
 
     example "an unsealed handler" ```
