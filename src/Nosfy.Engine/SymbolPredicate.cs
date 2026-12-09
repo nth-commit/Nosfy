@@ -18,6 +18,13 @@ namespace Nosfy.Engine
     internal delegate bool SymbolTest(ISymbol symbol, ISymbol? scope, ReferenceContext? reference, Place? place);
 
     /// <summary>
+    /// A predicate bound to a compilation, for a symbol on its own, where type arguments that are
+    /// type variables match the types in <paramref name="values"/>. A `require`'s occurrence
+    /// runs as one, once for each match of the conditions that bind its variables.
+    /// </summary>
+    internal delegate bool VariableTest(ISymbol symbol, TypeValues values);
+
+    /// <summary>
     /// Where an occurrence is written. `in` tests the declarations around the occurrence, and
     /// `file` there tests the document of the part of each declaration that holds it: a namespace
     /// or partial type declared in other documents too doesn't bring them along.
@@ -174,6 +181,17 @@ namespace Nosfy.Engine
         internal abstract SymbolTest Bind(Binding binding);
 
         /// <summary>
+        /// Resolves names against <paramref name="binding"/>'s compilation and returns a test of a
+        /// symbol on its own, where type variables match the types they are bound to. Only names,
+        /// relations, `not` and `or` and AND among them hold variables; any other test ignores them.
+        /// </summary>
+        internal virtual VariableTest BindVariables(Binding binding)
+        {
+            var test = Bind(binding);
+            return (symbol, _) => test(symbol, symbol.ContainingSymbol, null, null);
+        }
+
+        /// <summary>
         /// What the test bound to <paramref name="binding"/>'s compilation can match, as far as
         /// names tell. Any symbol the test accepts is among them.
         /// </summary>
@@ -193,18 +211,19 @@ namespace Nosfy.Engine
         };
 
         /// <summary>Whether <paramref name="type"/> is <paramref name="target"/>, a construction of it, or derives from or implements it.</summary>
-        internal static bool IsOrInherits(ITypeSymbol type, INamedTypeSymbol target) => IsOrInherits(type, target, null);
+        internal static bool IsOrInherits(ITypeSymbol type, INamedTypeSymbol target) => IsOrInherits(type, target, null, null);
 
         /// <summary>
         /// Whether <paramref name="type"/> is <paramref name="target"/>, a construction of it, or
         /// derives from or implements it, where the construction's type arguments match
-        /// <paramref name="arguments"/> when there are any.
+        /// <paramref name="arguments"/> when there are any, with type variables bound to
+        /// <paramref name="values"/>.
         /// </summary>
-        private static bool IsOrInherits(ITypeSymbol type, INamedTypeSymbol target, TypeArguments? arguments)
+        private static bool IsOrInherits(ITypeSymbol type, INamedTypeSymbol target, TypeArguments? arguments, TypeValues? values)
         {
             for (var current = type; current != null; current = current.BaseType)
             {
-                if (IsConstruction(current, target, arguments))
+                if (IsConstruction(current, target, arguments, values))
                 {
                     return true;
                 }
@@ -217,7 +236,7 @@ namespace Nosfy.Engine
 
             foreach (var @interface in type.AllInterfaces)
             {
-                if (IsConstruction(@interface, target, arguments))
+                if (IsConstruction(@interface, target, arguments, values))
                 {
                     return true;
                 }
@@ -226,8 +245,8 @@ namespace Nosfy.Engine
             return false;
         }
 
-        private static bool IsConstruction(ITypeSymbol type, INamedTypeSymbol target, TypeArguments? arguments) =>
-            SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, target) && (arguments == null || arguments.Match(type));
+        private static bool IsConstruction(ITypeSymbol type, INamedTypeSymbol target, TypeArguments? arguments, TypeValues? values) =>
+            SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, target) && (arguments == null || arguments.Match(type, values));
 
         private static IEnumerable<ITypeSymbol> DerivesFrom(ISymbol symbol)
         {
@@ -388,6 +407,37 @@ namespace Nosfy.Engine
                     };
             }
 
+            internal override VariableTest BindVariables(Binding binding)
+            {
+                var ordered = _operands.Where(o => !o.CallsCustom).Concat(_operands.Where(o => o.CallsCustom));
+                var bound = ordered.Select(o => o.BindVariables(binding)).ToArray();
+                return _any
+                    ? (symbol, values) =>
+                    {
+                        foreach (var test in bound)
+                        {
+                            if (test(symbol, values))
+                            {
+                                return true;
+                            }
+                        }
+
+                        return false;
+                    }
+                    : (symbol, values) =>
+                    {
+                        foreach (var test in bound)
+                        {
+                            if (!test(symbol, values))
+                            {
+                                return false;
+                            }
+                        }
+
+                        return true;
+                    };
+            }
+
             internal override Candidates CandidatesIn(Binding binding)
             {
                 var operands = _operands.Select(o => o.CandidatesIn(binding));
@@ -411,6 +461,12 @@ namespace Nosfy.Engine
             {
                 var bound = _operand.Bind(binding);
                 return (symbol, scope, reference, place) => !bound(symbol, scope, reference, place);
+            }
+
+            internal override VariableTest BindVariables(Binding binding)
+            {
+                var bound = _operand.BindVariables(binding);
+                return (symbol, values) => !bound(symbol, values);
             }
         }
 
@@ -539,6 +595,28 @@ namespace Nosfy.Engine
                 return (symbol, _, _, _) => _related(symbol).Any(type => operand(type, type.ContainingSymbol, null, null));
             }
 
+            internal override VariableTest BindVariables(Binding binding)
+            {
+                if (_operand.CandidatesIn(binding).IsNone)
+                {
+                    return (_, _) => false;
+                }
+
+                var operand = _operand.BindVariables(binding);
+                return (symbol, values) =>
+                {
+                    foreach (var type in _related(symbol))
+                    {
+                        if (operand(type, values))
+                        {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                };
+            }
+
             internal override Candidates CandidatesIn(Binding binding)
             {
                 if (_operand.CandidatesIn(binding).IsNone)
@@ -640,7 +718,21 @@ namespace Nosfy.Engine
                 var namespaces = targets.OfType<INamespaceSymbol>().Select(n => n.ToDisplayString()).ToImmutableArray();
                 var types = targets.OfType<INamedTypeSymbol>().ToImmutableArray();
                 var members = targets.Where(t => !(t is INamedTypeSymbol) && !(t is INamespaceSymbol)).ToImmutableArray();
-                return (symbol, _, _, _) => Matches(symbol, namespaces, types, members, arguments);
+                return (symbol, _, _, _) => Matches(symbol, namespaces, types, members, arguments, null);
+            }
+
+            internal override VariableTest BindVariables(Binding binding)
+            {
+                var targets = binding.Resolve(_reference);
+                if (targets.IsEmpty || !TypeArguments.TryResolve(binding.Compilation, _arguments, out var arguments))
+                {
+                    return (_, _) => false;
+                }
+
+                var namespaces = targets.OfType<INamespaceSymbol>().Select(n => n.ToDisplayString()).ToImmutableArray();
+                var types = targets.OfType<INamedTypeSymbol>().ToImmutableArray();
+                var members = targets.Where(t => !(t is INamedTypeSymbol) && !(t is INamespaceSymbol)).ToImmutableArray();
+                return (symbol, values) => Matches(symbol, namespaces, types, members, arguments, values);
             }
 
             /// <summary>
@@ -669,7 +761,8 @@ namespace Nosfy.Engine
                 && method.Parameters[method.Parameters.Length - 1].Type is INamedTypeSymbol { Name: "ReadOnlySpan" };
 
             /// <param name="arguments">The type arguments written after the name; a member then matches only as a generic method constructed with them.</param>
-            private static bool Matches(ISymbol symbol, ImmutableArray<string> namespaces, ImmutableArray<INamedTypeSymbol> types, ImmutableArray<ISymbol> members, TypeArguments? arguments)
+            /// <param name="values">The types the arguments' type variables are bound to; null treats each as '_'.</param>
+            private static bool Matches(ISymbol symbol, ImmutableArray<string> namespaces, ImmutableArray<INamedTypeSymbol> types, ImmutableArray<ISymbol> members, TypeArguments? arguments, TypeValues? values)
             {
                 switch (symbol)
                 {
@@ -679,7 +772,7 @@ namespace Nosfy.Engine
                     case ITypeSymbol type:
                         foreach (var target in types)
                         {
-                            if (IsOrInherits(type, target, arguments))
+                            if (IsOrInherits(type, target, arguments, values))
                             {
                                 return true;
                             }
@@ -687,7 +780,7 @@ namespace Nosfy.Engine
 
                         return false;
                     default:
-                        if (arguments != null && !(symbol is IMethodSymbol method && arguments.Match(method.TypeArguments)))
+                        if (arguments != null && !(symbol is IMethodSymbol method && arguments.Match(method.TypeArguments, values)))
                         {
                             return false;
                         }

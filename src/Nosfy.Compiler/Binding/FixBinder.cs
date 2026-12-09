@@ -32,7 +32,9 @@ namespace Nosfy.Compiler.Binding
                         .Zip(BindFixAction(fix, fixTitle, effect), (title, action) => (Title: title, Action: action))
                         .SelectMany(bound => effect.TryGet(out var flagged) && MessageBinder.CheckExpected(fixTitle, flagged, "fix title", owner, bound.Action.Value is BoundDerivedFix) is { } expected
                             ? Fail<BoundFix>(expected)
-                            : Bound<BoundFix>.Of(new BoundFix(bound.Title, bound.Action)));
+                            : effect.TryGet(out var titled)
+                                ? MessageBinder.ResolveVariables(bound.Title, fixTitle, titled, "fix title", owner).Select(title => new BoundFix(title, bound.Action))
+                                : Bound<BoundFix>.Of(new BoundFix(bound.Title, bound.Action)));
                 })
                 .Select(bound => bound.ToImmutableArray());
 

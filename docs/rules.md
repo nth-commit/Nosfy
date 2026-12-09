@@ -47,10 +47,11 @@ other analyzer's. See [Integration](integration.md#standard-analyzer-tooling).
 | `{site}` | References and conversions: the member containing them. Attributes: the declaration carrying it |
 | `{rule}` | The rule's title |
 | `{expected}` | For `require` with name tests or `file`: the name or file name that would satisfy the rule. See [Names](names-and-files.md#expected) |
+| `{$T}` | For `require implements` and `require derives` with a [type variable](#type-variables) `$T`: the type `$T` is bound to, in full |
 
 `{symbol}`, `{target}` and `{site}` write a symbol in full, as the C# compiler's own error messages do: `Contoso.App.Checkout.Total(Contoso.Infra.Store)`. A parameter, local or type parameter is written by its name alone.
 
-Any other placeholder is an error. Fix titles take the same placeholders.
+`{$T}` names a variable that the effect binds. Any other placeholder is an error. Fix titles take the same placeholders.
 
 ## Effects
 
@@ -149,6 +150,27 @@ require implements (Contoso.IHandler<_> or Contoso.IHandler<_, _>)
 - A relation has no derived fix. `custom` fixes work.
 - A required type that the project can't have, as one from a library it doesn't reference, leaves the rule nothing to report, as an attribute type does.
 
+#### Type variables
+
+A type variable, as in `$T`, stands for a type argument that the declaration's other relations decide.
+
+```text
+rule MIN010 "Implement a validator on its request's handler"
+    message "{site} validates {$T} but doesn't handle it"
+    require implements (Contoso.IHandler<$T> or Contoso.IHandler<$T, _>)
+        class implements Contoso.IValidator<$T>
+```
+
+- `$T` binds in the `require`'s `implements` and `derives` conditions after the occurrence, as in `class implements Contoso.IValidator<$T>`. Each construction they match is a binding: `class Handler : IValidator<Command>` binds `$T` to `Command`.
+- The occurrence uses the binding. The class must implement `IHandler<Command>` or `IHandler<Command, _>`.
+- A declaration with several bindings is checked once for each, and each binding that fails reports. `class Neither : IValidator<Command>, IValidator<OtherCommand>` reports twice.
+- Every `$T` in one effect is the same type. `implements IConverter<$T, $T>` matches `IConverter<int, int>` only. A case's variables are its own.
+- `_` stays any type, and binds nothing.
+- `implements` binds through a base class or another interface, as it matches. A type parameter binds as itself, so `class Handler<TRequest> : IHandler<TRequest>, IValidator<TRequest>` satisfies MIN010.
+- A variable binds only where it is a whole type argument of a top-level `implements` or `derives` condition. A variable inside `or`, `either`, `not` or `neither`, in another condition, in a selector, under `in` or `to`, in a `forbid` or `restrict`, or inside another type argument, as in `IHandler<List<$T>>`, is not supported yet (NOSFY002).
+- A variable that the occurrence uses and no condition binds is an error. Bind it, or write `_` for any type.
+- `{$T}` in the message or a fix title prints the bound type.
+
 ### restrict
 
 `restrict X to P` means `forbid X` where the occurrence is not `in P`.
@@ -216,7 +238,7 @@ forbid System.Linq.IQueryable as System.Collections.IEnumerable
 | Attribute | The attribute (`forbid`), the declaration's identifier (`require`) |
 | Modifier | The keyword (`forbid`), the declaration's identifier (`require`) |
 | Name, file | The declaration's identifier |
-| Relation | The declaration's identifier, at its first declaration for a partial type |
+| Relation | The declaration's identifier, at its first declaration for a partial type. With [type variables](#type-variables), the base-list entry that bound them, in whichever partial declaration lists it, or the identifier when a base type brought the binding in |
 
 ## Cases
 

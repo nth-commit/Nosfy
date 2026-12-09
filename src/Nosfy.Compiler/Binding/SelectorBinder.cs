@@ -67,9 +67,11 @@ namespace Nosfy.Compiler.Binding
                 .Select(selector => new BoundSelector(selector.Name, selector.Condition.Value))
                 .ToImmutableArray();
 
-        /// <summary>A selector's lines, then its condition.</summary>
+        /// <summary>A selector's lines, then its condition. A type variable can't stand in a selector yet.</summary>
         public Bound<BoundPredicate> Bind(NosfyGrammar.SelectorSyntax selector) =>
-            Conditions.BindConditions(ConditionBinder.Segments(selector.ConditionLines), 0, ConditionContext.Symbol).After(CheckSelectorLines(selector));
+            Conditions.BindConditions(ConditionBinder.Segments(selector.ConditionLines), 0, ConditionContext.Symbol)
+                .After(CheckSelectorLines(selector))
+                .Unless(TypeVariables.NotHere(TypeVariables.In(selector.Node), "A type variable in a selector").ToList());
 
         private static int IndexOf(IReadOnlyList<BindingUnit> path, Node node)
         {

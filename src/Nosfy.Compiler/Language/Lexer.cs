@@ -110,6 +110,14 @@ namespace Nosfy.Compiler.Language
                 {
                     LexWord();
                 }
+                else if (c == '$' && !(Peek(1) == '_' || char.IsLetter(Peek(1))))
+                {
+                    // A type variable's name follows its '$' with nothing between, as in '$T'.
+                    // The Bad token keeps the parser from reporting the line again.
+                    _pos++;
+                    Error(start, 1, "'$' starts a type variable, and its name follows with nothing between, as in 'IHandler<$T>'");
+                    Add(TokenKind.Error, "$", start);
+                }
                 else if (MatchPunctuation() is { } punctuation)
                 {
                     _pos += punctuation.Length;

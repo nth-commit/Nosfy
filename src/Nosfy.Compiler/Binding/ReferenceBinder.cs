@@ -121,8 +121,8 @@ namespace Nosfy.Compiler.Binding
                     return Fail<(string, ImmutableArray<BoundName>)>(Error(open.Node.Span, $"Write '{name}<{any}>' for any type arguments; '_' stands for one"));
                 default:
                     var suffix = part.GenericSuffix;
-                    var arity = suffix.TypeRefs.Count;
-                    return Bound.All(suffix.TypeRefs, argument => BindArgument(argument, aliases)).SelectMany(arguments =>
+                    var arity = suffix.TypeArguments.Count;
+                    return Bound.All(suffix.TypeArguments, argument => BindArgument(argument, aliases)).SelectMany(arguments =>
                         arguments.All(argument => argument.Reference == TypeArgumentAny)
                             ? Bound<(string, ImmutableArray<BoundName>)>.Of(($"{name}`{arity}", ImmutableArray<BoundName>.Empty))
                         : !last
@@ -134,8 +134,20 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>
-        /// A type argument: <c>_</c> for any type, a C# type keyword for its System type, or a name,
-        /// with the names it mentions, each of which must be a type.
+        /// A type argument: <c>_</c> for any type, a type variable as written, as in <c>$T</c>, a C#
+        /// type keyword for its System type, or a name, with the names it mentions, each of which
+        /// must be a type. Where a variable may stand is checked in <see cref="TypeVariables"/>.
+        /// </summary>
+        private static Bound<BoundReference> BindArgument(NosfyGrammar.TypeArgumentSyntax argument, AliasFacts aliases) => argument.Choice?.Value switch
+        {
+            NosfyGrammar.TypeRefSyntax type => BindArgument(type, aliases),
+            NosfyGrammar.VariableTypeArgumentSyntax { Name: { } variable } => Bound<BoundReference>.Of(new BoundReference(variable, ImmutableArray<BoundName>.Empty)),
+            _ => Bound<BoundReference>.Failed,
+        };
+
+        /// <summary>
+        /// A type argument that is a type: <c>_</c> for any type, a C# type keyword for its System
+        /// type, or a name, with the names it mentions, each of which must be a type.
         /// </summary>
         private static Bound<BoundReference> BindArgument(NosfyGrammar.TypeRefSyntax argument, AliasFacts aliases)
         {

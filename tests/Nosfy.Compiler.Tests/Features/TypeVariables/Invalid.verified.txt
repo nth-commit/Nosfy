@@ -1,0 +1,85 @@
+error NOSFY003 (6,41): Nothing binds '$T'; bind it in an 'implements' or 'derives' condition after the occurrence, as in 'class implements IValidator<$T>', or write '_' for any type
+   6 |     require implements Contoso.IHandler<$T>
+     |                                         ^^
+
+error NOSFY002 (11,45): A type variable inside 'or', 'either', 'not' or 'neither' among a 'require''s conditions is not supported by this version of the rules compiler
+  11 |         class implements Contoso.IValidator<$T> or struct implements Contoso.IValidator<$T>
+     |                                             ^^
+
+error NOSFY002 (11,89): A type variable inside 'or', 'either', 'not' or 'neither' among a 'require''s conditions is not supported by this version of the rules compiler
+  11 |         class implements Contoso.IValidator<$T> or struct implements Contoso.IValidator<$T>
+     |                                                                                         ^^
+
+error NOSFY002 (16,43): A type variable inside 'or', 'either', 'not' or 'neither' among a 'require''s conditions is not supported by this version of the rules compiler
+  16 |         not implements Contoso.IValidator<$T>
+     |                                           ^^
+
+error NOSFY002 (20,46): A type variable inside 'or', 'either', 'not' or 'neither' among a 'require''s conditions is not supported by this version of the rules compiler
+  20 |         class implements (Contoso.IValidator<$T> or Contoso.ICommandValidator<$T>)
+     |                                              ^^
+
+error NOSFY002 (20,79): A type variable inside 'or', 'either', 'not' or 'neither' among a 'require''s conditions is not supported by this version of the rules compiler
+  20 |         class implements (Contoso.IValidator<$T> or Contoso.ICommandValidator<$T>)
+     |                                                                               ^^
+
+error NOSFY002 (26,43): A type variable inside 'or', 'either', 'not' or 'neither' among a 'require''s conditions is not supported by this version of the rules compiler
+  26 |             implements Contoso.IValidator<$T>
+     |                                           ^^
+
+error NOSFY002 (27,43): A type variable inside 'or', 'either', 'not' or 'neither' among a 'require''s conditions is not supported by this version of the rules compiler
+  27 |             derives Contoso.ValidatorBase<$T>
+     |                                           ^^
+
+error NOSFY002 (31,42): A type variable in a condition other than 'implements' or 'derives' is not supported by this version of the rules compiler
+  31 |         class returns Contoso.IValidator<$T>
+     |                                          ^^
+
+error NOSFY002 (36,42): A type variable under 'in' or 'to' is not supported by this version of the rules compiler
+  36 |         in implements Contoso.IValidator<$T>
+     |                                          ^^
+
+error NOSFY002 (39,31): A type variable in a 'forbid' is not supported by this version of the rules compiler
+  39 |     forbid Contoso.IValidator<$T>
+     |                               ^^
+
+error NOSFY002 (42,33): A type variable in a 'restrict' is not supported by this version of the rules compiler
+  42 |     restrict Contoso.IValidator<$T> to Contoso.**
+     |                                 ^^
+
+error NOSFY002 (46,45): A type variable in a 'require' whose occurrence isn't 'implements' or 'derives' is not supported by this version of the rules compiler
+  46 |         class implements Contoso.IValidator<$T>
+     |                                             ^^
+
+error NOSFY002 (49,73): A type variable inside another type argument, as in 'IHandler<List<$T>>', is not supported by this version of the rules compiler
+  49 |     require implements Contoso.IHandler<System.Collections.Generic.List<$T>>
+     |                                                                         ^^
+
+error NOSFY002 (50,77): A type variable inside another type argument, as in 'IHandler<List<$T>>', is not supported by this version of the rules compiler
+  50 |         class implements Contoso.IValidator<System.Collections.Generic.List<$T>>
+     |                                                                             ^^
+
+error NOSFY002 (52,50): A type variable in a selector is not supported by this version of the rules compiler
+  52 | selector Validator implements Contoso.IValidator<$T>
+     |                                                  ^^
+
+error NOSFY003 (55,13): Unknown placeholder '{$U}' in message; this rule's effect binds {$T}
+  55 |     message "{symbol} validates {$U}"
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (61,13): Unknown placeholder '{$T}' in message; this rule's effect binds no type variables
+  61 |     message "{symbol} lacks {$T}"
+     |             ^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (71,9): Unknown placeholder '{$U}' in fix title; this rule's effect binds {$T}
+  71 |     fix "Mark {symbol} obsolete until it handles {$U}"
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY001 (75,24): Expected a condition, found '$'; a type variable such as '$T' stands for a type argument, as in 'IHandler<$T>'
+  75 |     require implements $T
+     |                        ^
+
+error NOSFY001 (79,41): '$' starts a type variable, and its name follows with nothing between, as in 'IHandler<$T>'
+  79 |     require implements Contoso.IHandler<$ T>
+     |                                         ^
+
+No analyzer generated.

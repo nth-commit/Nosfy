@@ -189,8 +189,9 @@ namespace Nosfy.Compiler.Language
 
         /// <remarks>
         /// <para>
-        /// A type argument is a type, matched by identity, or <c>_</c> for any
-        /// type, so <c>IHandler&lt;_, _&gt;</c> matches every construction of the
+        /// A type argument is a type, matched by identity, <c>_</c> for any
+        /// type, or a type variable such as <c>$T</c>, so
+        /// <c>IHandler&lt;_, _&gt;</c> matches every construction of the
         /// definition. Only a name's last part may have type arguments other
         /// than <c>_</c>.
         /// </para>
@@ -198,10 +199,26 @@ namespace Nosfy.Compiler.Language
         /// <c>'&lt;' ','* '&gt;'</c>: the empty form, as in IHandler&lt;,&gt;, is an error that suggests IHandler&lt;_, _&gt;
         /// </para>
         /// <para>
-        /// <c>'&lt;' TypeRef ( ',' TypeRef )* '&gt;'</c>: type arguments: IHandler&lt;Command, _&gt;
+        /// <c>'&lt;' TypeArgument ( ',' TypeArgument )* '&gt;'</c>: type arguments: IHandler&lt;Command, _&gt;
         /// </para>
         /// </remarks>
         public sealed partial class GenericSuffixSyntax
+        {
+        }
+
+        /// <remarks>
+        /// <para>
+        /// <c>TypeRef</c>: a type, or <c>_</c> for any type
+        /// </para>
+        /// <para>
+        /// <c>'$' Identifier</c>: a type variable, as in IHandler&lt;$T&gt;. A
+        /// <c>require implements</c> or <c>require derives</c> binds it in its
+        /// top-level <c>implements</c> and <c>derives</c> conditions, and the
+        /// occurrence and <c>{$T}</c> use the bound type. Anywhere else it is
+        /// not supported yet (NOSFY002).
+        /// </para>
+        /// </remarks>
+        public sealed partial class TypeArgumentSyntax
         {
         }
 

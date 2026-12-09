@@ -21,16 +21,31 @@ namespace Nosfy.Engine
         public static bool IsMarker(Diagnostic diagnostic) => diagnostic.Properties.ContainsKey(MarkerKey);
         private static readonly string[] PlaceholderKeys = { "Rules.Symbol", "Rules.Target", "Rules.Site", "Rules.Rule", "Rules.Expected" };
 
+        /// <summary>The slot of an effect's first type variable, after {symbol} to {expected}; the rest follow in order.</summary>
+        public const int FirstVariableSlot = 5;
+
+        /// <summary>The property holding a type variable's value, by its place among the effect's variables.</summary>
+        private static string VariableKey(int index) => "Rules.Variable." + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
         /// <param name="caseNumber">The case's number in its rule, from 1; a rule without cases has one.</param>
         /// <param name="expected">The name that would satisfy a `require` with name tests; empty for other effects.</param>
-        public static ImmutableDictionary<string, string?> Properties(int caseNumber, string symbol, string target, string site, string rule, string expected = "") =>
-            ImmutableDictionary<string, string?>.Empty
+        /// <param name="variables">The types the effect's type variables are bound to, in C# form and in order; null for none.</param>
+        public static ImmutableDictionary<string, string?> Properties(int caseNumber, string symbol, string target, string site, string rule, string expected = "", string[]? variables = null)
+        {
+            var properties = ImmutableDictionary<string, string?>.Empty
                 .Add(CaseKey, caseNumber.ToString(System.Globalization.CultureInfo.InvariantCulture))
                 .Add(PlaceholderKeys[0], symbol)
                 .Add(PlaceholderKeys[1], target)
                 .Add(PlaceholderKeys[2], site)
                 .Add(PlaceholderKeys[3], rule)
                 .Add(PlaceholderKeys[4], expected);
+            for (var i = 0; variables != null && i < variables.Length; i++)
+            {
+                properties = properties.Add(VariableKey(i), variables[i]);
+            }
+
+            return properties;
+        }
 
         /// <summary>A placeholder's value: "symbol", "target", "site", "rule" or "expected"; null when the diagnostic has none.</summary>
         public static string? Value(Diagnostic diagnostic, string placeholder) =>
@@ -42,15 +57,27 @@ namespace Nosfy.Engine
 
         /// <summary>
         /// Fills a format whose {0} to {4} stand for {symbol}, {target}, {site}, {rule} and
-        /// {expected}, as the rules compiler numbers message placeholders.
+        /// {expected}, and {5} on for the effect's type variables, as the rules compiler numbers
+        /// message placeholders.
         /// </summary>
         /// <param name="expected">Replaces the diagnostic's {expected}, as a code action's own alternative does; null keeps it.</param>
         public static string Format(string format, Diagnostic diagnostic, string? expected = null)
         {
-            var values = new object[PlaceholderKeys.Length];
-            for (var i = 0; i < values.Length; i++)
+            var count = 0;
+            while (diagnostic.Properties.ContainsKey(VariableKey(count)))
+            {
+                count++;
+            }
+
+            var values = new object[FirstVariableSlot + count];
+            for (var i = 0; i < PlaceholderKeys.Length; i++)
             {
                 values[i] = diagnostic.Properties.TryGetValue(PlaceholderKeys[i], out var value) ? value ?? "" : "";
+            }
+
+            for (var i = 0; i < count; i++)
+            {
+                values[FirstVariableSlot + i] = diagnostic.Properties[VariableKey(i)] ?? "";
             }
 
             if (expected != null)

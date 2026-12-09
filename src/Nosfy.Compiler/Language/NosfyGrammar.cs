@@ -113,7 +113,8 @@ namespace Nosfy.Compiler.Language
         /// <summary>
         /// Rewords the parser's errors where the grammar's words say less than the language's:
         /// a rule's, case's or fix's line that didn't parse, a <c>becomes</c> block outside a fix,
-        /// a header or <c>alias</c> out of place, a <c>using</c>, and a name that needs a dot. Drops the error
+        /// a header or <c>alias</c> out of place, a <c>using</c>, a name that needs a dot, and a type
+        /// variable that isn't a type argument. Drops the error
         /// where a rule's or case's block ended early, and where a fix's example failed before
         /// its <c>becomes</c> block: the Binder reports the first, and the example's error
         /// covers the second.
@@ -145,6 +146,11 @@ namespace Nosfy.Compiler.Language
             else if (error.Node.Kind is Kind.Error or Kind.Misplaced && TreeReading.FirstLeaf(error.Node)?.Token is { } first)
             {
                 report = OtherLineError(error, parent, first);
+            }
+
+            if (report is { Found: "'$'" } variable)
+            {
+                report = variable.With(variable.Span, $"{variable.Message}; a type variable such as '$T' stands for a type argument, as in 'IHandler<$T>'");
             }
         }
 
@@ -598,11 +604,31 @@ namespace Nosfy.Compiler.Language
             }
         }
 
-        /// <summary>GenericSuffix ::= '&lt;' ','* '&gt;' | '&lt;' TypeRef ( ',' TypeRef )* '&gt;'</summary>
+        /// <summary>GenericSuffix ::= '&lt;' ','* '&gt;' | '&lt;' TypeArgument ( ',' TypeArgument )* '&gt;'</summary>
         public sealed partial class GenericSuffixSyntax
         {
             /// <summary>The arity of an open generic suffix: <c>&lt;,&gt;</c> is 2. Zero for a closed one.</summary>
-            public int OpenArity => TypeRefs.Count > 0 ? 0 : 1 + Node.FindAll("','").Count();
+            public int OpenArity => TypeArguments.Count > 0 ? 0 : 1 + Node.FindAll("','").Count();
+        }
+
+        /// <summary>TypeArgument ::= TypeRef | '$' Identifier</summary>
+        public sealed partial class TypeArgumentSyntax
+        {
+            public override string ToString() => Choice?.Value switch
+            {
+                TypeRefSyntax type => type.ToString(),
+                VariableTypeArgumentSyntax variable => variable.ToString(),
+                _ => "",
+            };
+        }
+
+        /// <summary>A type variable, as in <c>$T</c>.</summary>
+        public sealed partial class VariableTypeArgumentSyntax
+        {
+            /// <summary>The variable as written, with its '$': <c>$T</c>; null when the parser stopped before its name.</summary>
+            public string? Name => Identifier is { } name ? "$" + name.Text : null;
+
+            public override string ToString() => Name ?? "$";
         }
 
         /// <summary>A type reference as written, without spaces: <c>System.Collections.Generic.List&lt;int&gt;</c>.</summary>
@@ -620,7 +646,7 @@ namespace Nosfy.Compiler.Language
                 {
                     null => name,
                     { OpenArity: > 0 } open => $"{name}<{new string(',', open.OpenArity - 1)}>",
-                    { } closed => $"{name}<{string.Join(", ", closed.TypeRefs)}>",
+                    { } closed => $"{name}<{string.Join(", ", closed.TypeArguments)}>",
                 };
             }
         }

@@ -159,7 +159,10 @@ namespace Nosfy.Compiler.Generation
             BoundRequireName require => $"new {Engine}.RequireName({Predicate(require.Declaration)}, {Shape(require.Name)})",
             BoundForbidFile forbid => $"new {Engine}.ForbidFile({Predicate(forbid.Declaration)}, new {Engine}.FileGlob({Literal(forbid.Glob)}))",
             BoundRequireFile require => $"new {Engine}.RequireFile({Predicate(require.Declaration)}, new {Engine}.FileGlob({Literal(require.Glob)}))",
-            BoundRequireRelation require => $"new {Engine}.Require{require.Relation}({Predicate(require.Declaration)}, {Predicate(require.Type)}, {Literal(require.Target)})",
+            BoundRequireRelation { Variables.IsEmpty: true } require => $"new {Engine}.Require{require.Relation}({Predicate(require.Declaration)}, {Predicate(require.Type)}, {Literal(require.Target)})",
+            BoundRequireRelation require =>
+                $"new {Engine}.Require{require.Relation}({Predicate(require.Declaration)}, {Predicate(require.Type)}, {Literal(require.Target)}, {Strings(require.Variables)}, "
+                + $"new {Engine}.TypeBinding[] {{ {string.Join(", ", require.Bindings.Select(b => $"{Engine}.TypeBinding.{b.Relation}({Literal(b.Reference)})"))} }})",
         };
 
         private static string Shape(BoundNameShape shape) =>

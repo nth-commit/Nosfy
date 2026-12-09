@@ -123,8 +123,9 @@ namespace Nosfy.Compiler.Binding
 
     /// <summary>One check of a rule. For each occurrence, the first case that matches reports it.</summary>
     /// <param name="MessageFormat">
-    /// A string.Format pattern: {0} symbol, {1} target, {2} site, {3} rule, {4} expected. The
-    /// case's `message`, or else the rule's.
+    /// A string.Format pattern: {0} symbol, {1} target, {2} site, {3} rule, {4} expected, then
+    /// from {5} the effect's type variables, in the order of <see cref="BoundRequireRelation.Variables"/>.
+    /// The case's `message`, or else the rule's.
     /// </param>
     /// <param name="Fixes">The case's `fix` lines, in order.</param>
     public sealed record BoundCase(string MessageFormat, BoundEffect Effect, ImmutableArray<BoundFix> Fixes);
@@ -214,7 +215,21 @@ namespace Nosfy.Compiler.Binding
     /// <param name="Relation">Implements or Derives.</param>
     /// <param name="Type">X: tests the related type on its own, as the operand of the condition does.</param>
     /// <param name="Target">What {target} prints: X in C# form when it is one name, otherwise X as written.</param>
-    public sealed record BoundRequireRelation(BoundRelation Relation, BoundPredicate Type, string Target, BoundPredicate Declaration);
+    /// <param name="Variables">
+    /// The effect's type variables, with their '$', as in "$T", in the order the conditions first
+    /// bind them; empty for none. X uses them, and {$T} prints the type each is bound to.
+    /// </param>
+    /// <param name="Bindings">The conditions that bind <paramref name="Variables"/>, in order; empty for none.</param>
+    public sealed record BoundRequireRelation(BoundRelation Relation, BoundPredicate Type, string Target, BoundPredicate Declaration, ImmutableArray<string> Variables, ImmutableArray<BoundTypeBinding> Bindings);
+
+    /// <summary>
+    /// A top-level `implements N` or `derives N` of a `require`, where N's type arguments bind
+    /// type variables: each construction of N that the declaration implements, or derives from,
+    /// binds them to its type arguments.
+    /// </summary>
+    /// <param name="Relation">Implements or Derives.</param>
+    /// <param name="Reference">N, as for <see cref="BoundSymbolPredicate.Reference"/>, with its variables as written, as in "Contoso.IValidator`1[$T]".</param>
+    public sealed record BoundTypeBinding(BoundRelation Relation, string Reference);
 
     /// <summary>
     /// `forbid` with name tests: the name of each declaration that matches, whose author chooses

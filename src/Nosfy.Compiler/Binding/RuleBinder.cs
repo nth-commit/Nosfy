@@ -342,7 +342,7 @@ namespace Nosfy.Compiler.Binding
             var parts = effect.Zip(fixes, (e, f) => (Effect: e, Fixes: f));
             return parts
                 .SelectMany(bound => message.TryGet(out var format)
-                    ? Bound<ImmutableArray<BoundCase>>.Of(ImmutableArray.Create(new BoundCase(format, bound.Effect, bound.Fixes)))
+                    ? MessageBinder.ResolveVariables(format, messageText, bound.Effect, "message", "rule").Select(resolved => ImmutableArray.Create(new BoundCase(resolved, bound.Effect, bound.Fixes)))
                     : Bound<ImmutableArray<BoundCase>>.Failed)
                 .Unless(parts.TryGet(out var bound) && message.HasValue && MessageBinder.CheckExpected(messageText, bound.Effect, "message", "rule") is { } expected
                     ? new[] { expected }
@@ -364,7 +364,8 @@ namespace Nosfy.Compiler.Binding
                 .ToList();
             return Bound.All(bound, b =>
                 {
-                    var parts = b.Message.Zip(b.Body.Effect.Zip(b.Body.Fixes, (e, f) => (Effect: e, Fixes: f)), (m, body) => new BoundCase(m, body.Effect, body.Fixes));
+                    var parts = b.Message.Zip(b.Body.Effect.Zip(b.Body.Fixes, (e, f) => (Effect: e, Fixes: f)), (m, body) => new BoundCase(m, body.Effect, body.Fixes))
+                        .SelectMany(c => MessageBinder.ResolveVariables(c.MessageFormat, b.Case.Message ?? ruleMessageText, c.Effect, "message", "case").Select(resolved => c with { MessageFormat = resolved }));
                     var expected = parts.TryGet(out var boundCase) ? MessageBinder.CheckExpected(b.Case.Message ?? ruleMessageText, boundCase.Effect, "message", "case") : null;
                     return parts.Unless(expected is { } problem ? new[] { problem } : Array.Empty<Problem>());
                 })

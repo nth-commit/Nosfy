@@ -5,6 +5,6 @@ FixAction: 'remove' 'attribute' TypeRef FixTarget? | 'remove' Modifier FixTarget
 FixAction: 'remove' 'statement' | 'remove' Modifier FixTarget?: both start 'remove'
 FixBody, at ( NEWLINE FixAction )*: NEWLINE FixAction | what follows: both start NEWLINE
 FixTarget, in 'symbol' | 'site' | 'site' 'type': 'site' | 'site' 'type': both start 'site'
-GenericSuffix: '<' ','* '>' | '<' TypeRef ( ',' TypeRef )* '>': both start '<'
+GenericSuffix: '<' ','* '>' | '<' TypeArgument ( ',' TypeArgument )* '>': both start '<'
 Primary: Identifier | Pattern: both start Identifier
 RuleBody, at ( NEWLINE Example )*: NEWLINE Example | what follows: both start NEWLINE

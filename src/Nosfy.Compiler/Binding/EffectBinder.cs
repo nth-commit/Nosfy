@@ -143,6 +143,8 @@ namespace Nosfy.Compiler.Binding
                 ? Conditions.BindConversionParts(conversion)
                 : (Bound<BoundPredicate>.Absent, Bound<BoundPredicate>.Absent);
             problems.AddRange(bound.Problems.Concat(attributeType.Problems).Concat(shape.Problems).Concat(glob.Problems).Concat(relatedType.Problems).Concat(source.Problems).Concat(converted.Problems));
+            var variables = BindVariables(verb, segments, locateAt, relationIndex, relation);
+            problems.AddRange(variables.Problems);
 
             // What a `require` or `restrict` lacks, in order; each fails the effect.
             var lacks = new List<Problem?>
@@ -205,7 +207,7 @@ namespace Nosfy.Compiler.Binding
             problems.AddRange(lacking);
 
             // The effect fails when it lacks something, beyond what is wrong inside `to` or `in`.
-            var failed = !bound.HasValue || attributeType.IsFailed() || shape.IsFailed() || glob.IsFailed() || relatedType.IsFailed() || allowed.IsFailed() || where.IsFailed()
+            var failed = !bound.HasValue || variables.Problems.Count > 0 || attributeType.IsFailed() || shape.IsFailed() || glob.IsFailed() || relatedType.IsFailed() || allowed.IsFailed() || where.IsFailed()
                 || (conversion != null && (!source.HasValue || !converted.HasValue || conversions.Count > 1 || attached != null))
                 || lacking.Count > allowed.Problems.Count + where.Problems.Count;
             if (failed)
@@ -234,7 +236,7 @@ namespace Nosfy.Compiler.Binding
                 }
 
                 var requiredTarget = relatedType.Value is BoundSymbolPredicate single ? ReferenceBinder.Display(single.Reference) : Written(Unparenthesized(relation.Operand!));
-                return Bound<BoundEffect>.Of(new BoundRequireRelation(relation.Relation, relatedType.Value, requiredTarget, declaration)).With(problems);
+                return Bound<BoundEffect>.Of(new BoundRequireRelation(relation.Relation, relatedType.Value, requiredTarget, declaration, variables.Names, variables.Bindings)).With(problems);
             }
 
             if (attached != null)
@@ -268,6 +270,115 @@ namespace Nosfy.Compiler.Binding
                 : All(tested, where.TryGet(out var reached) ? reached : (BoundPredicate?)null);
             return Bound<BoundEffect>.Of(new BoundForbidUse(target)).With(problems).With(UnnamedCustomWarnings(target));
         }
+
+        /// <summary>
+        /// The effect's type variables. A `require implements X` or `require derives X` binds them
+        /// in its top-level `implements N` and `derives N` conditions, where N is one name, and X
+        /// uses them; X may use only variables a condition binds. A variable anywhere else is
+        /// NOSFY002, as is one inside another type argument.
+        /// </summary>
+        /// <param name="relationIndex">Where the relation that is the occurrence is among <paramref name="segments"/>; -1 for none.</param>
+        private (List<Problem> Problems, ImmutableArray<string> Names, ImmutableArray<BoundTypeBinding> Bindings) BindVariables(
+            string verb, List<ConditionBinder.Segment> segments, int locateAt, int relationIndex, RelationFactor? relation)
+        {
+            var problems = new List<Problem>();
+            var names = new List<string>();
+            var bindings = new List<BoundTypeBinding>();
+            var uses = segments.Select(segment => TypeVariables.In(NodesOf(segment))).ToList();
+
+            // A line that didn't parse has its error, and may hold what binds a variable.
+            if (uses.All(u => u.Count == 0) || segments.Any(segment => segment is ConditionBinder.Unread))
+            {
+                return (problems, ImmutableArray<string>.Empty, ImmutableArray<BoundTypeBinding>.Empty);
+            }
+
+            if (verb != "require" || relation == null)
+            {
+                problems.AddRange(TypeVariables.NotHere(uses.SelectMany(u => u), verb != "require"
+                    ? $"A type variable in a '{verb}'"
+                    : "A type variable in a 'require' whose occurrence isn't 'implements' or 'derives'"));
+                return (problems, ImmutableArray<string>.Empty, ImmutableArray<BoundTypeBinding>.Empty);
+            }
+
+            // Each name a condition mentions, bound or not, so a condition that can't bind isn't
+            // reported again at the occurrence.
+            var mentioned = new HashSet<string>(uses.Where((_, i) => i != relationIndex).SelectMany(u => u).Select(use => use.Name));
+            for (var i = 0; i < segments.Count; i++)
+            {
+                var here = uses[i];
+                if (here.Count == 0 || i == relationIndex)
+                {
+                    continue;
+                }
+
+                if (locateAt >= 0 && i > locateAt)
+                {
+                    problems.AddRange(TypeVariables.NotHere(here, "A type variable under 'in' or 'to'"));
+                    continue;
+                }
+
+                var factor = segments[i] is NosfyGrammar.FactorSyntax f ? Unwrapped(f) : null;
+                var binding = factor != null && ConditionBinder.RelationOf(factor) is { Operand: { } operand } found && NameOf(operand) is { } name ? (found.Relation, Name: name) : default;
+                if (binding.Name != null)
+                {
+                    var nested = here.Select(TypeVariables.Nested).OfType<Problem>().ToList();
+                    problems.AddRange(nested);
+                    if (nested.Count == 0 && !here.Any(use => use.ReportedElsewhere)
+                        && References.BindSymbol(binding.Name.PatternParts.Select(p => p.Choice?.Value).OfType<NosfyGrammar.NamePartSyntax>().ToList(), binding.Name.Node.Span).TryGetWithoutErrors(out var reference)
+                        && reference is BoundSymbolPredicate symbol)
+                    {
+                        bindings.Add(new BoundTypeBinding(binding.Relation, symbol.Reference));
+                        names.AddRange(here.Select(use => use.Name).Where(n => !names.Contains(n)));
+                    }
+
+                    continue;
+                }
+
+                var inside = segments[i] is NosfyGrammar.OrExprSyntax
+                    || factor?.Choice?.Value is NosfyGrammar.NotFactorSyntax
+                    || factor?.Choice?.Value is NosfyGrammar.PrimarySyntax { Choice.Value: NosfyGrammar.EitherPrimarySyntax or NosfyGrammar.NeitherPrimarySyntax or NosfyGrammar.ImplementsPrimarySyntax or NosfyGrammar.DerivesPrimarySyntax };
+                problems.AddRange(TypeVariables.NotHere(here, inside
+                    ? "A type variable inside 'or', 'either', 'not' or 'neither' among a 'require''s conditions"
+                    : "A type variable in a condition other than 'implements' or 'derives'"));
+            }
+
+            if (relationIndex >= 0)
+            {
+                foreach (var use in uses[relationIndex].Where(use => !use.ReportedElsewhere))
+                {
+                    if (TypeVariables.Nested(use) is { } nested)
+                    {
+                        problems.Add(nested);
+                    }
+                    else if (!mentioned.Contains(use.Name))
+                    {
+                        problems.Add(Error(use.Span, $"Nothing binds '{use.Name}'; bind it in an 'implements' or 'derives' condition after the occurrence, as in 'class implements IValidator<{use.Name}>', or write '_' for any type"));
+                    }
+                }
+            }
+
+            return (problems, names.ToImmutableArray(), bindings.ToImmutableArray());
+        }
+
+        /// <summary>The nodes of a condition, for its type variables. A locate keyword's conditions are segments of their own.</summary>
+        private static IEnumerable<NosfyGrammar.Node?> NodesOf(ConditionBinder.Segment segment) => segment switch
+        {
+            NosfyGrammar.FactorSyntax factor => new[] { factor.Node },
+            NosfyGrammar.OrExprSyntax or => new[] { or.Node },
+            ConditionBinder.ConversionSegment conversion => new[] { conversion.Source?.Node, conversion.Conversion.Node },
+            _ => Array.Empty<NosfyGrammar.Node?>(),
+        };
+
+        /// <summary>A factor without the parentheses around it, when they hold it alone.</summary>
+        private static NosfyGrammar.FactorSyntax Unwrapped(NosfyGrammar.FactorSyntax factor) =>
+            factor.Choice?.Value is NosfyGrammar.PrimarySyntax { Choice.Value: NosfyGrammar.ParenthesizedPrimarySyntax { Line: { Conversion: null, Locate: null, OrExpr: { Terms: { Count: 1 } terms } } } }
+                && ConditionBinder.Factors(terms[0]) is { Count: 1 } single
+                ? Unwrapped(single[0])
+                : factor;
+
+        /// <summary>The one name a relation's operand is, parentheses aside; null for any other operand.</summary>
+        private static NosfyGrammar.PatternSyntax? NameOf(NosfyGrammar.FactorSyntax operand) =>
+            Unwrapped(operand).Choice?.Value is NosfyGrammar.PrimarySyntax { Choice.Value: NosfyGrammar.PatternSyntax { HasWildcards: false } pattern } ? pattern : null;
 
         /// <summary>
         /// A modifier occurrence whose declarations can't spell the keyword, as far as their

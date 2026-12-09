@@ -195,10 +195,26 @@ namespace Nosfy.Engine
                         // A required type the compilation can't have, as one from a library the
                         // project doesn't reference, leaves nothing that could satisfy the case.
                         case RequireImplements requireImplements when !requireImplements.Type.CandidatesIn(binding).IsNone:
-                            requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireImplements.Declaration.Bind(binding), SymbolPredicate.Implements(requireImplements.Type).Bind(binding), derives: false, requireImplements.Target));
+                            if (requireImplements.Variables.IsEmpty)
+                            {
+                                requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireImplements.Declaration.Bind(binding), SymbolPredicate.Implements(requireImplements.Type).Bind(binding), derives: false, requireImplements.Target));
+                            }
+                            else if (RequireCase.Bindings(binding, requireImplements.Bindings) is { } bindings)
+                            {
+                                requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireImplements.Declaration.Bind(binding), SymbolPredicate.Implements(requireImplements.Type).BindVariables(binding), derives: false, requireImplements.Target, requireImplements.Variables, bindings));
+                            }
+
                             break;
                         case RequireDerives requireDerives when !requireDerives.Type.CandidatesIn(binding).IsNone:
-                            requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireDerives.Declaration.Bind(binding), SymbolPredicate.Derives(requireDerives.Type).Bind(binding), derives: true, requireDerives.Target));
+                            if (requireDerives.Variables.IsEmpty)
+                            {
+                                requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireDerives.Declaration.Bind(binding), SymbolPredicate.Derives(requireDerives.Type).Bind(binding), derives: true, requireDerives.Target));
+                            }
+                            else if (RequireCase.Bindings(binding, requireDerives.Bindings) is { } bindings)
+                            {
+                                requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireDerives.Declaration.Bind(binding), SymbolPredicate.Derives(requireDerives.Type).BindVariables(binding), derives: true, requireDerives.Target, requireDerives.Variables, bindings));
+                            }
+
                             break;
                         case ForbidName forbidName:
                             nameCases.Add(new NameRuleCase(i + 1, @case.Descriptor, forbidName.Declaration.Bind(binding), forbidName.Name, require: false, forbidName.Declaration.CandidatesIn(binding).Kinds));
@@ -392,7 +408,22 @@ namespace Nosfy.Engine
 
             foreach (var rule in requireRules)
             {
-                var match = rule.Cases.FirstOrDefault(c => c.IsMissing(symbol) && c.Declaration(symbol, symbol, null, Place.Of(symbol.Locations.FirstOrDefault()?.SourceTree)));
+                // The first case that matches reports. One with type variables matches when a
+                // binding of them leaves the declaration without its occurrence, and reports each such binding.
+                var place = Place.Of(symbol.Locations.FirstOrDefault()?.SourceTree);
+                RequireCase? match = null;
+                List<RequireCase.Failure>? failures = null;
+                foreach (var @case in rule.Cases)
+                {
+                    if (@case.HasVariables
+                        ? @case.CanRelate(symbol) && @case.Declaration(symbol, symbol, null, place) && (failures = @case.Failures((INamedTypeSymbol)symbol)).Count > 0
+                        : @case.IsMissing(symbol) && @case.Declaration(symbol, symbol, null, place))
+                    {
+                        match = @case;
+                        break;
+                    }
+                }
+
                 if (match == null || symbol.Locations.IsEmpty)
                 {
                     continue;
@@ -401,6 +432,28 @@ namespace Nosfy.Engine
                 var target = match.Keyword ?? match.Target ?? match.Types[0].ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
                 display ??= symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
                 site ??= DescribeSite(symbol);
+                if (match.HasVariables)
+                {
+                    foreach (var failure in failures!)
+                    {
+                        var values = failure.Values.Display();
+                        var arguments = new object[DiagnosticArguments.FirstVariableSlot + values.Length];
+                        arguments[0] = display;
+                        arguments[1] = target;
+                        arguments[2] = site;
+                        arguments[3] = rule.Rule.Title;
+                        arguments[4] = "";
+                        Array.Copy(values, 0, arguments, DiagnosticArguments.FirstVariableSlot, values.Length);
+                        context.ReportDiagnostic(Diagnostic.Create(
+                            match.Descriptor,
+                            BaseListLocation(symbol, failure.Through, context.Compilation, context.CancellationToken) ?? symbol.Locations[0],
+                            DiagnosticArguments.Properties(match.Number, display, target, site, rule.Rule.Title, "", values),
+                            arguments));
+                    }
+
+                    continue;
+                }
+
                 context.ReportDiagnostic(Diagnostic.Create(
                     match.Descriptor,
                     symbol.Locations[0],
@@ -410,6 +463,36 @@ namespace Nosfy.Engine
                     site,
                     rule.Rule.Title));
             }
+        }
+
+        /// <summary>
+        /// The base-list entry of a declaration of <paramref name="symbol"/>, across its partial
+        /// declarations, that names <paramref name="type"/>; null when none does, as when a base
+        /// type brings it in.
+        /// </summary>
+        private static Location? BaseListLocation(ISymbol symbol, ITypeSymbol type, Compilation compilation, CancellationToken cancellationToken)
+        {
+            foreach (var reference in symbol.DeclaringSyntaxReferences)
+            {
+                if (reference.GetSyntax(cancellationToken) is not BaseTypeDeclarationSyntax { BaseList: { } list } declaration)
+                {
+                    continue;
+                }
+
+                // Only a binding that fails reaches here, so a model of its own costs little.
+#pragma warning disable RS1030
+                var model = compilation.GetSemanticModel(declaration.SyntaxTree);
+#pragma warning restore RS1030
+                foreach (var entry in list.Types)
+                {
+                    if (SymbolEqualityComparer.Default.Equals(model.GetTypeInfo(entry.Type, cancellationToken).Type, type))
+                    {
+                        return entry.GetLocation();
+                    }
+                }
+            }
+
+            return null;
         }
 
         /// <summary>
@@ -1478,6 +1561,172 @@ namespace Nosfy.Engine
                 Target = target;
             }
 
+            /// <summary>`require implements X` or `require derives X`, where X uses type variables that <paramref name="bindings"/> bind.</summary>
+            /// <param name="relation">Whether a type implements, or derives from, a type that matches X, with the variables bound.</param>
+            /// <param name="variables">The variables, in the order of the message's slots.</param>
+            public RequireCase(int number, DiagnosticDescriptor descriptor, SymbolTest declaration, VariableTest relation, bool derives, string target, ImmutableArray<string> variables, Binding[] bindings)
+                : this(number, descriptor, declaration, null, ImmutableArray<INamedTypeSymbol>.Empty)
+            {
+                VariableRelation = relation;
+                Derives = derives;
+                Target = target;
+                _variables = variables.ToArray();
+                _bindings = bindings;
+            }
+
+            private readonly string[] _variables = new string[0];
+
+            private readonly Binding[] _bindings = new Binding[0];
+
+            /// <summary>Whether the case has type variables, so is checked once for each match of its bindings.</summary>
+            public bool HasVariables => VariableRelation != null;
+
+            public VariableTest? VariableRelation { get; }
+
+            /// <summary>A condition that binds type variables, resolved: each construction of one of <see cref="Targets"/> binds them.</summary>
+            public sealed class Binding
+            {
+                public Binding(bool derives, ImmutableArray<INamedTypeSymbol> targets, TypeArguments arguments)
+                {
+                    Derives = derives;
+                    Targets = targets;
+                    Arguments = arguments;
+                }
+
+                /// <summary>Whether the constructions are base classes, however far up; otherwise interfaces, directly or not.</summary>
+                public bool Derives { get; }
+
+                public ImmutableArray<INamedTypeSymbol> Targets { get; }
+
+                public TypeArguments Arguments { get; }
+            }
+
+            /// <summary>A binding of the variables that leaves the declaration without its occurrence.</summary>
+            public sealed class Failure
+            {
+                public Failure(TypeValues values, ITypeSymbol through)
+                {
+                    Values = values;
+                    Through = through;
+                }
+
+                public TypeValues Values { get; }
+
+                /// <summary>The construction the first binding condition matched, whose base-list entry the diagnostic goes on.</summary>
+                public ITypeSymbol Through { get; }
+            }
+
+            /// <summary>The bindings resolved against <paramref name="binding"/>'s compilation; null when one can't match, so nothing binds.</summary>
+            public static Binding[]? Bindings(SymbolPredicate.Binding binding, ImmutableArray<TypeBinding> bindings)
+            {
+                var resolved = new Binding[bindings.Length];
+                for (var i = 0; i < bindings.Length; i++)
+                {
+                    var targets = binding.Resolve(bindings[i].Reference).OfType<INamedTypeSymbol>().ToImmutableArray();
+                    TypeArguments.Split(bindings[i].Reference, out var references);
+                    if (targets.IsEmpty || !TypeArguments.TryResolve(binding.Compilation, references, out var arguments) || arguments == null)
+                    {
+                        return null;
+                    }
+
+                    resolved[i] = new Binding(bindings[i].IsDerives, targets, arguments);
+                }
+
+                return resolved;
+            }
+
+            /// <summary>Whether the symbol could implement an interface, or derive from a class, as the case requires.</summary>
+            public bool CanRelate(ISymbol symbol) =>
+                symbol is INamedTypeSymbol { IsStatic: false } type
+                && (Derives ? type.TypeKind == TypeKind.Class : type.TypeKind is TypeKind.Class or TypeKind.Struct or TypeKind.Interface);
+
+            /// <summary>
+            /// Each binding of the variables that the type matches and that leaves it without its
+            /// occurrence. The bindings come from the constructions of each binding condition's
+            /// type, each with the bindings of the conditions before it; a variable bound twice
+            /// must be bound to one type.
+            /// </summary>
+            public List<Failure> Failures(INamedTypeSymbol type)
+            {
+                var found = new List<(TypeValues Values, ITypeSymbol? Through)> { (new TypeValues(_variables), null) };
+                foreach (var binding in _bindings)
+                {
+                    var next = new List<(TypeValues Values, ITypeSymbol? Through)>();
+                    foreach (var construction in Constructions(type, binding.Derives))
+                    {
+                        if (construction is not INamedTypeSymbol named || !IsOneOf(named.OriginalDefinition, binding.Targets))
+                        {
+                            continue;
+                        }
+
+                        foreach (var (values, through) in found)
+                        {
+                            var bound = values.Copy();
+                            if (binding.Arguments.Bind(named.TypeArguments, bound) && !Contains(next, bound))
+                            {
+                                next.Add((bound, through ?? named));
+                            }
+                        }
+                    }
+
+                    found = next;
+                }
+
+                var failures = new List<Failure>();
+                foreach (var (values, through) in found)
+                {
+                    if (through != null && !VariableRelation!(type, values))
+                    {
+                        failures.Add(new Failure(values, through));
+                    }
+                }
+
+                return failures;
+            }
+
+            /// <summary>A type's base classes, however far up, or its interfaces, directly or not.</summary>
+            private static IEnumerable<ITypeSymbol> Constructions(INamedTypeSymbol type, bool derives)
+            {
+                if (!derives)
+                {
+                    return type.AllInterfaces;
+                }
+
+                var bases = new List<ITypeSymbol>();
+                for (var current = type.TypeKind == TypeKind.Class ? type.BaseType : null; current != null; current = current.BaseType)
+                {
+                    bases.Add(current);
+                }
+
+                return bases;
+            }
+
+            private static bool IsOneOf(INamedTypeSymbol definition, ImmutableArray<INamedTypeSymbol> targets)
+            {
+                foreach (var target in targets)
+                {
+                    if (SymbolEqualityComparer.Default.Equals(definition, target))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+
+            private static bool Contains(List<(TypeValues Values, ITypeSymbol? Through)> found, TypeValues values)
+            {
+                foreach (var (other, _) in found)
+                {
+                    if (other.SameAs(values))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+
             public RequireCase(int number, DiagnosticDescriptor descriptor, SymbolTest declaration, string? keyword, ImmutableArray<INamedTypeSymbol> types)
             {
                 Number = number;
@@ -1513,9 +1762,7 @@ namespace Nosfy.Engine
                 // A static class can neither implement an interface nor derive from a class.
                 if (Relation != null)
                 {
-                    return symbol is INamedTypeSymbol { IsStatic: false } type
-                        && (Derives ? type.TypeKind == TypeKind.Class : type.TypeKind is TypeKind.Class or TypeKind.Struct or TypeKind.Interface)
-                        && !Relation(symbol, symbol.ContainingSymbol, null, null);
+                    return CanRelate(symbol) && !Relation(symbol, symbol.ContainingSymbol, null, null);
                 }
 
                 if (Keyword != null)

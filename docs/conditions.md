@@ -83,13 +83,13 @@ A dotted name without wildcards names a symbol, resolved like a C# `cref`: the l
 - A member matches itself and its overrides.
 - A namespace matches itself, not the namespaces inside it. `in Contoso.Orders` covers those.
 - A method name matches every overload. Narrow it with `parameters`: `System.Console.WriteLine parameters (string)`.
-- A generic name's type arguments are types, or `_` for any type. See [Type arguments](#type-arguments).
+- A generic name's type arguments are types, `_` for any type, or type variables. See [Type arguments](#type-arguments).
 - A single identifier is always a selector or a C# type keyword (`bool`, `byte`, `sbyte`, `char`, `decimal`, `double`, `float`, `int`, `uint`, `nint`, `nuint`, `long`, `ulong`, `short`, `ushort`, `object`, `string`, `void`). A type outside any namespace needs `is`: `is Program`.
 - A parenthesized condition right after a name, as in `System.Console.WriteLine(string)`, is an error that suggests `parameters (string)`.
 
 ### Type arguments
 
-A generic name writes a type argument for each of its type parameters: a type, or `_` for any type.
+A generic name writes a type argument for each of its type parameters: a type, `_` for any type, or a type variable such as `$T`.
 
 | Name | Matches |
 |---|---|
@@ -105,6 +105,7 @@ A generic name writes a type argument for each of its type parameters: a type, o
 - A generic method's name takes its type arguments the same way: `System.Linq.Enumerable.Cast<int>` matches a call of `Cast<int>`.
 - Only a name's last part may have type arguments other than `_`: `Task<_>.Result` names the property on every construction, and `Task<int>.Result` is not supported yet (NOSFY002). Nor are type arguments other than `_` after `attribute` or in a pattern with wildcards.
 - The empty form, as in `IHandler<,>`, is an error that suggests `IHandler<_, _>`.
+- A type variable, as in `$T`, works in a `require implements` or `require derives`, where the declaration's `implements` and `derives` conditions bind it and the occurrence uses it. See [Type variables](rules.md#type-variables). Anywhere else it is not supported yet (NOSFY002).
 - The [example runner](examples.md#when-examples-run) checks that each type argument names a type.
 
 ### Name resolution

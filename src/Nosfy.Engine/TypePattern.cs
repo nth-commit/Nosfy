@@ -57,16 +57,27 @@ namespace Nosfy.Engine
     /// The type arguments a rules file writes after a name's last part, as in
     /// <c>IHandler&lt;Command, _&gt;</c>. A reference carries them in brackets after the
     /// definition's metadata name, <c>Contoso.IHandler`2[Contoso.Command,_]</c>, with <c>_</c> for
-    /// any type.
+    /// any type, and a type variable as written, as in <c>Contoso.IHandler`1[$T]</c>. A test
+    /// without <see cref="TypeValues"/> treats a variable as <c>_</c>.
     /// </summary>
     internal sealed class TypeArguments
     {
         public const string Any = "_";
 
-        /// <summary>Each argument's alternatives; null for <c>_</c>.</summary>
+        /// <summary>Each argument's alternatives; null for <c>_</c> or a type variable.</summary>
         private readonly ImmutableArray<TypePattern>?[] _arguments;
 
-        private TypeArguments(ImmutableArray<TypePattern>?[] arguments) => _arguments = arguments;
+        /// <summary>Each argument's type variable, as in "$T"; null for any other argument.</summary>
+        private readonly string?[] _variables;
+
+        private TypeArguments(ImmutableArray<TypePattern>?[] arguments, string?[] variables)
+        {
+            _arguments = arguments;
+            _variables = variables;
+        }
+
+        /// <summary>Whether a reference's argument is a type variable, as in "$T".</summary>
+        public static bool IsVariable(string argument) => argument.Length > 1 && argument[0] == '$';
 
         /// <summary>
         /// Splits <paramref name="reference"/> into its definition's metadata name and its type
@@ -119,10 +130,17 @@ namespace Nosfy.Engine
             }
 
             var arguments = new ImmutableArray<TypePattern>?[references.Length];
+            var variables = new string?[references.Length];
             for (var i = 0; i < references.Length; i++)
             {
                 if (references[i] == Any)
                 {
+                    continue;
+                }
+
+                if (IsVariable(references[i]))
+                {
+                    variables[i] = references[i];
                     continue;
                 }
 
@@ -135,14 +153,16 @@ namespace Nosfy.Engine
                 arguments[i] = alternatives;
             }
 
-            resolved = new TypeArguments(arguments);
+            resolved = new TypeArguments(arguments, variables);
             return true;
         }
 
         /// <summary>Whether <paramref name="type"/> is a construction whose type arguments match.</summary>
-        public bool Match(ITypeSymbol type) => type is INamedTypeSymbol named && Match(named.TypeArguments);
+        /// <param name="values">The types the variables are bound to; null treats each variable as <c>_</c>.</param>
+        public bool Match(ITypeSymbol type, TypeValues? values = null) => type is INamedTypeSymbol named && Match(named.TypeArguments, values);
 
-        public bool Match(ImmutableArray<ITypeSymbol> types)
+        /// <param name="values">The types the variables are bound to; null treats each variable as <c>_</c>.</param>
+        public bool Match(ImmutableArray<ITypeSymbol> types, TypeValues? values = null)
         {
             if (types.Length != _arguments.Length)
             {
@@ -152,6 +172,41 @@ namespace Nosfy.Engine
             for (var i = 0; i < types.Length; i++)
             {
                 if (_arguments[i] is { } alternatives && !MatchesAny(alternatives, types[i]))
+                {
+                    return false;
+                }
+
+                // The default comparer ignores nullable annotations, as a type argument's match does.
+                if (values != null && _variables[i] is { } variable && values.Get(variable) is { } value && !SymbolEqualityComparer.Default.Equals(types[i], value))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Binds the variables to <paramref name="types"/>, a construction's type arguments, in
+        /// <paramref name="values"/>, when the other arguments match. A variable already bound, by
+        /// another condition or another argument, must be bound to the same type.
+        /// </summary>
+        /// <returns>False when the construction doesn't match; <paramref name="values"/> may then hold some of its bindings.</returns>
+        public bool Bind(ImmutableArray<ITypeSymbol> types, TypeValues values)
+        {
+            if (types.Length != _arguments.Length)
+            {
+                return false;
+            }
+
+            for (var i = 0; i < types.Length; i++)
+            {
+                if (_arguments[i] is { } alternatives && !MatchesAny(alternatives, types[i]))
+                {
+                    return false;
+                }
+
+                if (_variables[i] is { } variable && !values.TryBind(variable, types[i]))
                 {
                     return false;
                 }
@@ -171,6 +226,90 @@ namespace Nosfy.Engine
             }
 
             return false;
+        }
+    }
+
+    /// <summary>
+    /// The types an effect's type variables are bound to, for one match of its conditions. A
+    /// variable not yet bound has none. An effect has few variables, so lookups are loops.
+    /// </summary>
+    internal sealed class TypeValues
+    {
+        private readonly string[] _names;
+        private readonly ITypeSymbol?[] _types;
+
+        /// <param name="names">The effect's variables, as in "$T", in their placeholders' order.</param>
+        public TypeValues(string[] names)
+            : this(names, new ITypeSymbol?[names.Length])
+        {
+        }
+
+        private TypeValues(string[] names, ITypeSymbol?[] types)
+        {
+            _names = names;
+            _types = types;
+        }
+
+        /// <summary>The type <paramref name="name"/> is bound to; null when it is bound to none.</summary>
+        public ITypeSymbol? Get(string name)
+        {
+            for (var i = 0; i < _names.Length; i++)
+            {
+                if (_names[i] == name)
+                {
+                    return _types[i];
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Binds <paramref name="name"/> to <paramref name="type"/>; false when it is bound to another type already.</summary>
+        public bool TryBind(string name, ITypeSymbol type)
+        {
+            for (var i = 0; i < _names.Length; i++)
+            {
+                if (_names[i] == name)
+                {
+                    if (_types[i] is { } bound)
+                    {
+                        return SymbolEqualityComparer.Default.Equals(bound, type);
+                    }
+
+                    _types[i] = type;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public TypeValues Copy() => new TypeValues(_names, (ITypeSymbol?[])_types.Clone());
+
+        /// <summary>Whether each variable is bound to the same type in both.</summary>
+        public bool SameAs(TypeValues other)
+        {
+            for (var i = 0; i < _types.Length; i++)
+            {
+                if (!SymbolEqualityComparer.Default.Equals(_types[i], other._types[i]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Each variable's type in C# form, as the compiler's errors write it, in order; empty for one bound to none.</summary>
+        public string[] Display()
+        {
+            var shown = new string[_types.Length];
+            for (var i = 0; i < _types.Length; i++)
+            {
+                shown[i] = _types[i]?.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat) ?? "";
+            }
+
+            return shown;
         }
     }
 }

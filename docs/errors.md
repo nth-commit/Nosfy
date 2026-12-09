@@ -27,6 +27,7 @@ These features are NOSFY002 today:
 |---|---|
 | `assembly` condition | [Symbols](conditions.md#symbols) |
 | Type arguments other than `_` before a name's last part (`Task<int>.Result`), after `attribute`, and in patterns with wildcards | [Type arguments](conditions.md#type-arguments) |
+| Type variables (`$T`) outside a `require implements` or `require derives`, in a selector, under `in` or `to`, inside `or`, `either`, `not` or `neither`, in a condition other than `implements` or `derives`, and inside another type argument (`IHandler<List<$T>>`) | [Type variables](rules.md#type-variables) |
 | `remove statement` fix action | [Actions](fixes.md#actions) |
 | `todo` fix action | [Actions](fixes.md#actions) |
 | `on symbol` for a rule that flags references | [Targets](fixes.md#targets) |

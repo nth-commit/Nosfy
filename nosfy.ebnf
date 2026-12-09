@@ -184,7 +184,10 @@ SymbolRef       ::= TypeRef
 NamePart        ::= Identifier GenericSuffix?
 
 GenericSuffix   ::= '<' ','* '>'
-                  | '<' TypeRef ( ',' TypeRef )* '>'
+                  | '<' TypeArgument ( ',' TypeArgument )* '>'
+
+TypeArgument    ::= TypeRef
+                  | '$' Identifier /*= Variable */
 
 ParameterList   ::= '(' ( TypeRef ( ',' TypeRef )* )? ')'
 

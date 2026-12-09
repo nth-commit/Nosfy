@@ -87,6 +87,7 @@ namespace Nosfy.Compiler.Language
             Target,
             Template,
             Term,
+            TypeArgument,
             TypeRef,
         }
 
@@ -471,19 +472,19 @@ namespace Nosfy.Compiler.Language
             /// <summary>GenericSuffix ::= '&lt;' ','* '&gt;' ^ | ...</summary>
             GenericSuffix_GreaterThan,
 
-            /// <summary>GenericSuffix ::= ... | '&lt;' ^ TypeRef ( ',' TypeRef )* '&gt;'</summary>
+            /// <summary>GenericSuffix ::= ... | '&lt;' ^ TypeArgument ( ',' TypeArgument )* '&gt;'</summary>
             GenericSuffix_LessThan2,
 
-            /// <summary>GenericSuffix ::= ... | '&lt;' TypeRef ^ ( ',' TypeRef )* '&gt;'</summary>
-            GenericSuffix_LessThan_TypeRef,
+            /// <summary>GenericSuffix ::= ... | '&lt;' TypeArgument ^ ( ',' TypeArgument )* '&gt;'</summary>
+            GenericSuffix_LessThan_TypeArgument,
 
-            /// <summary>GenericSuffix ::= ... | '&lt;' TypeRef ( ',' ^ TypeRef )* '&gt;'</summary>
+            /// <summary>GenericSuffix ::= ... | '&lt;' TypeArgument ( ',' ^ TypeArgument )* '&gt;'</summary>
             GenericSuffix_Comma,
 
-            /// <summary>GenericSuffix ::= ... | '&lt;' TypeRef ( ',' TypeRef ^ )* '&gt;'</summary>
-            GenericSuffix_Comma_TypeRef,
+            /// <summary>GenericSuffix ::= ... | '&lt;' TypeArgument ( ',' TypeArgument ^ )* '&gt;'</summary>
+            GenericSuffix_Comma_TypeArgument,
 
-            /// <summary>GenericSuffix ::= ... | '&lt;' TypeRef ( ',' TypeRef )* '&gt;' ^</summary>
+            /// <summary>GenericSuffix ::= ... | '&lt;' TypeArgument ( ',' TypeArgument )* '&gt;' ^</summary>
             GenericSuffix_GreaterThan2,
 
             /// <summary>Where Header chooses one of its options.</summary>
@@ -1091,6 +1092,18 @@ namespace Nosfy.Compiler.Language
 
             /// <summary>Term ::= Factor+ ^</summary>
             Term_Factor,
+
+            /// <summary>Where TypeArgument chooses one of its options.</summary>
+            TypeArgument_Choice,
+
+            /// <summary>TypeArgument ::= TypeRef ^ | ...</summary>
+            TypeArgument_TypeRef,
+
+            /// <summary>TypeArgument ::= ... | '$' ^ Identifier</summary>
+            TypeArgument_Dollar,
+
+            /// <summary>TypeArgument ::= ... | '$' Identifier ^</summary>
+            TypeArgument_Identifier,
 
             /// <summary>TypeRef ::= NamePart ^ ( '.' NamePart )*</summary>
             TypeRef_NamePart,
@@ -2375,7 +2388,7 @@ namespace Nosfy.Compiler.Language
             SiteType,
         }
 
-        /// <summary>A GenericSuffix node: <c>'&lt;' ','* '&gt;' | '&lt;' TypeRef ( ',' TypeRef )* '&gt;'</c></summary>
+        /// <summary>A GenericSuffix node: <c>'&lt;' ','* '&gt;' | '&lt;' TypeArgument ( ',' TypeArgument )* '&gt;'</c></summary>
         public sealed partial class GenericSuffixSyntax
         {
             /// <summary>A view of <paramref name="node"/>, a GenericSuffix node.</summary>
@@ -2387,8 +2400,8 @@ namespace Nosfy.Compiler.Language
             /// <summary>The view of <paramref name="element"/> when it is a GenericSuffix node; otherwise null.</summary>
             public static GenericSuffixSyntax? From(global::Nosfy.Compiler.Language.NosfyGrammar.Element? element) => element is global::Nosfy.Compiler.Language.NosfyGrammar.Node { Kind: global::Nosfy.Compiler.Language.NosfyGrammar.Kind.GenericSuffix } node ? new GenericSuffixSyntax(node) : null;
 
-            /// <summary>Each TypeRef at a ^ in <c>GenericSuffix ::= ... | '&lt;' TypeRef ^ ( ',' TypeRef ^ )* '&gt;'</c>, in order.</summary>
-            public global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyGrammar.TypeRefSyntax> TypeRefs => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.TypeRef), n => new global::Nosfy.Compiler.Language.NosfyGrammar.TypeRefSyntax(n)));
+            /// <summary>Each TypeArgument at a ^ in <c>GenericSuffix ::= ... | '&lt;' TypeArgument ^ ( ',' TypeArgument ^ )* '&gt;'</c>, in order.</summary>
+            public global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyGrammar.TypeArgumentSyntax> TypeArguments => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.TypeArgument), n => new global::Nosfy.Compiler.Language.NosfyGrammar.TypeArgumentSyntax(n)));
         }
 
         /// <summary>A Header node: <c>'namespace' QualifiedName ( 'version' Integer )? | 'version' Integer</c></summary>
@@ -3890,6 +3903,54 @@ namespace Nosfy.Compiler.Language
             public global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyGrammar.FactorSyntax> Factors => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Factor), n => new global::Nosfy.Compiler.Language.NosfyGrammar.FactorSyntax(n)));
         }
 
+        /// <summary>A TypeArgument node: <c>TypeRef | '$' Identifier</c></summary>
+        public sealed partial class TypeArgumentSyntax
+        {
+            /// <summary>A view of <paramref name="node"/>, a TypeArgument node.</summary>
+            public TypeArgumentSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
+
+            /// <summary>The node the view reads.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
+
+            /// <summary>The view of <paramref name="element"/> when it is a TypeArgument node; otherwise null.</summary>
+            public static TypeArgumentSyntax? From(global::Nosfy.Compiler.Language.NosfyGrammar.Element? element) => element is global::Nosfy.Compiler.Language.NosfyGrammar.Node { Kind: global::Nosfy.Compiler.Language.NosfyGrammar.Kind.TypeArgument } node ? new TypeArgumentSyntax(node) : null;
+
+            /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.TypeArgumentChoice? Choice
+            {
+                get
+                {
+                    if (Node.HasNode(0, global::Nosfy.Compiler.Language.NosfyGrammar.Kind.TypeRef))
+                    {
+                        return new global::Nosfy.Compiler.Language.NosfyGrammar.TypeArgumentChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.TypeRefSyntax((global::Nosfy.Compiler.Language.NosfyGrammar.Node)Node.Children[0]));
+                    }
+
+                    if (Node.HasLeaf(0, "'$'"))
+                    {
+                        return new global::Nosfy.Compiler.Language.NosfyGrammar.TypeArgumentChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.VariableTypeArgumentSyntax(Node));
+                    }
+
+                    return null;
+                }
+            }
+        }
+
+        /// <summary>The option a TypeArgument node holds: <c>TypeRef | '$' Identifier</c></summary>
+        public union TypeArgumentChoice(TypeRefSyntax, VariableTypeArgumentSyntax);
+
+        /// <summary>A TypeArgument node of the option <c>'$' Identifier</c>.</summary>
+        public sealed partial class VariableTypeArgumentSyntax
+        {
+            /// <summary>A view of <paramref name="node"/>, a TypeArgument node.</summary>
+            public VariableTypeArgumentSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
+
+            /// <summary>The node the view reads.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
+
+            /// <summary>The Identifier at the ^ in <c>TypeArgument ::= ... | '$' Identifier ^</c>. Null when the parser stopped before it.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.IdentifierToken? Identifier => Node.Find("Identifier") is { } leaf ? new global::Nosfy.Compiler.Language.NosfyGrammar.IdentifierToken(leaf) : null;
+        }
+
         /// <summary>A TypeRef node: <c>NamePart ( '.' NamePart )*</c></summary>
         public sealed partial class TypeRefSyntax
         {
@@ -3942,7 +4003,7 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <summary>The view of any node: one per production, and Error and Misplaced.</summary>
-        public union Syntax(ErrorSyntax, MisplacedSyntax, AccessibilitySyntax, AliasSyntax, AssemblySyntax, AssemblyNameSyntax, BlockSyntax, BodySyntax, CaseSyntax, ConversionSyntax, EffectSyntax, ExampleSyntax, FactorSyntax, FileSyntax, FileBodySyntax, FileNameSyntax, FixSyntax, FixActionSyntax, FixBodySyntax, FixExampleSyntax, FixTargetSyntax, GenericSuffixSyntax, HeaderSyntax, ItemSyntax, LineSyntax, LocateSyntax, ModifierSyntax, NamePartSyntax, NameTestSyntax, OrExprSyntax, PackageSyntax, ParameterListSyntax, PatternSyntax, PatternPartSyntax, PreludeSyntax, PrimarySyntax, ProvidesSyntax, QualifiedNameSyntax, RuleSyntax, RuleBodySyntax, RuleCaseSyntax, SelectorSyntax, SelectorBlockSyntax, SelectorItemSyntax, SettingSyntax, SeveritySyntax, StringSetSyntax, SymbolKindSyntax, SymbolRefSyntax, TargetSyntax, TemplateSyntax, TermSyntax, TypeRefSyntax)
+        public union Syntax(ErrorSyntax, MisplacedSyntax, AccessibilitySyntax, AliasSyntax, AssemblySyntax, AssemblyNameSyntax, BlockSyntax, BodySyntax, CaseSyntax, ConversionSyntax, EffectSyntax, ExampleSyntax, FactorSyntax, FileSyntax, FileBodySyntax, FileNameSyntax, FixSyntax, FixActionSyntax, FixBodySyntax, FixExampleSyntax, FixTargetSyntax, GenericSuffixSyntax, HeaderSyntax, ItemSyntax, LineSyntax, LocateSyntax, ModifierSyntax, NamePartSyntax, NameTestSyntax, OrExprSyntax, PackageSyntax, ParameterListSyntax, PatternSyntax, PatternPartSyntax, PreludeSyntax, PrimarySyntax, ProvidesSyntax, QualifiedNameSyntax, RuleSyntax, RuleBodySyntax, RuleCaseSyntax, SelectorSyntax, SelectorBlockSyntax, SelectorItemSyntax, SettingSyntax, SeveritySyntax, StringSetSyntax, SymbolKindSyntax, SymbolRefSyntax, TargetSyntax, TemplateSyntax, TermSyntax, TypeArgumentSyntax, TypeRefSyntax)
         {
             /// <summary>The view of <paramref name="node"/>, by its kind.</summary>
             public static Syntax From(Node node)
@@ -4001,6 +4062,7 @@ namespace Nosfy.Compiler.Language
                     case Kind.Target: return new Syntax(new TargetSyntax(node));
                     case Kind.Template: return new Syntax(new TemplateSyntax(node));
                     case Kind.Term: return new Syntax(new TermSyntax(node));
+                    case Kind.TypeArgument: return new Syntax(new TypeArgumentSyntax(node));
                     case Kind.TypeRef: return new Syntax(new TypeRefSyntax(node));
                     default: throw new global::System.ArgumentOutOfRangeException(nameof(node), node.Kind, null);
                 }
@@ -6194,7 +6256,7 @@ namespace Nosfy.Compiler.Language
                 into.Add(Make(Kind.FixTarget, children, from));
             }
 
-            // GenericSuffix ::= '<' ','* '>' | '<' TypeRef ( ',' TypeRef )* '>'
+            // GenericSuffix ::= '<' ','* '>' | '<' TypeArgument ( ',' TypeArgument )* '>'
             private void Parse_GenericSuffix(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
@@ -6222,17 +6284,17 @@ namespace Nosfy.Compiler.Language
                         }
                         Expect(children, "'>'", Position.GenericSuffix_GreaterThan);
                     }
-                    else if ((At(0, "'<'") && (At(1, "Identifier"))))
+                    else if ((At(0, "'<'") && (At(1, "'$'") || At(1, "Identifier"))))
                     {
                         Expect(children, "'<'", Position.GenericSuffix_LessThan2);
-                        Parse_TypeRef(children, Position.GenericSuffix_LessThan_TypeRef);
+                        Parse_TypeArgument(children, Position.GenericSuffix_LessThan_TypeArgument);
                         while (true)
                         {
                             var before38 = _pos;
                             if (At(0, "','"))
                             {
                                 Expect(children, "','", Position.GenericSuffix_Comma);
-                                Parse_TypeRef(children, Position.GenericSuffix_Comma_TypeRef);
+                                Parse_TypeArgument(children, Position.GenericSuffix_Comma_TypeArgument);
                             }
                             else
                             {
@@ -6253,7 +6315,7 @@ namespace Nosfy.Compiler.Language
                             {
                                 labels.Add(Label(Position.GenericSuffix_LessThan_Comma, "','"));
                                 labels.Add(Label(Position.GenericSuffix_GreaterThan, "'>'"));
-                                Expected_TypeRef(labels, Position.GenericSuffix_LessThan_TypeRef);
+                                Expected_TypeArgument(labels, Position.GenericSuffix_LessThan_TypeArgument);
                             }));
                         }
                         throw new Failure(_pos, Position.GenericSuffix_Choice, ExpectedLabel(Position.GenericSuffix_Choice) ?? Join(static labels =>
@@ -8329,6 +8391,39 @@ namespace Nosfy.Compiler.Language
                 into.Add(Make(Kind.Term, children, from));
             }
 
+            // TypeArgument ::= TypeRef | '$' Identifier
+            private void Parse_TypeArgument(global::System.Collections.Generic.List<Element> into, Position? at)
+            {
+                var from = _pos;
+                var children = new global::System.Collections.Generic.List<Element>();
+                try
+                {
+                    if (At(0, "Identifier"))
+                    {
+                        Parse_TypeRef(children, Position.TypeArgument_TypeRef);
+                    }
+                    else if (At(0, "'$'"))
+                    {
+                        Expect(children, "'$'", Position.TypeArgument_Dollar);
+                        Expect(children, "Identifier", Position.TypeArgument_Identifier);
+                    }
+                    else
+                    {
+                        throw new Failure(_pos, Position.TypeArgument_Choice, ExpectedLabel(Position.TypeArgument_Choice) ?? Join(static labels =>
+                        {
+                            Expected_TypeRef(labels, Position.TypeArgument_TypeRef);
+                            labels.Add(Label(Position.TypeArgument_Dollar, "'$'"));
+                        }));
+                    }
+                }
+                catch (Failure failure) when (Unwind(failure, from, Kind.TypeArgument, at, children))
+                {
+                    throw;
+                }
+
+                into.Add(Make(Kind.TypeArgument, children, from));
+            }
+
             // TypeRef ::= NamePart ( '.' NamePart )*
             private void Parse_TypeRef(global::System.Collections.Generic.List<Element> into, Position? at)
             {
@@ -9377,6 +9472,31 @@ namespace Nosfy.Compiler.Language
                     {
                         labels.Add(Label(Position.Factor_Not, "'not'"));
                         Expected_Primary(labels, Position.Factor_Primary);
+                    }
+                }
+            }
+
+            /// <summary>What a syntax error says was expected where TypeArgument starts, at <paramref name="at"/>.</summary>
+            private static void Expected_TypeArgument(global::System.Collections.Generic.List<string> labels, Position? at)
+            {
+                if (at is { } place && ExpectedLabel(place) is { } label)
+                {
+                    labels.Add(label);
+                }
+                else if (ExpectedLabel(Kind.TypeArgument) is { } production)
+                {
+                    labels.Add(production);
+                }
+                else
+                {
+                    if (ExpectedLabel(Position.TypeArgument_Choice) is { } label101)
+                    {
+                        labels.Add(label101);
+                    }
+                    else
+                    {
+                        Expected_TypeRef(labels, Position.TypeArgument_TypeRef);
+                        labels.Add(Label(Position.TypeArgument_Dollar, "'$'"));
                     }
                 }
             }
