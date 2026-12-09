@@ -1,0 +1,21 @@
+reported GEN001 (warning) (24,27): Public constructors, as written
+  24 |                 _ = new [|Written|]();
+     |                           ^^^^^^^
+
+reported GEN002 (warning) (38,51): Constructors without an access keyword
+  38 |             public static Written Make() => new [|Written|](1);
+     |                                                   ^^^^^^^
+
+reported GEN003 (warning) (60,83): Virtual methods, as written
+  60 |             public static bool M(Order a, Order b, Shape s) => a.Equals(b) && s.[|Area|]() == 0;
+     |                                                                                   ^^^^
+
+reported GEN004 (warning) (73,20): Members say they are public
+  73 |             void [|Open|]();
+     |                    ^^^^
+
+reported GEN004 (warning) (82,19): Members say they are public
+  82 |             int [|Count|] => 0;
+     |                   ^^^^^
+
+Examples: 4 passed, 0 failed.

@@ -175,8 +175,8 @@ require base Contoso.IHandler<_> or Contoso.IHandler<_, _>
 
   | Part | Tested declarations |
   |---|---|
-  | Modifier | Where C# allows the keyword and doesn't imply it: not a struct for `sealed`, not a static or abstract class, not a member the compiler generates |
-  | Accessibility | Where C# allows an access keyword: not an override, an explicit interface implementation, a static constructor, an operator or a local function. `protected` and its compounds don't go on a member of a struct or static class |
+  | Modifier | Where C# allows the keyword and doesn't imply it: not a struct for `sealed`, not a static or abstract class, not a record's positional property, not a member the compiler generates |
+  | Accessibility | Where C# allows an access keyword: not an override, an explicit interface implementation, a static constructor, an operator, a local function, a record's positional property or a member the compiler generates. An interface member can write one, so `require access=public` reports interface members that don't. `protected` and its compounds don't go on a member of a struct or static class |
   | Attribute | Where the attribute's `AttributeUsage` allows it |
   | Name | A name the author chooses. See [Names](names-and-files.md#which-names-are-tested) |
   | File | A top-level type |

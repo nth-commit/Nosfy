@@ -830,8 +830,8 @@ Edge cases:
 
 | Part | Declarations |
 | --- | --- |
-| `modifier=K` | Where C# allows K and doesn't imply it: not a struct for `sealed`, not a static or abstract class, not a member the compiler generates |
-| `access=A` | Where C# allows an access keyword: not an override, an explicit interface implementation, a static constructor, an operator or a local function. `protected` and its compounds don't go on a member of a struct or static class |
+| `modifier=K` | Where C# allows K and doesn't imply it: not a struct for `sealed`, not a static or abstract class, not a record's positional property, not a member the compiler generates |
+| `access=A` | Where C# allows an access keyword: not an override, an explicit interface implementation, a static constructor, an operator, a local function, a record's positional property or a member the compiler generates. An interface member can write one, so `require access=public` reports interface members that don't. `protected` and its compounds don't go on a member of a struct or static class |
 | `[A]` | Where A's `AttributeUsage` allows it |
 | Name facets | Names the author chooses (section 6.12.4) |
 | `file=` | Top-level types |
@@ -1212,6 +1212,7 @@ Edge cases:
 
 - `|` separates alternatives, and the test holds when one does.
 - A symbol from a referenced assembly writes the accessibility the compiler records, except where C# implies it: an interface or enum member's `public`, and an accessor's when it is its property's.
+- A member the compiler generates in source, such as a default constructor or a record's `Equals`, writes nothing: no `access=` value holds for it, not even `access=none`.
 
 ### 6.10 `modifier=`
 
@@ -1232,7 +1233,7 @@ selector Shared = field modifier=static|const
 
 Edge cases:
 
-- A symbol from a referenced assembly has no declaration to read. It writes a keyword when the compiler records it and C# doesn't imply it, by the list above. `async` and `partial` don't survive compilation, so they never hold for one.
+- A symbol from a referenced assembly has no declaration to read. It writes a keyword when the compiler records it and C# doesn't imply it, by the list above. `async` and `partial` don't survive compilation, so they never hold for one. A member the compiler generates in source writes no keyword, so no `modifier=` value holds for it.
 - A bare modifier or access word, as in `inside static`, is an error: write `modifier=static`.
 - To test two written keywords together, write two `modifier=` tests: `field modifier=static modifier=readonly`.
 

@@ -196,11 +196,11 @@ A parameter list follows a name or a declaration header: `System.Console.WriteLi
 - An interface and its members don't write `abstract`, and an interface member with a body doesn't write `virtual`.
 - A readonly struct's members, and a property without a setter, don't write `readonly`.
 
-A symbol from a referenced assembly has no declaration to read. It writes a keyword when the compiler records it and C# doesn't imply it, by the list above. `async` and `partial` don't survive compilation, so they never hold for one.
+A symbol from a referenced assembly has no declaration to read. It writes a keyword when the compiler records it and C# doesn't imply it, by the list above. `async` and `partial` don't survive compilation, so they never hold for one. A member the compiler generates in source writes no keyword, so no `modifier=` value holds for it.
 
 `access=A` holds for a declaration that writes the accessibility keywords `A`. The values are `public`, `internal`, `protected`, `private`, `private_protected`, `protected_internal` and `none`. Each matches those keywords alone: `access=internal` doesn't hold for `protected internal`. `access=none` holds for a declaration that writes no accessibility keyword, whatever C# makes of it: a member without one, which is private, a top-level type without one, which is internal, an interface member, and every parameter, local and namespace. For what C# makes private, write `access=private|none`.
 
-A symbol from a referenced assembly writes the accessibility the compiler records, except where C# implies it: an interface or enum member's `public`, and an accessor's when it is its property's.
+A symbol from a referenced assembly writes the accessibility the compiler records, except where C# implies it: an interface or enum member's `public`, and an accessor's when it is its property's. A member the compiler generates in source, such as a default constructor or a record's `Equals`, writes nothing: no `access=` value holds for it, not even `access=none`.
 
 Both tests check the code as it is written, so a rule says what a reader sees on the declaration. See [What Nosfy describes](architecture.md#what-nosfy-describes).
 

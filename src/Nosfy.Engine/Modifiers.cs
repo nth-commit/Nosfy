@@ -54,6 +54,11 @@ namespace Nosfy.Engine
         /// </summary>
         public static bool Writes(ISymbol symbol, string keyword)
         {
+            if (IsGenerated(symbol))
+            {
+                return false;
+            }
+
             if (!symbol.DeclaringSyntaxReferences.IsEmpty)
             {
                 return Spells(symbol, keyword);
@@ -107,17 +112,19 @@ namespace Nosfy.Engine
         /// value: "private_protected" for `private protected`, and "none" when it writes none, as a
         /// field with no keyword or any local. A symbol from a referenced assembly has no
         /// declaration to read, so it writes what the compiler records, except where C# implies
-        /// it: an interface or enum member's public, and an accessor's own property's.
+        /// it: an interface or enum member's public, and an accessor's own property's. A member
+        /// the compiler generates in source, such as a default constructor, has no declaration, so
+        /// it writes no value at all, not even "none": null.
         /// </summary>
-        public static string WrittenAccess(ISymbol symbol)
+        public static string? WrittenAccess(ISymbol symbol)
         {
+            if (IsGenerated(symbol))
+            {
+                return null;
+            }
+
             if (!symbol.DeclaringSyntaxReferences.IsEmpty)
             {
-                if (symbol.IsImplicitlyDeclared)
-                {
-                    return "none";
-                }
-
                 var written = Lists(symbol).SelectMany(list => list).Select(token => token.Kind()).ToList();
                 var isPrivate = written.Contains(SyntaxKind.PrivateKeyword);
                 var isProtected = written.Contains(SyntaxKind.ProtectedKeyword);
@@ -146,6 +153,13 @@ namespace Nosfy.Engine
             };
         }
 
+        /// <summary>
+        /// Whether the compiler generated the symbol in source code, as a default constructor or a
+        /// record's `Equals`: no code writes it, so no test of how it is written holds.
+        /// </summary>
+        public static bool IsGenerated(ISymbol symbol) =>
+            symbol.IsImplicitlyDeclared && symbol.Locations.Any(location => location.IsInSource);
+
         /// <summary>The keyword's token kind; `partial` and `async` are contextual keywords.</summary>
         public static SyntaxKind KindOf(string keyword) => SyntaxFacts.GetKeywordKind(keyword) is var kind && kind != SyntaxKind.None
             ? kind
@@ -159,7 +173,9 @@ namespace Nosfy.Engine
         /// </summary>
         public static bool CanSpell(ISymbol symbol, string keyword)
         {
-            if (symbol.IsImplicitlyDeclared || symbol.DeclaringSyntaxReferences.IsEmpty)
+            // A declaration without a modifier list, as a record's positional property written as
+            // a parameter, can't spell a keyword either.
+            if (symbol.IsImplicitlyDeclared || !symbol.DeclaringSyntaxReferences.Any(reference => ListOf(reference.GetSyntax()) != null))
             {
                 return false;
             }

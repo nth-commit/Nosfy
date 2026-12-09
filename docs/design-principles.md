@@ -97,7 +97,7 @@ Reasoning: a name that includes subtypes in some positions and not others makes 
 
 ### 2.7 Code as written
 
-A test of how a declaration is written matches the keywords it writes, not what C# implies. `modifier=static` doesn't hold for a const, though C# makes a const static. `access=private` doesn't hold for a field written without a keyword, though C# makes it private; that field is `access=none`, and `access=private|none` is what C# makes private. A symbol from a referenced assembly has no text, so it writes what the compiler records, less what C# implies.
+A test of how a declaration is written matches the keywords it writes, not what C# implies. `modifier=static` doesn't hold for a const, though C# makes a const static. `access=private` doesn't hold for a field written without a keyword, though C# makes it private; that field is `access=none`, and `access=private|none` is what C# makes private. A symbol from a referenced assembly has no text, so it writes what the compiler records, less what C# implies. A member the compiler generates in source, such as a default constructor, has no text either, and no code a reader could check, so no test of how it is written holds for it, not even `access=none`.
 
 Reasoning: the reader of a rule checks it against the code in front of them, and the code shows keywords. When a test means the computed value, the reader has to know C#'s defaults and implications to predict it, and two tests of the same `key=value` shape followed opposite rules. Written keywords also make fixes exact: `require access=internal` reports a class that leaves its keyword out, and its derived fix writes `internal`, which is the one change that satisfies the rule.
 

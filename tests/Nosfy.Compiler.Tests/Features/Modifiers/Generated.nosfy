@@ -1,0 +1,84 @@
+target "net8.0"
+
+// Tests of how code is written check the code as written. A member the compiler
+// generates, as a default constructor or a record's Equals, writes nothing, so no
+// 'access=' or 'modifier=' value holds for it, not even 'access=none'. A
+// declaration that can't write a keyword, as a record's positional property or an
+// explicit interface implementation, isn't reported by 'require'.
+
+rule GEN001 "Public constructors, as written"
+    forbid reference constructor access=public
+
+    example "a written constructor is public, and a generated one writes nothing" ```
+        public class Written
+        {
+            public Written() { }
+        }
+
+        public class Implicit { }
+
+        public static class Uses
+        {
+            public static void M()
+            {
+                _ = new [|Written|]();
+                _ = new Implicit();
+            }
+        }
+        ```
+
+rule GEN002 "Constructors without an access keyword"
+    forbid reference constructor access=none
+
+    example "a generated constructor writes no keyword, but isn't 'access=none'" ```
+        public class Written
+        {
+            Written(int x) { }
+
+            public static Written Make() => new [|Written|](1);
+        }
+
+        public class Implicit
+        {
+            public static Implicit Make() => new Implicit();
+        }
+        ```
+
+rule GEN003 "Virtual methods, as written"
+    forbid reference method modifier=virtual
+
+    example "a record's generated Equals writes nothing" ```
+        public record Order(int Id);
+
+        public class Shape
+        {
+            public virtual double Area() => 0;
+        }
+
+        public static class Uses
+        {
+            public static bool M(Order a, Order b, Shape s) => a.Equals(b) && s.[|Area|]() == 0;
+        }
+        ```
+
+rule GEN004 "Members say they are public"
+    require access=public
+        on property or method
+
+    example "positional properties and explicit implementations can't say it; an interface member can" ```
+        public record Order(int Id);
+
+        public interface IPort
+        {
+            void [|Open|]();
+        }
+
+        public class Port : IPort
+        {
+            void IPort.Open() { }
+
+            public void Close() { }
+
+            int [|Count|] => 0;
+        }
+        ```
