@@ -28,7 +28,7 @@ A name test is made of facets:
 
 Each facet takes one value or alternatives separated by `|`: `prefix="Is"|"Has"`, `capitalization=pascal_case|camel_case`. Docs and samples write a facet's key, its `=` and its value with nothing between them. An empty string is an error.
 
-- The facets on one line join into one test of the name, so the prefix and suffix come off before the capitalization is checked. `prefix="I" capitalization=pascal_case` accepts `IRepository` and rejects `Item`.
+- The facets on one line join into one test of the name, so the prefix and suffix come off before the capitalization is checked. `prefix="I" capitalization=pascal_case` accepts `IRepository` and rejects `Item`. Alternatives stay apart: `prefix="I" or suffix="Service"` holds for a name with either, and so do the same facets on lines under `either`.
 - A name has at most one `prefix=`, `suffix=`, `capitalization=` and `word=`. A second is an error that suggests putting the alternatives in one facet.
 - A `require` with `word=` is an error, since no name can be derived from it. Use `word=` in a `forbid`, or require a `prefix=` or `suffix=`.
 - As an [occurrence](rules.md#occurrences), name tests test the name a declaration writes, and `on` says which declarations. Anywhere else, such as in a selector, on an `on` line or under `not`, they test a symbol's simple name.

@@ -328,3 +328,54 @@ rule NAM013 "Cases"
         example ```
             public class [|OrderManager|] { }
             ```
+
+rule NAM014 "Name tests joined by 'or' are alternatives"
+    forbid reference type
+        prefix="Legacy" or suffix="Old"
+
+    example "either name is flagged" ```
+        public class LegacyOrders { }
+        public class OrdersOld { }
+        public class Uses
+        {
+            [|LegacyOrders|] a;
+            [|OrdersOld|] b;
+        }
+        ```
+
+    nonexample "a name with neither" ```
+        public class Orders { }
+        public class Uses
+        {
+            Orders a;
+        }
+        ```
+
+rule NAM015 "Name tests under 'either' are alternatives"
+    forbid reference type
+        either
+            prefix="Legacy"
+            suffix="Old"
+
+    example "either name is flagged" ```
+        public class LegacyOrders { }
+        public class OrdersOld { }
+        public class Uses
+        {
+            [|LegacyOrders|] a;
+            [|OrdersOld|] b;
+        }
+        ```
+
+rule NAM016 "Name tests under 'except' are each excluded"
+    require capitalization=pascal_case
+        on class
+            except
+                prefix="Legacy"
+                suffix="Old"
+
+    example "a name with neither is checked" ```
+        public class [|orders|] { }
+        public class Legacyorders { }
+        public class ordersOld { }
+        ```

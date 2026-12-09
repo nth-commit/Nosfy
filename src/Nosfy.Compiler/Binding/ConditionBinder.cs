@@ -107,7 +107,9 @@ namespace Nosfy.Compiler.Binding
 
             var own = reach < 0 ? tests : tests.Take(reach + 1).ToList();
             var rest = reach < 0 ? null : tests.Skip(reach + 1).ToList();
-            return BindJoined(own, FacetsOf, test => BindTest(test, context, block: null, rest: reach >= 0 && test == tests[reach] ? rest : null))
+            // Each side is a test of its own: `prefix="I" or suffix="Service"` holds for either name.
+            return Bound.All(own, test => BindTest(test, context, block: null, rest: reach >= 0 && test == tests[reach] ? rest : null))
+                .Select(bound => bound.ToImmutableArray())
                 .Select(operands => operands.Length == 1 ? operands[0] : (BoundPredicate)new BoundOrPredicate(operands));
         }
 
@@ -216,10 +218,9 @@ namespace Nosfy.Compiler.Binding
                 return Fail<ImmutableArray<BoundPredicate>>(Error(test.Node.Span, $"'{FirstToken(test.Node).Text}' takes its alternatives on the lines indented under it, one per line"));
             }
 
-            return BindJoined(
-                block,
-                line => line.Value is NosfyGrammar.LineSyntax { Broken: false, Block: null } read ? NameTestOf(read.Tests) : null,
-                line => line.Value is NosfyGrammar.LineSyntax { Broken: false } read ? BindLine(read, context) : Bound<BoundPredicate>.Failed);
+            // Each line is an alternative of its own, name tests included.
+            return Bound.All(block, line => line.Value is NosfyGrammar.LineSyntax { Broken: false } read ? BindLine(read, context) : Bound<BoundPredicate>.Failed)
+                .Select(bound => bound.ToImmutableArray());
         }
 
         /// <summary>
@@ -460,8 +461,9 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>
-        /// Binds operands side by side, joining the name tests among them into one test. An AND,
-        /// an `or` and an `either` block bind their operands this way.
+        /// Binds operands that all hold, joining the name tests among them into one test, since
+        /// the prefix and suffix come off before the capitalization is checked. Alternatives, in
+        /// an `or` or under `either` or `except`, stay apart.
         /// </summary>
         /// <param name="facetsOf">The facets of the name test an operand is on its own; null for any other operand.</param>
         private static Bound<ImmutableArray<BoundPredicate>> BindJoined<T>(IReadOnlyList<T> operands, Func<T, IReadOnlyList<NosfyGrammar.FacetSyntax>?> facetsOf, Func<T, Bound<BoundPredicate>> bind)

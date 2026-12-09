@@ -1264,7 +1264,7 @@ word="Manager"|"Helper"
 | `word="W"` | Contains W as a whole word |
 | `capitalization=S` | Has style S, once the prefix and suffix it holds come off |
 
-The facets of one name form one test. They stand side by side on a line, and lines under one parent that each hold only facets join that test too. The prefix and suffix come off before the style is checked, so `prefix="I" capitalization=pascal_case` accepts `IRepository` and rejects `Item`.
+The facets of one name form one test. They stand side by side on a line, and lines under one parent that each hold only facets join that test too. The prefix and suffix come off before the style is checked, so `prefix="I" capitalization=pascal_case` accepts `IRepository` and rejects `Item`. Alternatives stay apart: each side of `or`, and each line under `either` or `except`, is a name test of its own, so `prefix="I" or suffix="Service"` holds for a name with either.
 
 On the verb's line, the facets test the name a declaration writes. Anywhere else, they test the subject's simple name.
 
@@ -2120,4 +2120,3 @@ These questions are open in this version of the language. The rest of the specif
 5. **`via` on non-values.** For a reference, `via M` tests the value the reference reads. What it tests for a reference that is not an expression with a value, such as a type name or a method group, is not decided.
 6. **Word separators.** Whether a word separator other than `_` can be chosen for `all_upper`, `all_lower` and the recasing of `{expected}`, as `.editorconfig`'s `word_separator` allows.
 7. **Spaces around `=` and `|`.** A key, its `=` and its value are separate tokens, and the compiler accepts spaces between them, as in `prefix = "I"`, and around `|`. The docs write none. Whether the compiler should reject the spaces is not decided.
-8. **Name tests among alternatives.** Lines under one parent that each hold only a name's facets join into one name test. The compiler joins them the same way among the alternatives of an `either` block and the sides of an `or` chain, so `prefix="I" or suffix="Service"` reads as one name test that needs both facets. Whether alternatives should stay apart, or facets on either side of `or` be an error, is not decided.
