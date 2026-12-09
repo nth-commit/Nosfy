@@ -33,7 +33,7 @@ selector Handler = base Contoso.Handlers.IHandler
 rule REQ001 "Handlers are sealed"
     message "{declaration} must be '{expected}'"
 
-    require modifier sealed
+    require modifier=sealed
         on Handler
 
     example "the diagnostic is on the declaration's name" ```
@@ -69,7 +69,7 @@ rule REQ002 "Audited public methods"
     message "{declaration} needs [{expected}]"
 
     require [Annotations.Audit]
-        on public method
+        on method access=public
         inside Contoso.Orders
 
     example "an attribute deriving from the one required meets it" ```
@@ -105,8 +105,8 @@ rule REQ002 "Audited public methods"
         ```
 
 rule REQ003 "Private fields are readonly"
-    require modifier readonly
-        on private field
+    require modifier=readonly
+        on field access=private
 
     example "a const field can't be readonly, and each variable of a field is reported" ```
         public class Order

@@ -73,8 +73,8 @@ namespace Nosfy.Engine
         /// <summary>A symbol kind (`class`, `local_function`), a bare modifier (`static`), `nested` or `any`.</summary>
         public static SymbolPredicate Keyword(string keyword) => new KeywordPredicate(SymbolKeywords.Test(keyword), SymbolKindsOf.Keyword(keyword));
 
-        /// <summary>`modifier M`: a declaration of the symbol spells the keyword.</summary>
-        public static SymbolPredicate Modifier(string keyword) => new KeywordPredicate(symbol => Modifiers.Spells(symbol, keyword));
+        /// <summary>`modifier=K`: the symbol's declaration writes the keyword.</summary>
+        public static SymbolPredicate Modifier(string keyword) => new KeywordPredicate(symbol => Modifiers.Writes(symbol, keyword));
 
         /// <summary>Name tests: the symbol's simple name passes <paramref name="shape"/>.</summary>
         public static SymbolPredicate Named(NameShape shape) => new KeywordPredicate(symbol => shape.Matches(symbol.Name));

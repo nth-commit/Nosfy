@@ -76,7 +76,8 @@ Occurrence      ::= 'reference' Tests /*= ReferenceOccurrence */
                   | Part
 
 Part            ::= Facet+ /*= NamePart */
-                  | 'modifier' Modifier /*= ModifierPart */
+                  | 'modifier' '=' Modifiers /*= ModifierPart */
+                  | 'access' '=' Accesses /*= AccessPart */
                   | '[' TypeRef ']' /*= AttributePart */
                   | 'file' '=' Literals /*= FilePart */
                   | 'base' Test ( 'or' 'base' Test )* /*= BasePart */
@@ -103,7 +104,6 @@ Test            ::= 'not' Test /*= NotTest */
                   | 'any' Test? /*= AnyTest */
                   | 'declared' 'in' Test /*= DeclaredInTest */
                   | 'returns' Test /*= ReturnsTest */
-                  | 'modifier' Modifier /*= ModifierTest */
                   | 'custom' Identifier /*= CustomTest */
                   | 'expression' /*= ExpressionTest */
                   | Facet+ /*= NameTest */
@@ -114,7 +114,8 @@ Test            ::= 'not' Test /*= NotTest */
 DeclarationHeader ::= HeaderPart+ Parameters?
 
 HeaderPart      ::= '[' TypeRef ']' /*= AttributeHeaderPart */
-                  | Modifier
+                  | 'modifier' '=' Modifiers /*= ModifierHeaderPart */
+                  | 'access' '=' Accesses /*= AccessHeaderPart */
                   | SymbolKind
 
 SymbolKind      ::= 'namespace'
@@ -125,11 +126,18 @@ SymbolKind      ::= 'namespace'
                   | 'local'
                   | 'nested'
 
-Modifier        ::= Accessibility
-                  | 'static' | 'abstract' | 'sealed' | 'virtual' | 'override'
+Modifiers       ::= ModifierKeyword ( '|' ModifierKeyword )*
+
+ModifierKeyword ::= 'static' | 'abstract' | 'sealed' | 'virtual' | 'override'
                   | 'async' | 'readonly' | 'partial' | 'const'
 
+Accesses        ::= Access ( '|' Access )*
+
+Access          ::= Accessibility | 'private_protected' | 'protected_internal'
+
 Accessibility   ::= 'public' | 'internal' | 'protected' | 'private'
+
+Modifier        ::= Accessibility | ModifierKeyword
 
 Parameters      ::= '(' ( Parameter ( ',' Parameter )* )? ')'
 

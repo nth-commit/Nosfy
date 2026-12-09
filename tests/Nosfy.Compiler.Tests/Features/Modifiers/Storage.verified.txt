@@ -6,10 +6,6 @@ matched Static (13,33): method Extensions.Twice(int)
   13 |             public static int [|Twice|](this int value) => value * 2;
      |                                 ^^^^^
 
-matched Static (18,32): const Settings.Retries
-  18 |             public const int [|Retries|] = 3;
-     |                                ^^^^^^^
-
 matched Static (19,47): field Settings.Default
   19 |             public static readonly Settings [|Default|] = new Settings();
      |                                               ^^^^^^^
@@ -34,10 +30,6 @@ matched ReadOnly (67,39): field Settings._name
   67 |             private readonly string [|_name|] = "settings";
      |                                       ^^^^^
 
-matched ReadOnly (70,29): property Settings.Name
-  70 |             public string [|Name|] => _name;
-     |                             ^^^^
-
 matched ReadOnly (84,34): struct Point
   84 |         public readonly struct [|Point|]
      |                                  ^^^^^
@@ -45,14 +37,6 @@ matched ReadOnly (84,34): struct Point
 matched ReadOnly (86,35): field Point.X
   86 |             public readonly int [|X|];
      |                                   ^
-
-matched ReadOnly (87,26): property Point.Y
-  87 |             public int [|Y|] => X;
-     |                          ^
-
-matched ReadOnly (88,26): method Point.Sum()
-  88 |             public int [|Sum|]() => X + Y;
-     |                          ^^^
 
 matched ReadOnly (94,35): method Counter.Peek()
   94 |             public readonly int [|Peek|]() => Value;

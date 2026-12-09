@@ -1,0 +1,37 @@
+reported VAL001 (warning) (49,45): Static methods of the framework
+  49 |             public int M() => System.Math.[|Abs|](-1) + System.Math.[|Max|](1, 2);
+     |                                             ^^^
+
+reported VAL001 (warning) (49,71): Static methods of the framework
+  49 |             public int M() => System.Math.[|Abs|](-1) + System.Math.[|Max|](1, 2);
+     |                                                                       ^^^
+
+reported VAL002 (warning) (58,24): Classes are internal
+  58 |         public class [|Shown|] { }
+     |                        ^^^^^
+
+fixed VAL002 (58,24): Make Shown internal
+  58 |         public class [|Shown|] { }
+     |                        ^^^^^
+
+matched StaticOrConst (9,33): field Settings.Instances
+   9 |             public static int [|Instances|];
+     |                                 ^^^^^^^^^
+
+matched StaticOrConst (10,32): const Settings.Limit
+  10 |             public const int [|Limit|] = 10;
+     |                                ^^^^^
+
+matched PublicAsync (22,33): method Orders.LoadAsync()
+  22 |             public async Task [|LoadAsync|]() => await Task.Yield();
+     |                                 ^^^^^^^^^
+
+matched InternalOrPrivate (32,17): class Helper
+  32 |         class [|Helper|]
+     |                 ^^^^^^
+
+matched InternalOrPrivate (34,19): field Helper._count
+  34 |             int [|_count|];
+     |                   ^^^^^^
+
+Examples: 6 passed, 0 failed.

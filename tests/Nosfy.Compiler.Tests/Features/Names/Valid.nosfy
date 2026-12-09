@@ -93,10 +93,10 @@ rule NAM004 "Private instance fields are _camelCase"
     message "Field {declaration} should be named {expected}"
 
     require prefix="_" capitalization=camel_case
-        on private field
+        on field access=private
             except
-                static
-                const
+                modifier=static
+                modifier=const
 
     example "each variable of a declaration has its own name" ```
         public class Counter
@@ -111,7 +111,7 @@ rule NAM005 "Constants are PascalCase"
     message "Constant {declaration} should be named {expected}"
 
     require capitalization=pascal_case
-        on const
+        on modifier=const
             either
                 field
                 local

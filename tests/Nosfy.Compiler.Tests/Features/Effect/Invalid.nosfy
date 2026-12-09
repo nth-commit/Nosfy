@@ -47,7 +47,7 @@ rule EFF010 "'where' on a part"
         where custom IsLegacy
 
 rule EFF011 "'via' on a part"
-    forbid modifier static
+    forbid modifier=static
         via System.Console
 
 rule EFF012 "'require' with a reference"

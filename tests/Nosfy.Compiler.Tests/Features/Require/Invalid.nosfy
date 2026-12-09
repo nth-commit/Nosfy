@@ -1,12 +1,12 @@
 rule REQ001 "Which declarations"
-    require modifier sealed
+    require modifier=sealed
 
 rule REQ002 "A kind that can't spell the keyword"
-    require modifier sealed
+    require modifier=sealed
         on namespace
 
 rule REQ003 "A selector's kinds"
-    require modifier async
+    require modifier=async
         on Types
 
 rule REQ004 "A reference to require"
@@ -14,11 +14,11 @@ rule REQ004 "A reference to require"
         on class
 
 rule REQ005 "Const"
-    require modifier const
+    require modifier=const
         on field
 
 rule REQ008 "Forbid on a kind that can't spell it"
-    forbid modifier virtual
+    forbid modifier=virtual
         on either
             class
             struct

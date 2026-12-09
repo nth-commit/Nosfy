@@ -35,7 +35,7 @@ selector Handler
     suffix="Handler"
 
 rule REN002 "Request handlers are sealed"
-    require modifier sealed
+    require modifier=sealed
         on Handler
 
     fix "Call it a processor"

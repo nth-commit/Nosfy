@@ -15,7 +15,7 @@ error NOSFY001 (5,1): There is no 'using'; write names in full, or shorten them 
      | ^^^^^
 
 error NOSFY001 (10,1): There is no 'using'; write names in full, or shorten them with 'alias', as in 'alias Math = System.Math'
-  10 | using static System.Math
+  10 | using modifier=static System.Math
      | ^^^^^
 
 No analyzer generated.

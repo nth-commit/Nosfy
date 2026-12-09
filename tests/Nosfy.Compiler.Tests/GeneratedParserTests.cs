@@ -186,11 +186,11 @@ namespace Nosfy.Compiler.Tests
             const string text =
                 "namespace Contoso\n" +
                 "\n" +
-                "selector Constants = const field\n" +
+                "selector Constants = field modifier=const\n" +
                 "\n" +
                 "rule TST001 \"Title\"\n" +
                 "    severity info\n" +
-                "    require modifier public\n" +
+                "    require access=public\n" +
                 "        on class\n" +
                 "            declared in System.*.Console.**\n" +
                 "            M(.., int)\n" +
@@ -205,13 +205,13 @@ namespace Nosfy.Compiler.Tests
             var selector = Assert.IsType<NosfyGrammar.SelectorSyntax>(items[0]);
             var rule = Assert.IsType<NosfyGrammar.RuleSyntax>(items[1]);
 
-            // A one-line selector; a declaration header with keyword enums, a Modifier flattened with Accessibility.
+            // A one-line selector; a declaration header with a keyword enum, and a modifier= part's values as enums.
             var header = Assert.IsType<NosfyGrammar.DeclarationHeaderSyntax>(Assert.Single(selector.Tests!.Tests).Choice?.Value);
             Assert.Equal(
-                new object?[] { NosfyGrammar.Modifier.Const, NosfyGrammar.SymbolKind.Field },
+                new object?[] { NosfyGrammar.SymbolKind.Field, NosfyGrammar.ModifierKeyword.Const },
                 header.HeaderParts.Select(p => p.Choice?.Value switch
                 {
-                    NosfyGrammar.Modifier m => (object?)m,
+                    NosfyGrammar.ModifierHeaderPartHeaderPartSyntax m => (object?)Assert.Single(m.Modifiers!.ModifierKeywords),
                     NosfyGrammar.SymbolKind k => k,
                     _ => null,
                 }));

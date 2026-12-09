@@ -1,0 +1,73 @@
+// 'modifier=' and 'access=' take alternatives with '|', and share a line with a
+// kind and with each other: every test on the line holds.
+
+selector StaticOrConst = field modifier=static|const
+
+    example ```
+        public class Settings
+        {
+            public static int [|Instances|];
+            public const int [|Limit|] = 10;
+            public int Port;
+        }
+        ```
+
+selector PublicAsync = method access=public modifier=async
+
+    example ```
+        using System.Threading.Tasks;
+
+        public class Orders
+        {
+            public async Task [|LoadAsync|]() => await Task.Yield();
+            private async Task SaveAsync() => await Task.Yield();
+            public Task PlainAsync() => Task.CompletedTask;
+        }
+        ```
+
+selector InternalOrPrivate = access=internal|private
+
+    // A top-level class without a keyword is internal, and a member is private.
+    example ```
+        class [|Helper|]
+        {
+            int [|_count|];
+            public int Count => _count;
+        }
+        ```
+
+// A symbol from a referenced assembly has no declaration to read, so it writes
+// what the compiler records, less what C# implies.
+rule VAL001 "Static methods of the framework"
+    forbid
+        reference method modifier=static
+            declared in System.Math
+
+    example ```
+        public class C
+        {
+            public int M() => System.Math.[|Abs|](-1) + System.Math.[|Max|](1, 2);
+        }
+        ```
+
+rule VAL002 "Classes are internal"
+    require access=internal
+        on class
+
+    example ```
+        public class [|Shown|] { }
+
+        class Hidden { }
+
+        internal class Plain { }
+        ```
+
+    fix "Make {declaration} internal"
+        example 1
+        becomes ```
+            internal class Shown { }
+
+            class Hidden { }
+
+            internal class Plain { }
+            ```

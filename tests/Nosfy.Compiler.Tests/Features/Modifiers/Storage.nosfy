@@ -1,12 +1,12 @@
 // Records and init accessors need net5.0 or later.
 target "net8.0"
 
-// Modifiers about storage test what a symbol is, not the keywords it spells out.
+// 'modifier=' tests the keyword a declaration writes, not what C# implies.
 
-selector Static = static
+selector Static = modifier=static
 
     // Static classes, members, constructors and local functions. A const is
-    // static too.
+    // static to C#, but doesn't write the keyword; 'modifier=static|const' means both.
     example ```
         public static class [|Extensions|]
         {
@@ -15,7 +15,7 @@ selector Static = static
 
         public class Settings
         {
-            public const int [|Retries|] = 3;
+            public const int Retries = 3;
             public static readonly Settings [|Default|] = new Settings();
             private readonly string _name = "settings";
             private static int [|_count|];
@@ -49,11 +49,11 @@ selector Static = static
         }
         ```
 
-selector ReadOnly = readonly
+selector ReadOnly = modifier=readonly
 
-    // Readonly fields, readonly structs and their members, readonly members of
-    // other structs, and properties without a setter. An init-only property has
-    // a setter.
+    // Readonly fields, readonly structs and readonly members of other structs.
+    // A readonly struct's members, and a property without a setter, are
+    // read-only to C#, but don't write the keyword.
     example ```
         public static class Extensions
         {
@@ -67,7 +67,7 @@ selector ReadOnly = readonly
             private readonly string [|_name|] = "settings";
             private static int _count;
 
-            public string [|Name|] => _name;
+            public string Name => _name;
             public int Port { get; set; }
             public int Timeout { get; init; }
 
@@ -84,8 +84,8 @@ selector ReadOnly = readonly
         public readonly struct [|Point|]
         {
             public readonly int [|X|];
-            public int [|Y|] => X;
-            public int [|Sum|]() => X + Y;
+            public int Y => X;
+            public int Sum() => X + Y;
         }
 
         public struct Counter
@@ -96,7 +96,7 @@ selector ReadOnly = readonly
         }
         ```
 
-selector Const = const
+selector Const = modifier=const
 
     // Const fields and const locals.
     example ```
@@ -142,8 +142,8 @@ selector Const = const
         ```
 
 selector StaticFields
-    static field
-    not const
+    field modifier=static
+    not modifier=const
 
     example ```
         public static class Extensions

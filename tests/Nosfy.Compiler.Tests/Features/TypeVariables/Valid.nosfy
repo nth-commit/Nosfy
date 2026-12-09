@@ -127,7 +127,7 @@ rule MIN013 "An entity has a repository"
     require base Contoso.IRepository<_>
         on class
             base Contoso.Entity<$TKey>
-            not abstract
+            not modifier=abstract
 
     example "`base` binds at any depth; a binding through a base class's own base reports at the identifier" ```
         using Contoso;

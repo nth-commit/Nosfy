@@ -9,7 +9,7 @@
 // `require file=` renames the document.
 
 rule DER001 "No virtual members"
-    forbid modifier virtual
+    forbid modifier=virtual
 
     fix "Remove 'virtual' from {declaration}"
         example ```
@@ -30,7 +30,7 @@ rule DER001 "No virtual members"
             ```
 
 rule DER002 "Classes are sealed"
-    require modifier sealed
+    require modifier=sealed
         on class
 
     fix "Seal {declaration}"
@@ -56,7 +56,7 @@ rule DER002 "Classes are sealed"
             ```
 
 rule DER003 "Services are public"
-    require modifier public
+    require access=public
         inside Contoso.Services.**
         on class
 

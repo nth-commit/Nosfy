@@ -35,7 +35,7 @@ namespace Nosfy.Compiler.Language
             _ => null,
         };
 
-        private const string ATest = "a test, such as a name, a kind or a modifier";
+        private const string ATest = "a test, such as a name, a kind or 'modifier=static'";
 
         /// <summary>
         /// The words a syntax error uses for what it expected: a kind of token, a production, or
@@ -170,7 +170,7 @@ namespace Nosfy.Compiler.Language
                 report = report.With(report.Span, $"{report.Message}; a type variable such as '$T' stands for a type argument, as in 'IHandler<$T>'");
             }
             else if (error.At is Position.Facet_Prefix_Equals or Position.Facet_Suffix_Equals or Position.Facet_Word_Equals or Position.Facet_Capitalization_Equals
-                    or Position.Part_Equals or Position.Test_Equals or Position.FileName_Equals or Position.Package_Equals or Position.PreludeAssembly_Equals
+                    or Position.Part_File_Equals or Position.Part_Modifier_Equals or Position.Part_Access_Equals or Position.HeaderPart_Modifier_Equals or Position.HeaderPart_Access_Equals or Position.Test_Equals or Position.FileName_Equals or Position.Package_Equals or Position.PreludeAssembly_Equals
                 && TokenBefore(error) is { } key)
             {
                 var value = key.Text switch
@@ -179,6 +179,8 @@ namespace Nosfy.Compiler.Language
                     "file" => "\"{name}.cs\"",
                     "version" => "\"8.0.0\"",
                     "assembly" => "\"Contoso.Clocks\"",
+                    "modifier" => "static",
+                    "access" => "public",
                     _ => "\"Async\"",
                 };
                 report = report.With(report.Span, $"{report.Message}; write '{key.Text}=' and the value, with nothing between, as in '{key.Text}={value}'");
@@ -186,7 +188,7 @@ namespace Nosfy.Compiler.Language
             else if (error.At == Position.Effect_Choice2 && report.Found == "the end of the line" && FirstKeyword(error) is { } verb)
             {
                 report = report.With(report.Span, verb == "require"
-                    ? "A 'require' needs the part each declaration must have, as in 'require modifier sealed', with 'on class' under it"
+                    ? "A 'require' needs the part each declaration must have, as in 'require modifier=sealed', with 'on class' under it"
                     : "A 'forbid' needs what it forbids, as in 'forbid reference System.Console'; to forbid every reference in a place, write 'forbid reference any' with 'inside Contoso.Domain' under it");
             }
             else if (word is "on" or "inside" or "outside" or "via" or "where" && (InTests(error) || error.Path[error.Path.Count - 1].Kind is Kind.Effect or Kind.EffectLine))
@@ -209,7 +211,8 @@ namespace Nosfy.Compiler.Language
             {
                 report = report.With(report.Span, $"{report.Message}; '{list.Text}' takes the lines indented under it, one test on each, as in '{list.Text}' over 'public' and 'protected'");
             }
-            else if (AfterTest(error) && word != null && ClauseOf(error) is { } placeClause && word is not ("or" or "not"))
+            else if (AfterTest(error) && word != null && ClauseOf(error) is { } placeClause && word is not ("or" or "not")
+)
             {
                 report = report.With(report.Span, $"{report.Message}; for either of two places, join them with 'or', as in '{placeClause} Contoso.Cli or Contoso.Web'");
             }
@@ -243,6 +246,9 @@ namespace Nosfy.Compiler.Language
 
         /// <summary>Whether a parser's error follows a whole test on a line, where only 'or' or the end of the line may follow.</summary>
         private static bool AfterTest(Diagnostic error) =>
+            !RightAfterClauseWord(error) && AfterTestOrClauseWord(error);
+
+        private static bool AfterTestOrClauseWord(Diagnostic error) =>
             error.At is Position.Tests_Or or Position.Line_Block or Position.Selector_SelectorBlock
             || (error.Path.Count > 0 && error.Path[error.Path.Count - 1].Kind is Kind.Tests or Kind.Line && error.Node.Kind == Kind.Error)
             || (error.Node.Kind == Kind.Error && error.Path.Count > 0
@@ -256,6 +262,14 @@ namespace Nosfy.Compiler.Language
             && TreeReading.Leaves(clause).Select(l => l.Token).FirstOrDefault(t => t.Text is "inside" or "outside" or "via") is { } word
                 ? word.Text
                 : null;
+
+        /// <summary>Whether a parser's error comes right after a clause word, where the clause's first test goes.</summary>
+        private static bool RightAfterClauseWord(Diagnostic error) =>
+            error.Path.LastOrDefault(n => n.Kind == Kind.Clause) is { } clause
+            && TreeReading.Leaves(clause)
+                .Select(leaf => leaf.Token)
+                .Where(token => token.Kind is not (TokenKind.Newline or TokenKind.Indent or TokenKind.Dedent) && token.Span.End <= error.Span.Start)
+                .LastOrDefault() is { Text: "inside" or "outside" or "via" };
 
         /// <summary>The keyword the node a parser's error stands in starts with; null when it starts with something else.</summary>
         private static string? FirstKeyword(Diagnostic error) =>

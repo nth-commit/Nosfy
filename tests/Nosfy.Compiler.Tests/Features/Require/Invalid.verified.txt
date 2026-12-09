@@ -1,25 +1,25 @@
-error NOSFY003 (2,5): A 'require' needs 'on' to say which declarations must have 'modifier sealed', as in 'require modifier sealed' with 'on class' under it
-   2 |     require modifier sealed
+error NOSFY003 (2,5): A 'require' needs 'on' to say which declarations must have 'modifier=sealed', as in 'require modifier=sealed' with 'on class' under it
+   2 |     require modifier=sealed
      |     ^^^^^^^
 
-error NOSFY003 (5,13): This rule's declarations are namespaces, which can't be 'sealed', so it would never report; 'modifier sealed' goes on classes, methods, properties and events
-   5 |     require modifier sealed
+error NOSFY003 (5,13): This rule's declarations are namespaces, which can't be 'sealed', so it would never report; 'modifier=sealed' goes on classes, methods, properties and events
+   5 |     require modifier=sealed
      |             ^^^^^^^^^^^^^^^
 
-error NOSFY003 (9,13): This rule's declarations are classes and interfaces, which can't be 'async', so it would never report; 'modifier async' goes on methods and local functions
-   9 |     require modifier async
+error NOSFY003 (9,13): This rule's declarations are classes and interfaces, which can't be 'async', so it would never report; 'modifier=async' goes on methods and local functions
+   9 |     require modifier=async
      |             ^^^^^^^^^^^^^^
 
 error NOSFY003 (13,13): A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report references, write 'forbid reference …'
   13 |     require reference System.Console
      |             ^^^^^^^^^
 
-error NOSFY003 (17,13): A const needs a constant value, so adding the keyword can't meet 'require modifier const'; use 'forbid' for the declarations that must not be const
-  17 |     require modifier const
+error NOSFY003 (17,13): A const needs a constant value, so adding the keyword can't meet 'require modifier=const'; use 'forbid' for the declarations that must not be const
+  17 |     require modifier=const
      |             ^^^^^^^^^^^^^^
 
-error NOSFY003 (21,12): This rule's declarations are classes and structs, which can't be 'virtual', so it would never report; 'modifier virtual' goes on methods, properties and events
-  21 |     forbid modifier virtual
+error NOSFY003 (21,12): This rule's declarations are classes and structs, which can't be 'virtual', so it would never report; 'modifier=virtual' goes on methods, properties and events
+  21 |     forbid modifier=virtual
      |            ^^^^^^^^^^^^^^^^
 
 No analyzer generated.

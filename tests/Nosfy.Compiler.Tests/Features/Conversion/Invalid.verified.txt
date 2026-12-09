@@ -1,4 +1,4 @@
-error NOSFY001 (4,21): Expected a test, such as a name, a kind or a modifier, found 'conversion'; a selector written with '=' has its test on that line; for two or more tests, leave out the '=' and put each on a line of its own under the selector's name
+error NOSFY001 (4,21): Expected a test, such as a name, a kind or 'modifier=static', found 'conversion'; a selector written with '=' has its test on that line; for two or more tests, leave out the '=' and put each on a line of its own under the selector's name
    4 | selector Sequence = conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
      |                     ^^^^^^^^^^
 
@@ -14,7 +14,7 @@ error NOSFY001 (17,9): An effect has one occurrence; for several checks under on
   17 |         conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
      |         ^^^^^^^^^^
 
-error NOSFY001 (22,13): Expected a test, such as a name, a kind or a modifier, found 'conversion'
+error NOSFY001 (22,13): Expected a test, such as a name, a kind or 'modifier=static', found 'conversion'
   22 |             conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
      |             ^^^^^^^^^^
 
@@ -26,7 +26,7 @@ error NOSFY002 (34,9): 'substitute' for a rule that flags conversions is not sup
   34 |         substitute `ToListAsync()`
      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY001 (37,51): Expected a test, such as a name, a kind or a modifier, found the end of the line
+error NOSFY001 (37,51): Expected a test, such as a name, a kind or 'modifier=static', found the end of the line
   37 |     forbid conversion System.Linq.IQueryable<_> to
      |                                                   ^
 
@@ -42,7 +42,7 @@ error NOSFY003 (49,9): 'via' tests what a value is passed to, so it goes with 'r
   49 |         via System.Linq.Queryable.*
      |         ^^^
 
-error NOSFY001 (53,16): Expected a test, such as a name, a kind or a modifier, found the end of the line
+error NOSFY001 (53,16): Expected a test, such as a name, a kind or 'modifier=static', found the end of the line
   53 |         not via
      |                ^
 

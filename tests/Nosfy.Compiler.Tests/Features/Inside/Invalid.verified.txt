@@ -1,4 +1,4 @@
-error NOSFY001 (3,15): Expected a test, such as a name, a kind or a modifier, found the end of the line
+error NOSFY001 (3,15): Expected a test, such as a name, a kind or 'modifier=static', found the end of the line
    3 |         inside
      |               ^
 

@@ -18,7 +18,7 @@ error NOSFY001 (15,11): Expected the end of the line, found ','
   15 |     class ,
      |           ^
 
-error NOSFY001 (17,17): Expected a test, such as a name, a kind or a modifier, found the end of the line
+error NOSFY001 (17,17): Expected a test, such as a name, a kind or 'modifier=static', found the end of the line
   17 | selector Empty =
      |                 ^
 

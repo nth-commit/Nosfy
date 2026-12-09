@@ -54,7 +54,7 @@ rule EFF002 "Clauses go under the verb, in any order"
 rule EFF003 "Tests side by side all hold, and 'or' joins alternatives"
     forbid reference System.Console.WriteLine or System.Console.Write
         inside class
-            not static
+            not modifier=static
 
     example ```
         public class Report
@@ -79,7 +79,7 @@ rule EFF004 "An occurrence with lines of its own goes under the verb"
             System.IO.*
             not System.IO.Path
         inside method
-            not static
+            not modifier=static
 
     example ```
         public class Files
@@ -96,7 +96,7 @@ rule EFF005 "A first test on the clause's line, and more under it"
     require suffix="Async"
         on method
             returns any System.Threading.Tasks.Task
-            not override
+            not modifier=override
 
     example ```
         using System.Threading.Tasks;

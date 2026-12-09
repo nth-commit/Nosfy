@@ -83,7 +83,7 @@ selector DataAccess
 
 selector Handler
     base MediatR.IRequestHandler<_, _>
-    not abstract
+    not modifier=abstract
 
     example ```
         public sealed class [|GetOrderHandler|] : MediatR.IRequestHandler<int, string> { }
@@ -171,7 +171,7 @@ rule ARCH002 "Request handlers must be sealed"
     severity warning
     message "{declaration} handles requests and must be sealed"
 
-    require modifier sealed
+    require modifier=sealed
         on Handler
 
     example "an unsealed handler" ```

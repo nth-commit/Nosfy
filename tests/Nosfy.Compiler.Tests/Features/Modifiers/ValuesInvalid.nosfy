@@ -1,0 +1,20 @@
+rule VIN001 "A default accessibility has no keyword to flag"
+    forbid access=public
+        on class
+
+rule VIN002 "A 'require' writes one keyword"
+    require modifier=sealed|static
+        on class
+
+rule VIN003 "A 'forbid' flags one keyword"
+    forbid modifier=static|const
+
+rule VIN004 "A 'require' gives one accessibility"
+    require access=public|internal
+        on class
+
+rule VIN005 "A modifier word is a value of 'modifier='"
+    forbid reference System.Console
+        inside static
+
+selector NoValue = modifier=

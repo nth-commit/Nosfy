@@ -6,7 +6,7 @@ error NOSFY003 (5,59): Write 'Dictionary<_, _>' for any type arguments; '_' stan
    5 |     forbid reference System.Collections.Generic.Dictionary<,>
      |                                                           ^^^
 
-error NOSFY001 (8,21): Expected a test, such as a name, a kind or a modifier, found the end of the line
+error NOSFY001 (8,21): Expected a test, such as a name, a kind or 'modifier=static', found the end of the line
    8 |     forbid reference
      |                     ^
 

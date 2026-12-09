@@ -6,68 +6,44 @@ matched Abstract (13,38): method Shape.Area()
   13 |             public abstract double [|Area|]();
      |                                      ^^^^
 
-matched Abstract (29,28): interface IShape
-  29 |         public interface [|IShape|]
-     |                            ^^^^^^
-
-matched Abstract (31,22): method IShape.Perimeter()
-  31 |             double [|Perimeter|]();
-     |                      ^^^^^^^^^
-
-matched Sealed (53,31): class Circle
-  53 |         public sealed class [|Circle|] : Shape
+matched Sealed (54,31): class Circle
+  54 |         public sealed class [|Circle|] : Shape
      |                               ^^^^^^
 
-matched Sealed (56,45): property Circle.Name
-  56 |             public sealed override string [|Name|] => "circle";
+matched Sealed (57,45): property Circle.Name
+  57 |             public sealed override string [|Name|] => "circle";
      |                                             ^^^^
 
-matched Sealed (70,25): struct Point
-  70 |         public struct [|Point|] { }
-     |                         ^^^^^
-
-matched Sealed (71,23): enum Color
-  71 |         public enum [|Color|] { Red }
-     |                       ^^^^^
-
-matched Sealed (72,32): delegate Drawn
-  72 |         public delegate void [|Drawn|]();
-     |                                ^^^^^
-
-matched Virtual (83,37): property Shape.Name
-  83 |             public virtual string [|Name|] => "shape";
+matched Virtual (85,37): property Shape.Name
+  85 |             public virtual string [|Name|] => "shape";
      |                                     ^^^^
 
-matched Virtual (101,22): method IShape.Describe()
- 101 |             string [|Describe|]() => "shape";
-     |                      ^^^^^^^^
-
-matched Override (117,38): method Shape.ToString()
- 117 |             public override string [|ToString|]() => Name;
+matched Override (119,38): method Shape.ToString()
+ 119 |             public override string [|ToString|]() => Name;
      |                                      ^^^^^^^^
 
-matched Override (122,38): method Circle.Area()
- 122 |             public override double [|Area|]() => 0;
+matched Override (124,38): method Circle.Area()
+ 124 |             public override double [|Area|]() => 0;
      |                                      ^^^^
 
-matched Override (123,45): property Circle.Name
- 123 |             public sealed override string [|Name|] => "circle";
+matched Override (125,45): property Circle.Name
+ 125 |             public sealed override string [|Name|] => "circle";
      |                                             ^^^^
 
-matched Override (128,38): method Square.Area()
- 128 |             public override double [|Area|]() => 1;
+matched Override (130,38): method Square.Area()
+ 130 |             public override double [|Area|]() => 1;
      |                                      ^^^^
 
-matched ConcreteClasses (157,31): class Circle
- 157 |         public sealed class [|Circle|] : Shape
+matched ConcreteClasses (158,31): class Circle
+ 158 |         public sealed class [|Circle|] : Shape
      |                               ^^^^^^
 
-matched ConcreteClasses (163,24): class Square
- 163 |         public class [|Square|] : Shape
+matched ConcreteClasses (164,24): class Square
+ 164 |         public class [|Square|] : Shape
      |                        ^^^^^^
 
-matched ConcreteClasses (177,31): class Geometry
- 177 |         public static class [|Geometry|] { }
+matched ConcreteClasses (178,31): class Geometry
+ 178 |         public static class [|Geometry|] { }
      |                               ^^^^^^^^
 
 Examples: 5 passed, 0 failed.

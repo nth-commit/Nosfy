@@ -74,7 +74,7 @@ error NOSFY003 (81,9): Unknown placeholder '{$U}' in fix title; this rule's effe
   81 |     fix "Mark {declaration} obsolete until it handles {$U}"
      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY001 (85,18): Expected a test, such as a name, a kind or a modifier, found '$'; a type variable such as '$T' stands for a type argument, as in 'IHandler<$T>'
+error NOSFY001 (85,18): Expected a test, such as a name, a kind or 'modifier=static', found '$'; a type variable such as '$T' stands for a type argument, as in 'IHandler<$T>'
   85 |     require base $T
      |                  ^
 

@@ -25,11 +25,11 @@ rule NIN006 "Expected in a forbid of a name"
 
 rule NIN007 "Expected in a forbid of a modifier"
     message "{declaration} should be {expected}"
-    forbid modifier sealed
+    forbid modifier=sealed
         on class
 
 rule NIN008 "A name and a modifier"
-    require prefix="I" modifier sealed
+    require prefix="I" modifier=sealed
         on class
 
 rule NIN009 "Which declarations"

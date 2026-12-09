@@ -1,6 +1,6 @@
-// Accessibility keywords test the declared accessibility, each keyword one part of it.
+// 'access=' tests the accessibility C# works out for a declaration, defaults included.
 
-selector Public = public
+selector Public = access=public
 
     // Interface members are public without saying so.
     example ```
@@ -27,10 +27,10 @@ selector Public = public
         class Hidden { }
         ```
 
-selector Internal = internal
+selector Internal = access=internal
 
-    // `internal` includes protected internal. A top-level type is internal
-    // without saying so.
+    // A top-level type is internal without saying so. 'access=internal' is
+    // internal alone: protected internal is 'access=protected_internal'.
     example ```
         public class Outer
         {
@@ -38,7 +38,7 @@ selector Internal = internal
             internal int [|B|];
             protected int C;
             private int D;
-            protected internal int [|E|];
+            protected internal int E;
             private protected int F;
             int G;
 
@@ -55,9 +55,10 @@ selector Internal = internal
         class [|Hidden|] { }
         ```
 
-selector Protected = protected
+selector Protected = access=protected
 
-    // `protected` includes protected internal and private protected.
+    // Protected alone: protected internal and private protected have values of
+    // their own.
     example ```
         public class Outer
         {
@@ -65,8 +66,8 @@ selector Protected = protected
             internal int B;
             protected int [|C|];
             private int D;
-            protected internal int [|E|];
-            private protected int [|F|];
+            protected internal int E;
+            private protected int F;
             int G;
 
             class Inner { }
@@ -82,9 +83,10 @@ selector Protected = protected
         class Hidden { }
         ```
 
-selector Private = private
+selector Private = access=private
 
-    // `private` includes private protected. A member is private without saying so.
+    // A member is private without saying so. Private protected is
+    // 'access=private_protected'.
     example ```
         public class Outer
         {
@@ -93,7 +95,7 @@ selector Private = private
             protected int C;
             private int [|D|];
             protected internal int E;
-            private protected int [|F|];
+            private protected int F;
             int [|G|];
 
             class [|Inner|] { }
@@ -109,9 +111,8 @@ selector Private = private
         class Hidden { }
         ```
 
-selector ProtectedInternal = protected internal
+selector ProtectedInternal = access=protected_internal
 
-    // Juxtaposed keywords combine as in C#.
     example ```
         public class Outer
         {
@@ -136,7 +137,7 @@ selector ProtectedInternal = protected internal
         class Hidden { }
         ```
 
-selector PrivateProtected = private protected
+selector PrivateProtected = access=private_protected
 
     example ```
         public class Outer
@@ -162,7 +163,7 @@ selector PrivateProtected = private protected
         class Hidden { }
         ```
 
-selector NotPublic = not public
+selector NotPublic = not access=public
 
     // Parameters, locals and namespaces have no accessibility at all.
     example ```

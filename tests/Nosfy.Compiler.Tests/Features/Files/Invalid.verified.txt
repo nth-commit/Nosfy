@@ -27,7 +27,7 @@ error NOSFY003 (27,13): The '{expected}' placeholder is what a 'require' asks fo
      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error NOSFY001 (32,26): Expected the end of the line, found 'modifier'
-  32 |     forbid file="*.g.cs" modifier partial
+  32 |     forbid file="*.g.cs" modifier=partial
      |                          ^^^^^^^^
 
 error NOSFY003 (36,17): A file glob needs a file name to match, as in "{name}.cs"

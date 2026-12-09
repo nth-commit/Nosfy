@@ -260,8 +260,6 @@ namespace Nosfy.Engine
             "type_parameter" => SymbolKinds.TypeParameter,
             "local_function" => SymbolKinds.LocalFunction,
             "local" => SymbolKinds.Locals,
-            "const" => SymbolKinds.ConstField | SymbolKinds.ConstLocal,
-            "async" => SymbolKinds.Method | SymbolKinds.LocalFunction | SymbolKinds.Other,
             _ => SymbolKinds.All,
         };
     }

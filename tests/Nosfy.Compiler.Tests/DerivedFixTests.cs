@@ -64,7 +64,7 @@ rule TST003 ""No I on classes""
     fix ""Rename to {expected}""
 
 rule TST004 ""No virtual members""
-    forbid modifier virtual
+    forbid modifier=virtual
 
     fix ""Remove 'virtual'""
 ";

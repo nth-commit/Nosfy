@@ -5,9 +5,9 @@
 // Where a rule flags references, it is the member around the reference, or its type with `to type` or `from type`.
 
 rule MOD001 "Public classes are sealed"
-    require modifier sealed
+    require modifier=sealed
         on class
-            public
+            access=public
 
     fix "Make {declaration} internal"
         add internal
@@ -21,7 +21,7 @@ rule MOD001 "Public classes are sealed"
 
 rule MOD002 "No Console in static code"
     forbid reference System.Console
-        inside static
+        inside modifier=static
 
     fix "Make {member} an instance method"
         remove static

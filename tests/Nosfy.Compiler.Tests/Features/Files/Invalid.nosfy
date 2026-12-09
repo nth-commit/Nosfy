@@ -29,7 +29,7 @@ rule FIN007 "Expected in a forbid"
         on class
 
 rule FIN008 "A file and a modifier"
-    forbid file="*.g.cs" modifier partial
+    forbid file="*.g.cs" modifier=partial
         on class
 
 rule FIN009 "An empty glob"

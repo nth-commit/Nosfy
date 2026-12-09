@@ -11,7 +11,7 @@ rule AIN002 "Not an attribute"
         add [global::System.Obsolete(]
 
 rule AIN003 "A place for a declaration"
-    require modifier sealed
+    require modifier=sealed
         on class
 
     fix "Mark it"

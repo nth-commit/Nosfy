@@ -55,12 +55,12 @@ namespace Nosfy.Compiler.Tests
         [InlineData("forbid reference **.Main", "reference(**.Main)")]
         [InlineData("forbid reference System.Console.WriteLine(string)", "reference(System.Console.WriteLine(string))")]
         [InlineData("forbid reference System.String.Join(.., char, ..)", "reference(System.String.Join(.., char, ..))")]
-        [InlineData("forbid reference System.Console\n        inside method\n            not static", "reference(System.Console); inside(method [not(static)])")]
+        [InlineData("forbid reference System.Console\n        inside method\n            not modifier=static", "reference(System.Console); inside(method [not(modifier=static)])")]
         [InlineData("forbid reference System.Console\n        outside Contoso.Cli or Contoso.Tools", "reference(System.Console); outside(or(Contoso.Cli, Contoso.Tools))")]
         [InlineData("forbid\n        reference System.Console\n            not System.Console.Error\n        inside method", "reference(System.Console [not(System.Console.Error)]); inside(method)")]
         [InlineData("forbid [System.Obsolete]\n        on method\n        inside Contoso.**", "[System.Obsolete]; on(method); inside(Contoso.**)")]
-        [InlineData("forbid [System.Obsolete]\n        on\n            method\n            public", "[System.Obsolete]; on(error)")]
-        [InlineData("require modifier sealed\n        on public static class", "modifier sealed; on(public static class)")]
+        [InlineData("forbid [System.Obsolete]\n        on\n            method\n            access=public", "[System.Obsolete]; on(error)")]
+        [InlineData("require modifier=sealed\n        on class access=public modifier=static", "modifier=sealed; on(class access=public modifier=static)")]
         [InlineData("require prefix=\"I\"|\"T\" capitalization=pascal_case\n        on interface", "name(prefix=I|T capitalization=pascal_case); on(interface)")]
         [InlineData("require file=\"{name}.cs\"\n        on type", "file={name}.cs; on(type)")]
         [InlineData("require base Contoso.IHandler<$T> or base Contoso.IHandler<$T, _>\n        on class\n            base Contoso.IValidator<$T>", "base(Contoso.IHandler<$T>, Contoso.IHandler<$T, _>); on(class [base(Contoso.IValidator<$T>)])")]
@@ -69,7 +69,7 @@ namespace Nosfy.Compiler.Tests
         [InlineData("forbid\n        reference property\n            returns any System.Threading.Tasks.Task", "reference(property [returns(any(System.Threading.Tasks.Task))])")]
         [InlineData("forbid reference declared in Contoso.Legacy", "reference(declared in(Contoso.Legacy))")]
         [InlineData("forbid reference [Xunit.Fact] method", "reference([Xunit.Fact] method)")]
-        [InlineData("forbid reference private protected field", "reference(private protected field)")]
+        [InlineData("forbid reference field access=private_protected", "reference(field access=private_protected)")]
         [InlineData("forbid reference local_function", "reference(local_function)")]
         public void Reads_effects(string effect, string expected)
         {
@@ -83,14 +83,14 @@ namespace Nosfy.Compiler.Tests
                 "require suffix=\"Async\"\n" +
                 "        on method\n" +
                 "            either\n" +
-                "                public\n" +
-                "                protected\n" +
+                "                access=public\n" +
+                "                access=protected\n" +
                 "            except\n" +
                 "                Contoso.Tests\n" +
                 "                **.Main";
 
             Assert.Equal(
-                "name(suffix=Async); on(method [either [public; protected]; except [Contoso.Tests; **.Main]])",
+                "name(suffix=Async); on(method [either [access=public; access=protected]; except [Contoso.Tests; **.Main]])",
                 Show(ParseEffect(effect)));
         }
 
@@ -100,7 +100,7 @@ namespace Nosfy.Compiler.Tests
             const string text =
                 "selector Handler\n" +
                 "    base MediatR.IRequestHandler<_, _>\n" +
-                "    not abstract\n" +
+                "    not modifier=abstract\n" +
                 "    example ```\n" +
                 "        class [|H|] { }\n" +
                 "        ```\n" +
@@ -108,7 +108,7 @@ namespace Nosfy.Compiler.Tests
                 "        abstract class H { }\n" +
                 "        ```\n" +
                 "\n" +
-                "selector Entry = static class\n" +
+                "selector Entry = class modifier=static\n" +
                 "    example ```\n" +
                 "        static class [|Program|] { }\n" +
                 "        ```\n";
@@ -118,10 +118,10 @@ namespace Nosfy.Compiler.Tests
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
             var selectors = result.File!.Selectors;
             Assert.Equal("Handler", selectors[0].Identifier!.Text);
-            Assert.Equal("base(MediatR.IRequestHandler<_, _>); not(abstract)", Show(selectors[0].TestLines));
+            Assert.Equal("base(MediatR.IRequestHandler<_, _>); not(modifier=abstract)", Show(selectors[0].TestLines));
             Assert.Equal(2, selectors[0].Examples.Count);
             Assert.True(selectors[1].OneLine);
-            Assert.Equal("static class", Show(selectors[1].Tests!));
+            Assert.Equal("class modifier=static", Show(selectors[1].Tests!));
             Assert.Single(selectors[1].Examples);
         }
 
@@ -129,7 +129,7 @@ namespace Nosfy.Compiler.Tests
         [InlineData("forbid reference either System.Console", "'either' takes the lines indented under it")]
         [InlineData("forbid reference List<int>", "'List' is not qualified")]
         [InlineData("forbid reference **", "needs a dotted name")]
-        [InlineData("forbid reference System.Console or", "Expected a test, such as a name, a kind or a modifier, found the end of the line")]
+        [InlineData("forbid reference System.Console or", "Expected a test, such as a name, a kind or 'modifier=static', found the end of the line")]
         [InlineData("forbid System.Console", "write 'reference' before it, as in 'forbid reference System.Console'")]
         [InlineData("forbid reference type not nested", "each test goes on a line of its own")]
         [InlineData("forbid reference System.Console\n        inside not method", "write 'outside method'")]
@@ -149,12 +149,12 @@ namespace Nosfy.Compiler.Tests
                 "    example ```\n" +
                 "        class [|H|] { }\n" +
                 "        ```\n" +
-                "    sealed\n";
+                "    modifier=sealed\n";
 
             var diagnostic = Assert.Single(SyntaxErrors(text));
 
             Assert.Equal("A selector's tests come before its examples", diagnostic.Message);
-            Assert.Equal("sealed", text.Substring(diagnostic.Span.Start, diagnostic.Span.Length));
+            Assert.Equal("modifier", text.Substring(diagnostic.Span.Start, diagnostic.Span.Length));
         }
 
         [Theory]
@@ -247,7 +247,7 @@ namespace Nosfy.Compiler.Tests
         public void Reads_fixes_with_examples_and_fixes_derived_from_the_effect()
         {
             var result = Parser.Parse(
-                "rule FIX1 \"Title\"\n    require modifier sealed\n        on class\n" +
+                "rule FIX1 \"Title\"\n    require modifier=sealed\n        on class\n" +
                 "    example \"open\" ```\n        class [|C|] { }\n        ```\n" +
                 "    fix \"Seal it\"\n" +
                 "        example \"open\" file=\"C.cs\" ```\n            class C { }\n            ```\n" +
@@ -409,7 +409,7 @@ namespace Nosfy.Compiler.Tests
         private static string Show(NosfyGrammar.PartSyntax part) => part.Choice?.Value switch
         {
             NosfyGrammar.NamePartPartSyntax name => $"name({string.Join(" ", name.Facets.Select(f => f.Node.Words().Replace(" ", "")))})",
-            NosfyGrammar.ModifierPartPartSyntax => part.Node.Words(),
+            NosfyGrammar.ModifierPartPartSyntax or NosfyGrammar.AccessPartPartSyntax => part.Node.Words().Replace(" ", ""),
             NosfyGrammar.AttributePartPartSyntax attribute => $"[{attribute.TypeRef}]",
             NosfyGrammar.FilePartPartSyntax => part.Node.Words().Replace(" ", ""),
             NosfyGrammar.BasePartPartSyntax bases => $"base({string.Join(", ", bases.Tests.Select(Show))})",
@@ -453,12 +453,11 @@ namespace Nosfy.Compiler.Tests
             NosfyGrammar.AnyTestTestSyntax any => $"any({Show(any.Test!)})",
             NosfyGrammar.DeclaredInTestTestSyntax declared => $"declared in({Show(declared.Test!)})",
             NosfyGrammar.ReturnsTestTestSyntax returns => $"returns({Show(returns.Test!)})",
-            NosfyGrammar.ModifierTestTestSyntax => test.Node.Words(),
             NosfyGrammar.CustomTestTestSyntax custom => $"custom {custom.Identifier!.Text}",
             NosfyGrammar.ExpressionTestTestSyntax => "expression",
             NosfyGrammar.NameTestTestSyntax name => $"name({string.Join(" ", name.Facets.Select(f => f.Node.Words().Replace(" ", "")))})",
             NosfyGrammar.FileTestTestSyntax => test.Node.Words().Replace(" ", ""),
-            NosfyGrammar.DeclarationHeaderSyntax header => string.Join(" ", header.HeaderParts.Select(p => p.Choice?.Value is NosfyGrammar.AttributeHeaderPartHeaderPartSyntax a ? $"[{a.TypeRef}]" : p.Node.Words())) + (header.Parameters is { } list ? Show(list) : ""),
+            NosfyGrammar.DeclarationHeaderSyntax header => string.Join(" ", header.HeaderParts.Select(p => p.Choice?.Value is NosfyGrammar.AttributeHeaderPartHeaderPartSyntax a ? $"[{a.TypeRef}]" : p.Node.Words().Replace(" ", ""))) + (header.Parameters is { } list ? Show(list) : ""),
             NosfyGrammar.NameRefTestSyntax reference => reference.Pattern!.ToString() + (reference.Parameters is { } parameters ? Show(parameters) : ""),
             _ => "error",
         };

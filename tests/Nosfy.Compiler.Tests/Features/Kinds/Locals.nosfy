@@ -130,7 +130,7 @@ selector LocalFunctions = local_function
         }
         ```
 
-selector LocalConstants = const local
+selector LocalConstants = local modifier=const
 
     // `const` matches constant locals as well as const fields.
     example ```

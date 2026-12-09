@@ -30,9 +30,10 @@ namespace Nosfy.Engine
         private readonly FixPlace _place;
 
         /// <param name="place">Where the keyword goes: the flagged declaration, as the derived fix does, or around a reference.</param>
+        /// <param name="keyword">A modifier keyword, or an `access=` value such as private_protected.</param>
         public AddModifierFix(string keyword, FixPlace place = FixPlace.Declaration)
         {
-            _keyword = keyword;
+            _keyword = keyword.Replace('_', ' ');
             _place = place;
         }
 
@@ -56,7 +57,7 @@ namespace Nosfy.Engine
                 return document;
             }
 
-            var replaced = Access.Contains(_keyword) ? modifiers.Where(m => Access.Contains(m.Text)).ToList() : new List<SyntaxToken>();
+            var replaced = _keyword.Split(' ').All(Access.Contains) ? modifiers.Where(m => Access.Contains(m.Text)).ToList() : new List<SyntaxToken>();
             var rank = Rank(_keyword);
             var anchor = modifiers.Where(m => !replaced.Contains(m)).FirstOrDefault(m => Rank(m.Text) > rank);
             if (anchor.IsKind(SyntaxKind.None))
@@ -73,7 +74,7 @@ namespace Nosfy.Engine
 
         private static int Rank(string keyword)
         {
-            if (Access.Contains(keyword))
+            if (Access.Contains(keyword.Split(' ')[0]))
             {
                 return 0;
             }

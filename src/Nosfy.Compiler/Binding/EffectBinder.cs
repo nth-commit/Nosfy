@@ -39,6 +39,7 @@ namespace Nosfy.Compiler.Binding
             NosfyGrammar.ConversionOccurrenceOccurrenceSyntax => "a conversion",
             NosfyGrammar.PartSyntax { Choice.Value: NosfyGrammar.NamePartPartSyntax } => "a name",
             NosfyGrammar.PartSyntax { Choice.Value: NosfyGrammar.ModifierPartPartSyntax } => "a modifier",
+            NosfyGrammar.PartSyntax { Choice.Value: NosfyGrammar.AccessPartPartSyntax } => "an accessibility",
             NosfyGrammar.PartSyntax { Choice.Value: NosfyGrammar.AttributePartPartSyntax } => "an attribute",
             NosfyGrammar.PartSyntax { Choice.Value: NosfyGrammar.FilePartPartSyntax } => "a file",
             NosfyGrammar.PartSyntax { Choice.Value: NosfyGrammar.BasePartPartSyntax } => "a base type",
@@ -105,7 +106,7 @@ namespace Nosfy.Compiler.Binding
                 return broken || problems.Count > 0 || Failed(effect.Node)
                     ? Fail<BoundEffect>(problems)
                     : Fail<BoundEffect>(SyntaxError(verbToken.Span, require
-                        ? "A 'require' needs the part each declaration must have, as in 'require modifier sealed', with 'on class' under it"
+                        ? "A 'require' needs the part each declaration must have, as in 'require modifier=sealed', with 'on class' under it"
                         : "A 'forbid' needs what it forbids, as in 'forbid reference System.Console'; to forbid every reference in a place, write 'forbid reference any' with 'inside Contoso.Domain' under it"));
             }
 
@@ -332,17 +333,20 @@ namespace Nosfy.Compiler.Binding
                         : Bound<BoundEffect>.Of(require ? new BoundRequireName(shape.Value, declared) : new BoundForbidName(shape.Value, declared)).With(problems);
                 }
 
-                case NosfyGrammar.ModifierPartPartSyntax modifier:
+                case NosfyGrammar.ModifierPartPartSyntax { Modifiers: { } modifiers }:
                 {
-                    var keyword = ModifierText(modifier.Node);
-                    if (keyword == null)
+                    var keywords = ConditionBinder.KeyValuesOf(modifiers.Node, NosfyGrammar.Kind.ModifierKeyword).ToList();
+                    if (keywords.Count != 1)
                     {
-                        return Fail<BoundEffect>(problems);
+                        return Fail<BoundEffect>(problems.Append(Error(modifiers.Node.Span, require
+                            ? "A 'require modifier=' gives the one keyword each declaration must write"
+                            : "A 'forbid modifier=' takes one keyword; for several, use a 'case' for each")));
                     }
 
+                    var keyword = keywords[0];
                     if (require && keyword == "const")
                     {
-                        problems.Add(Error(partSpan, "A const needs a constant value, so adding the keyword can't meet 'require modifier const'; use 'forbid' for the declarations that must not be const"));
+                        problems.Add(Error(partSpan, "A const needs a constant value, so adding the keyword can't meet 'require modifier=const'; use 'forbid' for the declarations that must not be const"));
                     }
 
                     if (CheckCanCarry(declared, keyword, partSpan) is { } cannot)
@@ -353,6 +357,24 @@ namespace Nosfy.Compiler.Binding
                     CheckVariables(verb.Text, part.Node, clauses, null, problems);
                     return problems.HasErrors() ? Fail<BoundEffect>(problems)
                         : Bound<BoundEffect>.Of(require ? new BoundRequireModifier(keyword, declared) : new BoundForbidModifier(keyword, declared)).With(problems);
+                }
+
+                case NosfyGrammar.AccessPartPartSyntax { Accesses: { } accesses }:
+                {
+                    if (!require)
+                    {
+                        return Fail<BoundEffect>(problems.Append(NotSupported(partSpan, "'forbid access='", "test 'access=' under 'on', or write 'require access=' with the accessibility each declaration must have")));
+                    }
+
+                    var keywords = ConditionBinder.KeyValuesOf(accesses.Node, NosfyGrammar.Kind.Access).ToList();
+                    if (keywords.Count != 1)
+                    {
+                        return Fail<BoundEffect>(problems.Append(Error(accesses.Node.Span, "A 'require access=' gives the one accessibility each declaration must have")));
+                    }
+
+                    CheckVariables(verb.Text, part.Node, clauses, null, problems);
+                    return problems.HasErrors() ? Fail<BoundEffect>(problems)
+                        : Bound<BoundEffect>.Of(new BoundRequireModifier(keywords[0], declared)).With(problems);
                 }
 
                 case NosfyGrammar.AttributePartPartSyntax { TypeRef: { } type }:
@@ -505,7 +527,7 @@ namespace Nosfy.Compiler.Binding
 
         /// <summary>
         /// A modifier occurrence whose declarations can't spell the keyword, as far as their
-        /// kinds tell: `require modifier sealed` on namespaces could never report.
+        /// kinds tell: `require modifier=sealed` on namespaces could never report.
         /// </summary>
         /// <param name="keyword">The modifier; null for a `file` occurrence, which only types carry.</param>
         private Problem? CheckCanCarry(BoundPredicate declaration, string? keyword, TextSpan span)
@@ -520,7 +542,7 @@ namespace Nosfy.Compiler.Binding
 
             var spelling = DeclarationKindsOf.Spelling(keyword);
             return (kinds & spelling) == 0
-                ? Error(span, $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, which can't be '{keyword}', so it would never report; 'modifier {keyword}' goes on {DeclarationKindsOf.Describe(spelling)}")
+                ? Error(span, $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, which can't be '{keyword}', so it would never report; 'modifier={keyword}' goes on {DeclarationKindsOf.Describe(spelling)}")
                 : null;
         }
 

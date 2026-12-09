@@ -120,7 +120,6 @@ namespace Nosfy.Compiler.Binding
                     .Select(bound => (BoundPredicate)new BoundOrPredicate(ImmutableArray.Create(bound, (BoundPredicate)new BoundRelationPredicate(BoundRelation.Base, bound)))),
                 NosfyGrammar.DeclaredInTestTestSyntax { Test: { } operand } => BindTest(operand, ConditionContext.Symbol, block).Select(bound => (BoundPredicate)new BoundDeclaredInPredicate(bound)),
                 NosfyGrammar.ReturnsTestTestSyntax { Test: { } operand } => BindTest(operand, ConditionContext.Symbol, block).Select(bound => (BoundPredicate)new BoundRelationPredicate(BoundRelation.Returns, bound)),
-                NosfyGrammar.ModifierTestTestSyntax modifier => ModifierText(modifier.Node) is { } keyword ? Of(new BoundModifierPredicate(keyword)) : failed,
                 NosfyGrammar.CustomTestTestSyntax { Identifier: { } method } => BindCustom(method, context),
                 NosfyGrammar.ExpressionTestTestSyntax => Fail<BoundPredicate>(Error(span, context.Place == ConditionPlace.Around
                     ? "'expression' stands alone on an 'inside' or 'outside' line; put the other tests on a clause line of their own"
@@ -134,6 +133,17 @@ namespace Nosfy.Compiler.Binding
         }
 
         private static Bound<BoundPredicate> Of(BoundPredicate predicate) => Bound<BoundPredicate>.Of(predicate);
+
+        /// <summary>The values after a key, as in `modifier=static|const`, as written.</summary>
+        internal static IEnumerable<string> KeyValuesOf(NosfyGrammar.Node values, NosfyGrammar.Kind kind) =>
+            values.Children.OfType<NosfyGrammar.Node>().Where(n => n.Kind == kind).Select(n => n.Words());
+
+        /// <summary>Alternatives after a key, as in `modifier=static|const`: one holds.</summary>
+        private static BoundPredicate AnyOf(IEnumerable<BoundPredicate> alternatives)
+        {
+            var all = alternatives.ToImmutableArray();
+            return all.Length == 1 ? all[0] : new BoundOrPredicate(all);
+        }
 
         /// <summary>The lines under an `either` or `except`: one alternative each, refined by the lines under it.</summary>
         private Bound<ImmutableArray<BoundPredicate>> BindAlternatives(NosfyGrammar.TestSyntax test, NosfyGrammar.BlockSyntax? block, ConditionContext context)
@@ -158,7 +168,9 @@ namespace Nosfy.Compiler.Binding
             var parts = Bound.All(header.HeaderParts, part => part.Choice?.Value switch
             {
                 NosfyGrammar.AttributeHeaderPartHeaderPartSyntax { TypeRef: { } type } => References.BindAttributeType(type).Select(bound => (BoundPredicate)new BoundAttributePredicate(bound)),
-                NosfyGrammar.Modifier or NosfyGrammar.SymbolKind => Of(new BoundKeywordPredicate(part.Node.Words())),
+                NosfyGrammar.ModifierHeaderPartHeaderPartSyntax { Modifiers: { } modifiers } => Of(AnyOf(KeyValuesOf(modifiers.Node, NosfyGrammar.Kind.ModifierKeyword).Select(m => (BoundPredicate)new BoundModifierPredicate(m)))),
+                NosfyGrammar.AccessHeaderPartHeaderPartSyntax { Accesses: { } accesses } => Of(AnyOf(KeyValuesOf(accesses.Node, NosfyGrammar.Kind.Access).Select(a => (BoundPredicate)new BoundKeywordPredicate(a)))),
+                NosfyGrammar.SymbolKind => Of(new BoundKeywordPredicate(part.Node.Words())),
                 _ => Bound<BoundPredicate>.Failed,
             });
             if (header.Parameters is { } parameters)

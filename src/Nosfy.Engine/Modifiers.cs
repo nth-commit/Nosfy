@@ -31,8 +31,10 @@ namespace Nosfy.Engine
             MemberDeclarationSyntax member => member.Modifiers,
             LocalFunctionStatementSyntax function => function.Modifiers,
 
-            // A field's or field-like event's variables share their declaration's modifiers.
+            // A field's or field-like event's variables share their declaration's modifiers, and
+            // a local's share its statement's.
             VariableDeclaratorSyntax { Parent.Parent: BaseFieldDeclarationSyntax field } => field.Modifiers,
+            VariableDeclaratorSyntax { Parent.Parent: LocalDeclarationStatementSyntax local } => local.Modifiers,
             _ => null,
         };
 
@@ -42,6 +44,62 @@ namespace Nosfy.Engine
             var kind = KindOf(keyword);
             return Lists(symbol).Any(list => list.Any(kind));
         }
+
+        /// <summary>
+        /// `modifier=K`: whether the symbol's declaration writes K. A symbol from a referenced
+        /// assembly has no declaration to read, so it writes K when K is what the compiler records
+        /// and C# doesn't imply it: a const isn't static, a struct isn't sealed, and an interface
+        /// member isn't abstract.
+        /// </summary>
+        public static bool Writes(ISymbol symbol, string keyword)
+        {
+            if (!symbol.DeclaringSyntaxReferences.IsEmpty)
+            {
+                return Spells(symbol, keyword);
+            }
+
+            var inInterface = symbol.ContainingType is { TypeKind: TypeKind.Interface };
+            switch (keyword)
+            {
+                case "static":
+                    return symbol.IsStatic && symbol is not INamespaceSymbol && symbol is not IFieldSymbol { IsConst: true };
+                case "abstract":
+                    return symbol.IsAbstract && !inInterface && symbol is not INamedTypeSymbol { TypeKind: TypeKind.Interface };
+                case "sealed":
+                    return symbol is INamedTypeSymbol { TypeKind: TypeKind.Class, IsSealed: true, IsStatic: false } || (symbol.IsSealed && symbol.IsOverride);
+                case "virtual":
+                    return symbol.IsVirtual && !inInterface;
+                case "override":
+                    return symbol.IsOverride;
+                case "readonly":
+                    return symbol is IFieldSymbol { IsReadOnly: true, IsConst: false } or INamedTypeSymbol { TypeKind: TypeKind.Struct, IsReadOnly: true };
+                case "const":
+                    return symbol is IFieldSymbol { IsConst: true, ContainingType.TypeKind: not TypeKind.Enum };
+                default:
+                    // `async` and `partial` don't survive compilation.
+                    return false;
+            }
+        }
+
+        /// <summary>The accessibility an `access=` value names; null for any other word.</summary>
+        public static Accessibility? AccessibilityOf(string keyword) => keyword switch
+        {
+            "public" => Accessibility.Public,
+            "internal" => Accessibility.Internal,
+            "protected" => Accessibility.Protected,
+            "private" => Accessibility.Private,
+            "private_protected" => Accessibility.ProtectedAndInternal,
+            "protected_internal" => Accessibility.ProtectedOrInternal,
+            _ => null,
+        };
+
+        /// <summary>
+        /// Whether a declaration has what `require modifier=K` or `require access=A` asks for: the
+        /// keyword written, or the accessibility C# works out.
+        /// </summary>
+        public static bool Has(ISymbol symbol, string keyword) => AccessibilityOf(keyword) is { } accessibility
+            ? symbol.DeclaredAccessibility == accessibility
+            : Spells(symbol, keyword);
 
         /// <summary>The keyword's token kind; `partial` and `async` are contextual keywords.</summary>
         public static SyntaxKind KindOf(string keyword) => SyntaxFacts.GetKeywordKind(keyword) is var kind && kind != SyntaxKind.None
@@ -101,6 +159,9 @@ namespace Nosfy.Engine
                 case "protected":
                 case "private":
                     return CanSpellAccessibility(symbol, keyword);
+                case "private_protected":
+                case "protected_internal":
+                    return CanSpellAccessibility(symbol, "protected");
                 default:
                     return false;
             }

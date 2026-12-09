@@ -48,7 +48,7 @@ rule VAR009 "A variable in a 'forbid' with 'outside'"
         outside Contoso.**
 
 rule VAR010 "A variable in a 'require' whose occurrence isn't a base type"
-    require modifier sealed
+    require modifier=sealed
         on class
             base Contoso.IValidator<$T>
 

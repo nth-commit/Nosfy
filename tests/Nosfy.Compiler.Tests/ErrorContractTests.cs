@@ -38,12 +38,12 @@ namespace Nosfy.Compiler.Tests
                 "    forbid reference System.Console\n" +
                 "        inside method\n" +
                 "            ,\n" +
-                "            not abstract\n";
+                "            not modifier=abstract\n";
 
             var result = Parser.Parse(text);
 
-            Assert.Equal(new[] { "NOSFY001 4:13 ',' Expected a test, such as a name, a kind or a modifier, found ','" }, Describe(text, result));
-            Assert.Equal("reference(System.Console); inside(method [error; not(abstract)])", ParserTests.Show(result.File.Rules[0].RuleBody!.Effect!));
+            Assert.Equal(new[] { "NOSFY001 4:13 ',' Expected a test, such as a name, a kind or 'modifier=static', found ','" }, Describe(text, result));
+            Assert.Equal("reference(System.Console); inside(method [error; not(modifier=abstract)])", ParserTests.Show(result.File.Rules[0].RuleBody!.Effect!));
         }
 
         [Fact]
@@ -63,7 +63,7 @@ namespace Nosfy.Compiler.Tests
         }
 
         [Theory]
-        [InlineData("rule BAD1 \"Title\"\n    forbid reference System.Console\n        inside\n", "NOSFY001 3:15 '' Expected a test, such as a name, a kind or a modifier, found the end of the line")]
+        [InlineData("rule BAD1 \"Title\"\n    forbid reference System.Console\n        inside\n", "NOSFY001 3:15 '' Expected a test, such as a name, a kind or 'modifier=static', found the end of the line")]
         [InlineData("rule BAD1\n    forbid reference System.Console\n", "NOSFY001 1:10 '' Expected a rule title, found the end of the line")]
         [InlineData("rule BAD1 \"Title\"\n    forbid reference System.\n", "NOSFY001 2:29 '' Expected a name, found the end of the line")]
         public void A_missing_token_is_reported_after_the_token_before_it(string rules, string expected)

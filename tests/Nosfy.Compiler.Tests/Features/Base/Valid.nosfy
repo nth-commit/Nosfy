@@ -104,7 +104,7 @@ selector Pets = base Zoo.Pet
         public class Plain { }
         ```
 
-selector ShapeLike = base abstract class
+selector ShapeLike = base class modifier=abstract
 
     // The operand is a test, tested on each base type on its own. System.ValueType, System.Enum
     // and System.MulticastDelegate are abstract classes, so structs, enums and delegates match.

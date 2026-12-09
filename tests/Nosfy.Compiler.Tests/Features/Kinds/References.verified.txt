@@ -18,16 +18,12 @@ reported KND002 (warning) (28,39): References to enums
   28 |             public [|Color|] M() => [|Color|].Red;
      |                                       ^^^^^
 
-reported KND003 (warning) (42,35): References to static fields
-  42 |             public int Sum() => [|Retries|] + [|Limit|] + Port;
+reported KND003 (warning) (43,35): References to static fields
+  43 |             public int Sum() => [|Retries|] + Limit + Port;
      |                                   ^^^^^^^
 
-reported KND003 (warning) (42,49): References to static fields
-  42 |             public int Sum() => [|Retries|] + [|Limit|] + Port;
-     |                                                 ^^^^^
-
-reported KND004 (warning) (60,25): References to async methods
-  60 |                 await [|Load|]();
+reported KND004 (warning) (61,25): References to async methods
+  61 |                 await [|Load|]();
      |                         ^^^^
 
 Examples: 4 passed, 0 failed.

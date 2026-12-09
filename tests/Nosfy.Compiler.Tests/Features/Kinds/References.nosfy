@@ -30,21 +30,22 @@ rule KND002 "References to enums"
         ```
 
 rule KND003 "References to static fields"
-    forbid reference static field
+    forbid reference field modifier=static
 
-    example "a const is a static field" ```
+    // A const doesn't write 'static'; 'modifier=static|const' would flag both.
+    example "a const isn't a static field" ```
         public class Settings
         {
             public static int Retries = 3;
             public const int Limit = 5;
             public int Port = 80;
 
-            public int Sum() => [|Retries|] + [|Limit|] + Port;
+            public int Sum() => [|Retries|] + Limit + Port;
         }
         ```
 
 rule KND004 "References to async methods"
-    forbid reference async method
+    forbid reference method modifier=async
 
     example ```
         using System.Threading.Tasks;

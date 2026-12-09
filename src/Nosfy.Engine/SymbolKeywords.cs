@@ -7,8 +7,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Nosfy.Engine
 {
     /// <summary>
-    /// Symbol kinds, bare modifiers, `nested` and `any`, as nosfy.ebnf defines them. A
-    /// bare modifier tests what the symbol is, not which keywords its declaration spells out.
+    /// Symbol kinds, `access=` values, `nested` and `any`, as nosfy.ebnf defines them.
     /// </summary>
     public static class SymbolKeywords
     {
@@ -34,27 +33,14 @@ namespace Nosfy.Engine
             "local_function" => symbol => symbol is IMethodSymbol { MethodKind: MethodKind.LocalFunction },
             "local" => symbol => symbol is ILocalSymbol,
 
-            // Each accessibility keyword tests one part of the declared accessibility, so that
-            // `protected internal` and `private protected` combine as in C#.
-            "public" => symbol => symbol.DeclaredAccessibility == Accessibility.Public,
-            "internal" => symbol => symbol.DeclaredAccessibility is Accessibility.Internal or Accessibility.ProtectedOrInternal,
-            "protected" => symbol => symbol.DeclaredAccessibility is Accessibility.Protected or Accessibility.ProtectedOrInternal or Accessibility.ProtectedAndInternal,
-            "private" => symbol => symbol.DeclaredAccessibility is Accessibility.Private or Accessibility.ProtectedAndInternal,
-
-            // Roslyn calls namespaces static; the DSL doesn't.
-            "static" => symbol => symbol.IsStatic && !(symbol is INamespaceSymbol),
-            "abstract" => symbol => symbol.IsAbstract,
-            "sealed" => symbol => symbol.IsSealed,
-            "virtual" => symbol => symbol.IsVirtual,
-            "override" => symbol => symbol.IsOverride,
-            "async" => symbol => symbol is IMethodSymbol { IsAsync: true },
-            "readonly" => IsReadOnly,
-            "partial" => IsPartial,
-            "const" => symbol => symbol is IFieldSymbol { IsConst: true } || symbol is ILocalSymbol { IsConst: true },
+            // The accessibility C# works out, defaults included: a member without a keyword is
+            // private, and an interface member is public.
+            "public" or "internal" or "protected" or "private" or "private_protected" or "protected_internal" =>
+                symbol => symbol.DeclaredAccessibility == Modifiers.AccessibilityOf(keyword),
 
             "nested" => symbol => symbol is INamedTypeSymbol { ContainingType: not null },
             "any" => _ => true,
-            _ => throw new ArgumentException($"'{keyword}' isn't a symbol kind or modifier", nameof(keyword)),
+            _ => throw new ArgumentException($"'{keyword}' isn't a symbol kind or accessibility", nameof(keyword)),
         };
 
         /// <summary>A method, constructor, property, field or event.</summary>
@@ -77,28 +63,5 @@ namespace Nosfy.Engine
 
         private static bool IsConstructor(ISymbol symbol) =>
             symbol is IMethodSymbol { MethodKind: MethodKind.Constructor or MethodKind.StaticConstructor };
-
-        /// <summary>Readonly fields, readonly structs, readonly struct members, and properties without a setter.</summary>
-        private static bool IsReadOnly(ISymbol symbol) => symbol switch
-        {
-            IFieldSymbol field => field.IsReadOnly,
-            INamedTypeSymbol type => type.IsReadOnly,
-            IMethodSymbol method => method.IsReadOnly,
-            IPropertySymbol property => property.IsReadOnly,
-            _ => false,
-        };
-
-        /// <summary>A type, method or property declared `partial` in any of its parts.</summary>
-        private static bool IsPartial(ISymbol symbol)
-        {
-            if (symbol is IMethodSymbol method && (method.IsPartialDefinition || method.PartialDefinitionPart != null))
-            {
-                return true;
-            }
-
-            return symbol.DeclaringSyntaxReferences.Any(reference =>
-                reference.GetSyntax() is MemberDeclarationSyntax declaration &&
-                declaration.Modifiers.Any(SyntaxKind.PartialKeyword));
-        }
     }
 }

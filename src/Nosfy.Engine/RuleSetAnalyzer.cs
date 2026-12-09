@@ -1673,7 +1673,7 @@ namespace Nosfy.Engine
 
                 if (Keyword != null)
                 {
-                    return Modifiers.CanSpell(symbol, Keyword) && !Modifiers.Spells(symbol, Keyword);
+                    return Modifiers.CanSpell(symbol, Keyword) && !Modifiers.Has(symbol, Keyword);
                 }
 
                 var target = TargetOf(symbol);

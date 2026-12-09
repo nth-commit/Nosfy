@@ -1,12 +1,12 @@
 // Default interface members need net5.0 or later.
 target "net8.0"
 
-// Modifiers about inheritance test what a symbol is, not the keywords it spells out.
+// 'modifier=' tests the keyword a declaration writes, not what C# implies.
 
-selector Abstract = abstract
+selector Abstract = modifier=abstract
 
-    // Abstract classes and members, and interfaces and their members without
-    // a body: none can be instantiated or called directly.
+    // Abstract classes and members. An interface and its members without a body
+    // are abstract to C#, but don't write the keyword.
     example ```
         public abstract class [|Shape|]
         {
@@ -26,9 +26,9 @@ selector Abstract = abstract
             public override double Area() => 1;
         }
 
-        public interface [|IShape|]
+        public interface IShape
         {
-            double [|Perimeter|]();
+            double Perimeter();
             string Describe() => "shape";
         }
 
@@ -38,10 +38,11 @@ selector Abstract = abstract
         public static class Geometry { }
         ```
 
-selector Sealed = sealed
+selector Sealed = modifier=sealed
 
-    // Sealed classes and overrides, and structs, enums and delegates, which no
-    // type can derive from.
+    // Sealed classes and overrides. Structs, enums and delegates can't be
+    // derived from, but don't write the keyword; a rule that means them too says
+    // 'struct or enum or delegate or modifier=sealed'.
     example ```
         public abstract class Shape
         {
@@ -67,15 +68,16 @@ selector Sealed = sealed
             string Describe() => "shape";
         }
 
-        public struct [|Point|] { }
-        public enum [|Color|] { Red }
-        public delegate void [|Drawn|]();
+        public struct Point { }
+        public enum Color { Red }
+        public delegate void Drawn();
         public static class Geometry { }
         ```
 
-selector Virtual = virtual
+selector Virtual = modifier=virtual
 
-    // Members declared virtual. An interface member with a body is virtual too.
+    // Members declared virtual. An interface member with a body is virtual to C#,
+    // but doesn't write the keyword.
     example ```
         public abstract class Shape
         {
@@ -98,7 +100,7 @@ selector Virtual = virtual
         public interface IShape
         {
             double Perimeter();
-            string [|Describe|]() => "shape";
+            string Describe() => "shape";
         }
 
         public struct Point { }
@@ -107,7 +109,7 @@ selector Virtual = virtual
         public static class Geometry { }
         ```
 
-selector Override = override
+selector Override = modifier=override
 
     example ```
         public abstract class Shape
@@ -142,10 +144,9 @@ selector Override = override
 
 selector ConcreteClasses
     class
-    not abstract
+    not modifier=abstract
 
-    // `not abstract` excludes interfaces as well as abstract classes. A static
-    // class isn't abstract.
+    // A static class doesn't write 'abstract'.
     example ```
         public abstract class Shape
         {

@@ -7,4 +7,4 @@ using
 rule USE001 "Placeholder"
     forbid reference System.Console
 
-using static System.Math
+using modifier=static System.Math

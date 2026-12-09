@@ -27,7 +27,7 @@ error NOSFY003 (27,13): The '{expected}' placeholder is what a 'require' asks fo
      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error NOSFY001 (32,24): Expected the end of the line, found 'modifier'
-  32 |     require prefix="I" modifier sealed
+  32 |     require prefix="I" modifier=sealed
      |                        ^^^^^^^^
 
 error NOSFY003 (36,5): A 'require' needs 'on' to say which declarations must have 'prefix="I"', as in 'require prefix="I"' with 'on class' under it

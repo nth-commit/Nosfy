@@ -46,7 +46,7 @@ selector Walkers = base Zoo.IWalker
 
 selector Handlers
     base Zoo.IHandler<_, _>
-    not abstract
+    not modifier=abstract
 
     // An open generic matches every construction. This is the sample's Handler
     // selector.

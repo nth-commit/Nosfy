@@ -11,7 +11,7 @@ selector Controller
 
 selector ApiController
     Controller
-    public
+    access=public
 
     example ```
         public class [|OrdersController|] { }

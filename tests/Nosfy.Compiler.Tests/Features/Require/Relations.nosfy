@@ -79,7 +79,7 @@ rule REL002 "Command handlers handle commands"
     require base Requests.IHandler<Requests.Command>
         on class
             base Requests.IHandler<_>
-            not abstract
+            not modifier=abstract
 
     example "a concrete type argument must match" ```
         using Contoso.Requests;
@@ -229,7 +229,7 @@ rule REL008 "Cases"
     case
         message "{declaration} must be '{expected}'"
 
-        require modifier sealed
+        require modifier=sealed
             on class
             inside Contoso.Data
 

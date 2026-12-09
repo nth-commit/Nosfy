@@ -64,7 +64,7 @@ rule MIN002 "Write output through a logger"
         ```
 
 // The entry point: a static class, such as Program.
-selector EntryPoint = static class
+selector EntryPoint = class modifier=static
     example ```
         public static class [|Program|] { }
         public class Greeter { }
