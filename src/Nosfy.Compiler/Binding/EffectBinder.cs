@@ -27,7 +27,7 @@ namespace Nosfy.Compiler.Binding
             BoundForbidConversion => "conversions",
             BoundForbidAttribute => "attributes",
             BoundForbidModifier => "modifiers",
-            BoundRequireModifier or BoundRequireAttribute => "declarations that lack something",
+            BoundRequireModifier or BoundRequireAttribute or BoundRequireRelation => "declarations that lack something",
             BoundForbidName or BoundRequireName => "names",
             BoundForbidFile or BoundRequireFile => "files",
         };
@@ -37,7 +37,8 @@ namespace Nosfy.Compiler.Binding
         /// after them, which the parser puts last. An `attribute T` or `modifier M` among the
         /// occurrence's conditions makes the occurrence that attribute or keyword, and name tests
         /// make it the declaration's name; the other conditions then test the declaration it is
-        /// on. A `require` takes one of these, and reports the declarations that lack it.
+        /// on. A `require` takes one of these, and reports the declarations that lack it. A
+        /// `require` with none of them takes its first `implements` or `derives` instead.
         /// </summary>
         /// <param name="verbToken">forbid, require or restrict.</param>
         /// <param name="lines">The lines of the effect's conditions, joined by AND.</param>
@@ -54,11 +55,42 @@ namespace Nosfy.Compiler.Binding
             var locate = locateAt >= 0 && segments[locateAt] is NosfyGrammar.LocateSyntax firstLocate ? firstLocate : null;
             var occurrence = locateAt >= 0 ? segments.GetRange(0, locateAt) : segments;
 
-            // The first attribute, modifier, name test or file decides what the occurrence is.
-            // Name tests side by side make up one name.
-            var attachedIndexes = Enumerable.Range(0, occurrence.Count)
-                .Where(i => ConditionBinder.Attached(occurrence[i]) != null)
-                .ToList();
+            // `X as Y` makes the occurrence a conversion: X tests the type converted from, Y the type
+            // converted to, and the other conditions test the converted-from type where it is.
+            var conversions = occurrence.Select(s => s is ConditionBinder.ConversionSegment c ? c : null).OfType<ConditionBinder.ConversionSegment>().ToList();
+            var conversion = conversions.FirstOrDefault();
+
+            // In a `require`, an `implements` or `derives` before any attribute, modifier, name test
+            // or file makes the occurrence that relation. The conditions after it test the
+            // declaration, these included. `or` joins whole conditions, so an `or` holding the first
+            // relation reads as '(implements A) or B', which no declaration can be asked for.
+            RelationFactor? relation = null;
+            var relationIndex = -1;
+            NosfyGrammar.OrExprSyntax? relationOr = null;
+            RelationFactor? relationInOr = null;
+            for (var i = 0; require && conversion == null && i < occurrence.Count && ConditionBinder.Attached(occurrence[i]) == null; i++)
+            {
+                if (occurrence[i] is NosfyGrammar.FactorSyntax factor && ConditionBinder.RelationOf(factor) is { } found)
+                {
+                    relation = found;
+                    relationIndex = i;
+                    break;
+                }
+
+                if (occurrence[i] is NosfyGrammar.OrExprSyntax alternatives
+                    && alternatives.Terms.SelectMany(ConditionBinder.Factors).Select(ConditionBinder.RelationOf).FirstOrDefault(r => r != null) is { } inOr)
+                {
+                    relationOr = alternatives;
+                    relationInOr = inOr;
+                    break;
+                }
+            }
+
+            // Otherwise the first attribute, modifier, name test or file decides what the occurrence
+            // is. Name tests side by side make up one name.
+            var attachedIndexes = relation != null || relationOr != null
+                ? new List<int>()
+                : Enumerable.Range(0, occurrence.Count).Where(i => ConditionBinder.Attached(occurrence[i]) != null).ToList();
             var first = attachedIndexes.Count > 0 ? ConditionBinder.Attached(occurrence[attachedIndexes[0]]) : null;
             var attribute = first as NosfyGrammar.AttributePrimarySyntax;
             var modifier = first as NosfyGrammar.ModifierPrimarySyntax;
@@ -80,10 +112,6 @@ namespace Nosfy.Compiler.Binding
                 .Select(extra => Error(ConditionBinder.SpanOf(occurrence[extra]), $"An occurrence is one attribute, modifier, name or file, and this effect's is '{attached}'"))
                 .ToList();
 
-            // `X as Y` makes the occurrence a conversion: X tests the type converted from, Y the type
-            // converted to, and the other conditions test the converted-from type where it is.
-            var conversions = occurrence.Select(s => s is ConditionBinder.ConversionSegment c ? c : null).OfType<ConditionBinder.ConversionSegment>().ToList();
-            var conversion = conversions.FirstOrDefault();
             problems.AddRange(conversions.Skip(1)
                 .Select(extra => Error(Keyword(extra.Conversion.Node).Span, "An occurrence is one conversion, and this effect already has an 'as'; put this check in a rule of its own")));
             if (conversion != null && attached != null)
@@ -91,9 +119,15 @@ namespace Nosfy.Compiler.Binding
                 problems.Add(Error(Keyword(conversion.Conversion.Node).Span, $"An occurrence is one attribute, modifier, name, file or conversion, and this effect's is '{attached}'"));
             }
 
-            var occurrenceIndexes = attribute != null || modifier != null || file != null ? new List<int> { attachedIndexes[0] } : nameIndexes;
+            var required = relation == null ? null : $"{relation.Keyword} {(relation.Operand is { } requiredOperand ? Written(requiredOperand.Node) : "")}".TrimEnd();
+
+            var occurrenceIndexes = attribute != null || modifier != null || file != null ? new List<int> { attachedIndexes[0] }
+                : relation != null ? new List<int> { relationIndex }
+                : nameIndexes;
             var conditions = occurrence.Where((s, i) => !occurrenceIndexes.Contains(i) && s is not ConditionBinder.ConversionSegment).ToList();
-            var occurs = attribute != null ? "an attribute" : modifier != null ? "a modifier" : nameTests.Count > 0 ? "a name" : file != null ? "a file" : null;
+            var occurs = attribute != null ? "an attribute" : modifier != null ? "a modifier" : nameTests.Count > 0 ? "a name" : file != null ? "a file"
+                : relation != null ? $"'{relation.Keyword}'"
+                : null;
             var bound = Conditions.BindOperands(conditions, context with { AttachedOccurrence = occurs, Conversion = conversion != null });
 
             // An attribute without its type has a syntax error, so it fails.
@@ -102,10 +136,13 @@ namespace Nosfy.Compiler.Binding
                 : Bound<BoundAttributeType>.Failed;
             var shape = nameTests.Count > 0 ? NameBinder.BindNameShape(nameTests) : Bound<BoundNameShape>.Absent;
             var glob = file != null ? NameBinder.BindFileGlob(file) : Bound<string>.Absent;
+            var relatedType = relation == null ? Bound<BoundPredicate>.Absent
+                : relation.Operand is { } relatedOperand ? Conditions.BindRelationOperand(relatedOperand)
+                : Bound<BoundPredicate>.Failed;
             var (source, converted) = conversion != null
                 ? Conditions.BindConversionParts(conversion)
                 : (Bound<BoundPredicate>.Absent, Bound<BoundPredicate>.Absent);
-            problems.AddRange(bound.Problems.Concat(attributeType.Problems).Concat(shape.Problems).Concat(glob.Problems).Concat(source.Problems).Concat(converted.Problems));
+            problems.AddRange(bound.Problems.Concat(attributeType.Problems).Concat(shape.Problems).Concat(glob.Problems).Concat(relatedType.Problems).Concat(source.Problems).Concat(converted.Problems));
 
             // What a `require` or `restrict` lacks, in order; each fails the effect.
             var lacks = new List<Problem?>
@@ -113,8 +150,11 @@ namespace Nosfy.Compiler.Binding
                 require && conversion != null
                     ? Error(Keyword(conversion.Conversion.Node).Span, "'as' makes the occurrence a conversion, which 'forbid' and 'restrict' report; a 'require' needs what each declaration must have, such as 'modifier sealed'")
                     : null,
-                require && conversion == null && attached == null
-                    ? Error(verbToken.Span, "A 'require' needs what each declaration must have, such as 'modifier sealed', 'attribute Serializable', 'suffix \"Async\"' or 'file \"{name}.cs\"'")
+                require && conversion == null && attached == null && relation == null && relationOr == null
+                    ? Error(verbToken.Span, "A 'require' needs what each declaration must have, such as 'modifier sealed', 'attribute Serializable', 'suffix \"Async\"', 'file \"{name}.cs\"' or 'implements System.IDisposable'")
+                    : null,
+                relationOr != null && relationInOr != null
+                    ? Error(relationOr.Node.Span, $"'or' joins whole conditions, so this reads as '({relationInOr.Keyword} …) or …', which a 'require' can't ask of a declaration; to require any of several types, put them in parentheses, as in '{relationInOr.Keyword} (A or B)'")
                     : null,
                 require && glob.TryGet(out var requiredGlob) && requiredGlob.IndexOfAny(new[] { '*', '?' }) >= 0
                     ? Error(file!.String!.Span, "A 'require file' with a wildcard can't say which file name would satisfy it; give the whole name, as in 'file \"{name}.cs\"'")
@@ -122,8 +162,8 @@ namespace Nosfy.Compiler.Binding
                 require && nameTests.FirstOrDefault(t => NameBinder.NameKeyword(t).Text == "word") is { } word
                     ? Error(NameBinder.NameKeyword(word).Span, "A 'require' with 'word' can't say which name would satisfy it; require a 'prefix' or 'suffix', or use 'word' in a 'forbid'")
                     : null,
-                require && attached != null && conditions.Count == 0 && locate == null
-                    ? Error(verbToken.Span, $"A 'require' needs a condition that says which declarations must have '{attached}', such as a kind, a selector or 'in', as in 'class' on the line after 'require modifier sealed'")
+                require && (attached ?? required) is { } must && conditions.Count == 0 && locate == null
+                    ? Error(verbToken.Span, $"A 'require' needs a condition that says which declarations must have '{must}', such as a kind, a selector or 'in', as in 'class' on the line after 'require modifier sealed'")
                     : null,
                 require && keyword == "const"
                     ? Error(attachedSpan, "A const needs a constant value, so adding the keyword can't meet 'require modifier const'; use 'forbid' for the declarations that must not be const")
@@ -165,7 +205,7 @@ namespace Nosfy.Compiler.Binding
             problems.AddRange(lacking);
 
             // The effect fails when it lacks something, beyond what is wrong inside `to` or `in`.
-            var failed = !bound.HasValue || attributeType.IsFailed() || shape.IsFailed() || glob.IsFailed() || allowed.IsFailed() || where.IsFailed()
+            var failed = !bound.HasValue || attributeType.IsFailed() || shape.IsFailed() || glob.IsFailed() || relatedType.IsFailed() || allowed.IsFailed() || where.IsFailed()
                 || (conversion != null && (!source.HasValue || !converted.HasValue || conversions.Count > 1 || attached != null))
                 || lacking.Count > allowed.Problems.Count + where.Problems.Count;
             if (failed)
@@ -183,6 +223,18 @@ namespace Nosfy.Compiler.Binding
                     : (BoundPredicate?)null;
                 var occurring = All(new BoundPredicate?[] { source.Value }.Concat(bound.Value.Select(b => (BoundPredicate?)b)).Append(place).ToArray());
                 return Bound<BoundEffect>.Of(new BoundForbidConversion(source.Value, converted.Value, occurring)).With(problems);
+            }
+
+            if (relation != null)
+            {
+                var declaration = All(tested, where.TryGet(out var around) ? around : (BoundPredicate?)null);
+                if (CheckCanRelate(declaration, relation) is { } cannot)
+                {
+                    problems.Add(cannot);
+                }
+
+                var requiredTarget = relatedType.Value is BoundSymbolPredicate single ? ReferenceBinder.Display(single.Reference) : Written(Unparenthesized(relation.Operand!));
+                return Bound<BoundEffect>.Of(new BoundRequireRelation(relation.Relation, relatedType.Value, requiredTarget, declaration)).With(problems);
             }
 
             if (attached != null)
@@ -237,6 +289,51 @@ namespace Nosfy.Compiler.Binding
                 ? Error(span, $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, which can't be '{keyword}', so it would never report; 'modifier {keyword}' goes on {DeclarationKindsOf.Describe(spelling)}")
                 : null;
         }
+
+        /// <summary>
+        /// A `require implements` or `require derives` whose declarations, as far as their kinds
+        /// tell, can't implement an interface or have a base class, so it could never report.
+        /// </summary>
+        private Problem? CheckCanRelate(BoundPredicate declaration, RelationFactor relation)
+        {
+            var kinds = DeclarationKindsOf.Of(declaration, name => Selectors.ConditionOf(name));
+            var related = relation.Relation == BoundRelation.Implements ? DeclarationKinds.Class | DeclarationKinds.Struct | DeclarationKinds.Interface : DeclarationKinds.Class;
+            var can = relation.Relation == BoundRelation.Implements ? "implement an interface" : "derive from a class";
+            return (kinds & related) == 0
+                ? Error(relation.Node.Span, $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, which can't {can}, so it would never report; 'require {relation.Keyword}' goes on {DeclarationKindsOf.Describe(related)}")
+                : null;
+        }
+
+        /// <summary>A condition as written, its tokens spaced as in C#, as in "Contoso.IHandler<_, _> or Contoso.IHandler<_>".</summary>
+        private static string Written(NosfyGrammar.Node node)
+        {
+            var text = new System.Text.StringBuilder();
+            string? previous = null;
+            foreach (var leaf in Leaves(node))
+            {
+                var token = leaf.Token.Text;
+                if (token.Length == 0)
+                {
+                    continue;
+                }
+
+                if (previous != null && previous is not ("." or "<" or "(") && token is not ("." or "<" or ">" or "," or ")"))
+                {
+                    text.Append(' ');
+                }
+
+                text.Append(token);
+                previous = token;
+            }
+
+            return text.ToString();
+        }
+
+        /// <summary>A relation's operand without the parentheses around it, if any.</summary>
+        private static NosfyGrammar.Node Unparenthesized(NosfyGrammar.FactorSyntax operand) =>
+            operand.Choice?.Value is NosfyGrammar.PrimarySyntax primary && primary.Choice?.Value is NosfyGrammar.ParenthesizedPrimarySyntax { Line: { } line }
+                ? line.Node
+                : operand.Node;
 
         /// <summary>
         /// A warning for each `custom` that the target of a reference occurrence calls with

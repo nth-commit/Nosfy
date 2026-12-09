@@ -43,7 +43,7 @@ other analyzer's. See [Integration](integration.md#standard-analyzer-tooling).
 | Placeholder | Value |
 |---|---|
 | `{symbol}` | The symbol the diagnostic is about: the referenced symbol for a reference, the converted value's type for a conversion, otherwise the declaration |
-| `{target}` | References: the referenced symbol. Conversions: the type the value converts to. Attributes: the attribute type. Modifiers: the keyword. Names: the name. Files: the document's file name |
+| `{target}` | References: the referenced symbol. Conversions: the type the value converts to. Attributes: the attribute type. Modifiers: the keyword. Names: the name. Files: the document's file name. `require implements X` and `require derives X`: X, in C# form when it is one name, as in `Contoso.IHandler<Contoso.Command, _>`, and otherwise as written, as in `Contoso.IHandler<_> or Contoso.IHandler<_, _>` |
 | `{site}` | References and conversions: the member containing them. Attributes: the declaration carrying it |
 | `{rule}` | The rule's title |
 | `{expected}` | For `require` with name tests or `file`: the name or file name that would satisfy the rule. See [Names](names-and-files.md#expected) |
@@ -96,8 +96,9 @@ The occurrence is one of these:
 | A modifier | `modifier M` | The declaration that writes it |
 | A name | `prefix`, `suffix`, `case`, `word` | The declaration that declares it |
 | A file | `file "G"` | The top-level type declared in the document |
+| A relation | `implements X` or `derives X`, in a `require` only. See [require](#require) | The declaration that must have it |
 
-The first attribute, modifier, name test or file among the occurrence's top-level conditions decides what the occurrence is. Another of these is an error, except that name tests side by side make up one test of the name. An `attribute`, `modifier`, name test or `file` under `not`, `or`, `either` or `neither`, or outside the occurrence, is a test of a declaration. It doesn't make an occurrence. See [Conditions](conditions.md#declarations).
+The first attribute, modifier, name test or file among the occurrence's top-level conditions decides what the occurrence is. Another of these is an error, except that name tests side by side make up one test of the name. In a `require`, an `implements` or `derives` before all of these makes the occurrence that relation instead, and the conditions after it, these included, test the declaration. An `attribute`, `modifier`, name test or `file` under `not`, `or`, `either` or `neither`, or outside the occurrence, is a test of a declaration. It doesn't make an occurrence. See [Conditions](conditions.md#declarations).
 
 An attribute is attached to the declaration whose attribute list holds it: a field declaration's first variable, a property or event for an accessor's attributes, the method for `[return: ...]`, the assembly for `[assembly: ...]`. A lambda is not a declaration, so a lambda's attributes belong to the declaration around it.
 
@@ -113,7 +114,7 @@ forbid attribute Audit
 
 ### require
 
-Reports each declaration that matches the effect's other conditions and lacks the occurrence: an attribute, a modifier, a name shape or a file name.
+Reports each declaration that matches the effect's other conditions and lacks the occurrence: an attribute, a modifier, a name shape, a file name, or an interface or base class.
 
 ```text
 require suffix "Async"
@@ -121,9 +122,15 @@ require suffix "Async"
     neither
         TestMethod
         **.Main
+
+require implements (Contoso.IHandler<_> or Contoso.IHandler<_, _>)
+    class implements Contoso.IValidator<_>
 ```
 
-- The occurrence must be an attribute, modifier, name or file. A `require` of a reference is an error.
+- The occurrence must be an attribute, modifier, name, file or relation. A `require` of a reference is an error.
+- `require implements X` reports a declaration that implements no interface matching X, directly, through a base class or through another interface. `require derives X` reports a class with no base class matching X, however far up. X is a condition of its own, as the operand of `implements` and `derives` is anywhere, so selectors, `_` and closed type arguments work.
+- The first `implements` or `derives` is the occurrence, and any after it test the declaration. Above, the class must implement a handler because it implements a validator.
+- `or` joins whole conditions, so `require implements A or B` reads as `(implements A) or B`. In a `require`, an `or` that holds the first `implements` or `derives` is an error. Write `implements (A or B)` to require either.
 - It needs at least one condition besides the occurrence, such as a kind, a selector or `in`, to name the declarations it checks.
 - A `to` in a `require` is an error.
 - It tests only declarations that can carry the occurrence:
@@ -134,9 +141,13 @@ require suffix "Async"
   | Attribute | Where the attribute's `AttributeUsage` allows it |
   | Name | A name the author chooses. See [Names](names-and-files.md#which-names-are-tested) |
   | File | A top-level type |
+  | `implements` | A class, struct, record or interface, other than a static class |
+  | `derives` | A class or record class, other than a static class |
 
 - `require modifier const` is an error, since adding the keyword can't make a const. `require word` is an error, since no name follows from it; require a prefix or suffix instead.
-- When kind keywords, `derives`, `implements`, `parameters` and selectors show that none of the declarations can write the modifier, the rule is an error, as in `require modifier sealed` with `namespace`. The same holds for `forbid modifier`, and for a `file` occurrence on declarations that include no type.
+- When kind keywords, `derives`, `implements`, `parameters` and selectors show that none of the declarations can write the modifier, the rule is an error, as in `require modifier sealed` with `namespace`. The same holds for `forbid modifier`, for a `file` occurrence on declarations that include no type, for `require implements` on declarations that include no class, struct or interface, and for `require derives` on declarations that include no class.
+- A relation has no derived fix. `custom` fixes work.
+- A required type that the project can't have, as one from a library it doesn't reference, leaves the rule nothing to report, as an attribute type does.
 
 ### restrict
 
@@ -205,6 +216,7 @@ forbid System.Linq.IQueryable as System.Collections.IEnumerable
 | Attribute | The attribute (`forbid`), the declaration's identifier (`require`) |
 | Modifier | The keyword (`forbid`), the declaration's identifier (`require`) |
 | Name, file | The declaration's identifier |
+| Relation | The declaration's identifier, at its first declaration for a partial type |
 
 ## Cases
 
@@ -236,7 +248,7 @@ The full rule is in [samples/Architecture.nosfy](../samples/Architecture.nosfy).
 
 - The descriptor settings (ID, title, severity, category, `because`, `help`) belong to the rule. A case may set only `message`, once, before its effect. It replaces the rule's message as a whole. No placeholder names the case.
 - A rule has one effect or two or more cases, never both. In a rule with cases, effects, fixes and examples go inside a case.
-- A rule's cases may flag different kinds of occurrence: references, conversions, attributes, modifiers, names, files, or declarations that lack something.
+- A rule's cases may flag different kinds of occurrence: references, conversions, attributes, modifiers, names, files, or declarations that lack something. A `require` of an attribute, a modifier or a relation is a declaration that lacks something, so of such cases the first that matches reports.
 - An occurrence that several cases match is reported once, by the first matching case. Cases of different kinds flag different occurrences, so each kind reports on its own. Where two kinds meet at one place, the rule reports there once for each: `[Obsolete]` is an attribute and a reference to `ObsoleteAttribute`.
 - A case's examples are checked against that case's diagnostics only, so a case's nonexample may hold an occurrence another case reports.
 - The code fix offers only the reporting case's fixes.

@@ -41,6 +41,7 @@ namespace Nosfy.Compiler.Binding
             BoundRequireName require => require.Declaration,
             BoundForbidFile forbid => forbid.Declaration,
             BoundRequireFile require => require.Declaration,
+            BoundRequireRelation require => new BoundAndPredicate(ImmutableArray.Create<BoundPredicate>(new BoundRelationPredicate(require.Relation, require.Type), require.Declaration)),
         };
 
         /// <summary>

@@ -154,6 +154,51 @@ namespace Nosfy.Engine
     }
 
     /// <summary>
+    /// `require implements X`: each class, struct or interface that matches
+    /// <see cref="Declaration"/>, other than a static class, implements an interface, directly or
+    /// not, that matches <see cref="Type"/>.
+    /// </summary>
+    public sealed class RequireImplements : RuleEffect
+    {
+        /// <param name="type">X: tests each interface on its own.</param>
+        /// <param name="target">What {target} prints.</param>
+        public RequireImplements(SymbolPredicate declaration, SymbolPredicate type, string target)
+        {
+            Declaration = declaration;
+            Type = type;
+            Target = target;
+        }
+
+        public SymbolPredicate Declaration { get; }
+
+        public SymbolPredicate Type { get; }
+
+        public string Target { get; }
+    }
+
+    /// <summary>
+    /// `require derives X`: each class that matches <see cref="Declaration"/>, other than a static
+    /// class, has a base class, however far up, that matches <see cref="Type"/>.
+    /// </summary>
+    public sealed class RequireDerives : RuleEffect
+    {
+        /// <param name="type">X: tests each base class on its own.</param>
+        /// <param name="target">What {target} prints.</param>
+        public RequireDerives(SymbolPredicate declaration, SymbolPredicate type, string target)
+        {
+            Declaration = declaration;
+            Type = type;
+            Target = target;
+        }
+
+        public SymbolPredicate Declaration { get; }
+
+        public SymbolPredicate Type { get; }
+
+        public string Target { get; }
+    }
+
+    /// <summary>
     /// `forbid` with name tests: the name of each declaration that matches
     /// <see cref="Declaration"/>, whose author chooses it, and that passes <see cref="Name"/>.
     /// </summary>

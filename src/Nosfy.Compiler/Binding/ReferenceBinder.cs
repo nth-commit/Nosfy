@@ -158,6 +158,58 @@ namespace Nosfy.Compiler.Binding
                 bound.Arguments.Insert(0, new BoundName(BoundNames.Definition(bound.Reference), argument.Node.Span, BoundNameKind.Type))));
         }
 
+        /// <summary>
+        /// A reference in C# form, for messages: <c>Contoso.IHandler&lt;Contoso.Command, _&gt;</c> for
+        /// <c>Contoso.IHandler`2[Contoso.Command,_]</c>, with a C# type keyword for its System type.
+        /// </summary>
+        public static string Display(string reference)
+        {
+            var position = 0;
+            return Display(reference, ref position);
+        }
+
+        private static string Display(string reference, ref int position)
+        {
+            var start = position;
+            while (position < reference.Length && reference[position] is not ('[' or ',' or ']'))
+            {
+                position++;
+            }
+
+            var name = reference.Substring(start, position - start);
+            List<string>? arguments = null;
+            if (position < reference.Length && reference[position] == '[')
+            {
+                arguments = new List<string>();
+                do
+                {
+                    position++;
+                    arguments.Add(Display(reference, ref position));
+                }
+                while (position < reference.Length && reference[position] == ',');
+
+                position++;
+            }
+
+            if (arguments == null && CSharpTypeNames.FirstOrDefault(keyword => keyword.Value == name).Key is { } keyword)
+            {
+                return keyword;
+            }
+
+            var parts = name.Split('.');
+            for (var i = 0; i < parts.Length; i++)
+            {
+                var tick = parts[i].IndexOf('`');
+                if (tick >= 0 && int.TryParse(parts[i].Substring(tick + 1), out var arity))
+                {
+                    var shown = i == parts.Length - 1 && arguments != null ? arguments : Enumerable.Repeat(TypeArgumentAny, arity);
+                    parts[i] = $"{parts[i].Substring(0, tick)}<{string.Join(", ", shown)}>";
+                }
+            }
+
+            return string.Join(".", parts);
+        }
+
         /// <summary>A type argument that stands for any type.</summary>
         private const string TypeArgumentAny = "_";
 

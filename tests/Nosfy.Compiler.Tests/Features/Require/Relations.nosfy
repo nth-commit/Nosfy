@@ -1,0 +1,250 @@
+alias Requests Contoso.Requests
+alias Domain Contoso.Domain
+
+target "net8.0"
+
+// `require implements X` reports each class, struct or interface that matches
+// the other conditions and implements no interface matching X, directly or
+// not. `require derives X` reports each class that matches and has no base
+// class matching X, however far up. Neither tests a static class, an enum or a
+// delegate. X is a condition of its own, as the operand of `implements` and
+// `derives` is anywhere. The diagnostic goes on the declaration's identifier.
+
+prelude ```
+    namespace Contoso.Requests
+    {
+        public class Command { }
+        public class Query { }
+
+        public interface IHandler<TRequest> { }
+        public interface IHandler<TRequest, TResult> { }
+        public interface IValidator<TRequest> { }
+
+        public abstract class HandlerBase<TRequest> : IHandler<TRequest> { }
+        public interface IQueryHandler<TRequest> : IHandler<TRequest> { }
+    }
+
+    namespace Contoso.Domain
+    {
+        public abstract class Entity { }
+        public abstract class AggregateRoot : Entity { }
+        public abstract record Event;
+    }
+
+    namespace Contoso.Data
+    {
+        public sealed class Marker : System.IDisposable
+        {
+            public void Dispose() { }
+        }
+    }
+    ```
+
+rule REL001 "Validators have a handler"
+    message "{symbol} must implement {target}"
+
+    require implements (Requests.IHandler<_> or Requests.IHandler<_, _>)
+        class implements Requests.IValidator<_>
+
+    example "a class with a validator and no handler" ```
+        using Contoso.Requests;
+
+        public class [|OnlyValidates|] : IValidator<Command> { }
+
+        public class [|WrongInterface|] : IValidator<Command>, System.IDisposable
+        {
+            public void Dispose() { }
+        }
+        ```
+
+    nonexample "a handler directly, through a base class or through another interface, with one type argument or two" ```
+        using Contoso.Requests;
+
+        public class Direct : IHandler<Command>, IValidator<Command> { }
+
+        public class ThroughBase : HandlerBase<Command>, IValidator<Command> { }
+
+        public class ThroughInterface : IQueryHandler<Query>, IValidator<Query> { }
+
+        public class WithResult : IHandler<Query, int>, IValidator<Query> { }
+        ```
+
+    nonexample "a class without a validator isn't tested" ```
+        public class Plain { }
+        ```
+
+rule REL002 "Command handlers handle commands"
+    message "{symbol} must implement {target}"
+
+    require implements Requests.IHandler<Requests.Command>
+        class implements Requests.IHandler<_>
+        not abstract
+
+    example "a concrete type argument must match" ```
+        using Contoso.Requests;
+
+        public class [|QueryHandler|] : IHandler<Query> { }
+
+        public class CommandHandler : IHandler<Command> { }
+
+        public class Both : IHandler<Command>, IHandler<Query> { }
+        ```
+
+rule REL003 "Connections are disposable"
+    message "{symbol} must implement {target}"
+
+    require implements System.IDisposable
+        suffix "Connection"
+
+    example "classes, records, structs and interfaces are tested" ```
+        public class [|SqlConnection|] { }
+
+        public record [|RecordConnection|];
+
+        public struct [|ValueConnection|] { }
+
+        public interface [|IConnection|] { }
+        ```
+
+    nonexample "a name test after the relation tests the declaration" ```
+        public class SqlConnection : System.IDisposable
+        {
+            public void Dispose() { }
+        }
+
+        public struct ValueConnection : System.IDisposable
+        {
+            public void Dispose() { }
+        }
+
+        public interface IConnection : System.IDisposable { }
+
+        public class Pool { }
+        ```
+
+    nonexample "static classes, enums and delegates can't implement an interface" ```
+        public static class StaticConnection { }
+
+        public enum KindOfConnection { Open }
+
+        public delegate void OnConnection();
+        ```
+
+rule REL004 "Aggregates derive from AggregateRoot"
+    message "{symbol} must derive from {target}"
+
+    require derives Domain.AggregateRoot
+        class suffix "Aggregate"
+
+    example "the diagnostic is on the first declaration of a partial class, once" ```
+        using Contoso.Domain;
+
+        public class [|OrderAggregate|] { }
+
+        public class [|CustomerAggregate|] : Entity { }
+
+        public partial class [|InvoiceAggregate|] { }
+
+        public partial class InvoiceAggregate { }
+        ```
+
+    nonexample "a base class however far up, and a static class, which can't derive" ```
+        using Contoso.Domain;
+
+        public class OrderAggregate : AggregateRoot { }
+
+        public class SpecialOrderAggregate : OrderAggregate { }
+
+        public static class HelperAggregate { }
+        ```
+
+rule REL005 "Records are events"
+    message "{symbol} must derive from {target}"
+
+    require derives Domain.Event
+        record
+
+    example "a record class is a class; a record struct has no base class and isn't tested" ```
+        using Contoso.Domain;
+
+        public record [|Order|];
+
+        public record Shipped : Event;
+
+        public record struct Money(decimal Amount);
+        ```
+
+rule REL006 "In a namespace"
+    message "{symbol} must implement {target}"
+
+    require implements System.IDisposable
+        class
+        in Contoso.Data
+
+    example "'in' limits the declarations tested" ```
+        namespace Contoso.Data
+        {
+            public class [|Reader|] { }
+        }
+
+        namespace Contoso.Web
+        {
+            public class Page { }
+        }
+        ```
+
+rule REL007 "Selectors as the required type"
+    message "{symbol} must implement {target}"
+
+    require implements Handler
+        class implements Requests.IValidator<_>
+
+    example "{target} is the operand as written when it isn't one name" ```
+        using Contoso.Requests;
+
+        public class [|OnlyValidates|] : IValidator<Command> { }
+
+        public class Handles : IHandler<Command>, IValidator<Command> { }
+        ```
+
+rule REL008 "Cases"
+    case
+        message "{symbol} must implement {target}"
+
+        require implements System.IDisposable
+            class
+            in Contoso.Data
+
+        example "the first case that matches reports, once" ```
+            namespace Contoso.Data
+            {
+                public class [|Reader|] { }
+            }
+            ```
+
+    case
+        message "{symbol} must be '{target}'"
+
+        require modifier sealed
+            class
+            in Contoso.Data
+
+        example "a class that is disposable and not sealed" ```
+            namespace Contoso.Data
+            {
+                public class [|Reader|] : System.IDisposable
+                {
+                    public void Dispose() { }
+                }
+            }
+            ```
+
+        nonexample "this case's nonexample may hold what the first case reports" ```
+            namespace Contoso.Data
+            {
+                public sealed class Reader { }
+            }
+            ```
+
+selector Handler
+    Requests.IHandler<_> or Requests.IHandler<_, _>

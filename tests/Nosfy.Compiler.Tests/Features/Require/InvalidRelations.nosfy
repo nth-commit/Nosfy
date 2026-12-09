@@ -1,0 +1,39 @@
+alias Requests Contoso.Requests
+
+rule REL001 "'or' joins whole conditions"
+    require implements Requests.IHandler<_> or Requests.IHandler<_, _>
+        class
+
+rule REL002 "Two relations joined by 'or'"
+    require implements Requests.IHandler<_> or implements Requests.IHandler<_, _>
+        class
+
+rule REL003 "Which declarations"
+    require implements System.IDisposable
+
+rule REL004 "Kinds that can't implement an interface"
+    require implements System.IDisposable
+        either
+            enum
+            delegate
+
+rule REL005 "Kinds that can't derive from a class"
+    require derives System.Exception
+        struct
+
+rule REL006 "A selector's kinds"
+    require derives System.Exception
+        Interfaces
+
+rule REL007 "No derived fix"
+    require implements System.IDisposable
+        class
+
+    fix "Implement IDisposable"
+
+rule REL008 "Nothing to require after 'not'"
+    require not implements System.IDisposable
+        class
+
+selector Interfaces
+    interface

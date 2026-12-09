@@ -10,7 +10,7 @@ error NOSFY003 (9,13): This rule's declarations are classes and interfaces, whic
    9 |     require modifier async
      |             ^^^^^^^^^^^^^^
 
-error NOSFY003 (13,5): A 'require' needs what each declaration must have, such as 'modifier sealed', 'attribute Serializable', 'suffix "Async"' or 'file "{name}.cs"'
+error NOSFY003 (13,5): A 'require' needs what each declaration must have, such as 'modifier sealed', 'attribute Serializable', 'suffix "Async"', 'file "{name}.cs"' or 'implements System.IDisposable'
   13 |     require System.Console
      |     ^^^^^^^
 

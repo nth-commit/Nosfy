@@ -73,6 +73,8 @@ A `custom` condition runs after the conditions beside it, whatever order they ar
 
 The operand of `derives`, `implements` and `returns` is a condition on its own: `derives Microsoft.AspNetCore.Mvc.ControllerBase`, `returns either …`, `implements MediatR.IRequestHandler<_, _>`. So are both sides of a [conversion](rules.md#conversions), `X as Y`, and the operand of `via`.
 
+`implements` and `derives` take one condition, and `or` joins whole conditions, so `implements A or B` reads as `(implements A) or B`. Write `implements (A or B)` for a type that implements either. In a `require`, the first `implements` or `derives` can be what each declaration must have. See [require](rules.md#require).
+
 ### Symbol names
 
 A dotted name without wildcards names a symbol, resolved like a C# `cref`: the longest prefix that names a type, then a member of that type. `System.DateTime.Now` is a property. A name that is no type or member may name a namespace.

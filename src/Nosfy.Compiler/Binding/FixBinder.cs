@@ -59,6 +59,8 @@ namespace Nosfy.Compiler.Binding
                         return Fail<BoundFixAction>(Error(title.Span, "There is no autofix for a rule 'forbid file …'. The body of the fix must be defined"));
                     case BoundForbidConversion:
                         return Fail<BoundFixAction>(Error(title.Span, "There is no autofix for a rule 'forbid … as …'. The body of the fix must be defined"));
+                    case BoundRequireRelation require:
+                        return Fail<BoundFixAction>(Error(title.Span, $"There is no autofix for a rule 'require {(require.Relation == BoundRelation.Implements ? "implements" : "derives")} …'. The body of the fix must be defined"));
                     case BoundForbidName:
                         return Fail<BoundFixAction>(Error(title.Span, "There is no autofix for a rule 'forbid case …' or 'forbid word …'. The body of the fix must be defined"));
                     default:

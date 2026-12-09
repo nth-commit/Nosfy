@@ -121,7 +121,7 @@ namespace Nosfy.Compiler.Binding
         /// A term's factors, without the dropped word `at`: the grammar reads it as a name, and
         /// <see cref="DroppedAtErrors"/> reports it. A term that is only `at` keeps it, as a name.
         /// </summary>
-        private static IReadOnlyList<NosfyGrammar.FactorSyntax> Factors(NosfyGrammar.TermSyntax term)
+        public static IReadOnlyList<NosfyGrammar.FactorSyntax> Factors(NosfyGrammar.TermSyntax term)
         {
             var factors = term.Factors;
             return factors.Count > 1 ? factors.Where(f => DroppedAt(f.Node) == null).ToList() : factors;
@@ -178,6 +178,24 @@ namespace Nosfy.Compiler.Binding
                     _ => null,
                 }
                 : null;
+
+        /// <summary>
+        /// The `implements X` or `derives X` a factor is, not inside `not` or parentheses; null for
+        /// any other factor. A `require` with no attribute, modifier, name or file makes its first
+        /// one the occurrence.
+        /// </summary>
+        public static RelationFactor? RelationOf(NosfyGrammar.FactorSyntax factor) =>
+            factor.Choice?.Value is NosfyGrammar.PrimarySyntax primary
+                ? primary.Choice?.Value switch
+                {
+                    NosfyGrammar.ImplementsPrimarySyntax implements => new RelationFactor(BoundRelation.Implements, primary.Node, implements.Factor),
+                    NosfyGrammar.DerivesPrimarySyntax derives => new RelationFactor(BoundRelation.Derives, primary.Node, derives.Factor),
+                    _ => null,
+                }
+                : null;
+
+        /// <summary>A relation's operand, which tests a type on its own.</summary>
+        public Bound<BoundPredicate> BindRelationOperand(NosfyGrammar.FactorSyntax operand) => BindFactor(operand, ConditionContext.Symbol);
 
         /// <summary>
         /// Lowers the conditions from <paramref name="from"/> on, joined by AND. An `in` or `to`
@@ -484,6 +502,14 @@ namespace Nosfy.Compiler.Binding
             segment is NosfyGrammar.FactorSyntax factor && factor.Choice?.Value is NosfyGrammar.PrimarySyntax primary
                 ? primary.Choice?.Value as NosfyGrammar.NameTestSyntax
                 : null;
+    }
+
+    /// <summary>`implements X` or `derives X` as a factor of its own.</summary>
+    /// <param name="Node">The whole condition, keyword and operand.</param>
+    /// <param name="Operand">X; null when the parser stopped before it.</param>
+    internal sealed record RelationFactor(BoundRelation Relation, Node Node, NosfyGrammar.FactorSyntax? Operand)
+    {
+        public string Keyword => Relation == BoundRelation.Implements ? "implements" : "derives";
     }
 
     /// <summary>Where a condition is, which decides what `in`, `at` and `to` may do there.</summary>

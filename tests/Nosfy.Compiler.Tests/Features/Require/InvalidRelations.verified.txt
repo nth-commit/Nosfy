@@ -1,0 +1,33 @@
+error NOSFY003 (4,13): 'or' joins whole conditions, so this reads as '(implements …) or …', which a 'require' can't ask of a declaration; to require any of several types, put them in parentheses, as in 'implements (A or B)'
+   4 |     require implements Requests.IHandler<_> or Requests.IHandler<_, _>
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (8,13): 'or' joins whole conditions, so this reads as '(implements …) or …', which a 'require' can't ask of a declaration; to require any of several types, put them in parentheses, as in 'implements (A or B)'
+   8 |     require implements Requests.IHandler<_> or implements Requests.IHandler<_, _>
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (12,5): A 'require' needs a condition that says which declarations must have 'implements System.IDisposable', such as a kind, a selector or 'in', as in 'class' on the line after 'require modifier sealed'
+  12 |     require implements System.IDisposable
+     |     ^^^^^^^
+
+error NOSFY003 (15,13): This rule's declarations are enums and delegates, which can't implement an interface, so it would never report; 'require implements' goes on classes, structs and interfaces
+  15 |     require implements System.IDisposable
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (21,13): This rule's declarations are structs, which can't derive from a class, so it would never report; 'require derives' goes on classes
+  21 |     require derives System.Exception
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (25,13): This rule's declarations are interfaces, which can't derive from a class, so it would never report; 'require derives' goes on classes
+  25 |     require derives System.Exception
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (32,9): There is no autofix for a rule 'require implements …'. The body of the fix must be defined
+  32 |     fix "Implement IDisposable"
+     |         ^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (35,5): A 'require' needs what each declaration must have, such as 'modifier sealed', 'attribute Serializable', 'suffix "Async"', 'file "{name}.cs"' or 'implements System.IDisposable'
+  35 |     require not implements System.IDisposable
+     |     ^^^^^^^
+
+No analyzer generated.

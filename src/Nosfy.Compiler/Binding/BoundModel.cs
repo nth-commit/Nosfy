@@ -169,7 +169,7 @@ namespace Nosfy.Compiler.Binding
     /// <summary>`custom Name`: a static method on the analyzer's partial class.</summary>
     public sealed record BoundCustomFix(string Method);
 
-    public union BoundEffect(BoundForbidUse, BoundForbidAttribute, BoundForbidModifier, BoundRequireModifier, BoundRequireAttribute, BoundForbidName, BoundRequireName, BoundForbidFile, BoundRequireFile, BoundForbidConversion);
+    public union BoundEffect(BoundForbidUse, BoundForbidAttribute, BoundForbidModifier, BoundRequireModifier, BoundRequireAttribute, BoundForbidName, BoundRequireName, BoundForbidFile, BoundRequireFile, BoundForbidConversion, BoundRequireRelation);
 
     /// <summary>
     /// `forbid Target`, where the occurrence is a reference. A `restrict` lowers to this too:
@@ -205,6 +205,16 @@ namespace Nosfy.Compiler.Binding
 
     /// <summary>`require attribute T`: each declaration that matches, and could carry the attribute, has it.</summary>
     public sealed record BoundRequireAttribute(BoundAttributeType Attribute, BoundPredicate Declaration);
+
+    /// <summary>
+    /// `require implements X` or `require derives X`: each declaration that matches, and could
+    /// implement an interface or derive from a class, has <paramref name="Relation"/> to a type
+    /// that matches <paramref name="Type"/>.
+    /// </summary>
+    /// <param name="Relation">Implements or Derives.</param>
+    /// <param name="Type">X: tests the related type on its own, as the operand of the condition does.</param>
+    /// <param name="Target">What {target} prints: X in C# form when it is one name, otherwise X as written.</param>
+    public sealed record BoundRequireRelation(BoundRelation Relation, BoundPredicate Type, string Target, BoundPredicate Declaration);
 
     /// <summary>
     /// `forbid` with name tests: the name of each declaration that matches, whose author chooses

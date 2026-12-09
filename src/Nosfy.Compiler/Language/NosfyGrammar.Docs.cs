@@ -59,6 +59,8 @@ namespace Nosfy.Compiler.Language
         ///     in Controller
         /// require modifier sealed
         ///     Handler
+        /// require implements System.IDisposable
+        ///     class suffix "Connection"
         /// restrict Infrastructure
         ///     to Contoso.**.Composition
         /// </code>
@@ -522,7 +524,7 @@ namespace Nosfy.Compiler.Language
         /// Named condition. Order-independent; cycles are an error.
         /// <code>
         /// selector Handler
-        ///     implements MediatR.IRequestHandler&lt;,&gt;
+        ///     implements MediatR.IRequestHandler&lt;_, _&gt;
         ///     not abstract
         /// </code>
         /// </para>
@@ -548,7 +550,8 @@ namespace Nosfy.Compiler.Language
         /// {target}   references: the referenced symbol; attributes:
         ///            the attribute type; modifiers: the keyword;
         ///            names: the name; files: the document's
-        ///            file name
+        ///            file name; `require implements X` and
+        ///            `require derives X`: X
         /// {site}     references: the member containing the reference;
         ///            attributes: the declaration carrying it
         /// {rule}     the rule title

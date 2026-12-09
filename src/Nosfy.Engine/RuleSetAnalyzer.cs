@@ -191,6 +191,15 @@ namespace Nosfy.Engine
                             }
 
                             break;
+
+                        // A required type the compilation can't have, as one from a library the
+                        // project doesn't reference, leaves nothing that could satisfy the case.
+                        case RequireImplements requireImplements when !requireImplements.Type.CandidatesIn(binding).IsNone:
+                            requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireImplements.Declaration.Bind(binding), SymbolPredicate.Implements(requireImplements.Type).Bind(binding), derives: false, requireImplements.Target));
+                            break;
+                        case RequireDerives requireDerives when !requireDerives.Type.CandidatesIn(binding).IsNone:
+                            requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireDerives.Declaration.Bind(binding), SymbolPredicate.Derives(requireDerives.Type).Bind(binding), derives: true, requireDerives.Target));
+                            break;
                         case ForbidName forbidName:
                             nameCases.Add(new NameRuleCase(i + 1, @case.Descriptor, forbidName.Declaration.Bind(binding), forbidName.Name, require: false, forbidName.Declaration.CandidatesIn(binding).Kinds));
                             break;
@@ -308,6 +317,8 @@ namespace Nosfy.Engine
             ForbidModifier forbidModifier => forbidModifier.Declaration,
             RequireModifier requireModifier => requireModifier.Declaration,
             RequireAttribute requireAttribute => requireAttribute.Declaration,
+            RequireImplements requireImplements => requireImplements.Declaration,
+            RequireDerives requireDerives => requireDerives.Declaration,
             ForbidName forbidName => forbidName.Declaration,
             RequireName requireName => requireName.Declaration,
             ForbidFile forbidFile => forbidFile.Declaration,
@@ -387,7 +398,7 @@ namespace Nosfy.Engine
                     continue;
                 }
 
-                var target = match.Keyword ?? match.Types[0].ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+                var target = match.Keyword ?? match.Target ?? match.Types[0].ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
                 display ??= symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
                 site ??= DescribeSite(symbol);
                 context.ReportDiagnostic(Diagnostic.Create(
@@ -1450,9 +1461,23 @@ namespace Nosfy.Engine
             public RequireCase[] Cases { get; }
         }
 
-        /// <summary>`require modifier M`, with <see cref="Keyword"/>, or `require attribute T`, with <see cref="Types"/>.</summary>
+        /// <summary>
+        /// `require modifier M`, with <see cref="Keyword"/>, `require attribute T`, with
+        /// <see cref="Types"/>, or `require implements X` or `require derives X`, with <see cref="Relation"/>.
+        /// </summary>
         private sealed class RequireCase
         {
+            /// <param name="relation">Whether a type implements, or derives from, a type that matches X.</param>
+            /// <param name="derives">Whether the case requires a base class; otherwise an interface.</param>
+            /// <param name="target">What {target} prints.</param>
+            public RequireCase(int number, DiagnosticDescriptor descriptor, SymbolTest declaration, SymbolTest relation, bool derives, string target)
+                : this(number, descriptor, declaration, null, ImmutableArray<INamedTypeSymbol>.Empty)
+            {
+                Relation = relation;
+                Derives = derives;
+                Target = target;
+            }
+
             public RequireCase(int number, DiagnosticDescriptor descriptor, SymbolTest declaration, string? keyword, ImmutableArray<INamedTypeSymbol> types)
             {
                 Number = number;
@@ -1476,9 +1501,23 @@ namespace Nosfy.Engine
 
             public ImmutableArray<INamedTypeSymbol> Types { get; }
 
+            public SymbolTest? Relation { get; }
+
+            public bool Derives { get; }
+
+            public string? Target { get; }
+
             /// <summary>Whether the symbol could carry the occurrence and doesn't.</summary>
             public bool IsMissing(ISymbol symbol)
             {
+                // A static class can neither implement an interface nor derive from a class.
+                if (Relation != null)
+                {
+                    return symbol is INamedTypeSymbol { IsStatic: false } type
+                        && (Derives ? type.TypeKind == TypeKind.Class : type.TypeKind is TypeKind.Class or TypeKind.Struct or TypeKind.Interface)
+                        && !Relation(symbol, symbol.ContainingSymbol, null, null);
+                }
+
                 if (Keyword != null)
                 {
                     return Modifiers.CanSpell(symbol, Keyword) && !Modifiers.Spells(symbol, Keyword);
