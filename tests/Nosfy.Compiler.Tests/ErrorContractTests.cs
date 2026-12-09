@@ -14,18 +14,18 @@ namespace Nosfy.Compiler.Tests
         {
             const string text =
                 "rule BAD1 \"First\"\n" +
-                "    forbid System.Console ,\n" +
+                "    forbid reference System.Console ,\n" +
                 "    example ```\n" +
                 "        class C { }\n" +
                 "        ```\n" +
                 "rule BAD2 \"Second\"\n" +
-                "    forbid System.Console\n";
+                "    forbid reference System.Console\n";
 
             var result = Parser.Parse(text);
 
-            Assert.Equal(new[] { "NOSFY001 2:27 ',' Expected the end of the line, found ','" }, Describe(text, result));
+            Assert.Equal(new[] { "NOSFY001 2:37 ',' Expected the end of the line, found ','" }, Describe(text, result));
             var first = result.File.Rules[0].RuleBody!;
-            Assert.Equal("error", ParserTests.Show(first.Effect!));
+            Assert.Contains(first.Effect!.Node.Children, c => c is NosfyGrammar.Node { Kind: NosfyGrammar.Kind.Error });
             Assert.Single(first.Examples);
             Assert.Equal("BAD2", result.File.Rules[1].Identifier!.Text);
         }
@@ -35,16 +35,15 @@ namespace Nosfy.Compiler.Tests
         {
             const string text =
                 "rule BAD1 \"Title\"\n" +
-                "    effect\n" +
-                "        forbid System.Console\n" +
-                "        in\n" +
+                "    forbid reference System.Console\n" +
+                "        inside method\n" +
                 "            ,\n" +
                 "            not abstract\n";
 
             var result = Parser.Parse(text);
 
-            Assert.Equal(new[] { "NOSFY001 5:13 ',' Expected a condition, found ','" }, Describe(text, result));
-            Assert.Equal("lines(System.Console; in(lines(error; not(abstract))))", ParserTests.Show(result.File.Rules[0].RuleBody!.Effect!));
+            Assert.Equal(new[] { "NOSFY001 4:13 ',' Expected a test, such as a name, a kind or a modifier, found ','" }, Describe(text, result));
+            Assert.Equal("reference(System.Console); inside(method [error; not(abstract)])", ParserTests.Show(result.File.Rules[0].RuleBody!.Effect!));
         }
 
         [Fact]
@@ -53,20 +52,20 @@ namespace Nosfy.Compiler.Tests
             const string text =
                 "selector Data\n" +
                 "    either\n" +
-                "        is DbContext\n" +
-                "        is ,\n" +
-                "        is System.Data.IDbConnection\n";
+                "        any DbContext\n" +
+                "        any ,\n" +
+                "        any System.Data.IDbConnection\n";
 
             var result = Parser.Parse(text);
 
             Assert.Single(result.Diagnostics);
-            Assert.Equal("either(is DbContext, error, is System.Data.IDbConnection)", ParserTests.Show(result.File.Selectors[0].ConditionLines));
+            Assert.Equal("either [any(DbContext); error; any(System.Data.IDbConnection)]", ParserTests.Show(result.File.Selectors[0].TestLines));
         }
 
         [Theory]
-        [InlineData("rule BAD1 \"Title\"\n    effect\n        forbid System.Console\n        in\n", "NOSFY001 4:11 '' Expected a condition, found the end of the line")]
-        [InlineData("rule BAD1\n    forbid System.Console\n", "NOSFY001 1:10 '' Expected a rule title, found the end of the line")]
-        [InlineData("rule BAD1 \"Title\"\n    forbid System.\n", "NOSFY001 2:19 '' Expected a name, found the end of the line")]
+        [InlineData("rule BAD1 \"Title\"\n    forbid reference System.Console\n        inside\n", "NOSFY001 3:15 '' Expected a test, such as a name, a kind or a modifier, found the end of the line")]
+        [InlineData("rule BAD1\n    forbid reference System.Console\n", "NOSFY001 1:10 '' Expected a rule title, found the end of the line")]
+        [InlineData("rule BAD1 \"Title\"\n    forbid reference System.\n", "NOSFY001 2:29 '' Expected a name, found the end of the line")]
         public void A_missing_token_is_reported_after_the_token_before_it(string rules, string expected)
         {
             var text = rules;
@@ -77,20 +76,20 @@ namespace Nosfy.Compiler.Tests
         [Fact]
         public void An_unexpected_token_is_reported_on_that_token()
         {
-            var text = "rule BAD1 \"Title\" extra\n    forbid System.Console\n";
+            var text = "rule BAD1 \"Title\" extra\n    forbid reference System.Console\n";
 
             Assert.Equal(new[] { "NOSFY001 1:19 'extra' Expected the end of the line, found identifier 'extra'" }, Describe(text, Parser.Parse(text)));
         }
 
         [Theory]
-        [InlineData("    forbid System.Cons#ole\n", "NOSFY001 2:23 '#' Unexpected character '#'")]
-        [InlineData("    forbid System.Console\n   example ```\n        class C { }\n        ```\n", "NOSFY001 3:4 'example' This line's indentation matches no enclosing line")]
-        [InlineData("    forbid System.Console\n    example ```class C { }```\n", "NOSFY001 3:13 '```' A code block's opening ``` ends its line; the code starts on the next line")]
-        [InlineData("    forbid System.Console\n\tsevere\n", "NOSFY001 3:1 '\t' Indent with spaces, not tabs")]
-        [InlineData("    forbid System.Console \"open\n", "NOSFY001 2:27 '\"open' Unterminated string")]
+        [InlineData("    forbid reference System.Cons#ole\n", "NOSFY001 2:33 '#' Unexpected character '#'")]
+        [InlineData("    forbid reference System.Console\n   example ```\n        class C { }\n        ```\n", "NOSFY001 3:4 'example' This line's indentation matches no enclosing line")]
+        [InlineData("    forbid reference System.Console\n    example ```class C { }```\n", "NOSFY001 3:13 '```' A code block's opening ``` ends its line; the code starts on the next line")]
+        [InlineData("    forbid reference System.Console\n\tsevere\n", "NOSFY001 3:1 '\t' Indent with spaces, not tabs")]
+        [InlineData("    forbid reference System.Console \"open\n", "NOSFY001 2:37 '\"open' Unterminated string")]
         public void A_lexical_error_is_reported_once_and_the_rest_of_the_file_parses(string body, string expected)
         {
-            var text = "rule BAD1 \"First\"\n" + body + "rule OK2 \"Second\"\n    forbid System.Console\n";
+            var text = "rule BAD1 \"First\"\n" + body + "rule OK2 \"Second\"\n    forbid reference System.Console\n";
 
             var result = Parser.Parse(text);
 
@@ -99,14 +98,14 @@ namespace Nosfy.Compiler.Tests
         }
 
         [Theory]
-        [InlineData("    forbid System.Console /* open\n", "NOSFY001 2:27 '/*' Unterminated comment")]
-        [InlineData("    message \"a\\qb\"\n    forbid System.Console\n", "NOSFY001 2:15 '\\q' Invalid escape sequence '\\q'")]
-        [InlineData("    forbid System.Cons#%ole\n", "NOSFY001 2:23 '#%' Unexpected characters '#%'")]
-        [InlineData("    effect\n        require implements Contoso.IHandler<$ T>\n        when class implements Contoso.IValidator<$T>\n", "NOSFY001 3:45 '$' '$' starts a type variable, and its name follows with nothing between, as in 'IHandler<$T>'")]
-        [InlineData("    forbid @ System.Console\n", "NOSFY001 2:12 '@' Expected an identifier after '@'")]
-        [InlineData("    forbid System.Console\n    example ```python\n        x\n        ```\n", "NOSFY001 3:16 'python' Unexpected code block language 'python'; use csharp or cs")]
-        [InlineData("    forbid System.Console\n    example ```\n        class C { }\n", "NOSFY001 3:13 '```' Unterminated code block; close it with ``` on a line of its own")]
-        [InlineData("    forbid System.Console\n    example ```", "NOSFY001 3:13 '```' Unterminated code block")]
+        [InlineData("    forbid reference System.Console /* open\n", "NOSFY001 2:37 '/*' Unterminated comment")]
+        [InlineData("    message \"a\\qb\"\n    forbid reference System.Console\n", "NOSFY001 2:15 '\\q' Invalid escape sequence '\\q'")]
+        [InlineData("    forbid reference System.Cons#%ole\n", "NOSFY001 2:33 '#%' Unexpected characters '#%'")]
+        [InlineData("    require base Contoso.IHandler<$ T>\n        on class\n", "NOSFY001 2:35 '$' '$' starts a type variable, and its name follows with nothing between, as in 'IHandler<$T>'")]
+        [InlineData("    forbid reference @ System.Console\n", "NOSFY001 2:22 '@' Expected an identifier after '@'")]
+        [InlineData("    forbid reference System.Console\n    example ```python\n        x\n        ```\n", "NOSFY001 3:16 'python' Unexpected code block language 'python'; use csharp or cs")]
+        [InlineData("    forbid reference System.Console\n    example ```\n        class C { }\n", "NOSFY001 3:13 '```' Unterminated code block; close it with ``` on a line of its own")]
+        [InlineData("    forbid reference System.Console\n    example ```", "NOSFY001 3:13 '```' Unterminated code block")]
         [InlineData("  rule BAD1 \"Title\"\n", "NOSFY001 1:3 'rule' The first line must not be indented")]
         public void Each_lexical_error_names_the_mistake(string rules, string expected)
         {
@@ -118,7 +117,7 @@ namespace Nosfy.Compiler.Tests
         [Fact]
         public void A_file_without_a_header_parses()
         {
-            const string text = "rule OK1 \"Title\"\n    forbid System.Console\n";
+            const string text = "rule OK1 \"Title\"\n    forbid reference System.Console\n";
 
             var result = Parser.Parse(text);
 
@@ -130,7 +129,7 @@ namespace Nosfy.Compiler.Tests
         [Fact]
         public void A_broken_first_line_is_one_error_and_the_rules_still_parse()
         {
-            const string text = "ruleset Contoso\nrule BAD1 \"Title\"\n    forbid System.Console\n";
+            const string text = "ruleset Contoso\nrule BAD1 \"Title\"\n    forbid reference System.Console\n";
 
             var result = Parser.Parse(text);
 
@@ -141,7 +140,7 @@ namespace Nosfy.Compiler.Tests
         [Fact]
         public void A_misspelled_effect_is_one_error()
         {
-            var text = "rule BAD1 \"Title\"\n    frobid System.Console\n";
+            var text = "rule BAD1 \"Title\"\n    frobid reference System.Console\n";
 
             var message = Assert.Single(Describe(text, Parser.Parse(text)));
             Assert.StartsWith("NOSFY001 2:5 'frobid' Expected a setting, an effect", message);
@@ -151,8 +150,8 @@ namespace Nosfy.Compiler.Tests
         [Fact]
         public void A_line_in_the_wrong_place_is_reported_only_when_it_parses()
         {
-            var misplaced = "rule BAD1 \"Title\"\n    forbid System.Console\n    severity error\n";
-            var broken = "rule BAD1 \"Title\"\n    forbid System.Console\n    severity ,\n";
+            var misplaced = "rule BAD1 \"Title\"\n    forbid reference System.Console\n    severity error\n";
+            var broken = "rule BAD1 \"Title\"\n    forbid reference System.Console\n    severity ,\n";
 
             Assert.Equal(new[] { "NOSFY001 3:5 'severity' Settings come before the effect" }, Describe(misplaced, ParserTests.SyntaxErrors(misplaced)));
             Assert.Equal(new[] { "NOSFY001 3:14 ',' Expected error, warning, info or hidden, found ','" }, Describe(broken, Parser.Parse(broken)));
@@ -161,36 +160,32 @@ namespace Nosfy.Compiler.Tests
         [Theory]
         [InlineData(
             "selector S\n    example ```\n        class [|C|] { }\n        ```\n",
-            "NOSFY001 2:5 '' Expected at least one condition before the examples")]
+            "NOSFY001 2:5 '' Expected '=' and a test, or at least one test on the lines indented under the selector")]
         [InlineData(
-            "rule BAD1 \"Title\"\n    forbid System.Console\nalias Io System.IO\n",
-            "NOSFY001 3:1 'alias' An 'alias' must come before other items")]
+            "rule BAD1 \"Title\"\n    forbid reference System.Console\nnamespace Contoso\n",
+            "NOSFY001 3:1 'namespace' Expected 'alias', 'rule', 'selector', 'prelude', 'target', 'package' or 'assembly', found 'namespace'")]
         public void A_selectors_or_files_line_out_of_place_is_one_error(string text, string expected)
         {
             Assert.Equal(new[] { expected }, Describe(text, ParserTests.SyntaxErrors(text)));
         }
 
         [Fact]
-        public void An_alias_after_an_item_that_didnt_parse_is_out_of_place()
+        public void An_alias_may_follow_other_items()
         {
-            var text = "prelude\nalias Io System.IO\n";
+            var text = "prelude\nalias Io = System.IO\n";
 
             Assert.Equal(
-                new[]
-                {
-                    "NOSFY001 1:8 '' Expected a code block, found the end of the line",
-                    "NOSFY001 2:1 'alias' An 'alias' must come before other items",
-                },
+                new[] { "NOSFY001 1:8 '' Expected a code block, found the end of the line" },
                 Describe(text, ParserTests.SyntaxErrors(text)));
         }
 
         [Fact]
         public void A_line_the_lexer_couldnt_read_gets_no_order_errors()
         {
-            var text = "namespace Contoso.Broken\nrule BAD1 \"Title\"\n    forbid System.Console\n    severity error ~\nalias Io System ~\n";
+            var text = "namespace Contoso.Broken\nrule BAD1 \"Title\"\n    forbid reference System.Console\n    severity error ~\nalias Io = System ~\n";
 
             Assert.Equal(
-                new[] { "NOSFY001 4:20 '~' Unexpected character '~'", "NOSFY001 5:17 '~' Unexpected character '~'" },
+                new[] { "NOSFY001 4:20 '~' Unexpected character '~'", "NOSFY001 5:19 '~' Unexpected character '~'" },
                 Describe(text, NosfyGenerator.Compile("Test.nosfy", text).Diagnostics));
         }
 
@@ -200,10 +195,10 @@ namespace Nosfy.Compiler.Tests
             var text =
                 "namespace Contoso.Broken\n" +
                 "rule BAD1 \"First\"\n" +
-                "    forbid System.Cons#ole\n" +
+                "    forbid reference System.Cons#ole\n" +
                 "rule BAD2 \"Second\"\n" +
                 "    message \"{nope} is used\"\n" +
-                "    forbid System.Console\n";
+                "    forbid reference System.Console\n";
 
             var result = NosfyGenerator.Compile("Test.nosfy", text);
 
@@ -216,7 +211,7 @@ namespace Nosfy.Compiler.Tests
         [Fact]
         public void A_line_with_a_syntax_error_gets_no_semantic_error()
         {
-            var text = "namespace Contoso.Broken\n" + "rule bad1\n    forbid System.Console\n";
+            var text = "namespace Contoso.Broken\n" + "rule bad1\n    forbid reference System.Console\n";
 
             var result = NosfyGenerator.Compile("Test.nosfy", text);
 
@@ -229,7 +224,7 @@ namespace Nosfy.Compiler.Tests
         [Fact]
         public void A_malformed_rule_id_is_a_semantic_error()
         {
-            var text = "namespace Contoso.Broken\n" + "rule bad1 \"Title\"\n    forbid System.Console\n";
+            var text = "namespace Contoso.Broken\n" + "rule bad1 \"Title\"\n    forbid reference System.Console\n";
 
             var result = NosfyGenerator.Compile("Test.nosfy", text);
 

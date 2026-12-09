@@ -22,7 +22,7 @@ namespace Nosfy.LanguageServer.Tests
             "namespace Contoso version 1\n" +
             "\n" +
             "rule TIME001 \"Use UTC\"\n" +
-            "    forbid System.DateTime.Now\n" +
+            "    forbid reference System.DateTime.Now\n" +
             "\n" +
             "    example ```\n" +
             "        class C { System.DateTime D() => System.DateTime.[|Now|]; }\n" +
@@ -55,7 +55,7 @@ namespace Nosfy.LanguageServer.Tests
         [Fact]
         public async Task A_file_with_problems_doesnt_run()
         {
-            var result = await RunAsync("namespace Contoso version 1\n\nrule TIME001 \"Use UTC\"\n    forbid Nowhere\n");
+            var result = await RunAsync("namespace Contoso version 1\n\nrule TIME001 \"Use UTC\"\n    forbid reference Nowhere\n");
 
             Assert.StartsWith("The rules file has problems, so it can't run.\nLine 4: NOSFY003: ", result.Output);
             Assert.False(result.Succeeded);
@@ -64,10 +64,10 @@ namespace Nosfy.LanguageServer.Tests
         [Fact]
         public async Task A_file_with_custom_methods_doesnt_run_without_csharp()
         {
-            var result = await RunAsync("namespace Contoso version 1\n\nrule TIME001 \"Use UTC\"\n    forbid method\n        custom IsLegacy\n");
+            var result = await RunAsync("namespace Contoso version 1\n\nrule TIME001 \"Use UTC\"\n    forbid\n        reference method\n            custom IsLegacy\n");
 
             Assert.StartsWith(
-                "The file calls `custom` methods, which a rules project defines in C#, and the run has no C# files, so it can't run.\nLine 5: NOSFY003: 'custom IsLegacy' calls a static method IsLegacy",
+                "The file calls `custom` methods, which a rules project defines in C#, and the run has no C# files, so it can't run.\nLine 6: NOSFY003: 'custom IsLegacy' calls a static method IsLegacy",
                 result.Output);
             Assert.False(result.Succeeded);
         }
@@ -95,7 +95,7 @@ namespace Nosfy.LanguageServer.Tests
         {
             var result = await RunAsync(Sample("Architecture.nosfy"), "/playground/Architecture.nosfy", new OpenFile("/playground/Other.cs", "csharp", "namespace Contoso { partial class Architecture { } }"));
 
-            Assert.StartsWith("The file's `custom` methods don't match its C# files (Other.cs), so it can't run.\nLine 231: NOSFY003: ", result.Output);
+            Assert.StartsWith("The file's `custom` methods don't match its C# files (Other.cs), so it can't run.\nLine 225: NOSFY003: ", result.Output);
             Assert.False(result.Succeeded);
         }
 
@@ -117,11 +117,10 @@ namespace Nosfy.LanguageServer.Tests
                 "namespace Contoso version 1\n" +
                 "\n" +
                 "rule STYLE001 \"Interfaces start with I\"\n" +
-                "    message \"Interface {symbol} should be named {expected}\"\n" +
+                "    message \"Interface {declaration} should be named {expected}\"\n" +
                 "\n" +
-                "    effect\n" +
-                "        require prefix \"I\" case pascal\n" +
-                "        when interface\n" +
+                "    require prefix=\"I\" capitalization=pascal_case\n" +
+                "        on interface\n" +
                 "\n" +
                 "    fix \"Rename to {expected}\"\n" +
                 "        example ```\n" +

@@ -104,10 +104,11 @@ namespace Nosfy.Compiler.Tests
             const string rules =
                 "namespace Contoso.Time\n" +
                 "rule TIME1 \"Read UTC time\"\n" +
-                "    message \"{target} is local time\"\n" +
-                "    forbid System.DateTime.Now or System.DateTime.UtcNow or System.DateTime.Today\n" +
-                "        neither\n" +
-                "            System.DateTime.UtcNow\n";
+                "    message \"{symbol} is local time\"\n" +
+                "    forbid\n" +
+                "        reference System.DateTime.Now or System.DateTime.UtcNow or System.DateTime.Today\n" +
+                "            except\n" +
+                "                System.DateTime.UtcNow\n";
             var analyzer = BuildAnalyzerFromText("Time.nosfy", rules);
             const string code =
                 "using System;\n" +
@@ -142,7 +143,7 @@ namespace Nosfy.Compiler.Tests
         [Fact]
         public void Reports_unknown_message_placeholders()
         {
-            var text = "namespace Contoso.Bad\nrule BAD1 \"Title\"\n    message \"{nope} used\"\n    forbid System.Console\n";
+            var text = "namespace Contoso.Bad\nrule BAD1 \"Title\"\n    message \"{nope} used\"\n    forbid reference System.Console\n";
 
             var result = NosfyGenerator.Compile("Test.nosfy", text);
 
@@ -152,15 +153,16 @@ namespace Nosfy.Compiler.Tests
         }
 
         [Fact]
-        public void Lowers_neither_and_type_keywords()
+        public void Lowers_except_and_type_keywords()
         {
             var text =
                 "namespace Contoso.Names\n" +
                 "rule NAME1 \"Title\"\n" +
-                "    forbid System.Console or bool\n" +
-                "        neither\n" +
-                "            System.Console.Out\n" +
-                "            System.Console.Error\n";
+                "    forbid\n" +
+                "        reference System.Console or bool\n" +
+                "            except\n" +
+                "                System.Console.Out\n" +
+                "                System.Console.Error\n";
 
             var result = NosfyGenerator.Compile("Test.nosfy", text);
 
@@ -175,7 +177,7 @@ namespace Nosfy.Compiler.Tests
         [Fact]
         public void A_file_without_a_namespace_line_takes_the_root_namespace()
         {
-            var (sources, diagnostics) = GenerateText("Time.nosfy", "rule TIME1 \"Title\"\n    forbid System.DateTime.Now\n", rootNamespace: "Contoso.Rules");
+            var (sources, diagnostics) = GenerateText("Time.nosfy", "rule TIME1 \"Title\"\n    forbid reference System.DateTime.Now\n", rootNamespace: "Contoso.Rules");
 
             Assert.Empty(diagnostics);
             Assert.Contains("namespace Contoso.Rules", Assert.Single(sources));
@@ -185,7 +187,7 @@ namespace Nosfy.Compiler.Tests
         [Fact]
         public void A_version_line_needs_no_namespace()
         {
-            var result = NosfyGenerator.Compile("Time.nosfy", "version 1\nrule TIME1 \"Title\"\n    forbid System.DateTime.Now\n", rootNamespace: "Contoso.Rules");
+            var result = NosfyGenerator.Compile("Time.nosfy", "version 1\nrule TIME1 \"Title\"\n    forbid reference System.DateTime.Now\n", rootNamespace: "Contoso.Rules");
 
             Assert.Empty(result.Diagnostics);
             Assert.Equal("Contoso.Rules", result.RuleSet!.Namespace);
@@ -196,7 +198,7 @@ namespace Nosfy.Compiler.Tests
         [InlineData("My-Rules", "A rules file without a 'namespace' line takes its project's RootNamespace, and 'My-Rules' isn't a namespace")]
         public void Reports_a_file_without_a_namespace(string? rootNamespace, string message)
         {
-            var result = NosfyGenerator.Compile("Time.nosfy", "\nrule TIME1 \"Title\"\n    forbid System.DateTime.Now\n", rootNamespace: rootNamespace);
+            var result = NosfyGenerator.Compile("Time.nosfy", "\nrule TIME1 \"Title\"\n    forbid reference System.DateTime.Now\n", rootNamespace: rootNamespace);
 
             var diagnostic = Assert.Single(result.Diagnostics);
             Assert.Equal("NOSFY003", diagnostic.Descriptor.Id);
@@ -206,13 +208,13 @@ namespace Nosfy.Compiler.Tests
         }
 
         [Theory]
-        [InlineData("    forbid Unknown\n", "NOSFY003", "No selector is named 'Unknown'")]
-        [InlineData("    require modifier sealed\n", "NOSFY003", "A 'require' needs 'when' or 'in' to say which declarations")]
-        [InlineData("    effect\n        require modifier sealed\n        when namespace\n", "NOSFY003", "This rule's declarations are namespaces")]
-        [InlineData("    restrict System.Console\n", "NOSFY003", "A 'restrict' needs 'to'")]
-        [InlineData("    forbid System.Threading.Tasks.Task<int>.Result\n", "NOSFY002", "A type argument before a name's last part is not supported")]
-        [InlineData("    forbid System.Collections.Generic.List<>\n", "NOSFY003", "Write 'List<_>' for any type arguments")]
-        [InlineData("    case\n        forbid System.Console\n    case \"files\"\n        message \"{nope}\"\n        forbid System.IO.File\n", "NOSFY003", "Unknown placeholder '{nope}'")]
+        [InlineData("    forbid reference Unknown\n", "NOSFY003", "No selector or alias is named 'Unknown'")]
+        [InlineData("    require modifier sealed\n", "NOSFY003", "A 'require' needs 'on' to say which declarations")]
+        [InlineData("    require modifier sealed\n        on namespace\n", "NOSFY003", "This rule's declarations are namespaces")]
+        [InlineData("    restrict System.Console\n", "NOSFY001", "Expected a setting, an effect")]
+        [InlineData("    forbid reference System.Threading.Tasks.Task<int>.Result\n", "NOSFY002", "A type argument before a name's last part is not supported")]
+        [InlineData("    forbid reference System.Collections.Generic.List<>\n", "NOSFY003", "Write 'List<_>' for any type arguments")]
+        [InlineData("    case\n        forbid reference System.Console\n    case \"files\"\n        message \"{nope}\"\n        forbid reference System.IO.File\n", "NOSFY003", "Unknown placeholder '{nope}'")]
         public void Reports_conditions_it_cannot_bind(string body, string id, string message)
         {
             var result = NosfyGenerator.Compile("Test.nosfy", "namespace Contoso.Bad\nrule BAD1 \"Title\"\n" + body);

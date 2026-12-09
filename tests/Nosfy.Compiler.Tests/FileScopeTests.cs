@@ -13,9 +13,8 @@ namespace Nosfy.Compiler.Tests
         private const string Rules = @"namespace Contoso.Checks
 
 rule TST001 ""Console only in tests""
-    effect
-        restrict System.Console
-        to file ""*Tests.cs""
+    forbid reference System.Console
+        outside file=""*Tests.cs""
 ";
 
         [Fact]
@@ -43,17 +42,15 @@ rule TST001 ""Console only in tests""
         }
 
         [Fact]
-        public async Task A_selector_under_to_tests_the_occurrences_document_too()
+        public async Task A_selector_under_outside_tests_the_occurrences_document_too()
         {
             const string rules = @"namespace Contoso.Checks
 
-selector TestCode
-    file ""*Tests.cs""
+selector TestCode = file=""*Tests.cs""
 
 rule TST002 ""Console only in tests""
-    effect
-        restrict System.Console
-        to TestCode
+    forbid reference System.Console
+        outside TestCode
 ";
             var analyzer = GeneratorTests.BuildAnalyzerFromText("FileScope.nosfy", rules);
             var diagnostics = await GeneratorTests.Analyze(

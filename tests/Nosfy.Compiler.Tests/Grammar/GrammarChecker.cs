@@ -38,8 +38,8 @@ namespace Nosfy.Compiler.Tests.Grammar
         /// <summary>Productions implemented by the hand-written lexer, not interpreted.</summary>
         private static readonly ImmutableHashSet<string> Lexical = ImmutableHashSet.Create(
             "Identifier", "IdentStart", "IdentPart", "String", "Escape",
-            "Integer", "CodeBlock", "Comment", "TemplateText", "TemplateChar", "Placeholder",
-            "Todo", "NEWLINE", "INDENT", "DEDENT");
+            "Integer", "InlineCode", "AttributeCode", "AttributeChar", "CodeBlock", "Comment",
+            "TemplateText", "TemplateChar", "Placeholder", "Todo", "NEWLINE", "INDENT", "DEDENT");
 
         /// <summary>Lexical productions the syntactic grammar refers to, and the token kind each matches.</summary>
         private static readonly ImmutableDictionary<string, string> Terminals = new Dictionary<string, string>
@@ -47,6 +47,8 @@ namespace Nosfy.Compiler.Tests.Grammar
             ["Identifier"] = "ident",
             ["String"] = "string",
             ["Integer"] = "int",
+            ["InlineCode"] = "inline",
+            ["AttributeCode"] = "attribute",
             ["CodeBlock"] = "code",
             ["NEWLINE"] = "newline",
             ["INDENT"] = "indent",
@@ -268,6 +270,53 @@ namespace Nosfy.Compiler.Tests.Grammar
 
                     i = text.IndexOf("```", k, StringComparison.Ordinal) + 3;
                     tokens.Add(Make("code", text.Substring(lineEnd + 1, k - lineEnd - 1), start, i));
+                }
+                else if (c == '`')
+                {
+                    var end = text.IndexOf('`', i + 1);
+                    var lineEnd = text.IndexOf('\n', i);
+                    if (end < 0 || (lineEnd >= 0 && end > lineEnd))
+                    {
+                        throw new LexError("unterminated inline code", Where(i));
+                    }
+
+                    tokens.Add(Make("inline", text.Substring(i + 1, end - i - 1), i, end + 1));
+                    i = end + 1;
+                }
+                else if (c == '[' && tokens.Count > 0 && tokens[^1] is { Kind: "kw", Value: "add" })
+                {
+                    // AttributeCode: to the matching ']' on the line, past strings and nested brackets.
+                    var j = i;
+                    var depth = 0;
+                    while (true)
+                    {
+                        if (j >= text.Length || text[j] == '\n')
+                        {
+                            throw new LexError("unterminated attribute", Where(i));
+                        }
+
+                        if (text[j] == '"')
+                        {
+                            j++;
+                            while (j < text.Length && text[j] != '"' && text[j] != '\n')
+                            {
+                                j += text[j] == '\\' ? 2 : 1;
+                            }
+                        }
+                        else if (text[j] == '[')
+                        {
+                            depth++;
+                        }
+                        else if (text[j] == ']' && --depth == 0)
+                        {
+                            break;
+                        }
+
+                        j++;
+                    }
+
+                    tokens.Add(Make("attribute", text.Substring(i + 1, j - i - 1), i, j + 1));
+                    i = j + 1;
                 }
                 else if (c == '"')
                 {

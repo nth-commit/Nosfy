@@ -54,7 +54,7 @@ namespace Nosfy.Compiler.Tests
         [Fact]
         public async Task A_file_with_syntax_errors_runs_no_examples()
         {
-            var result = await Run(Minimal.Replace("forbid System.Console", "forbid System.Console ,"));
+            var result = await Run(Minimal.Replace("forbid reference System.Console", "forbid reference System.Console ,"));
 
             Assert.Empty(result.Failures);
             Assert.Equal(0, result.Passed);

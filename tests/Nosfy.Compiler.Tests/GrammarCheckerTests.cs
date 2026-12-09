@@ -32,16 +32,16 @@ namespace Nosfy.Compiler.Tests
         [Fact]
         public void A_minimal_rule_parses()
         {
-            var result = Checker.Check("rule OK1 \"Title\"\n    forbid System.Console\n");
+            var result = Checker.Check("rule OK1 \"Title\"\n    forbid reference System.Console\n");
 
             Assert.Equal(CheckOutcome.Ok, result.Outcome);
-            Assert.Equal("ok (9 tokens)", result.Message);
+            Assert.Equal("ok (10 tokens)", result.Message);
         }
 
         [Theory]
-        [InlineData("rule BAD1 \"Title\"\n    forbid System.Console ,\n", "2:27: syntax error: got punct ','")]
+        [InlineData("rule BAD1 \"Title\"\n    forbid reference System.Console ,\n", "2:37: syntax error: got punct ','")]
         [InlineData("rule BAD1 \"Title\"\n    severity error\n", "syntax error")]
-        [InlineData("rule BAD1 \"Title\"\n    case\n        forbid System.Console\n", "syntax error")]
+        [InlineData("rule BAD1 \"Title\"\n    case\n        forbid reference System.Console\n", "syntax error")]
         public void Reports_syntax_errors(string rules, string expected)
         {
             var result = Checker.Check(rules);
@@ -51,23 +51,23 @@ namespace Nosfy.Compiler.Tests
         }
 
         [Theory]
-        [InlineData("rule OK1 \"Title\"\n    forbid System.Console\n")]
-        [InlineData("version 1\nrule OK1 \"Title\"\n    forbid System.Console\n")]
-        [InlineData("alias Out System.Console\nrule OK1 \"Title\"\n    forbid Out.Write\n")]
+        [InlineData("rule OK1 \"Title\"\n    forbid reference System.Console\n")]
+        [InlineData("version 1\nrule OK1 \"Title\"\n    forbid reference System.Console\n")]
+        [InlineData("alias Out = System.Console\nrule OK1 \"Title\"\n    forbid reference Out.Write\n")]
         public void A_file_needs_no_namespace_line(string rules) =>
             Assert.Equal(CheckOutcome.Ok, Checker.Check(rules).Outcome);
 
         [Theory]
-        [InlineData("rule BAD1 \"Title\" {\n    forbid System.Console\n}\n", "1:19: lexical error: unexpected character '{'")]
-        [InlineData("rule BAD1 \"Title\n    forbid System.Console\n", "1:11: lexical error: unterminated string")]
-        [InlineData("rule BAD1 \"Ti\\qtle\"\n    forbid System.Console\n", "1:14: lexical error: invalid escape in string")]
-        [InlineData("rule BAD1 \"Title\"\n    forbid System.Console\n    example ```\n        class C { }\n", "3:13: lexical error: unterminated code block")]
-        [InlineData("rule BAD1 \"Title\"\n    forbid System.Console\n    example ```", "3:13: lexical error: unterminated code block")]
-        [InlineData("rule BAD1 \"Title\"\n    forbid System.Console\n    example ```python\n        x\n        ```\n", "3:13: lexical error: unexpected code block info string 'python'")]
-        [InlineData("rule BAD1 \"Title\"\n    forbid System.Console /* open\n", "2:27: lexical error: unterminated comment")]
-        [InlineData("rule BAD1 \"Title\"\n\tforbid System.Console\n", "2:2: lexical error: indent with spaces, not tabs")]
-        [InlineData("rule BAD1 \"Title\"\n        forbid System.Console\n    severity error\n", "3:5: lexical error: indentation matches no enclosing line")]
-        [InlineData("rule BAD1 \"Title\"\n    forbid @ System.Console\n", "2:12: lexical error: invalid identifier")]
+        [InlineData("rule BAD1 \"Title\" {\n    forbid reference System.Console\n}\n", "1:19: lexical error: unexpected character '{'")]
+        [InlineData("rule BAD1 \"Title\n    forbid reference System.Console\n", "1:11: lexical error: unterminated string")]
+        [InlineData("rule BAD1 \"Ti\\qtle\"\n    forbid reference System.Console\n", "1:14: lexical error: invalid escape in string")]
+        [InlineData("rule BAD1 \"Title\"\n    forbid reference System.Console\n    example ```\n        class C { }\n", "3:13: lexical error: unterminated code block")]
+        [InlineData("rule BAD1 \"Title\"\n    forbid reference System.Console\n    example ```", "3:13: lexical error: unterminated code block")]
+        [InlineData("rule BAD1 \"Title\"\n    forbid reference System.Console\n    example ```python\n        x\n        ```\n", "3:13: lexical error: unexpected code block info string 'python'")]
+        [InlineData("rule BAD1 \"Title\"\n    forbid reference System.Console /* open\n", "2:37: lexical error: unterminated comment")]
+        [InlineData("rule BAD1 \"Title\"\n\tforbid reference System.Console\n", "2:2: lexical error: indent with spaces, not tabs")]
+        [InlineData("rule BAD1 \"Title\"\n        forbid reference System.Console\n    severity error\n", "3:5: lexical error: indentation matches no enclosing line")]
+        [InlineData("rule BAD1 \"Title\"\n    forbid reference @ System.Console\n", "2:22: lexical error: invalid identifier")]
         public void Reports_lexical_errors(string rules, string expected)
         {
             var result = Checker.Check(rules);
@@ -79,7 +79,7 @@ namespace Nosfy.Compiler.Tests
         [Fact]
         public void Reports_an_indented_first_line()
         {
-            var result = Checker.Check("  rule OK1 \"Title\"\n    forbid System.Console\n");
+            var result = Checker.Check("  rule OK1 \"Title\"\n    forbid reference System.Console\n");
 
             Assert.Equal("1:3: lexical error: the first line must not be indented", result.Message);
         }

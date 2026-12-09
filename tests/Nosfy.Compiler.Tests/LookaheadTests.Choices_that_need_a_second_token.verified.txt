@@ -1,10 +1,5 @@
-FileBody, at ( NEWLINE Alias )*: NEWLINE Alias | what follows: both start NEWLINE
-FixAction: 'add' 'attribute' Template FixTarget? | 'add' Modifier FixTarget?: both start 'add'
-FixAction: 'remove' 'attribute' TypeRef FixTarget? | 'remove' 'statement': both start 'remove'
-FixAction: 'remove' 'attribute' TypeRef FixTarget? | 'remove' Modifier FixTarget?: both start 'remove'
-FixAction: 'remove' 'statement' | 'remove' Modifier FixTarget?: both start 'remove'
+FixAction: 'add' AttributeCode FixPlace? | 'add' Modifier FixPlace?: both start 'add'
+FixAction: 'remove' '[' TypeRef ']' FixPlace? | 'remove' Modifier FixPlace?: both start 'remove'
 FixBody, at ( NEWLINE FixAction )*: NEWLINE FixAction | what follows: both start NEWLINE
-FixTarget, in 'symbol' | 'site' | 'site' 'type': 'site' | 'site' 'type': both start 'site'
 GenericSuffix: '<' ','* '>' | '<' TypeArgument ( ',' TypeArgument )* '>': both start '<'
-Primary: Identifier | Pattern: both start Identifier
 RuleBody, at ( NEWLINE Example )*: NEWLINE Example | what follows: both start NEWLINE

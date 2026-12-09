@@ -33,7 +33,7 @@ namespace Nosfy.Compiler.Tests
             // The file may use features the binder doesn't support yet, so the setup is read from the syntax.
             var items = parse.File.Items.Select(i => i.Choice?.Value).ToList();
             var target = items.OfType<NosfyGrammar.TargetSyntax>().FirstOrDefault()?.String!.Text ?? TargetFrameworks.Default;
-            var preludes = items.OfType<NosfyGrammar.PreludeSyntax>().Select(p => new BoundPrelude(p.String?.Text, p.CodeBlock!.Text, p.CodeBlock.Span));
+            var preludes = items.OfType<NosfyGrammar.PreludeSyntax>().Select(p => new BoundPrelude(p.PreludeAssembly?.String?.Text, p.CodeBlock!.Text, p.CodeBlock.Span));
             var setup = ExampleSetup.Create(target, preludes);
             Assert.Empty(setup.Errors.Select(e => e.Error.ToString()));
 

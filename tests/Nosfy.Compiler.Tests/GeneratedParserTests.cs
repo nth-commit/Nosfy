@@ -39,7 +39,7 @@ namespace Nosfy.Compiler.Tests
             Assert.Equal(
                 new NosfyGrammar.Severity?[] { NosfyGrammar.Severity.Warning, NosfyGrammar.Severity.Error, NosfyGrammar.Severity.Warning, NosfyGrammar.Severity.Warning, NosfyGrammar.Severity.Warning },
                 rules.Select(r => r.Settings.Select(s => s.Choice?.Value).OfType<NosfyGrammar.SeveritySettingSyntax>().Single().Severity));
-            Assert.Equal(NosfyGrammar.VerbKind.Forbid, Assert.IsType<NosfyGrammar.VerbSyntax>(rules[0].RuleBody!.Effect!.Choice?.Value).Kind);
+            Assert.Equal(NosfyGrammar.EffectKind.Forbid, rules[0].RuleBody!.Effect!.Kind);
             Assert.Equal(
                 new[] { NosfyGrammar.ExampleKind.Example, NosfyGrammar.ExampleKind.Nonexample },
                 rules[0].RuleBody!.Examples.Select(e => e.Kind!.Value));
@@ -53,7 +53,7 @@ namespace Nosfy.Compiler.Tests
         [Fact]
         public void Leaves_a_rules_lines_out_of_order_to_the_binder()
         {
-            var inRule = "namespace Contoso.X\nrule X1 \"T\"\n    forbid System.Console\n    severity error\n";
+            var inRule = "namespace Contoso.X\nrule X1 \"T\"\n    forbid reference System.Console\n    severity error\n";
             var result = NosfyGrammar.Parse(Lexer.Lex(inRule, new List<NosfyDiagnostic>()));
 
             Assert.Empty(result.Diagnostics);
@@ -61,7 +61,7 @@ namespace Nosfy.Compiler.Tests
             Assert.IsType<NosfyGrammar.SettingSyntax>(NosfyGrammar.MisplacedSyntax.From(misplaced)!.Line.Value);
             Assert.Equal(new[] { "Settings come before the effect" }, ParserTests.SyntaxErrors(inRule).Select(d => d.Message));
 
-            var atTop = "namespace Contoso.X\nselector S\n    is System.Object\nseverity error\n";
+            var atTop = "namespace Contoso.X\nselector S\n    any System.Object\nseverity error\n";
             Assert.Single(NosfyGrammar.Parse(Lexer.Lex(atTop, new List<NosfyDiagnostic>())).Diagnostics);
         }
 
@@ -72,7 +72,7 @@ namespace Nosfy.Compiler.Tests
         [Fact]
         public void Lines_hold_each_line_and_the_errors_in_their_place()
         {
-            var text = "namespace Contoso.X\nrule X1 \"T\"\n    severity error\n    severity ,\n    )\n    forbid System.Console\n    category \"Style\"\n";
+            var text = "namespace Contoso.X\nrule X1 \"T\"\n    severity error\n    severity ,\n    )\n    forbid reference System.Console\n    category \"Style\"\n";
             var result = NosfyGrammar.Parse(Lexer.Lex(text, new List<NosfyDiagnostic>()));
             var file = NosfyGrammar.FileSyntax.From(result.Root)!;
             Assert.Equal(new[] { "HeaderSyntax", "FileBodySyntax" }, file.Lines.Select(l => l.Value!.GetType().Name));
@@ -100,6 +100,7 @@ namespace Nosfy.Compiler.Tests
 
             var items = file.FileBody!.Items.Select(i => i.Choice switch
             {
+                NosfyGrammar.AliasSyntax a => "alias " + a.Identifier!.Text,
                 NosfyGrammar.SelectorSyntax s => "selector " + s.Identifier!.Text,
                 NosfyGrammar.PreludeSyntax => "prelude",
                 NosfyGrammar.TargetSyntax => "target",
@@ -165,8 +166,8 @@ namespace Nosfy.Compiler.Tests
                 }
             }
 
-            Assert.Contains("ParenthesizedPrimarySyntax", cases);
-            Assert.Contains("SubstituteFixActionSyntax", cases);
+            Assert.Contains("DeclarationHeaderSyntax", cases);
+            Assert.Contains("ReplaceFixActionFixActionSyntax", cases);
             Assert.Contains("SymbolKind", cases);
 
             static void Read(object view)
@@ -185,77 +186,69 @@ namespace Nosfy.Compiler.Tests
             const string text =
                 "namespace Contoso\n" +
                 "\n" +
-                "selector Constants\n" +
-                "    field const case upper_snake\n" +
+                "selector Constants = const field\n" +
                 "\n" +
                 "rule TST001 \"Title\"\n" +
                 "    severity info\n" +
-                "    effect\n" +
-                "        forbid System.*.Console.**\n" +
-                "            parameters contains (int)\n" +
-                "        in (class or local_function)\n" +
+                "    require modifier public\n" +
+                "        on class\n" +
+                "            declared in System.*.Console.**\n" +
+                "            M(.., int)\n" +
+                "        inside class or local_function\n" +
                 "    fix \"Make it public\"\n" +
-                "        add public on site type\n" +
-                "        remove statement\n" +
-                "        substitute \"x\"\n";
+                "        add public to type\n" +
+                "        rename to \"x\"\n" +
+                "        replace with `x`\n";
             var result = NosfyGrammar.Parse(Lexer.Lex(text, new List<NosfyDiagnostic>()));
             Assert.Empty(result.Diagnostics);
             var items = NosfyGrammar.FileSyntax.From(result.Root)!.FileBody!.Items.Select(i => i.Choice?.Value).ToList();
             var selector = Assert.IsType<NosfyGrammar.SelectorSyntax>(items[0]);
             var rule = Assert.IsType<NosfyGrammar.RuleSyntax>(items[1]);
 
-            // Keyword enums, a Modifier flattened with Accessibility, and a case of NameTest.
-            var constants = Primaries(Assert.IsType<NosfyGrammar.LineSyntax>(selector.SelectorBlock!.SelectorItems.Single().Choice?.Value));
-            Assert.Equal(NosfyGrammar.SymbolKind.Field, constants[0]);
-            Assert.Equal(NosfyGrammar.Modifier.Const, constants[1]);
-            var nameTest = Assert.IsType<NosfyGrammar.NameTestSyntax>(constants[2]);
-            Assert.Equal(NosfyGrammar.Case.UpperSnake, Assert.IsType<NosfyGrammar.CaseNameTestSyntax>(nameTest.Choice?.Value).Case);
+            // A one-line selector; a declaration header with keyword enums, a Modifier flattened with Accessibility.
+            var header = Assert.IsType<NosfyGrammar.DeclarationHeaderSyntax>(Assert.Single(selector.Tests!.Tests).Choice?.Value);
+            Assert.Equal(
+                new object?[] { NosfyGrammar.Modifier.Const, NosfyGrammar.SymbolKind.Field },
+                header.HeaderParts.Select(p => p.Choice?.Value switch
+                {
+                    NosfyGrammar.Modifier m => (object?)m,
+                    NosfyGrammar.SymbolKind k => k,
+                    _ => null,
+                }));
 
-            // A union case named by its keyword, and a Kind for keywords inside a production.
+            // A union case named by its keyword, and an enum for a choice of keywords.
             Assert.Equal(NosfyGrammar.Severity.Info, Assert.IsType<NosfyGrammar.SeveritySettingSyntax>(rule.Settings.Single().Choice?.Value).Severity);
-            var effect = Assert.IsType<NosfyGrammar.EffectEffectSyntax>(rule.RuleBody!.Effect!.Choice?.Value);
-            var lines = effect.Node.First(NosfyGrammar.Kind.EffectBlock) is { } block
-                ? new NosfyGrammar.EffectBlockSyntax(block).Lines.Select(l => Assert.IsType<NosfyGrammar.EffectLineSyntax>(l.Value).Choice?.Value).ToList()
-                : throw new Xunit.Sdk.XunitException("No effect block");
-            var verb = Assert.IsType<NosfyGrammar.VerbSyntax>(lines[0]);
-            Assert.Equal(NosfyGrammar.VerbKind.Forbid, verb.Kind);
+            var effect = rule.RuleBody!.Effect!;
+            Assert.Equal(NosfyGrammar.EffectKind.Require, effect.Kind);
+            var lines = effect.Lines.Select(l => Assert.IsType<NosfyGrammar.EffectLineSyntax>(l.Value)).ToList();
+            var on = lines[0].Clause!;
+            var under = on.Line!.Block!.Lines.Select(l => Assert.IsType<NosfyGrammar.LineSyntax>(l.Value)).ToList();
 
-            // Options named by a comment: OneSegment, AnySegments, Parenthesized.
-            var pattern = Assert.IsType<NosfyGrammar.PatternSyntax>(Primaries(verb.Conditions!.ConditionLine!.OrExpr!).Single());
+            // Options named by a comment: OneSegment, AnySegments.
+            var declared = Assert.IsType<NosfyGrammar.DeclaredInTestTestSyntax>(Assert.Single(under[0].Tests!.Tests).Choice?.Value);
+            var pattern = Assert.IsType<NosfyGrammar.NameRefTestSyntax>(declared.Test!.Choice?.Value).Pattern!;
             Assert.Equal(
                 new[] { "NamePartSyntax", "OneSegmentPatternPartSyntax", "NamePartSyntax", "AnySegmentsPatternPartSyntax" },
                 pattern.PatternParts.Select(p => p.Choice?.Value!.GetType().Name));
-            var clause = Assert.IsType<NosfyGrammar.ClauseSyntax>(lines[1]);
-            Assert.Equal(NosfyGrammar.ClauseKind.In, clause.Kind);
-            var parenthesized = Assert.IsType<NosfyGrammar.ParenthesizedPrimarySyntax>(Assert.IsType<NosfyGrammar.PrimarySyntax>(Assert.Single(Factors(clause.Conditions!.ConditionLine!.OrExpr!)).Choice?.Value).Choice?.Value);
-            Assert.Equal(new object?[] { NosfyGrammar.SymbolKind.Class, NosfyGrammar.SymbolKind.LocalFunction }, Primaries(parenthesized.Line!));
 
-            // An optional keyword is a bool.
-            var parameters = Assert.IsType<NosfyGrammar.ParametersPrimarySyntax>(Primaries(verb.Conditions.ConditionBlock!.ConditionLines.Single().OrExpr!).Single());
-            Assert.True(parameters.Contains);
-            Assert.Equal("int", parameters.ParameterList!.TypeRefs.Single().NameParts.Single().Identifier!.Text);
+            // A parameter list, with '..' as its own option.
+            var parameters = Assert.IsType<NosfyGrammar.NameRefTestSyntax>(Assert.Single(under[1].Tests!.Tests).Choice?.Value).Parameters!;
+            Assert.Equal(2, parameters.Parameters.Count);
+            Assert.IsType<NosfyGrammar.TypeRefSyntax>(parameters.Parameters[1].Choice?.Value);
 
-            // Options that share a keyword, named by the keyword and what follows it; a typed token as a case.
+            // Alternatives on one line.
+            var inside = lines[1].Clause!;
+            Assert.Equal(2, inside.Line!.Tests!.Tests.Count);
+
+            // Options that share a keyword, named by the keyword and what follows it.
             var actions = rule.RuleBody.Fixes.Single().FixBody!.FixActions.Select(a => a.Choice?.Value).ToList();
-            var add = Assert.IsType<NosfyGrammar.AddModifierFixActionSyntax>(actions[0]);
+            var add = Assert.IsType<NosfyGrammar.AddModifierFixActionFixActionSyntax>(actions[0]);
             Assert.Equal(NosfyGrammar.Modifier.Public, add.Modifier);
-            Assert.Equal(NosfyGrammar.FixTargetKind.SiteType, add.FixTarget!.Kind);
-            Assert.IsType<NosfyGrammar.RemoveStatementFixActionSyntax>(actions[1]);
-            var substitute = Assert.IsType<NosfyGrammar.SubstituteFixActionSyntax>(actions[2]);
-            Assert.Equal("x", Assert.IsType<NosfyGrammar.StringToken>(substitute.Template!.Choice?.Value).Text);
+            Assert.Equal("to type", add.FixPlace!.Node.Words());
+            Assert.Equal("x", Assert.IsType<NosfyGrammar.RenameFixActionFixActionSyntax>(actions[1]).String!.Text);
+            var replace = Assert.IsType<NosfyGrammar.ReplaceFixActionFixActionSyntax>(actions[2]);
+            Assert.Equal("x", Assert.IsType<NosfyGrammar.InlineCodeToken>(replace.Template!.Choice?.Value).Text);
         }
-
-        /// <summary>The factors of a condition line's first alternative.</summary>
-        private static IReadOnlyList<NosfyGrammar.FactorSyntax> Factors(NosfyGrammar.OrExprSyntax or) => or.Terms[0].Factors;
-
-        /// <summary>The options of the primaries of a line, one per factor, with each 'or' alternative after the one before.</summary>
-        private static List<object?> Primaries(NosfyGrammar.LineSyntax line) => Primaries(line.OrExpr!);
-
-        private static List<object?> Primaries(NosfyGrammar.OrExprSyntax or) =>
-            or.Terms
-                .SelectMany(t => t.Factors)
-                .Select(f => Assert.IsType<NosfyGrammar.PrimarySyntax>(f.Choice?.Value).Choice?.Value)
-                .ToList();
 
         /// <summary>
         /// Syntax.From gives every node of every .nosfy file in the repository the view of its

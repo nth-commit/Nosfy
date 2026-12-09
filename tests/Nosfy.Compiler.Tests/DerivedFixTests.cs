@@ -23,10 +23,8 @@ namespace Nosfy.Compiler.Tests
             const string rules = @"namespace Contoso.Checks
 
 rule TST001 ""Flags read as questions""
-    effect
-        require prefix (""Is"" or ""Has"" or ""Can"") case pascal
-        when
-            property
+    require prefix=""Is""|""Has""|""Can"" capitalization=pascal_case
+        on property
             returns bool
 
     fix ""Rename to {expected}""
@@ -44,10 +42,8 @@ rule TST001 ""Flags read as questions""
             const string rules = @"namespace Contoso.Checks
 
 rule TST002 ""One type per file""
-    effect
-        require file ""{name}.cs""
-        when
-            type
+    require file=""{name}.cs""
+        on type
             not nested
 
     fix ""Rename file to {expected}""
@@ -62,9 +58,8 @@ rule TST002 ""One type per file""
             const string rules = @"namespace Contoso.Checks
 
 rule TST003 ""No I on classes""
-    effect
-        forbid prefix ""I""
-        when class
+    forbid prefix=""I""
+        on class
 
     fix ""Rename to {expected}""
 
@@ -84,10 +79,10 @@ rule TST004 ""No virtual members""
             const string rules = @"namespace Contoso.Checks
 
 rule TST005 ""Read the clock in UTC""
-    forbid System.DateTime.Now
+    forbid reference System.DateTime.Now
 
     fix ""Use UtcNow""
-        substitute ""$todo(\""Check the time zone\"", global::System.DateTime.UtcNow)""
+        replace with `$todo(""Check the time zone"", global::System.DateTime.UtcNow)`
 ";
             const string code = "public class Clock { public System.DateTime Read() => System.DateTime.Now; public System.DateTime Day() => /* TODO(TST005): Check the time zone */ System.DateTime.UtcNow; }";
             var (analyzer, _, doc) = Setup(rules, "Clock.cs", code);
@@ -105,16 +100,16 @@ rule TST005 ""Read the clock in UTC""
             const string rules = @"namespace Contoso.Checks
 
 rule TST006 ""Write output through Trace""
-    forbid System.Console.WriteLine
+    forbid reference System.Console.WriteLine
 
     fix ""Use Trace""
-        substitute ""global::System.Diagnostics.Trace.TraceInformation($todo(\""Pass the message\"", null), $todo(\""Pass the arguments\"", null))""
+        replace with `global::System.Diagnostics.Trace.TraceInformation($todo(""Pass the message"", null), $todo(""Pass the arguments"", null))`
 
 rule TST007 ""Read the clock in UTC""
-    forbid System.DateTime.Now
+    forbid reference System.DateTime.Now
 
     fix ""Use UtcNow""
-        substitute ""global::System.DateTime.UtcNow""
+        replace with `global::System.DateTime.UtcNow`
 ";
             const string code = "public class Greeter { public void Greet() => System.Console.WriteLine(\"Hello\"); public System.DateTime Read() => System.DateTime.Now; }";
             var fixedRoots = await AppliedAsync(rules, ("Greeter.cs", code));

@@ -22,12 +22,11 @@ selector Cached
     Contoso.Orders.Cache<_>
 
 rule ASM001 ""Bans""
-    effect
-        forbid Contoso.Orders.Order.Total or Cached
-        in Contoso.Orders.Api.Controller
+    forbid reference Contoso.Orders.Order.Total or Cached
+        inside Contoso.Orders.Api.Controller
 
 rule ASM002 ""Attributes""
-    forbid attribute Contoso.Orders.Audit
+    forbid [Contoso.Orders.Audit]
 ";
 
         private const string Orders = @"namespace Contoso.Orders
@@ -55,9 +54,9 @@ rule ASM002 ""Attributes""
             Assert.Equal(
                 new[]
                 {
-                    "NOSFY020: 'Contoso.Orders.Audit' in Checks.nosfy(19,22) isn't declared in Contoso.Orders",
+                    "NOSFY020: 'Contoso.Orders.Audit' in Checks.nosfy(18,13) isn't declared in Contoso.Orders",
                     "NOSFY020: 'Contoso.Orders.Cache<_>' in Checks.nosfy(11,5) isn't declared in Contoso.Orders",
-                    "NOSFY020: 'Contoso.Orders.Order.Total' in Checks.nosfy(15,16) isn't declared in Contoso.Orders",
+                    "NOSFY020: 'Contoso.Orders.Order.Total' in Checks.nosfy(14,22) isn't declared in Contoso.Orders",
                 },
                 (await Check("Contoso.Orders", "namespace Contoso.Orders { public class Order { } public class Cache { } public class Audit { } }")).OrderBy(d => d, System.StringComparer.Ordinal));
 
@@ -67,7 +66,7 @@ rule ASM002 ""Attributes""
                 new[]
                 {
                     "NOSFY020: 'Contoso.Orders.Api.**' in Checks.nosfy(7,14) matches nothing declared in Contoso.Orders.Api",
-                    "NOSFY020: 'Contoso.Orders.Api.Controller' in Checks.nosfy(16,12) isn't declared in Contoso.Orders.Api",
+                    "NOSFY020: 'Contoso.Orders.Api.Controller' in Checks.nosfy(15,16) isn't declared in Contoso.Orders.Api",
                     "NOSFY020: 'Contoso.Startup' in Checks.nosfy(8,14) isn't declared in Contoso.Orders.Api",
                 },
                 (await Check("Contoso.Orders.Api", "class Other { }")).OrderBy(d => d, System.StringComparer.Ordinal));
@@ -75,28 +74,28 @@ rule ASM002 ""Attributes""
         [Fact]
         public async Task A_name_and_a_provides_line_under_an_alias_are_checked_by_their_full_names() =>
             Assert.Equal(
-                new[] { "NOSFY020: 'Contoso.Orders.Missing' in Checks.nosfy(9,12) isn't declared in Contoso.Orders" },
+                new[] { "NOSFY020: 'Contoso.Orders.Missing' in Checks.nosfy(9,22) isn't declared in Contoso.Orders" },
                 await Check("Contoso.Orders", Orders, @"namespace Contoso.Checks
 
-alias Orders Contoso.Orders
+alias Orders = Contoso.Orders
 
 assembly ""Contoso.Orders""
     provides Orders.**
 
 rule ASM001 ""Bans""
-    forbid Orders.Missing or Orders.Order
+    forbid reference Orders.Missing or Orders.Order
 "));
 
         private const string Globs = @"namespace Contoso.Checks
 
-alias Orders Contoso.Orders
+alias Orders = Contoso.Orders
 
 assembly ""Contoso.Orders""
     provides Orders.**
 
 rule ASM001 ""Globs""
-    forbid Orders.Legacy.** or Orders.*.Total or Contoso.**.Infrastructure or **.Nothing
-        not (in Orders.**)
+    forbid reference Orders.Legacy.** or Orders.*.Total or Contoso.**.Infrastructure or **.Nothing
+        outside Orders.**
 ";
 
         [Fact]
@@ -108,8 +107,8 @@ rule ASM001 ""Globs""
             Assert.Equal(
                 new[]
                 {
-                    "NOSFY020: 'Contoso.Orders.*.Total' in Checks.nosfy(9,32) matches nothing declared in Contoso.Orders",
-                    "NOSFY020: 'Contoso.Orders.Legacy.**' in Checks.nosfy(9,12) matches nothing declared in Contoso.Orders",
+                    "NOSFY020: 'Contoso.Orders.*.Total' in Checks.nosfy(9,42) matches nothing declared in Contoso.Orders",
+                    "NOSFY020: 'Contoso.Orders.Legacy.**' in Checks.nosfy(9,22) matches nothing declared in Contoso.Orders",
                 },
                 (await Check("Contoso.Orders", "namespace Contoso.Orders { class Order { class Line { int Total; } } } namespace Contoso.Legacy { class Old { } }", Globs)).OrderBy(d => d, System.StringComparer.Ordinal));
 
@@ -123,7 +122,7 @@ assembly ""Contoso.Orders""
     provides Contoso.Ordres.**
 
 rule ASM001 ""A""
-    forbid System.Console
+    forbid reference System.Console
 "));
 
         [Fact]
@@ -137,7 +136,7 @@ assembly ""Contoso.Orders.Api""
     provides Contoso.Orders.Api.**
 
 rule ASM001 ""A""
-    forbid Contoso.Orders.**.Startup
+    forbid reference Contoso.Orders.**.Startup
 "));
 
         [Fact]
@@ -149,7 +148,7 @@ rule ASM001 ""A""
             Assert.Equal(
                 new[]
                 {
-                    "NOSFY020: 'System.Console' in Checks.nosfy(8,16) isn't declared in Contoso.Text",
+                    "NOSFY020: 'System.Console' in Checks.nosfy(7,22) isn't declared in Contoso.Text",
                 },
                 await Check("Contoso.Text", "namespace System.Text { class Local { } }", @"namespace Contoso.Checks
 
@@ -157,9 +156,8 @@ assembly ""Contoso.Text""
     provides System.**
 
 rule ASM001 ""A""
-    effect
-        forbid System.Console
-        in System.Text
+    forbid reference System.Console
+        inside System.Text
 "));
     }
 }
