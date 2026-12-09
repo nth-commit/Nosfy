@@ -34,6 +34,7 @@ nonexample ["description"] [file="path"] <code block>
 | `example` without spans | The rule reports at least once |
 | `nonexample` | The rule reports nothing |
 
+- Removing every span from an example changes what it checks: it then passes when the rule reports anywhere in its code. To see an example fail, as when checking that a rule catches a mistake, change its code or move a span.
 - The description is shown when the example fails. A [fix example](#fix-examples) can refer to an example by it.
 - `file="path"` is the example document's path, relative to the project. It defaults to `Example.cs`. Rules that test [files](names-and-files.md#files) need it.
 - Examples come after the effect and before the fixes.

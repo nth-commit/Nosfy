@@ -1728,6 +1728,7 @@ Edge cases:
 - Each example compiles with the file's preludes and packages, against its target, and is checked against this rule (or case) only. Compiler errors fail the example. Diagnostics of other rules are ignored.
 - An example also fails when the analyzer throws on its code.
 - A nonexample with `[| |]` spans fails.
+- Removing every span from an example changes what it checks: it then passes when the rule reports anywhere in its code. To see an example fail, as when checking that a rule catches a mistake, change its code or move a span.
 - A `becomes` block after a rule's example is an error: only an example inside a fix has one.
 
 ### 10.2 Fix examples
