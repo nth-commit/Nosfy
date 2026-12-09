@@ -35,7 +35,7 @@ rule FIX002 "No Serializable"
             public class Order { }
             ```
 
-// A failure names the example a fix refers to by its description.
+// A failure names the example a fix refers to by its place and its label.
 rule FIX003 "No NonSerialized"
     forbid [System.NonSerialized]
 

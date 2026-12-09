@@ -34,8 +34,7 @@ rule FIX001 "Write to the debugger"
             ```
 
 // Fixes that resolve the same code differently can each refer to one of the
-// rule's examples by its description. A fix's example with a description and
-// no code block applies the fix to that example's code.
+// rule's examples by its place. The count skips nonexamples.
 rule FIX002 "No Obsolete"
     forbid [System.Obsolete]
 
