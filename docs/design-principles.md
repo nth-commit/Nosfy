@@ -82,7 +82,7 @@ Reasoning: the two kinds of operand behave differently. A literal is compared as
 
 ### 2.6 Exact by default
 
-A type name means that type, everywhere: on a `reference` line, in `returns`, in a parameter list, in a type argument. Wider matches are spelled: `base X` for a strict base type, `any X` for X or a type derived from it, a glob for a set of names. A member name matches that member, its overrides and, for an interface member, its implementations, since a call through any of them reaches the same contract.
+A type name means that type, everywhere: on a `reference` line, in `returns`, in a parameter list, in a type argument. Wider matches are spelled: `base X` for a strict base type, `any X` for X or a type derived from it, a glob for a set of names. A member name matches that member, its overrides and, for an interface member, its implementations, since a call through any of them reaches the same contract. A method name matches every overload, generic ones included: a method name stands for a group of overloads, and `Enumerable.Cast` exists only as a generic method, so leaving them out would make a ban list write `<..>` on every generic method. A type name stands for one type, so `Task` and `Task<T>` stay apart.
 
 ```text
 forbid reference System.Exception

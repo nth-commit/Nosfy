@@ -1,5 +1,17 @@
 target "net8.0"
 
+prelude ```
+    namespace Contoso
+    {
+        public static class Conv
+        {
+            public static object To(object value) => value;
+            public static T To<T>(object value) => (T)value;
+            public static T To<T, U>(U value) => default;
+        }
+    }
+    ```
+
 // '..' among type arguments stands for any run of them, none included, as it does
 // in a parameter list. 'System.Action<..>' is every Action, the non-generic one
 // too, and 'System.Func<.., bool>' every Func whose last type argument is bool.
@@ -79,5 +91,68 @@ selector EveryTask
             public System.Threading.Tasks.Task [|Run|]() => null;
             public System.Threading.Tasks.Task<int> [|Load|]() => null;
             public void Stop() { }
+        }
+        ```
+
+// A method name without type arguments is every overload, the generic ones too.
+// '_' narrows it to one arity, and '..' is every arity, as the plain name is.
+rule ARI002 "Every overload of a method"
+    forbid reference Contoso.Conv.To
+
+    example ```
+        public static class Uses
+        {
+            public static void M()
+            {
+                Contoso.Conv.[|To|](1);
+                Contoso.Conv.[|To<int>|](1);
+                Contoso.Conv.[|To<int, int>|](1);
+            }
+        }
+        ```
+
+rule ARI003 "One arity of a generic method"
+    forbid reference Contoso.Conv.To<_>
+
+    example ```
+        public static class Uses
+        {
+            public static void M()
+            {
+                Contoso.Conv.To(1);
+                Contoso.Conv.[|To<int>|](1);
+                Contoso.Conv.To<int, int>(1);
+            }
+        }
+        ```
+
+rule ARI004 "Every arity of a method"
+    forbid reference Contoso.Conv.To<..>
+
+    example ```
+        public static class Uses
+        {
+            public static void M()
+            {
+                Contoso.Conv.[|To|](1);
+                Contoso.Conv.[|To<int>|](1);
+                Contoso.Conv.[|To<int, int>|](1);
+            }
+        }
+        ```
+
+rule ARI005 "A generic method with a type argument"
+    forbid reference Contoso.Conv.To<.., int>
+
+    example ```
+        public static class Uses
+        {
+            public static void M()
+            {
+                Contoso.Conv.To(1);
+                Contoso.Conv.[|To<int>|](1);
+                Contoso.Conv.To<int, string>("a");
+                Contoso.Conv.[|To<string, int>|](1);
+            }
         }
         ```

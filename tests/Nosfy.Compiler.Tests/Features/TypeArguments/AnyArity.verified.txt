@@ -1,53 +1,89 @@
-reported ARI001 (warning) (13,22): Every arity, none included
-  13 |             System.[|Action|] a;
+reported ARI001 (warning) (25,22): Every arity, none included
+  25 |             System.[|Action|] a;
      |                      ^^^^^^
 
-reported ARI001 (warning) (14,22): Every arity, none included
-  14 |             System.[|Action<int>|] b;
+reported ARI001 (warning) (26,22): Every arity, none included
+  26 |             System.[|Action<int>|] b;
      |                      ^^^^^^^^^^^
 
-reported ARI001 (warning) (15,22): Every arity, none included
-  15 |             System.[|Action<int, string>|] c;
+reported ARI001 (warning) (27,22): Every arity, none included
+  27 |             System.[|Action<int, string>|] c;
      |                      ^^^^^^^^^^^^^^^^^^^
 
-matched Predicates (27,40): method C.Always()
-  27 |             public System.Func<bool> [|Always|]() => null;
+reported ARI002 (warning) (107,32): Every overload of a method
+ 107 |                 Contoso.Conv.[|To|](1);
+     |                                ^^
+
+reported ARI002 (warning) (108,32): Every overload of a method
+ 108 |                 Contoso.Conv.[|To<int>|](1);
+     |                                ^^^^^^^
+
+reported ARI002 (warning) (109,32): Every overload of a method
+ 109 |                 Contoso.Conv.[|To<int, int>|](1);
+     |                                ^^^^^^^^^^^^
+
+reported ARI003 (warning) (123,32): One arity of a generic method
+ 123 |                 Contoso.Conv.[|To<int>|](1);
+     |                                ^^^^^^^
+
+reported ARI004 (warning) (137,32): Every arity of a method
+ 137 |                 Contoso.Conv.[|To|](1);
+     |                                ^^
+
+reported ARI004 (warning) (138,32): Every arity of a method
+ 138 |                 Contoso.Conv.[|To<int>|](1);
+     |                                ^^^^^^^
+
+reported ARI004 (warning) (139,32): Every arity of a method
+ 139 |                 Contoso.Conv.[|To<int, int>|](1);
+     |                                ^^^^^^^^^^^^
+
+reported ARI005 (warning) (153,32): A generic method with a type argument
+ 153 |                 Contoso.Conv.[|To<int>|](1);
+     |                                ^^^^^^^
+
+reported ARI005 (warning) (155,32): A generic method with a type argument
+ 155 |                 Contoso.Conv.[|To<string, int>|](1);
+     |                                ^^^^^^^^^^^^^^^
+
+matched Predicates (39,40): method C.Always()
+  39 |             public System.Func<bool> [|Always|]() => null;
      |                                        ^^^^^^
 
-matched Predicates (28,45): method C.IsEven()
-  28 |             public System.Func<int, bool> [|IsEven|]() => null;
+matched Predicates (40,45): method C.IsEven()
+  40 |             public System.Func<int, bool> [|IsEven|]() => null;
      |                                             ^^^^^^
 
-matched Predicates (29,53): method C.Matches()
-  29 |             public System.Func<int, string, bool> [|Matches|]() => null;
+matched Predicates (41,53): method C.Matches()
+  41 |             public System.Func<int, string, bool> [|Matches|]() => null;
      |                                                     ^^^^^^^
 
-matched GenericActions (43,41): method C.One()
-  43 |             public System.Action<int> [|One|]() => null;
+matched GenericActions (55,41): method C.One()
+  55 |             public System.Action<int> [|One|]() => null;
      |                                         ^^^
 
-matched GenericActions (44,46): method C.Two()
-  44 |             public System.Action<int, int> [|Two|]() => null;
+matched GenericActions (56,46): method C.Two()
+  56 |             public System.Action<int, int> [|Two|]() => null;
      |                                              ^^^
 
-matched TakesAnAction (53,27): method C.Plain(Action)
-  53 |             public void [|Plain|](System.Action a) { }
+matched TakesAnAction (65,27): method C.Plain(Action)
+  65 |             public void [|Plain|](System.Action a) { }
      |                           ^^^^^
 
-matched TakesAnAction (54,27): method C.Typed(Action<int>)
-  54 |             public void [|Typed|](System.Action<int> a) { }
+matched TakesAnAction (66,27): method C.Typed(Action<int>)
+  66 |             public void [|Typed|](System.Action<int> a) { }
      |                           ^^^^^
 
-matched TaskOfPredicate (66,74): method C.Load()
-  66 |             public System.Threading.Tasks.Task<System.Func<int, bool>> [|Load|]() => null;
+matched TaskOfPredicate (78,74): method C.Load()
+  78 |             public System.Threading.Tasks.Task<System.Func<int, bool>> [|Load|]() => null;
      |                                                                          ^^^^
 
-matched EveryTask (79,50): method C.Run()
-  79 |             public System.Threading.Tasks.Task [|Run|]() => null;
+matched EveryTask (91,50): method C.Run()
+  91 |             public System.Threading.Tasks.Task [|Run|]() => null;
      |                                                  ^^^
 
-matched EveryTask (80,55): method C.Load()
-  80 |             public System.Threading.Tasks.Task<int> [|Load|]() => null;
+matched EveryTask (92,55): method C.Load()
+  92 |             public System.Threading.Tasks.Task<int> [|Load|]() => null;
      |                                                       ^^^^
 
-Examples: 6 passed, 0 failed.
+Examples: 10 passed, 0 failed.

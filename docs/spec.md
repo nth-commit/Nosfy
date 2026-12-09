@@ -519,7 +519,7 @@ The example runner checks each name without wildcards against the examples' comp
 
 Edge cases:
 
-- A method name without a parameter list matches every overload.
+- A method name without a parameter list matches every overload, generic ones included. Type arguments narrow it: `M<_>` is the overloads with one type parameter, and `M<..>` every overload, as `M` is.
 - Outside a type argument, a type declared in the global namespace, such as `Program`, can be named only through an alias: `alias Entry = Program`. See section 13.
 
 ## 4. Rule metadata
@@ -1071,7 +1071,7 @@ Edge cases:
 - A type argument written as a name matches by identity, not through base types or conversions: `IHandler<object>` doesn't match `IHandler<string>`; `IHandler<any object>` does.
 - A type parameter is a type argument of its own. `IHandler<Command, _>` doesn't match `IHandler<TRequest, int>`.
 - Nullable annotations don't count: `IHandler<string>` matches `IHandler<string?>`.
-- A generic method's name takes type arguments the same way: `System.Linq.Enumerable.Cast<int>`.
+- A generic method's name takes type arguments the same way: `System.Linq.Enumerable.Cast<int>`, and `Cast<_>` for the overloads with one type parameter.
 - Only a name's last segment may have type arguments other than `_`. `Task<_>.Result` names the property on every construction of `Task<T>`; `Task<int>.Result` is NOSFY002.
 - The example runner checks that each type argument names a type.
 
