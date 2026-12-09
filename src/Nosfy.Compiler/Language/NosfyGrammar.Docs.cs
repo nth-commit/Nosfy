@@ -37,10 +37,10 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// An <c>access=</c> value: the accessibility C# works out, defaults
-        /// included. Each value is that accessibility alone, so
-        /// <c>access=internal</c> doesn't hold for <c>protected internal</c>;
-        /// that one is <c>access=protected_internal</c>.
+        /// An <c>access=</c> value: the accessibility keywords a declaration
+        /// writes, or <c>none</c> for none, whatever C# makes of it. Each value
+        /// is those keywords alone, so <c>access=internal</c> doesn't hold for
+        /// <c>protected internal</c>; that one is <c>access=protected_internal</c>.
         /// </remarks>
         public sealed partial class AccessSyntax
         {
@@ -253,8 +253,9 @@ namespace Nosfy.Compiler.Language
 
         /// <remarks>
         /// A base class or interface of the symbol, at any depth, matches the
-        /// test. Each base type is tested on its own, so <c>base abstract class</c>
-        /// works. A type parameter has its constraints.
+        /// test. Each base type is tested on its own, so <c>base class modifier=abstract</c>
+        /// works. A type parameter has its constraints. The operand is the rest
+        /// of the line, so <c>base A or B</c> is <c>base (A or B)</c>.
         /// </remarks>
         public sealed partial class BaseTestTestSyntax
         {
@@ -330,8 +331,9 @@ namespace Nosfy.Compiler.Language
         /// kind, an attribute, <c>modifier=</c>, <c>access=</c>, <c>file=</c>
         /// and a name's facets. <c>type not nested</c>,
         /// <c>class not modifier=abstract access=public</c>. A <c>not</c>
-        /// takes the test after it, or all of a name's facets, which stand
-        /// side by side. A parameter list may follow the last test, and goes
+        /// takes the test after it. A name's facets stand side by side, and a
+        /// <c>not</c> before several of them takes them in parentheses:
+        /// <c>not (prefix="I" capitalization=pascal_case)</c>. A parameter list may follow the last test, and goes
         /// with it: <c>method(.., Contoso.Order, ..)</c>.
         /// </remarks>
         public sealed partial class DeclarationHeaderSyntax
@@ -343,6 +345,14 @@ namespace Nosfy.Compiler.Language
         /// declares the symbol. <c>{name}</c> is the symbol's simple name.
         /// </remarks>
         public sealed partial class FileHeaderPartHeaderPartSyntax
+        {
+        }
+
+        /// <remarks>
+        /// A name's facets in parentheses, after <c>not</c>: the <c>not</c>
+        /// takes them all.
+        /// </remarks>
+        public sealed partial class FacetGroupHeaderPartHeaderPartSyntax
         {
         }
 

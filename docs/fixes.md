@@ -50,7 +50,7 @@ A fix without actions is derived from the effect:
 | `require [A]` | Add `[A]` |
 | `forbid [A]` | Remove the attribute |
 | `require modifier=K` | Add `K` |
-| `require access=A` | Replace the declaration's access keywords with `A` |
+| `require access=A` | Write `A` in place of the declaration's access keywords, or add it where it has none |
 | `forbid modifier=K` | Remove `K` |
 | `require` with name tests | Rename to `{expected}`. One code action per alternative when a facet has several |
 | `forbid prefix="P"` | Rename without the prefix |

@@ -41,7 +41,7 @@ A line holds one test, an `or` chain of single tests, or tests that take no oper
 - Tests that take no operand share a line, and each holds: a kind, `[A]`, `modifier=`, `access=`, `file=` and the facets of one name. `type not nested`, `class not modifier=abstract access=public`, `[Xunit.Fact] method`.
 - An `or` chain joins single tests: `System.DateTime.Now or System.DateTime.UtcNow`. A side of `or` can't be tests that share a line, since `method or property not modifier=static` would read two ways; write `either` with one alternative on each line.
 
-A test that takes an operand (`base`, `any`, `returns`, `declared in`), a name or pattern, `custom`, and a selector name each go on a line of their own. Parentheses never group tests: they only hold a [parameter list](#parameter-lists).
+A test that takes an operand (`base`, `any`, `returns`, `declared in`), a name or pattern, `custom`, and a selector name each go on a line of their own. Parentheses hold a [parameter list](#parameter-lists), and a name's facets after `not`: `not (prefix="I" capitalization=pascal_case)`. They group nothing else.
 
 A `custom` test runs after the tests beside it, whatever order they are written in, so it sees only symbols they accept. Two `custom` tests keep their written order.
 
@@ -57,7 +57,7 @@ A `custom` test runs after the tests beside it, whatever order they are written 
 | `WriteLine(string)`, `method(.., Order, ..)` | A method, constructor or indexer with those parameter types. See [Parameter lists](#parameter-lists) |
 | `class`, `method`, … | A symbol of that kind. See [Kinds](#kinds) |
 | `modifier=static` | A declaration that writes the keyword `static`. See [Modifiers and accessibility](#modifiers-and-accessibility) |
-| `access=public` | A symbol whose accessibility is public. See [Modifiers and accessibility](#modifiers-and-accessibility) |
+| `access=public` | A declaration that writes the keyword `public`. See [Modifiers and accessibility](#modifiers-and-accessibility) |
 | `[Xunit.Fact] method access=public`, `type not nested` | Each test on the line holds. See [Tests that share a line](#tests-that-share-a-line) |
 | `[T]` | A declaration with an attribute of type `T`, or of a type deriving from it |
 | `base T` | A type with a base class or interface, at any depth, that matches `T`. See [Base types and `any`](#base-types-and-any) |
@@ -69,9 +69,7 @@ A `custom` test runs after the tests beside it, whatever order they are written 
 | `file="G"` | A symbol declared in a document whose name matches. See [Files](names-and-files.md#files) |
 | `custom Name` | A C# method in the analyzers project returns true. See [Custom code](custom.md) |
 
-The operand of `base`, `any`, `declared in` and `returns` is a test on its own: `base Microsoft.AspNetCore.Mvc.ControllerBase`, `returns either …`, `base abstract class`. So are both sides of a [conversion](rules.md#conversions), and the operand of each [clause](#clauses).
-
-`or` joins whole tests, so `base A or B` reads as `(base A) or B`. Write `base A or base B` for a type with either base.
+The operand of `base`, `any`, `declared in` and `returns` is the rest of the line, as a [clause](#clauses)'s is: `base Microsoft.AspNetCore.Mvc.ControllerBase`, `returns either …`, `base class modifier=abstract`. So `base A or B` is `base (A or B)`, a type with either base, and `base A or base B` is an error that asks for one `base`. The innermost keyword takes the line: `not base A or B` is `not (base (A or B))`. To join a `base` test with another test by `or`, put the `base` test last: `B or base A`.
 
 ### Symbol names
 
@@ -81,7 +79,7 @@ A dotted name without wildcards names a symbol, resolved like a C# `cref`: the l
 - A member matches itself and its overrides. An interface member also matches its implementations, implicit or explicit, so `System.IDisposable.Dispose` matches `Connection.Dispose` in a class that implements `IDisposable`. A method that happens to share the name, in a class that doesn't implement the interface, doesn't match.
 - A namespace matches itself, not the namespaces inside it. `Contoso.Orders.**` covers those, and so does `declared in Contoso.Orders` for the symbols in them.
 - A method name matches every overload. Narrow it with a parameter list: `System.Console.WriteLine(string)`.
-- A generic name without type arguments matches the name at every arity: `System.Collections.Generic.List` covers `List<T>`. A generic name's type arguments are tests of one type each. See [Type arguments](#type-arguments).
+- A generic name without type arguments matches the name at every arity: `System.Collections.Generic.List` covers `List<T>`. A name that is also a non-generic type is that type alone: `System.Threading.Tasks.Task` isn't `Task<int>`, and NOSFY014 warns about it. `any System.Threading.Tasks.Task` covers both, as `Task<T>` derives from `Task`; `System.Action or System.Action<_>` names both where the generic type doesn't derive. A generic name's type arguments are tests of one type each. See [Type arguments](#type-arguments).
 - A single identifier is a selector, an alias or a C# type keyword (`bool`, `byte`, `sbyte`, `char`, `decimal`, `double`, `float`, `int`, `uint`, `nint`, `nuint`, `long`, `ulong`, `short`, `ushort`, `object`, `string`, `void`). A type outside any namespace needs an alias: `alias Entry = Program`, then `Entry`.
 
 ### Type arguments
@@ -198,7 +196,11 @@ A parameter list follows a name or a declaration header: `System.Console.WriteLi
 
 A symbol from a referenced assembly has no declaration to read. It writes a keyword when the compiler records it and C# doesn't imply it, by the list above. `async` and `partial` don't survive compilation, so they never hold for one.
 
-`access=A` holds for a symbol whose accessibility is `A`, as C# works it out: a member without a keyword is private, a top-level type is internal, and an interface member is public. The values are `public`, `internal`, `protected`, `private`, `private_protected` and `protected_internal`. Each matches that accessibility alone: `access=internal` doesn't hold for `protected internal`. Parameters, locals and namespaces have no accessibility.
+`access=A` holds for a declaration that writes the accessibility keywords `A`. The values are `public`, `internal`, `protected`, `private`, `private_protected`, `protected_internal` and `none`. Each matches those keywords alone: `access=internal` doesn't hold for `protected internal`. `access=none` holds for a declaration that writes no accessibility keyword, whatever C# makes of it: a member without one, which is private, a top-level type without one, which is internal, an interface member, and every parameter, local and namespace. For what C# makes private, write `access=private|none`.
+
+A symbol from a referenced assembly writes the accessibility the compiler records, except where C# implies it: an interface or enum member's `public`, and an accessor's when it is its property's.
+
+Both tests check the code as it is written, so a rule says what a reader sees on the declaration. See [What Nosfy describes](architecture.md#what-nosfy-describes).
 
 Both take alternatives with `|`: `modifier=static|const`, `access=internal|private`. Either holds when one of the alternatives does.
 
@@ -214,7 +216,7 @@ type not nested
 interface prefix="I" capitalization=pascal_case file="I*.cs"
 ```
 
-`not` takes the one test after it: `not class access=public` holds for a public symbol that isn't a class. A name's facets are one test, since the capitalization is checked after the prefix comes off, so they stand side by side, and a `not` before the first takes them all: `type not prefix="I" capitalization=pascal_case`. Docs and samples write the kind first, then attributes, then `key=` tests.
+`not` takes the one test after it: `not class access=public` holds for a public symbol that isn't a class. A name's facets are one test, since the capitalization is checked after the prefix comes off, so they stand side by side. A `not` before several of them takes them in parentheses: `type not (prefix="I" capitalization=pascal_case)`. Without the parentheses it is an error, since it would read as negating the first facet alone. `not prefix="I"`, with one facet, needs none. Docs and samples write the kind first, then attributes, then `key=` tests.
 
 A parameter list may follow the last test, and goes with it: `access=public method(.., System.Threading.CancellationToken)`. Anything else, such as a name, goes on a line of its own under it.
 
@@ -340,7 +342,7 @@ selector Handler
 
 - A selector written with `=` has one line of tests, and only examples under it. For more lines, leave out the `=`.
 - A selector is used by its name, wherever a test goes: in an occurrence, a clause or another selector.
-- Selectors may be declared in any order. Names are unique, and aliases share them. A selector that refers to itself, directly or through other selectors, is an error at the reference that closes the loop. A reference to an undefined selector is an error.
+- Selectors may be declared in any order. Names are unique, and aliases share them. A selector can't have the name of a type or namespace the examples see, since the name would mean two things (NOSFY011). A selector that refers to itself, directly or through other selectors, is an error at the reference that closes the loop. A reference to an undefined selector is an error.
 - A selector tests the symbol in the position where it is used. In a reference, that is the referenced symbol, and the selector's `declared in` tests the declarations around that symbol, not around the reference.
 - A clause in a selector is an error: a selector tests a symbol on its own. To test the declarations around it, write `declared in`.
 - A selector's examples come after its tests. See [Selector examples](examples.md#selector-examples).

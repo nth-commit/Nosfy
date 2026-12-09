@@ -78,7 +78,7 @@ require <part>
 | `forbid` | Each occurrence that matches |
 | `require` | Each declaration that `on` matches and that lacks the part |
 
-An effect is a verb and an occurrence on one line, then the lines indented under the verb, in any order. A line that starts with `on`, `inside`, `outside`, `via`, `not via` or `where` is a clause. Any other line is a test that narrows the occurrence: the referenced symbol, a conversion's value type, or the base type of `require base`. A part of a declaration, such as a modifier, has nothing to narrow, so the lines under it are clauses only. An effect with no clauses is one line. One effect has one occurrence; for several checks under one ID, use [`case`](#cases).
+An effect is a verb and an occurrence on one line, then the lines indented under the verb: first the tests that narrow the occurrence, then the clauses, in any order. A line that starts with `on`, `inside`, `outside`, `via`, `not via` or `where` is a clause. Any other line is a test that narrows the occurrence: the referenced symbol, a conversion's value type, or the base type of `require base`. A part of a declaration, such as a modifier, has nothing to narrow, so the lines under it are clauses only. An effect with no clauses is one line. One effect has one occurrence; for several checks under one ID, use [`case`](#cases). A test after a clause is an error, since it is likely a refinement of that clause one level short: indent it under the clause's line to test what the clause tests.
 
 ```text
 forbid reference System.Console
@@ -128,7 +128,7 @@ The occurrence describes what the rule reports. It is one of these:
 | An accessibility | `access=A`, one value | `require` |
 | A name | `prefix=`, `suffix=`, `word=`, `capitalization=`, side by side on one line. See [Names](names-and-files.md) | `forbid`, `require` |
 | A file | `file="G"`, one glob. See [Files](names-and-files.md#files) | `forbid`, `require` |
-| A base type | `base X`, or `base X or base Y`. See [require](#require) | `require` |
+| A base type | `base X`, or `base X or Y`. See [require](#require) | `require` |
 
 A reference's tests go after `reference` and on the test lines under the verb, and all test the referenced symbol. A reference matches its symbol by name: a type name is that type alone, and a member name is that member, its overrides and, for an interface member, its implementations. `any X` includes the types that derive from or implement X. A conversion's tests test the two types, and the test lines under the verb refine the value's type.
 
@@ -167,13 +167,13 @@ require suffix="Async"
             TestMethod
             **.Main
 
-require base Contoso.IHandler<_> or base Contoso.IHandler<_, _>
+require base Contoso.IHandler<_> or Contoso.IHandler<_, _>
     on class
         base Contoso.IValidator<_>
 ```
 
 - The occurrence must be a part. A `require` of a reference or a conversion is an error.
-- `require base X` reports a declaration with no base class or interface matching X, however far up: directly, through a base class or through another interface. X is a test of its own, as the operand of `base` is anywhere, so selectors, `_` and closed type arguments work. `base X or base Y` requires either.
+- `require base X` reports a declaration with no base class or interface matching X, however far up: directly, through a base class or through another interface. X is a test of its own, as the operand of `base` is anywhere, so selectors, `_` and closed type arguments work. `base X or Y` requires either.
 - The `base` on the `require` line is the occurrence, and a `base` under `on` tests the declaration. Above, the class must implement a handler because it implements a validator.
 - It needs `on` to name the declarations it checks, as in `on class`.
 - It tests only declarations that can carry the part:
@@ -187,7 +187,7 @@ require base Contoso.IHandler<_> or base Contoso.IHandler<_, _>
   | File | A top-level type |
   | `base` | A class, struct, record or interface, other than a static class |
 
-- `require modifier=const` is an error, since adding the keyword can't make a const. `forbid access=` is not supported (NOSFY002): a default accessibility has no keyword to flag, so test `access=` under `on`, or `require` the accessibility each declaration must have. `require word=` is an error, since no name follows from it; require a `prefix=` or `suffix=` instead. `require file=` with a wildcard is an error for the same reason.
+- `require modifier=const` is an error, since adding the keyword can't make a const. `forbid access=` is not supported (NOSFY002): test `access=` under `on`, or `require` the accessibility each declaration must have. `require access=A` reports a declaration that doesn't write `A`, a class that leaves its keyword out included, and its fix writes `A`. `require access=none` is an error, since there is no keyword to add. `require word=` is an error, since no name follows from it; require a `prefix=` or `suffix=` instead. `require file=` with a wildcard is an error for the same reason.
 - When kinds, `base` tests, parameter lists and selectors under `on` show that none of the declarations can write the modifier, the rule is an error, as in `require modifier=sealed` with `on namespace`. The same holds for `forbid modifier=`, for a `file=` occurrence on declarations that include no type, and for `require base` on declarations that include no class, struct or interface.
 - A `base` part has no derived fix. `custom` fixes work.
 - `forbid base` is not supported yet (NOSFY002). To flag where a type is used as a base, write `forbid reference` with the type, or test `base` under `on`.
@@ -201,7 +201,7 @@ A type variable, as in `$T`, stands for a type argument that the declaration's o
 rule MIN010 "Implement a validator on its request's handler"
     message "{declaration} validates {$T} but doesn't handle it"
 
-    require base Contoso.IHandler<$T> or base Contoso.IHandler<$T, _>
+    require base Contoso.IHandler<$T> or Contoso.IHandler<$T, _>
         on class
             base Contoso.IValidator<$T>
 ```

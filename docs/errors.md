@@ -12,8 +12,9 @@ The compiler reports problems in a `.nosfy` file as build diagnostics, at their 
 | NOSFY004 | Error | Compiler | The compiler threw. This is a bug in Nosfy |
 | NOSFY005 | Warning | Compiler | A `custom` condition that no name narrows. See [Narrowing](custom.md#narrowing) |
 | NOSFY010 | Error | Example runner | An example or nonexample failed its check, or its code made the analyzer throw |
-| NOSFY011 | Error | Example runner | A name that doesn't resolve in the examples' compilation |
+| NOSFY011 | Error | Example runner | A name that doesn't resolve in the examples' compilation, or a selector with the name of a type or namespace there |
 | NOSFY012 | Error | Example runner | A [`package`](files.md#packages) restore that failed without a NuGet error, for example because `dotnet` couldn't start |
+| NOSFY014 | Warning | Example runner | A type name without type arguments that has generic types of the same name, as `System.Threading.Tasks.Task` has `Task<T>`. It doesn't warn when the rule also names one of them, or takes the name with `any` and they derive from it |
 | NOSFY013 | Error | Example runner | The analyzer assembly didn't load, most often because it references a newer Roslyn than the runner's. See [A newer Roslyn](integration.md#a-newer-roslyn) |
 | NOSFY020 | Error | The generated analyzer | A name that an [`assembly`](files.md#assemblies) item says the analyzed project provides, and that its source doesn't declare. Also a glob or `provides N.**` line that matches nothing its source declares |
 | `NU....` | Error | Example runner | A [`package`](files.md#packages) that doesn't restore, under NuGet's own ID |

@@ -70,7 +70,7 @@ A selector names a set of symbols. Rules use selectors, and selectors use other 
 | Glob over full names | `Contoso.**.Infrastructure`, `**.Main` |
 | Kind | `class`, `interface`, `method`, `property`, `parameter`, `local_function` |
 | Keyword as written | `modifier=static`, `modifier=static\|const`, `modifier=async` |
-| Accessibility, defaults included | `access=public`, `access=internal\|private` |
+| Accessibility keywords, as written | `access=public`, `access=private\|none` |
 | Tests that share a line | `class access=public modifier=static`, `[Xunit.Fact] method`, `type not nested` |
 | Base class or interface, at any depth | `base Microsoft.AspNetCore.Mvc.ControllerBase`, `base MediatR.IRequestHandler<_, _>` |
 | A type or what derives from it | `any System.Data.IDbConnection` |
