@@ -188,13 +188,15 @@ Angle brackets after a name segment hold one type argument per type parameter, s
 | A type name | That type, exactly |
 | `any X`, where X is a type name | X or a type derived from it |
 | `_` | Any type |
+| `..` | Any run of type arguments, none included |
 | `$T` | Any type, binding `$T` to it (section 2.8) |
 
 Edge cases:
 
 - Empty type arguments, as in `IHandler<>` or `IHandler<,>`, are an error that suggests `IHandler<_>` or `IHandler<_, _>`.
-- A type argument is one of the four forms above. An `or` chain, a kind or any other test is not a type argument.
-- A name without type arguments matches every arity of the generic name, unless a non-generic type has that name (section 6.1). `List<_>` matches the arity-1 `List` only.
+- A type argument is one of the five forms above. An `or` chain, a kind or any other test is not a type argument.
+- A name without type arguments is the type without them (section 6.1). `List<_>` matches the arity-1 `List` only.
+- `..` matches any run of type arguments, none included, as it does in a parameter list: `System.Action<..>` matches `Action` and every `Action<…>`, `System.Func<.., bool>` every `Func` whose last type argument is `bool`, and `System.Action<_, ..>` every `Action` with one type argument or more. It goes on a name's last part only, and not beside a type variable, on an attribute type or in a pattern with wildcards (NOSFY002).
 
 ### 2.8 Type variables
 
@@ -1035,7 +1037,7 @@ Edge cases:
 - A member name holds for the member and its overrides. An interface member's name also holds for its implementations, implicit or explicit, in types that implement the interface. A method of the same name in a type that doesn't implement it doesn't match. This holds in every position.
 - A namespace name holds for that namespace, not the namespaces under it. Use a glob, `Contoso.**`, or `declared in`.
 - A method name without a parameter list holds for every overload.
-- A generic name without type arguments holds at every arity: `System.Collections.Generic.List` covers `List<T>`. A name that is also a non-generic type is that type alone: `System.Threading.Tasks.Task` isn't `Task<int>`. The example runner warns about such a name (NOSFY014) unless the rule also names one of the generic types, or takes the name with `any` or `base` and the generic types derive from it. `base System.Threading.Tasks.Task` holds for a type deriving from `Task<int>`, since `Task<int>` derives from `Task`. A name in a parameter list gets no warning: a parameter is an exact type. `any System.Threading.Tasks.Task` covers both, as `Task<T>` derives from `Task`. `System.Action or System.Action<_>` names both where the generic type doesn't derive.
+- A name without type arguments is the type without them: `System.Threading.Tasks.Task` isn't `Task<int>`, and `System.Threading.Tasks.Task<..>` is both. A name that only generic types have, as `System.Collections.Generic.List`, names nothing; the example runner reports it (NOSFY011) and suggests `List<_>` or `List<..>`. The example runner warns about such a name (NOSFY014) unless the rule also names one of the generic types, or takes the name with `any` or `base` and the generic types derive from it. `base System.Threading.Tasks.Task` holds for a type deriving from `Task<int>`, since `Task<int>` derives from `Task`. A name in a parameter list gets no warning: a parameter is an exact type. The warning suggests `X<..>`, and `any X` too when the generic types derive from X.
 
 ### 6.2 Globs
 
@@ -1884,7 +1886,7 @@ TypeRef         ::= NamePart ( '.' NamePart )*
 NamePart        ::= IDENT GenericSuffix?
 GenericSuffix   ::= '<' ','* '>'                                   /* an error that suggests '_' */
                   | '<' TypeArgument ( ',' TypeArgument )* '>'
-TypeArgument    ::= TypeRef | 'any' TypeRef | '$' IDENT
+TypeArgument    ::= TypeRef | '..' | 'any' TypeRef | '$' IDENT
 QualifiedName   ::= IDENT ( '.' IDENT )*
 
 /* Fixes */
@@ -2109,6 +2111,7 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | --- | --- | --- |
 | A failing example | NOSFY010 | The rule's ID and the example's description, then what the check expected and found, as in `EXM001 example "marked in the wrong place": expected EXM001 at 'System' (3,28), but it was reported at 'Console' (3,35)` |
 | A name that doesn't resolve and that no `assembly` provides | NOSFY011 | `'System.Consol' doesn't name a namespace, type or member in the examples' references (netstandard2.0)` |
+| A name without type arguments that only generic types have | NOSFY011 | `'System.Collections.Generic.List' names only generic types, as System.Collections.Generic.List<T>, and a name without type arguments is a type without them; write 'System.Collections.Generic.List<_>' for that arity, or 'System.Collections.Generic.List<..>' for every arity` |
 | A name in brackets that isn't one attribute type | NOSFY011 | `'Annotations.Flag' is ambiguous between Contoso.Annotations.Flag and Contoso.Annotations.FlagAttribute; write the full name, with the 'Attribute' suffix for the type that has it` |
 | A selector named like a type or namespace the examples see | NOSFY011 | `Selector 'Handler' has the name of the type Handler in the examples' references (netstandard2.0) or preludes, so 'Handler' would mean two things; give the selector another name` |
 | A non-generic type name with generic types of the same name | NOSFY014 (warning) | `'System.Threading.Tasks.Task' is System.Threading.Tasks.Task alone, not System.Threading.Tasks.Task<TResult>; write 'any System.Threading.Tasks.Task' for both`, or for a generic type that doesn't derive from it, `… write 'System.Action or System.Action<_>' for both` |

@@ -81,7 +81,7 @@ A dotted name without wildcards names a symbol, resolved like a C# `cref`: the l
 - A member matches itself and its overrides. An interface member also matches its implementations, implicit or explicit, so `System.IDisposable.Dispose` matches `Connection.Dispose` in a class that implements `IDisposable`. A method that happens to share the name, in a class that doesn't implement the interface, doesn't match.
 - A namespace matches itself, not the namespaces inside it. `Contoso.Orders.**` covers those, and so does `declared in Contoso.Orders` for the symbols in them.
 - A method name matches every overload. Narrow it with a parameter list: `System.Console.WriteLine(string)`.
-- A generic name without type arguments matches the name at every arity: `System.Collections.Generic.List` covers `List<T>`. A name that is also a non-generic type is that type alone: `System.Threading.Tasks.Task` isn't `Task<int>`, and NOSFY014 warns about it. `any System.Threading.Tasks.Task` covers both, as `Task<T>` derives from `Task`; `System.Action or System.Action<_>` names both where the generic type doesn't derive. A generic name's type arguments are tests of one type each. See [Type arguments](#type-arguments).
+- A name without type arguments is the type without them: `System.Threading.Tasks.Task` isn't `Task<int>`, and NOSFY014 warns about it. `System.Threading.Tasks.Task<..>` covers every arity, and `any System.Threading.Tasks.Task` covers them too, as `Task<T>` derives from `Task`, with the types derived from either. A name that only generic types have, as `System.Collections.Generic.List`, names nothing, and the example runner asks for `List<_>` or `List<..>` (NOSFY011). A generic name's type arguments are tests of one type each. See [Type arguments](#type-arguments).
 - A single identifier is a selector, an alias or a C# type keyword (`bool`, `byte`, `sbyte`, `char`, `decimal`, `double`, `float`, `int`, `uint`, `nint`, `nuint`, `long`, `ulong`, `short`, `ushort`, `object`, `string`, `void`). A type outside any namespace needs an alias: `alias Entry = Program`, then `Entry`.
 
 ### Type arguments
@@ -93,6 +93,7 @@ A generic name writes a type argument for each of its type parameters. Each one 
 | `Contoso.Command` | That type, by identity |
 | `any Contoso.Command` | That type, or one that derives from it or implements it |
 | `_` | Any type |
+| `..` | Any run of type arguments, none included, as in a [parameter list](#parameter-lists) |
 | `$T` | Any type, bound to `$T`. See [Type variables](rules.md#type-variables) |
 
 | Name | Matches |
@@ -101,6 +102,9 @@ A generic name writes a type argument for each of its type parameters. Each one 
 | `Contoso.IHandler<Contoso.Command, _>` | Constructions whose first argument is `Command` |
 | `System.Collections.Generic.List<int>` | `List<int>` only |
 | `Contoso.IHandler<System.Collections.Generic.List<_>>` | `IHandler<List<T>>` for any `T` |
+| `System.Action<..>` | `Action` and every `Action<…>` |
+| `System.Func<.., bool>` | Every `Func` whose last type argument is `bool` |
+| `System.Action<_, ..>` | Every `Action<…>` with one type argument or more |
 
 - A type argument written as a name matches by identity. It doesn't match a type that derives from it or a conversion, so `IHandler<object>` doesn't match `IHandler<string>`; `IHandler<any object>` does. Nullable annotations don't count: `IHandler<string>` matches `IHandler<string?>`.
 - The name as a whole matches as any name does: a class has `base IHandler<Command, _>` when it, a base class or an interface it extends implements a matching construction.
@@ -109,6 +113,7 @@ A generic name writes a type argument for each of its type parameters. Each one 
 - A single identifier in a type argument is a C# type keyword, an alias or a type outside any namespace. Selectors don't apply there.
 - A generic method's name takes its type arguments the same way: `System.Linq.Enumerable.Cast<int>` matches a call of `Cast<int>`.
 - Only a name's last part may have type arguments other than `_`: `Task<_>.Result` names the property on every construction, and `Task<int>.Result` is not supported yet (NOSFY002). Nor are type arguments other than `_` on an attribute type or in a pattern with wildcards.
+- `..` matches any run of type arguments, as it matches parameters in a parameter list, so `X<..>` matches X with no type arguments too. It works on a name's last part only, and not beside a type variable, on an attribute type or in a pattern with wildcards (NOSFY002).
 - The empty form, as in `IHandler<,>`, is an error that suggests `IHandler<_, _>`.
 - A type variable, as in `$T`, works in a `require base`, where the `base` lines under `on` bind it and the occurrence uses it. See [Type variables](rules.md#type-variables). Anywhere else it is not supported yet (NOSFY002).
 - The [example runner](examples.md#when-examples-run) checks that each type argument names a type.

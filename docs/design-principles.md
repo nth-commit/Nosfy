@@ -91,7 +91,7 @@ forbid reference any System.Exception
 
 The first flags uses of `Exception` itself. The second also flags uses of `InvalidOperationException`.
 
-A name without type arguments that names only generic types matches them at every arity: `System.Collections.Generic.List` covers `List<T>`. A name that is also a non-generic type is that type alone, so `returns System.Threading.Tasks.Task` misses `Task<int>`. That is the most likely slip under this principle, so the example runner warns about it (NOSFY014) and suggests `any Task`, or `X or X<_>` where the generic type doesn't derive from X.
+A name without type arguments is the type without them, so `returns System.Threading.Tasks.Task` misses `Task<int>`. Every arity is spelled `Task<..>`, with `..` meaning any run of type arguments, as in a parameter list. Missing it is the most likely slip under this principle, so the example runner warns about it (NOSFY014) and suggests `Task<..>`. A name that only generic types have, as `System.Collections.Generic.List`, names no type, and the runner asks for `List<_>` or `List<..>`.
 
 Reasoning: a name that includes subtypes in some positions and not others makes one spelling mean two things. Exact is the reading a C# developer expects of a fully qualified name. A rule that needs more says so with one word, and its examples catch a missing `any` at build time when they cover it; the warning covers the case where they don't.
 
@@ -158,7 +158,7 @@ Reasoning: an example is the cheapest check that the text means what its author 
 | `type_parameter`, `local_function`, `local`, `parameter`, `namespace` | `.editorconfig` `applicable_kinds` | The kind names C# tooling already uses, spelled with `_`. |
 | `modifier=static`, `access=private_protected` | `.editorconfig` `required_modifiers` and `applicable_accessibilities` | A key with a value from a fixed set, and the same value names. `access=` tests the keywords written where `.editorconfig` uses the computed accessibility; see section 6. |
 | `[Xunit.Fact] method access=public` | C# source | The attribute in brackets and the kind read as the declaration they match. |
-| `WriteLine(string)`, `Join(.., char, ..)` | C# XML-doc `cref` signatures, and C# list patterns for `..` | A member is named as a `cref` names it. `..` reads as "any run", as in `[.., x, ..]`. |
+| `WriteLine(string)`, `Join(.., char, ..)`, `Func<.., bool>` | C# XML-doc `cref` signatures, and C# list patterns for `..` | A member is named as a `cref` names it. `..` reads as "any run", as in `[.., x, ..]`, among parameters and type arguments alike. |
 | `base X` | C#'s base list and `base` keyword; the C# specification calls base classes and base interfaces "base types" | One word for both, as the C# specification uses one term. |
 | `any X` | C# `x is X` and `Type.IsAssignableTo`, both true for X and its subtypes | The inclusive match a C# developer already reasons with. |
 | `alias Mvc = Microsoft.AspNetCore.Mvc` | C# `using Mvc = Microsoft.AspNetCore.Mvc;` | The same shape, without the C# keyword that would suggest importing a namespace. |
@@ -320,7 +320,7 @@ The cost is `access=private|none` where a rule means "private to C#", recorded i
 - A name without type arguments matches every arity, as globs do, with a form such as `Task<>` for arity 0. It makes plain names and globs agree, but it widens a fully qualified name, against 2.6.
 - Keep exactness and warn. The example runner, which sees the compilation, reports NOSFY014 when a plain name is a non-generic type with generic namesakes, unless the rule also names one of them, takes the name with `any` or `base` and they derive from it, or names it in a parameter list, where types are exact.
 
-The warning was chosen. It keeps names exact and points at the fix, `any Task`, where it applies.
+The warning was chosen. Its first suggestion, `any Task`, works only where the generic types derive from the plain one, and `Action or Action<_>` covered one of the 16 `Action` types. So `..`, which a parameter list already uses for any run of entries, became a type argument too: `Action<..>` is every `Action`, none included, and `Func<.., bool>` every predicate. With it, a name without type arguments could keep one meaning everywhere, the type without them, so a name that only generic types have, as `List`, became an error that suggests `List<_>` or `List<..>`. The design had said such a name matched every arity. That was never built, and it would have given `List` and `Task` different rules.
 
 ## 6. Trade-offs accepted on purpose
 
