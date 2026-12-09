@@ -102,7 +102,7 @@ namespace Nosfy.Compiler.Binding
 
             if (occurrence == null)
             {
-                return broken || problems.Count > 0
+                return broken || problems.Count > 0 || Failed(effect.Node)
                     ? Fail<BoundEffect>(problems)
                     : Fail<BoundEffect>(SyntaxError(verbToken.Span, require
                         ? "A 'require' needs the part each declaration must have, as in 'require modifier sealed', with 'on class' under it"

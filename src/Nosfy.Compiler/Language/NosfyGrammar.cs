@@ -48,6 +48,7 @@ namespace Nosfy.Compiler.Language
             TokenKind.Integer => "a number",
             TokenKind.CodeBlock => "a code block",
             TokenKind.InlineCode => "a `…` template",
+            TokenKind.AttributeCode => "an attribute in brackets, as in 'add [System.Obsolete]',",
 
             Kind.Line or Kind.Tests or Kind.Test or Kind.Block or Kind.SelectorItem or Kind.DeclarationHeader => ATest,
             Kind.Occurrence => "what the effect flags: 'reference', 'conversion', an attribute such as '[System.Obsolete]', 'modifier', a name test such as 'suffix=\"Async\"', 'file=' or 'base'",
@@ -91,6 +92,7 @@ namespace Nosfy.Compiler.Language
             Position.FixAction_To => "'to' and the new name, as in 'rename to \"{name}Async\"'",
             Position.FixAction_With => "'with' and the C#, as in 'replace with `global::System.DateTime.UtcNow`'",
             Position.FixAction_Identifier => "a method name",
+            Position.FixAction_OpenBracket => "an attribute in brackets, as in 'remove [System.Obsolete]',",
             Position.Test_Identifier => "a method name",
             Position.Test_In => "'in', as in 'declared in Contoso.Domain'",
             Position.Test_Literals or Position.Part_Literals or Position.FileName_String => "a file name, as in \"{name}.cs\"",
@@ -177,7 +179,15 @@ namespace Nosfy.Compiler.Language
             {
                 report = report.With(report.Span, $"{report.Message}; {hint}");
             }
-            else if (AfterTest(error) && report.Found != "the end of the line")
+            else if (error.At == Position.Occurrence_Choice && report.Found.StartsWith("identifier '", System.StringComparison.Ordinal))
+            {
+                report = report.With(report.Span, $"{report.Message}; to report where a symbol is used, write 'reference' before it, as in 'forbid reference System.Console'");
+            }
+            else if (TokenBefore(error) is { Kind: TokenKind.Keyword, Text: "either" or "except" } list && report.Found != "the end of the line")
+            {
+                report = report.With(report.Span, $"{report.Message}; '{list.Text}' takes the lines indented under it, one test on each, as in '{list.Text}' over 'public' and 'protected'");
+            }
+            else if (AfterTest(error) && word != null && char.IsLetter(word[0]))
             {
                 report = report.With(report.Span, $"{report.Message}; each test goes on a line of its own, so put it on the line under, indented, where it refines the line above, as in 'type' over 'not nested'");
             }
@@ -201,7 +211,20 @@ namespace Nosfy.Compiler.Language
         /// <summary>Whether a parser's error follows a whole test on a line, where only 'or' or the end of the line may follow.</summary>
         private static bool AfterTest(Diagnostic error) =>
             error.At is Position.Tests_Or or Position.Line_Block or Position.Selector_SelectorBlock
-            || (error.Path.Count > 0 && error.Path[error.Path.Count - 1].Kind is Kind.Tests or Kind.Line && error.Node.Kind == Kind.Error);
+            || (error.Path.Count > 0 && error.Path[error.Path.Count - 1].Kind is Kind.Tests or Kind.Line && error.Node.Kind == Kind.Error)
+            || (error.Node.Kind == Kind.Error && error.Path.Count > 0
+                && error.Path[error.Path.Count - 1] is { Kind: Kind.Effect or Kind.EffectLine } line
+                && line.First(Kind.Occurrence) is { } occurrence
+                && TreeReading.FirstLeaf(occurrence)?.Token is { Kind: TokenKind.Keyword, Text: "reference" or "conversion" });
+
+        /// <summary>The last token before a parser's error in the node it stands in, past the layout tokens; null when there is none.</summary>
+        private static Token? TokenBefore(Diagnostic error) =>
+            error.Path.Count == 0
+                ? null
+                : TreeReading.Leaves(error.Path[error.Path.Count - 1])
+                    .Select(leaf => leaf.Token)
+                    .Where(token => token.Kind is not (TokenKind.Newline or TokenKind.Indent or TokenKind.Dedent) && token.Span.End <= error.Span.Start)
+                    .LastOrDefault();
 
         /// <summary>The error for a clause word among a line's tests.</summary>
         private static string ClauseInTests(string word, Diagnostic error)

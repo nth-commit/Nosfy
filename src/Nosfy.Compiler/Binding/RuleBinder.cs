@@ -91,6 +91,10 @@ namespace Nosfy.Compiler.Binding
 
             // A 'case' line makes the rule one with cases, whether or not it parsed.
             var withCases = false;
+
+            // After a line that didn't parse, the parser may have read later lines at the rule's
+            // level that belong to a case, so they get no order errors.
+            var earlierFailed = false;
             foreach (var line in BlockLines(rule.Node))
             {
                 var (inner, misplaced) = Unwrap(line);
@@ -106,7 +110,7 @@ namespace Nosfy.Compiler.Binding
                     if (inner.Kind == Kind.Setting)
                     {
                         settings.Add(new NosfyGrammar.SettingSyntax(inner));
-                        if ((body.Started || withCases) && !lineFailed)
+                        if ((body.Started || withCases) && !lineFailed && !earlierFailed)
                         {
                             lines.Add(SyntaxError(first.Span, withCases ? "Settings come before the cases" : "Settings come before the effect"));
                         }
@@ -116,7 +120,7 @@ namespace Nosfy.Compiler.Binding
                 {
                     if (body.Started)
                     {
-                        if (!broken)
+                        if (!broken && !earlierFailed)
                         {
                             lines.Add(SyntaxError(first.Span, "A rule has one effect or two or more cases, not both"));
                         }
@@ -143,13 +147,15 @@ namespace Nosfy.Compiler.Binding
                 {
                     lines.AddRange(BodyLine(body, inner, lineFailed));
                 }
+
+                earlierFailed |= lineFailed || broken;
             }
 
             var failed = HeaderError(rule.Node) != null || lines.HasSyntaxErrors() || Failed(rule.Node);
             var lacks = new[]
             {
                 ruleCases.Count == 1 && !failed ? SyntaxError(ruleCases[0].Keyword.Span, "A rule with cases needs two or more; move this case's lines into the rule") : null,
-                ruleCases.Count == 0 && body.Effect == null && !failed ? SyntaxError(id.Span, $"Rule {id.Text} has no effect; add a 'forbid', 'require' or 'restrict' line") : null,
+                ruleCases.Count == 0 && body.Effect == null && !failed ? SyntaxError(id.Span, $"Rule {id.Text} has no effect; add a 'forbid' or 'require' line") : null,
             };
 
             // A setting counts the first time; each later one is an error.
@@ -244,7 +250,7 @@ namespace Nosfy.Compiler.Binding
 
             if (body.Effect == null && !problems.HasSyntaxErrors() && !Failed(node))
             {
-                problems.Add(SyntaxError(keyword.Span, "This case has no effect; add a 'forbid', 'require' or 'restrict' line"));
+                problems.Add(SyntaxError(keyword.Span, "This case has no effect; add a 'forbid' or 'require' line"));
             }
 
             return (new Case(keyword, message, body), problems);

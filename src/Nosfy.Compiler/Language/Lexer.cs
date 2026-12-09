@@ -208,7 +208,13 @@ namespace Nosfy.Compiler.Language
                     i++;
                     while (i < _text.Length && _text[i] != quote && _text[i] != '\n')
                     {
-                        i += _text[i] == '\\' ? 2 : 1;
+                        i += _text[i] == '\\' && i + 1 < _text.Length && _text[i + 1] != '\n' ? 2 : 1;
+                    }
+
+                    if (i == _text.Length || _text[i] == '\n')
+                    {
+                        // The literal runs to the end of the line, so the attribute does too.
+                        break;
                     }
                 }
                 else if (c == '[')
