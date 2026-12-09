@@ -163,13 +163,24 @@ namespace Nosfy.LanguageServer
             {
                 "Selector" => ((TokenClass)SemanticTokenType.Function).With(SemanticTokenModifier.Declaration),
                 "Rule" => ((TokenClass)SemanticTokenType.EnumMember).With(SemanticTokenModifier.Declaration),
-                "Primary" or "FixAction" when Previous(path[^1], token) == "custom" => SemanticTokenType.Method,
-                "Primary" => SemanticTokenType.Function,
+                "Test" or "FixAction" when Previous(path[^1], token) == "custom" => SemanticTokenType.Method,
+                "NamePart" when IsSelectorName(path) => SemanticTokenType.Function,
                 "QualifiedName" or "Alias" => SemanticTokenType.Namespace,
                 "NamePart" => SemanticTokenType.Type,
                 _ => null,
             };
         }
+
+        /// <summary>
+        /// Whether a name part is a name of one identifier in a test, which names a selector, an
+        /// alias or a C# type keyword: a Pattern of one NamePart, without type arguments.
+        /// </summary>
+        private static bool IsSelectorName(ImmutableArray<SyntaxNode> path) =>
+            path.Length >= 3
+            && path[^1].Children.Count() == 1
+            && path[^2].Kind == "PatternPart"
+            && path[^3] is { Kind: "Pattern" } pattern
+            && pattern.Children.Count() == 1;
 
         /// <summary>The text of the token before <paramref name="token"/> in <paramref name="node"/>.</summary>
         private static string? Previous(SyntaxNode node, SyntaxToken token) =>
