@@ -2,16 +2,16 @@
 //
 // EF001 flags a query that runs on the calling thread. Its first case flags a query used as a
 // sequence, and its second the operators that run a query and return its result. Code inside an
-// expression tree is translated to SQL and never runs, so both cases skip it with `not expression`.
+// expression tree is translated to SQL and never runs, so both cases skip it with `outside expression`.
 // Queryable's own operators take some sequences as IEnumerable, as Join and Union take their
 // second, and translate them to SQL too, so the first case skips those with `not via`.
 
 namespace Contoso.Data
 
-alias Queryable System.Linq.Queryable
+alias Queryable = System.Linq.Queryable
 
 target "net8.0"
-package "Microsoft.EntityFrameworkCore" "8.0.10"
+package "Microsoft.EntityFrameworkCore" version="8.0.10"
 
 prelude ```
     global using System.Collections.Generic;
@@ -55,10 +55,10 @@ rule EF001 "Run queries asynchronously"
     because "A query that runs synchronously blocks the calling thread until the database answers."
 
     case
-        message "{symbol} is enumerated synchronously as {target}; use ToListAsync or AsAsyncEnumerable"
-        forbid System.Linq.IQueryable as System.Collections.IEnumerable
-            not expression
-            not via System.Linq.Queryable.*
+        message "{from} is enumerated synchronously as {to}; use ToListAsync or AsAsyncEnumerable"
+        forbid conversion any System.Linq.IQueryable to any System.Collections.IEnumerable
+            outside expression
+            not via Queryable.*
 
         example ```
             public class Orders
@@ -126,9 +126,9 @@ rule EF001 "Run queries asynchronously"
             ```
 
     case
-        message "{target} runs the query synchronously; use its Async counterpart"
-        forbid QueryOperator
-            not expression
+        message "{symbol} runs the query synchronously; use its Async counterpart"
+        forbid reference QueryOperator
+            outside expression
 
         example ```
             public class Orders

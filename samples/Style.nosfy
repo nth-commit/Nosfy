@@ -16,24 +16,21 @@ prelude ```
     }
     ```
 
-selector TestMethod
-    method
-    attribute Xunit.Fact
+selector TestMethod = [Xunit.Fact] method
 
 selector Awaitable
     method
     returns either
-        System.Threading.Tasks.Task
+        any System.Threading.Tasks.Task
         System.Threading.Tasks.ValueTask
         System.Threading.Tasks.ValueTask<_>
 
 rule STYLE001 "Interfaces start with I"
     severity warning
-    message "Interface {symbol} should be named {expected}"
+    message "Interface {declaration} should be named {expected}"
 
-    effect
-        require prefix "I" case pascal
-        when interface
+    require prefix="I" capitalization=pascal_case
+        on interface
 
     nonexample ```
         public interface IOrderRepository { }
@@ -49,11 +46,10 @@ rule STYLE001 "Interfaces start with I"
 
 rule STYLE002 "Type parameters start with T"
     severity warning
-    message "Type parameter {symbol} should be named {expected}"
+    message "Type parameter {declaration} should be named {expected}"
 
-    effect
-        require prefix "T" case pascal
-        when typeparam
+    require prefix="T" capitalization=pascal_case
+        on type_parameter
 
     nonexample ```
         public class Cache<T> { }
@@ -70,13 +66,11 @@ rule STYLE002 "Type parameters start with T"
 
 rule STYLE003 "Awaitable methods end with Async"
     severity warning
-    message "{symbol} returns an awaitable; name it {expected}"
+    message "{declaration} returns an awaitable; name it {expected}"
 
-    effect
-        require suffix "Async"
-        when
-            Awaitable
-            neither
+    require suffix="Async"
+        on Awaitable
+            except
                 TestMethod
                 **.Main
 
@@ -110,11 +104,10 @@ rule STYLE003 "Awaitable methods end with Async"
 
 rule STYLE004 "Exception types end with Exception"
     severity warning
-    message "{symbol} is an exception; name it {expected}"
+    message "{declaration} is an exception; name it {expected}"
 
-    effect
-        require suffix "Exception"
-        when derives System.Exception
+    require suffix="Exception"
+        on base System.Exception
 
     fix "Rename to {expected}"
         example ```
@@ -126,15 +119,12 @@ rule STYLE004 "Exception types end with Exception"
 
 rule STYLE005 "Private instance fields are _camelCase"
     severity warning
-    message "Field {symbol} should be named {expected}"
+    message "Field {declaration} should be named {expected}"
 
-    effect
-        require prefix "_" case camel
-        when
-            private field
-            neither
-                static
-                const
+    // A const is static, so `not static` leaves out both.
+    require prefix="_" capitalization=camel_case
+        on private field
+            not static
 
     nonexample "static and const fields are covered by other rules" ```
         public class Counter
@@ -165,15 +155,10 @@ rule STYLE005 "Private instance fields are _camelCase"
 
 rule STYLE006 "Constants are PascalCase"
     severity warning
-    message "Constant {symbol} should be named {expected}"
+    message "Constant {declaration} should be named {expected}"
 
-    effect
-        require case pascal
-        when
-            const
-            either
-                field
-                local
+    require capitalization=pascal_case
+        on const field or const local
 
     fix "Rename to {expected}"
         example ```
@@ -191,13 +176,13 @@ rule STYLE006 "Constants are PascalCase"
 
 rule STYLE007 "Parameters and locals are camelCase"
     severity warning
-    message "{symbol} should be named {expected}"
+    message "{declaration} should be named {expected}"
 
-    effect
-        require case camel
-        when either
+    require capitalization=camel_case
+        on either
             parameter
-            local not const
+            local
+                not const
 
     fix "Rename to {expected}"
         example ```
@@ -223,12 +208,10 @@ rule STYLE007 "Parameters and locals are camelCase"
 
 rule STYLE008 "Boolean properties read as questions"
     severity info
-    message "{symbol} is a bool; consider {expected}"
+    message "{declaration} is a bool; consider {expected}"
 
-    effect
-        require prefix ("Is" or "Has" or "Can") case pascal
-        when
-            property
+    require prefix="Is"|"Has"|"Can" capitalization=pascal_case
+        on property
             returns bool
 
     nonexample ```
@@ -257,11 +240,10 @@ rule STYLE008 "Boolean properties read as questions"
 
 rule STYLE009 "Type names avoid vague words"
     severity info
-    message "{symbol} contains a vague word; name it after what it does"
+    message "{declaration} contains a vague word; name it after what it does"
 
-    effect
-        forbid word ("Manager" or "Helper" or "Util" or "Utils")
-        when type
+    forbid word="Manager"|"Helper"|"Util"|"Utils"
+        on type
 
     // No fix: a better name needs a person.
 
@@ -277,15 +259,13 @@ rule STYLE009 "Type names avoid vague words"
 
 rule STYLE010 "Top-level types live in a file named after them"
     severity info
-    message "{symbol} should be declared in {expected}"
+    message "{declaration} should be declared in {expected}"
 
-    effect
-        require file "{name}.cs"
-        when
-            type
+    require file="{name}.cs"
+        on type
             not nested
 
-    nonexample "nested types are exempt" in "Orders/OrderService.cs" ```
+    nonexample "nested types are exempt" file="Orders/OrderService.cs" ```
         namespace Contoso.Orders;
 
         public class OrderService
@@ -294,17 +274,17 @@ rule STYLE010 "Top-level types live in a file named after them"
         }
         ```
 
-    nonexample "generic arity is not part of the file name" in "Cache.cs" ```
+    nonexample "generic arity is not part of the file name" file="Cache.cs" ```
         public class Cache<T> { }
         ```
 
     fix "Rename file to {expected}"
-        example in "Orders/Service.cs" ```
+        example file="Orders/Service.cs" ```
             namespace Contoso.Orders;
 
             public class [|OrderService|] { }
             ```
-        becomes in "Orders/OrderService.cs" ```
+        becomes file="Orders/OrderService.cs" ```
             namespace Contoso.Orders;
 
             public class OrderService { }

@@ -5,12 +5,11 @@ namespace Contoso version 1
 
 target "net8.0"
 
-package "Microsoft.Extensions.Logging" "8.0.0"
+package "Microsoft.Extensions.Logging" version="8.0.0"
 
 rule LOG001 "Log through an ILogger"
-    effect
-        forbid System.Console
-        in method
+    forbid reference System.Console
+        inside method
 
     example ```
         public class Orders

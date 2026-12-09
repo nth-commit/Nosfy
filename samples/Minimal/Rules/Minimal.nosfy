@@ -4,14 +4,14 @@
 // Features used:
 //   - namespace header; the file name, Minimal, is the analyzer class name
 //   - target: the framework the examples compile against
-//   - rule with title, severity and message ({target}, {site} placeholders)
-//   - `forbid` with symbol references, joined by `or`
-//   - a selector, with symbol kinds and modifiers, used after `in`
+//   - rule with title, severity and message ({symbol}, {member} placeholders)
+//   - `forbid reference` with symbols, joined by `or`
+//   - a selector, written with `=` as a C# declaration header, used after `outside`
 //   - indentation for rule bodies
 //   - example and nonexample, checked when this project builds, for
 //     rules and for selectors
 //   - `custom`, calling a method in this project (BlockingCalls.cs), as a
-//     condition and as a fix, with an example inside the fix that checks it
+//     `where` test and as a fix, with an example inside the fix that checks it
 //   - `assembly`, for a rule that names a type of the app's, which this
 //     project can't reference
 
@@ -21,9 +21,9 @@ target "net8.0"
 
 rule MIN001 "Read the time through TimeProvider"
     severity warning
-    message "{target} reads the system clock; inject a TimeProvider instead"
+    message "{symbol} reads the system clock; inject a TimeProvider instead"
 
-    forbid System.DateTime.Now or System.DateTime.UtcNow
+    forbid reference System.DateTime.Now or System.DateTime.UtcNow
 
     example ```
         public class Clock
@@ -41,9 +41,9 @@ rule MIN001 "Read the time through TimeProvider"
 
 rule MIN002 "Write output through a logger"
     severity error
-    message "{site} uses {target}; write through ILogger instead"
+    message "{member} uses {symbol}; write through ILogger instead"
 
-    forbid System.Console
+    forbid reference System.Console
 
     example ```
         using System;
@@ -64,9 +64,7 @@ rule MIN002 "Write output through a logger"
         ```
 
 // The entry point: a static class, such as Program.
-selector EntryPoint
-    class static
-
+selector EntryPoint = static class
     example ```
         public static class [|Program|] { }
         public class Greeter { }
@@ -74,10 +72,10 @@ selector EntryPoint
 
 rule MIN003 "Read environment variables at startup"
     severity warning
-    message "{site} reads an environment variable; pass settings in from the entry point instead"
+    message "{member} reads an environment variable; pass settings in from the entry point instead"
 
-    forbid System.Environment.GetEnvironmentVariable
-        not (in EntryPoint)
+    forbid reference System.Environment.GetEnvironmentVariable
+        outside EntryPoint
 
     example ```
         public class Greeter
@@ -98,10 +96,10 @@ rule MIN003 "Read environment variables at startup"
 // a bare `custom` would have it bind every name in the project.
 rule MIN004 "Await tasks in async code"
     severity warning
-    message "{site} blocks on {target}; await the task instead"
+    message "{member} blocks on {symbol}; await the task instead"
 
-    forbid System.Threading.Tasks.Task<_>.Result or System.Threading.Tasks.Task.Wait
-        custom InAsyncCode
+    forbid reference System.Threading.Tasks.Task<_>.Result or System.Threading.Tasks.Task.Wait
+        where custom InAsyncCode
 
     example ```
         using System.Threading.Tasks;
@@ -163,11 +161,10 @@ assembly "Contoso.Minimal.Consumer"
 
 rule MIN005 "Create IDs in OrderIds"
     severity warning
-    message "{site} creates an ID; call OrderIds.Next instead"
+    message "{member} creates an ID; call OrderIds.Next instead"
 
-    effect
-        restrict System.Guid.NewGuid
-        to Contoso.Minimal.Consumer.OrderIds
+    forbid reference System.Guid.NewGuid
+        outside Contoso.Minimal.Consumer.OrderIds
 
     example ```
         public class Orders

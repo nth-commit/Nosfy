@@ -20,7 +20,7 @@ selector Banned
     either
         // BannedApiAnalyzers bans a type's members with the type.
         BannedType
-        in BannedType
+        declared in BannedType
         // Properties
         System.DateTime.Now
         System.DateTime.UtcNow
@@ -37,6 +37,6 @@ selector Banned
         System.Threading.Tasks.Task<_>.ConfigureAwait
 
 rule BAN001 "Do not use banned APIs"
-    message "{target} is banned"
+    message "{symbol} is banned"
 
-    forbid Banned
+    forbid reference Banned

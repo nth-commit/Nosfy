@@ -2,7 +2,7 @@
 
 namespace Contoso version 1
 
-alias Mvc Microsoft.AspNetCore.Mvc
+alias Mvc = Microsoft.AspNetCore.Mvc
 
 target "net8.0"
 
@@ -50,9 +50,7 @@ prelude ```
 // A selector's examples check which symbols it matches: every declaration
 // marked with [| |], and no other declaration in the block.
 
-selector Controller
-    derives Mvc.ControllerBase
-
+selector Controller = base Mvc.ControllerBase
     example "direct and indirect controllers" ```
         using Microsoft.AspNetCore.Mvc;
 
@@ -64,10 +62,11 @@ selector Controller
         public class OrdersController { }
         ```
 
+// A type name is that type alone; `any` takes the types that derive from it or implement it too.
 selector DataAccess
     either
-        Microsoft.EntityFrameworkCore.DbContext
-        System.Data.IDbConnection
+        any Microsoft.EntityFrameworkCore.DbContext
+        any System.Data.IDbConnection
 
     // A marked reference checks the symbol it refers to.
     example ```
@@ -83,7 +82,7 @@ selector DataAccess
         ```
 
 selector Handler
-    implements MediatR.IRequestHandler<_, _>
+    base MediatR.IRequestHandler<_, _>
     not abstract
 
     example ```
@@ -94,9 +93,7 @@ selector Handler
         public abstract class HandlerBase<TRequest> : MediatR.IRequestHandler<TRequest, string> { }
         ```
 
-selector Infrastructure
-    in Contoso.**.Infrastructure
-
+selector Infrastructure = declared in Contoso.**.Infrastructure
     example "everything declared inside the namespace" ```
         namespace Contoso.Orders.Infrastructure
         {
@@ -116,12 +113,11 @@ selector Infrastructure
 
 rule ARCH001 "Controllers must not use data access directly"
     severity error
-    message "{site} uses {target} directly; inject an application service instead"
+    message "{member} uses {symbol} directly; inject an application service instead"
     because "Controllers depend on application services so data access stays testable."
 
-    effect
-        forbid DataAccess
-        in Controller
+    forbid reference DataAccess
+        inside Controller
 
     example ```
         using Microsoft.AspNetCore.Mvc;
@@ -173,13 +169,12 @@ rule ARCH001 "Controllers must not use data access directly"
 
 rule ARCH002 "Request handlers must be sealed"
     severity warning
-    message "{symbol} handles requests and must be sealed"
+    message "{declaration} handles requests and must be sealed"
 
-    effect
-        require modifier sealed
-        when Handler
+    require modifier sealed
+        on Handler
 
-    example ```
+    example "an unsealed handler" ```
         public class [|GetOrderHandler|] : MediatR.IRequestHandler<int, string> { }
         ```
 
@@ -188,8 +183,8 @@ rule ARCH002 "Request handlers must be sealed"
         ```
 
     // No body: derived from the effect (require modifier sealed -> add sealed).
-    fix "Seal {symbol}"
-        example 1
+    fix "Seal {declaration}"
+        example "an unsealed handler"
         becomes ```
             public sealed class GetOrderHandler : MediatR.IRequestHandler<int, string> { }
             ```
@@ -197,11 +192,10 @@ rule ARCH002 "Request handlers must be sealed"
 rule ARCH003 "[ApiController] belongs on controllers only"
     severity error
 
-    effect
-        restrict attribute Mvc.ApiController
-        to Controller
+    forbid [Mvc.ApiController]
+        outside Controller
 
-    example ```
+    example "on a plain class" ```
         using Microsoft.AspNetCore.Mvc;
 
         [[|ApiController|]]
@@ -217,7 +211,7 @@ rule ARCH003 "[ApiController] belongs on controllers only"
 
     // Two fixes, each with its own examples.
     fix "Remove [ApiController]"
-        example 1
+        example "on a plain class"
         becomes ```
             using Microsoft.AspNetCore.Mvc;
 
@@ -226,11 +220,11 @@ rule ARCH003 "[ApiController] belongs on controllers only"
 
     // Actions apply in order, as one code action. `custom AddControllerBase` is
     // C# in Architecture.cs.
-    fix "Make {symbol} a controller"
-        add attribute "global::Microsoft.AspNetCore.Mvc.Route(\"api/[controller]\")"
+    fix "Make {declaration} a controller"
+        add [global::Microsoft.AspNetCore.Mvc.Route("api/[controller]")]
         custom AddControllerBase
 
-        example 1
+        example "on a plain class"
         becomes ```
             using Microsoft.AspNetCore.Mvc;
 
@@ -242,11 +236,9 @@ rule ARCH003 "[ApiController] belongs on controllers only"
 rule ARCH004 "Infrastructure is used only by infrastructure and composition code"
     severity error
 
-    // Infrastructure code may use other infrastructure: a reference whose
-    // site matches the restricted conditions is allowed (grammar: `to P`).
-    effect
-        restrict Infrastructure
-        to Contoso.**.Composition
+    // Infrastructure code may use other infrastructure, so it is allowed as well.
+    forbid reference Infrastructure
+        outside Contoso.**.Composition or Infrastructure
 
     example "API layer reaches into infrastructure" ```
         namespace Contoso.Orders.Infrastructure
@@ -294,15 +286,14 @@ rule ARCH004 "Infrastructure is used only by infrastructure and composition code
 
 rule ARCH005 "Serialize with System.Text.Json"
     severity warning
-    message "{target} is being replaced by System.Text.Json"
+    message "{symbol} is being replaced by System.Text.Json"
 
     // Two checks under one ID. The first matching case reports an occurrence,
     // so a call with settings gets the second case's message and fix.
     case
-        forbid Newtonsoft.Json.JsonConvert.SerializeObject
-            parameters (object)
+        forbid reference Newtonsoft.Json.JsonConvert.SerializeObject(object)
 
-        example ```
+        example "a call without settings" ```
             public class Exporter
             {
                 public string Export(object order) => Newtonsoft.Json.JsonConvert.[|SerializeObject|](order);
@@ -322,9 +313,9 @@ rule ARCH005 "Serialize with System.Text.Json"
         // shortens it. A template can't name the call's arguments, so a $todo marks
         // where they go, and the result doesn't compile until someone fills them in.
         fix "Use JsonSerializer.Serialize"
-            substitute "global::System.Text.Json.JsonSerializer.Serialize($todo(\"Pass the value to serialize\"))"
+            replace with `global::System.Text.Json.JsonSerializer.Serialize($todo("Pass the value to serialize"))`
 
-            example 1
+            example "a call without settings"
             becomes ```
                 using System.Text.Json;
 
@@ -335,12 +326,11 @@ rule ARCH005 "Serialize with System.Text.Json"
                 ```
 
     case
-        message "{target} is being replaced by System.Text.Json; its settings need translating to JsonSerializerOptions"
+        message "{symbol} is being replaced by System.Text.Json; its settings need translating to JsonSerializerOptions"
 
-        forbid Newtonsoft.Json.JsonConvert.SerializeObject
-            parameters contains (Newtonsoft.Json.JsonSerializerSettings)
+        forbid reference Newtonsoft.Json.JsonConvert.SerializeObject(.., Newtonsoft.Json.JsonSerializerSettings, ..)
 
-        example ```
+        example "a call with settings" ```
             using Newtonsoft.Json;
 
             public class Exporter
@@ -354,9 +344,9 @@ rule ARCH005 "Serialize with System.Text.Json"
         // Settings don't map 1-for-1 to JsonSerializerOptions, so the fix leaves
         // the arguments to a person behind a TODO marker.
         fix "Use JsonSerializer.Serialize (settings need translating)"
-            substitute "global::System.Text.Json.JsonSerializer.Serialize($todo(\"Pass the value, and translate the JsonSerializerSettings to JsonSerializerOptions\"))"
+            replace with `global::System.Text.Json.JsonSerializer.Serialize($todo("Pass the value, and translate the JsonSerializerSettings to JsonSerializerOptions"))`
 
-            example 1
+            example "a call with settings"
             becomes ```
                 using System.Text.Json;
                 using Newtonsoft.Json;
