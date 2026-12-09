@@ -172,7 +172,7 @@ namespace Nosfy.Compiler.Binding
         {
             if (require)
             {
-                return Fail<BoundEffect>(problems.Append(Error(Keyword(reference.Node).Span, "A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report references, write 'forbid reference …'")));
+                return Fail<BoundEffect>(problems.Append(Error(FirstToken(reference.Node).Span, "A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report references, write 'forbid reference …'")));
             }
 
             var target = reference.Tests is { } tests ? Conditions.BindLine(tests, block, ConditionContext.Symbol) : Bound<BoundPredicate>.Failed;
@@ -198,7 +198,7 @@ namespace Nosfy.Compiler.Binding
         {
             if (require)
             {
-                return Fail<BoundEffect>(problems.Append(Error(Keyword(conversion.Node).Span, "A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report conversions, write 'forbid conversion …'")));
+                return Fail<BoundEffect>(problems.Append(Error(FirstToken(conversion.Node).Span, "A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report conversions, write 'forbid conversion …'")));
             }
 
             var sides = conversion.Testses;
@@ -236,7 +236,7 @@ namespace Nosfy.Compiler.Binding
 
         private Bound<BoundPredicate> BindPlace(NosfyGrammar.ClauseSyntax clause, string occurrence, bool allowVia, bool allowWhere, bool allowExpression)
         {
-            var word = Keyword(clause.Node).Text == "not" ? FirstToken(clause.Node.First(NosfyGrammar.Kind.ClauseWord)!) : Keyword(clause.Node);
+            var word = clause.Node.First(NosfyGrammar.Kind.ClauseWord) is { } wordNode ? FirstToken(wordNode) : FirstToken(clause.Node);
             if (clause.Line is not { } line)
             {
                 return Bound<BoundPredicate>.Failed;
@@ -386,7 +386,7 @@ namespace Nosfy.Compiler.Binding
                 }
 
                 case NosfyGrammar.BasePartPartSyntax when !require:
-                    return Fail<BoundEffect>(problems.Append(NotSupported(Keyword(part.Node).Span, "'forbid base'; to forbid a base type, write 'forbid reference' with the type, or test 'base' under 'on'")));
+                    return Fail<BoundEffect>(problems.Append(NotSupported(FirstToken(part.Node).Span, "'forbid base'; to forbid a base type, write 'forbid reference' with the type, or test 'base' under 'on'")));
 
                 case NosfyGrammar.BasePartPartSyntax { Tests: { Count: > 0 } bases }:
                 {
@@ -400,7 +400,7 @@ namespace Nosfy.Compiler.Binding
                             ? Fail<BoundPredicate>(Error(block.Node.Span, "Lines under 'base X or base Y' would refine only one of them; give each its own 'case'"))
                             : Bound.All(bases, b => Conditions.BindTest(b, ConditionContext.Symbol, null)).Select(operands => (BoundPredicate)new BoundOrPredicate(operands.ToImmutableArray()));
                     problems.AddRange(type.Problems);
-                    if (CheckCanRelate(declared, Keyword(part.Node)) is { } cannot)
+                    if (CheckCanRelate(declared, FirstToken(part.Node)) is { } cannot)
                     {
                         problems.Add(cannot);
                     }

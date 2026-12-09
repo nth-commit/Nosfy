@@ -78,7 +78,7 @@ namespace Nosfy.Compiler.Binding
             }
 
             var problems = tests.Tests.Where(TakesBlock)
-                .Select(test => Error(BlockTaker(test).Node.Span, $"'{Keyword(BlockTaker(test).Node).Text}' takes its alternatives on the lines indented under it, so it can't be one side of 'or'; put the other tests among them"))
+                .Select(test => Error(BlockTaker(test).Node.Span, $"'{FirstToken(BlockTaker(test).Node).Text}' takes its alternatives on the lines indented under it, so it can't be one side of 'or'; put the other tests among them"))
                 .ToList();
             if (problems.Count > 0)
             {
@@ -140,7 +140,7 @@ namespace Nosfy.Compiler.Binding
         {
             if (block == null)
             {
-                return Fail<ImmutableArray<BoundPredicate>>(Error(test.Node.Span, $"'{Keyword(test.Node).Text}' takes its alternatives on the lines indented under it, one per line"));
+                return Fail<ImmutableArray<BoundPredicate>>(Error(test.Node.Span, $"'{FirstToken(test.Node).Text}' takes its alternatives on the lines indented under it, one per line"));
             }
 
             return BindJoined(

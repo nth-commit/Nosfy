@@ -14,7 +14,7 @@ namespace Nosfy.Compiler.Binding
     internal static class NameBinder
     {
         /// <summary>A facet's key: prefix, suffix, word or capitalization.</summary>
-        public static Token FacetKey(NosfyGrammar.FacetSyntax facet) => Keyword(facet.Node);
+        public static Token FacetKey(NosfyGrammar.FacetSyntax facet) => FirstToken(facet.Node);
 
         /// <summary>The strings of a prefix, suffix or word facet; empty for a capitalization.</summary>
         private static List<Token> Values(NosfyGrammar.FacetSyntax facet) => facet.Choice?.Value switch
