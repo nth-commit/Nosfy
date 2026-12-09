@@ -55,7 +55,7 @@ The two tools read a ban differently:
 | | BannedApiAnalyzers | Nosfy |
 |---|---|---|
 | Method entry | One overload, named by its documentation comment ID | Every overload |
-| Type entry | The type, and each use of its members | The type, and the types that derive from it or implement it. `Banned.nosfy` adds `in BannedType` to ban the members |
+| Type entry | The type, and each use of its members | The type alone. `Banned.nosfy` adds `declared in BannedType` to ban the members |
 | Type written in a declaration (a field, parameter, local or return type), a cast or a type pattern | Not reported | Reported |
 | Banned type as a type argument of a called member's type, as in `Action<StringBuilder, T>.Invoke` | Reported | Not reported |
 | Name in a documentation comment, as in `<see cref="Console"/>` | Reported | Not reported |
@@ -63,7 +63,7 @@ The two tools read a ban differently:
 
 `report` matches two diagnostics when their spans overlap. On `Engine` and `Polly` every diagnostic matches. On `Dapper` the 50 unmatched Nosfy diagnostics are banned types in declarations. Of the 13 unmatched BannedApiAnalyzers diagnostics, 12 are names in documentation comments and one is a call through an `Action<StringBuilder, T>`. On `Newtonsoft.Json` the 41 unmatched Nosfy diagnostics are banned types in declarations, 3 casts and a type pattern, and the 33 unmatched BannedApiAnalyzers diagnostics are names in documentation comments.
 
-Results on an Apple M5 Pro with .NET 10.0.12, from `report`. Analyzer time is the time Roslyn measures inside the analyzer's callbacks, run without concurrency. Each run of `report` takes the fastest of 5 runs. That time varied by up to 40% from one run of `report` to the next, so the table gives the fastest of three runs of `report`:
+Results on an Apple M5 Pro with .NET 10.0.12, from `report`. They were measured before the syntax redesign, when a type entry also matched the types deriving from it or implementing it, so Nosfy's counts may differ when `report` runs again. Analyzer time is the time Roslyn measures inside the analyzer's callbacks, run without concurrency. Each run of `report` takes the fastest of 5 runs. That time varied by up to 40% from one run of `report` to the next, so the table gives the fastest of three runs of `report`:
 
 | Corpus | Analyzer | Analyzer time (ms) | Diagnostics | Unmatched |
 |---|---|---:|---:|---:|
@@ -95,11 +95,12 @@ From `BannedApiBenchmarks`, which binds the corpus and runs analyzers concurrent
 
 The two tables measure different things. Analyzer time counts the operation trees Nosfy asks for inside its callbacks. It leaves out the operation trees Roslyn builds before it calls BannedApiAnalyzers. The wall-clock benchmark is the fair comparison. Over the compiler alone, BannedApiAnalyzers adds 41 ms on `Engine`, 60 ms on `Dapper`, 22 ms on `Polly` and 153 ms on `Newtonsoft.Json`. Nosfy adds 52 ms, 81 ms, 30 ms and 216 ms. On `Newtonsoft.Json` Nosfy also allocates 96 MB more than the compiler, and BannedApiAnalyzers 72 MB. Before Nosfy stopped allocating closures to match references, it added 259 ms and 343 MB there.
 
-Nosfy binds a simple name only when the name's spelling can refer to a banned API. Three kinds of entry match names of any spelling:
+Nosfy binds a simple name only when the name's spelling can refer to a banned API. Two kinds of entry match names of any spelling:
 
 - A struct or a class that isn't static. `var` and inferred type arguments can stand for it without naming it.
-- A class that isn't sealed, or an interface. The types that derive from it or implement it can have any name.
-- An `in` condition, which `Banned.nosfy` uses to ban the members of the banned types.
+- A `declared in` test, which `Banned.nosfy` uses to ban the members of the banned types.
+
+Before the syntax redesign a type entry also matched the types deriving from it or implementing it, which can have any name, so a class that isn't sealed, or an interface, matched names of any spelling too. `any X` keeps that meaning.
 
 Nosfy takes the symbols of the names in a member body from the body's operation tree, which it builds once per body. It used to ask the semantic model about each name, which allocates about 8 KB a call. On `Dapper` that took 325 ms of analyzer time, 166 ms of wall-clock time and 216 MB. The `Engine` corpus is Nosfy's engine, so its numbers from before the change aren't comparable.
 

@@ -25,12 +25,12 @@ These features are NOSFY002 today:
 
 | Feature | Docs |
 |---|---|
-| `assembly` condition | [Symbols](conditions.md#symbols) |
-| Type arguments other than `_` before a name's last part (`Task<int>.Result`), after `attribute`, and in patterns with wildcards | [Type arguments](conditions.md#type-arguments) |
-| Type variables (`$T`) outside a `require implements` or `require derives`, in a selector, in `in` or `to`, inside `or`, `either`, `not` or `neither`, in a condition other than `implements` or `derives`, and inside another type argument (`IHandler<List<$T>>`) | [Type variables](rules.md#type-variables) |
-| `remove statement` fix action | [Actions](fixes.md#actions) |
-| `todo` fix action | [Actions](fixes.md#actions) |
-| `on symbol` for a rule that flags references | [Targets](fixes.md#targets) |
+| Type arguments other than `_` before a name's last part (`Task<int>.Result`), on an attribute type in brackets, and in patterns with wildcards | [Type arguments](conditions.md#type-arguments) |
+| Type variables (`$T`) outside a `base` test at the top of a `require base`'s `on`: in a `forbid`, in a `require` of another part, in a selector, in `inside` or `outside`, inside `or`, `either`, `not` or `except`, under another line, in a test other than `base`, and inside another type argument (`IHandler<List<$T>>`) | [Type variables](rules.md#type-variables) |
+| `forbid base` | [require](rules.md#require) |
+| `replace with` in a rule that flags conversions | [Conversions](rules.md#conversions) |
+
+Each NOSFY002 message says what to write instead where there is a way, as in `'forbid base' is not supported by this version of the rules compiler; to flag where a type is used as a base, write 'forbid reference' with the type, or test 'base' under 'on'`.
 
 ## How the compiler treats mistakes
 
@@ -42,7 +42,7 @@ The parser and binder are built to run on every edit in an editor, so each point
 - **Recovery by line.** A line that doesn't parse costs that line and the lines indented under it. The rule, selector, case or list holding it keeps its other lines. A broken header line (`rule`, `selector`, `prelude`) costs its whole item only when the item can't be named.
 - **One error per mistake.** A line reports at most one syntax error, and a line with a syntax error reports no NOSFY003. A character the lexer can't read is reported by the lexer alone, and the parser treats its line as already reported.
 - **Positions.** A missing token is reported as a zero-length span just after the token before it, where an editor puts the caret. An unexpected token is reported on that token.
-- **Messages** say what was expected and what was found: `Expected a condition, found the end of the line`.
+- **Messages** say what was expected and what was found: `Expected a test, such as a name, a kind or a modifier, found the end of the line`. Where the line is a common mistake, the message adds what to write, as in `Expected the end of the line, found 'not'; each test goes on a line of its own, so put it on the line under, indented, where it refines the line above, as in 'type' over 'not nested'`.
 
 ### Order
 
@@ -53,18 +53,44 @@ The grammar accepts a rule's or selector's lines in any order, so that a misplac
 - `Fixes come after the effect and its examples`
 - `A rule's examples come before its fixes; an example of a fix goes inside the fix, with a 'becomes' block` (`A case's` in a case)
 - `A fix's actions come before its examples`
-- `A selector's conditions come before its examples`
-- `An 'alias' must come before other items`
+- `A selector's tests come before its examples`
 
-An `effect` block's lines have an order of their own: `forbid`, `require` or `restrict`, then `in` or `to`, then `when`, each at most once. A line out of order, or a second one, is a syntax error on its keyword: `'in' comes before 'when'`, `An effect has one 'when'; put all of its conditions on its line or the lines under it`. A clause keyword in the middle of a line, or outside an `effect` block, is reported as `'in' goes on a line of its own in an 'effect' block, after the 'forbid', 'require' or 'restrict'`.
+After a line that didn't parse, the lines below it in the same rule or case get no order errors, since the broken line may have been meant as any of them.
+
+An effect's lines have an order of their own: the occurrence first, then the clauses. An occurrence after a clause is `The occurrence comes first under 'forbid', before the clauses`. When the occurrence is on the verb's line, a second one under it is `The occurrence is on the 'forbid' line, so the lines under it are clauses: 'on', 'inside', 'outside', 'via' or 'where'; to give the occurrence lines of its own, put 'forbid' alone on its line and the occurrence under it`. A clause word in the middle of a line is reported as `'inside' is a clause, so it goes on a line of its own, indented under the verb`.
+
+### Removed forms
+
+The compiler reports a form the language no longer has with the form that replaced it, in the error at that place:
+
+| Written | Reported as |
+|---|---|
+| `effect` block | `… found identifier 'effect'; there is no 'effect' block: write 'forbid' or 'require', then the occurrence and its clauses, as in 'forbid reference System.Console' with 'inside method' under it` |
+| `forbid System.Console` | `… found identifier 'System'; to report where a symbol is used, write 'reference' before it, as in 'forbid reference System.Console'` |
+| `restrict X` | `… 'restrict X to P' is gone: write 'forbid reference X' with 'outside P' under it` |
+| `when D` | `… 'when' is now 'on', which tests the declaration that owns the part, as in 'require modifier sealed' with 'on class' under it` |
+| `in D` as a clause | `… write 'inside X' for where an occurrence is written, or 'declared in X' for the declarations around a symbol` |
+| `to P` as a clause | `… 'to' only follows a conversion's types, as in 'conversion A to B'; for where an occurrence may be, write 'outside P'` |
+| `derives X`, `implements X` | `'derives' is not a test; write 'base X', which holds when a base class or interface, at any depth, matches X` |
+| `is X` | `'is' is not a test; write 'any X' for X and the types deriving from or implementing it, or 'base X' for those types alone` |
+| `neither`, `typeparam`, `localfunction` alone on a line | `'neither' is not a test; 'neither' is now 'except'`, `… write 'type_parameter'`, `… write 'local_function'` |
+| `attribute A` | `… write an attribute in brackets, as in '[System.Obsolete]'` |
+| `prefix "I"`, `file "G"` | `Expected '=', found string "I"; write 'prefix=' and the value, with nothing between, as in 'prefix="Async"'` |
+| `case pascal` in a name test | `… write 'capitalization=pascal_case', or another style` |
+| `parameters (…)` | `… write the parameter list after the name or kind, as in 'WriteLine(string)', or 'method(.., Order, ..)' for a parameter anywhere` |
+| `{site}` in a message | `'{site}' is now '{member}', the member or type the occurrence is written in` |
+| `{target}` in a message | `'{target}' is gone from messages; write what the target is: {symbol} for a reference's symbol, {attribute}, {modifier} or {file} for a part, {to} for a conversion's type, or {expected} for what a 'require' asks for` |
+| `substitute "…"` | `` … write 'rename to "…"' for a declaration's name, or 'replace with `…`' for a reference's code `` |
+| `todo "…"` | `… write '$todo("note")' inside a template` |
+| `remove statement` | `… 'remove statement' is gone; write the change with 'replace with', or as a 'custom' fix` |
+| `forbid A as B` | `… write a conversion as 'conversion X to Y'` |
+| `assembly X` as a test | `… the 'assembly' test is gone; test the namespace instead, as in 'Contoso.Orders.**'` |
+| `add [A] on site` | `… write 'to member' or 'to type'` (`'from member' or 'from type'` after `remove`) |
+| `add [A] [B]` | `Write the attributes in one pair of brackets, separated by commas, as in 'add [System.Obsolete, System.Serializable]'` |
 
 ### `using`
 
-`using` was removed from the language, and [`alias`](files.md#aliases) shortens names in its place. The compiler reports each `using` line with the alias to write, as in `There is no 'using'; write names in full, or shorten them with 'alias', as in 'alias Mvc Microsoft.AspNetCore.Mvc'`. An `=` in an `alias` is an error that shows the line without it.
-
-### `at`
-
-`at` was removed from the language. On an attribute, modifier, name or file occurrence, the effect's other conditions already test the declaration it is on. The compiler reports each `at`, with `Leave out 'at': an effect's conditions on an attribute, modifier, name or file already test the declaration it's on`, and reads the line as if it weren't there.
+`using` was removed from the language, and [`alias`](files.md#aliases) shortens names in its place. The compiler reports each `using` line with the alias to write, as in `There is no 'using'; write names in full, or shorten them with 'alias', as in 'alias Mvc = Microsoft.AspNetCore.Mvc'`.
 
 ## Example runner output
 
@@ -74,6 +100,6 @@ The runner prints its problems in MSBuild's error format, so the IDE's error lis
 <path>(<line>,<column>): error <ID>: <message>
 ```
 
-A failed example's message starts with the rule's ID and the example's label, and says what the check expected and what it found.
+A failed example's message starts with the rule's ID and the example's description, and says what the check expected and what it found.
 
 See [When examples run](examples.md#when-examples-run).

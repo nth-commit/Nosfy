@@ -4,11 +4,10 @@ A `fix` becomes a code fix in the IDE's light bulb. A rule can have several, aft
 
 ````text
 rule ARCH003 "[ApiController] belongs on controllers only"
-    effect
-        restrict attribute ApiController
-        to Controller
+    forbid [ApiController]
+        outside Controller
 
-    example ```
+    example "on a plain class" ```
         using Microsoft.AspNetCore.Mvc;
 
         [[|ApiController|]]
@@ -16,18 +15,18 @@ rule ARCH003 "[ApiController] belongs on controllers only"
         ```
 
     fix "Remove [ApiController]"
-        example 1
+        example "on a plain class"
         becomes ```
             using Microsoft.AspNetCore.Mvc;
 
             public class OrderService { }
             ```
 
-    fix "Make {symbol} a controller"
-        add attribute "global::Microsoft.AspNetCore.Mvc.Route(\"api/[controller]\")"
+    fix "Make {declaration} a controller"
+        add [global::Microsoft.AspNetCore.Mvc.Route("api/[controller]")]
         custom AddControllerBase
 
-        example 1
+        example "on a plain class"
         becomes ```
             using Microsoft.AspNetCore.Mvc;
 
@@ -44,25 +43,25 @@ rule ARCH003 "[ApiController] belongs on controllers only"
 
 ## Derived fixes
 
-A fix without actions is derived from the effect (`restrict` counts as `forbid`):
+A fix without actions is derived from the effect:
 
 | Effect | Fix |
 |---|---|
-| `require attribute A` | Add `[A]` |
-| `forbid attribute A` | Remove the attribute |
+| `require [A]` | Add `[A]` |
+| `forbid [A]` | Remove the attribute |
 | `require modifier M` | Add `M` |
 | `forbid modifier M` | Remove `M` |
-| `require` with name tests | Rename to `{expected}`. One code action per alternative when a set has several |
-| `forbid prefix P` | Rename without the prefix |
-| `forbid suffix S` | Rename without the suffix |
-| `require file F` | Rename the document to `{expected}` |
+| `require` with name tests | Rename to `{expected}`. One code action per alternative when a facet has several |
+| `forbid prefix="P"` | Rename without the prefix |
+| `forbid suffix="S"` | Rename without the suffix |
+| `require file="F"` | Rename the document to `{expected}` |
 
-Other effects have no derived fix and need actions.
+Other effects have no derived fix and need actions: `forbid reference`, `forbid conversion`, `require base`, `forbid file=`, and `forbid capitalization=` or `forbid word=`.
 
 - `require modifier M` adds `M` in the usual order of C# modifiers: access, `static`, `extern`, `new`, `virtual`, `abstract`, `sealed`, `override`, `readonly`, `unsafe`, `required`, `volatile`, `async`, `ref`, `partial`. An access keyword replaces the declaration's own: `internal` becomes `public`.
 - `forbid modifier M` removes the keyword and the space after it. The result may not compile, as when `abstract` comes off a member without a body.
-- `require attribute A` adds `[A]` after the declaration's other attributes, on a line of its own when the declaration starts its line. It writes the short name when the document's usings reach the type, and the full name otherwise, without `Attribute` either way. It adds no using.
-- `forbid prefix P` and `forbid suffix S` rename to the name without the prefix and suffix it holds. `{expected}` in the fix's title is that name. When the result still matches, or isn't an identifier, the fix isn't offered.
+- `require [A]` adds `[A]` after the declaration's other attributes, on a line of its own when the declaration starts its line. It writes the short name when the document's usings reach the type, and the full name otherwise, without `Attribute` either way. It adds no using.
+- `forbid prefix="P"` and `forbid suffix="S"` rename to the name without the prefix and suffix it holds. `{expected}` in the fix's title is that name. When the result still matches, or isn't an identifier, the fix isn't offered.
 - A rename whose new name isn't an identifier, or is a keyword, isn't offered.
 - The document rename is offered only when the document declares no other top-level type.
 
@@ -70,70 +69,81 @@ Other effects have no derived fix and need actions.
 
 | Action | Does |
 |---|---|
-| `substitute T` | Replaces the flagged reference with the template, or renames the flagged declaration |
-| `add attribute T` | Adds the attributes the template writes |
-| `remove attribute A` | Removes each `A`, or attribute derived from it |
+| `rename to "N"` | Renames the flagged declaration across the solution |
+| ``replace with `C#` `` | Replaces the flagged reference with the template |
+| `add [A]` | Adds the attributes the brackets hold |
+| `remove [A]` | Removes each `A`, or attribute derived from it |
 | `add M` | Adds the modifier keyword `M` |
 | `remove M` | Removes the modifier keyword `M` |
 | `custom Name` | Calls a C# method in the analyzers project. See [Custom fixes](custom.md#custom-fixes) |
-| `remove statement` | Removes the statement holding the reference. Not supported yet (NOSFY002) |
-| `todo "note"` | Writes a TODO comment above the target. Not supported yet (NOSFY002) |
 
 A fix's actions apply in order, as one code action. Each action gets the diagnostic moved past the code the actions before it changed. The fix is offered where every action is.
 
-### substitute
+### replace with
 
-On a rule that flags references, `substitute` replaces the code the reference writes: a call with its arguments, a member access with its receiver, and a type name with what qualifies it. It isn't offered in a using directive or after `?.`.
+On a rule that flags references, `replace with` replaces the code the reference writes: a call with its arguments, a member access with its receiver, and a type name with what qualifies it. It isn't offered in a using directive or after `?.`. The template is C# between backticks, or a code block on the lines under it:
 
-```text
+````text
 fix "Use JsonSerializer.Serialize"
-    substitute "global::System.Text.Json.JsonSerializer.Serialize($todo(\"Pass the value to serialize\"))"
-```
+    replace with `global::System.Text.Json.JsonSerializer.Serialize($todo("Pass the value to serialize"))`
+
+fix "Use Trace"
+    replace with ```
+        global::System.Diagnostics.Trace.TraceInformation($todo("Pass the message"))
+        ```
+````
 
 After placeholders are filled in and each `$todo` is written as its comment, the template parses as a C# expression, or as a type when the reference is a type name where only a type can go.
 
-On a rule that flags declarations by what they lack or by their names, `substitute` renames the declaration across the solution. The template is the new name, with `{name}` the current one, and can't have a `$todo`:
+`replace with` on a rule that flags a part of a declaration is an error that points to `rename to`. On a rule that flags conversions it is not supported yet (NOSFY002); write the change in C#, as a `custom` fix.
+
+### rename to
+
+On a rule that flags declarations by their names or files, `rename to` renames the declaration across the solution. The string is the new name, with `{name}` the current one, and can't have a `$todo`, `{symbol}` or `{member}`:
 
 ```text
-fix "Add Async to {symbol}"
-    substitute "{name}Async"
+fix "Add Async to {declaration}"
+    rename to "{name}Async"
 ```
 
-On `forbid attribute` and `forbid modifier`, which flag an attribute or keyword, `substitute` is an error.
+On a rule that flags references, conversions, attributes or modifiers, `rename to` is an error.
 
-### add attribute
+### add [A]
 
 ```text
-add attribute "global::System.Serializable"
-add attribute "global::System.Diagnostics.DebuggerNonUserCode, global::System.Diagnostics.DebuggerStepThrough"
-add attribute "global::System.Diagnostics.DebuggerNonUserCode" on site type
+add [global::System.Serializable]
+add [global::System.Diagnostics.DebuggerNonUserCode, global::System.Diagnostics.DebuggerStepThrough]
+add [global::System.Diagnostics.DebuggerNonUserCode] to type
 ```
 
-The template writes what goes inside one pair of attribute brackets: one attribute, or several separated by commas. It may write that pair of brackets around all of it; any other square bracket outside parentheses is an error. The fix puts the attributes in brackets of their own, after the declaration's other attributes, on a line of its own when the declaration starts its line.
+The brackets hold C#: one attribute, or several separated by commas, as C# writes them inside one pair of attribute brackets. A `]` in a string, or a nested pair of brackets, doesn't end them, so quotes need no escaping. They take the template's placeholders and `$todo`. A second pair of brackets on the line is an error; put every attribute in one pair. The fix puts the attributes in brackets of their own, after the declaration's other attributes, on a line of its own when the declaration starts its line.
 
-### remove attribute, add, remove
+### remove [A], add M, remove M
 
-- `remove attribute A` removes each `A`, or attribute derived from it, on the declaration, and the brackets left empty. It is offered where the declaration has an attribute written with `A`'s simple name.
+- `remove [A]` removes each `A`, or attribute derived from it, on the declaration, and the brackets left empty. As in C#, the name may leave out the `Attribute` suffix. It is offered where the declaration has an attribute written with `A`'s simple name.
 - `add M` adds `M` in the usual order of C# modifiers. An access keyword replaces the declaration's own. It is offered where the declaration lacks `M`.
 - `remove M` removes `M` and the space after it, where the declaration has it.
 
-### Targets
+### Where add and remove act
 
-`add attribute`, `remove attribute`, `add M` and `remove M` change the flagged declaration. For a rule that flags references, they change a declaration around the reference, chosen with `on`:
+`add [A]`, `remove [A]`, `add M` and `remove M` change the flagged declaration. For a rule that flags references or conversions, they change a declaration around the occurrence, named after the action:
 
-| Target | Declaration |
-|---|---|
-| `on site` (the default) | The member containing the reference |
-| `on site type` | The type containing the reference |
-| `on symbol` | The referenced symbol. Not supported yet for rules that flag references (NOSFY002) |
+| After `add` | After `remove` | Declaration |
+|---|---|---|
+| `to member` (the default) | `from member` (the default) | The member containing the occurrence |
+| `to type` | `from type` | The type containing the occurrence |
+
+On a rule that flags a part of a declaration, a place is an error: leave it out to change the flagged declaration. `remove … to type` is an error that suggests `from type`.
 
 ## Templates
 
-A template is a string or a code block of C#, with placeholders in braces, as in messages:
+A template is C# between backticks or in a code block, as in `replace with`, or between the brackets of `add [...]`. Placeholders go in braces, as in messages:
 
 | Text | Means |
 |---|---|
 | `{name}` | The flagged symbol's simple name |
+| `{symbol}` | The referenced symbol, as a message prints it |
+| `{member}` | The member the occurrence is written in, as a message prints it |
 | `{{`, `}}` | A literal brace |
 | `$todo("note")` | A comment that marks a span left for a person |
 | `$todo("note", code)` | The same, in front of `code` |
@@ -141,14 +151,15 @@ A template is a string or a code block of C#, with placeholders in braces, as in
 - Any other `$` is C#, so `$"..."` needs no escape.
 - An unknown placeholder, or a brace on its own, is an error.
 - Parentheses nest, so a `$todo`'s code may contain calls.
-- Inside a string template, write a note's quotes as `\"`.
+- Inline code ends at the next backtick, so a template with a backtick goes in a code block.
+- In `rename to`, the new name is a string, so a quote in it is written `\"`.
 - Write type names in full (`global::System.Text.Json...`). The fix adds a using directive and writes the short form.
 - In an interpolation hole, C# reads the first `:` as the start of a format, so a `global::` name there goes in parentheses: `$"{{(global::System.DateTime.UtcNow)}}"`. Without them it is an error.
 - A C# syntax error in a template is reported under its own `CS` ID, at its place in the template.
 
 ## TODO markers
 
-`$todo("note")` writes the comment `/* TODO(<RuleId>): note */`, and `$todo("note", code)` writes it in front of `code`. The note may use `{name}`, `{target}` and `{site}`, and `{{` and `}}` for braces.
+`$todo("note")` writes the comment `/* TODO(<RuleId>): note */`, and `$todo("note", code)` writes it in front of `code`. The note may use `{name}`, `{symbol}` and `{member}`, and `{{` and `}}` for braces.
 
 - IDE task lists (Visual Studio, Rider) pick these comments up.
 - A comment of the form `TODO(<RuleId>): note` that names one of the rule set's rules raises that rule on the whole comment, with the message `Left to finish: note`. It doesn't matter whether a fix or a person wrote it, or whether it is a line or block comment. It takes the rule's ID and severity, so the rule isn't satisfied while work its fix left remains. Deleting the marker clears it, so fix-all turns a migration into a worklist. No fix is offered on a marker. In a rule with cases, markers use the rule's ID.
@@ -157,7 +168,7 @@ A template is a string or a code block of C#, with placeholders in braces, as in
 ## Fix-all and renames
 
 - Fix-all applies a fix to every diagnostic it covers, through Roslyn's batch fixer. It covers a fix when it covers every action.
-- A rename by `substitute`, the renames derived from name tests, and the document rename use solution-wide rename. Fix-all leaves these out.
+- A rename by `rename to`, the renames derived from name tests, and the document rename use solution-wide rename. Fix-all leaves these out.
 - Two fixes in one body are told apart by their order. A fix with one code action per alternative gives the first the equivalence key `<RuleId>.<case>.<fix>`, and the others that key with `/2`, `/3` and so on.
 - Each diagnostic carries its case's number and the placeholders' values in its properties, so the code fix offers the reporting case's fixes and fills in their titles.
 

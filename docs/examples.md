@@ -4,7 +4,7 @@ Examples are C# that a rule must or must not report. They run as tests every tim
 
 ````text
 rule MIN001 "Read the time through TimeProvider"
-    forbid System.DateTime.Now or System.DateTime.UtcNow
+    forbid reference System.DateTime.Now or System.DateTime.UtcNow
 
     example ```
         public class Clock
@@ -24,8 +24,8 @@ rule MIN001 "Read the time through TimeProvider"
 ## Rule examples
 
 ```text
-example ["label"] [in "path"] <code block>
-nonexample ["label"] [in "path"] <code block>
+example ["description"] [file="path"] <code block>
+nonexample ["description"] [file="path"] <code block>
 ```
 
 | Kind | Passes when |
@@ -34,8 +34,8 @@ nonexample ["label"] [in "path"] <code block>
 | `example` without spans | The rule reports at least once |
 | `nonexample` | The rule reports nothing |
 
-- The label is shown when the example fails.
-- `in "path"` is the example document's path, relative to the project. It defaults to `Example.cs`. Rules that test [files](names-and-files.md#files) need it.
+- The description is shown when the example fails. A [fix example](#fix-examples) can refer to an example by it.
+- `file="path"` is the example document's path, relative to the project. It defaults to `Example.cs`. Rules that test [files](names-and-files.md#files) need it.
 - Examples come after the effect and before the fixes.
 - Each example compiles with the file's [preludes](files.md#preludes), against the reference assemblies of its [target](files.md#target), and is checked against this rule only. Diagnostics from other rules and from the compiler are ignored, except compiler errors, which fail the example.
 - An example also fails when the analyzer throws on its code.
@@ -46,7 +46,7 @@ nonexample ["label"] [in "path"] <code block>
 An example inside a [fix](fixes.md) shows what the fix writes:
 
 ````text
-fix "Seal {symbol}"
+fix "Seal {declaration}"
     example ```
         public class [|GetOrderHandler|] : MediatR.IRequestHandler<int, string> { }
         ```
@@ -56,26 +56,26 @@ fix "Seal {symbol}"
 ````
 
 ```text
-example ["label"] [in "path"] <code block>
-becomes [in "path"] <code block>
+example ["description"] [file="path"] <code block>
+becomes [file="path"] <code block>
 
-example N
-becomes [in "path"] <code block>
+example "description"
+becomes [file="path"] <code block>
 ```
 
 - The first block is checked as an `example` is.
 - The fix is applied to every diagnostic of the rule (in a case, of the case) in the first block, one at a time. The result must equal the `becomes` block, and the `becomes` block must produce no diagnostic of the rule.
-- `example N` takes as its first block, with its path, the Nth `example` of the rule (in a case, of the case). It counts from 1 and skips nonexamples. That example is checked once, as an example. When it fails, the fix's example isn't run.
-- `becomes in "path"` is the document's path once the fix has run. It defaults to the first block's path. The fixed document's path must equal it, so a fix that renames the document needs it.
+- `example "description"` without a code block takes as its first block, with its path, the rule's `example` with that description (in a case, the case's). That example is checked once, as an example. When it fails, the fix's example isn't run. A description that no example of the rule or case has, or that two of them share, is an error.
+- `becomes file="path"` is the document's path once the fix has run. It defaults to the first block's path. The fixed document's path must equal it, so a fix that renames the document needs it.
 - When the fix has one code action per alternative, the example applies the first.
 - Only an example inside a fix has a `becomes` block. A fix has no nonexamples.
-- Two fixes that resolve the same code differently each repeat its first block, or each refer to it with `example N`.
+- Two fixes that resolve the same code differently each repeat its first block, or each refer to it by its description.
 
 A `becomes` block may have the compile errors that code left to a person causes, at the rule's [TODO markers](fixes.md#todo-markers): errors in the code after a marker, and a call's complaints about its arguments when a marker is among them (no argument for a required parameter, no overload or constructor that takes that many, a wrong argument type, type arguments it can't infer). Any other error, such as a misspelled name in the template, fails the example. The markers in a `becomes` block don't count as raising the rule. An example may mark a marker with `[| |]` to show that it raises the rule.
 
 ## Selector examples
 
-A [selector](conditions.md#selectors)'s examples check which declarations it matches. They come after the selector's conditions and compile like rule examples.
+A [selector](conditions.md#selectors)'s examples check which declarations it matches. They come after the selector's tests and compile like rule examples. A selector written with `=` keeps its test on that line and its examples indented under it.
 
 | Kind | Passes when |
 |---|---|

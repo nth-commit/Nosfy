@@ -7,21 +7,19 @@
 Nosfy is a declarative language for writing Roslyn analyzers as rules. A `.nosfy` file holds a rule set: diagnostics, the code they flag, fixes, and examples. The examples double as documentation and tests.
 
 ````text
-selector Controller
-    derives Microsoft.AspNetCore.Mvc.ControllerBase
+selector Controller = base Microsoft.AspNetCore.Mvc.ControllerBase
 
 selector DataAccess
     either
-        Microsoft.EntityFrameworkCore.DbContext
-        System.Data.IDbConnection
+        any Microsoft.EntityFrameworkCore.DbContext
+        any System.Data.IDbConnection
 
 rule ARCH001 "Controllers must not use data access directly"
     severity error
-    message "{site} uses {target} directly; inject an application service instead"
+    message "{member} uses {symbol} directly; inject an application service instead"
 
-    effect
-        forbid DataAccess
-        in Controller
+    forbid reference DataAccess
+        inside Controller
 
     example ```
         using Microsoft.AspNetCore.Mvc;
@@ -63,69 +61,72 @@ sequenceDiagram
 
 ### Selectors
 
-A selector names a set of symbols. Rules use selectors, and selectors use other selectors. Each line of a selector must hold.
+A selector names a set of symbols. Rules use selectors, and selectors use other selectors. A selector's test follows `=` on one line, or its tests go on lines of their own under it, and each line must hold.
 
 | Select by | Example |
 |---|---|
 | Name | `System.Console`, `System.DateTime.Now`, `MediatR.IRequestHandler<_, _>` |
-| Name shortened by `alias Mvc Microsoft.AspNetCore.Mvc` | `Mvc.ControllerBase`, `Mvc.**` |
+| Name shortened by `alias Mvc = Microsoft.AspNetCore.Mvc` | `Mvc.ControllerBase`, `Mvc.**` |
 | Glob over full names | `Contoso.**.Infrastructure`, `**.Main` |
 | Kind | `class`, `interface`, `method`, `property`, `parameter`, `local_function` |
 | Modifier and accessibility | `static`, `abstract`, `async`, `public`, `private` |
-| Base type | `derives Microsoft.AspNetCore.Mvc.ControllerBase` |
-| Interface | `implements MediatR.IRequestHandler<_, _>` |
+| C# declaration header | `public static class`, `[Xunit.Fact] method`, `private field` |
+| Base class or interface, at any depth | `base Microsoft.AspNetCore.Mvc.ControllerBase`, `base MediatR.IRequestHandler<_, _>` |
+| A type or what derives from it | `any System.Data.IDbConnection` |
 | Return or declared type | `returns bool`, `returns either …` |
-| Parameters | `parameters (string)`, `parameters contains (Newtonsoft.Json.JsonSerializerSettings)` |
-| Attribute | `attribute Xunit.Fact` |
+| Parameters | `System.Console.WriteLine(string)`, `method(.., Newtonsoft.Json.JsonSerializerSettings, ..)` |
+| Attribute | `[Xunit.Fact]` |
 | Keyword as written | `modifier partial` |
-| Name shape | `prefix "I" case pascal`, `suffix "Async"`, `word "Manager"` |
-| Document | `file "Legacy*.cs"` |
-| Containing declaration | `in Contoso.**.Infrastructure`, `in Controller` |
-| C# | `custom InAsyncCode` |
+| Name shape | `prefix="I" capitalization=pascal_case`, `suffix="Async"`, `word="Manager"` |
+| Document | `file="Legacy*.cs"` |
+| Containing declaration | `declared in Contoso.**.Infrastructure`, `declared in Controller` |
+| C# | `custom HasManyParameters` |
+
+A type name is that type and nothing else. `any X` takes X and the types that derive from it or implement it, and `base X` takes those types alone.
 
 Selectors from the samples:
 
 ```text
 selector Handler
-    implements MediatR.IRequestHandler<_, _>
+    base MediatR.IRequestHandler<_, _>
     not abstract
 
 selector Awaitable
     method
     returns either
-        System.Threading.Tasks.Task
+        any System.Threading.Tasks.Task
         System.Threading.Tasks.ValueTask
         System.Threading.Tasks.ValueTask<_>
 
-selector TestMethod
-    method
-    attribute Xunit.Fact
+selector TestMethod = [Xunit.Fact] method
 
-selector EntryPoint
-    class static
+selector EntryPoint = static class
 
-selector Legacy
-    file "Legacy*.cs"
+selector Legacy = file="Legacy*.cs"
 ```
 
 #### Logical operations
 
+Each line's indented lines refine it. What refining means depends on the line above: under `either` the lines are alternatives, under `except` they are exclusions, and anywhere else they all hold.
+
 | Operation | Meaning | Example |
 |---|---|---|
-| and | The default. Conditions side by side on one line, or on lines of their own, all hold. There is no `and` keyword | <pre>class static</pre><pre>method<br>attribute Xunit.Fact</pre> |
-| `not` | Negates the one condition after it. Parentheses negate several | <pre>not abstract</pre><pre>not (static public)</pre> |
-| `or` | Either condition holds, within one line. It binds looser than and, so `a b or c` means `(a b) or c` | <pre>System.DateTime.Now or System.DateTime.UtcNow</pre> |
-| `either` | A list of `or`s, one condition per line, indented under it | <pre>either<br>    Microsoft.EntityFrameworkCore.DbContext<br>    System.Data.IDbConnection</pre> |
-| `neither` | None of the lines below it holds | <pre>neither<br>    TestMethod<br>    \*\*.Main</pre> |
+| and | The default. Lines of a selector, and the lines indented under a line, all hold. There is no `and` keyword. A C# declaration header shares one line, as C# writes it | <pre>static class</pre><pre>method<br>    not static</pre> |
+| `not` | Negates the one test after it | <pre>not abstract</pre> |
+| `or` | One of the tests holds. Only between single tests, on one line | <pre>System.DateTime.Now or System.DateTime.UtcNow</pre> |
+| `either` | A list of `or`s, one test per line, indented under it | <pre>either<br>    any Microsoft.EntityFrameworkCore.DbContext<br>    any System.Data.IDbConnection</pre> |
+| `except` | None of the lines below it holds | <pre>except<br>    TestMethod<br>    \*\*.Main</pre> |
+
+Everything else goes on a line of its own: `type not nested` is an error, and `type` with `not nested` under it is the rule.
 
 #### Custom conditions
 
-`custom` calls a static method in the analyzers project, for checks below the symbol level. This rule flags blocking calls inside async code:
+`custom` calls a static method in the analyzers project, for checks below the symbol level. This rule flags blocking calls inside async code. `where` tests the reference itself, so its method takes a `Reference`:
 
 ```text
 rule MIN004 "Await tasks in async code"
-    forbid System.Threading.Tasks.Task<_>.Result or System.Threading.Tasks.Task.Wait
-        custom InAsyncCode
+    forbid reference System.Threading.Tasks.Task<_>.Result or System.Threading.Tasks.Task.Wait
+        where custom InAsyncCode
 ```
 
 ```csharp
@@ -139,46 +140,53 @@ partial class Minimal
 
 See [Conditions](docs/conditions.md), [Names and files](docs/names-and-files.md) and [Custom code](docs/custom.md).
 
-### Policies
+### Effects
 
-A rule has one policy, its effect:
+A rule has one effect: a verb, what it flags (the occurrence), and clauses, one per line.
 
 | Effect | Reports |
 |---|---|
-| `forbid X` | Each occurrence of X |
-| `require X` | Each declaration that matches `in` and `when` and lacks X |
-| `restrict X` with `to P` | Each occurrence of X outside P |
+| `forbid reference X` | Each reference to a symbol matching X |
+| `forbid conversion A to B` | Each value of a type matching A used as a type matching B |
+| `forbid` a part: `[A]`, `modifier K`, a name test, `file="…"` | Each declaration part that matches |
+| `require` a part, with `on D` | Each declaration matching D that lacks the part |
+
+Clauses say where the occurrence is:
+
+| Clause | Holds when |
+|---|---|
+| `on D` | The declaration that owns the flagged part matches D. Parts only; a `require` needs it |
+| `inside D` | A declaration around the occurrence matches D, at any depth |
+| `outside D` | No declaration around the occurrence matches D |
+| `via M`, `not via M` | The value is, or isn't, passed to M. References and conversions |
+| `where custom M` | A C# method that takes a `Reference` returns true. References only |
 
 ```text
 rule MIN001 "Read the time through TimeProvider"
-    forbid System.DateTime.Now or System.DateTime.UtcNow
+    forbid reference System.DateTime.Now or System.DateTime.UtcNow
 
 rule ARCH002 "Request handlers must be sealed"
-    effect
-        require modifier sealed
-        when Handler
+    require modifier sealed
+        on Handler
 
 rule ARCH004 "Infrastructure is used only by infrastructure and composition code"
-    effect
-        restrict Infrastructure
-        to Contoso.**.Composition
+    forbid reference Infrastructure
+        outside Contoso.**.Composition or Infrastructure
 
 rule EF001 "Don't enumerate a query synchronously"
-    forbid System.Linq.IQueryable as System.Collections.IEnumerable
-        not expression
+    forbid conversion any System.Linq.IQueryable to any System.Collections.IEnumerable
+        outside expression
         not via System.Linq.Queryable.*
 
 rule STYLE003 "Awaitable methods end with Async"
-    effect
-        require suffix "Async"
-        when
-            Awaitable
-            neither
+    require suffix="Async"
+        on Awaitable
+            except
                 TestMethod
                 **.Main
 ```
 
-An occurrence is a reference to a symbol, a conversion, an attribute, a modifier, a name or a file name. A reference counts with or without a name in source: `var`, `new()`, user-defined operators, indexers, `foreach`, `await`, deconstruction and query clauses count as uses of the symbols behind them. A conversion, `X as Y`, is a value of a type matching X used where a type matching Y is expected, as when `ToList()` takes an `IQueryable<T>` as an `IEnumerable<T>`. `expression` and `via` narrow it: `not expression` skips code that a LINQ provider translates, and `not via System.Linq.Queryable.*` skips values passed to Queryable's own operators.
+An occurrence is a reference to a symbol, a conversion, or a part of a declaration: an attribute, a modifier, a name, a base type or a file name. A reference counts with or without a name in source: `var`, `new()`, user-defined operators, indexers, `foreach`, `await`, deconstruction and query clauses count as uses of the symbols behind them. A conversion, `conversion A to B`, is a value of a type matching A used where a type matching B is expected, as when `ToList()` takes an `IQueryable<T>` as an `IEnumerable<T>`. `outside expression` and `not via` narrow it: `outside expression` skips code that a LINQ provider translates, and `not via System.Linq.Queryable.*` skips values passed to Queryable's own operators.
 
 A rule sets its severity, message, category, description and help link. Each rule has its own diagnostic ID. Several checks can share one ID as cases, each with its own message and fixes.
 
@@ -191,15 +199,15 @@ Rules refer to types and members by their full names. The analyzers project does
 | Source | Declared with | Use it for |
 |---|---|---|
 | The framework | `target "net8.0"` | .NET's own types. The default is `netstandard2.0` |
-| A NuGet package | `package "Microsoft.EntityFrameworkCore" "8.0.0"` | A library's real types. The analyzers project's build restores the package with NuGet's own libraries (`NuGet.Commands`) and your `nuget.config`, and later builds reuse the result |
+| A NuGet package | `package "Microsoft.EntityFrameworkCore" version="8.0.0"` | A library's real types. The analyzers project's build restores the package with NuGet's own libraries (`NuGet.Commands`) and your `nuget.config`, and later builds reuse the result |
 | A stub | `prelude`, with C# that declares the type | Types that examples use and no package has, or a library you don't want to restore |
 | An assembly the analyzers check | `assembly "Contoso.Orders"`, with `provides` lines | Types declared in an assembly you want to check, most likely one of your own projects, without a stub |
 
 ````text
-alias Orders Contoso.Orders
+alias Orders = Contoso.Orders
 
 target "net8.0"
-package "Microsoft.EntityFrameworkCore" "8.0.0"
+package "Microsoft.EntityFrameworkCore" version="8.0.0"
 
 assembly "Contoso.Orders"
     provides Orders.**
@@ -209,14 +217,12 @@ prelude ```
     ```
 
 rule DATA001 "Only the order store uses the database"
-    effect
-        restrict Microsoft.EntityFrameworkCore.DbContext
-        to Orders.OrderStore
+    forbid reference any Microsoft.EntityFrameworkCore.DbContext
+        outside Orders.OrderStore
 
 rule BUS001 "Only the outbox uses the bus"
-    effect
-        restrict Contoso.Messaging.IBus
-        to Orders.Outbox
+    forbid reference any Contoso.Messaging.IBus
+        outside Orders.Outbox
 ````
 
 These lines only affect how names are checked and how examples compile. They add no dependency to the analyzer, which looks names up in whichever project it runs on. A name that project can't see matches nothing there.
@@ -252,7 +258,7 @@ See [Files and layout](docs/files.md#packages) and [Conditions](docs/conditions.
 
 Rules and selectors carry their own tests, which double as documentation. To check that a rule fires, you don't break your own code and wait for the squiggle. You write a C# snippet inside the rule, and Nosfy checks the snippet against the rule when it compiles the `.nosfy` file to a Roslyn analyzer.
 
-There are three kinds of test: an `example` without spans, an `example` with spans, and a `nonexample`. Each may have a label, which is shown when it fails.
+There are three kinds of test: an `example` without spans, an `example` with spans, and a `nonexample`. Each may have a description, which is shown when it fails and which a fix example can name.
 
 #### The rule or selector triggers anywhere in the snippet
 
@@ -260,7 +266,7 @@ An `example` without spans passes when the rule reports at least once, anywhere 
 
 ````text
 rule MIN001 "Read the time through TimeProvider"
-    forbid System.DateTime.Now or System.DateTime.UtcNow
+    forbid reference System.DateTime.Now or System.DateTime.UtcNow
 
     example ```
         public class Clock
@@ -276,7 +282,7 @@ In an `example` with spans, `[| |]` marks each span the rule must report. The ru
 
 ````text
 rule MIN001 "Read the time through TimeProvider"
-    forbid System.DateTime.Now or System.DateTime.UtcNow
+    forbid reference System.DateTime.Now or System.DateTime.UtcNow
 
     example "Now and UtcNow" ```
         public class Clock
@@ -295,7 +301,7 @@ A `nonexample` checks that the rule is constrained enough. Use one for code that
 
 ````text
 rule MIN001 "Read the time through TimeProvider"
-    forbid System.DateTime.Now or System.DateTime.UtcNow
+    forbid reference System.DateTime.Now or System.DateTime.UtcNow
 
     nonexample "TimeProvider is the replacement" ```
         public class Clock
@@ -311,7 +317,7 @@ Selectors can have tests in the same way rules have tests:
 
 ````text
 selector Handler
-    implements MediatR.IRequestHandler<_, _>
+    base MediatR.IRequestHandler<_, _>
     not abstract
 
     example ```
@@ -331,28 +337,27 @@ The tests run every time the analyzers project builds, against the analyzer the 
 Minimal.nosfy(35,5): error NOSFY010: MIN001 nonexample "TimeProvider is the replacement": expected no MIN001, but it was reported: (3,54) MIN001 System.DateTime.UtcNow reads the system clock; inject a TimeProvider instead
 ```
 
-Snippets compile against the reference assemblies of the file's `target`, with the NuGet packages it names (`package "Microsoft.EntityFrameworkCore" "8.0.0"`) and stub types from its preludes. C# errors in them are reported at their place in the `.nosfy` file under their own `CS` IDs. The names in rules are checked too. See [Name resolution](#name-resolution).
+Snippets compile against the reference assemblies of the file's `target`, with the NuGet packages it names (`package "Microsoft.EntityFrameworkCore" version="8.0.0"`) and stub types from its preludes. C# errors in them are reported at their place in the `.nosfy` file under their own `CS` IDs. The names in rules are checked too. See [Name resolution](#name-resolution).
 
 Fixes have their own tests, which show the code a fix writes. See [Fixes](#fixes) and [Examples](docs/examples.md).
 
 ### Fixes
 
-A `fix` is a code fix in the IDE's light bulb. A fix without actions is derived from the effect: `require modifier sealed` adds `sealed`, and `require suffix "Async"` renames across the solution.
+A `fix` is a code fix in the IDE's light bulb. A fix without actions is derived from the effect: `require modifier sealed` adds `sealed`, and `require suffix="Async"` renames across the solution.
 
-A fix holds its own examples. Each starts from code the rule reports, given inline or as `example N` for the rule's Nth example, and has a `becomes` block with the code the fix must produce:
+A fix holds its own examples. Each starts from code the rule reports, given inline or as `example "description"` for the rule's example with that description, and has a `becomes` block with the code the fix must produce:
 
 ````text
 rule ARCH002 "Request handlers must be sealed"
-    effect
-        require modifier sealed
-        when Handler
+    require modifier sealed
+        on Handler
 
-    example ```
+    example "an unsealed handler" ```
         public class [|GetOrderHandler|] : MediatR.IRequestHandler<int, string> { }
         ```
 
-    fix "Seal {symbol}"
-        example 1
+    fix "Seal {declaration}"
+        example "an unsealed handler"
         becomes ```
             public sealed class GetOrderHandler : MediatR.IRequestHandler<int, string> { }
             ```
@@ -360,11 +365,11 @@ rule ARCH002 "Request handlers must be sealed"
 
 On every build, the example runner applies the fix to each diagnostic in the example, compares the result with the `becomes` block, and checks that the `becomes` block no longer raises the rule. A mismatch fails the build like a failing example.
 
-Fixes with actions use `substitute` (a template), `add` and `remove` (attributes and modifiers), and `custom` (a C# method). Actions apply in order, as one code action:
+Fixes with actions use `rename to` (a declaration's new name), `replace with` (C# for a reference), `add` and `remove` (attributes and modifiers), and `custom` (a C# method). Actions apply in order, as one code action. The brackets after `add` hold C#, so its quotes need no escaping:
 
 ```text
-fix "Make {symbol} a controller"
-    add attribute "global::Microsoft.AspNetCore.Mvc.Route(\"api/[controller]\")"
+fix "Make {declaration} a controller"
+    add [global::Microsoft.AspNetCore.Mvc.Route("api/[controller]")]
     custom AddControllerBase
 ```
 
@@ -372,7 +377,7 @@ A template can leave work to a person with `$todo`. The fix writes a `TODO(<Rule
 
 ```text
 fix "Use JsonSerializer.Serialize"
-    substitute "global::System.Text.Json.JsonSerializer.Serialize($todo(\"Pass the value to serialize\"))"
+    replace with `global::System.Text.Json.JsonSerializer.Serialize($todo("Pass the value to serialize"))`
 ```
 
 Fixes support fix-all. See [Fixes](docs/fixes.md).
@@ -484,8 +489,8 @@ dotnet_diagnostic.ARCH001.severity = warning
 |---|---|
 | [Files and layout](docs/files.md) | Header, aliases, target, packages, assemblies, preludes, indentation |
 | [Rules](docs/rules.md) | Settings, placeholders, effects, occurrences, cases |
-| [Conditions](docs/conditions.md) | Symbol names, patterns, kinds, modifiers, `in`, selectors |
-| [Names and files](docs/names-and-files.md) | `prefix`, `suffix`, `case`, `word`, `file` |
+| [Conditions](docs/conditions.md) | Symbol names, patterns, kinds, modifiers, clauses, selectors |
+| [Names and files](docs/names-and-files.md) | `prefix=`, `suffix=`, `capitalization=`, `word=`, `file=` |
 | [Fixes](docs/fixes.md) | Derived fixes, actions, templates, TODO markers |
 | [Examples](docs/examples.md) | Rule, fix and selector examples |
 | [Custom code](docs/custom.md) | `custom` conditions and fixes in C# |
@@ -493,7 +498,7 @@ dotnet_diagnostic.ARCH001.severity = warning
 | [Integration](docs/integration.md) | Projects, packaging, standard tooling |
 | [Architecture](docs/architecture.md) | Scope, layout, pipeline, decision register |
 
-The syntax is in [nosfy.ebnf](nosfy.ebnf). [samples/Architecture.nosfy](samples/Architecture.nosfy) and [samples/Style.nosfy](samples/Style.nosfy) use most of the language. [samples/EfCore.nosfy](samples/EfCore.nosfy) bans blocking Entity Framework Core queries with `as`, `expression`, `via` and a `package`.
+The syntax is in [nosfy.ebnf](nosfy.ebnf). [samples/Architecture.nosfy](samples/Architecture.nosfy) and [samples/Style.nosfy](samples/Style.nosfy) use most of the language. [samples/EfCore.nosfy](samples/EfCore.nosfy) bans blocking Entity Framework Core queries with `conversion`, `outside expression`, `not via` and a `package`.
 
 ## Building
 
