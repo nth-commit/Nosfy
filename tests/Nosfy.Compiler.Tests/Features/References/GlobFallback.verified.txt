@@ -1,0 +1,9 @@
+reported GLB006 (warning) (27,33): Store's members, anywhere
+  27 |                 Store store = [|new|]();
+     |                                 ^^^
+
+reported GLB006 (warning) (28,25): Store's members, anywhere
+  28 |                 store.[|Save|]();
+     |                         ^^^^
+
+Examples: 1 passed, 0 failed.

@@ -1,0 +1,112 @@
+target "net8.0"
+
+// A glob covers every use of the symbols it matches, as a name does, the uses
+// that code doesn't name included, such as the constructor behind `new()` or an
+// attribute. A glob's leading names and their type arguments decide which
+// symbols it matches. Each file is one rule set, which looks for the uses of
+// all its rules at once, so GlobBuilder.nosfy and GlobFallback.nosfy keep
+// globs apart that would cover for these.
+
+prelude ```
+    using System;
+    using System.Collections;
+    using System.Collections.Generic;
+    using System.Runtime.CompilerServices;
+
+    namespace Contoso.Infra
+    {
+        [CollectionBuilder(typeof(StoreBuilder), nameof(StoreBuilder.Create))]
+        public class Store : IEnumerable<int>
+        {
+            public void Save() { }
+            public IEnumerator<int> GetEnumerator() { yield break; }
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        }
+
+        public static class StoreBuilder
+        {
+            public static Store Create(ReadOnlySpan<int> items) => new Store();
+        }
+
+        public class AuditAttribute : Attribute { }
+
+        public class Box<T>
+        {
+            public void Open() { }
+        }
+
+        public class Box<T, U>
+        {
+            public void Open() { }
+        }
+    }
+    ```
+
+rule GLB001 "Store's members"
+    forbid reference Contoso.Infra.Store.*
+
+    example "the constructor behind `new()`" ```
+        using Contoso.Infra;
+
+        public class Checkout
+        {
+            public void Run()
+            {
+                Store store = [|new|]();
+                store.[|Save|]();
+            }
+        }
+        ```
+
+    nonexample "the builder's method is not one of Store's" ```
+        using Contoso.Infra;
+
+        public class Checkout
+        {
+            public Store Run() => [1, 2];
+        }
+        ```
+
+rule GLB002 "AuditAttribute's members"
+    forbid reference Contoso.Infra.AuditAttribute.*
+
+    example "the constructor behind an attribute" ```
+        using Contoso.Infra;
+
+        [[|Audit|]]
+        public class Checkout { }
+        ```
+
+rule GLB003 "Box<T>'s members"
+    forbid reference Contoso.Infra.Box<_>.*
+
+    example "a leading name's type arguments pick that arity" ```
+        using Contoso.Infra;
+
+        public class Checkout
+        {
+            public void Run()
+            {
+                var one = new [|Box<int>|]();
+                one.[|Open|]();
+                var two = new Box<int, string>();
+                two.Open();
+            }
+        }
+        ```
+
+rule GLB004 "Store's members, in any namespace under Contoso"
+    forbid reference Contoso.**.Store.*
+
+    example ```
+        using Contoso.Infra;
+
+        public class Checkout
+        {
+            public void Run()
+            {
+                Store store = [|new|]();
+                store.[|Save|]();
+            }
+        }
+        ```

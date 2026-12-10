@@ -1,0 +1,52 @@
+target "net8.0"
+
+// A glob covers the builder method behind a collection expression. No rule here
+// matches a constructor, which would look at collection expressions anyway.
+
+prelude ```
+    using System;
+    using System.Collections;
+    using System.Collections.Generic;
+    using System.Runtime.CompilerServices;
+
+    namespace Contoso.Infra
+    {
+        [CollectionBuilder(typeof(StoreBuilder), nameof(StoreBuilder.Create))]
+        public class Store : IEnumerable<int>
+        {
+            public void Save() { }
+            public IEnumerator<int> GetEnumerator() { yield break; }
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        }
+
+        public static class StoreBuilder
+        {
+            public static Store Create(ReadOnlySpan<int> items) => new Store();
+        }
+
+        public class AuditAttribute : Attribute { }
+
+        public class Box<T>
+        {
+            public void Open() { }
+        }
+
+        public class Box<T, U>
+        {
+            public void Open() { }
+        }
+    }
+    ```
+
+
+rule GLB005 "StoreBuilder's members"
+    forbid reference Contoso.Infra.StoreBuilder.*
+
+    example "the builder method behind a collection expression" ```
+        using Contoso.Infra;
+
+        public class Checkout
+        {
+            public Store Run() => [|[1, 2]|];
+        }
+        ```

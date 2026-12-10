@@ -243,3 +243,26 @@ rule IN010 "Each occurrence where it is"
                 public void Write() { [|TextWriter|] writer = [|TextWriter|].Null; }
             }
             ```
+
+rule IN011 "In an interface member's implementations"
+    forbid reference System.Console
+        inside System.IDisposable.Dispose
+
+    example "an explicit implementation has another name, and still implements it" ```
+        using System;
+
+        public sealed class Connection : IDisposable
+        {
+            public void Dispose() => [|Console|].WriteLine("closed");
+        }
+
+        public sealed class Quiet : IDisposable
+        {
+            void IDisposable.Dispose() => [|Console|].WriteLine("closed");
+        }
+
+        public class Plain
+        {
+            public void Dispose() => Console.WriteLine("closed");
+        }
+        ```

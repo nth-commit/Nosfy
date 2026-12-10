@@ -735,6 +735,11 @@ namespace Nosfy.Engine
             internal override Candidates CandidatesIn(Binding binding) => binding.SelectorCandidates(this);
         }
 
+        /// <summary>Whether a method can be a collection builder's: static, with a ReadOnlySpan last.</summary>
+        private static bool IsBuilder(ISymbol member) =>
+            member is IMethodSymbol { IsStatic: true, Parameters.Length: > 0 } method
+            && method.Parameters[method.Parameters.Length - 1].Type is INamedTypeSymbol { Name: "ReadOnlySpan" };
+
         private sealed class SymbolReferencePredicate : SymbolPredicate
         {
             private readonly string _reference;
@@ -795,10 +800,6 @@ namespace Nosfy.Engine
                     (types.Count > 0 ? SymbolKindsOf.AnyType : SymbolKinds.None) | members.Aggregate(SymbolKinds.None, (kinds, m) => kinds | SymbolKindsOf.Symbol(m)));
             }
 
-            private static bool IsBuilder(ISymbol member) =>
-                member is IMethodSymbol { IsStatic: true, Parameters.Length: > 0 } method
-                && method.Parameters[method.Parameters.Length - 1].Type is INamedTypeSymbol { Name: "ReadOnlySpan" };
-
             /// <param name="arguments">The type arguments written after the name; a member then matches only as a generic method constructed with them.</param>
             /// <param name="values">The types the arguments' type variables are bound to; null treats each as '_'.</param>
             private static bool Matches(ISymbol symbol, ImmutableArray<string> namespaces, ImmutableArray<INamedTypeSymbol> types, ImmutableArray<ISymbol> members, TypeArguments? arguments, TypeValues? values)
@@ -842,6 +843,12 @@ namespace Nosfy.Engine
                 if (symbol is IMethodSymbol { ReducedFrom: { } unreduced })
                 {
                     symbol = unreduced;
+                }
+
+                // Overrides and implicit implementations share the target's name; only an explicit implementation has another.
+                if (symbol.Name != target.Name && !IsExplicitImplementation(symbol))
+                {
+                    return false;
                 }
 
                 var @interface = target.ContainingType is { TypeKind: TypeKind.Interface } containing && !target.IsStatic ? containing : null;
@@ -890,6 +897,14 @@ namespace Nosfy.Engine
                 return false;
             }
 
+            private static bool IsExplicitImplementation(ISymbol symbol) => symbol switch
+            {
+                IMethodSymbol method => !method.ExplicitInterfaceImplementations.IsEmpty,
+                IPropertySymbol property => !property.ExplicitInterfaceImplementations.IsEmpty,
+                IEventSymbol @event => !@event.ExplicitInterfaceImplementations.IsEmpty,
+                _ => false,
+            };
+
             private static ISymbol? Overridden(ISymbol symbol) => symbol switch
             {
                 IMethodSymbol method => method.OverriddenMethod,
@@ -927,8 +942,10 @@ namespace Nosfy.Engine
 
             /// <summary>
             /// A glob whose last part is a name matches symbols of that name, or the constructors
-            /// of a type of that name. One whose leading names lead to no namespace or type in
-            /// the compilation matches nothing.
+            /// of a type of that name. One that ends in a wildcard matches the symbols it finds in
+            /// the compilation, as <see cref="Matching"/> walks to them, or any name when there are
+            /// too many to look at. One whose leading names lead to no namespace or type in the
+            /// compilation matches nothing.
             /// </summary>
             internal override Candidates CandidatesIn(Binding binding)
             {
@@ -940,11 +957,85 @@ namespace Nosfy.Engine
                 var (last, _) = _parts[_parts.Length - 1];
                 if (last == "*" || last == "**")
                 {
-                    return Candidates.OfKinds(QualifiedKinds);
+                    if (Matching(binding.Compilation) is not { } matching)
+                    {
+                        return Candidates.OfKinds(QualifiedKinds);
+                    }
+
+                    var types = matching.OfType<INamedTypeSymbol>().ToList();
+                    var members = matching.Where(m => !(m is INamedTypeSymbol)).ToList();
+                    var constructors = members.OfType<IMethodSymbol>().Where(m => m.MethodKind is MethodKind.Constructor or MethodKind.StaticConstructor).ToList();
+                    return new Candidates(
+                        new HashSet<string>(types.Select(t => t.Name)),
+                        new HashSet<string>(members.Select(MemberName)),
+                        new HashSet<string>(constructors.Select(c => c.ContainingType.Name)),
+                        inferredTypes: types.Any(t => !t.IsStatic),
+                        builders: members.Any(IsBuilder),
+                        matching.Count == 0 ? SymbolKinds.None : QualifiedKinds);
                 }
 
                 return Candidates.Of(new[] { last }, new[] { last, Candidates.Constructor }, new[] { last }, inferredTypes: true, builders: true, QualifiedKinds);
             }
+
+            /// <summary>The most namespaces, types and members <see cref="Matching"/> looks at.</summary>
+            private const int MatchingLimit = 10000;
+
+            /// <summary>
+            /// The namespaces, types and members of the compilation that the glob matches; null
+            /// when finding them means looking at more than <see cref="MatchingLimit"/>. The walk
+            /// follows the glob's leading names, and goes no deeper than its parts reach.
+            /// </summary>
+            private List<ISymbol>? Matching(Compilation compilation)
+            {
+                var matching = new List<ISymbol>();
+                var deep = _parts.Any(p => p.Name == "**");
+                var budget = MatchingLimit;
+                return Collect(compilation.GlobalNamespace, 0) ? matching : null;
+
+                // A container whose fully qualified name has depth segments; false when over budget.
+                bool Collect(INamespaceOrTypeSymbol container, int depth)
+                {
+                    var leading = LeadingName(depth);
+                    foreach (var member in container.GetMembers())
+                    {
+                        if (member is INamespaceOrTypeSymbol inner && leading != null && inner.Name != leading)
+                        {
+                            continue;
+                        }
+
+                        if (--budget < 0)
+                        {
+                            return false;
+                        }
+
+                        if (IsMatch(member))
+                        {
+                            matching.Add(member);
+                        }
+
+                        if (member is INamespaceOrTypeSymbol next && (deep || depth + 1 < _parts.Length) && !Collect(next, depth + 1))
+                        {
+                            return false;
+                        }
+                    }
+
+                    return true;
+                }
+            }
+
+            /// <summary>The name a member of a container at <paramref name="depth"/> must have, as the glob's leading names say; null from the first wildcard on.</summary>
+            private string? LeadingName(int depth) =>
+                depth < _parts.Length && _parts.Take(depth + 1).All(p => p.Name != "*" && p.Name != "**") ? _parts[depth].Name : null;
+
+            /// <summary>The name source gives a member: `.ctor` for a constructor, an explicit implementation's interface member's name.</summary>
+            private static string MemberName(ISymbol member) => member switch
+            {
+                IMethodSymbol { MethodKind: MethodKind.Constructor or MethodKind.StaticConstructor } => Candidates.Constructor,
+                IMethodSymbol { ExplicitInterfaceImplementations: { Length: > 0 } implemented } => implemented[0].Name,
+                IPropertySymbol { ExplicitInterfaceImplementations: { Length: > 0 } implemented } => implemented[0].Name,
+                IEventSymbol { ExplicitInterfaceImplementations: { Length: > 0 } implemented } => implemented[0].Name,
+                _ => member.Name,
+            };
 
             /// <summary>
             /// Whether the namespaces the glob's leading names spell are in the compilation. The
@@ -989,15 +1080,46 @@ namespace Nosfy.Engine
             /// </summary>
             public bool MatchesAny(INamespaceOrTypeSymbol container, int depth)
             {
-                // Null from the first wildcard on, where any name may match.
-                var leading = depth < _parts.Length && _parts.Take(depth + 1).All(p => p.Name != "*" && p.Name != "**") ? _parts[depth].Name : null;
+                var leading = LeadingName(depth);
                 return container.GetMembers().Any(member =>
                     member is INamespaceOrTypeSymbol inner
                         ? (leading == null || inner.Name == leading) && (IsMatch(inner) || MatchesAny(inner, depth + 1))
                         : IsMatch(member));
             }
 
-            private bool IsMatch(ISymbol symbol) => QualifiedName(symbol) is { } name && Matches(0, name, 0);
+            /// <summary>
+            /// Whether the glob matches the symbol's fully qualified name. The parts after the last
+            /// `**` match from the symbol outwards, without building the name, which a glob with no
+            /// `**` never needs.
+            /// </summary>
+            private bool IsMatch(ISymbol symbol)
+            {
+                var current = symbol;
+                var part = _parts.Length - 1;
+                for (; part >= 0 && _parts[part].Name != "**"; part--)
+                {
+                    if (current == null || current is INamespaceSymbol { IsGlobalNamespace: true } || !(Segment(current) is { } segment))
+                    {
+                        return false;
+                    }
+
+                    var (name, arity) = segment;
+                    var (pattern, patternArity) = _parts[part];
+                    if (pattern != "*" && (pattern != name || (patternArity != 0 && patternArity != arity)))
+                    {
+                        return false;
+                    }
+
+                    current = current.ContainingSymbol;
+                }
+
+                if (part < 0)
+                {
+                    return current is INamespaceSymbol { IsGlobalNamespace: true };
+                }
+
+                return QualifiedName(symbol) is { } qualified && Matches(0, qualified, 0);
+            }
 
             private bool Matches(int part, List<(string Name, int Arity)> name, int segment)
             {

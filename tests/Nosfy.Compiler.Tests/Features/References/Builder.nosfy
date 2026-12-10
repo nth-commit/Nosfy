@@ -1,0 +1,52 @@
+target "net8.0"
+
+// A type marked [CollectionBuilder] is built by its builder's method, so a
+// collection expression of that type uses the method.
+
+prelude ```
+    using System;
+    using System.Collections;
+    using System.Collections.Generic;
+    using System.Runtime.CompilerServices;
+
+    namespace Contoso.Infra
+    {
+        [CollectionBuilder(typeof(StoreBuilder), nameof(StoreBuilder.Create))]
+        public class Store : IEnumerable<int>
+        {
+            public void Save() { }
+            public IEnumerator<int> GetEnumerator() { yield break; }
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        }
+
+        public static class StoreBuilder
+        {
+            public static Store Create(ReadOnlySpan<int> items) => new Store();
+        }
+
+        public class AuditAttribute : Attribute { }
+
+        public class Box<T>
+        {
+            public void Open() { }
+        }
+
+        public class Box<T, U>
+        {
+            public void Open() { }
+        }
+    }
+    ```
+
+
+rule BLD001 "The builder method"
+    forbid reference Contoso.Infra.StoreBuilder.Create
+
+    example "the method behind a collection expression" ```
+        using Contoso.Infra;
+
+        public class Checkout
+        {
+            public Store Run() => [|[1, 2]|];
+        }
+        ```

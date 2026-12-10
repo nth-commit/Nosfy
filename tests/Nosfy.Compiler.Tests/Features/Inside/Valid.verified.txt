@@ -94,4 +94,12 @@ reported IN010 (warning) (243,65): Each occurrence where it is
  243 |                 public void Write() { [|TextWriter|] writer = [|TextWriter|].Null; }
      |                                                                 ^^^^^^^^^^
 
-Examples: 12 passed, 0 failed.
+reported IN011 (warning) (256,40): In an interface member's implementations
+ 256 |             public void Dispose() => [|Console|].WriteLine("closed");
+     |                                        ^^^^^^^
+
+reported IN011 (warning) (261,45): In an interface member's implementations
+ 261 |             void IDisposable.Dispose() => [|Console|].WriteLine("closed");
+     |                                             ^^^^^^^
+
+Examples: 13 passed, 0 failed.

@@ -1,0 +1,29 @@
+reported GLB001 (warning) (55,33): Store's members
+  55 |                 Store store = [|new|]();
+     |                                 ^^^
+
+reported GLB001 (warning) (56,25): Store's members
+  56 |                 store.[|Save|]();
+     |                         ^^^^
+
+reported GLB002 (warning) (76,12): AuditAttribute's members
+  76 |         [[|Audit|]]
+     |            ^^^^^
+
+reported GLB003 (warning) (90,33): Box<T>'s members
+  90 |                 var one = new [|Box<int>|]();
+     |                                 ^^^^^^^^
+
+reported GLB003 (warning) (91,23): Box<T>'s members
+  91 |                 one.[|Open|]();
+     |                       ^^^^
+
+reported GLB004 (warning) (108,33): Store's members, in any namespace under Contoso
+ 108 |                 Store store = [|new|]();
+     |                                 ^^^
+
+reported GLB004 (warning) (109,25): Store's members, in any namespace under Contoso
+ 109 |                 store.[|Save|]();
+     |                         ^^^^
+
+Examples: 5 passed, 0 failed.

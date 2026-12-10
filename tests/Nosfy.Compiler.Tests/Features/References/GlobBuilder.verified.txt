@@ -1,0 +1,5 @@
+reported GLB005 (warning) (50,37): StoreBuilder's members
+  50 |             public Store Run() => [|[1, 2]|];
+     |                                     ^^^^^^
+
+Examples: 1 passed, 0 failed.

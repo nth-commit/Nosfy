@@ -758,7 +758,11 @@ namespace Nosfy.Engine
                 var invocation = outermost.Parent is MemberAccessExpressionSyntax access && access.Name == outermost
                     ? access.Parent as InvocationExpressionSyntax
                     : outermost.Parent as InvocationExpressionSyntax;
-                candidates.AddRange(Unnamed(symbols.SymbolOf, method.TypeArguments.SelectMany(Components), invocation?.ArgumentList));
+                var inferred = method.TypeArguments.SelectMany(Components).ToList();
+                if (MayReport(model, name, inferred, rules, cancellationToken))
+                {
+                    candidates.AddRange(Unnamed(symbols.SymbolOf, inferred, invocation?.ArgumentList));
+                }
             }
 
             Report(report, model, name, name.GetLocation(), candidates, rules, cancellationToken);
@@ -797,7 +801,13 @@ namespace Nosfy.Engine
                     return;
             }
 
-            var candidates = Unnamed(symbols.SymbolOf, types.SelectMany(Components), source).ToList();
+            var inferred = types.SelectMany(Components).ToList();
+            if (!MayReport(model, var, inferred, rules, cancellationToken))
+            {
+                return;
+            }
+
+            var candidates = Unnamed(symbols.SymbolOf, inferred, source).ToList();
             Report(report, model, var, var.GetLocation(), candidates, rules, cancellationToken);
         }
 
@@ -962,7 +972,10 @@ namespace Nosfy.Engine
                     location = implicitCreation.NewKeyword.GetLocation();
                     break;
                 case IArrayCreationOperation { Type: IArrayTypeSymbol array } when syntax is ImplicitArrayCreationExpressionSyntax implicitArray:
-                    candidates = Unnamed(node => model.GetSymbolInfo(node, cancellationToken).Symbol, Components(array.ElementType), implicitArray.Initializer);
+                    var elements = Components(array.ElementType).ToList();
+                    candidates = MayReport(model, syntax, elements, rules, cancellationToken)
+                        ? Unnamed(node => model.GetSymbolInfo(node, cancellationToken).Symbol, elements, implicitArray.Initializer)
+                        : Enumerable.Empty<ISymbol>();
                     location = implicitArray.NewKeyword.GetLocation();
                     break;
                 default:
@@ -1226,12 +1239,33 @@ namespace Nosfy.Engine
             Location location,
             IReadOnlyList<ISymbol> candidates,
             UseRule[] rules,
+            System.Threading.CancellationToken cancellationToken) =>
+            Match(report, model, at, location, candidates, rules, cancellationToken);
+
+        /// <summary>
+        /// Whether a rule matches one of <paramref name="candidates"/> at <paramref name="at"/>, as
+        /// <see cref="Report"/> would find it. Finding the types a `var` or a generic call infers
+        /// that its code doesn't name binds every name in that code, so it waits for a match.
+        /// </summary>
+        private static bool MayReport(SemanticModel model, SyntaxNode at, IReadOnlyList<ISymbol> candidates, UseRule[] rules, System.Threading.CancellationToken cancellationToken) =>
+            Match(null, model, at, at.GetLocation(), candidates, rules, cancellationToken);
+
+        /// <summary><see cref="Report"/>, or with no <paramref name="report"/>, whether it would report.</summary>
+        private static bool Match(
+            Action<Diagnostic>? report,
+            SemanticModel model,
+            SyntaxNode at,
+            Location location,
+            IReadOnlyList<ISymbol> candidates,
+            UseRule[] rules,
             System.Threading.CancellationToken cancellationToken)
         {
             if (candidates.Count == 0)
             {
-                return;
+                return false;
             }
+
+            var matched = false;
 
             string? site = null;
             ISymbol? scope = null;
@@ -1260,12 +1294,20 @@ namespace Nosfy.Engine
                         continue;
                     }
 
+                    if (report == null)
+                    {
+                        return true;
+                    }
+
                     site ??= DescribeSite(model.GetEnclosingSymbol(at.SpanStart, cancellationToken));
                     var display = match.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
                     report(DiagnosticArguments.Create(@case.Descriptor, location, @case.Number, display, display, site, name: DiagnosticArguments.NameOf(match)));
+                    matched = true;
                     break;
                 }
             }
+
+            return matched;
         }
 
         /// <summary>
@@ -1890,7 +1932,7 @@ namespace Nosfy.Engine
                             (aliases ??= new HashSet<string>()).Add(alias.Name.Identifier.ValueText);
                             break;
                         case SimpleNameSyntax name:
-                            if (MayBind(name, aliases))
+                            if (!IsNamespaceName(name) && MayBind(name, aliases))
                             {
                                 AnalyzeName(report, symbols, name, _rules, cancellationToken);
                             }
@@ -1917,15 +1959,36 @@ namespace Nosfy.Engine
             /// <summary>
             /// Whether a simple name can bind to a candidate: its spelling names one, or an alias
             /// does, or it can stand for a type the code doesn't name, as `var` and a generic
-            /// method whose type arguments are inferred do.
+            /// method whose type arguments are inferred do. A name where only a type can go, such
+            /// as a parameter's type, names its type.
             /// </summary>
             private bool MayBind(SimpleNameSyntax name, HashSet<string>? aliases)
             {
                 var text = name.Identifier.ValueText;
                 return _candidates.MayBeSpelled(text)
-                    || (_candidates.InferredTypes && name is IdentifierNameSyntax)
+                    || (_candidates.InferredTypes && name is IdentifierNameSyntax identifier && (identifier.IsVar || !SyntaxFacts.IsInNamespaceOrTypeContext(identifier)))
                     || (aliases != null && aliases.Contains(text))
                     || _globalAliases.Value.Contains(text);
+            }
+
+            /// <summary>
+            /// Whether a name is part of a namespace declaration's name or of `using N;`, so it
+            /// names a namespace, which no rule reports.
+            /// </summary>
+            private static bool IsNamespaceName(SimpleNameSyntax name)
+            {
+                SyntaxNode outermost = name;
+                while (outermost.Parent is QualifiedNameSyntax or AliasQualifiedNameSyntax)
+                {
+                    outermost = outermost.Parent;
+                }
+
+                return outermost.Parent switch
+                {
+                    BaseNamespaceDeclarationSyntax declaration => declaration.Name == outermost,
+                    UsingDirectiveSyntax directive => directive.Alias == null && !directive.StaticKeyword.IsKind(SyntaxKind.StaticKeyword) && directive.NamespaceOrType == outermost,
+                    _ => false,
+                };
             }
 
             /// <summary>The operation for <paramref name="node"/>, inside the implicit conversion to its target type if there is one.</summary>
@@ -1965,9 +2028,27 @@ namespace Nosfy.Engine
             /// A declaration marked [GeneratedCode], which the analyzer leaves alone as it does
             /// generated documents.
             /// </summary>
-            private static bool IsGeneratedDeclaration(SyntaxNode node) =>
-                node is MemberDeclarationSyntax member
-                && member.AttributeLists.Any(list => list.Attributes.Any(attribute => RightmostName(attribute.Name) is "GeneratedCode" or "GeneratedCodeAttribute"));
+            /// <remarks>Called for every node with children, so it allocates nothing.</remarks>
+            private static bool IsGeneratedDeclaration(SyntaxNode node)
+            {
+                if (!(node is MemberDeclarationSyntax member))
+                {
+                    return false;
+                }
+
+                foreach (var list in member.AttributeLists)
+                {
+                    foreach (var attribute in list.Attributes)
+                    {
+                        if (RightmostName(attribute.Name) is "GeneratedCode" or "GeneratedCodeAttribute")
+                        {
+                            return true;
+                        }
+                    }
+                }
+
+                return false;
+            }
 
             private static string RightmostName(NameSyntax name) => name switch
             {
