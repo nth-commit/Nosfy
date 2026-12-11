@@ -1,0 +1,5 @@
+error NU1202 (4,1): Package Contoso.Data 11.0.1 is not compatible with net10.0 (.NETCoreApp,Version=v10.0). Package Contoso.Data 11.0.1 supports: net11.0 (.NETCoreApp,Version=v11.0)
+   4 | package "Contoso.Data" version="11.0.1"
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Examples: 0 passed, 0 failed.

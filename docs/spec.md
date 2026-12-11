@@ -338,7 +338,7 @@ The framework whose reference assemblies the preludes and examples compile again
 
 Edge cases:
 
-- One of `netstandard2.0` (the default), `netstandard2.1`, `net472`, `net8.0`, `net9.0` and `net10.0`. Any other value is an error.
+- One of `netstandard2.0` (the default), `netstandard2.1`, `net472`, `net8.0`, `net9.0`, `net10.0` and `net11.0`. Any other value is an error.
 - At most one `target` line per file.
 
 ### 3.4 `package`
@@ -2045,7 +2045,7 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | A package ID or version that isn't valid, a range, or a floating version | NOSFY003 | `A package's version is one exact version, as in '8.0.0', so every build compiles the examples against the same assemblies; '1.*' floats` |
 | A package given twice | NOSFY003 | `The package 'contoso.clocks' is already referenced` |
 | A named prelude given twice | NOSFY003 | `A prelude named 'Contoso.Stubs' is already defined` |
-| An unknown target, or a second one | NOSFY003 | `Unknown target 'net7.0'; use one of netstandard2.0, netstandard2.1, net472, net8.0, net9.0, net10.0`; `A file has at most one 'target'` |
+| An unknown target, or a second one | NOSFY003 | `Unknown target 'net7.0'; use one of netstandard2.0, netstandard2.1, net472, net8.0, net9.0, net10.0, net11.0`; `A file has at most one 'target'` |
 | A file name that isn't a C# identifier | NOSFY003 | `A rules file's name is its analyzer's class name, so 'class' must be a C# identifier that isn't a keyword; rename the file, as in 'Class.nosfy'` |
 | An unknown language version | NOSFY003 | `Unknown language version 2; this compiler understands version 1` |
 | A parameter list entry that isn't a type name or `..` | NOSFY001 | `Expected '..' or a name, found 'class'; a parameter list holds parameter types and '..', as in 'Join(.., char, ..)'` |

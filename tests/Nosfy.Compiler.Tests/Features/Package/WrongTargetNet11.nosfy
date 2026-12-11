@@ -1,0 +1,7 @@
+// Contoso.Data has assemblies for net11.0 only, and this file's target is
+// net10.0.
+target "net10.0"
+package "Contoso.Data" version="11.0.1"
+
+rule PKG001 "No Console"
+    forbid reference System.Console

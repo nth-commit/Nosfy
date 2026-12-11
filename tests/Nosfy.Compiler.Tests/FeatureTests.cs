@@ -174,6 +174,7 @@ namespace Nosfy.Compiler.Tests
         [InlineData("net8.0")]
         [InlineData("net9.0")]
         [InlineData("net10.0")]
+        [InlineData("net11.0")]
         public void Each_target_compiles_code_against_its_own_references(string target)
         {
             var setup = ExampleRunner.ExampleSetup.Create(target, Array.Empty<BoundPrelude>());

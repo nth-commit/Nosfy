@@ -1,0 +1,22 @@
+// A package with assemblies for net11.0 only restores for a file whose target
+// is net11.0, as Microsoft.EntityFrameworkCore 11.0.1 does. Contoso.Data
+// stands in for it, so the tests restore without the network.
+target "net11.0"
+package "Contoso.Data" version="11.0.1"
+
+rule PKG001 "Run queries asynchronously"
+    forbid reference Contoso.Data.Query<_>.ToList
+
+    example ```
+        public class C
+        {
+            public System.Collections.Generic.List<int> M(Contoso.Data.Query<int> query) => query.[|ToList|]();
+        }
+        ```
+
+    nonexample ```
+        public class C
+        {
+            public System.Threading.Tasks.Task<System.Collections.Generic.List<int>> M(Contoso.Data.Query<int> query) => query.ToListAsync();
+        }
+        ```

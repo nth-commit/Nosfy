@@ -40,6 +40,7 @@
     <PackageReference Include="Basic.Reference.Assemblies.NetStandard21" ExcludeAssets="runtime" />
     <PackageReference Include="Basic.Reference.Assemblies.Net472" ExcludeAssets="runtime" />
     <PackageReference Include="Basic.Reference.Assemblies.Net90" ExcludeAssets="runtime" />
+    <PackageReference Include="Basic.Reference.Assemblies.Net110" ExcludeAssets="runtime" />
   </ItemGroup>
 
   <!--

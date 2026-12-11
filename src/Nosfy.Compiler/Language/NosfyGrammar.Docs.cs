@@ -719,7 +719,7 @@ namespace Nosfy.Compiler.Language
         /// each example's compilation. It doesn't change the analyzer,
         /// which targets netstandard2.0. Defaults to "netstandard2.0".
         /// At most one per file. One of: netstandard2.0, netstandard2.1,
-        /// net472, net8.0, net9.0, net10.0.
+        /// net472, net8.0, net9.0, net10.0, net11.0.
         /// </remarks>
         public sealed partial class TargetSyntax
         {

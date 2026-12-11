@@ -52,7 +52,7 @@ Nosfy has no `using`. A `using` line is an error that shows the `alias` to write
 target "net8.0"
 ```
 
-The framework whose reference assemblies the preludes and examples compile against. It doesn't change the analyzer, which always targets `netstandard2.0`. One of `netstandard2.0` (the default), `netstandard2.1`, `net472`, `net8.0`, `net9.0` and `net10.0`. At most one per file.
+The framework whose reference assemblies the preludes and examples compile against. It doesn't change the analyzer, which always targets `netstandard2.0`. One of `netstandard2.0` (the default), `netstandard2.1`, `net472`, `net8.0`, `net9.0`, `net10.0` and `net11.0`. At most one per file.
 
 ## Packages
 

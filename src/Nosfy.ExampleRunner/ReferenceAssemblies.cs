@@ -18,7 +18,7 @@ namespace Nosfy.ExampleRunner
 
         /// <summary>The targets this runner holds references for; Nosfy.Compiler.Binding.TargetFrameworks lists the same.</summary>
         public static ImmutableArray<string> Targets { get; } = ImmutableArray.Create(
-            "netstandard2.0", "netstandard2.1", "net472", "net8.0", "net9.0", "net10.0");
+            "netstandard2.0", "netstandard2.1", "net472", "net8.0", "net9.0", "net10.0", "net11.0");
 
         /// <param name="target">A target framework moniker from <see cref="Targets"/>.</param>
         public static ImmutableArray<MetadataReference> For(string target) => Cache.GetOrAdd(target, Load);
@@ -40,6 +40,7 @@ namespace Nosfy.ExampleRunner
                     "net8.0" => Net80References(),
                     "net9.0" => Net90References(),
                     "net10.0" => Net100References(),
+                    "net11.0" => Net110References(),
                     _ => throw new ArgumentException($"No reference assemblies for target '{target}'.", nameof(target)),
                 };
             }
@@ -67,6 +68,9 @@ namespace Nosfy.ExampleRunner
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static ImmutableArray<MetadataReference> Net100References() => Of(Net100.References.All);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static ImmutableArray<MetadataReference> Net110References() => Of(Net110.References.All);
 
         private static ImmutableArray<MetadataReference> Of(IEnumerable<PortableExecutableReference> references) =>
             references.Cast<MetadataReference>().ToImmutableArray();

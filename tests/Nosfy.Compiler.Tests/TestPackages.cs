@@ -16,7 +16,8 @@ namespace Nosfy.Compiler.Tests
     /// <item>nuget.config, which clears every other source and keeps restored packages beside it;</item>
     /// <item>feed/, with Contoso.Clocks 1.0.0, which depends on Contoso.Clocks.Abstractions 1.0.0,
     /// Contoso.Modern 1.0.0, which has assemblies for net8.0 only, and Contoso.Bridge 1.0.0, a
-    /// netstandard2.0 package that depends on Contoso.Modern;</item>
+    /// netstandard2.0 package that depends on Contoso.Modern, and Contoso.Data 11.0.1, which has
+    /// assemblies for net11.0 only, as Microsoft.EntityFrameworkCore 11.0.1 does;</item>
     /// <item>cache/, the <see cref="Restore"/>'s cache directory.</item>
     /// </list>
     /// The folder's name carries <see cref="Revision"/>: change it when the packages change, since
@@ -24,7 +25,7 @@ namespace Nosfy.Compiler.Tests
     /// </summary>
     internal static class TestPackages
     {
-        private const string Revision = "2";
+        private const string Revision = "3";
 
         private static readonly Lazy<string> RootFolder = new Lazy<string>(Create);
 
@@ -87,8 +88,8 @@ namespace Nosfy.Compiler.Tests
                 }
                 """);
 
-            Pack(feed, "Contoso.Clocks.Abstractions", "netstandard2.0", abstractions);
-            Pack(feed, "Contoso.Clocks", "netstandard2.0", clocks, ("Contoso.Clocks.Abstractions", "1.0.0"));
+            Pack(feed, "Contoso.Clocks.Abstractions", "1.0.0", "netstandard2.0", abstractions);
+            Pack(feed, "Contoso.Clocks", "1.0.0", "netstandard2.0", clocks, ("Contoso.Clocks.Abstractions", "1.0.0"));
             var bridge = Compile("Contoso.Bridge", "netstandard2.0", """
                 namespace Contoso.Bridge
                 {
@@ -97,8 +98,20 @@ namespace Nosfy.Compiler.Tests
                     }
                 }
                 """);
-            Pack(feed, "Contoso.Modern", "net8.0", modern);
-            Pack(feed, "Contoso.Bridge", "netstandard2.0", bridge, ("Contoso.Modern", "1.0.0"));
+            Pack(feed, "Contoso.Modern", "1.0.0", "net8.0", modern);
+            Pack(feed, "Contoso.Bridge", "1.0.0", "netstandard2.0", bridge, ("Contoso.Modern", "1.0.0"));
+            var data = Compile("Contoso.Data", "net11.0", """
+                namespace Contoso.Data
+                {
+                    public sealed class Query<T>
+                    {
+                        public System.Collections.Generic.List<T> ToList() => new System.Collections.Generic.List<T>();
+
+                        public System.Threading.Tasks.Task<System.Collections.Generic.List<T>> ToListAsync() => System.Threading.Tasks.Task.FromResult(ToList());
+                    }
+                }
+                """);
+            Pack(feed, "Contoso.Data", "11.0.1", "net11.0", data);
             return root;
         }
 
@@ -119,9 +132,9 @@ namespace Nosfy.Compiler.Tests
             return stream.ToArray();
         }
 
-        private static void Pack(string feed, string id, string target, byte[] assembly, params (string Id, string Version)[] dependencies)
+        private static void Pack(string feed, string id, string version, string target, byte[] assembly, params (string Id, string Version)[] dependencies)
         {
-            var path = Path.Combine(feed, $"{id}.1.0.0.nupkg");
+            var path = Path.Combine(feed, $"{id}.{version}.nupkg");
             if (File.Exists(path))
             {
                 return;
@@ -133,7 +146,7 @@ namespace Nosfy.Compiler.Tests
                 <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
                   <metadata>
                     <id>{id}</id>
-                    <version>1.0.0</version>
+                    <version>{version}</version>
                     <authors>Nosfy tests</authors>
                     <description>A package for Nosfy's tests.</description>
                     <dependencies>

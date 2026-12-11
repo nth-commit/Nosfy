@@ -1,0 +1,5 @@
+reported PKG001 (warning) (13,101): Run queries asynchronously
+  13 |             public System.Collections.Generic.List<int> M(Contoso.Data.Query<int> query) => query.[|ToList|]();
+     |                                                                                                     ^^^^^^
+
+Examples: 2 passed, 0 failed.
