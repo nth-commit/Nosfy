@@ -67,12 +67,6 @@ rule EFF016 "A filter on a clause line"
     forbid attribute=System.Obsolete
         on method access=public
 
-selector Api = is=Contoso.Api.*
-
-rule EFF017 "A selector on a clause line"
-    forbid reference System.Console
-        inside Api
-
 rule EFF018 "A name after 'where' that no selector has"
     forbid reference System.Console
         inside class

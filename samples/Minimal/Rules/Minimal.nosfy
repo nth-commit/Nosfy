@@ -75,8 +75,7 @@ rule MIN003 "Read environment variables at startup"
     message "{member} reads an environment variable; pass settings in from the entry point instead"
 
     forbid reference System.Environment.GetEnvironmentVariable
-        not inside class
-            where EntryPoint
+        not inside EntryPoint
 
     example ```
         public class Greeter

@@ -4,7 +4,7 @@ rule INS002 "Nothing after inside"
 
 rule INS003 "An unknown selector after inside"
     forbid reference System.Console
-        inside Controller
+        inside Gateway
 
 rule INS004 "inside not, for not inside"
     forbid reference System.Console
@@ -22,10 +22,6 @@ rule INS007 "A clause outside an effect"
     inside method
 
 selector Controller = is=class suffix="Controller"
-
-rule INS008 "A selector after inside"
-    forbid reference System.Console
-        inside Controller
 
 rule INS009 "A filter on inside's line"
     forbid reference System.Console

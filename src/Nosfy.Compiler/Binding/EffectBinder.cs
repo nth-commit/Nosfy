@@ -218,8 +218,8 @@ namespace Nosfy.Compiler.Binding
                 .Select(bound => bound.Count == 1 ? bound[0] : (BoundPredicate)new BoundOrPredicate(bound.ToImmutableArray()));
 
         /// <summary>
-        /// A clause line's or a reference's subjects: kinds and names, as in `on class` or
-        /// `inside Contoso.Domain.*`, joined by `|` or `or`. Filters, and selectors, go after `where`.
+        /// A clause line's or a reference's subjects: kinds, names and selectors, as in `on class`,
+        /// `inside Contoso.Domain.*` or `inside Controller`, joined by `|` or `or`. Filters go after `where`.
         /// </summary>
         /// <param name="word">The clause word, or "reference", for errors.</param>
         private Bound<BoundPredicate> BindSubjects(NosfyGrammar.SubjectsSyntax subjects, string word)
@@ -251,10 +251,6 @@ namespace Nosfy.Compiler.Binding
                             problems.Add(Error(alt.Node.Span, word is "inside" or "not inside"
                                 ? $"'expression' stands alone on an '{word}' line"
                                 : "'expression' is a place an occurrence can be written in, so it goes after a clause word: 'inside expression' or 'not inside expression'"));
-                            break;
-                        case NosfyGrammar.NameTestSyntax { Pattern: { PatternParts: { Count: 1 } parts } } when parts[0].Choice is NosfyGrammar.NamePartSyntax { Identifier: { } single, GenericSuffix: null }
-                            && Session.Facts.Selectors.ByName.ContainsKey(single.Text) && !Session.Facts.Aliases.Targets.ContainsKey(single.Text):
-                            problems.Add(Error(alt.Node.Span, $"A selector is a filter, after 'where', as in 'where {single.Text}'"));
                             break;
                     }
                 }

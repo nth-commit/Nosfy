@@ -32,10 +32,6 @@ rule SEL207 "An accessibility keyword"
     forbid reference type
         where public
 
-rule SEL208 "A selector on a clause line"
-    forbid reference type
-        inside Controller
-
 rule SEL209 "'any' and a name with a space"
     forbid reference method
         where return=any System.Exception

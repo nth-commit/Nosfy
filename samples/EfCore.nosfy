@@ -134,9 +134,8 @@ rule EF001 "Run queries asynchronously"
 
     case
         message "{symbol} runs the query synchronously; use its Async counterpart"
-        forbid reference method
+        forbid reference QueryOperator
             not inside expression
-            where QueryOperator
 
         example ```
             public class Orders

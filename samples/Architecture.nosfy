@@ -113,10 +113,8 @@ rule ARCH001 "Controllers must not use data access directly"
     message "{member} uses {symbol} directly; inject an application service instead"
     because "Controllers depend on application services so data access stays testable."
 
-    forbid reference type
-        inside class
-            where Controller
-        where DataAccess
+    forbid reference DataAccess
+        inside Controller
 
     example ```
         using Microsoft.AspNetCore.Mvc;
@@ -171,8 +169,7 @@ rule ARCH002 "Request handlers must be sealed"
     message "{declaration} handles requests and must be sealed"
 
     require modifier=sealed
-        on class
-        where Handler
+        on Handler
 
     example "an unsealed handler" ```
         public class [|GetOrderHandler|] : MediatR.IRequestHandler<int, string> { }
@@ -193,8 +190,7 @@ rule ARCH003 "[ApiController] belongs on controllers only"
     severity error
 
     forbid attribute=any(Mvc.ApiController)
-        not inside class
-            where Controller
+        not inside Controller
 
     example "on a plain class" ```
         using Microsoft.AspNetCore.Mvc;
@@ -238,11 +234,8 @@ rule ARCH004 "Infrastructure is used only by infrastructure and composition code
     severity error
 
     // Infrastructure code may use other infrastructure, so it is allowed as well.
-    forbid reference any
-        not inside Contoso.**.Composition
-        not inside any
-            where Infrastructure
-        where Infrastructure
+    forbid reference Infrastructure
+        not inside Contoso.**.Composition|Infrastructure
 
     example "API layer reaches into infrastructure" ```
         namespace Contoso.Orders.Infrastructure

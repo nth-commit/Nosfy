@@ -1,0 +1,53 @@
+target "net8.0"
+
+// A selector's name goes wherever a symbol test goes: after 'reference', on
+// both sides of a conversion, on 'on', 'inside' and 'not inside' lines, and
+// among a value's alternatives.
+
+selector DataAccess = is=any(System.Data.IDbConnection)
+selector Controller = is=class suffix="Controller"
+selector Handler = is=class suffix="Handler"
+selector Texts = is=string
+
+rule SOL001 "A selector after 'reference' and 'inside'"
+    forbid reference DataAccess
+        inside Controller
+
+    example ```
+        class OrdersController { void M(System.Data.[|IDbConnection|] c) { } }
+        ```
+
+    nonexample ```
+        class Orders { void M(System.Data.IDbConnection c) { } }
+        ```
+
+rule SOL002 "A selector after 'on'"
+    require modifier=sealed
+        on Handler
+
+    example ```
+        class [|OrderHandler|] { }
+        ```
+
+    nonexample ```
+        class Order { }
+        ```
+
+rule SOL003 "A selector on a side of a conversion"
+    forbid conversion Texts to any(System.Object)
+
+    example ```
+        class C { object M(string s) => [|s|]; }
+        ```
+
+rule SOL004 "Selectors among the alternatives of 'not inside'"
+    forbid reference System.Console
+        not inside Controller|Handler
+
+    example ```
+        class Other { void M() => System.[|Console|].WriteLine(); }
+        ```
+
+    nonexample ```
+        class OrderHandler { void M() => System.Console.WriteLine(); }
+        ```

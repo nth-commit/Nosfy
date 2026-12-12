@@ -66,8 +66,7 @@ rule STYLE003 "Awaitable methods end with Async"
     message "{declaration} returns an awaitable; name it {expected}"
 
     require suffix="Async"
-        on method
-        where Awaitable
+        on Awaitable
         not where is=TestMethod|**.Main
 
     nonexample "test methods are exempt" ```

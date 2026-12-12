@@ -26,12 +26,8 @@ error NOSFY001 (33,15): A filter is 'key=value', or a selector's name; for an ac
   33 |         where public
      |               ^^^^^^
 
-error NOSFY003 (37,16): A selector is a filter, after 'where', as in 'where Controller'
-  37 |         inside Controller
-     |                ^^^^^^^^^^
-
-error NOSFY003 (41,22): A value has no spaces; for a type or its subtypes, write 'any(System.Exception)'
-  41 |         where return=any System.Exception
+error NOSFY003 (37,22): A value has no spaces; for a type or its subtypes, write 'any(System.Exception)'
+  37 |         where return=any System.Exception
      |                      ^^^^^^^^^^^^^^^^^^^^
 
 No analyzer generated.
