@@ -1,0 +1,9 @@
+error NOSFY011 (17,22): 'System.Linq.Enumerable.Cast<..>' holds for every arity of the method, as 'System.Linq.Enumerable.Cast' alone does; leave out '<..>'
+  17 |     forbid reference System.Linq.Enumerable.Cast<..>
+     |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+reported MAA001 (warning) (12,84): No Cast
+  12 |             object M(System.Collections.IEnumerable e) => System.Linq.Enumerable.[|Cast<int>|](e);
+     |                                                                                    ^^^^^^^^^
+
+Examples: 1 passed, 0 failed.

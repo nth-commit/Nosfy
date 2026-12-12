@@ -220,7 +220,7 @@ rule STYLE008 "Boolean properties read as questions"
         }
         ```
 
-    // Derived, with one code action per prefix: IsActive, HasActive, CanActive.
+    // Derived, with one code action per prefix: IsPaid, HasPaid, CanPaid.
     fix "Rename to {expected}"
         example ```
             public class Order
@@ -260,9 +260,8 @@ rule STYLE010 "Top-level types live in a file named after them"
 
     require file="{name}.cs"
         on type
-        where not is=nested
 
-    nonexample "nested types are exempt" file="Orders/OrderService.cs" ```
+    nonexample "nested types are skipped" file="Orders/OrderService.cs" ```
         namespace Contoso.Orders;
 
         public class OrderService

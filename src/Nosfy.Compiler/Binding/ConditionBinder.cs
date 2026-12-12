@@ -36,6 +36,31 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>
+        /// The `where` lines that test one subject. Its `where` lines bind as one set of lines,
+        /// so the facets of a name on them join into one test of the name, as a selector's lines
+        /// do. Each `not where` negates its own line.
+        /// </summary>
+        public Bound<ImmutableArray<BoundPredicate>> BindWheres(IEnumerable<(NosfyGrammar.WhereSyntax Where, CustomPlace Place)> wheres)
+        {
+            var lines = wheres.ToList();
+            var binds = new List<Func<Bound<BoundPredicate>>>();
+            var plain = lines.Where(w => !w.Where.Not).ToList();
+            if (plain.Count > 0)
+            {
+                binds.Add(() => BindFilterLines(
+                    plain.Select(w => w.Where.Filters is { } filters && !Broken(w.Where.Node) ? new FilterLine(filters, w.Place) : (FilterLine?)null).ToList(),
+                    plain[0].Place));
+            }
+
+            binds.AddRange(lines.Where(w => w.Where.Not).Select(w => (Func<Bound<BoundPredicate>>)(() => BindWhere(w.Where, w.Place))));
+            return Bound.All(binds, bind => bind()).Select(bound => bound.ToImmutableArray());
+        }
+
+        /// <inheritdoc cref="BindWheres(IEnumerable{ValueTuple{NosfyGrammar.WhereSyntax, CustomPlace}})"/>
+        public Bound<ImmutableArray<BoundPredicate>> BindWheres(IEnumerable<NosfyGrammar.WhereSyntax> wheres, CustomPlace place) =>
+            BindWheres(wheres.Select(w => (w, place)));
+
+        /// <summary>
         /// Lines of filters that all hold, as in a selector. A line the parser couldn't read, or read out of place, has its error already, and
         /// fails the lines. The facets of a name among them join into one test of the name, since
         /// the prefix and suffix come off before the capitalization is checked.
@@ -95,7 +120,8 @@ namespace Nosfy.Compiler.Binding
                             continue;
                         }
 
-                        into.Add(() => BindChain(chain, at));
+                        var chainPlace = read.Place ?? at;
+                        into.Add(() => BindChain(chain, chainPlace));
                     }
                 }
             }
@@ -155,7 +181,8 @@ namespace Nosfy.Compiler.Binding
             return filter.Choice?.Value switch
             {
                 NosfyGrammar.IsFilterFilterSyntax { SymbolTest: { } test } => BindSymbolTest(test, ValuePlace.Symbol("is=")),
-                NosfyGrammar.AttributeFilterFilterSyntax { SymbolTest: { } test } => BindSymbolTest(test, ValuePlace.Attribute("attribute="))
+                NosfyGrammar.AttributeFilterFilterSyntax { SymbolTest: { } test } => CheckNegated(test, "attribute=", "not attribute=")
+                    ?? BindSymbolTest(test, ValuePlace.Attribute("attribute="))
                     .Select(type => (BoundPredicate)new BoundAttributePredicate(type)),
                 NosfyGrammar.ReturnFilterFilterSyntax { SymbolTest: { } test } => BindSymbolTest(test, ValuePlace.Type("return="))
                     .Select(type => (BoundPredicate)new BoundRelationPredicate(BoundRelation.Returns, type)),
@@ -270,6 +297,11 @@ namespace Nosfy.Compiler.Binding
             var inner = EffectBinder.Written(operand.Node);
             var close = written.EndsWith("(", StringComparison.Ordinal) ? ")" : "";
             var fix = instead + inner + new string(')', instead.Count(c => c == '('));
+            if (written == "attribute=")
+            {
+                return Fail<BoundPredicate>(Error(negated.Node.Span, $"'attribute=not({inner})' holds for a symbol that carries any attribute other than '{inner}'; for a symbol without it, write '{fix}'"));
+            }
+
             var why = written.TrimEnd('(', '=') switch
             {
                 "base" => "since 'object' is a base that isn't it",
@@ -529,7 +561,8 @@ namespace Nosfy.Compiler.Binding
     }
 
     /// <summary>A line of filters, with the lines indented under it.</summary>
-    internal readonly record struct FilterLine(NosfyGrammar.FiltersSyntax Filters);
+    /// <param name="Place">Where a `custom=` on the line may stand; null for the place of the lines it is bound with.</param>
+    internal readonly record struct FilterLine(NosfyGrammar.FiltersSyntax Filters, CustomPlace? Place = null);
 
     /// <summary>Where a value that tests a symbol stands, which decides what it may hold.</summary>
     /// <param name="Key">The key or function before it, for errors, as in "return=".</param>

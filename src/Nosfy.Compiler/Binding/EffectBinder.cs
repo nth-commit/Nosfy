@@ -157,7 +157,7 @@ namespace Nosfy.Compiler.Binding
             }
 
             var subjects = reference.Subjects is { } line ? BindSubjects(line, "reference") : Bound<BoundPredicate>.Failed;
-            var filters = Bound.All(clauses.Wheres, where => Conditions.BindWhere(where, CustomPlace.ReferenceLine));
+            var filters = Conditions.BindWheres(clauses.Wheres, CustomPlace.ReferenceLine);
             var places = BindPlaces(clauses.Places, "a reference", allowVia: true, allowExpression: true);
             problems.AddRange(subjects.Problems.Concat(filters.Problems).Concat(places.Problems));
             if (!subjects.HasValue || !filters.HasValue || !places.HasValue)
@@ -191,7 +191,7 @@ namespace Nosfy.Compiler.Binding
             }
 
             var source = BindTypes(sides[0]);
-            var filters = Bound.All(clauses.Wheres, where => Conditions.BindWhere(where, CustomPlace.ConversionLine));
+            var filters = Conditions.BindWheres(clauses.Wheres, CustomPlace.ConversionLine);
             var converted = BindTypes(sides[1]);
             var places = BindPlaces(clauses.Places, "a conversion", allowVia: true, allowExpression: true);
             problems.AddRange(source.Problems.Concat(filters.Problems).Concat(converted.Problems).Concat(places.Problems));
@@ -318,13 +318,17 @@ namespace Nosfy.Compiler.Binding
             }
         }
 
-        /// <summary>A clause's subjects and the `where` lines indented under it, which all hold.</summary>
-        private Bound<BoundPredicate> BindClause(NosfyGrammar.PlaceClauseClauseSyntax clause, NosfyGrammar.SubjectsSyntax subjects, CustomPlace place)
+        /// <summary>
+        /// A clause's subjects and the `where` lines indented under it, which all hold, with
+        /// <paramref name="also"/>: other `where` lines that test the same declaration.
+        /// </summary>
+        private Bound<BoundPredicate> BindClause(NosfyGrammar.PlaceClauseClauseSyntax clause, NosfyGrammar.SubjectsSyntax subjects, CustomPlace place, IEnumerable<(NosfyGrammar.WhereSyntax, CustomPlace)>? also = null)
         {
             var subject = BindSubjects(subjects, WordOf(clause));
-            var filters = Bound.All(clause.WhereBlock?.Lines ?? System.Array.Empty<NosfyGrammar.WhereBlockLine>(), line => line.Value is NosfyGrammar.WhereSyntax where
-                ? Conditions.BindWhere(where, place)
-                : Bound<BoundPredicate>.Failed);
+            var lines = clause.WhereBlock?.Lines ?? System.Array.Empty<NosfyGrammar.WhereBlockLine>();
+            var filters = lines.Any(line => line.Value is not NosfyGrammar.WhereSyntax)
+                ? Bound<ImmutableArray<BoundPredicate>>.Failed
+                : Conditions.BindWheres(lines.Select(line => ((NosfyGrammar.WhereSyntax)line.Value!, place)).Concat(also ?? Enumerable.Empty<(NosfyGrammar.WhereSyntax, CustomPlace)>()));
             return subject.Zip(filters, (s, f) => ConditionBinder.All(new[] { s }.Concat(f).ToImmutableArray()));
         }
 
@@ -340,11 +344,17 @@ namespace Nosfy.Compiler.Binding
             var ons = clauses.Places.Where(c => c.ClauseWord == NosfyGrammar.ClauseWord.On).ToList();
             if (clauses.Wheres.Count > 0 && clauses.Places.FirstOrDefault(c => c.ClauseWord != NosfyGrammar.ClauseWord.On) is { } other)
             {
-                problems.Add(Error(Head(clauses.Wheres[0].Node), $"This 'where' could filter the 'on' or the '{WordOf(other)}'; indent it under the clause it filters"));
+                problems.Add(Error(Head(clauses.Wheres[0].Node), ons.Count > 0
+                    ? $"This 'where' could filter the 'on' or the '{WordOf(other)}'; indent it under the clause it filters"
+                    : $"This 'where' could filter the declaration or the '{WordOf(other)}'; to filter the declaration, write an 'on' line with its kind, as in 'on class', and indent the 'where' under it or keep it last"));
             }
 
-            var declaration = Bound.All(ons, on => on.Subjects is { } subjects ? BindClause(on, subjects, CustomPlace.On) : Bound<BoundPredicate>.Failed);
-            var filters = Bound.All(clauses.Wheres, where => Conditions.BindWhere(where, CustomPlace.PartOwner));
+            // With one `on`, the unindented `where` lines test its declaration, so they bind with the `where` lines under it.
+            var joined = ons.Count == 1;
+            var declaration = Bound.All(ons, on => on.Subjects is { } subjects
+                ? BindClause(on, subjects, CustomPlace.On, joined ? clauses.Wheres.Select(w => (w, CustomPlace.PartOwner)) : null)
+                : Bound<BoundPredicate>.Failed);
+            var filters = joined ? Bound<ImmutableArray<BoundPredicate>>.Of(ImmutableArray<BoundPredicate>.Empty) : Conditions.BindWheres(clauses.Wheres, CustomPlace.PartOwner);
             var places = BindPlaces(clauses.Places.Where(c => c.ClauseWord != NosfyGrammar.ClauseWord.On), kind, allowVia: false, allowExpression: false);
             problems.AddRange(declaration.Problems.Concat(filters.Problems).Concat(places.Problems));
 
@@ -612,7 +622,7 @@ namespace Nosfy.Compiler.Binding
             if (keyword == null)
             {
                 return (kinds & DeclarationKinds.Type) == 0
-                    ? Error(span, $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, and 'file' checks the documents that top-level types are declared in, so it would never report")
+                    ? Error(span, $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, and 'file=' checks the documents that top-level types are declared in, so it would never report")
                     : null;
             }
 
@@ -631,7 +641,7 @@ namespace Nosfy.Compiler.Binding
             var kinds = DeclarationKindsOf.Of(declaration, name => Selectors.ConditionOf(name));
             var related = DeclarationKinds.Class | DeclarationKinds.Struct | DeclarationKinds.Interface;
             return (kinds & related) == 0
-                ? Error(keyword.Span, $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, which can't have a base class or interface, so it would never report; 'require base' goes on {DeclarationKindsOf.Describe(related)}")
+                ? Error(keyword.Span, $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, which can't have a base class or interface, so it would never report; 'require base=' goes on {DeclarationKindsOf.Describe(related)}")
                 : null;
         }
 
@@ -653,7 +663,7 @@ namespace Nosfy.Compiler.Binding
                     continue;
                 }
 
-                if (previous != null && previous is not ("." or "<" or "(" or "[" or "=" or "|") && token is not ("." or "<" or ">" or "," or ")" or "]" or "=" or "|" or "("))
+                if (previous != null && previous is not ("." or "<" or "(" or "[" or "=" or "|" or "$") && token is not ("." or "<" or ">" or "," or ")" or "]" or "=" or "|" or "("))
                 {
                     text.Append(' ');
                 }

@@ -1,4 +1,4 @@
-error NOSFY003 (4,9): There is no autofix for a rule that forbids a reference, as 'forbid reference System.Console'. The body of the fix must be defined
+error NOSFY003 (4,9): A 'forbid reference' rule has no fix of its own; write the fix's actions on lines under 'fix'
    4 |     fix "Remove the call"
      |         ^^^^^^^^^^^^^^^^^
 

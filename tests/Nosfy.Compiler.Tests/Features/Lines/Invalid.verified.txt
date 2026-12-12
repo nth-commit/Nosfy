@@ -22,7 +22,7 @@ error NOSFY001 (17,13): Expected a clause: 'on', 'inside', 'not inside', 'via', 
   17 |         not modifier=static
      |             ^^^^^^^^
 
-error NOSFY001 (21,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found 'method'
+error NOSFY001 (21,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found 'method'; a kind goes after a clause word, as in 'on method'
   21 |         method
      |         ^^^^^^
 

@@ -34,7 +34,7 @@ error NOSFY003 (36,5): A 'require' needs 'on' to say which declarations must hav
   36 |     require prefix="I"
      |     ^^^^^^^
 
-error NOSFY003 (42,9): There is no autofix for a rule 'forbid capitalization=…' or 'forbid word=…'. The body of the fix must be defined
+error NOSFY003 (42,9): A 'forbid capitalization=' or 'forbid word=' rule has no fix of its own; write the fix's actions on lines under 'fix'
   42 |     fix "Rename"
      |         ^^^^^^^^
 

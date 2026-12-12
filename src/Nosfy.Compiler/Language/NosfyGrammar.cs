@@ -217,9 +217,26 @@ namespace Nosfy.Compiler.Language
                     ? report.With(report.Span, "An effect has one occurrence, on the verb's line; for several checks under one ID, use 'case' blocks")
                     : null;
             }
+            else if (word == "or" && AfterPart(error))
+            {
+                report = report.With(report.Span, $"{report.Message}; a part's alternatives are joined with '|', as in 'attribute=System.Obsolete|System.Serializable'; for parts that need different tests, use 'case' blocks");
+            }
             else if (word != null && report.Found != "the end of the line" && AfterPart(error))
             {
                 report = report.With(report.Span, $"{report.Message}; the part an effect flags stands alone on the verb's line, so test its declaration on a line under it, as in 'on class'");
+            }
+            else if (word is "on" or "inside" or "via" or "where" && report.Found != "the end of the line" && !InTests(error) && error.Path.Any(n => n.Kind == Kind.Clause))
+            {
+                // A clause word after a clause's subjects, or on a line under a clause: each clause is a line of its own under the verb.
+                report = report.With(report.Span, word == "where"
+                    ? "'where' starts a line of its own, indented under the clause it filters, or under the verb to filter the occurrence"
+                    : $"'{word}' is a clause, so it goes on a line of its own, indented under the verb");
+            }
+            else if (word != null && Kinds.Contains(word) && report.Message.StartsWith("Expected a clause", System.StringComparison.Ordinal)
+                && error.Path.LastOrDefault(n => n.Kind == Kind.Effect)?.First(Kind.Occurrence) is { } flagged)
+            {
+                var clause = TreeReading.FirstLeaf(flagged)?.Token.Text is "reference" or "conversion" ? "inside" : "on";
+                report = report.With(report.Span, $"{report.Message}; a kind goes after a clause word, as in '{clause} {word}'");
             }
             else if (word is "on" or "inside" or "via" or "where" && InTests(error))
             {
@@ -341,6 +358,11 @@ namespace Nosfy.Compiler.Language
 
             return found.Length > 2 && found[0] == '\'' && found[found.Length - 1] == '\'' ? found.Substring(1, found.Length - 2) : null;
         }
+
+        /// <summary>The kinds of symbol a clause or 'is=' names.</summary>
+        private static readonly System.Collections.Immutable.ImmutableHashSet<string> Kinds = System.Collections.Immutable.ImmutableHashSet.Create(
+            "namespace", "type", "class", "struct", "interface", "record", "enum", "delegate", "nested", "member", "method", "constructor",
+            "property", "field", "event", "parameter", "type_parameter", "local_function", "local");
 
         /// <summary>Whether a parser's error stands among a line's filters, where a filter or the end of the line goes.</summary>
         private static bool InTests(Diagnostic error) =>

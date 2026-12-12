@@ -1,0 +1,13 @@
+reported SPL001 (warning) (14,18): Static classes named as interfaces
+  14 |         public [|static|] class IRepositories { }
+     |                  ^^^^^^
+
+reported SPL002 (warning) (29,18): Static classes named as interfaces, split under and after 'on'
+  29 |         public [|static|] class IRepositories { }
+     |                  ^^^^^^
+
+reported SPL003 (warning) (43,24): Classes named as interfaces, unless they are static
+  43 |         public class [|IRepositories|] { }
+     |                        ^^^^^^^^^^^^^
+
+Examples: 6 passed, 0 failed.

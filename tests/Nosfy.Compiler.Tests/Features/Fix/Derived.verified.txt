@@ -54,8 +54,8 @@ reported DER008 (warning) (191,28): No Impl
  191 |             public class [|OrderStoreImpl|] { }
      |                            ^^^^^^^^^^^^^^
 
-reported DER009 (warning) (206,28): One type per file
- 206 |             public class [|OrderService|] { }
+reported DER009 (warning) (205,28): One type per file
+ 205 |             public class [|OrderService|] { }
      |                            ^^^^^^^^^^^^
 
 fixed DER001 (18,26): Remove 'virtual' from Order.Save()
@@ -114,8 +114,8 @@ fixed DER008 (191,28): Rename to OrderStore
  191 |             public class [|OrderStoreImpl|] { }
      |                            ^^^^^^^^^^^^^^
 
-fixed DER009 (206,28): Rename file to OrderService.cs
- 206 |             public class [|OrderService|] { }
+fixed DER009 (205,28): Rename file to OrderService.cs
+ 205 |             public class [|OrderService|] { }
      |                            ^^^^^^^^^^^^
 
 Examples: 10 passed, 0 failed.

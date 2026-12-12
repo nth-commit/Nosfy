@@ -26,24 +26,24 @@ reported ARI003 (warning) (123,32): One arity of a generic method
  123 |                 Contoso.Conv.[|To<int>|](1);
      |                                ^^^^^^^
 
-reported ARI004 (warning) (137,32): Every arity of a method
- 137 |                 Contoso.Conv.[|To|](1);
+reported ARI004 (warning) (138,32): Every arity of a method
+ 138 |                 Contoso.Conv.[|To|](1);
      |                                ^^
 
-reported ARI004 (warning) (138,32): Every arity of a method
- 138 |                 Contoso.Conv.[|To<int>|](1);
+reported ARI004 (warning) (139,32): Every arity of a method
+ 139 |                 Contoso.Conv.[|To<int>|](1);
      |                                ^^^^^^^
 
-reported ARI004 (warning) (139,32): Every arity of a method
- 139 |                 Contoso.Conv.[|To<int, int>|](1);
+reported ARI004 (warning) (140,32): Every arity of a method
+ 140 |                 Contoso.Conv.[|To<int, int>|](1);
      |                                ^^^^^^^^^^^^
 
-reported ARI005 (warning) (153,32): A generic method with a type argument
- 153 |                 Contoso.Conv.[|To<int>|](1);
+reported ARI005 (warning) (154,32): A generic method with a type argument
+ 154 |                 Contoso.Conv.[|To<int>|](1);
      |                                ^^^^^^^
 
-reported ARI005 (warning) (155,32): A generic method with a type argument
- 155 |                 Contoso.Conv.[|To<string, int>|](1);
+reported ARI005 (warning) (156,32): A generic method with a type argument
+ 156 |                 Contoso.Conv.[|To<string, int>|](1);
      |                                ^^^^^^^^^^^^^^^
 
 matched Predicates (39,40): method C.Always()

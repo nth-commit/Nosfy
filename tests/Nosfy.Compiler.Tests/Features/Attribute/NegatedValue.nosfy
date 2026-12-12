@@ -1,0 +1,8 @@
+target "net8.0"
+
+// 'attribute=not(X)' would hold for a symbol carrying any attribute other than
+// X, so it is an error that asks for 'not attribute=X'.
+
+rule NEG001 "Uses of members that aren't obsolete"
+    forbid reference any
+        where attribute=not(System.ObsoleteAttribute)

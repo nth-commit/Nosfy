@@ -197,7 +197,6 @@ rule DER008 "No Impl"
 rule DER009 "One type per file"
     require file="{name}.cs"
         on type
-            where not is=nested
 
     fix "Rename file to {expected}"
         example file="Orders/Service.cs" ```

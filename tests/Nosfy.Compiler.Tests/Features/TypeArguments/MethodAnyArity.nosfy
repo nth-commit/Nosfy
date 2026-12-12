@@ -1,0 +1,17 @@
+target "net8.0"
+
+// A method's name alone holds for every arity of the method, generic
+// overloads included, so '<..>' after it is an error.
+
+rule MAA001 "No Cast"
+    forbid reference System.Linq.Enumerable.Cast
+
+    example ```
+        class C
+        {
+            object M(System.Collections.IEnumerable e) => System.Linq.Enumerable.[|Cast<int>|](e);
+        }
+        ```
+
+rule MAA002 "No Cast, with every arity written"
+    forbid reference System.Linq.Enumerable.Cast<..>

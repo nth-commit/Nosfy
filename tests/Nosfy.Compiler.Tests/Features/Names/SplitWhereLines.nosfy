@@ -1,0 +1,48 @@
+target "net8.0"
+
+// The facets of a name on the 'where' lines that test one subject join one
+// test of the name, as on one line or on a selector's lines: the prefix comes
+// off before the capitalization is checked.
+
+rule SPL001 "Static classes named as interfaces"
+    forbid modifier=static
+        on class
+        where prefix="I"
+        where capitalization=pascal_case
+
+    example ```
+        public [|static|] class IRepositories { }
+        ```
+
+    nonexample "'Item' without its 'I' is 'tem', which isn't pascal_case" ```
+        public static class Item { }
+        ```
+
+// The unindented 'where' lines join the lines under the only 'on'.
+rule SPL002 "Static classes named as interfaces, split under and after 'on'"
+    forbid modifier=static
+        on class
+            where prefix="I"
+        where capitalization=pascal_case
+
+    example ```
+        public [|static|] class IRepositories { }
+        ```
+
+    nonexample ```
+        public static class Item { }
+        ```
+
+// A 'not where' line is a test of its own.
+rule SPL003 "Classes named as interfaces, unless they are static"
+    forbid prefix="I" capitalization=pascal_case
+        on class
+        not where modifier=static
+
+    example ```
+        public class [|IRepositories|] { }
+        ```
+
+    nonexample ```
+        public static class IRepositories { }
+        ```

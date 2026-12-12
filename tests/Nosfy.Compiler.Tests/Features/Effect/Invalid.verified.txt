@@ -6,7 +6,7 @@ error NOSFY001 (13,11): A 'forbid' needs what it forbids on its line, as in 'for
   13 |     forbid
      |           ^
 
-error NOSFY001 (19,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found 'method'
+error NOSFY001 (19,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found 'method'; a kind goes after a clause word, as in 'on method'
   19 |         method
      |         ^^^^^^
 
@@ -22,7 +22,7 @@ error NOSFY001 (29,37): Expected the end of the line, found 'inside'
   29 |     forbid reference System.Console inside Contoso.Api
      |                                     ^^^^^^
 
-error NOSFY001 (34,13): Expected 'where', found 'inside'
+error NOSFY001 (34,13): 'inside' is a clause, so it goes on a line of its own, indented under the verb
   34 |             inside Contoso.Api
      |             ^^^^^^
 

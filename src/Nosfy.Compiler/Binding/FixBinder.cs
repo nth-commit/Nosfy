@@ -58,15 +58,15 @@ namespace Nosfy.Compiler.Binding
                     case BoundForbidName { Name: var shape } when !shape.Prefixes.IsEmpty || !shape.Suffixes.IsEmpty:
                         return Bound<BoundFixAction>.Of(new BoundDerivedFix(bound));
                     case BoundForbidFile:
-                        return Fail<BoundFixAction>(Error(title.Span, "There is no autofix for a rule 'forbid file=…'. The body of the fix must be defined"));
+                        return Fail<BoundFixAction>(Error(title.Span, "A 'forbid file=' rule has no fix of its own; write the fix's actions on lines under 'fix'"));
                     case BoundForbidConversion:
-                        return Fail<BoundFixAction>(Error(title.Span, "There is no autofix for a rule 'forbid conversion …'. The body of the fix must be defined"));
+                        return Fail<BoundFixAction>(Error(title.Span, "A 'forbid conversion' rule has no fix of its own; write the fix's actions on lines under 'fix'"));
                     case BoundRequireRelation:
-                        return Fail<BoundFixAction>(Error(title.Span, "There is no autofix for a rule 'require base …'. The body of the fix must be defined"));
+                        return Fail<BoundFixAction>(Error(title.Span, "A 'require base=' rule has no fix of its own; write the fix's actions on lines under 'fix'"));
                     case BoundForbidName:
-                        return Fail<BoundFixAction>(Error(title.Span, "There is no autofix for a rule 'forbid capitalization=…' or 'forbid word=…'. The body of the fix must be defined"));
+                        return Fail<BoundFixAction>(Error(title.Span, "A 'forbid capitalization=' or 'forbid word=' rule has no fix of its own; write the fix's actions on lines under 'fix'"));
                     default:
-                        return Fail<BoundFixAction>(Error(title.Span, "There is no autofix for a rule that forbids a reference, as 'forbid reference System.Console'. The body of the fix must be defined"));
+                        return Fail<BoundFixAction>(Error(title.Span, "A 'forbid reference' rule has no fix of its own; write the fix's actions on lines under 'fix'"));
                 }
             }
 

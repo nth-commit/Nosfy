@@ -10,7 +10,7 @@ error NOSFY003 (10,17): Unknown placeholder '{type}' in a file glob; use {name},
   10 |     forbid file="{type}.cs"
      |                 ^^^^^^^^^^^
 
-error NOSFY003 (14,13): This rule's declarations are methods, and 'file' checks the documents that top-level types are declared in, so it would never report
+error NOSFY003 (14,13): This rule's declarations are methods, and 'file=' checks the documents that top-level types are declared in, so it would never report
   14 |     require file="{name}.cs"
      |             ^^^^^^^^^^^^^^^^
 
@@ -18,7 +18,7 @@ error NOSFY003 (18,5): A 'require' needs 'on' to say which declarations must hav
   18 |     require file="{name}.cs"
      |     ^^^^^^^
 
-error NOSFY003 (24,9): There is no autofix for a rule 'forbid file=…'. The body of the fix must be defined
+error NOSFY003 (24,9): A 'forbid file=' rule has no fix of its own; write the fix's actions on lines under 'fix'
   24 |     fix "Rename"
      |         ^^^^^^^^
 

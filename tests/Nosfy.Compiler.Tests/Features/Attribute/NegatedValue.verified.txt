@@ -1,0 +1,5 @@
+error NOSFY003 (8,25): 'attribute=not(System.ObsoleteAttribute)' holds for a symbol that carries any attribute other than 'System.ObsoleteAttribute'; for a symbol without it, write 'not attribute=System.ObsoleteAttribute'
+   8 |         where attribute=not(System.ObsoleteAttribute)
+     |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+No analyzer generated.

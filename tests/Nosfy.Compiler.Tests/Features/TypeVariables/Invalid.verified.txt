@@ -70,7 +70,7 @@ error NOSFY003 (79,9): Unknown placeholder '{$U}' in fix title; this rule's effe
   79 |     fix "Mark {declaration} obsolete until it handles {$U}"
      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (83,18): A type variable such as '$ T' stands for a type argument, as in 'IHandler<$ T>'
+error NOSFY003 (83,18): A type variable such as '$T' stands for a type argument, as in 'IHandler<$T>'
   83 |     require base=$T
      |                  ^^
 

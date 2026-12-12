@@ -286,6 +286,17 @@ namespace Nosfy.ExampleRunner
                     // The analyzer checks a provided name in its own assembly, so the examples needn't have it.
                     if (candidates.Count == 1)
                     {
+                        // A method's name alone holds for every arity of it, so '<..>' after it says nothing.
+                        var written = _source.ToString(name.Span);
+                        if (name.Reference.EndsWith("`*", StringComparison.Ordinal) && written.Replace(" ", "").EndsWith("<..>", StringComparison.Ordinal)
+                            && SymbolResolver.Resolve(setup.Compilation, name.Reference).FirstOrDefault() is IMethodSymbol)
+                        {
+                            var bare = written.Substring(0, written.LastIndexOf('<')).TrimEnd();
+                            Fail(name.Span, NameId, $"'{written}' holds for every arity of the method, as '{bare}' alone does; leave out '<..>'");
+                            ok = false;
+                            continue;
+                        }
+
                         CheckGenericSiblings(setup.Compilation, name, condition);
                         continue;
                     }

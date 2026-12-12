@@ -126,8 +126,9 @@ rule ARI003 "One arity of a generic method"
         }
         ```
 
+// A method's name alone holds for every arity of it, so it takes no '<..>'.
 rule ARI004 "Every arity of a method"
-    forbid reference Contoso.Conv.To<..>
+    forbid reference Contoso.Conv.To
 
     example ```
         public static class Uses
