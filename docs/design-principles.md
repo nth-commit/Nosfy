@@ -55,14 +55,14 @@ Indentation still decides which clause a `where` filters, so one level of indent
 
 ### 2.3 The text is a tree, and a line reads one way
 
-The lines under a line refine it. What "refine" means depends only on the parent: under a verb the children are clauses, under a clause they are `where` lines that filter it, and under a `where` line or a selector line they are more filters that each hold.
+The lines under a line refine it. What "refine" means depends only on the parent: under a verb the children are clauses, and under a clause they are `where` lines that filter it. A `where` line and a selector's line of filters have nothing under them: two `where` lines already say that both hold.
 
-Every filter is `key=value`, so every filter reads the same way on a line:
+Every filter is `key=value`, or a declared selector's name alone, so every filter reads the same way on a line:
 
 - Filters that share a line each hold. `where access=private not modifier=static|const`.
-- `not` takes the filter after it. `not where` negates the whole line, with the lines under it.
+- `not` takes the filter after it. `not where` negates the whole line.
 - `|` joins alternatives of one key's value: `is=method|property`. `or` joins filters: `where prefix="Legacy" or suffix="Old"`. A line with `or` holds nothing else, since `where is=method or is=property access=public` would read two ways.
-- A value has no spaces outside brackets, so where a value ends is plain. A value that ends a line with `|` continues on the next.
+- A value has no spaces outside brackets, so where a value ends is plain. A long value continues on lines that start with `|`, indented deeper, and a key's `=` may end its line to start the value on the next.
 - `on` lines are alternatives. Every other repeated line, a clause or a filter, holds as well.
 
 ```text
@@ -84,9 +84,9 @@ Reasoning: a word with two meanings forces the reader to know which applies, and
 
 ### 2.5 Every filter is `key=value`
 
-A filter is written `key=value`: `prefix="I"`, `capitalization=pascal_case`, `modifier=static`, `access=internal`, `file="{name}.cs"`, `is=class`, `return=bool`, `base=System.Exception`, `attribute=Xunit.Fact`, `custom=IsLedger`. Alternatives of one value are joined with `|`: `prefix="Is"|"Has"|"Can"`, `is=method|property`. A value that tests a symbol or a type has one grammar everywhere: in `is=`, `return=`, `base=`, `attribute=` and `declared_in=`, in type arguments, in parameter lists and on clause lines.
+A filter is written `key=value`, or as a declared selector's name alone: `prefix="I"`, `capitalization=pascal_case`, `modifier=static`, `access=internal`, `file="{name}.cs"`, `is=class`, `return=bool`, `base=System.Exception`, `attribute=Xunit.Fact`, `custom=IsLedger`, `Controller`. Alternatives of one value are joined with `|`: `prefix="Is"|"Has"|"Can"`, `is=method|property`. A value that tests a symbol or a type has one grammar everywhere: in `is=`, `return=`, `base=`, `attribute=` and `declared_in=`, in type arguments, in parameter lists and on clause lines.
 
-Reasoning: one shape for every filter means a reader never has to know which shape a test takes, or how each shape shares a line. A key says what is tested and the value says what it must be. `|` binds inside one value, so `prefix="Is"|"Has"` needs no parentheses, while `or` stays a join between filters. Bare keywords for modifiers (`static class`) looked like C# but read as C#'s meaning, which the language doesn't use (2.7), and bare kinds and names on lines needed rules of their own for sharing a line.
+Reasoning: one shape for every filter means a reader never has to know which shape a test takes, or how each shape shares a line. A selector's name is the one exception: it names a set of filters, so it is read as one, and `where Infrastructure` reads as plainly as the filters it stands for. A name that no selector has stays an error, so a symbol's name still needs `is=`. A key says what is tested and the value says what it must be. `|` binds inside one value, so `prefix="Is"|"Has"` needs no parentheses, while `or` stays a join between filters. Bare keywords for modifiers (`static class`) looked like C# but read as C#'s meaning, which the language doesn't use (2.7), and bare kinds and names on lines needed rules of their own for sharing a line.
 
 ### 2.6 Exact by default
 
@@ -136,7 +136,7 @@ Reasoning: `.editorconfig` naming rules already spell the same kinds and capital
 
 ### 2.11 Few symbols, each with one meaning
 
-Each symbol has one job. Parentheses hold a parameter list, or the argument of a function in a value: `any(…)`, `base(…)`, `not(…)`, `declared_in(…)`. Indentation groups. `|` joins alternatives of one value. `=` gives a key its value, or a declared alias or selector its body. Backticks and code blocks hold C#.
+Each symbol has one job. Parentheses hold a parameter list, or the argument of a function in a value: `any(…)`, `base(…)`, `not(…)`, `declared_in(…)`. Indentation groups. `|` joins alternatives of one value, at the end of a line or at the start of the next. `=` gives a key its value, or a declared alias or selector its body. Backticks and code blocks hold C#.
 
 Reasoning: when parentheses group arbitrary conditions as well as holding parameters, `Name(A, B)` and `(A or B)` look alike and mean different things. A function's parentheses follow its keyword with nothing between, and a parameter list follows a name, so the two can't be confused. Each symbol added to the language costs that symbol's other uses some clarity, so a new symbol, or a new role for one, has to be unambiguous where it appears.
 
@@ -149,7 +149,7 @@ When a likely misreading has a recognizable shape, the compiler rejects it and n
 - `forbid System.Console` suggests `forbid reference System.Console`.
 - An unindented `where` before a clause asks for it to be indented under the clause it filters.
 - `base(not(X))` holds for almost every type, so it suggests `not(base(X))`.
-- A bare word after `where` suggests `is=`, and `[A]` suggests `attribute=A`.
+- A bare word after `where` that no selector has suggests the key it needs, and `[A]` suggests `attribute=A`.
 - A plain type name with generic namesakes gets NOSFY014, and a selector named like a type or namespace gets NOSFY011.
 
 Reasoning: the grammar is kept small (2.11), so some text parses that no author means. A targeted error costs nothing at runtime and teaches the right form at the moment of the mistake. The language has few users, so removed forms get the parser's usual error, without a pointer to their replacement. `[A]` and a bare word after `where` are the exceptions, since they are the likeliest to be typed from habit.
@@ -188,7 +188,7 @@ A new keyword, test, clause or symbol should pass each of these. A proposal that
 1. **One word means one thing.** The new word has one meaning in every position it can appear. If it already exists, the new use has the meaning of the existing one. Check: list every position the word may appear, and write its meaning for each. If two meanings come out, pick a second word.
 2. **The verb line names the occurrence.** The feature doesn't let a selector, an operand or a default decide what is flagged, and doesn't add a second occurrence to an effect. Check: replace each selector in a rule that uses the feature with its body. The occurrence must stay the same.
 3. **Clause words are the only subject switch.** If the feature changes what a condition tests, it is a clause word, or a key or function that names a related symbol for its own value only. Check: for each line of a rule using it, say which subject the line tests. Each change of subject must sit on a visible word.
-4. **Every filter is `key=value`.** A filter is `key=value`, with `|` for alternatives. A value that tests a symbol or a type uses the one symbol-test grammar.
+4. **Every filter is `key=value`.** A filter is `key=value`, with `|` for alternatives, or a declared selector's name alone. A value that tests a symbol or a type uses the one symbol-test grammar.
 5. **Code as written.** A test of how a declaration is written matches the text, not what C# implies, unless the code usually leaves the value to its default, as accessibility (5.14). Check: find a declaration where C# implies the feature's value without writing it, and make sure the test doesn't hold for it, or that the feature tests something no keyword spells, or that rules mean the implied value.
 6. **No hidden behaviour.** The feature adds no allowance, default or exception that the rule text doesn't show. Check: write a rule with the feature, cover the text that isn't on screen, and ask whether a reader would predict its output.
 7. **Exact by default.** A name in the feature means that symbol exactly. A wider match uses `any()`, `base()` or a glob.
@@ -352,6 +352,8 @@ L45 split the two jobs. A clause line names which declarations: a kind or a name
 - `[A]` matched derived attributes, against 2.6. `attribute=A` is exact, and `attribute=any(A)` takes derived ones.
 - A selector on a clause line or after `reference` is an error that suggests `where is=`. Allowing it is additive and can follow.
 - `where not F` and `not where F` mean the same for one filter and differ for several. Both are valid, so no error catches the swap, and examples are the check.
+
+Three amendments followed review (L56 to L58). A selector's name alone is a filter again, as in `where Infrastructure`, since `is=` before one name read as noise. A `where` line has no lines under it, since a second `where` line already holds as well. And a long value goes on lines that start with `|`, after a key's `=` that ends its line, so `selector QueryOperator = is=` lists its operators one per line.
 
 The alternatives were to keep the clause line as a line of tests and add only keys, which left two shapes of test, and to make `where` a block under each clause line, which added a level of indentation to every filter.
 

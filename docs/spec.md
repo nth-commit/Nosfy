@@ -10,7 +10,7 @@ Terms used throughout:
 - **Declaration part**: an occurrence that belongs to a declaration: an attribute, a modifier keyword, the accessibility keywords, the declaration's name, the document it is declared in, or its base list.
 - **Owning declaration**: the declaration a declaration part belongs to.
 - **Subject**: the thing a condition tests: a symbol, a declaration, a type or the occurrence itself.
-- **Filter**: one condition that holds or doesn't hold for a subject, written `key=value`, such as `modifier=static`, `is=System.Console` or `return=bool`.
+- **Filter**: one condition that holds or doesn't hold for a subject, written `key=value`, such as `modifier=static`, `is=System.Console` or `return=bool`, or a declared selector's name alone, such as `Controller`.
 - **Symbol test**: a value that tests a symbol or a type, such as `System.Console`, `any(System.Exception)` or `class|struct`. `is=`, `attribute=`, `return=`, `base=` and `declared_in=` take one, and so do type arguments, parameter list entries and the subjects of an occurrence.
 - **Clause**: a line under the verb that starts with a clause word (`on`, `inside`, `not inside`, `via`, `not via`, `where`, `not where`) and says where the occurrence is.
 - **Code as written**: `modifier=` checks the keywords a declaration writes, not what C# implies. `modifier=static` doesn't hold for a const. A symbol from a referenced assembly has no text, so it writes what the compiler records, less what C# implies. `access=` is the exception: it is the accessibility C# works out (section 6.9).
@@ -38,7 +38,7 @@ rule ARCH001 "Controllers must not use data access directly"
 
     forbid reference any(Microsoft.EntityFrameworkCore.DbContext)
         inside class
-            where is=Controller
+            where Controller
 
     example "a controller that takes a DbContext" ```
         public class OrdersController : Microsoft.AspNetCore.Mvc.ControllerBase
@@ -107,7 +107,7 @@ Edge cases:
 - The width of one level is not fixed. Four spaces is the convention. Sibling lines must have the same indentation.
 - A code block spans several lines but is one token of the line that opens it. Its lines do not take part in indentation. The line ends after the closing fence.
 - Inside parentheses, line breaks and indentation don't count, so a parameter list (section 2.9) may span lines.
-- A value that ends a line with `|` continues on the next line, indented one level deeper than the line it starts on (section 2.10). The lexer emits no `NEWLINE` or `INDENT` there.
+- A value continues on the next line when the line ends with `|` or the next line starts with `|`, and the next line is indented deeper than the line the value starts on (section 2.10). The lexer emits no `NEWLINE` or `INDENT` there.
 
 ### 2.4 Identifiers and keywords
 
@@ -224,7 +224,7 @@ Parentheses also follow the functions of a symbol test: `any(…)`, `base(…)`,
 
 ### 2.10 Keys, values and `|`
 
-A filter is a key, `=`, then its value:
+A filter is a key, `=`, then its value, or a declared selector's name alone (section 6.15):
 
 ```text
 is=class|struct
@@ -246,13 +246,22 @@ The filter keys are `is`, `attribute`, `return`, `base`, `declared_in`, `paramet
 
 `|` separates alternatives of one value: `prefix="Is"|"Has"|"Can"` holds when the name starts with any of the three, `modifier=static|const` when the declaration writes either keyword, and `is=class|struct` when the symbol is either. `|` joins values only. `or` joins filters (section 7.2).
 
-A value has no spaces outside brackets. Inside `<…>` and `(…)`, spaces are allowed, so `IHandler<$T, _>` and `parameters=(.., char, ..)` keep their usual spelling. A value that ends a line with `|` continues on the next line, indented one level deeper than the line it starts on:
+A value has no spaces outside brackets. Inside `<…>` and `(…)`, spaces are allowed, so `IHandler<$T, _>` and `parameters=(.., char, ..)` keep their usual spelling.
+
+A long value goes on lines of its own. After a key's `=` at the end of a line, the value is on the lines below, indented deeper than the line the key is on, and each of them starts with `|`. A line may hold several alternatives:
 
 ```text
-selector QueryOperator
-    is=Queryable.First|Queryable.FirstOrDefault|
-        Queryable.Single|Queryable.SingleOrDefault|
-        Queryable.Contains
+selector QueryOperator = is=
+    |Queryable.First
+    |Queryable.FirstOrDefault
+    |Queryable.Min|Queryable.Max
+```
+
+The lines that start with `|` continue the value, so in a selector written with `=` the lines after them are the selector's examples, as usual. A value may also continue after a line that ends with `|`, on lines indented deeper than the one it starts on:
+
+```text
+where is=Queryable.First|Queryable.FirstOrDefault|
+    Queryable.Single|Queryable.SingleOrDefault
 ```
 
 The declarations `alias` and `selector` use `=` with spaces around it: `alias Mvc = Microsoft.AspNetCore.Mvc`.
@@ -260,7 +269,10 @@ The declarations `alias` and `selector` use `=` with spaces around it: `alias Mv
 Edge cases:
 
 - A space in a value, or around `=` or `|`, is an error. `return=any System.Threading.Tasks.Task` suggests `any(System.Threading.Tasks.Task)`.
-- A continuation line at any other indentation is an error, and so is a `|` at the end of the last line of a rule or selector.
+- The lines of a value are at one indentation, deeper than the line the value starts on. A line that starts with `|` at any other indentation is an error, and so is a `|` at the end of the last line of a rule or selector.
+- A line that ends with `|` followed by a line that starts with `|` is an error that asks for one `|`.
+- A key's `=` at the end of a line with no lines starting with `|` under it is an error.
+- A `|` before the first alternative on the same line, as in `is=|A`, is an error. It starts a line only.
 - An empty string literal, as in `prefix=""`, is an error. So is a `word=` with no letter or digit, and a file glob with no file name.
 - A literal value is a string, except for `capitalization=`, `modifier=` and `access=`, whose values are keywords (sections 6.9, 6.10 and 6.12).
 
@@ -320,7 +332,7 @@ selector EntryPoint = is=class modifier=static
 rule MIN003 "Read environment variables at startup"
     forbid reference System.Environment.GetEnvironmentVariable
         not inside class
-            where is=EntryPoint
+            where EntryPoint
 ```
 
 A file has an optional header line, then items in any order: `target`, `package`, `alias`, `assembly`, `prelude`, `selector` and `rule`.
@@ -459,7 +471,7 @@ selector Handler
 
 A selector is a named set of filters. The one-line form, `selector S = …`, holds one line of filters, and only examples under it. The block form, `selector S` with indented lines, holds lines of filters that all hold (AND), then examples (section 10.3). A selector's body holds the same lines as a `where`, without the word.
 
-A selector is used by its name as a value of `is=`, or of a key that takes a type test (section 6.15). It tests the subject of the position where it is used.
+A selector is used by its name alone as a filter, as in `where Controller`, or as a value or alternative of `is=` or of a key that takes a type test, as in `is=TestMethod|**.Main` or `return=AbstractClass` (section 6.15). It tests the subject of the position where it is used.
 
 Edge cases:
 
@@ -721,7 +733,7 @@ Edge cases:
 ```text
 forbid attribute=any(Mvc.ApiController)
     not inside class
-        where is=Controller
+        where Controller
 
 require attribute=System.Serializable
     on class
@@ -941,7 +953,7 @@ A lambda is not a declaration. Its parameters are.
 
 `inside D` holds when at least one declaration around the occurrence matches D. D and the `where` lines under it must hold for that one declaration: `inside method` with `where not modifier=static` under it means "inside a method that doesn't write `static`".
 
-`not inside D` holds when no declaration around the occurrence matches D. With `where` lines under it, D and the lines describe the declaration that must not be around: `not inside class` with `where is=Controller` holds outside every controller.
+`not inside D` holds when no declaration around the occurrence matches D. With `where` lines under it, D and the lines describe the declaration that must not be around: `not inside class` with `where Controller` holds outside every controller.
 
 ```text
 forbid attribute=Annotations.Audit
@@ -983,7 +995,7 @@ forbid reference System.Threading.Tasks.Task<_>.Result|System.Threading.Tasks.Ta
 
 require suffix="Async"
     on method
-    where is=Awaitable
+    where Awaitable
     not where is=TestMethod|**.Main
 ```
 
@@ -1003,7 +1015,8 @@ Edge cases:
 - For a declaration part, an unindented `where` is allowed only when `on` is the only clause word. With `inside` or `via` beside it, it is an error that asks to indent it under the clause it filters.
 - For `reference` and `conversion`, the main subject has no clause of its own, so an unindented `where` is allowed with any clauses.
 - `not where` follows the same placement rules as `where`.
-- A bare word after `where`, as in `where Controller`, is an error that suggests `is=`.
+- A `where` line has no lines indented under it. More filters go on the same line or on a second `where` line, which also holds.
+- A name alone after `where` is a declared selector's (section 6.15). Any other bare word is an error: a kind suggests `is=`, a keyword such as `static` or `public` suggests `modifier=` or `access=`, and a name that no selector has says so.
 - A `custom=` that takes a `Reference` goes only in an unindented `where` of a reference (section 6.14).
 
 ### 5.5 Subjects at a glance
@@ -1017,7 +1030,6 @@ Edge cases:
 | `inside D`, `not inside D`, and a `where` under them | Each declaration around the occurrence |
 | `via M`, and a `where` under it | The member the value is passed to |
 | A selector's body | The subject where the selector is used |
-| A line under a `where` line or a selector's line | The subject of the line above |
 | `is=X` | The subject |
 | `base=X`, `base(X)` | Each base type of the subject |
 | `any(X)` | The subject, then each base type |
@@ -1032,7 +1044,7 @@ Edge cases:
 ```text
 forbid reference method
     not inside expression
-    where is=QueryOperator
+    where QueryOperator
 ```
 
 `expression` is a place an occurrence can be inside: a lambda that the compiler converts to `Expression<TDelegate>`, `LambdaExpression` or another type deriving from `System.Linq.Expressions.Expression`. A query provider translates such a lambda instead of running it. The lambda may enclose the occurrence at any depth, so a delegate lambda nested in an expression lambda is inside the expression too.
@@ -1358,7 +1370,7 @@ Edge cases:
 
 - On the verb's line, `attribute=A` is the occurrence and flags the attribute itself (section 5.3.3). After `where` and in a selector it tests the declaration that carries it.
 - `attribute=A attribute=B` requires both, as two `modifier=` filters do.
-- To flag references to symbols that carry an attribute, filter the reference: `selector Audited = attribute=Contoso.Audit`, then `forbid reference any` with `where is=Audited`.
+- To flag references to symbols that carry an attribute, filter the reference: `selector Audited = attribute=Contoso.Audit`, then `forbid reference any` with `where Audited`.
 - `[A]`, the form of earlier versions, is an error that suggests `attribute=A`.
 
 ### 6.12 Name facets
@@ -1383,7 +1395,7 @@ On the verb's line, the facets test the name a declaration writes. After `where`
 Edge cases:
 
 - A name has at most one of each facet. A second `prefix=` is an error that suggests `|`.
-- `not` before a facet negates that facet alone: `where not prefix="Legacy" not suffix="Old"` excludes names with either. To exclude names that fail the whole test, write `not where` with the facets, or name the test in a selector and write `where not is=S`.
+- `not` before a facet negates that facet alone: `where not prefix="Legacy" not suffix="Old"` excludes names with either. To exclude names that fail the whole test, write `not where` with the facets, or name the test in a selector and write `where not S`.
 - `prefix=` and `suffix=` compare text as written, ordinally. `prefix="I"` alone holds for `Item`. Add a capitalization to compare words: `prefix="I" capitalization=pascal_case` doesn't hold for `Item`.
 
 #### 6.12.1 Words
@@ -1513,23 +1525,25 @@ selector TestMethod = is=method attribute=Xunit.Fact
 rule STYLE003 "Awaitable methods end with Async"
     require suffix="Async"
         on method
-        where is=Awaitable
+        where Awaitable
         not where is=TestMethod|**.Main
 ```
 
-A selector's name is a symbol test that holds when the selector's filters hold for the subject. The filters test the subject of the position where the name is used: in an unindented `where` of a reference, the referenced symbol; under `on`, the owning declaration; under `inside`, each declaration around the occurrence; in `return=`, the subject's type.
+A selector's name alone is a filter, as in `where Awaitable`, and it is a symbol test in a value, as in `is=TestMethod|**.Main`. Either holds when the selector's filters hold for the subject. The filters test the subject of the position where the name is used: in an unindented `where` of a reference, the referenced symbol; under `on`, the owning declaration; under `inside`, each declaration around the occurrence; in `return=`, the subject's type.
 
 Edge cases:
 
 - A selector never changes the occurrence kind.
 - A selector's `declared_in=` tests where the subject symbol is declared, in every position.
+- `where S` and `where is=S` mean the same. The docs write `where S`, and keep `is=` for a value with other alternatives.
+- A name alone as a filter that no selector has is an error. A dotted name or a glob, as in `where System.Exception`, and an alias, suggest `is=`.
 - A selector name is a whole value or one alternative of it. Inside `<…>`, in a parameter list, on a clause line and on the line of `forbid reference` it is an error.
 
 ## 7. Logic
 
 ### 7.1 Filters and AND
 
-A `where` line, and each line of a selector, holds filters. Filters that share a line each hold (AND). Several `where` lines each hold, and so do the lines of a selector. Lines indented under a `where` line, or under a line of a selector, continue it: they hold as well.
+A `where` line, and each line of a selector, holds filters. Filters that share a line each hold (AND). Several `where` lines each hold, and so do the lines of a selector. A `where` line and a selector's line of filters have no lines indented under them, apart from the lines of a value that continue it (section 2.10).
 
 ```text
 require prefix="_" capitalization=camel_case
@@ -1541,9 +1555,9 @@ Above, the declaration is a private field that writes neither `static` nor `cons
 
 Edge cases:
 
-- A filter is `key=value`. A bare word after `where`, as in `where Controller` or `where class`, is an error that suggests `is=`.
+- A filter is `key=value`, or a declared selector's name alone. Another bare word, as in `where class`, is an error that suggests the key it needs.
 - `attribute=A attribute=B` requires both, as two `modifier=` filters do.
-- Under a filter that tests a related symbol, as `return=X` or `base=X`, the lines below test the line's own subject. The related symbol is tested only in the value.
+- A line indented under a `where` line is an error that asks for a second `where` line. A line indented under a selector's line of filters is an error that asks for a line of its own.
 
 ### 7.2 `or`
 
@@ -1571,7 +1585,7 @@ where not is=System.Console.Error
 not where is=class modifier=abstract
 ```
 
-`not F` holds when the filter F doesn't. `not` in a line of filters negates the filter after it. `not where` negates the whole line, with the lines indented under it:
+`not F` holds when the filter F doesn't. `not` in a line of filters negates the filter after it. `not where` negates the whole line:
 
 | Written | Holds when |
 | --- | --- |
@@ -1603,11 +1617,11 @@ Earlier versions had `either` and `except` blocks, `outside`, `returns`, `declar
 | `outside D` | `not inside D` |
 | `returns X`, `base X`, `declared in X` | `return=X`, `base=X`, `declared_in=X` |
 | `any X` | `any(X)` |
-| A bare name, kind or selector as a test | `is=` |
+| A bare name or kind as a test | `is=`. A selector's name alone stays a filter |
 | `[A]` | `attribute=A`, exact unless `any()` |
 | `where custom M` | `where custom=M` |
 
-`[A]` and a bare word after `where` get errors that point to the new form. The other forms get the parser's usual errors.
+`[A]` and a bare word after `where` that no selector has get errors that point to the new form. The other forms get the parser's usual errors.
 
 ## 8. Messages and placeholders
 
@@ -1889,9 +1903,9 @@ Header          ::= 'namespace' QualifiedName ( 'version' INTEGER )?
 Item            ::= Alias | Selector | Prelude | Target | Package | Assembly | Rule
 
 Alias           ::= 'alias' IDENT '=' QualifiedName
-Selector        ::= 'selector' IDENT ( '=' Tests SelectorBlock? | SelectorBlock )
+Selector        ::= 'selector' IDENT ( '=' Filters SelectorBlock? | SelectorBlock )
 SelectorBlock   ::= INDENT SelectorItem ( NEWLINE SelectorItem )* DEDENT
-SelectorItem    ::= Line | Example
+SelectorItem    ::= Filters | Example
 Prelude         ::= 'prelude' ( 'assembly' '=' STRING )? CODE_BLOCK
 Target          ::= 'target' STRING
 Package         ::= 'package' STRING 'version' '=' STRING
@@ -1923,11 +1937,9 @@ Clause          ::= 'not'? ClauseWord Subjects WhereBlock?
 ClauseWord      ::= 'on' | 'inside' | 'via'
 Subjects        ::= SymbolTest ( 'or' SymbolTest )*
 WhereBlock      ::= INDENT Where ( NEWLINE Where )* DEDENT
-Where           ::= 'not'? 'where' Filters FilterBlock?
+Where           ::= 'not'? 'where' Filters
 
 /* Filters */
-FilterBlock     ::= INDENT FilterLine ( NEWLINE FilterLine )* DEDENT
-FilterLine      ::= Filters FilterBlock?
 Filters         ::= FilterChain+
 FilterChain     ::= Filter ( 'or' Filter )*
 Filter          ::= 'not' Filter
@@ -1938,15 +1950,16 @@ Filter          ::= 'not' Filter
                   | 'access' '=' Accesses
                   | 'file' '=' Literals
                   | Facet
-Modifiers       ::= ModifierKeyword ( '|' ModifierKeyword )*
+                  | Pattern Parameters?                               /* a selector's name */
+Modifiers       ::= '|'? ModifierKeyword ( '|' ModifierKeyword )*
 ModifierKeyword ::= 'static' | 'abstract' | 'sealed' | 'virtual' | 'override'
                   | 'async' | 'readonly' | 'partial' | 'const'
-Accesses        ::= Access ( '|' Access )*
+Accesses        ::= '|'? Access ( '|' Access )*
 Access          ::= Accessibility | 'private_protected' | 'protected_internal'
 Accessibility   ::= 'public' | 'internal' | 'protected' | 'private'
 
 /* Symbol and type tests */
-SymbolTest      ::= SymbolAlt ( '|' SymbolAlt )*
+SymbolTest      ::= '|'? SymbolAlt ( '|' SymbolAlt )*                /* '|' first only on a line of its own */
 SymbolAlt       ::= 'any' ( '(' SymbolTest ')' )?
                   | ( 'base' | 'not' | 'declared_in' ) '(' SymbolTest ')'
                   | '$' IDENT
@@ -1961,9 +1974,9 @@ Parameter       ::= '..' | SymbolTest
 
 /* Names */
 Facet           ::= ( 'prefix' | 'suffix' | 'word' ) '=' Literals
-                  | 'capitalization' '=' Style ( '|' Style )*
+                  | 'capitalization' '=' '|'? Style ( '|' Style )*
 Style           ::= 'pascal_case' | 'camel_case' | 'all_upper' | 'all_lower' | 'first_word_upper'
-Literals        ::= STRING ( '|' STRING )*
+Literals        ::= '|'? STRING ( '|' STRING )*
 Pattern         ::= PatternPart ( '.' PatternPart )*
 PatternPart     ::= NamePart | '*' | '**'
 NamePart        ::= IDENT GenericSuffix?
@@ -2009,7 +2022,7 @@ Tokens:
 | `CODE_BLOCK` | Three backticks, optional `csharp` or `cs`, the lines up to a line holding only three backticks |
 | Comments | `//` to the end of the line, and `/*` to `*/` |
 
-The rule ID is an `IDENT`; its form is checked after parsing. Inside parentheses, and after a `|` that ends a line, the lexer emits no layout tokens.
+The rule ID is an `IDENT`; its form is checked after parsing. Inside parentheses, after a `|` that ends a line, and before a line that starts with `|`, the lexer emits no layout tokens when the next line is indented deeper than the line the value starts on.
 
 The grammar accepts some text that later checks reject. Those checks are in section 12, among them: the order of a rule's lines, which clauses go with which occurrence, where an unindented `where` stands, a selector or a filter on a clause line, a type test that holds a member kind, a line with `or` and other filters, a `not` inside `base()`, `any()` or `declared_in()`, `inside not` and `not on`, one value in an occurrence's `attribute=`, `modifier=`, `access=` and `file=`, `custom=` positions, spaces in values, a string after `add`, type arguments and type variables where they aren't supported, and placeholder use.
 
@@ -2051,9 +2064,14 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | A `using` line | NOSFY001 | `There is no 'using'; write names in full, or shorten them with 'alias', as in 'alias Mvc = Microsoft.AspNetCore.Mvc'` |
 | An unknown `capitalization=` value | NOSFY001 | `Expected pascal_case, camel_case, all_upper, all_lower or first_word_upper, found identifier 'snake_case'` |
 | An unknown `modifier=` value | NOSFY001 | `Expected 'static', 'abstract', 'sealed', 'virtual', 'override', 'async', 'readonly', 'partial' or 'const', found …` |
-| A bare modifier word, as in `where static` | NOSFY001 | `A filter is 'key=value'; for a name, kind or selector, write 'is=static'`, or the parser's usual error where the word can't be a value |
+| A bare modifier or access word, as in `where static` | NOSFY001 | `A filter is 'key=value', or a selector's name; for a keyword the declaration writes, write 'modifier=static'`; likewise `for an accessibility, write 'access=public'` |
 | A space in a value | NOSFY001 | `A value has no spaces; for a type or its subtypes, write 'any(System.Exception)'`; `A value has no spaces outside brackets; write its alternatives with '\|' and nothing between, as in 'public\|internal'` |
 | A `\|` at the end of a value's last line | NOSFY001 | `A value that ends its line with '\|' continues on the next line, indented one level deeper than the line it starts on; here its last alternative is missing` |
+| A key's `=` at the end of a line, with no lines starting with `\|` under it | NOSFY001 | `'is=' ends its line, so its value is on the lines below, each starting with '\|' and indented deeper than this line, as in '\|System.DateTime.Now'` |
+| A line that starts with `\|` and isn't deeper than the line the value starts on | NOSFY001 | `A line that starts with '\|' continues the value on the line above, so it is indented deeper than the line the value starts on` |
+| A value's lines that start with `\|` at different indentations | NOSFY001 | `A value's lines that start with '\|' are at one indentation, deeper than the line the value starts on` |
+| A line that ends with `\|` and a next line that starts with it | NOSFY001 | `The line above ends with '\|' and this one starts with it; write one '\|' between two alternatives, at the end of a line or at the start of the next` |
+| A `\|` before the first alternative on one line, as in `is=\|A` | NOSFY001 | `A '\|' goes between two alternatives; one before the first starts the next line, after a '=' that ends its line` |
 | An empty literal | NOSFY003 | `An empty prefix holds for every name; give the text it must have`; `A word has at least one letter or digit; give the word to look for`; `A file glob needs a file name to match, as in "{name}.cs"` |
 | A lone `*` or `**` as a name | NOSFY003 | `'*' needs a dotted name, as in 'Contoso.*'; write 'any' to match every symbol` |
 | Empty type arguments, as in `Dictionary<,>` | NOSFY003 | `Write 'Dictionary<_, _>' for any type arguments; '_' stands for one` |
@@ -2064,10 +2082,15 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 
 | Mistake | ID | Message |
 | --- | --- | --- |
-| A bare word after `where`, as in `where Controller` | NOSFY001 | `A filter is 'key=value'; for a name, kind or selector, write 'is=Controller'` |
+| A kind after `where`, as in `where class` | NOSFY001 | `A filter is 'key=value', or a selector's name; for a kind, write 'is=class'` |
+| A name after `where` that no selector has | NOSFY003 | `No selector is named 'Handler', and a name alone as a filter is a selector's; declare one, as in 'selector Handler = is=class', or write 'is=' and a symbol's full name, as in 'is=Contoso.Orders.Handler'` |
+| A dotted name, glob or alias alone as a filter | NOSFY003 | `A name alone as a filter is a selector's, and 'System.Exception' names a symbol; write 'is=System.Exception'`; for an alias, `… and 'Api' names a type or namespace; write 'is=Api'` |
+| A line indented under a `where` line | NOSFY001 | `A 'where' line has no lines under it; for more filters, write them on this line or on a second 'where' line` |
+| A line indented under a selector's line of filters | NOSFY001 | `A selector's line of filters has no lines under it; put these filters on this line, or on a line of their own at its indentation` |
 | An attribute in brackets, as in `forbid [System.Obsolete]` | NOSFY001 | `For an attribute, write 'attribute=System.Obsolete'` |
 | Something other than a filter on a filter line | NOSFY001 | `Expected a filter, such as 'is=class' or 'modifier=static', found identifier 'System'` |
 | A space between `=` and its value | NOSFY003 | `A value has no spaces outside brackets; write 'is=class'` |
+| `any` and a name with a space between, as in `return=any System.Exception` | NOSFY003 | `A value has no spaces; for a type or its subtypes, write 'any(System.Exception)'` |
 | A line with `or` and other filters, as in `where is=method or is=property access=public` | NOSFY003 | `Each side of 'or' is one filter, and this line has others beside it, so it would read two ways; for alternatives of several filters each, declare a selector for each alternative and join them with '\|', as in 'where is=A\|B'` |
 | `base(not(X))`, `any(not(X))`, `declared_in(not(X))` | NOSFY003 | `'base(not(System.Exception))' would hold for almost every symbol, since 'object' is a base that isn't it; write 'not(base(System.Exception))'` |
 | `base=not(X)`, `declared_in=not(X)` | NOSFY003 | `'declared_in=not(Contoso.**.Orders)' would hold for almost every symbol, since a namespace around it doesn't match; write 'not declared_in=Contoso.**.Orders'` |
@@ -2088,7 +2111,7 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | A line under the verb that isn't a clause | NOSFY001 | `Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found 'method'` |
 | A `not` before a filter under the verb | NOSFY001 | `…; 'not' goes before 'inside', 'via' or 'where'; to negate a filter, write it after 'where', as in 'where not modifier=static'` |
 | A filter on a clause line, as in `on property returns bool` | NOSFY001 | `Expected the end of the line, found identifier 'returns'; 'on' takes a kind or a name; filters go after 'where', on a line of their own indented under it` |
-| A selector on a clause line or after `reference` | NOSFY003 | `A selector is a value of 'is=', after 'where', as in 'where is=Controller'` |
+| A selector on a clause line or after `reference` | NOSFY003 | `A selector is a filter, after 'where', as in 'where Controller'` |
 | An unindented `where` before a clause | NOSFY003 | `An unindented 'where' comes after the clauses; to filter one clause, indent it under that clause` |
 | An unindented `where` of a part with `inside` or `via` | NOSFY003 | `This 'where' could filter the 'on' or the 'inside'; indent it under the clause it filters` |
 | A clause in the middle of a line, or under another clause's line | NOSFY001 | `'inside' is a clause, so it goes on a line of its own, indented under the verb; …` |
@@ -2210,6 +2233,6 @@ These questions are open in this version of the language. The rest of the specif
 1. **Types in the global namespace.** A single identifier is a selector, an alias or a C# type keyword, so outside a type argument a type declared in the global namespace, such as `Program`, can be named only through an alias: `alias Entry = Program`. Whether `global::Program` should parse, or the error for an undeclared selector should suggest the alias, is not decided.
 2. **`substitute` on conversions.** `substitute` on a conversion rule is NOSFY002. Whether it should replace the converted value, and what its template's placeholders are then, is not decided.
 3. **`ref`, `out`, `in` and `params` in parameter lists.** A parameter list entry is a type test, so `M(any(System.IO.Stream))` and `M(char|string)` work. Whether a list can test `ref`, `out`, `in` and `params` is not decided.
-4. **Selectors on clause and occurrence lines.** `forbid reference DataAccess` is written `forbid reference type` with `where is=DataAccess`, and `inside Controller` is `inside class` with `where is=Controller`. Allowing a selector where a name goes would keep the shorter forms. It is additive, so it can follow if rules need it.
+4. **Selectors on clause and occurrence lines.** `forbid reference DataAccess` is written `forbid reference type` with `where DataAccess`, and `inside Controller` is `inside class` with `where Controller`. Allowing a selector where a name goes would keep the shorter forms. It is additive, so it can follow if rules need it.
 5. **`via` on non-values.** For a reference, `via M` tests the value the reference reads. What it tests for a reference that is not an expression with a value, such as a type name or a method group, is not decided.
 6. **Word separators.** Whether a word separator other than `_` can be chosen for `all_upper`, `all_lower` and the recasing of `{expected}`, as `.editorconfig`'s `word_separator` allows.

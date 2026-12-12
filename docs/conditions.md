@@ -8,13 +8,13 @@ selector DataAccess = is=any(Microsoft.EntityFrameworkCore.DbContext)|any(System
 rule ARCH001 "Controllers must not use data access directly"
     forbid reference type
         inside class
-            where is=Controller
-        where is=DataAccess
+            where Controller
+        where DataAccess
 ```
 
 ## Filters
 
-A filter is `key=value`. Filters go after `where`, in a selector's body, and after `=` in a selector written on one line. Filters that share a line each hold:
+A filter is `key=value`, or a declared [selector](#selectors)'s name alone, as in `where Controller`. Filters go after `where`, in a selector's body, and after `=` in a selector written on one line. Filters that share a line each hold:
 
 | Key | Holds when the subject | Value |
 |---|---|---|
@@ -34,7 +34,7 @@ A filter is `key=value`. Filters go after `where`, in a selector's body, and aft
 where is=method access=public modifier=async
 where is=Contoso.Infrastructure.*
 where is=any(System.Exception)
-where is=Controller
+where Controller
 where attribute=Xunit.Fact|any(NUnit.Framework.TestAttribute)
 where return=bool
 where parameters=(.., System.Threading.CancellationToken)
@@ -46,7 +46,7 @@ where custom=InAsyncCode
 - `not` before a filter negates that filter: `where not is=nested`, `where access=private not modifier=static|const`.
 - Two filters with one key each hold: `attribute=A attribute=B` requires both, as two `modifier=` filters do.
 - The facets of a name on a line, or on the lines of one `where` or selector, are one test of the name, since the prefix comes off before the capitalization is checked: `prefix="I" capitalization=pascal_case`. A `not` before a facet negates that facet alone, so `where not prefix="Legacy" not suffix="Old"` excludes names with either.
-- A bare word after `where`, as in `where Controller` or `where class`, is an error that suggests `is=`.
+- A name alone is a declared selector's: `where Controller` means `where is=Controller`. Any other bare word is an error that suggests the key it needs: `where class` suggests `is=class`, `where static` suggests `modifier=static`, and `where System.Exception` suggests `is=System.Exception`. A name that no selector has is an error that says so.
 - A `custom=` filter runs after the filters beside it, whatever order they are written in, so it sees only symbols they accept. Two `custom=` filters keep their written order.
 
 ### Lines
@@ -54,13 +54,14 @@ where custom=InAsyncCode
 | Written | Holds when |
 |---|---|
 | Filters on one line | Each holds |
-| Several `where` lines | Each holds (AND) |
-| Lines indented under a `where` line, or under a line of a selector | Each holds as well. They continue the line above |
+| Several `where` lines, or several lines of a selector | Each holds (AND) |
 | `A or B` | One of them holds |
 | `where not F` | `F` doesn't hold |
 | `not where F G` | The line as a whole doesn't hold: the subject fails `F` or fails `G` |
 
-`not` in a line of filters negates the filter after it. `not where` negates the whole line, with the lines indented under it:
+A `where` line, and a selector's line of filters, have no lines indented under them: more filters go on the same line or on a line of their own, which also holds. A line indented under one is an error that says so.
+
+`not` in a line of filters negates the filter after it. `not where` negates the whole line:
 
 | Written | Holds when |
 |---|---|
@@ -72,7 +73,7 @@ With one filter on the line, the two mean the same: `not where is=nested` and `w
 ```text
 require suffix="Async"
     on method
-    where is=Awaitable
+    where Awaitable
     not where is=TestMethod|**.Main
 ```
 
@@ -89,14 +90,20 @@ require suffix="Async"
 
 A `key=` value has no spaces outside brackets. `return=any System.Threading.Tasks.Task` is an error that suggests `any(System.Threading.Tasks.Task)`, and so are spaces around `=` and `|`. Inside `<…>` and `(…)`, spaces are allowed, so `IHandler<$T, _>` and `parameters=(.., char, ..)` keep their usual spelling.
 
-A value that ends a line with `|` continues on the next line, indented one level deeper than the line it starts on. It is the only line break inside a value:
+A long value goes on lines of its own. After a key's `=` at the end of a line, each line of the value starts with `|`, indented deeper than the line the key is on. A line may hold several alternatives:
 
 ```text
-selector QueryOperator
-    is=Queryable.First|Queryable.FirstOrDefault|
-        Queryable.Single|Queryable.SingleOrDefault|
-        Queryable.Contains
+selector QueryOperator = is=
+    |Queryable.First
+    |Queryable.FirstOrDefault
+    |Queryable.Min|Queryable.Max
 ```
+
+In a selector written with `=`, as above, the lines after the value are its examples. A value may also continue after a line that ends with `|`, as in `is=Queryable.First|` with `Queryable.Single` on the next line. These are the only line breaks inside a value:
+
+- The lines of a value are at one indentation, deeper than the line it starts on.
+- One `|` goes between two alternatives: a line that ends with `|` followed by a line that starts with `|` is an error.
+- A key's `=` at the end of a line with no `|` lines under it is an error, and so is a `|` before the first alternative on one line, as in `is=|A`.
 
 - A continuation line at any other indentation is an error.
 - A `|` at the end of the last line of a rule or selector is an error: the value is missing an alternative.
@@ -117,14 +124,14 @@ One grammar tests a symbol or a type wherever a value holds one: `is=`, `attribu
 | `_` | Is anything |
 | `$T` | Is any type, bound to `$T`, where a type variable may bind. See [Type variables](rules.md#type-variables) |
 | `class`, `method`, `nested`, … | Is of that kind. See [Kinds](#kinds) |
-| `Handler` | Matches the selector of that name. See [Selectors](#selectors) |
+| `Handler` | Matches the selector of that name. See [Selectors](#selectors). Alone, it is also a filter: `where Handler` |
 | `Mvc` | Is the namespace or type the [alias](files.md#aliases) stands for |
 | `int`, `string`, … | Is that C# type |
 | `WriteLine(string)` | Is a method, constructor or indexer with those parameter types. See [Parameter lists](#parameter-lists) |
 
 A type test is a symbol test in a position that tests a type: `attribute=`, `return=`, `base=`, type arguments, parameter list entries and the sides of a conversion. There, a member name or member kind, such as `method`, is an error.
 
-- A selector name is a whole value or one alternative of it: `is=Controller|Handler`. Inside `<…>`, in a parameter list and on a clause line it is an error.
+- A selector name is a whole value or one alternative of it: `is=Controller|Handler`. On its own, write it without `is=`: `where Controller`. Inside `<…>`, in a parameter list and on a clause line it is an error.
 - `not(T)` inside a value negates that alternative: `IHandler<not(string)>`. Before a whole filter, the docs write `not` before the filter: `where not is=class`.
 - `base(not(T))`, `any(not(T))` and `declared_in(not(T))` are errors. `base(not(X))` would hold for almost every type, since `object` is a base that isn't X, and `declared_in(not(X))` for almost every symbol, since a namespace around it doesn't match. Write `not(base(X))`, `not(any(X))` or `not(declared_in(X))`. For the same reason, `base=not(X)` and `declared_in=not(X)` are errors that suggest `not base=X` and `not declared_in=X`. `return=` tests one type, so `return=not(bool)` is allowed.
 - `declared_in()` inside a type argument or a parameter list is not supported yet (NOSFY002).
@@ -327,7 +334,7 @@ selector Audited = attribute=Contoso.Audit
 
 rule AUD001 "Audited code is called through its facade"
     forbid reference any
-        where is=Audited
+        where Audited
         not inside Contoso.Facade
 ```
 
@@ -392,8 +399,8 @@ require capitalization=pascal_case
 
 forbid reference type
     inside class
-        where is=Controller
-    where is=DataAccess
+        where Controller
+    where DataAccess
 ```
 
 ### `inside` and `not inside`
@@ -409,7 +416,7 @@ For an attribute, modifier, name or file occurrence, the declaration that owns t
 
 `not inside D` holds where `inside D` doesn't. Two `not inside` lines each hold, so neither declaration may be around: a rule that allows infrastructure to use infrastructure writes `not inside Contoso.**.Composition`, then `not inside Contoso.**.Infrastructure`.
 
-A `where` under `inside` filters each declaration around the occurrence. `inside class` with `where is=Controller` under it holds inside a class that is a controller. `inside D` with `not where F` under it holds inside a declaration that matches D and not F.
+A `where` under `inside` filters each declaration around the occurrence. `inside class` with `where Controller` under it holds inside a class that is a controller. `inside D` with `not where F` under it holds inside a declaration that matches D and not F.
 
 A selector tests a symbol on its own, so a clause in a selector is an error. To test the declarations around a symbol, write [`declared_in=`](#declared_in).
 
@@ -420,7 +427,7 @@ A selector tests a symbol on its own, so a clause in a selector is an error. To 
 ```text
 forbid reference method
     not inside expression
-    where is=QueryOperator
+    where QueryOperator
 ```
 
 With `not inside expression`, the rule flags `db.Orders.Count()` and skips the `Count` in `db.Orders.Select(o => db.Lines.Count(l => l.OrderId == o.Id))`, which runs in the database. See [samples/EfCore.nosfy](../samples/EfCore.nosfy).
@@ -445,7 +452,7 @@ selector Handler
 ````
 
 - A selector written with `=` has one line of filters, and only examples under it. For more lines, leave out the `=`.
-- A selector is used by its name as a value of `is=`, as in `where is=Handler`, or of a key that takes a type test, as in `return=AbstractClass` or `base=AbstractClass`. On a clause or occurrence line, and inside `<…>` or a parameter list, it is an error.
+- A selector is used by its name alone as a filter, as in `where Handler` or `where not Handler`, or as a value or alternative of `is=` or of a key that takes a type test, as in `is=TestMethod|**.Main`, `return=AbstractClass` or `base=AbstractClass`. On a clause or occurrence line, and inside `<…>` or a parameter list, it is an error that suggests `where`.
 - Selectors may be declared in any order. Names are unique, and aliases share them. A selector can't have the name of a type or namespace the examples see, since the name would mean two things (NOSFY011). A selector that refers to itself, directly or through other selectors, is an error at the reference that closes the loop. A reference to an undefined selector is an error.
 - A selector tests the symbol in the position where it is used. In a reference, that is the referenced symbol, and the selector's `declared_in=` tests the declarations around that symbol, not around the reference.
 - A clause in a selector is an error: a selector tests a symbol on its own. To test the declarations around it, write `declared_in=`.

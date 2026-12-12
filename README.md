@@ -17,8 +17,8 @@ rule ARCH001 "Controllers must not use data access directly"
 
     forbid reference type
         inside class
-            where is=Controller
-        where is=DataAccess
+            where Controller
+        where DataAccess
 
     example ```
         using Microsoft.AspNetCore.Mvc;
@@ -60,7 +60,7 @@ sequenceDiagram
 
 ### Selectors
 
-A selector names a set of symbols. Rules use selectors, and selectors use other selectors. A selector's filters follow `=` on one line, or go on lines of their own under it, and each line must hold. Every filter is `key=value`.
+A selector names a set of symbols. Rules use selectors, and selectors use other selectors. A selector's filters follow `=` on one line, or go on lines of their own under it, and each line must hold. Every filter is `key=value`, or another selector's name alone.
 
 | Select by | Example |
 |---|---|
@@ -78,6 +78,7 @@ A selector names a set of symbols. Rules use selectors, and selectors use other 
 | Name shape | `prefix="I" capitalization=pascal_case`, `suffix="Async"`, `word="Manager"` |
 | Document | `file="Legacy*.cs"` |
 | Containing declaration | `declared_in=Contoso.**.Infrastructure`, `declared_in=Controller` |
+| Another selector | `Controller`, `not Controller`, `is=Controller\|**.Main` |
 | C# | `custom=HasManyParameters` |
 
 A type name is that type and nothing else. `any(X)` takes X and the types that derive from it or implement it, and `base(X)` takes those types alone. `|` joins alternatives of one value, and a value has no spaces outside brackets.
@@ -160,13 +161,14 @@ rule MIN001 "Read the time through TimeProvider"
 rule ARCH002 "Request handlers must be sealed"
     require modifier=sealed
         on class
-        where is=Handler
+        where Handler
 
 rule ARCH004 "Infrastructure is used only by infrastructure and composition code"
     forbid reference any
         not inside Contoso.**.Composition
-        not inside Contoso.**.Infrastructure
-        where is=Infrastructure
+        not inside any
+            where Infrastructure
+        where Infrastructure
 
 rule EF001 "Don't enumerate a query synchronously"
     forbid conversion any(System.Linq.IQueryable) to any(System.Collections.IEnumerable)
@@ -176,7 +178,7 @@ rule EF001 "Don't enumerate a query synchronously"
 rule STYLE003 "Awaitable methods end with Async"
     require suffix="Async"
         on method
-        where is=Awaitable
+        where Awaitable
         not where is=TestMethod|**.Main
 ```
 

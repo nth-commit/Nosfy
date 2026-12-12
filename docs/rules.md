@@ -80,21 +80,21 @@ forbid reference System.Console
 
 forbid reference type
     inside class
-        where is=Controller
-    where is=DataAccess
+        where Controller
+    where DataAccess
 
 require modifier=sealed
     on class
-    where is=Handler
+    where Handler
 
 require suffix="Async"
     on method
-    where is=Awaitable
-    not where is=TestMethod
+    where Awaitable
+    not where TestMethod
 
 forbid reference any
     not inside Contoso.**.Composition
-    where is=Infrastructure
+    where Infrastructure
 
 forbid reference type
     inside Contoso.Domain.**
@@ -135,7 +135,7 @@ The occurrence describes what the rule reports. It is one of these:
 | A file | `file="G"`, one glob. See [Files](names-and-files.md#files) | `forbid`, `require` |
 | A base type | `base=X`, or `base=X\|Y`. See [require](#require) | `require` |
 
-A reference's symbol test goes after `reference`, and an unindented `where` filters the referenced symbol further: `forbid reference type` with `where is=DataAccess`. A reference matches its symbol by name: a type name is that type alone, and a member name is that member, its overrides and, for an interface member, its implementations. `any(X)` includes the types that derive from or implement X. A selector after `reference` is an error that suggests `where is=`. A conversion's tests test the two types, and an unindented `where` filters the value's type.
+A reference's symbol test goes after `reference`, and an unindented `where` filters the referenced symbol further: `forbid reference type` with `where DataAccess`. A reference matches its symbol by name: a type name is that type alone, and a member name is that member, its overrides and, for an interface member, its implementations. `any(X)` includes the types that derive from or implement X. A selector after `reference` is an error that suggests `where is=`. A conversion's tests test the two types, and an unindented `where` filters the value's type.
 
 An attribute, modifier, name, file or base type is a part of a declaration, and `on` tests the declaration that owns it. An `attribute=`, `modifier=`, `access=`, name test or `file=` after `where`, or in a selector, is a filter of a declaration. See [Conditions](conditions.md#declarations).
 
@@ -162,7 +162,7 @@ forbid attribute=Contoso.Audit
 
 A `forbid` needs an occurrence. To forbid every reference in some declarations, write `forbid reference any` with `inside` under it.
 
-There is no `restrict`. To allow an occurrence only in some places, forbid it everywhere else: `forbid reference any` with `not inside Contoso.**.Composition` and `where is=Infrastructure`. `not inside` makes no allowance for code that matches the occurrence's own tests, so where infrastructure may use infrastructure, write it: a second line, `not inside Contoso.**.Infrastructure`.
+There is no `restrict`. To allow an occurrence only in some places, forbid it everywhere else: `forbid reference any` with `not inside Contoso.**.Composition` and `where Infrastructure`. `not inside` makes no allowance for code that matches the occurrence's own tests, so where infrastructure may use infrastructure, write it: a second line, `not inside any` with `where Infrastructure` under it.
 
 ### require
 
@@ -171,7 +171,7 @@ Reports each declaration that `on` and the other clauses match and that lacks th
 ```text
 require suffix="Async"
     on method
-    where is=Awaitable
+    where Awaitable
     not where is=TestMethod|**.Main
 
 require base=Contoso.IHandler<_>|Contoso.IHandler<_, _>

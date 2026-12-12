@@ -6,7 +6,7 @@ A `fix` becomes a code fix in the IDE's light bulb. A rule can have several, aft
 rule ARCH003 "[ApiController] belongs on controllers only"
     forbid attribute=any(ApiController)
         not inside class
-            where is=Controller
+            where Controller
 
     example "on a plain class" ```
         using Microsoft.AspNetCore.Mvc;

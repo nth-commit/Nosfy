@@ -139,8 +139,8 @@ rule ARCH001 "Controllers don't touch the database"
     severity error
     forbid reference type
         inside class
-            where is=Controller
-        where is=DataAccess
+            where Controller
+        where DataAccess
 ```
 
 - Indent with spaces. A tab is an error.
@@ -148,7 +148,7 @@ rule ARCH001 "Controllers don't touch the database"
 - A line's indentation is the column of its first token. A line indented deeper than the line before it opens a block. A line at the same indentation continues the block. A shallower line closes blocks until its indentation matches an open one; a mismatch is an error.
 - Blank lines and lines holding only comments don't count.
 - Inside parentheses, line breaks and indentation don't count, so a [parameter list](conditions.md#parameter-lists) may span lines.
-- A value that ends a line with `|` continues on the next line, indented one level deeper than the line it starts on. See [Values](conditions.md#values).
+- A value continues on the next line when the line ends with `|` or the next line starts with `|`, and the next line is indented deeper than the line the value starts on. After a key's `=` at the end of a line, each line of the value starts with `|`. See [Values](conditions.md#values).
 
 The lexer turns line structure into `NEWLINE`, `INDENT` and `DEDENT` tokens, which the grammar refers to. Elsewhere, whitespace and comments may appear between any two tokens.
 

@@ -67,7 +67,7 @@ An effect's occurrence goes on the verb's line. A verb alone on its line is `A '
 Two old forms get messages that point to the new form, since they are the likeliest slips:
 
 - An attribute in brackets, as in `forbid [Xunit.Fact]`: `For an attribute, write 'attribute=Xunit.Fact'`.
-- A bare word after `where`, as in `where Controller`: `A filter is 'key=value'; for a name, kind or selector, write 'is=Controller'`.
+- A bare word after `where` that isn't a selector's name, as in `where class`: `A filter is 'key=value', or a selector's name; for a kind, write 'is=class'`. A name that no selector has, as in `where Handler`, gets `No selector is named 'Handler', …`.
 
 Other old forms, such as `outside`, `either`, `except`, `returns` and `declared in`, get the parser's usual errors.
 
