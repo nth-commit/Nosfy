@@ -346,7 +346,8 @@ A fix holds its own examples. Each starts from code the rule reports, given inli
 ````text
 rule ARCH002 "Request handlers must be sealed"
     require modifier=sealed
-        on Handler
+        on class
+        where Handler
 
     example "an unsealed handler" ```
         public class [|GetOrderHandler|] : MediatR.IRequestHandler<int, string> { }

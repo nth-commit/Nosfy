@@ -28,7 +28,7 @@ A name test is made of facets:
 
 Each facet takes one value or alternatives separated by `|`: `prefix="Is"|"Has"`, `capitalization=pascal_case|camel_case`. Docs and samples write a facet's key, its `=` and its value with nothing between them. An empty string is an error.
 
-- The facets on one line join into one test of the name, so the prefix and suffix come off before the capitalization is checked. `prefix="I" capitalization=pascal_case` accepts `IRepository` and rejects `Item`. In a `where` or a selector, the facets of all its lines join, and a facet after `not` stands alone: `where not prefix="Legacy" not suffix="Old"` excludes names with either. Alternatives stay apart: `where prefix="I" or suffix="Service"` holds for a name with either.
+- The facets on one line join into one test of the name, so the prefix and suffix come off before the capitalization is checked. `prefix="I" capitalization=pascal_case` accepts `IRepository` and rejects `Item`. In a selector, and across the `where` lines that test one subject, the facets of all the lines join, and a facet after `not` stands alone: `where not prefix="Legacy" not suffix="Old"` excludes names with either. Alternatives stay apart: `where prefix="I" or suffix="Service"` holds for a name with either.
 - A name has at most one `prefix=`, `suffix=`, `capitalization=` and `word=`. A second is an error that suggests putting the alternatives in one facet.
 - A `require` with `word=` is an error, since no name can be derived from it. Use `word=` in a `forbid`, or require a `prefix=` or `suffix=`.
 - As an [occurrence](rules.md#occurrences), name tests test the name a declaration writes, and `on` says which declarations. After `where` and in a selector, they test a symbol's simple name.
@@ -104,7 +104,6 @@ A declaration written in several places, such as a partial type, is tested once,
 rule FIL001 "Top-level types live in a file named after them"
     require file="{name}.cs"
         on type
-        where not is=nested
 
 selector Legacy
     is=type
@@ -121,7 +120,7 @@ selector Legacy
 
 What `file=` tests depends on where it is:
 
-- **As an occurrence**, it tests the documents a top-level type is declared in. `forbid file="G"` reports each declaration of the type in a matching document, on the type's name there. `require file="F"` holds when any declaration of the type (partial types have several) is in a matching document, and reports the type's first declaration otherwise. `F` can't have wildcards, since `{expected}` is `F` with `{name}` filled in. A `require file=` needs `on`. When kinds and selectors show that a rule's declarations include no type, a `file=` occurrence is an error.
+- **As an occurrence**, it tests the documents a top-level type is declared in. Nested types are skipped, so `on type` needs no `where not is=nested`. `forbid file="G"` reports each declaration of the type in a matching document, on the type's name there. `require file="F"` holds when any declaration of the type (partial types have several) is in a matching document, and reports the type's first declaration otherwise. `F` can't have wildcards, since `{expected}` is `F` with `{name}` filled in. A `require file=` needs `on`. When kinds and selectors show that a rule's declarations include no type, a `file=` occurrence is an error.
 - **In a `where` under `inside` and `not inside`**, including inside a selector used there, it tests the document the occurrence is written in: the document of the part of each declaration around it. A namespace or partial type declared in other documents too doesn't bring them along. So `forbid reference System.Console`, with `not inside any` and `where file="*Tests.cs"` under it, reports a use in `Order.cs` even when `OrderTests.cs` declares the same namespace.
 - **Anywhere else**, it tests whether a declaration of the symbol is in a matching document. `forbid reference type` with `where Legacy`, and the `Legacy` selector above, reports uses of the types declared there. A symbol from a referenced assembly has no document, so it never matches.
 

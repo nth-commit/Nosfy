@@ -469,7 +469,7 @@ selector Handler
         ```
 ````
 
-A selector is a named set of filters. The one-line form, `selector S = …`, holds one line of filters, and only examples under it. The block form, `selector S` with indented lines, holds lines of filters that all hold (AND), then examples (section 10.3). A selector's body holds the same lines as a `where`, without the word.
+A selector is a named set of filters. The one-line form, `selector S = …`, holds one line of filters, and only examples under it. The block form, `selector S` with indented lines, holds lines of filters that all hold (AND), then examples (section 10.3). A selector's body holds the same lines as a `where`, without the word. The facets of a name on its lines join one test of the name, as on the `where` lines of one clause (section 6.12).
 
 A selector is used by its name alone as a filter, as in `where Controller`, or as a value or alternative of `is=` or of a key that takes a type test, as in `is=TestMethod|**.Main` or `return=AbstractClass` (section 6.15). It tests the subject of the position where it is used.
 
@@ -554,7 +554,7 @@ The example runner checks each name without wildcards against the examples' comp
 
 Edge cases:
 
-- A method name without a parameter list matches every overload, generic ones included. Type arguments narrow it: `M<_>` is the overloads with one type parameter, and `M<..>` every overload, as `M` is.
+- A method name without a parameter list matches every overload, generic ones included. Type arguments narrow it: `M<_>` is the overloads with one type parameter. `M<..>` alone says nothing more than `M`, so it is an error (NOSFY011); `..` beside other type arguments, as in `M<.., int>`, stays.
 - Outside a type argument, a type declared in the global namespace, such as `Program`, can be named only through an alias: `alias Entry = Program`. See section 13.
 
 ## 4. Rule metadata
@@ -803,10 +803,9 @@ Edge cases:
 ```text
 require file="{name}.cs"
     on type
-    where not is=nested
 ```
 
-Tests the documents a top-level type is declared in. `{name}` is the type's simple name without generic arity.
+Tests the documents a top-level type is declared in. Nested types are skipped, so `on type` holds for top-level types alone here. `{name}` is the type's simple name without generic arity.
 
 - `forbid file="G"` flags each declaration of the type in a document whose name matches G, on the type's name there.
 - `require file="F"` holds when any declaration of the type is in a document named F, and otherwise reports the type's first declaration.
@@ -1132,7 +1131,7 @@ A type test is a symbol test in a position that tests a type. There, a member na
 Edge cases:
 
 - `not(T)` inside a value negates that alternative: `IHandler<not(string)>`. Before a whole filter, the docs write `not` before the filter: `where not is=class`.
-- `base(not(X))`, `any(not(X))` and `declared_in(not(X))` are errors that suggest `not(base(X))`, `not(any(X))` and `not(declared_in(X))`. `base(not(X))` would hold for almost every type, since `object` is a base that isn't X; `declared_in(not(X))` would hold for almost every symbol, since a namespace around it doesn't match. For the same reason, `base=not(X)` and `declared_in=not(X)` are errors that suggest `not base=X` and `not declared_in=X`. `return=` tests one type, so `return=not(bool)` is allowed.
+- `base(not(X))`, `any(not(X))` and `declared_in(not(X))` are errors that suggest `not(base(X))`, `not(any(X))` and `not(declared_in(X))`. `base(not(X))` would hold for almost every type, since `object` is a base that isn't X; `declared_in(not(X))` would hold for almost every symbol, since a namespace around it doesn't match. For the same reason, `base=not(X)` and `declared_in=not(X)` are errors that suggest `not base=X` and `not declared_in=X`. `attribute=not(X)` is an error too: it would hold for a symbol that carries any other attribute, so it suggests `not attribute=X`. `return=` tests one type, so `return=not(bool)` is allowed.
 - `declared_in()` inside a type argument or a parameter list is NOSFY002.
 - A space outside brackets is an error (section 2.10).
 - `array(T)` is not part of the language.
@@ -1388,7 +1387,7 @@ word="Manager"|"Helper"
 | `word="W"` | Contains W as a whole word |
 | `capitalization=S` | Has style S, once the prefix and suffix it holds come off |
 
-The facets of one name form one test. On the verb's line, they stand side by side. In a `where` line or a selector, the facets that aren't after `not` join one test, on whichever of its lines they stand. The prefix and suffix come off before the style is checked, so `prefix="I" capitalization=pascal_case` accepts `IRepository` and rejects `Item`. Alternatives stay apart: each side of `or` is a name test of its own, so `where prefix="I" or suffix="Service"` holds for a name with either.
+The facets of one name form one test. On the verb's line, they stand side by side. In a selector, and across the `where` lines that test one subject, the facets that aren't after `not` join one test, on whichever line they stand. The `where` lines under one clause test one subject, and so do the unindented ones; under a part with one `on`, the unindented lines join the lines under the `on`. A `not where` line is a test of its own. The prefix and suffix come off before the style is checked, so `prefix="I" capitalization=pascal_case` accepts `IRepository` and rejects `Item`. Alternatives stay apart: each side of `or` is a name test of its own, so `where prefix="I" or suffix="Service"` holds for a name with either.
 
 On the verb's line, the facets test the name a declaration writes. After `where` and in a selector, they test the subject's simple name.
 
@@ -1892,7 +1891,7 @@ The runner reports each problem at its place in the `.nosfy` file. A warning doe
 
 ## 11. Grammar
 
-The grammar uses W3C EBNF: `::=` defines, `?` `*` `+` mean optional, zero or more and one or more, `'x'` is a keyword or punctuation, and `|` separates alternatives. `NEWLINE`, `INDENT` and `DEDENT` come from the lexer (section 2.3). This is a readable form of [nosfy.ebnf](../nosfy.ebnf), which the parser is generated from; it agrees with it production by production, with some productions folded together.
+The grammar uses W3C EBNF: `::=` defines, `?` `*` `+` mean optional, zero or more and one or more, `'x'` is a keyword or punctuation, and `|` separates alternatives. `NEWLINE`, `INDENT` and `DEDENT` come from the lexer (section 2.3). This is a readable form of [nosfy.ebnf](../nosfy.ebnf), which the parser is generated from; it agrees with it production by production. The lexical productions are in the table of tokens below it.
 
 ```ebnf
 /* File structure */
@@ -1900,29 +1899,41 @@ File            ::= ( Header ( NEWLINE FileBody )? | FileBody )?
 FileBody        ::= Item ( NEWLINE Item )*
 Header          ::= 'namespace' QualifiedName ( 'version' INTEGER )?
                   | 'version' INTEGER
-Item            ::= Alias | Selector | Prelude | Target | Package | Assembly | Rule
-
+Item            ::= Alias
+                  | Selector
+                  | Prelude
+                  | Target
+                  | Package
+                  | Assembly
+                  | Rule
 Alias           ::= 'alias' IDENT '=' QualifiedName
 Selector        ::= 'selector' IDENT ( '=' Filters SelectorBlock? | SelectorBlock )
 SelectorBlock   ::= INDENT SelectorItem ( NEWLINE SelectorItem )* DEDENT
-SelectorItem    ::= Filters | Example
-Prelude         ::= 'prelude' ( 'assembly' '=' STRING )? CODE_BLOCK
+SelectorItem    ::= FilterLine
+                  | Example
+Prelude         ::= 'prelude' PreludeAssembly? CODE_BLOCK
+PreludeAssembly ::= 'assembly' '=' STRING
 Target          ::= 'target' STRING
 Package         ::= 'package' STRING 'version' '=' STRING
 Assembly        ::= 'assembly' STRING INDENT Provides ( NEWLINE Provides )* DEDENT
-Provides        ::= 'provides' Pattern
+Provides        ::= 'provides' PatternPart ( '.' PatternPart )*
 
 /* Rules */
 Rule            ::= 'rule' IDENT STRING
-                    INDENT ( Setting NEWLINE )* ( RuleBody | Case ( NEWLINE Case )+ ) DEDENT
+                    INDENT
+                    ( Setting NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT
 RuleBody        ::= Effect ( NEWLINE Example )* ( NEWLINE Fix )*
-Case            ::= 'case' INDENT ( 'message' STRING NEWLINE )? RuleBody DEDENT
-Setting         ::= 'severity' ( 'error' | 'warning' | 'info' | 'hidden' )
-                  | 'category' STRING | 'message' STRING | 'because' STRING | 'help' STRING
+RuleCase        ::= 'case' INDENT ( 'message' STRING NEWLINE )? RuleBody DEDENT
+Setting         ::= 'severity' Severity
+                  | 'category' STRING
+                  | 'message' STRING
+                  | 'because' STRING
+                  | 'help' STRING
+Severity        ::= 'error' | 'warning' | 'info' | 'hidden'
 
 /* Effects */
-Effect          ::= ( 'forbid' | 'require' ) Occurrence
-                    ( INDENT Clause ( NEWLINE Clause )* DEDENT )?
+Effect          ::= ( 'forbid' | 'require' ) Occurrence EffectBlock?
+EffectBlock     ::= INDENT Clause ( NEWLINE Clause )* DEDENT
 Occurrence      ::= 'reference' Subjects
                   | 'conversion' Subjects 'to' Subjects
                   | Part
@@ -1940,71 +1951,96 @@ WhereBlock      ::= INDENT Where ( NEWLINE Where )* DEDENT
 Where           ::= 'not'? 'where' Filters
 
 /* Filters */
+FilterLine      ::= Filters
 Filters         ::= FilterChain+
 FilterChain     ::= Filter ( 'or' Filter )*
 Filter          ::= 'not' Filter
-                  | ( 'is' | 'attribute' | 'return' | 'base' | 'declared_in' ) '=' SymbolTest
+                  | 'is' '=' SymbolTest
+                  | 'attribute' '=' SymbolTest
+                  | 'return' '=' SymbolTest
+                  | 'base' '=' SymbolTest
+                  | 'declared_in' '=' SymbolTest
                   | 'parameters' '=' Parameters
                   | 'custom' '=' IDENT
                   | 'modifier' '=' Modifiers
                   | 'access' '=' Accesses
                   | 'file' '=' Literals
                   | Facet
-                  | Pattern Parameters?                               /* a selector's name */
+                  | NameTest
 Modifiers       ::= '|'? ModifierKeyword ( '|' ModifierKeyword )*
 ModifierKeyword ::= 'static' | 'abstract' | 'sealed' | 'virtual' | 'override'
                   | 'async' | 'readonly' | 'partial' | 'const'
 Accesses        ::= '|'? Access ( '|' Access )*
 Access          ::= Accessibility | 'private_protected' | 'protected_internal'
 Accessibility   ::= 'public' | 'internal' | 'protected' | 'private'
+Modifier        ::= Accessibility | ModifierKeyword
 
 /* Symbol and type tests */
-SymbolTest      ::= '|'? SymbolAlt ( '|' SymbolAlt )*                /* '|' first only on a line of its own */
+SymbolTest      ::= '|'? SymbolAlt ( '|' SymbolAlt )*
 SymbolAlt       ::= 'any' ( '(' SymbolTest ')' )?
-                  | ( 'base' | 'not' | 'declared_in' ) '(' SymbolTest ')'
+                  | 'base' '(' SymbolTest ')'
+                  | 'not' '(' SymbolTest ')'
+                  | 'declared_in' '(' SymbolTest ')'
                   | '$' IDENT
                   | 'expression'
-                  | Kind
-                  | Pattern Parameters?
-Kind            ::= 'namespace' | 'type' | 'class' | 'struct' | 'interface' | 'record' | 'enum'
-                  | 'delegate' | 'member' | 'method' | 'constructor' | 'property' | 'field'
-                  | 'event' | 'parameter' | 'type_parameter' | 'local_function' | 'local' | 'nested'
+                  | SymbolKind
+                  | NameTest
+NameTest        ::= Pattern Parameters?
+SymbolKind      ::= 'namespace'
+                  | 'type' | 'class' | 'struct' | 'interface' | 'record' | 'enum' | 'delegate'
+                  | 'member' | 'method' | 'constructor' | 'property' | 'field' | 'event'
+                  | 'parameter' | 'type_parameter'
+                  | 'local_function'
+                  | 'local'
+                  | 'nested'
 Parameters      ::= '(' ( Parameter ( ',' Parameter )* )? ')'
-Parameter       ::= '..' | SymbolTest
+Parameter       ::= '..'
+                  | SymbolTest
 
 /* Names */
-Facet           ::= ( 'prefix' | 'suffix' | 'word' ) '=' Literals
-                  | 'capitalization' '=' '|'? Style ( '|' Style )*
-Style           ::= 'pascal_case' | 'camel_case' | 'all_upper' | 'all_lower' | 'first_word_upper'
+Facet           ::= 'prefix' '=' Literals
+                  | 'suffix' '=' Literals
+                  | 'word' '=' Literals
+                  | 'capitalization' '=' '|'? Capitalization ( '|' Capitalization )*
 Literals        ::= '|'? STRING ( '|' STRING )*
-Pattern         ::= PatternPart ( '.' PatternPart )*
-PatternPart     ::= NamePart | '*' | '**'
-NamePart        ::= IDENT GenericSuffix?
-GenericSuffix   ::= '<' ','* '>'                                   /* an error that suggests '_' */
-                  | '<' TypeArgument ( ',' TypeArgument )* '>'
-TypeArgument    ::= SymbolTest | '..'
-QualifiedName   ::= IDENT ( '.' IDENT )*
+Capitalization  ::= 'pascal_case' | 'camel_case' | 'all_upper' | 'all_lower' | 'first_word_upper'
 
 /* Fixes */
-Fix             ::= 'fix' STRING
-                    ( INDENT ( FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )*
-                             | FixExample ( NEWLINE FixExample )* ) DEDENT )?
-FixAction       ::= 'substitute' ( STRING | INLINE_CSHARP | CODE_BLOCK )
-                  | 'add' ( STRING | INLINE_CSHARP | CODE_BLOCK ) FixPlace?
+Fix             ::= 'fix' STRING FixBody?
+FixBody         ::= INDENT ( FixAction ( NEWLINE FixAction )* ( NEWLINE FixExample )*
+                           | FixExample ( NEWLINE FixExample )* ) DEDENT
+FixAction       ::= 'substitute' Template
+                  | 'add' Template FixPlace?
                   | 'add' Modifier FixPlace?
                   | 'remove' 'attribute' '=' SymbolTest FixPlace?
                   | 'remove' Modifier FixPlace?
                   | 'custom' IDENT
-Modifier        ::= Accessibility | ModifierKeyword
 FixPlace        ::= ( 'to' | 'from' ) ( 'member' | 'type' )
+Template        ::= STRING
+                  | INLINE_CSHARP
+                  | CODE_BLOCK
+
+/* Type and member references */
+Pattern         ::= PatternPart ( '.' PatternPart )*
+PatternPart     ::= NamePart
+                  | '*'
+                  | '**'
+NamePart        ::= IDENT GenericSuffix?
+GenericSuffix   ::= '<' ','* '>'
+                  | '<' TypeArgument ( ',' TypeArgument )* '>'
+TypeArgument    ::= '..'
+                  | SymbolTest
+QualifiedName   ::= IDENT ( '.' IDENT )*
 
 /* Examples */
-Example         ::= ( 'example' | 'nonexample' ) STRING? FileName? CODE_BLOCK
+Example         ::= 'example' STRING? FileName? CODE_BLOCK
+                  | 'nonexample' STRING? FileName? CODE_BLOCK
 FixExample      ::= 'example' ( STRING? FileName? CODE_BLOCK | INTEGER )
-                    NEWLINE 'becomes' FileName? CODE_BLOCK
+                    NEWLINE
+                    'becomes' FileName? CODE_BLOCK
 FileName        ::= 'file' '=' STRING
 
-/* Template text: the content of a substitute template, after the lexer */
+/* Template text */
 TemplateText    ::= ( TemplateChar | Placeholder | '{{' | '}}' | Todo | '(' TemplateText ')' )*
 TemplateChar    ::= [^{}()]
 Placeholder     ::= '{' IDENT '}'
@@ -2094,6 +2130,7 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | A line with `or` and other filters, as in `where is=method or is=property access=public` | NOSFY003 | `Each side of 'or' is one filter, and this line has others beside it, so it would read two ways; for alternatives of several filters each, declare a selector for each alternative and join them with '\|', as in 'where is=A\|B'` |
 | `base(not(X))`, `any(not(X))`, `declared_in(not(X))` | NOSFY003 | `'base(not(System.Exception))' would hold for almost every symbol, since 'object' is a base that isn't it; write 'not(base(System.Exception))'` |
 | `base=not(X)`, `declared_in=not(X)` | NOSFY003 | `'declared_in=not(Contoso.**.Orders)' would hold for almost every symbol, since a namespace around it doesn't match; write 'not declared_in=Contoso.**.Orders'` |
+| `attribute=not(X)` | NOSFY003 | `'attribute=not(System.ObsoleteAttribute)' holds for a symbol that carries any attribute other than 'System.ObsoleteAttribute'; for a symbol without it, write 'not attribute=System.ObsoleteAttribute'` |
 | A member kind in a type test, as `return=method` | NOSFY003 | `'return=' tests a type, and 'method' is a kind of member`; in a parameter list, `A parameter list tests a type, and 'method' is a kind of member` |
 | A selector inside `<…>` or a parameter list | NOSFY003 | `A selector is a whole value, so 'Texts' can't stand in a parameter list; write the types, joined with '\|'` |
 | A second facet of one kind, as in `prefix="I" prefix="T"` | NOSFY003 | `A name has one 'prefix=', and this is its second; give the alternatives in one, separated by '\|', as in 'prefix="A"\|"B"'` |
@@ -2108,13 +2145,14 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | A verb followed by a name, as in `forbid System.Console` | NOSFY001 | `Expected what the effect flags: 'reference', 'conversion', 'attribute=', 'modifier=', a name test such as 'suffix="Async"', 'file=' or 'base=', found identifier 'System'; to report where a symbol is used, write 'reference' before it, as in 'forbid reference System.Console'` |
 | A second occurrence under the verb | NOSFY001 | `An effect has one occurrence, on the verb's line; for several checks under one ID, use 'case' blocks` |
 | More after a part on the verb's line, as in `forbid modifier=static class` | NOSFY001 | `Expected the end of the line, found 'class'; the part an effect flags stands alone on the verb's line, so test its declaration on a line under it, as in 'on class'` |
-| A line under the verb that isn't a clause | NOSFY001 | `Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found 'method'` |
+| `or` after a part on the verb's line, as in `forbid attribute=A or B` | NOSFY001 | `Expected the end of the line, found 'or'; a part's alternatives are joined with '\|', as in 'attribute=System.Obsolete\|System.Serializable'; for parts that need different tests, use 'case' blocks` |
+| A kind alone on a line under the verb, as in `method` | NOSFY001 | `Expected a clause: …, found 'method'; a kind goes after a clause word, as in 'on method'`; under `reference` or `conversion`, `as in 'inside method'` || A line under the verb that isn't a clause | NOSFY001 | `Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found 'method'` |
 | A `not` before a filter under the verb | NOSFY001 | `…; 'not' goes before 'inside', 'via' or 'where'; to negate a filter, write it after 'where', as in 'where not modifier=static'` |
 | A filter on a clause line, as in `on property returns bool` | NOSFY001 | `Expected the end of the line, found identifier 'returns'; 'on' takes a kind or a name; filters go after 'where', on a line of their own indented under it` |
 | A selector on a clause line or after `reference` | NOSFY003 | `A selector is a filter, after 'where', as in 'where Controller'` |
 | An unindented `where` before a clause | NOSFY003 | `An unindented 'where' comes after the clauses; to filter one clause, indent it under that clause` |
-| An unindented `where` of a part with `inside` or `via` | NOSFY003 | `This 'where' could filter the 'on' or the 'inside'; indent it under the clause it filters` |
-| A clause in the middle of a line, or under another clause's line | NOSFY001 | `'inside' is a clause, so it goes on a line of its own, indented under the verb; …` |
+| An unindented `where` of a part with `inside` or `via` | NOSFY003 | `This 'where' could filter the 'on' or the 'inside'; indent it under the clause it filters`; with no `on`, `This 'where' could filter the declaration or the 'not inside'; to filter the declaration, write an 'on' line with its kind, as in 'on class', and indent the 'where' under it or keep it last` |
+| A clause in the middle of a line, or under another clause's line | NOSFY001 | `'inside' is a clause, so it goes on a line of its own, indented under the verb`; for `where`, `'where' starts a line of its own, indented under the clause it filters, or under the verb to filter the occurrence` |
 | A clause outside an effect | NOSFY001 | `'inside' is a clause of an effect, so it goes under 'forbid' or 'require', indented` |
 | `outside D` | NOSFY001 | `Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found identifier 'outside'` |
 | `require reference` or `require conversion` | NOSFY003 | `A 'require' needs the part each declaration must have, such as 'modifier=sealed' or 'base=System.IDisposable'; to report references, write 'forbid reference …'` |
@@ -2169,7 +2207,7 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | `{expected}` outside a `require` | NOSFY003 | `The '{expected}' placeholder is what a 'require' asks for, and this message is for a rule that flags references` |
 | A `{$U}` the effect doesn't bind | NOSFY003 | `Unknown placeholder '{$U}' in message; this rule's effect binds {$T}` |
 | A single `{` in a message or template | NOSFY003 | `A '{' in message starts a placeholder; write '{{' for a brace of its own` |
-| A fix with no actions on an effect with no derived fix | NOSFY003 | `There is no autofix for a rule that forbids a reference, as 'forbid reference System.Console'. The body of the fix must be defined` |
+| A fix with no actions on an effect with no derived fix | NOSFY003 | `A 'forbid reference' rule has no fix of its own; write the fix's actions on lines under 'fix'` |
 | `substitute` on an attribute or modifier rule | NOSFY003 | `'substitute' replaces a flagged reference or renames a flagged declaration, and this rule flags attributes` |
 | A rename by `substitute` with a `$todo`, or that isn't a C# name | NOSFY003 | `On a rule that flags declarations, 'substitute' gives the new name, as in "{name}Async"; a name has no room for a $todo` |
 | An unknown placeholder in a template or note | NOSFY003 | `Unknown placeholder '{receiver}' in a fix template; use {name}, {symbol} or {member}, and '{{' and '}}' for braces of their own` |
@@ -2221,6 +2259,7 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | A failing example | NOSFY010 | The rule's ID and the example's description, then what the check expected and found, as in `EXM001 example "marked in the wrong place": expected EXM001 at 'System' (3,28), but it was reported at 'Console' (3,35)` |
 | A name that doesn't resolve and that no `assembly` provides | NOSFY011 | `'System.Consol' doesn't name a namespace, type or member in the examples' references (netstandard2.0)` |
 | A name without type arguments that only generic types have | NOSFY011 | `'System.Collections.Generic.List' names only generic types, as System.Collections.Generic.List<T>, and a name without type arguments is a type without them; write 'System.Collections.Generic.List<_>' for that arity, or 'System.Collections.Generic.List<..>' for every arity` |
+| `<..>` alone after a method's name | NOSFY011 | `'System.Linq.Enumerable.Cast<..>' holds for every arity of the method, as 'System.Linq.Enumerable.Cast' alone does; leave out '<..>'` |
 | An `attribute=` name that isn't one attribute type | NOSFY011 | `'Annotations.Flag' is ambiguous between Contoso.Annotations.Flag and Contoso.Annotations.FlagAttribute; write the full name, with the 'Attribute' suffix for the type that has it` |
 | A selector named like a type or namespace the examples see | NOSFY011 | `Selector 'Handler' has the name of the type Handler in the examples' references (netstandard2.0) or preludes, so 'Handler' would mean two things; give the selector another name` |
 | A non-generic type name with generic types of the same name | NOSFY014 (warning) | `'System.Threading.Tasks.Task' is System.Threading.Tasks.Task alone, not System.Threading.Tasks.Task<TResult>; write 'System.Threading.Tasks.Task<..>' for every arity, or 'any(System.Threading.Tasks.Task)' to take the types derived from it as well` |

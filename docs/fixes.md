@@ -3,8 +3,10 @@
 A `fix` becomes a code fix in the IDE's light bulb. A rule can have several, after its examples. Each holds the actions it applies and examples of what it writes.
 
 ````text
+alias Mvc = Microsoft.AspNetCore.Mvc
+
 rule ARCH003 "[ApiController] belongs on controllers only"
-    forbid attribute=any(ApiController)
+    forbid attribute=any(Mvc.ApiController)
         not inside class
             where Controller
 

@@ -45,7 +45,7 @@ where custom=InAsyncCode
 - A key tests the subject. A function tests a symbol or type inside a value: `where base=System.Exception` tests the declaration, and `where return=base(System.Exception)` tests its return type.
 - `not` before a filter negates that filter: `where not is=nested`, `where access=private not modifier=static|const`.
 - Two filters with one key each hold: `attribute=A attribute=B` requires both, as two `modifier=` filters do.
-- The facets of a name on a line, or on the lines of one `where` or selector, are one test of the name, since the prefix comes off before the capitalization is checked: `prefix="I" capitalization=pascal_case`. A `not` before a facet negates that facet alone, so `where not prefix="Legacy" not suffix="Old"` excludes names with either.
+- The facets of a name on a line, on the lines of a selector, or on the `where` lines that test one subject, are one test of the name, since the prefix comes off before the capitalization is checked: `prefix="I" capitalization=pascal_case`. So `where prefix="I"` and `where capitalization=pascal_case` on two lines under `on class` reject `Item`, as on one line. The `where` lines under one clause test one subject, and so do the unindented ones. A `not where` line stands alone. A `not` before a facet negates that facet alone, so `where not prefix="Legacy" not suffix="Old"` excludes names with either.
 - A name alone is a declared selector's: `where Controller` means `where is=Controller`. Any other bare word is an error that suggests the key it needs: `where class` suggests `is=class`, `where static` suggests `modifier=static`, and `where System.Exception` suggests `is=System.Exception`. A name that no selector has is an error that says so.
 - A `custom=` filter runs after the filters beside it, whatever order they are written in, so it sees only symbols they accept. Two `custom=` filters keep their written order.
 
@@ -133,7 +133,7 @@ A type test is a symbol test in a position that tests a type: `attribute=`, `ret
 
 - A selector name is a whole value or one alternative of it: `is=Controller|Handler`. On its own, write it without `is=`: `where Controller`. Inside `<…>`, in a parameter list and on a clause line it is an error.
 - `not(T)` inside a value negates that alternative: `IHandler<not(string)>`. Before a whole filter, the docs write `not` before the filter: `where not is=class`.
-- `base(not(T))`, `any(not(T))` and `declared_in(not(T))` are errors. `base(not(X))` would hold for almost every type, since `object` is a base that isn't X, and `declared_in(not(X))` for almost every symbol, since a namespace around it doesn't match. Write `not(base(X))`, `not(any(X))` or `not(declared_in(X))`. For the same reason, `base=not(X)` and `declared_in=not(X)` are errors that suggest `not base=X` and `not declared_in=X`. `return=` tests one type, so `return=not(bool)` is allowed.
+- `base(not(T))`, `any(not(T))` and `declared_in(not(T))` are errors. `base(not(X))` would hold for almost every type, since `object` is a base that isn't X, and `declared_in(not(X))` for almost every symbol, since a namespace around it doesn't match. Write `not(base(X))`, `not(any(X))` or `not(declared_in(X))`. For the same reason, `base=not(X)` and `declared_in=not(X)` are errors that suggest `not base=X` and `not declared_in=X`. `attribute=not(X)` is an error too: it would hold for a symbol that carries any other attribute, so it suggests `not attribute=X`. `return=` tests one type, so `return=not(bool)` is allowed.
 - `declared_in()` inside a type argument or a parameter list is not supported yet (NOSFY002).
 
 ### Symbol names
@@ -176,7 +176,7 @@ A generic name writes a type argument for each of its type parameters. Each one 
 - A type parameter is a type argument of its own, so `IHandler<Command, _>` doesn't match `IHandler<TRequest, int>`.
 - A C# type keyword stands for its `System` type, as in `List<int>`. A type argument can have type arguments of its own.
 - A single identifier in a type argument is a C# type keyword, an alias or a type outside any namespace. Selectors don't apply there.
-- A generic method's name takes its type arguments the same way: `System.Linq.Enumerable.Cast<int>` matches a call of `Cast<int>`, and `Cast<_>` the overloads with one type parameter. `Cast<..>` is every overload, as `Cast` is.
+- A generic method's name takes its type arguments the same way: `System.Linq.Enumerable.Cast<int>` matches a call of `Cast<int>`, and `Cast<_>` the overloads with one type parameter. `Cast` alone is every overload, so `Cast<..>` is an error (NOSFY011) that asks to leave out `<..>`. `..` beside other type arguments stays: `Cast<.., int>`.
 - Only a name's last part may have type arguments other than `_`: `Task<_>.Result` names the property on every construction, and `Task<int>.Result` is not supported yet (NOSFY002). Nor are type arguments other than `_` on an attribute type or in a pattern with wildcards.
 - `..` matches any run of type arguments, as it matches parameters in a parameter list, so `X<..>` matches X with no type arguments too. It works on a name's last part only, and not beside a type variable, on an attribute type or in a pattern with wildcards (NOSFY002).
 - The empty form, as in `IHandler<,>`, is an error that suggests `IHandler<_, _>`.
