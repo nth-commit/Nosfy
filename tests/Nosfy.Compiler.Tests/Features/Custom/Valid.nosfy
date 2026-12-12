@@ -48,7 +48,7 @@ rule CUS001 "Methods with many parameters take a request object"
     message "{member} calls {symbol}, which has more than three parameters"
 
     forbid reference method
-        where is=ManyParameters
+        where ManyParameters
 
     example ```
         namespace Contoso.Orders

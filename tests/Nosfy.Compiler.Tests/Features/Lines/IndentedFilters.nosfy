@@ -1,0 +1,11 @@
+// A 'where' line, and a selector's line of filters, have no lines under them. More filters go on
+// the same line, on a second 'where' line, or on a selector line of their own.
+
+selector Indented
+    is=class
+        modifier=sealed
+
+rule LIN101 "A line indented under a 'where' line"
+    forbid reference type
+        where is=class
+            modifier=sealed

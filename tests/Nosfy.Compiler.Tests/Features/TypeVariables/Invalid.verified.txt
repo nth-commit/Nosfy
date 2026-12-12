@@ -18,6 +18,10 @@ error NOSFY002 (17,47): A type variable in a filter other than a 'base=' that te
   17 |             not where base=Contoso.IValidator<$T>
      |                                               ^^
 
+error NOSFY001 (23,17): A 'where' line has no lines under it; for more filters, write them on this line or on a second 'where' line
+  23 |                 base=Contoso.ICommandValidator<$T>
+     |                 ^^^^
+
 error NOSFY002 (28,47): A type variable in a filter other than a 'base=' that tests the declaration is not supported by this version of the rules compiler
   28 |             where base=any(Contoso.IValidator<$T>)
      |                                               ^^

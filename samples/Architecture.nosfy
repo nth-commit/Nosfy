@@ -115,8 +115,8 @@ rule ARCH001 "Controllers must not use data access directly"
 
     forbid reference type
         inside class
-            where is=Controller
-        where is=DataAccess
+            where Controller
+        where DataAccess
 
     example ```
         using Microsoft.AspNetCore.Mvc;
@@ -172,7 +172,7 @@ rule ARCH002 "Request handlers must be sealed"
 
     require modifier=sealed
         on class
-        where is=Handler
+        where Handler
 
     example "an unsealed handler" ```
         public class [|GetOrderHandler|] : MediatR.IRequestHandler<int, string> { }
@@ -194,7 +194,7 @@ rule ARCH003 "[ApiController] belongs on controllers only"
 
     forbid attribute=any(Mvc.ApiController)
         not inside class
-            where is=Controller
+            where Controller
 
     example "on a plain class" ```
         using Microsoft.AspNetCore.Mvc;
@@ -240,8 +240,9 @@ rule ARCH004 "Infrastructure is used only by infrastructure and composition code
     // Infrastructure code may use other infrastructure, so it is allowed as well.
     forbid reference any
         not inside Contoso.**.Composition
-        not inside Contoso.**.Infrastructure
-        where is=Infrastructure
+        not inside any
+            where Infrastructure
+        where Infrastructure
 
     example "API layer reaches into infrastructure" ```
         namespace Contoso.Orders.Infrastructure

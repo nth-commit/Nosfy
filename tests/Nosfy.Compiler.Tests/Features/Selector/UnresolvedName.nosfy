@@ -10,7 +10,7 @@ selector Controller
         ```
 
 selector ApiController
-    is=Controller
+    Controller
     access=public
 
     example ```
@@ -20,7 +20,7 @@ selector ApiController
 rule FLT001 "Uses the selector"
     forbid reference System.Console
         inside class
-            where is=Controller
+            where Controller
 
     example ```
         public class OrdersController

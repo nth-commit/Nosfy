@@ -206,9 +206,10 @@ namespace Nosfy.Compiler.Language
         /// Filters, each of which holds: <c>is=</c>, <c>attribute=</c>,
         /// <c>return=</c>, <c>base=</c>, <c>declared_in=</c>,
         /// <c>parameters=</c>, <c>custom=</c>, <c>modifier=</c>,
-        /// <c>access=</c>, <c>file=</c> and a name's facets. The lines
-        /// indented under it hold too. <c>not where</c> negates the line,
-        /// with the lines under it.
+        /// <c>access=</c>, <c>file=</c>, a name's facets, and a declared
+        /// selector's name alone. A <c>where</c> line has no lines under it:
+        /// several <c>where</c> lines each hold. <c>not where</c> negates
+        /// the line.
         /// </para>
         /// <para>
         /// <c>custom=M</c> takes an ISymbol, or under <c>forbid reference</c>
@@ -228,9 +229,12 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// <c>key=value</c>, or <c>not</c> before one. A value has no spaces
-        /// outside brackets. A value that ends a line with <c>|</c> continues
-        /// on the next line, indented one level deeper.
+        /// <c>key=value</c>, a declared selector's name alone, or <c>not</c>
+        /// before one. A value has no spaces outside brackets. A value
+        /// continues on the lines below that start with <c>|</c>, or after a
+        /// line that ends with <c>|</c>, indented deeper than the line it
+        /// starts on. After a <c>=</c> that ends its line, every line of the
+        /// value starts with <c>|</c>.
         /// </remarks>
         public sealed partial class FilterSyntax
         {
@@ -248,7 +252,7 @@ namespace Nosfy.Compiler.Language
         /// _                  anything
         /// $T                 binds a type variable, as a type argument
         /// class, method, …   a kind
-        /// Selector           the selector; a whole value only
+        /// Selector           the selector; a whole value or one alternative
         /// </code>
         /// A test in a place that tests a type (<c>attribute=</c>,
         /// <c>return=</c>, <c>base=</c>, type arguments, parameter lists)
@@ -587,7 +591,7 @@ namespace Nosfy.Compiler.Language
         /// <para>
         /// A named test. Order-independent; cycles are an error. Its filters
         /// follow <c>=</c> on one line, or its lines of filters are indented
-        /// under it and every one holds (AND), as the lines of a <c>where</c>.
+        /// under it and every one holds (AND), as <c>where</c> lines do.
         /// <code>
         /// selector EntryPoint = is=class modifier=static
         ///

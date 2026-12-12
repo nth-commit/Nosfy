@@ -3,14 +3,14 @@
 
 selector Itself
     is=class
-    not is=Itself
+    not Itself
 
-selector Ping = is=Pong or is=class
+selector Ping = Pong or is=class
 
-selector Pong = is=Ping
+selector Pong = Ping
 
 selector First
-    is=Second
+    Second
 
 selector Second
     base=Third
@@ -20,4 +20,4 @@ selector Third
 
 // Referring to a selector in a loop is fine on its own.
 selector Outside
-    is=Ping
+    Ping

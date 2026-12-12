@@ -63,8 +63,13 @@ namespace Nosfy.Compiler.Tests
             var parserAccepts = parserErrors.Count == 0;
             var parserLines = parserErrors.Select(d => Position(text, d.Span.Start).Line).ToList();
             var grammarLine = ErrorLine.Match(grammar.Message) is { Success: true } m ? int.Parse(m.Groups[1].Value) : (int?)null;
+            // The checker reports an unexpected INDENT at the end of the line before it, and the parser
+            // may report it on the indented line, after any blank lines.
+            var lines = text.Split('\n');
+            bool SameError(int line) => line == grammarLine
+                || (grammar.Message.Contains("got indent") && line > grammarLine && Enumerable.Range(grammarLine.Value, line - grammarLine.Value - 1).All(l => lines[l].Trim().Length == 0 || lines[l].TrimStart().StartsWith("//")));
             Assert.True(
-                grammarAccepts == parserAccepts && (grammarAccepts || parserLines.Contains(grammarLine!.Value)),
+                grammarAccepts == parserAccepts && (grammarAccepts || parserLines.Any(SameError)),
                 $"{path}: the grammar {(grammarAccepts ? "accepts" : "rejects")} it, the parser {(parserAccepts ? "accepts" : "rejects")} it" +
                 $"{(grammarAccepts || parserAccepts ? "" : ", but on different lines")}.\n" +
                 $"  grammar: {grammar.Message}\n" +

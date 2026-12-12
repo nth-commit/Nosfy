@@ -284,6 +284,7 @@ namespace Nosfy.Compiler.Language
             var angles = 0;
             var continuationColumn = -1;
             Token? previous = null;
+            Token? beforeLast = null;
             foreach (var token in _tokens)
             {
                 var line = LineOf(token.Span.Start);
@@ -299,6 +300,20 @@ namespace Nosfy.Compiler.Language
                     {
                         Error(token.Span.Start, token.Span.Length, "The first line must not be indented");
                     }
+                }
+                else if (depth == 0 && token.IsPunctuation("|") && previous is { } prior && line > LineOf(Math.Max(prior.Span.Start, prior.Span.End - 1))
+                    && column > indents.Peek() && (continuationColumn < 0 || column == continuationColumn))
+                {
+                    // A line that starts with '|' continues the value on the line above, indented
+                    // deeper than the line it starts on. After a key's '=', it starts the value.
+                    continuationColumn = column;
+                    if (prior.IsPunctuation("|"))
+                    {
+                        Error(token.Span.Start, token.Span.Length, "The line above ends with '|' and this one starts with it; write one '|' between two alternatives, at the end of a line or at the start of the next");
+                        previous = token;
+                        continue;
+                    }
+
                 }
                 else if (depth == 0 && previous is { } continued && continued.IsPunctuation("|") && line > LineOf(continued.Span.Start)
                     && column > indents.Peek() && (continuationColumn < 0 || column == continuationColumn))
@@ -318,6 +333,27 @@ namespace Nosfy.Compiler.Language
                         result.Add(new Token(TokenKind.Error, "", new TextSpan(last.Span.End, 0)));
                     }
 
+                    // A line that starts with '|' and isn't a value's next line is reported, and skipped.
+                    var barred = token.IsPunctuation("|");
+                    if (barred)
+                    {
+                        Error(token.Span.Start, token.Span.Length, column > indents.Peek()
+                            ? "A value's lines that start with '|' are at one indentation, deeper than the line the value starts on"
+                            : "A line that starts with '|' continues the value on the line above, so it is indented deeper than the line the value starts on");
+                    }
+
+                    if (last.IsPunctuation("=") && barred)
+                    {
+                        // The line that starts with '|' is reported; the value it would start is missing.
+                        result.Add(new Token(TokenKind.Error, "", new TextSpan(last.Span.End, 0)));
+                    }
+                    else if (last.IsPunctuation("=") && beforeLast is { Kind: TokenKind.Keyword })
+                    {
+                        // A key's value is missing, or its lines that start with '|' are out of line.
+                        Error(last.Span.Start, last.Span.Length, $"'{beforeLast.Value.Text}=' ends its line, so its value is on the lines below, each starting with '|' and indented deeper than this line, as in '|System.DateTime.Now'");
+                        result.Add(new Token(TokenKind.Error, "", new TextSpan(last.Span.End, 0)));
+                    }
+
                     continuationColumn = -1;
                     var tabbed = _text.IndexOf('\t', lineStarts[line], column) >= 0;
                     if (tabbed)
@@ -329,6 +365,10 @@ namespace Nosfy.Compiler.Language
                     {
                         indents.Push(column);
                         result.Add(new Token(TokenKind.Indent, "", at));
+                        if (barred && !tabbed)
+                        {
+                            result.Add(new Token(TokenKind.Error, "", at));
+                        }
                     }
                     else
                     {
@@ -338,8 +378,8 @@ namespace Nosfy.Compiler.Language
                             result.Add(new Token(TokenKind.Dedent, "", at));
                         }
 
-                        var misaligned = column != indents.Peek();
-                        if (misaligned)
+                        var misaligned = column != indents.Peek() || barred;
+                        if (misaligned && !barred)
                         {
                             Error(token.Span.Start, token.Span.Length, "This line's indentation matches no enclosing line");
                         }
@@ -357,6 +397,13 @@ namespace Nosfy.Compiler.Language
                         // Its indentation can't be trusted, so the line is reported and skipped.
                         result.Add(new Token(TokenKind.Error, "", at));
                     }
+                }
+
+                // A '|' before a value's first alternative starts a line of its own.
+                if (token.IsPunctuation("|") && previous is { } opener && line == LineOf(opener.Span.End)
+                    && (opener.IsPunctuation("=") || opener.IsPunctuation("(") || opener.IsPunctuation(",") || opener.IsPunctuation("<")))
+                {
+                    Error(token.Span.Start, token.Span.Length, "A '|' goes between two alternatives; one before the first starts the next line, after a '=' that ends its line");
                 }
 
                 // A value has no spaces around a '|' outside brackets.
@@ -385,6 +432,7 @@ namespace Nosfy.Compiler.Language
                 }
 
                 result.Add(token);
+                beforeLast = previous;
                 previous = token;
             }
 

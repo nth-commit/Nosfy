@@ -67,7 +67,7 @@ rule REF001 "The app doesn't use infrastructure"
 
     forbid reference any
         inside Contoso.App.**
-        where is=Infra
+        where Infra
 
     example "operators, conversions and indexers" ```
         using Contoso.Infra;
@@ -155,7 +155,7 @@ rule REF002 "The app doesn't use infrastructure types"
 
     forbid reference type
         inside Contoso.App.**
-        where is=Infra
+        where Infra
 
     example "var, new(), new[] and generic method calls infer a type" ```
         using Contoso.Composition;

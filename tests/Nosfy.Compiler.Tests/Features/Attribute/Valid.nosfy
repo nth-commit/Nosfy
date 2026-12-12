@@ -178,7 +178,7 @@ selector Service = base=Contoso.Services.ServiceBase
 rule ATT006 "Audits belong on services"
     forbid attribute=any(Annotations.Audit)
         not inside class
-            where is=Service
+            where Service
 
     example "an attribute gets no allowance from the declaration that carries it" ```
         using Contoso.Annotations;
@@ -222,7 +222,7 @@ rule ATT007 "References to audited code go through a selector"
     message "{member} uses {symbol}"
 
     forbid reference any
-        where is=Audited
+        where Audited
 
     example ```
         using Contoso.Annotations;

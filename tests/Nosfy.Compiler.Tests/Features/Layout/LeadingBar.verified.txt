@@ -1,0 +1,21 @@
+reported LBR001 (warning) (30,52): No clock reads
+  30 |             public object A() => System.DateTime.[|UtcNow|];
+     |                                                    ^^^^^^
+
+reported LBR002 (warning) (45,56): No console in classes
+  45 |             public static void A() => System.Console.[|WriteLine|]();
+     |                                                        ^^^^^^^^^
+
+reported LBR003 (warning) (56,49): No console, with a trailing bar
+  56 |             public void A() => System.Console.[|ReadLine|]();
+     |                                                 ^^^^^^^^
+
+matched Clock (13,52): property DateTime.Now
+  13 |             public object A() => System.DateTime.[|Now|];
+     |                                                    ^^^
+
+matched Clock (14,58): property DateTimeOffset.Now
+  14 |             public object B() => System.DateTimeOffset.[|Now|];
+     |                                                          ^^^
+
+Examples: 4 passed, 0 failed.

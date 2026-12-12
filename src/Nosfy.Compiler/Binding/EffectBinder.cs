@@ -254,7 +254,7 @@ namespace Nosfy.Compiler.Binding
                             break;
                         case NosfyGrammar.NameTestSyntax { Pattern: { PatternParts: { Count: 1 } parts } } when parts[0].Choice is NosfyGrammar.NamePartSyntax { Identifier: { } single, GenericSuffix: null }
                             && Session.Facts.Selectors.ByName.ContainsKey(single.Text) && !Session.Facts.Aliases.Targets.ContainsKey(single.Text):
-                            problems.Add(Error(alt.Node.Span, $"A selector is a value of 'is=', after 'where', as in 'where is={single.Text}'"));
+                            problems.Add(Error(alt.Node.Span, $"A selector is a filter, after 'where', as in 'where {single.Text}'"));
                             break;
                     }
                 }
@@ -539,7 +539,7 @@ namespace Nosfy.Compiler.Binding
                 .Where(where => !where.Not)
                 .ToList();
             var filters = new List<NosfyGrammar.BaseFilterFilterSyntax>();
-            void Collect(NosfyGrammar.FiltersSyntax? line, NosfyGrammar.FilterBlockSyntax? block)
+            void Collect(NosfyGrammar.FiltersSyntax? line)
             {
                 foreach (var chain in line?.FilterChains ?? (IReadOnlyList<NosfyGrammar.FilterChainSyntax>)System.Array.Empty<NosfyGrammar.FilterChainSyntax>())
                 {
@@ -548,16 +548,11 @@ namespace Nosfy.Compiler.Binding
                         filters.Add(filter);
                     }
                 }
-
-                foreach (var under in block?.FilterLines ?? (IReadOnlyList<NosfyGrammar.FilterLineSyntax>)System.Array.Empty<NosfyGrammar.FilterLineSyntax>())
-                {
-                    Collect(under.Filters, under.FilterBlock);
-                }
             }
 
             foreach (var where in owners)
             {
-                Collect(where.Filters, where.FilterBlock);
+                Collect(where.Filters);
             }
 
             var names = new List<string>();

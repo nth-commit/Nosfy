@@ -37,13 +37,13 @@ namespace Nosfy.Compiler.Tests
                 "rule BAD1 \"Title\"\n" +
                 "    forbid reference System.Console\n" +
                 "        where is=System.Console\n" +
-                "            ,\n" +
-                "            not modifier=abstract\n";
+                "        where ,\n" +
+                "        where not modifier=abstract\n";
 
             var result = Parser.Parse(text);
 
-            Assert.Equal(new[] { "NOSFY001 4:13 ',' Expected a filter, such as 'is=class' or 'modifier=static', found ','" }, Describe(text, result));
-            Assert.Equal("reference(System.Console); where(is=System.Console [error; not(modifier=abstract)])", ParserTests.Show(result.File.Rules[0].RuleBody!.Effect!));
+            Assert.Equal(new[] { "NOSFY001 4:15 ',' Expected a filter, such as 'is=class' or 'modifier=static', found ','" }, Describe(text, result));
+            Assert.Equal("reference(System.Console); where(is=System.Console); where(error); where(not(modifier=abstract))", ParserTests.Show(result.File.Rules[0].RuleBody!.Effect!));
         }
 
         [Fact]

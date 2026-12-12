@@ -8,7 +8,7 @@ rule DEMO001 "Awaitable methods end with Async"
     severity warnin
     require suffix="Async"
         on method
-        where is=Awaitable
+        where Awaitable
 
 rule DEMO002 "Async methods are awaitable"
     severity error

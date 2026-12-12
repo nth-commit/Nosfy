@@ -67,7 +67,7 @@ rule STYLE003 "Awaitable methods end with Async"
 
     require suffix="Async"
         on method
-        where is=Awaitable
+        where Awaitable
         not where is=TestMethod|**.Main
 
     nonexample "test methods are exempt" ```

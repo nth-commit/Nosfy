@@ -41,7 +41,7 @@ rule UNN002 "Beside a name with 'or', it warns"
 
 rule UNN003 "Through a selector, it warns at the reference"
     forbid reference type
-        where is=Legacy
+        where Legacy
 
 rule UNN004 "Under 'inside', it warns"
     forbid reference any
@@ -58,7 +58,7 @@ rule UNN006 "Under a pattern with a name in it, it doesn't"
 
 rule UNN007 "In a selector that names its symbols, it doesn't"
     forbid reference any
-        where is=LegacyConsole
+        where LegacyConsole
 
 rule UNN008 "Under 'not inside', its occurrence names the symbols"
     forbid reference Contoso.Infrastructure.**

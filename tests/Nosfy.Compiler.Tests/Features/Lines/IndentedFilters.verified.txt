@@ -1,0 +1,9 @@
+error NOSFY001 (6,9): A selector's line of filters has no lines under it; put these filters on this line, or on a line of their own at its indentation
+   6 |         modifier=sealed
+     |         ^^^^^^^^
+
+error NOSFY001 (11,13): A 'where' line has no lines under it; for more filters, write them on this line or on a second 'where' line
+  11 |             modifier=sealed
+     |             ^^^^^^^^
+
+No analyzer generated.

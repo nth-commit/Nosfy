@@ -77,7 +77,9 @@ namespace Nosfy.Compiler.Tests
         [InlineData("forbid reference method\n        where parameters=(.., string|char, ..)", "reference(method); where(parameters=(.., string|char, ..))")]
         [InlineData("forbid reference method\n        where attribute=Xunit.Fact access=public not modifier=async", "reference(method); where(attribute=Xunit.Fact access=public not(modifier=async))")]
         [InlineData("forbid reference class\n        where not prefix=\"I\" file=\"*.g.cs\"", "reference(class); where(not(prefix=I) file=*.g.cs)")]
-        [InlineData("forbid reference method\n        where is=method\n            access=public", "reference(method); where(is=method [access=public])")]
+        [InlineData("forbid reference method\n        where is=method\n        where access=public", "reference(method); where(is=method); where(access=public)")]
+        [InlineData("forbid reference method\n        where Awaitable", "reference(method); where(Awaitable)")]
+        [InlineData("forbid reference method\n        where is=\n            |System.Console.WriteLine\n            |System.Console.ReadLine|System.Console.Read", "reference(method); where(is=System.Console.WriteLine|System.Console.ReadLine|System.Console.Read)")]
         [InlineData("forbid reference method\n        where is=Contoso.A|\n            Contoso.B|\n            Contoso.C", "reference(method); where(is=Contoso.A|Contoso.B|Contoso.C)")]
         public void Reads_effects(string effect, string expected)
         {
@@ -122,8 +124,16 @@ namespace Nosfy.Compiler.Tests
         [InlineData("forbid System.Console", "write 'reference' before it, as in 'forbid reference System.Console'")]
         [InlineData("forbid\n        reference System.Console", "A 'forbid' needs what it forbids on its line")]
         [InlineData("forbid reference type\n        where is=method or is=property access=public", "Each side of 'or' is one filter")]
-        [InlineData("forbid reference type\n        where Controller", "A filter is 'key=value'; for a name, kind or selector, write 'is=Controller'")]
-        [InlineData("forbid reference type\n        where class", "A filter is 'key=value'; for a name, kind or selector, write 'is=class'")]
+        [InlineData("forbid reference type\n        where Controller", "")]
+        [InlineData("forbid reference type\n        where Handler", "No selector is named 'Handler', and a name alone as a filter is a selector's; declare one, as in 'selector Handler = is=class', or write 'is=' and a symbol's full name, as in 'is=Contoso.Orders.Handler'")]
+        [InlineData("forbid reference type\n        where is=|System.Exception", "A '|' goes between two alternatives; one before the first starts the next line, after a '=' that ends its line")]
+        [InlineData("forbid reference type\n        where System.Exception", "A name alone as a filter is a selector's, and 'System.Exception' names a symbol; write 'is=System.Exception'")]
+        [InlineData("forbid reference type\n        where class", "A filter is 'key=value', or a selector's name; for a kind, write 'is=class'")]
+        [InlineData("forbid reference type\n        where static", "A filter is 'key=value', or a selector's name; for a keyword the declaration writes, write 'modifier=static'")]
+        [InlineData("forbid reference type\n        where is=class\n            modifier=static", "A 'where' line has no lines under it; for more filters, write them on this line or on a second 'where' line")]
+        [InlineData("forbid reference type\n        where is=\n        where modifier=static", "'is=' ends its line, so its value is on the lines below, each starting with '|' and indented deeper than this line, as in '|System.DateTime.Now'")]
+        [InlineData("forbid reference type\n        where is=\n        |System.Exception", "A line that starts with '|' continues the value on the line above, so it is indented deeper than the line the value starts on")]
+        [InlineData("forbid reference type\n        where is=System.Exception|\n            |System.Attribute", "The line above ends with '|' and this one starts with it; write one '|' between two alternatives, at the end of a line or at the start of the next")]
         [InlineData("forbid reference method\n        where return=any System.Threading.Tasks.Task", "A value has no spaces; for a type or its subtypes, write 'any(System.Threading.Tasks.Task)'")]
         [InlineData("forbid reference method\n        where return=method", "'return=' tests a type, and 'method' is a kind of member")]
         [InlineData("forbid reference type\n        where is=System.Console | System.IO.File", "A value has no spaces outside brackets")]
@@ -150,8 +160,8 @@ namespace Nosfy.Compiler.Tests
         }
 
         [Theory]
-        [InlineData("forbid reference Controller", "A selector is a value of 'is=', after 'where', as in 'where is=Controller'")]
-        [InlineData("forbid reference type\n        inside Controller", "A selector is a value of 'is=', after 'where', as in 'where is=Controller'")]
+        [InlineData("forbid reference Controller", "A selector is a filter, after 'where', as in 'where Controller'")]
+        [InlineData("forbid reference type\n        inside Controller", "A selector is a filter, after 'where', as in 'where Controller'")]
         [InlineData("forbid reference type\n        inside any(Contoso.Base)", "'inside' takes a kind or a name; filters go after 'where', as in 'where is=any(Contoso.Base)'")]
         [InlineData("forbid [System.Obsolete]", "For an attribute, write 'attribute=System.Obsolete'")]
         public void Reports_errors_that_point_to_the_new_form(string effect, string message) => Reports_test_errors(effect, message);
@@ -437,23 +447,19 @@ namespace Nosfy.Compiler.Tests
         };
 
         private static string Show(NosfyGrammar.WhereSyntax where) =>
-            $"{(where.Not ? "not " : "")}where({(where.Filters is { } filters && !Broken(filters.Node) ? Show(filters) : "error")}{Under(where.FilterBlock)})";
+            $"{(where.Not ? "not " : "")}where({(where.Filters is { } filters && !Broken(filters.Node) ? Show(filters) : "error")})";
 
         /// <summary>The `where` lines under a clause, in brackets after it; nothing without any.</summary>
         private static string Under(IReadOnlyList<NosfyGrammar.WhereSyntax>? wheres) =>
             wheres == null ? "" : $" [{string.Join("; ", wheres.Select(Show))}]";
 
-        /// <summary>The lines under a line of filters, in brackets after it; nothing without any.</summary>
-        private static string Under(NosfyGrammar.FilterBlockSyntax? block) =>
-            block == null ? "" : $" [{Show(block.Lines.Select(l => l.Value as NosfyGrammar.FilterLineSyntax).ToList())}]";
-
         /// <summary>
-        /// A compact rendering of lines of filters, for assertions: each line, then the lines
-        /// under it in brackets, joined by "; ". A line that didn't parse is "error".
+        /// A compact rendering of lines of filters, for assertions: each line, joined by "; ".
+        /// A line that didn't parse is "error".
         /// </summary>
         internal static string Show(IReadOnlyList<NosfyGrammar.FilterLineSyntax?> lines) =>
             string.Join("; ", lines.Select(line => line is { Filters: { } filters } read && !Broken(filters.Node)
-                ? Show(filters) + Under(read.FilterBlock)
+                ? Show(filters)
                 : "error"));
 
         internal static string Show(NosfyGrammar.FiltersSyntax filters) =>

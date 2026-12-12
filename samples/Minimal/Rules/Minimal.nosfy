@@ -76,7 +76,7 @@ rule MIN003 "Read environment variables at startup"
 
     forbid reference System.Environment.GetEnvironmentVariable
         not inside class
-            where is=EntryPoint
+            where EntryPoint
 
     example ```
         public class Greeter

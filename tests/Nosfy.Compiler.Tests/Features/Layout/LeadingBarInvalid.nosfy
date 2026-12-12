@@ -1,0 +1,18 @@
+// The mistakes with lines that start with '|'.
+
+selector Empty = is=
+
+selector NotDeeper = is=
+|System.Console
+
+selector Twice
+    is=System.Console|
+        |System.Math
+
+selector Uneven
+    is=
+        |System.Console
+            |System.Math
+
+selector SpaceAfterBar = is=
+    | System.Console

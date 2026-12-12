@@ -88,7 +88,7 @@ rule FIL004 "Methods don't use legacy types"
 
     forbid reference type
         inside method
-        where is=Legacy
+        where Legacy
 
     example "'file=' tests where a symbol in the compilation's source is declared" file="LegacyOrders.cs" ```
         public class OldOrder { }

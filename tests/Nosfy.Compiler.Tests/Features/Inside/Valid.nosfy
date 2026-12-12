@@ -189,7 +189,7 @@ selector OrdersApi
 rule IN009 "Inside a selector"
     forbid reference System.Console
         inside class
-            where is=OrdersApi
+            where OrdersApi
 
     example ```
         namespace Contoso.Orders

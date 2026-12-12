@@ -88,16 +88,14 @@ Subjects        ::= SymbolTest ( 'or' SymbolTest )*
 
 WhereBlock      ::= INDENT Where ( NEWLINE Where )* DEDENT
 
-Where           ::= 'not'? 'where' Filters FilterBlock?
+Where           ::= 'not'? 'where' Filters
 
 
 /* ------------------------------------------------------------------ */
 /* Filters                                                             */
 /* ------------------------------------------------------------------ */
 
-FilterBlock     ::= INDENT FilterLine ( NEWLINE FilterLine )* DEDENT
-
-FilterLine      ::= Filters FilterBlock?
+FilterLine      ::= Filters
 
 Filters         ::= FilterChain+
 
@@ -115,13 +113,14 @@ Filter          ::= 'not' Filter /*= NotFilter */
                   | 'access' '=' Accesses /*= AccessFilter */
                   | 'file' '=' Literals /*= FileFilter */
                   | Facet
+                  | NameTest
 
-Modifiers       ::= ModifierKeyword ( '|' ModifierKeyword )*
+Modifiers       ::= '|'? ModifierKeyword ( '|' ModifierKeyword )*
 
 ModifierKeyword ::= 'static' | 'abstract' | 'sealed' | 'virtual' | 'override'
                   | 'async' | 'readonly' | 'partial' | 'const'
 
-Accesses        ::= Access ( '|' Access )*
+Accesses        ::= '|'? Access ( '|' Access )*
 
 Access          ::= Accessibility | 'private_protected' | 'protected_internal'
 
@@ -134,7 +133,7 @@ Modifier        ::= Accessibility | ModifierKeyword
 /* Symbol and type tests                                               */
 /* ------------------------------------------------------------------ */
 
-SymbolTest      ::= SymbolAlt ( '|' SymbolAlt )*
+SymbolTest      ::= '|'? SymbolAlt ( '|' SymbolAlt )*
 
 SymbolAlt       ::= 'any' ( '(' SymbolTest ')' )? /*= AnySymbol */
                   | 'base' '(' SymbolTest ')' /*= BaseSymbol */
@@ -168,9 +167,9 @@ Parameter       ::= '..' /*= AnyParameters */
 Facet           ::= 'prefix' '=' Literals
                   | 'suffix' '=' Literals
                   | 'word' '=' Literals
-                  | 'capitalization' '=' Capitalization ( '|' Capitalization )*
+                  | 'capitalization' '=' '|'? Capitalization ( '|' Capitalization )*
 
-Literals        ::= String ( '|' String )*
+Literals        ::= '|'? String ( '|' String )*
 
 Capitalization  ::= 'pascal_case' | 'camel_case' | 'all_upper' | 'all_lower' | 'first_word_upper'
 

@@ -16,7 +16,7 @@ rule VAR003 "A variable under 'not'"
         on class
             not where base=Contoso.IValidator<$T>
 
-rule VAR004 "A variable in a line under the 'where' line"
+rule VAR004 "A line indented under a 'where' line"
     require base=Contoso.IHandler<$T>
         on class
             where base=Contoso.IValidator<$T>

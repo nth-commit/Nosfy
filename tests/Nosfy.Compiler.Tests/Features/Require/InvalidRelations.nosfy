@@ -15,7 +15,7 @@ rule REL004 "Kinds that can't have a base type"
 rule REL005 "A selector's kinds"
     require base=System.IDisposable
         on type
-        where is=Delegates
+        where Delegates
 
 rule REL007 "No derived fix"
     require base=System.IDisposable

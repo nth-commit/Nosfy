@@ -10,8 +10,8 @@ error NOSFY002 (8,37): A type argument in a pattern with wildcards is not suppor
    8 |     forbid reference Contoso.**.List<int>
      |                                     ^^^^^
 
-error NOSFY001 (11,34): Expected the end of the line, found identifier 'Contoso'; a selector written with '=' has its filters on that line; to write them on lines of their own, leave out the '=' and indent them under the selector's name
+error NOSFY003 (11,34): A name alone as a filter is a selector's, and 'Contoso.**.Main' names a symbol; write 'is=Contoso.**.Main'
   11 | selector EntryPoints = is=method Contoso.**.Main
-     |                                  ^^^^^^^
+     |                                  ^^^^^^^^^^^^^^^
 
 No analyzer generated.

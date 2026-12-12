@@ -39,16 +39,24 @@ prelude ```
     ```
 
 // Operators that run the query and return its result. The ones that return IQueryable only build it.
-selector QueryOperator
-    is=Queryable.First|Queryable.FirstOrDefault|
-        Queryable.Single|Queryable.SingleOrDefault|
-        Queryable.Last|Queryable.LastOrDefault|
-        Queryable.ElementAt|Queryable.ElementAtOrDefault|
-        Queryable.Any|Queryable.All|
-        Queryable.Count|Queryable.LongCount|
-        Queryable.Contains|
-        Queryable.Min|Queryable.Max|
-        Queryable.Sum|Queryable.Average
+selector QueryOperator = is=
+    |Queryable.First
+    |Queryable.FirstOrDefault
+    |Queryable.Single
+    |Queryable.SingleOrDefault
+    |Queryable.Last
+    |Queryable.LastOrDefault
+    |Queryable.ElementAt
+    |Queryable.ElementAtOrDefault
+    |Queryable.Any
+    |Queryable.All
+    |Queryable.Count
+    |Queryable.LongCount
+    |Queryable.Contains
+    |Queryable.Min
+    |Queryable.Max
+    |Queryable.Sum
+    |Queryable.Average
 
 rule EF001 "Run queries asynchronously"
     because "A query that runs synchronously blocks the calling thread until the database answers."
@@ -128,7 +136,7 @@ rule EF001 "Run queries asynchronously"
         message "{symbol} runs the query synchronously; use its Async counterpart"
         forbid reference method
             not inside expression
-            where is=QueryOperator
+            where QueryOperator
 
         example ```
             public class Orders

@@ -1,0 +1,21 @@
+error NOSFY001 (3,20): 'is=' ends its line, so its value is on the lines below, each starting with '|' and indented deeper than this line, as in '|System.DateTime.Now'
+   3 | selector Empty = is=
+     |                    ^
+
+error NOSFY001 (6,1): A line that starts with '|' continues the value on the line above, so it is indented deeper than the line the value starts on
+   6 | |System.Console
+     | ^
+
+error NOSFY001 (10,9): The line above ends with '|' and this one starts with it; write one '|' between two alternatives, at the end of a line or at the start of the next
+  10 |         |System.Math
+     |         ^
+
+error NOSFY001 (15,13): A value's lines that start with '|' are at one indentation, deeper than the line the value starts on
+  15 |             |System.Math
+     |             ^
+
+error NOSFY001 (18,6): A value has no spaces outside brackets; write its alternatives with '|' and nothing between, as in 'public|internal'
+  18 |     | System.Console
+     |      ^
+
+No analyzer generated.

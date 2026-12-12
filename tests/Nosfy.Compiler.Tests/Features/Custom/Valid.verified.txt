@@ -1,6 +1,6 @@
-warning NOSFY005 (51,18): 'custom=HasManyParameters' in selector ManyParameters runs on every reference in the project. A custom method is narrowed by the names on the reference's line and by the filters ANDed with it; name a type or member there to reduce calls to it.
-  51 |         where is=ManyParameters
-     |                  ^^^^^^^^^^^^^^
+warning NOSFY005 (51,15): 'custom=HasManyParameters' in selector ManyParameters runs on every reference in the project. A custom method is narrowed by the names on the reference's line and by the filters ANDed with it; name a type or member there to reduce calls to it.
+  51 |         where ManyParameters
+     |               ^^^^^^^^^^^^^^
 
 warning NOSFY005 (68,22): 'custom=IsTaskType' runs on every reference in the project. A custom method is narrowed by the names on the reference's line and by the filters ANDed with it; name a type or member there to reduce calls to it.
   68 |         where custom=IsTaskType

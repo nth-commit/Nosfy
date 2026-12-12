@@ -22,8 +22,7 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>
-        /// A `where` line, with the lines indented under it, which all hold. `not where` negates
-        /// the line together with them.
+        /// A `where` line, whose filters all hold. `not where` negates the line as a whole.
         /// </summary>
         public Bound<BoundPredicate> BindWhere(NosfyGrammar.WhereSyntax where, CustomPlace place)
         {
@@ -32,13 +31,12 @@ namespace Nosfy.Compiler.Binding
                 return Bound<BoundPredicate>.Failed;
             }
 
-            var line = BindFilterLines(new FilterLine?[] { new FilterLine(filters, where.FilterBlock) }, place);
+            var line = BindFilterLines(new FilterLine?[] { new FilterLine(filters) }, place);
             return where.Not ? line.Select(Not) : line;
         }
 
         /// <summary>
-        /// Lines of filters that all hold, as in a selector, each with the lines indented under
-        /// it. A line the parser couldn't read, or read out of place, has its error already, and
+        /// Lines of filters that all hold, as in a selector. A line the parser couldn't read, or read out of place, has its error already, and
         /// fails the lines. The facets of a name among them join into one test of the name, since
         /// the prefix and suffix come off before the capitalization is checked.
         /// </summary>
@@ -72,6 +70,12 @@ namespace Nosfy.Compiler.Binding
                         continue;
                     }
 
+                    if (SpaceAfterAny(chains) is { } any)
+                    {
+                        found.Add(any);
+                        continue;
+                    }
+
                     foreach (var chain in chains)
                     {
                         if (chain.Filters.Count == 1 && chain.Filters[0].Choice?.Value is NosfyGrammar.FacetSyntax facet)
@@ -93,14 +97,40 @@ namespace Nosfy.Compiler.Binding
 
                         into.Add(() => BindChain(chain, at));
                     }
-
-                    if (read.Block is { } block)
-                    {
-                        Gather(block.Lines.Select(l => l.Value is NosfyGrammar.FilterLineSyntax { Filters: { } f } fl ? new FilterLine(f, fl.FilterBlock) : (FilterLine?)null).ToList(), at, into, named, found);
-                    }
                 }
             }
         }
+
+        /// <summary>
+        /// A value that ends in `any` with a name after a space, as in `return=any System.Exception`,
+        /// which reads as `return=any` and a selector's name: an error that asks for `any(…)`.
+        /// </summary>
+        private Problem? SpaceAfterAny(IReadOnlyList<NosfyGrammar.FilterChainSyntax> chains)
+        {
+            for (var i = 1; i < chains.Count; i++)
+            {
+                if (chains[i - 1].Filters is { Count: 1 } before && ValueOf(before[0]) is { SymbolAlts: { Count: > 0 } alts }
+                    && alts[alts.Count - 1].Choice?.Value is NosfyGrammar.AnySymbolSymbolAltSyntax { SymbolTest: null } any
+                    && chains[i].Filters is { Count: 1 } after && after[0].Choice?.Value is NosfyGrammar.NameTestSyntax name)
+                {
+                    return Error(TextSpan.FromBounds(any.Node.Span.Start, name.Node.Span.End), $"A value has no spaces; for a type or its subtypes, write 'any({EffectBinder.Written(name.Node)})'");
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>The value of a filter whose value is a symbol test; null for any other filter.</summary>
+        private static NosfyGrammar.SymbolTestSyntax? ValueOf(NosfyGrammar.FilterSyntax filter) => filter.Choice?.Value switch
+        {
+            NosfyGrammar.IsFilterFilterSyntax f => f.SymbolTest,
+            NosfyGrammar.AttributeFilterFilterSyntax f => f.SymbolTest,
+            NosfyGrammar.ReturnFilterFilterSyntax f => f.SymbolTest,
+            NosfyGrammar.BaseFilterFilterSyntax f => f.SymbolTest,
+            NosfyGrammar.DeclaredInFilterFilterSyntax f => f.SymbolTest,
+            NosfyGrammar.NotFilterFilterSyntax { Filter: { } negated } => ValueOf(negated),
+            _ => null,
+        };
 
         /// <summary>Filters joined by `or`: one holds. Each side is one filter.</summary>
         private Bound<BoundPredicate> BindChain(NosfyGrammar.FilterChainSyntax chain, CustomPlace place) =>
@@ -139,8 +169,35 @@ namespace Nosfy.Compiler.Binding
                 NosfyGrammar.AccessFilterFilterSyntax { Accesses: { } accesses } => Of(AnyOf(KeyValuesOf(accesses.Node, NosfyGrammar.Kind.Access).Select(a => (BoundPredicate)new BoundKeywordPredicate(a)))),
                 NosfyGrammar.FileFilterFilterSyntax { Literals: { } literals } => BindFiles(literals),
                 NosfyGrammar.FacetSyntax facet => NameBinder.BindNameShape(new[] { facet }).Select(shape => (BoundPredicate)new BoundNamePredicate(shape)),
+                NosfyGrammar.NameTestSyntax name => BindSelectorFilter(name),
                 _ => Bound<BoundPredicate>.Failed,
             };
+        }
+
+        /// <summary>
+        /// A name alone as a filter, as in `where Infrastructure`: a declared selector. Any other
+        /// name is an error that asks for `is=`.
+        /// </summary>
+        private Bound<BoundPredicate> BindSelectorFilter(NosfyGrammar.NameTestSyntax name)
+        {
+            var written = EffectBinder.Written(name.Node);
+            if (name.Parameters == null && name.Pattern is { PatternParts: { Count: 1 } parts } pattern
+                && parts[0].Choice is NosfyGrammar.NamePartSyntax { Identifier: { } single, GenericSuffix: null } part && single.Text != "_")
+            {
+                if (Session.Facts.Selectors.ByName.ContainsKey(single.Text) && !Session.Facts.Aliases.Targets.ContainsKey(single.Text))
+                {
+                    return BindSingleName(single, part);
+                }
+
+                if (Session.Facts.Aliases.Targets.ContainsKey(single.Text) || ReferenceBinder.CSharpTypeNames.ContainsKey(single.Text))
+                {
+                    return Fail<BoundPredicate>(Error(single.Span, $"A name alone as a filter is a selector's, and '{single.Text}' names a type or namespace; write 'is={single.Text}'"));
+                }
+
+                return Fail<BoundPredicate>(Error(single.Span, $"No selector is named '{single.Text}', and a name alone as a filter is a selector's; declare one, as in 'selector {single.Text} = is=class', or write 'is=' and a symbol's full name, as in 'is=Contoso.Orders.{single.Text}'"));
+            }
+
+            return Fail<BoundPredicate>(Error(name.Node.Span, $"A name alone as a filter is a selector's, and '{written}' names a symbol; write 'is={written}'"));
         }
 
         /// <summary>
@@ -472,7 +529,7 @@ namespace Nosfy.Compiler.Binding
     }
 
     /// <summary>A line of filters, with the lines indented under it.</summary>
-    internal readonly record struct FilterLine(NosfyGrammar.FiltersSyntax Filters, NosfyGrammar.FilterBlockSyntax? Block);
+    internal readonly record struct FilterLine(NosfyGrammar.FiltersSyntax Filters);
 
     /// <summary>Where a value that tests a symbol stands, which decides what it may hold.</summary>
     /// <param name="Key">The key or function before it, for errors, as in "return=".</param>

@@ -1,6 +1,6 @@
-error NOSFY001 (2,42): A value has no spaces; for a type or its subtypes, write 'any(System.Exception)'
+error NOSFY003 (2,42): A value has no spaces; for a type or its subtypes, write 'any(System.Exception)'
    2 | selector SpaceInValue = is=method return=any System.Exception
-     |                                          ^^^^^^^^^^
+     |                                          ^^^^^^^^^^^^^^^^^^^^
 
 error NOSFY001 (4,36): A value has no spaces outside brackets; write its alternatives with '|' and nothing between, as in 'public|internal'
    4 | selector SpacesAroundBar = is=class | struct
@@ -54,11 +54,11 @@ error NOSFY001 (41,24): A value that ends its line with '|' continues on the nex
   41 |     is=System.Exception|
      |                        ^
 
-error NOSFY001 (42,5): Expected a filter, such as 'is=class' or 'modifier=static', found identifier 'System'
+error NOSFY003 (42,5): A name alone as a filter is a selector's, and 'System.Attribute' names a symbol; write 'is=System.Attribute'
   42 |     System.Attribute
-     |     ^^^^^^
+     |     ^^^^^^^^^^^^^^^^
 
-error NOSFY001 (46,9): Expected a filter, such as 'is=class' or 'modifier=static', found identifier 'System'
+error NOSFY001 (46,9): A selector's line of filters has no lines under it; put these filters on this line, or on a line of their own at its indentation
   46 |         System.Attribute
      |         ^^^^^^
 

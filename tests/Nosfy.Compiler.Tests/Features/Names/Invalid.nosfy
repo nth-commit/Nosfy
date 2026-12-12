@@ -43,7 +43,7 @@ rule NIN010 "No fix to derive"
 
 rule NIN012 "Two prefixes in a selector"
     forbid reference type
-        where is=Prefixed
+        where Prefixed
 
 selector Prefixed
     prefix="I" prefix="T"

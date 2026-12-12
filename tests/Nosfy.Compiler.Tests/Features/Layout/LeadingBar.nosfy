@@ -1,0 +1,58 @@
+// A value may continue on lines that start with '|', indented deeper than the line it starts on.
+// After a key's '=' at the end of a line, the value starts on the next line, and each of its
+// lines starts with '|'. A line may hold several alternatives. A value that ends a line with
+// '|' continues as before.
+
+selector Clock = is=
+    |System.DateTime.Now
+    |System.DateTime.UtcNow|System.DateTimeOffset.Now
+
+    example ```
+        public class C
+        {
+            public object A() => System.DateTime.[|Now|];
+            public object B() => System.DateTimeOffset.[|Now|];
+            public object C2() => System.DateTime.Today;
+        }
+        ```
+
+selector Console
+    is=System.Console.WriteLine
+        |System.Console.ReadLine
+
+rule LBR001 "No clock reads"
+    forbid reference any
+        where Clock
+
+    example ```
+        public class C
+        {
+            public object A() => System.DateTime.[|UtcNow|];
+        }
+        ```
+
+rule LBR002 "No console in classes"
+    forbid reference method
+        inside class
+            where modifier=
+                |static
+                |sealed
+        where Console
+
+    example ```
+        public static class C
+        {
+            public static void A() => System.Console.[|WriteLine|]();
+        }
+        ```
+
+rule LBR003 "No console, with a trailing bar"
+    forbid reference System.Console.WriteLine|
+        System.Console.ReadLine
+
+    example ```
+        public class C
+        {
+            public void A() => System.Console.[|ReadLine|]();
+        }
+        ```

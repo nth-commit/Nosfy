@@ -1,6 +1,6 @@
-error NOSFY001 (3,25): Expected a value, such as a kind, a name or 'any(System.Exception)', found the end of the line
+error NOSFY001 (3,24): 'base=' ends its line, so its value is on the lines below, each starting with '|' and indented deeper than this line, as in '|System.DateTime.Now'
    3 | selector Nothing = base=
-     |                         ^
+     |                        ^
 
 error NOSFY003 (6,5): A 'require' needs 'on' to say which declarations must have 'base=System.IDisposable', as in 'require base=System.IDisposable' with 'on class' under it
    6 |     require base=System.IDisposable

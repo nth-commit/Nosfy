@@ -8,7 +8,7 @@ rule REQ002 "A kind that can't spell the keyword"
 rule REQ003 "A selector's kinds"
     require modifier=async
         on type
-        where is=Types
+        where Types
 
 rule REQ004 "A reference to require"
     require reference System.Console

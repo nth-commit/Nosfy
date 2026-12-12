@@ -297,7 +297,7 @@ rule NAM012 "Names in a selector"
 
     forbid reference type
         inside class
-        where is=Repository
+        where Repository
 
     example ```
         public class OrderRepository { }
@@ -352,7 +352,7 @@ selector OldNamed = suffix="Old"
 
 rule NAM015 "A name test and a selector joined by 'or'"
     forbid reference type
-        where prefix="Legacy" or is=OldNamed
+        where prefix="Legacy" or OldNamed
 
     example "either name is flagged" ```
         public class LegacyOrders { }

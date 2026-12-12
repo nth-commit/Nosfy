@@ -1,0 +1,74 @@
+// A declared selector's name alone is a filter: 'where Controller' means 'where is=Controller'.
+// It takes 'not' and 'or' as other filters do, and stands on a selector's line too.
+// 'is=' keeps the form that mixes a selector with other alternatives by '|'.
+
+prelude ```
+    namespace Contoso.Api
+    {
+        public class OrdersController { }
+        public class HealthController { }
+        public class OrdersHandler { }
+    }
+    ```
+
+selector Controller = suffix="Controller"
+selector Handler = suffix="Handler"
+selector Health = prefix="Health"
+
+selector ApiType
+    is=class
+    Controller or Handler
+
+    example ```
+        namespace Contoso.Api
+        {
+            public class [|Orders2Controller|] { }
+            public class [|Orders2Handler|] { }
+            public class Orders2Store { }
+        }
+        ```
+
+rule SEL101 "Only controllers in the API reach the console"
+    forbid reference System.Console
+        inside class
+            where not Controller
+
+    example ```
+        public class Job
+        {
+            public void Run() => System.[|Console|].WriteLine();
+        }
+        ```
+
+    nonexample ```
+        public class LogController
+        {
+            public void Run() => System.Console.WriteLine();
+        }
+        ```
+
+rule SEL102 "Controllers other than health checks are not referenced"
+    forbid reference type
+        where Controller
+        where not Health
+
+    example ```
+        public class Startup
+        {
+            public object Make() => new Contoso.Api.[|OrdersController|]();
+            public object Check() => new Contoso.Api.HealthController();
+        }
+        ```
+
+rule SEL103 "A selector among other alternatives keeps 'is='"
+    forbid reference type
+        where is=Handler|Contoso.Api.HealthController
+
+    example ```
+        public class Startup
+        {
+            public object Make() => new Contoso.Api.[|OrdersHandler|]();
+            public object Check() => new Contoso.Api.[|HealthController|]();
+            public object Other() => new Contoso.Api.OrdersController();
+        }
+        ```

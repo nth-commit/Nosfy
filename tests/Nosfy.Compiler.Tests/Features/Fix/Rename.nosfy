@@ -37,7 +37,7 @@ selector Handler
 rule REN002 "Request handlers are sealed"
     require modifier=sealed
         on class
-            where is=Handler
+            where Handler
 
     fix "Call it a processor"
         substitute "{name}Processor"

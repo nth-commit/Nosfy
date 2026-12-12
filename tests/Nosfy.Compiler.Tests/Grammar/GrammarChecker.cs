@@ -370,9 +370,14 @@ namespace Nosfy.Compiler.Tests.Grammar
             Token? previous = null;
             foreach (var token in tokens)
             {
-                if (previous is { Kind: "punct", Value: "|" } && depth == 0 && token.Line > previous.EndLine && token.Column - 1 > indents.Peek())
+                if (token is { Kind: "punct", Value: "|" } && previous is { Kind: "punct", Value: "=" or "(" or "," or "<" } && token.Line == previous.EndLine)
                 {
-                    // A value that ends a line with '|' continues on the next, more deeply indented line.
+                    throw new LexError("'|' before a value's first alternative on the same line", (token.Line, token.Column));
+                }
+
+                if ((previous is { Kind: "punct", Value: "|" } || token is { Kind: "punct", Value: "|" }) && depth == 0 && token.Line > previous!.EndLine && token.Column - 1 > indents.Peek())
+                {
+                    // A value that ends a line with '|', or whose next line starts with '|', continues on that more deeply indented line.
                 }
                 else if (previous != null && depth == 0 && token.Line > previous.EndLine)
                 {

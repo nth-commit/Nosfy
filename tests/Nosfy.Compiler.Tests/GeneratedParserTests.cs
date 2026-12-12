@@ -194,7 +194,7 @@ namespace Nosfy.Compiler.Tests
                 "    require access=public\n" +
                 "        on class\n" +
                 "        where declared_in=System.*.Console.**\n" +
-                "            is=M(.., int)\n" +
+                "        where is=M(.., int)\n" +
                 "    fix \"Make it public\"\n" +
                 "        add public to type\n" +
                 "        substitute \"x\"\n" +
@@ -228,7 +228,7 @@ namespace Nosfy.Compiler.Tests
                 pattern.PatternParts.Select(p => p.Choice?.Value!.GetType().Name));
 
             // A parameter list, with '..' as its own option.
-            var under = Assert.IsType<NosfyGrammar.FilterLineSyntax>(Assert.Single(where.FilterBlock!.Lines).Value);
+            var under = Assert.IsType<NosfyGrammar.WhereSyntax>(lines[2]);
             var named = Assert.IsType<NosfyGrammar.IsFilterFilterSyntax>(Assert.Single(Assert.Single(under.Filters!.FilterChains).Filters).Choice?.Value);
             var parameters = Assert.IsType<NosfyGrammar.NameTestSyntax>(named.SymbolTest!.SymbolAlts.Single().Choice?.Value).Parameters!;
             Assert.Equal(2, parameters.Parameters.Count);

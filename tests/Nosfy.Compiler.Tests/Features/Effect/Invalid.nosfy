@@ -73,10 +73,10 @@ rule EFF017 "A selector on a clause line"
     forbid reference System.Console
         inside Api
 
-rule EFF018 "A bare word after 'where'"
+rule EFF018 "A name after 'where' that no selector has"
     forbid reference System.Console
         inside class
-            where Api
+            where Controller
 
 rule EFF019 "'outside'"
     forbid reference System.Console

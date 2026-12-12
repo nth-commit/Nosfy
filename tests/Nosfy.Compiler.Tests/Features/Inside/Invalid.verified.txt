@@ -2,7 +2,7 @@ error NOSFY001 (3,15): Expected a kind or a name, such as 'class' or 'Contoso.Do
    3 |         inside
      |               ^
 
-error NOSFY003 (7,16): A selector is a value of 'is=', after 'where', as in 'where is=Controller'
+error NOSFY003 (7,16): A selector is a filter, after 'where', as in 'where Controller'
    7 |         inside Controller
      |                ^^^^^^^^^^
 
@@ -22,7 +22,7 @@ error NOSFY001 (22,5): 'inside' is a clause of an effect, so it goes under 'forb
   22 |     inside method
      |     ^^^^^^
 
-error NOSFY003 (28,16): A selector is a value of 'is=', after 'where', as in 'where is=Controller'
+error NOSFY003 (28,16): A selector is a filter, after 'where', as in 'where Controller'
   28 |         inside Controller
      |                ^^^^^^^^^^
 

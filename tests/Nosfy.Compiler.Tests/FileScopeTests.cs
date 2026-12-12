@@ -52,7 +52,7 @@ selector TestCode = file=""*Tests.cs""
 rule TST002 ""Console only in tests""
     forbid reference System.Console
         not inside any
-            where is=TestCode
+            where TestCode
 ";
             var analyzer = GeneratorTests.BuildAnalyzerFromText("FileScope.nosfy", rules);
             var diagnostics = await GeneratorTests.Analyze(

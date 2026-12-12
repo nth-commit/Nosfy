@@ -1,0 +1,41 @@
+// A name alone as a filter is a declared selector's. Any other bare word asks for the key it needs.
+
+alias Api = Contoso.Api
+
+selector Controller = suffix="Controller"
+
+rule SEL201 "A name no selector has"
+    forbid reference type
+        where Handler
+
+rule SEL202 "A symbol's full name"
+    forbid reference type
+        where System.Exception
+
+rule SEL203 "A glob"
+    forbid reference type
+        where Contoso.**.Infrastructure
+
+rule SEL204 "An alias"
+    forbid reference type
+        where Api
+
+rule SEL205 "A kind"
+    forbid reference type
+        where class
+
+rule SEL206 "A modifier keyword"
+    forbid reference type
+        where static
+
+rule SEL207 "An accessibility keyword"
+    forbid reference type
+        where public
+
+rule SEL208 "A selector on a clause line"
+    forbid reference type
+        inside Controller
+
+rule SEL209 "'any' and a name with a space"
+    forbid reference method
+        where return=any System.Exception

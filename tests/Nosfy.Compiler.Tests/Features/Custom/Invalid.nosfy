@@ -21,7 +21,7 @@ selector Async
 
 rule CST005 "A reference test in a selector"
     forbid reference method
-        where is=Async
+        where Async
 
 rule CST006 "A reference test under 'inside'"
     forbid reference System.Console

@@ -17,7 +17,7 @@ prelude ```
 // A selector's filters go on lines under it, or after '=' when they fit on one
 // line. Selectors may refer to selectors declared after them.
 selector ApiController
-    is=Controller
+    Controller
     access=public
 
     example ```

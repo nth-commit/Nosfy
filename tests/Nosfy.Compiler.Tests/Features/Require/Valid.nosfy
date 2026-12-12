@@ -35,7 +35,7 @@ rule REQ001 "Handlers are sealed"
 
     require modifier=sealed
         on class
-            where is=Handler
+            where Handler
 
     example "the diagnostic is on the declaration's name" ```
         using Contoso.Handlers;

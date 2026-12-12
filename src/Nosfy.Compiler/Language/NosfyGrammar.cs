@@ -49,7 +49,7 @@ namespace Nosfy.Compiler.Language
             TokenKind.CodeBlock => "a code block",
             TokenKind.InlineCode => "a `…` template",
 
-            Kind.Filters or Kind.FilterChain or Kind.Filter or Kind.FilterLine or Kind.FilterBlock or Kind.SelectorItem => AFilter,
+            Kind.Filters or Kind.FilterChain or Kind.Filter or Kind.FilterLine or Kind.SelectorItem => AFilter,
             Kind.Subjects => "a kind or a name, such as 'class' or 'Contoso.Domain.*'",
             Kind.SymbolTest or Kind.SymbolAlt => "a value, such as a kind, a name or 'any(System.Exception)'",
             Kind.Occurrence => "what the effect flags: 'reference', 'conversion', 'attribute=', 'modifier=', a name test such as 'suffix=\"Async\"', 'file=' or 'base='",
@@ -196,6 +196,13 @@ namespace Nosfy.Compiler.Language
                 };
                 report = report.With(report.Span, $"{report.Message}; write '{key.Text}=' and the value, with nothing between, as in '{key.Text}={value}'");
             }
+            else if (report.Found == "an indented line" && error.Path.Any(n => n.Kind is Kind.Where or Kind.FilterLine))
+            {
+                // A line of filters takes no lines under it: the lines that each hold are its siblings.
+                report = report.With(report.Span, error.Path.Any(n => n.Kind == Kind.Where)
+                    ? "A 'where' line has no lines under it; for more filters, write them on this line or on a second 'where' line"
+                    : "A selector's line of filters has no lines under it; put these filters on this line, or on a line of their own at its indentation");
+            }
             else if (error.At is Position.Effect_Occurrence or Position.Occurrence_Choice && report.Found == "the end of the line"
                 && error.Path.LastOrDefault(n => n.Kind == Kind.Effect) is { } effect && TreeReading.FirstLeaf(effect)?.Token.Text is { } verb)
             {
@@ -242,7 +249,12 @@ namespace Nosfy.Compiler.Language
             }
             else if (BareWordAsFilter(error, report) is { } bare)
             {
-                report = report.With(report.Span, $"A filter is 'key=value'; for a name, kind or selector, write 'is={bare}'");
+                report = report.With(report.Span, bare switch
+                {
+                    "static" or "abstract" or "sealed" or "virtual" or "override" or "async" or "readonly" or "partial" or "const" => $"A filter is 'key=value', or a selector's name; for a keyword the declaration writes, write 'modifier={bare}'",
+                    "public" or "internal" or "protected" or "private" or "private_protected" or "protected_internal" => $"A filter is 'key=value', or a selector's name; for an accessibility, write 'access={bare}'",
+                    _ => $"A filter is 'key=value', or a selector's name; for a kind, write 'is={bare}'",
+                });
             }
             else if (NotBeforeFilter(error))
             {
@@ -273,7 +285,7 @@ namespace Nosfy.Compiler.Language
             }
 
             var inFilters = error.At is Position.Where_Filters or Position.Filters_FilterChain or Position.Selector_Filters or Position.SelectorBlock_Indent_SelectorItem
-                or Position.SelectorBlock_Newline_SelectorItem or Position.FilterBlock_Indent_FilterLine or Position.FilterBlock_Newline_FilterLine
+                or Position.SelectorBlock_Newline_SelectorItem
                 || (error.Path.Count > 0 && error.Path[error.Path.Count - 1].Kind is Kind.Filters or Kind.Where or Kind.FilterLine or Kind.SelectorItem && error.Node.Kind == Kind.Error
                     && TokenBefore(error) is not { Text: "=" });
             if (!inFilters || word is "on" or "inside" or "via" or "where" or "or" or "example" or "nonexample")
@@ -332,7 +344,7 @@ namespace Nosfy.Compiler.Language
 
         /// <summary>Whether a parser's error stands among a line's filters, where a filter or the end of the line goes.</summary>
         private static bool InTests(Diagnostic error) =>
-            error.Path.Any(n => n.Kind is Kind.Filters or Kind.FilterLine or Kind.FilterBlock or Kind.SelectorBlock or Kind.Selector or Kind.Filter or Kind.SymbolTest);
+            error.Path.Any(n => n.Kind is Kind.Filters or Kind.FilterLine or Kind.SelectorBlock or Kind.Selector or Kind.Filter or Kind.SymbolTest);
 
         /// <summary>Whether a parser's error follows the subjects on a clause's line, where only 'or' or the end of the line may follow.</summary>
         private static bool AfterSubjects(Diagnostic error) =>

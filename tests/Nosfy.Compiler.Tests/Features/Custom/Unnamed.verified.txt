@@ -6,9 +6,9 @@ warning NOSFY005 (40,43): 'custom=IsObsolete' runs on every reference in the pro
   40 |         where is=System.Console or custom=IsObsolete
      |                                           ^^^^^^^^^^
 
-warning NOSFY005 (44,18): 'custom=IsObsolete' in selector Legacy runs on every reference in the project. A custom method is narrowed by the names on the reference's line and by the filters ANDed with it; name a type or member there to reduce calls to it.
-  44 |         where is=Legacy
-     |                  ^^^^^^
+warning NOSFY005 (44,15): 'custom=IsObsolete' in selector Legacy runs on every reference in the project. A custom method is narrowed by the names on the reference's line and by the filters ANDed with it; name a type or member there to reduce calls to it.
+  44 |         where Legacy
+     |               ^^^^^^
 
 warning NOSFY005 (49,26): 'custom=IsObsolete' runs on every reference in the project. A custom method is narrowed by the names on the reference's line and by the filters ANDed with it; name a type or member there to reduce calls to it.
   49 |             where custom=IsObsolete

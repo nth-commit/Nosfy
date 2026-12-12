@@ -74,8 +74,8 @@ namespace Nosfy.Compiler.Binding
         public Bound<BoundPredicate> Bind(NosfyGrammar.SelectorSyntax selector)
         {
             var test = selector.OneLine
-                ? selector.Filters is { } filters && !Failed(selector.Node) ? Conditions.BindFilterLines(new FilterLine?[] { new FilterLine(filters, null) }, CustomPlace.Selector) : Bound<BoundPredicate>.Failed
-                : Conditions.BindFilterLines(selector.FilterLines.Select(l => l is { Filters: { } f } ? new FilterLine(f, l.FilterBlock) : (FilterLine?)null).ToList(), CustomPlace.Selector);
+                ? selector.Filters is { } filters && !Failed(selector.Node) ? Conditions.BindFilterLines(new FilterLine?[] { new FilterLine(filters) }, CustomPlace.Selector) : Bound<BoundPredicate>.Failed
+                : Conditions.BindFilterLines(selector.FilterLines.Select(l => l is { Filters: { } f } ? new FilterLine(f) : (FilterLine?)null).ToList(), CustomPlace.Selector);
             return test
                 .After(CheckSelectorLines(selector))
                 .Unless(TypeVariables.NotHere(TypeVariables.In(selector.Node), "A type variable in a selector").ToList());
