@@ -1,0 +1,25 @@
+error NOSFY003 (8,54): A type argument writes any type as '_'; 'any' alone stands for every symbol, after 'is=' or on an occurrence's or clause's line
+   8 |     forbid reference System.Collections.Generic.List<any>
+     |                                                      ^^^
+
+error NOSFY003 (11,41): A parameter list writes any type as '_'; 'any' alone stands for every symbol, after 'is=' or on an occurrence's or clause's line
+  11 |     forbid reference System.String.Join(any, ..)
+     |                                         ^^^
+
+error NOSFY003 (15,18): '_' stands for any type in a type argument or a parameter list; for every symbol, write 'any'
+  15 |         where is=_
+     |                  ^
+
+error NOSFY003 (19,12): '_' stands for any type in a type argument or a parameter list; for every symbol, write 'any'
+  19 |         on _
+     |            ^
+
+error NOSFY003 (22,22): '_' stands for any type in a type argument or a parameter list; for every symbol, write 'any'
+  22 |     forbid reference _
+     |                      ^
+
+error NOSFY003 (25,30): '_' stands for any type in a type argument or a parameter list; for every symbol, write 'any'
+  25 |     forbid conversion any to _
+     |                              ^
+
+No analyzer generated.

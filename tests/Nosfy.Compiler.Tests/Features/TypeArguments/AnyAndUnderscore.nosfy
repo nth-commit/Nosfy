@@ -1,0 +1,29 @@
+target "net8.0"
+
+// '_' is any type, in a type argument or a parameter list only. 'any' alone is
+// every symbol: a subject, on an occurrence's or clause's line or after a key.
+// Each in the other's place is an error that suggests the other.
+
+rule AAU001 "'any' in a type argument"
+    forbid reference System.Collections.Generic.List<any>
+
+rule AAU002 "'any' in a parameter list"
+    forbid reference System.String.Join(any, ..)
+
+rule AAU003 "'_' after 'is='"
+    forbid reference any
+        where is=_
+
+rule AAU004 "'_' on a clause's line"
+    forbid attribute=System.Obsolete
+        on _
+
+rule AAU005 "'_' on the occurrence's line"
+    forbid reference _
+
+rule AAU006 "'_' on a side of a conversion"
+    forbid conversion any to _
+
+rule AAU007 "'any' and '_' where each goes"
+    forbid reference System.Collections.Generic.List<_>
+        inside any

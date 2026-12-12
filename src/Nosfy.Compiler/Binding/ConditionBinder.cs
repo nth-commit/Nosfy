@@ -409,7 +409,8 @@ namespace Nosfy.Compiler.Binding
                         var wildcard = FirstToken(parts[0].Node);
                         return Fail<BoundPredicate>(Error(wildcard.Span, $"'{wildcard.Text}' needs a dotted name, as in 'Contoso.{wildcard.Text}'; write 'any' to match every symbol"));
                     case NosfyGrammar.NamePartSyntax { Identifier: { Text: "_" } any, GenericSuffix: null }:
-                        return Of(new BoundKeywordPredicate("any"));
+                        // `_` is any type in a type argument or a parameter list only.
+                        return Fail<BoundPredicate>(Error(any.Span, "'_' stands for any type in a type argument or a parameter list; for every symbol, write 'any'"));
                     case NosfyGrammar.NamePartSyntax { Identifier: { } single, GenericSuffix: null } part:
                         return BindSingleName(single, part);
                     case NosfyGrammar.NamePartSyntax { Identifier: { } single } when !Session.Facts.Aliases.Targets.ContainsKey(single.Text):

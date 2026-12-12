@@ -226,7 +226,8 @@ namespace Nosfy.Compiler.Binding
             switch (alt.Choice?.Value)
             {
                 case NosfyGrammar.AnySymbolSymbolAltSyntax { SymbolTest: null }:
-                    return Bound<BoundReference>.Of(new BoundReference(TypeArgumentAny, ImmutableArray<BoundName>.Empty));
+                    // `_` is any type in a type argument or a parameter list; `any` alone is every symbol, a subject.
+                    return Fail<BoundReference>(Error(span, $"{place} writes any type as '_'; 'any' alone stands for every symbol, after 'is=' or on an occurrence's or clause's line"));
                 case NosfyGrammar.AnySymbolSymbolAltSyntax { SymbolTest: { } operand }:
                     return Wrap(AnyPrefix, operand, "any");
                 case NosfyGrammar.BaseSymbolSymbolAltSyntax { SymbolTest: { } operand }:
