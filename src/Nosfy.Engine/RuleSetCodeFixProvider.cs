@@ -210,8 +210,8 @@ namespace Nosfy.Engine
 
     /// <summary>
     /// Removes attributes, and their brackets when no other attribute is left in them. The fix
-    /// derived from `forbid attribute A` removes the flagged attribute; `remove attribute A`
-    /// removes each A, or attribute derived from it, on a declaration.
+    /// derived from `forbid attribute=A` removes the flagged attribute; `remove attribute=A`
+    /// removes each A on a declaration, and `remove attribute=any(A)` each attribute derived from it too.
     /// </summary>
     public sealed class RemoveAttributeFix : FixAction
     {
@@ -223,7 +223,7 @@ namespace Nosfy.Engine
         {
         }
 
-        /// <summary>`remove attribute A`: removes each A on the declaration at <paramref name="place"/>.</summary>
+        /// <summary>`remove attribute=A`: removes each A on the declaration at <paramref name="place"/>.</summary>
         /// <param name="attribute">The attribute type's name, as for <see cref="SymbolPredicate.AttributeType"/>, after "+" for one written <c>any(A)</c>.</param>
         public RemoveAttributeFix(string attribute, FixPlace place)
         {
@@ -232,7 +232,7 @@ namespace Nosfy.Engine
         }
 
         /// <summary>
-        /// `remove attribute A` is offered where the declaration has an attribute written with
+        /// `remove attribute=A` is offered where the declaration has an attribute written with
         /// A's simple name, with or without "Attribute"; applying it checks the type.
         /// </summary>
         public override IEnumerable<string?> Variants(Diagnostic diagnostic)

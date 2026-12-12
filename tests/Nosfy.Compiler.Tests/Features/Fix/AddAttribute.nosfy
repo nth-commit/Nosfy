@@ -1,4 +1,4 @@
-// `add [A]` adds the attributes the brackets hold, one or several separated by commas.
+// ``add `[A]` `` adds the attributes the brackets hold, one or several separated by commas.
 // They go in brackets of their own after the declaration's other attributes.
 // The brackets hold C#, so quotes inside them need no escaping.
 // Names written in full get a using directive and their short form.

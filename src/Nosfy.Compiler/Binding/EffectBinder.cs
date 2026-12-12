@@ -421,7 +421,7 @@ namespace Nosfy.Compiler.Binding
                 {
                     if (!require)
                     {
-                        return Fail<BoundEffect>(problems.Append(NotSupported(partSpan, "'forbid access='", "test 'access=' under 'on', or write 'require access=' with the accessibility each declaration must have")));
+                        return Fail<BoundEffect>(problems.Append(NotSupported(partSpan, "'forbid access='", "filter 'where access=' under 'on', or write 'require access=' with the accessibility each declaration must have")));
                     }
 
                     var keywords = ConditionBinder.KeyValuesOf(accesses.Node, NosfyGrammar.Kind.Access).ToList();

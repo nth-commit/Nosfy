@@ -1,4 +1,4 @@
-// `remove [A]` removes each A, or attribute derived from it, on a declaration.
+// `remove attribute=A` removes each A on a declaration; `attribute=any(A)` also derived ones.
 // It removes the brackets too when nothing else is left in them.
 // Where a rule flags a declaration part, that is the flagged declaration.
 // Where a rule flags references, it is the member around the reference.
