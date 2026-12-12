@@ -72,6 +72,16 @@ rule EFF018 "A name after 'where' that no selector has"
         inside class
             where Controller
 
+rule EFF020 "'or' between alternatives on the occurrence's line"
+    forbid reference System.Console or System.Diagnostics.Debug
+
+rule EFF021 "'or' between alternatives on a clause's line"
+    forbid attribute=System.Obsolete
+        on field or method
+
+rule EFF022 "'or' between alternatives on a side of a conversion"
+    forbid conversion string or char to object
+
 rule EFF019 "'outside'"
     forbid reference System.Console
         outside Contoso.Api

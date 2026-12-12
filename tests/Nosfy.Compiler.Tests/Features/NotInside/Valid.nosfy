@@ -103,7 +103,7 @@ selector SystemClock
     is=**.SystemClock
 
 rule OUT002 "Only the system clock reads the time"
-    forbid reference System.DateTime.Now or System.DateTime.UtcNow
+    forbid reference System.DateTime.Now|System.DateTime.UtcNow
         not inside class
             where SystemClock
 
@@ -136,7 +136,7 @@ rule OUT002 "Only the system clock reads the time"
 
 rule OUT003 "Console belongs to entry points and the CLI"
     forbid reference System.Console
-        not inside **.Main or Contoso.**.Cli
+        not inside **.Main|Contoso.**.Cli
 
     example ```
         namespace Contoso.Orders
@@ -170,7 +170,7 @@ rule OUT003 "Console belongs to entry points and the CLI"
 // an internal type may use another.
 rule OUT004 "Internal types stay with internal code and the composition root"
     forbid reference type
-        not inside Contoso.**.Composition or Contoso.**.Internal
+        not inside Contoso.**.Composition|Contoso.**.Internal
         where is=Contoso.**.Internal.*
 
     example "a type outside the internal namespaces" ```

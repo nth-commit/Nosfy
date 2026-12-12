@@ -33,7 +33,7 @@ namespace Nosfy.Compiler.Tests
             Assert.Equal(new[] { "severity", "message" }, rule.Settings.Select(s => s.Node.Words().Split(' ')[0]));
             var body = rule.RuleBody!;
             Assert.Equal(NosfyGrammar.EffectKind.Forbid, body.Effect!.Kind);
-            Assert.StartsWith("reference(or(", Show(body.Effect));
+            Assert.StartsWith("reference(System.DateTime.Now|", Show(body.Effect));
             Assert.Equal(2, body.Examples.Count);
         }
 

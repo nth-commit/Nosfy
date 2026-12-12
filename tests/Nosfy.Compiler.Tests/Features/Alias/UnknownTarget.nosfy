@@ -9,7 +9,7 @@ rule ALI001 "A mistake in an alias shows in the full name"
 
 // Other rules and their examples still run. A pattern isn't checked, as without an alias.
 rule ALI002 "No Console"
-    forbid reference System.Console or Mvc.**
+    forbid reference System.Console|Mvc.**
 
     example ```
         public class C

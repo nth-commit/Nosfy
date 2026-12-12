@@ -62,8 +62,20 @@ error NOSFY003 (73,19): No selector is named 'Controller', and a name alone as a
   73 |             where Controller
      |                   ^^^^^^^^^^
 
-error NOSFY001 (77,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found identifier 'outside'
-  77 |         outside Contoso.Api
+error NOSFY003 (76,22): On this line, alternatives are joined with '|', and 'or' joins filters after 'where'; write 'System.Console|System.Diagnostics.Debug'
+  76 |     forbid reference System.Console or System.Diagnostics.Debug
+     |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (80,12): On this line, alternatives are joined with '|', and 'or' joins filters after 'where'; write 'field|method'
+  80 |         on field or method
+     |            ^^^^^^^^^^^^^^^
+
+error NOSFY003 (83,23): On this line, alternatives are joined with '|', and 'or' joins filters after 'where'; write 'string|char'
+  83 |     forbid conversion string or char to object
+     |                       ^^^^^^^^^^^^^^
+
+error NOSFY001 (87,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found identifier 'outside'
+  87 |         outside Contoso.Api
      |         ^^^^^^^
 
 No analyzer generated.

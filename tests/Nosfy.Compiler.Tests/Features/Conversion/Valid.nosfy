@@ -229,7 +229,7 @@ rule CONV005 "Copy queries asynchronously"
 // `via` takes names and kinds such as `constructor`, joined by `or`.
 rule CONV006 "Don't copy queries"
     forbid conversion any(System.Linq.IQueryable) to any(System.Collections.IEnumerable)
-        via System.String.Join or constructor
+        via System.String.Join|constructor
 
     example ```
         public class Orders

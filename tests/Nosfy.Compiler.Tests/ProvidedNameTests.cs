@@ -84,7 +84,7 @@ assembly ""Contoso.Orders""
     provides Orders.**
 
 rule ASM001 ""Bans""
-    forbid reference Orders.Missing or Orders.Order
+    forbid reference Orders.Missing|Orders.Order
 "));
 
         private const string Globs = @"namespace Contoso.Checks
@@ -95,7 +95,7 @@ assembly ""Contoso.Orders""
     provides Orders.**
 
 rule ASM001 ""Globs""
-    forbid reference Orders.Legacy.** or Orders.*.Total or Contoso.**.Infrastructure or **.Nothing
+    forbid reference Orders.Legacy.**|Orders.*.Total|Contoso.**.Infrastructure|**.Nothing
         not inside Orders.**
 ";
 
@@ -108,7 +108,7 @@ rule ASM001 ""Globs""
             Assert.Equal(
                 new[]
                 {
-                    "NOSFY020: 'Contoso.Orders.*.Total' in Checks.nosfy(9,42) matches nothing declared in Contoso.Orders",
+                    "NOSFY020: 'Contoso.Orders.*.Total' in Checks.nosfy(9,39) matches nothing declared in Contoso.Orders",
                     "NOSFY020: 'Contoso.Orders.Legacy.**' in Checks.nosfy(9,22) matches nothing declared in Contoso.Orders",
                 },
                 (await Check("Contoso.Orders", "namespace Contoso.Orders { class Order { class Line { int Total; } } } namespace Contoso.Legacy { class Old { } }", Globs)).OrderBy(d => d, System.StringComparer.Ordinal));
@@ -171,7 +171,7 @@ assembly ""Contoso.Pairs""
     provides Contoso.IHandler<_, _>
 
 rule ASM001 ""A""
-    forbid reference Contoso.IHandler<_> or Contoso.IHandler<_, _> or Contoso.Outer<_>.Inner
+    forbid reference Contoso.IHandler<_>|Contoso.IHandler<_, _>|Contoso.Outer<_>.Inner
 ";
 
         [Fact]
@@ -186,7 +186,7 @@ rule ASM001 ""A""
                     "NOSFY020: 'Contoso.IHandler<..>' in Checks.nosfy(4,14) isn't declared in Contoso.Handlers",
                     "NOSFY020: 'Contoso.IHandler<_>' in Checks.nosfy(11,22) isn't declared in Contoso.Handlers",
                     "NOSFY020: 'Contoso.Outer<..>.**' in Checks.nosfy(5,14) matches nothing declared in Contoso.Handlers",
-                    "NOSFY020: 'Contoso.Outer<_>.Inner' in Checks.nosfy(11,71) isn't declared in Contoso.Handlers",
+                    "NOSFY020: 'Contoso.Outer<_>.Inner' in Checks.nosfy(11,65) isn't declared in Contoso.Handlers",
                 },
                 (await Check("Contoso.Handlers", "namespace Contoso { class Other { } }", EveryArity)).OrderBy(d => d, System.StringComparer.Ordinal));
 

@@ -52,8 +52,8 @@ rule EFF002 "Clauses go under the verb, in any order"
         }
         ```
 
-rule EFF003 "Filters side by side all hold, and 'or' joins alternatives"
-    forbid reference System.Console.WriteLine or System.Console.Write
+rule EFF003 "Filters side by side all hold, and '|' joins alternatives"
+    forbid reference System.Console.WriteLine|System.Console.Write
         inside class
             where not modifier=static
 

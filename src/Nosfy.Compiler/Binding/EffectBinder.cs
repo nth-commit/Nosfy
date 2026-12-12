@@ -210,8 +210,19 @@ namespace Nosfy.Compiler.Binding
                 : Bound<BoundEffect>.Of(new BoundForbidConversion(from, converted.Value, occurring)).With(problems);
         }
 
-        /// <summary>A side of a conversion: type tests joined by `or`, one of which holds.</summary>
+        /// <summary>
+        /// An error for alternatives joined by `or` on an occurrence's or clause's line, where `|`
+        /// joins them and `or` joins filters; null when there is no `or`.
+        /// </summary>
+        private Problem? OrBetweenSubjects(NosfyGrammar.SubjectsSyntax subjects) =>
+            subjects.SymbolTests.Count > 1
+                ? Error(TextSpan.FromBounds(subjects.SymbolTests[0].Node.Span.Start, subjects.SymbolTests[subjects.SymbolTests.Count - 1].Node.Span.End),
+                    $"On this line, alternatives are joined with '|', and 'or' joins filters after 'where'; write '{string.Join("|", subjects.SymbolTests.Select(t => Written(t.Node)))}'")
+                : null;
+
+        /// <summary>A side of a conversion: a type test.</summary>
         private Bound<BoundPredicate> BindTypes(NosfyGrammar.SubjectsSyntax side) =>
+            OrBetweenSubjects(side) is { } or ? Fail<BoundPredicate>(or) :
             Bound.All(side.SymbolTests, test => ConditionBinder.CheckSpacing(test.Node) is { } spaced
                     ? Fail<BoundPredicate>(spaced)
                     : Conditions.BindSymbolTest(test, ValuePlace.Type("conversion")))
@@ -219,11 +230,16 @@ namespace Nosfy.Compiler.Binding
 
         /// <summary>
         /// A clause line's or a reference's subjects: kinds, names and selectors, as in `on class`,
-        /// `inside Contoso.Domain.*` or `inside Controller`, joined by `|` or `or`. Filters go after `where`.
+        /// `inside Contoso.Domain.*` or `inside Controller`, joined by `|`. Filters go after `where`.
         /// </summary>
         /// <param name="word">The clause word, or "reference", for errors.</param>
         private Bound<BoundPredicate> BindSubjects(NosfyGrammar.SubjectsSyntax subjects, string word)
         {
+            if (OrBetweenSubjects(subjects) is { } or)
+            {
+                return Fail<BoundPredicate>(or);
+            }
+
             var problems = new List<Problem>();
             foreach (var test in subjects.SymbolTests)
             {

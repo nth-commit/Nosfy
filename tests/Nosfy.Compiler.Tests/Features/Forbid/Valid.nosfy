@@ -77,10 +77,10 @@ rule FBD004 "An open generic: every construction"
         }
         ```
 
-rule FBD005 "'or' and 'not where'"
+rule FBD005 "Alternatives and 'not where'"
     message "{symbol} is local time"
 
-    forbid reference System.DateTime.Now or System.DateTime.UtcNow or System.DateTime.Today
+    forbid reference System.DateTime.Now|System.DateTime.UtcNow|System.DateTime.Today
         not where is=System.DateTime.UtcNow
 
     example ```

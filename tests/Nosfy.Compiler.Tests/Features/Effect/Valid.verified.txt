@@ -6,11 +6,11 @@ reported EFF002 (warning) (40,20): Clauses go under the verb, in any order
   40 |                 [[|System.Obsolete|]]
      |                    ^^^^^^^^^^^^^^^
 
-reported EFF003 (warning) (65,34): Filters side by side all hold, and 'or' joins alternatives
+reported EFF003 (warning) (65,34): Filters side by side all hold, and '|' joins alternatives
   65 |                 System.Console.[|WriteLine|]("a");
      |                                  ^^^^^^^^^
 
-reported EFF003 (warning) (66,34): Filters side by side all hold, and 'or' joins alternatives
+reported EFF003 (warning) (66,34): Filters side by side all hold, and '|' joins alternatives
   66 |                 System.Console.[|Write|]("b");
      |                                  ^^^^^
 

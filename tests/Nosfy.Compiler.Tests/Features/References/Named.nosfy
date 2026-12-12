@@ -43,7 +43,7 @@ prelude ```
     ```
 
 rule NAMED001 "Operators and conversions"
-    forbid reference Contoso.Infra.Store.op_Addition or Contoso.Infra.Store.op_Implicit
+    forbid reference Contoso.Infra.Store.op_Addition|Contoso.Infra.Store.op_Implicit
 
     example ```
         using Contoso.Infra;
@@ -61,7 +61,7 @@ rule NAMED001 "Operators and conversions"
         ```
 
 rule NAMED002 "Members C# calls without naming them"
-    forbid reference Contoso.Infra.Store.GetEnumerator or Contoso.Infra.Store.GetAwaiter or Contoso.Infra.Store.Deconstruct
+    forbid reference Contoso.Infra.Store.GetEnumerator|Contoso.Infra.Store.GetAwaiter|Contoso.Infra.Store.Deconstruct
 
     example ```
         using System.Threading.Tasks;
@@ -85,7 +85,7 @@ rule NAMED002 "Members C# calls without naming them"
         ```
 
 rule NAMED003 "Queries, collection initializers and counting from the end"
-    forbid reference Contoso.Infra.StoreQueries.Where or Contoso.Infra.Store.Add or Contoso.Infra.Store.Length
+    forbid reference Contoso.Infra.StoreQueries.Where|Contoso.Infra.Store.Add|Contoso.Infra.Store.Length
 
     example ```
         using Contoso.Infra;

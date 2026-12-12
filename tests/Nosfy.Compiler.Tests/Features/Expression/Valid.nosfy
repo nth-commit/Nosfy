@@ -32,7 +32,7 @@ prelude ```
     ```
 
 rule EXP001 "Run query operators asynchronously"
-    forbid reference System.Linq.Queryable.Count or System.Linq.Queryable.Any
+    forbid reference System.Linq.Queryable.Count|System.Linq.Queryable.Any
         not inside expression
 
     example ```

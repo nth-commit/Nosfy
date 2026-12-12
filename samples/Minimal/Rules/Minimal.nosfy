@@ -23,7 +23,7 @@ rule MIN001 "Read the time through TimeProvider"
     severity warning
     message "{symbol} reads the system clock; inject a TimeProvider instead"
 
-    forbid reference System.DateTime.Now or System.DateTime.UtcNow
+    forbid reference System.DateTime.Now|System.DateTime.UtcNow
 
     example ```
         public class Clock
@@ -98,7 +98,7 @@ rule MIN004 "Await tasks in async code"
     severity warning
     message "{member} blocks on {symbol}; await the task instead"
 
-    forbid reference System.Threading.Tasks.Task<_>.Result or System.Threading.Tasks.Task.Wait
+    forbid reference System.Threading.Tasks.Task<_>.Result|System.Threading.Tasks.Task.Wait
         where custom=InAsyncCode
 
     example ```

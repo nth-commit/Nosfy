@@ -5,7 +5,7 @@ rule LAY001 "No clock reads in methods"
     message "{symbol} reads the clock"
 
     // A comment at the rule's indentation.
-    forbid reference System.DateTime.Now or System.DateTime.UtcNow
+    forbid reference System.DateTime.Now|System.DateTime.UtcNow
 
             // A comment indented further than the line after it.
 

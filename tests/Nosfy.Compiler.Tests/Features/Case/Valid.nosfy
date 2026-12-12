@@ -31,7 +31,7 @@ rule CAS001 "Write through ILogger"
             ```
 
     case
-        forbid reference System.Console.WriteLine or System.Console.Write
+        forbid reference System.Console.WriteLine|System.Console.Write
 
         example "the rule's message" ```
             public class C
