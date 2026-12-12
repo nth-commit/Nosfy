@@ -4,7 +4,7 @@ Examples are C# that a rule must or must not report. They run as tests every tim
 
 ````text
 rule MIN001 "Read the time through TimeProvider"
-    forbid reference System.DateTime.Now or System.DateTime.UtcNow
+    forbid reference System.DateTime.Now|System.DateTime.UtcNow
 
     example ```
         public class Clock
@@ -76,7 +76,7 @@ A `becomes` block may have the compile errors that code left to a person causes,
 
 ## Selector examples
 
-A [selector](conditions.md#selectors)'s examples check which declarations it matches. They come after the selector's tests and compile like rule examples. A selector written with `=` keeps its test on that line and its examples indented under it.
+A [selector](conditions.md#selectors)'s examples check which declarations it matches. They come after the selector's filters and compile like rule examples. A selector written with `=` keeps its filters on that line and its examples indented under it.
 
 | Kind | Passes when |
 |---|---|

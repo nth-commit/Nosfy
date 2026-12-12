@@ -19,7 +19,7 @@ Four facts follow from that:
 
 ### 2.1 The verb line names the occurrence
 
-The verb line holds `forbid` or `require` and the occurrence, and nothing else: `reference`, `conversion`, or a declaration part (`[A]`, `modifier=K`, `access=A`, a name facet, `file=`, `base`). An effect has one occurrence, always on that line.
+The verb line holds `forbid` or `require` and the occurrence, and nothing else: `reference`, `conversion`, or a declaration part (`attribute=A`, `modifier=K`, `access=A`, a name facet, `file=`, `base=`). An effect has one occurrence, always on that line.
 
 ```text
 forbid reference Contoso.Orders.OrderRepository
@@ -35,65 +35,73 @@ Reasoning: when the kind of occurrence follows from the operand, moving a test i
 
 ### 2.2 Clause words are the only subject switch
 
-Every condition tests a subject. The subject changes in two ways only:
+Every condition tests a subject. The subject changes in these ways only:
 
-- A clause word (`on`, `inside`, `outside`, `via`, `where`) switches from the occurrence to something around it: the owning declaration, the surrounding declarations, the method the value is passed to, or the occurrence itself.
-- A test that names a related symbol (`base`, `any`, `returns`, `declared in`, a type argument, a parameter) switches to that symbol for its own operand.
+- A clause word (`on`, `inside`, `not inside`, `via`, `not via`) switches from the occurrence to something around it: the owning declaration, the surrounding declarations, or the method the value is passed to.
+- A key that names a related symbol (`return=`, `base=`, `declared_in=`, `attribute=`) tests that symbol with its value, and so does a function inside a value (`base()`, `any()`, `declared_in()`), a type argument or a parameter list entry. The subject of the filter beside it stays the same.
+- A `custom=` in the one position that accepts two types, an unindented `where` of a reference, switches by its signature: an `ISymbol` tests the referenced symbol and a `Reference` the occurrence itself.
 
-A line under the verb that doesn't start with a clause word tests the occurrence itself: the referenced symbol, or a conversion's value type. A selector holds symbol conditions only, and can't contain a clause word. So a selector body means the same in every position: it tests the subject of the place where it is used.
+`where` never switches the subject. Its indentation says which clause it filters: indented under a clause, it filters that clause's subject; unindented, it filters the effect's main subject, the owning declaration, the referenced symbol or the value's type. A selector holds filters only, and can't contain a clause word. So a selector means the same in every position: it tests the subject of the place where it is used.
 
-Reasoning: the reader should be able to point at the word that changed the subject. A rule where the same line tests the referenced symbol in one place and the surrounding code in another forces the reader to know the grammar's positions. A visible word removes that.
+```text
+forbid reference System.Threading.Tasks.Task<_>.Result
+    inside method
+        where modifier=async
+```
 
-Indentation still decides which clause a line refines, so one level of indentation can decide a test's subject. The language narrows that risk in two ways. Tests that narrow the occurrence come before the clauses, so a test written after a clause at the clause's depth, most likely a refinement one level short, is an error. And a part (`[A]`, `modifier=`, a name, `file=`) has nothing to narrow, so a test under it is an error that points to `on`. The remaining slip, a test meant for the occurrence and indented under a clause, still compiles; its examples are the check.
+Reasoning: the reader should be able to point at the word that changed the subject. A rule where the same line tests the referenced symbol in one place and the surrounding code in another forces the reader to know the grammar's positions. A visible word removes that. A clause line names which declaration, and `where` says what it must satisfy, so each line has one job.
+
+Indentation still decides which clause a `where` filters, so one level of indentation can decide a filter's subject. The language narrows that risk in two ways. An unindented `where` comes after every clause, so a `where` between two clauses, most likely a filter indented one level short, is an error. And for a declaration part, an unindented `where` is allowed only when `on` is the only clause word, so a `where` that could filter an `on` or an `inside` is an error that asks to indent it. The remaining slip, a filter meant for the main subject and indented under a clause, still compiles; its examples are the check.
 
 ### 2.3 The text is a tree, and a line reads one way
 
-The lines under a line refine it. What "refine" means depends only on the parent: under a verb the children are narrowing tests and then clauses, under `either` they are alternatives, under `except` they are exclusions, and anywhere else they are ANDed in.
+The lines under a line refine it. What "refine" means depends only on the parent: under a verb the children are clauses, under a clause they are `where` lines that filter it, and under a `where` line or a selector line they are more filters that each hold.
 
-A line holds tests that read one way only:
+Every filter is `key=value`, so every filter reads the same way on a line:
 
-- Tests that take no operand share a line, and each holds: a kind, `[A]`, `modifier=`, `access=`, `file=` and the facets of one name. `field access=private not modifier=static|const`.
-- `not` takes the one test after it. A name's facets are one test, so a `not` before several of them takes them in parentheses: `type not (prefix="I" capitalization=pascal_case)`.
-- An `or` chain joins single tests: `System.DateTime.Now or System.DateTime.UtcNow`. A side of `or` can't be several tests, since `method or property not modifier=static` would read two ways.
-- A test that takes an operand (`base`, `any`, `returns`, `declared in`), a name or pattern, `custom` and a selector name each go on a line of their own. Such a keyword takes the rest of its line as its operand, as a clause word does, so `base A or B` is `base (A or B)`.
+- Filters that share a line each hold. `where access=private not modifier=static|const`.
+- `not` takes the filter after it. `not where` negates the whole line, with the lines under it.
+- `|` joins alternatives of one key's value: `is=method|property`. `or` joins filters: `where prefix="Legacy" or suffix="Old"`. A line with `or` holds nothing else, since `where is=method or is=property access=public` would read two ways.
+- A value has no spaces outside brackets, so where a value ends is plain. A value that ends a line with `|` continues on the next.
+- `on` lines are alternatives. Every other repeated line, a clause or a filter, holds as well.
 
 ```text
 require capitalization=camel_case
-    on either
-        parameter
-        local not modifier=const
+    on parameter
+    on local
+        where not modifier=const
 ```
 
-Reasoning: when tests share a line, a reader must know how they bind. Tests without an operand can't bind to each other, so each one on the line holds and `not` has an obvious target. A test with an operand can: `class base A not B` could put `not B` on the class or on its base. Keeping those tests on lines of their own leaves no such question. Operands reach to the end of the line because that is how clause words already read (`outside A or B` covers both). Before, `base A or B` read as `(base A) or B`, and the two keywords disagreed. The language has no rule of the form "continue the clause of the line above": a line's meaning comes from its own text and its parent.
+Reasoning: when filters share a line, a reader must know how they bind. A `key=value` filter can't bind to its neighbour, so each one on the line holds and `not` has an obvious target. The earlier shapes, a bare word, a bracketed name, a keyword with an operand and `key=value`, each had their own rules for sharing a line and for `not`, and `class base A not B` could put `not B` on the class or on its base. One shape leaves no such question. The language has no rule of the form "continue the clause of the line above": a line's meaning comes from its own text and its parent.
 
 ### 2.4 One word, one meaning
 
-Each keyword means one thing in every position. `inside` tests where an occurrence is written. `declared in` tests where a symbol is declared. `case` names only a rule case. `file` names only documents. Placeholders follow the same rule: `{symbol}` is always the referenced symbol and `{declaration}` always the owning declaration.
+Each keyword means one thing in every position. `inside` tests where an occurrence is written. `declared_in=` tests where a symbol is declared. `case` names only a rule case. `file` names only documents. Placeholders follow the same rule: `{symbol}` is always the referenced symbol and `{declaration}` always the owning declaration.
 
 A fix verb names a kind of change, and the effect says what it changes. `substitute` replaces what the rule flags: on a reference it replaces the code, and on a declaration's name it renames the declaration. `add` and `remove` add or remove a keyword or attribute. The meaning of the verb doesn't change between positions; its object does, and the effect line shows the object.
 
 Reasoning: a word with two meanings forces the reader to know which applies, and the cost appears exactly where text is copied between positions. A second word is cheaper than a meaning that depends on context. A fix verb is read beside its rule's effect, so one verb per kind of change is enough.
 
-### 2.5 Literals use `=`, conditions follow keywords
+### 2.5 Every filter is `key=value`
 
-A test that compares against a literal or a fixed set of values is written `key=value`: `prefix="I"`, `capitalization=pascal_case`, `modifier=static`, `access=internal`, `file="{name}.cs"`, `version="8.0.10"`. Alternatives of one literal are joined with `|`: `prefix="Is"|"Has"|"Can"`, `modifier=static|const`. A word that takes a condition is followed by the condition, with no `=`: `reference System.Console`, `returns bool`, `on interface`.
+A filter is written `key=value`: `prefix="I"`, `capitalization=pascal_case`, `modifier=static`, `access=internal`, `file="{name}.cs"`, `is=class`, `return=bool`, `base=System.Exception`, `attribute=Xunit.Fact`, `custom=IsLedger`. Alternatives of one value are joined with `|`: `prefix="Is"|"Has"|"Can"`, `is=method|property`. A value that tests a symbol or a type has one grammar everywhere: in `is=`, `return=`, `base=`, `attribute=` and `declared_in=`, in type arguments, in parameter lists and on clause lines.
 
-Reasoning: the two kinds of operand behave differently. A literal is compared as text and can have alternatives. A condition can be a selector, a glob or a block of lines. Giving them different shapes means a reader knows which one a key takes from the text. `|` binds inside one value, so `prefix="Is"|"Has"` needs no parentheses, while `or` stays a join between tests. Bare keywords for modifiers (`static class`) looked like C# but read as C#'s meaning, which the language doesn't use (2.7), and they made modifiers the one literal test without a key.
+Reasoning: one shape for every filter means a reader never has to know which shape a test takes, or how each shape shares a line. A key says what is tested and the value says what it must be. `|` binds inside one value, so `prefix="Is"|"Has"` needs no parentheses, while `or` stays a join between filters. Bare keywords for modifiers (`static class`) looked like C# but read as C#'s meaning, which the language doesn't use (2.7), and bare kinds and names on lines needed rules of their own for sharing a line.
 
 ### 2.6 Exact by default
 
-A type name means that type, everywhere: on a `reference` line, in `returns`, in a parameter list, in a type argument. Wider matches are spelled: `base X` for a strict base type, `any X` for X or a type derived from it, a glob for a set of names. A member name matches that member, its overrides and, for an interface member, its implementations, since a call through any of them reaches the same contract. A method name matches every overload, generic ones included: a method name stands for a group of overloads, and `Enumerable.Cast` exists only as a generic method, so leaving them out would make a ban list write `<..>` on every generic method. A type name stands for one type, so `Task` and `Task<T>` stay apart.
+A type name means that type, everywhere: on a `reference` line, in `return=`, in `attribute=`, in a parameter list, in a type argument. Wider matches are spelled: `base(X)` or `base=X` for a strict base type, `any(X)` for X or a type derived from it, a glob for a set of names. A member name matches that member, its overrides and, for an interface member, its implementations, since a call through any of them reaches the same contract. A method name matches every overload, generic ones included: a method name stands for a group of overloads, and `Enumerable.Cast` exists only as a generic method, so leaving them out would make a ban list write `<..>` on every generic method. A type name stands for one type, so `Task` and `Task<T>` stay apart.
 
 ```text
 forbid reference System.Exception
-forbid reference any System.Exception
+forbid reference any(System.Exception)
 ```
 
 The first flags uses of `Exception` itself. The second also flags uses of `InvalidOperationException`.
 
-A name without type arguments is the type without them, so `returns System.Threading.Tasks.Task` misses `Task<int>`. Every arity is spelled `Task<..>`, with `..` meaning any run of type arguments, as in a parameter list. Missing it is the most likely slip under this principle, so the example runner warns about it (NOSFY014) and suggests `Task<..>`. A name that only generic types have, as `System.Collections.Generic.List`, names no type, and the runner asks for `List<_>` or `List<..>`.
+A name without type arguments is the type without them, so `return=System.Threading.Tasks.Task` misses `Task<int>`. Every arity is spelled `Task<..>`, with `..` meaning any run of type arguments, as in a parameter list. Missing it is the most likely slip under this principle, so the example runner warns about it (NOSFY014) and suggests `Task<..>`. A name that only generic types have, as `System.Collections.Generic.List`, names no type, and the runner asks for `List<_>` or `List<..>`.
 
-Reasoning: a name that includes subtypes in some positions and not others makes one spelling mean two things. Exact is the reading a C# developer expects of a fully qualified name. A rule that needs more says so with one word, and its examples catch a missing `any` at build time when they cover it; the warning covers the case where they don't.
+Reasoning: a name that includes subtypes in some positions and not others makes one spelling mean two things. Exact is the reading a C# developer expects of a fully qualified name. A rule that needs more says so with one word, and its examples catch a missing `any()` at build time when they cover it; the warning covers the case where they don't.
 
 ### 2.7 Code as written
 
@@ -107,9 +115,9 @@ Accessibility is the exception. `access=A` is the accessibility C# works out, de
 
 What the text says is what the rule does. There are no implicit allowances and no defaults that depend on a selector's content.
 
-- An allowance is written. A layering rule that lets infrastructure use infrastructure says `outside Contoso.**.Composition or Infrastructure`.
+- An allowance is written. A layering rule that lets infrastructure use infrastructure says `not inside Contoso.**.Composition or Contoso.**.Infrastructure`.
 - An unknown placeholder fails the build instead of printing as text.
-- `where custom M` shows by its position that M tests the occurrence, and the compiler checks M's signature against that position.
+- `custom=M` tests what M's parameter type says, and the compiler checks that the position accepts that type. Where a position accepts both types, overloads for both are an error.
 - A fix example refers to a rule's example by its number, `example 1`, counted among the examples without nonexamples. Its `becomes` block is checked, so a reference that points at another example after a reorder fails the build.
 
 Reasoning: a hidden rule is one the reader has to have been told. It also fails silently when the code it relied on changes. A positional reference is kept for fix examples because it is short and the build checks what it points at.
@@ -128,22 +136,23 @@ Reasoning: `.editorconfig` naming rules already spell the same kinds and capital
 
 ### 2.11 Few symbols, each with one meaning
 
-Each symbol has one job. Parentheses hold a parameter list, or the facets a `not` takes. Indentation groups. `|` joins literal alternatives. `=` gives a name its value: a key its literal, or a declared alias or selector its body. Brackets hold an attribute.
+Each symbol has one job. Parentheses hold a parameter list, or the argument of a function in a value: `any(…)`, `base(…)`, `not(…)`, `declared_in(…)`. Indentation groups. `|` joins alternatives of one value. `=` gives a key its value, or a declared alias or selector its body. Backticks and code blocks hold C#.
 
-Reasoning: when parentheses group arbitrary conditions as well as holding parameters, `Name(A, B)` and `(A or B)` look alike and mean different things. The facet group is the one exception, and it is narrow: it appears only right after `not`, where no parameter list can start, and holds only facets. Each symbol added to the language costs that symbol's other uses some clarity, so a new symbol, or a new role for one, has to be unambiguous where it appears.
+Reasoning: when parentheses group arbitrary conditions as well as holding parameters, `Name(A, B)` and `(A or B)` look alike and mean different things. A function's parentheses follow its keyword with nothing between, and a parameter list follows a name, so the two can't be confused. Each symbol added to the language costs that symbol's other uses some clarity, so a new symbol, or a new role for one, has to be unambiguous where it appears.
 
 ### 2.12 The compiler catches misreadings it can detect
 
 When a likely misreading has a recognizable shape, the compiler rejects it and names the correct form.
 
-- `inside not X` holds almost everywhere, so it is an error that suggests `outside X`.
-- `inside` or `outside` in a selector suggests `declared in`.
+- `inside not X` holds almost everywhere, so it is an error that suggests `not inside X`.
+- `inside` in a selector suggests `declared_in=`.
 - `forbid System.Console` suggests `forbid reference System.Console`.
-- A test after a clause asks for it to be indented under the clause.
-- `base A or base B` asks for one `base`, and `not` before several facets asks for parentheses.
+- An unindented `where` before a clause asks for it to be indented under the clause it filters.
+- `base(not(X))` holds for almost every type, so it suggests `not(base(X))`.
+- A bare word after `where` suggests `is=`, and `[A]` suggests `attribute=A`.
 - A plain type name with generic namesakes gets NOSFY014, and a selector named like a type or namespace gets NOSFY011.
 
-Reasoning: the grammar is kept small (2.11), so some text parses that no author means. A targeted error costs nothing at runtime and teaches the right form at the moment of the mistake. The language has few users, so removed forms get the parser's usual error, without a pointer to their replacement.
+Reasoning: the grammar is kept small (2.11), so some text parses that no author means. A targeted error costs nothing at runtime and teaches the right form at the moment of the mistake. The language has few users, so removed forms get the parser's usual error, without a pointer to their replacement. `[A]` and a bare word after `where` are the exceptions, since they are the likeliest to be typed from habit.
 
 ### 2.13 Examples are part of the rule
 
@@ -159,17 +168,16 @@ Reasoning: an example is the cheapest check that the text means what its author 
 | `prefix=`, `suffix=` | `.editorconfig` `required_prefix` and `required_suffix` | The same concept, shortened since the context is a name test. |
 | `type_parameter`, `local_function`, `local`, `parameter`, `namespace` | `.editorconfig` `applicable_kinds` | The kind names C# tooling already uses, spelled with `_`. |
 | `modifier=static`, `access=private_protected` | `.editorconfig` `required_modifiers` and `applicable_accessibilities` | A key with a value from a fixed set, and the same value names. `access=` is the computed accessibility, as in `.editorconfig`. |
-| `[Xunit.Fact] method access=public` | C# source | The attribute in brackets and the kind read as the declaration they match. |
+| `attribute=`, `return=`, `base=` | `.editorconfig`'s `key = value`, and the filter keys of the rest of the language | One shape for every filter (2.5). |
 | `WriteLine(string)`, `Join(.., char, ..)`, `Func<.., bool>` | C# XML-doc `cref` signatures, and C# list patterns for `..` | A member is named as a `cref` names it. `..` reads as "any run", as in `[.., x, ..]`, among parameters and type arguments alike. |
-| `base X` | C#'s base list and `base` keyword; the C# specification calls base classes and base interfaces "base types" | One word for both, as the C# specification uses one term. |
-| `any X` | C# `x is X` and `Type.IsAssignableTo`, both true for X and its subtypes | The inclusive match a C# developer already reasons with. |
+| `base=X`, `base(X)` | C#'s base list and `base` keyword; the C# specification calls base classes and base interfaces "base types" | One word for both, as the C# specification uses one term. |
+| `any(X)` | C# `x is X` and `Type.IsAssignableTo`, both true for X and its subtypes | The inclusive match a C# developer already reasons with. |
 | `alias Mvc = Microsoft.AspNetCore.Mvc` | C# `using Mvc = Microsoft.AspNetCore.Mvc;` | The same shape, without the C# keyword that would suggest importing a namespace. |
 | `selector S = …` on one line, or a block | C# expression-bodied members | One line when the body fits, a block when it doesn't. |
 | `reference`, `conversion` | Roslyn's terms, and the `Reference` type a `custom` method takes | The words Roslyn documentation and APIs use for the same things. |
 | Indented lines refine the line above | YAML block nesting, Python's block-opening line | Indentation as structure is familiar, and it needs no closing token. |
 | `key=value` facets on one item, `\|` between alternatives | HTML attributes on one element; TypeScript literal unions (`"a" \| "b"`) | Several attributes of one thing on one line, and alternatives of one value joined tightly. |
-| `where` | LINQ and SQL | A filter on the item itself. |
-| `except` | SQL `EXCEPT`, and English after a positive line | "These, except those." |
+| `where` | LINQ and SQL | A filter on the item a clause names. |
 | `{name}`, `{{`, `}}` | C# interpolated and composite format strings | Placeholders and brace escapes as C# writes them, in messages and in C# templates alike. |
 | `[\| \|]` spans in examples | Roslyn's analyzer test markup | The markup Roslyn analyzer tests already use. |
 
@@ -179,15 +187,15 @@ A new keyword, test, clause or symbol should pass each of these. A proposal that
 
 1. **One word means one thing.** The new word has one meaning in every position it can appear. If it already exists, the new use has the meaning of the existing one. Check: list every position the word may appear, and write its meaning for each. If two meanings come out, pick a second word.
 2. **The verb line names the occurrence.** The feature doesn't let a selector, an operand or a default decide what is flagged, and doesn't add a second occurrence to an effect. Check: replace each selector in a rule that uses the feature with its body. The occurrence must stay the same.
-3. **Clause words are the only subject switch.** If the feature changes what a condition tests, it is a clause word, or a test that names a related symbol for its own operand only. Check: for each line of a rule using it, say which subject the line tests. Each change of subject must sit on a visible word.
-4. **Literals use `=`.** A test against literal text, a fixed set of values or a version is `key=value`, with `|` for alternatives. A test against a condition is a keyword followed by the condition.
+3. **Clause words are the only subject switch.** If the feature changes what a condition tests, it is a clause word, or a key or function that names a related symbol for its own value only. Check: for each line of a rule using it, say which subject the line tests. Each change of subject must sit on a visible word.
+4. **Every filter is `key=value`.** A filter is `key=value`, with `|` for alternatives. A value that tests a symbol or a type uses the one symbol-test grammar.
 5. **Code as written.** A test of how a declaration is written matches the text, not what C# implies, unless the code usually leaves the value to its default, as accessibility (5.14). Check: find a declaration where C# implies the feature's value without writing it, and make sure the test doesn't hold for it, or that the feature tests something no keyword spells, or that rules mean the implied value.
 6. **No hidden behaviour.** The feature adds no allowance, default or exception that the rule text doesn't show. Check: write a rule with the feature, cover the text that isn't on screen, and ask whether a reader would predict its output.
-7. **Exact by default.** A name in the feature means that symbol exactly. A wider match uses `any`, `base` or a glob.
-8. **A line reads one way.** If the feature's test takes no operand, it may share a line with other such tests, and `not` before it takes it alone. If it takes an operand, it stands on a line of its own and its operand is the rest of the line. Check: write it beside `not`, `or` and another test, and say what each line means. Only one reading may come out.
+7. **Exact by default.** A name in the feature means that symbol exactly. A wider match uses `any()`, `base()` or a glob.
+8. **A line reads one way.** The feature's filter shares a line with other filters, and `not` before it takes it alone. Check: write it beside `not`, `or` and another filter, and say what each line means. Only one reading may come out.
 9. **Underscores, not hyphens.** Any multi-word keyword or value is lowercase and joined with `_`.
 10. **Prefer an existing C# spelling.** If C#, Roslyn or `.editorconfig` has a spelling for the concept, the feature uses it with its meaning. If the feature borrows a spelling, it doesn't change the meaning, or section 6 records the change.
-11. **No new meaning for a symbol.** The feature uses no symbol in a second role, unless the role can't be confused with the first where it appears. Parentheses stay parameter lists and the negated facet group.
+11. **No new meaning for a symbol.** The feature uses no symbol in a second role, unless the role can't be confused with the first where it appears. Parentheses stay parameter lists and the arguments of value functions.
 12. **Misreadings are diagnosed.** For each likely misreading of the feature, the compiler gives an error that names the correct form. Check: write the three most likely wrong versions and make sure each is rejected or means what a reader would expect.
 13. **Examples can show it.** A rule using the feature can carry an example whose spans show what it flags. If the feature's effect can't be shown in an example, it can't be checked at build time.
 14. **The spec says it fully.** The feature gets syntax, meaning, an example and edge cases in [spec.md](spec.md), its grammar production, and its diagnostics. Anything left open goes in the spec's Unresolved section, and the decision goes in the [decision register](architecture.md#decision-register).
@@ -218,6 +226,8 @@ Exact names by default (2.6) needed two spellings for wider matches: "has a base
 
 `any` alone already meant "anything" (`reference any`), and `any X` extends that reading: anything that is an X. This is also why `any` couldn't be used for `either` (5.3).
 
+Since L45, both are written as functions in a value, `base(X)` and `any(X)`, and `base=X` is the filter (5.16).
+
 ### 5.3 `except`
 
 A block of exclusions needed a word. The candidates were `neither`, `none of`, `not either` and `except`.
@@ -228,6 +238,8 @@ A block of exclusions needed a word. The candidates were `neither`, `none of`, `
 - An inline form, `except(TestMethod, **.Main)`, would give parentheses a role that can be confused with a parameter list (2.11), so `except` has only the block form.
 
 `either` stays for alternatives. `any` would have read well for it, but `any` now means "X or a subtype" (5.2), and one word can't take both meanings (2.4). `one of` suggests exactly one, as JSON Schema's `oneOf` does.
+
+L45 removed `except` and `either` (5.16).
 
 ### 5.4 No sigil on selectors and aliases
 
@@ -257,19 +269,23 @@ Applying 2.4, they got different words. `inside` is a clause: it tests where the
 
 `inside` in a selector is an error that suggests `declared in` (2.12).
 
+Since L45 the test is the key `declared_in=`, and the function `declared_in()` in a value (5.16).
+
 ### 5.7 `[A]` for attributes
 
 Brackets are how C# readers recognize an attribute, and `[Xunit.Fact] method` reads as the declaration it matches (2.9). The brackets sit near the `[| |]` markers of examples, but the two never appear in the same context: one is rule text, the other example C#. The keyword `attribute A` was the fallback.
 
 In a fix, `add [global::System.Obsolete("Use V2")]` holds C#, so its quotes need no escaping, and `remove [System.Obsolete]` holds a Nosfy name. Both read as the attribute they act on.
 
+L45 replaced `[A]` with `attribute=A`, exact unless `any()`, and the fix actions with ``add `[…]` `` and `remove attribute=A` (5.16).
+
 ### 5.8 Written allowances
 
-A verb of the form "restrict X to P" was considered for layering rules, carrying an implied allowance that code matching X may use X. It was dropped in favour of `forbid reference X` with `outside P`, with the allowance written when wanted:
+A verb of the form "restrict X to P" was considered for layering rules, carrying an implied allowance that code matching X may use X. It was dropped in favour of `forbid reference X` with `not inside P`, with the allowance written when wanted:
 
 ```text
 forbid reference Infrastructure
-    outside Contoso.**.Composition or Infrastructure
+    not inside Contoso.**.Composition or Contoso.**.Infrastructure
 ```
 
 The implied allowance was usually what authors wanted, but a reader couldn't see it (2.8), and it had exceptions of its own for attributes. Writing it costs a few words and shows the whole rule.
@@ -304,6 +320,8 @@ Now any test without an operand may share a line, with `not` before any of them:
 
 A name's facets are one test, since the capitalization is checked after the prefix comes off. A `not` before several of them takes them in parentheses, because `type not prefix="I" capitalization=pascal_case` looked like `class not modifier=abstract access=public` and meant something else. The alternatives were an `except` block, which needs a line of its own, and a `name(…)` group, which would give the parentheses a keyword. The bare group after `not` is the smallest form that shows the grouping (2.11).
 
+L45 replaced this design: every filter is `key=value` and shares a line, and `not where` negates a line of facets (5.16).
+
 ### 5.14 `modifier=` as written, `access=` computed
 
 Bare modifier words read as C# and were first given C#'s meaning: `static` held for a const. They became `modifier=K` (2.5), and `modifier=K` was defined as the keyword written (2.7), because a reader compares a rule with the keywords on the page and a derived fix has to add exactly what is missing. The alternatives were:
@@ -320,27 +338,40 @@ That was reverted (L44). Accessibility is often left to its default, so the writ
 `returns System.Threading.Tasks.Task` matched `Task` alone, and a rule titled "awaitable methods" missed `Task<int>` while its examples passed. Two fixes were considered:
 
 - A name without type arguments matches every arity, as globs do, with a form such as `Task<>` for arity 0. It makes plain names and globs agree, but it widens a fully qualified name, against 2.6.
-- Keep exactness and warn. The example runner, which sees the compilation, reports NOSFY014 when a plain name is a non-generic type with generic namesakes, unless the rule also names one of them, takes the name with `any` or `base` and they derive from it, or names it in a parameter list, where types are exact.
+- Keep exactness and warn. The example runner, which sees the compilation, reports NOSFY014 when a plain name is a non-generic type with generic namesakes, unless the rule also names one of them, takes the name with `any()` or `base()` and they derive from it, or names it in a parameter list, where types are exact.
 
 The warning was chosen. Its first suggestion, `any Task`, works only where the generic types derive from the plain one, and `Action or Action<_>` covered one of the 16 `Action` types. So `..`, which a parameter list already uses for any run of entries, became a type argument too: `Action<..>` is every `Action`, none included, and `Func<.., bool>` every predicate. With it, a name without type arguments could keep one meaning everywhere, the type without them, so a name that only generic types have, as `List`, became an error that suggests `List<_>` or `List<..>`. The design had said such a name matched every arity. That was never built, and it would have given `List` and `Task` different rules.
+
+### 5.16 `where` filters and one symbol-test grammar
+
+A clause line held both the choice of declaration and its filters, and lines under it refined it. A kind and a keyword test, as `property` and `returns bool`, needed two levels. Two `on` lines were ANDed and tested one declaration, while two `inside` lines might each match a different one. A line under the verb without a clause word tested the occurrence, so its subject depended on its position. And a test came in four shapes, each with its own rules for sharing a line and for `not`.
+
+L45 split the two jobs. A clause line names which declarations: a kind or a name, with `on` lines as alternatives. `where` holds every filter, and every filter is `key=value`: `is=`, `attribute=`, `return=`, `base=`, `declared_in=`, `parameters=` and `custom=` joined the existing keys. One grammar tests a symbol or a type in every value, with `|`, `any()`, `base()`, `not()` and `declared_in()`. `outside` became `not inside`, and `not` before a clause word negates the whole clause.
+
+- `either` and `except` were removed. Alternatives are `on` lines, `|` and `or`; alternatives of several filters each are selectors joined by `|`. Exclusions are `not where` lines.
+- `[A]` matched derived attributes, against 2.6. `attribute=A` is exact, and `attribute=any(A)` takes derived ones.
+- A selector on a clause line or after `reference` is an error that suggests `where is=`. Allowing it is additive and can follow.
+- `where not F` and `not where F` mean the same for one filter and differ for several. Both are valid, so no error catches the swap, and examples are the check.
+
+The alternatives were to keep the clause line as a line of tests and add only keys, which left two shapes of test, and to make `where` a block under each clause line, which added a level of indentation to every filter.
 
 ## 6. Trade-offs accepted on purpose
 
 - **Longer verb lines.** `forbid reference System.Console` is one word longer than a form that infers the occurrence. The word buys 2.1. A default to references when the word is missing would make `forbid Repository` and `forbid prefix="I"` look alike again.
-- **Some lines stay tall.** A name, a `base` test or a `custom` takes a line of its own, so `method` and `**.Main` are two lines. Tests without an operand share a line, so `type not nested` and `field access=private not modifier=static|const` are one.
-- **Indentation can still pick a subject.** A test meant for the occurrence and indented under a clause tests the clause's declaration instead, and compiles. Ordering catches the opposite slip (2.2); examples catch this one.
-- **`any` where subtypes are wanted.** Rules that rely on subtypes need `any`. Examples catch a missing one at build time, and NOSFY014 catches the generic case.
+- **A clause and its filters take two lines.** `on property` and `where return=bool` are two lines, since a clause line names a declaration and `where` filters it. Filters share a line, so `where access=private not modifier=static|const` is one.
+- **Indentation can still pick a subject.** A filter meant for the main subject and indented under a clause tests the clause's declaration instead, and compiles. Ordering catches the opposite slip (2.2); examples catch this one.
+- **`where not` and `not where`.** The two differ in word order and mean different things for a line of several filters. Both are valid, so examples are the check.
+- **`any()` where subtypes are wanted.** Rules that rely on subtypes need `any()`. Examples catch a missing one at build time, and NOSFY014 catches the generic case.
 - **`modifier=` and `access=` follow different rules.** `modifier=static` doesn't hold for a const, while `access=private` holds for a field without a keyword. Modifiers are written when they apply and accessibility often isn't, so each test means what rules usually mean by it (5.14).
-- **`base` doesn't say class or interface.** A rule that cares adds `class` or `interface` beside it.
+- **`base=` doesn't say class or interface.** A rule that cares adds `is=class` or `is=interface` beside it.
 - **No sigil.** A declared name can clash with a C# name. The example runner reports a clash with a type or namespace it can see.
-- **`declared in` is two words.** It is rare, and its length keeps it apart from `inside`.
-- **Brackets near example markup.** `[A]` in rule text sits beside `[| |]` in example C#. The contexts never overlap.
-- **Two languages in fixes.** `add [...]` holds C# and needs `global::`, while `remove [...]` and the effect hold Nosfy names. `add internal` writes a C# keyword where a test writes `access=internal`.
+- **`declared_in=` is a key.** It is rare, and its spelling keeps it apart from `inside`.
+- **Two languages in fixes.** ``add `[...]` `` holds C# and needs `global::`, while `remove attribute=` and the effect hold Nosfy names. `add internal` writes a C# keyword where a test writes `access=internal`.
 - **Examples by number.** `example 1` moves with a reorder. The `becomes` check catches it.
-- **Ordered parameter lists.** `Name(.., A, .., B, ..)` means A before B. Two lines express "both, in any order".
+- **Ordered parameter lists.** `Name(.., A, .., B, ..)` means A before B. Two `parameters=` filters express "both, in any order".
 - **No per-alternative locations.** Different locations for different references in one rule take separate cases.
 - **Significant indentation.** Tabs are errors and a misaligned line is an error. In return, the language needs no braces or `end` lines, and parentheses keep a narrow role.
-- **A minimal grammar with checks after parsing.** The grammar accepts some text that no author means, such as `inside not X` or a test after a clause. Specific errors catch those instead of a larger grammar.
+- **A minimal grammar with checks after parsing.** The grammar accepts some text that no author means, such as `inside not X` or an unindented `where` before a clause. Specific errors catch those instead of a larger grammar.
 - **Spelled-out wildcards.** A lone `*` is an error. `any` says "everything" in words.
 
 ## 7. Extending the language
@@ -349,8 +380,8 @@ A procedure for adding a feature:
 
 1. Write two or three real rules that need it, with examples, before choosing any syntax.
 2. Look for an existing spelling in C#, Roslyn or `.editorconfig`. If one exists, use it with its meaning.
-3. Decide the feature's subject. If it changes the subject, decide whether it is a clause word or a test that names a related symbol.
-4. Decide whether it takes an operand, and so whether it may share a line (2.3).
+3. Decide the feature's subject. If it changes the subject, decide whether it is a clause word or a key that names a related symbol.
+4. Write it as a `key=value` filter, or as a form of the symbol-test grammar (2.5).
 5. Run the tests in section 4. Record each failure and its reason in the proposal.
 6. Write the misreadings a C# developer is likely to make, and decide the error for each.
 7. Add the feature to [spec.md](spec.md): syntax, meaning, example, edge cases, grammar production and diagnostics. Put open questions in its Unresolved section, and the decision in the [decision register](architecture.md#decision-register).

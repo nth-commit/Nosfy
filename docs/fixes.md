@@ -4,8 +4,9 @@ A `fix` becomes a code fix in the IDE's light bulb. A rule can have several, aft
 
 ````text
 rule ARCH003 "[ApiController] belongs on controllers only"
-    forbid [ApiController]
-        outside Controller
+    forbid attribute=any(ApiController)
+        not inside class
+            where is=Controller
 
     example "on a plain class" ```
         using Microsoft.AspNetCore.Mvc;
@@ -23,7 +24,7 @@ rule ARCH003 "[ApiController] belongs on controllers only"
             ```
 
     fix "Make {declaration} a controller"
-        add [global::Microsoft.AspNetCore.Mvc.Route("api/[controller]")]
+        add `[global::Microsoft.AspNetCore.Mvc.Route("api/[controller]")]`
         custom AddControllerBase
 
         example 1
@@ -47,8 +48,8 @@ A fix without actions is derived from the effect:
 
 | Effect | Fix |
 |---|---|
-| `require [A]` | Add `[A]` |
-| `forbid [A]` | Remove the attribute |
+| `require attribute=A` | Add `[A]` |
+| `forbid attribute=A` | Remove the attribute |
 | `require modifier=K` | Add `K` |
 | `require access=A` | Write `A` in place of the declaration's access keywords, or add it where it has none |
 | `forbid modifier=K` | Remove `K` |
@@ -57,11 +58,11 @@ A fix without actions is derived from the effect:
 | `forbid suffix="S"` | Rename without the suffix |
 | `require file="F"` | Rename the document to `{expected}` |
 
-Other effects have no derived fix and need actions: `forbid reference`, `forbid conversion`, `require base`, `forbid file=`, and `forbid capitalization=` or `forbid word=`.
+Other effects have no derived fix and need actions: `forbid reference`, `forbid conversion`, `require base=`, `forbid file=`, and `forbid capitalization=` or `forbid word=`.
 
 - `require modifier=K` adds `K` in the usual order of C# modifiers: access, `static`, `extern`, `new`, `virtual`, `abstract`, `sealed`, `override`, `readonly`, `unsafe`, `required`, `volatile`, `async`, `ref`, `partial`. `require access=A` replaces the declaration's access keywords, so `internal` becomes `public`; `private_protected` writes `private protected`.
 - `forbid modifier=K` removes the keyword and the space after it. The result may not compile, as when `abstract` comes off a member without a body.
-- `require [A]` adds `[A]` after the declaration's other attributes, on a line of its own when the declaration starts its line. It writes the short name when the document's usings reach the type, and the full name otherwise, without `Attribute` either way. It adds no using.
+- `require attribute=A` adds `[A]` after the declaration's other attributes, on a line of its own when the declaration starts its line. It writes the short name when the document's usings reach the type, and the full name otherwise, without `Attribute` either way. It adds no using.
 - `forbid prefix="P"` and `forbid suffix="S"` rename to the name without the prefix and suffix it holds. `{expected}` in the fix's title is that name. When the result still matches, or isn't an identifier, the fix isn't offered.
 - A rename whose new name isn't an identifier, or is a keyword, isn't offered.
 - The document rename is offered only when the document declares no other top-level type.
@@ -72,8 +73,8 @@ Other effects have no derived fix and need actions: `forbid reference`, `forbid 
 |---|---|
 | `substitute "N"` | On a rule that flags declarations, renames the declaration across the solution |
 | ``substitute `C#` `` | On a rule that flags references, replaces the reference with the template |
-| `add [A]` | Adds the attributes the brackets hold |
-| `remove [A]` | Removes each `A`, or attribute derived from it |
+| ``add `[A]` `` | Adds the attributes the brackets hold |
+| `remove attribute=A` | Removes each `A`, and with `any(A)` each attribute derived from it |
 | `add M` | Adds the modifier keyword `M` |
 | `remove M` | Removes the modifier keyword `M` |
 | `custom Name` | Calls a C# method in the analyzers project. See [Custom fixes](custom.md#custom-fixes) |
@@ -107,25 +108,25 @@ fix "Add Async to {declaration}"
 
 On a rule that flags attributes or modifiers, `substitute` is an error. On a rule that flags conversions it is not supported yet (NOSFY002); write the change in C#, as a `custom` fix.
 
-### add [A]
+### add
 
 ```text
-add [global::System.Serializable]
-add [global::System.Diagnostics.DebuggerNonUserCode, global::System.Diagnostics.DebuggerStepThrough]
-add [global::System.Diagnostics.DebuggerNonUserCode] to type
+add `[global::System.Serializable]`
+add `[global::System.Diagnostics.DebuggerNonUserCode, global::System.Diagnostics.DebuggerStepThrough]`
+add `[global::System.Diagnostics.DebuggerNonUserCode]` to type
 ```
 
-The brackets hold C#: one attribute, or several separated by commas, as C# writes them inside one pair of attribute brackets. A `]` in a string, or a nested pair of brackets, doesn't end them, so quotes need no escaping. They take the template's placeholders and `$todo`. A second pair of brackets on the line is an error; put every attribute in one pair. The fix puts the attributes in brackets of their own, after the declaration's other attributes, on a line of its own when the declaration starts its line.
+`add` takes a code template, as `substitute` does: C# between backticks, or a code block on the lines under it. The template holds one pair of attribute brackets with one attribute, or several separated by commas, as C# writes them. It takes the template's placeholders and `$todo`. A second pair of brackets is an error; put every attribute in one pair. A string after `add` is an error that asks for backticks. The fix puts the attributes in brackets of their own, after the declaration's other attributes, on a line of its own when the declaration starts its line.
 
-### remove [A], add M, remove M
+### remove attribute=A, add M, remove M
 
-- `remove [A]` removes each `A`, or attribute derived from it, on the declaration, and the brackets left empty. As in C#, the name may leave out the `Attribute` suffix. It is offered where the declaration has an attribute written with `A`'s simple name.
+- `remove attribute=A` removes each `A` on the declaration, and the brackets left empty. `remove attribute=any(A)` also removes the attributes deriving from `A`. As in C#, the name may leave out the `Attribute` suffix. It is offered where the declaration has an attribute written with `A`'s simple name.
 - `add M` adds `M` in the usual order of C# modifiers. An access keyword replaces the declaration's own. It is offered where the declaration lacks `M`.
 - `remove M` removes `M` and the space after it, where the declaration has it.
 
 ### Where add and remove act
 
-`add [A]`, `remove [A]`, `add M` and `remove M` change the flagged declaration. For a rule that flags references or conversions, they change a declaration around the occurrence, named after the action:
+``add `[A]` ``, `remove attribute=A`, `add M` and `remove M` change the flagged declaration. For a rule that flags references or conversions, they change a declaration around the occurrence, named after the action:
 
 | After `add` | After `remove` | Declaration |
 |---|---|---|
@@ -136,7 +137,7 @@ On a rule that flags a part of a declaration, a place is an error: leave it out 
 
 ## Templates
 
-A template is C# between backticks or in a code block, as in `substitute`, or between the brackets of `add [...]`. Placeholders go in braces, as in messages:
+A template is C# between backticks or in a code block, as in `substitute` and `add`. Placeholders go in braces, as in messages:
 
 | Text | Means |
 |---|---|

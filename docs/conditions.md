@@ -1,97 +1,155 @@
 # Conditions
 
-Conditions describe symbols and declarations. An effect's occurrence and clauses, and selectors, are made of them. A condition is a line of tests, refined by the lines indented under it.
+Conditions describe symbols and declarations. A clause line names which declarations, a `where` line says what they must satisfy, and a selector names a set of filters.
 
 ```text
-selector DataAccess
-    either
-        any Microsoft.EntityFrameworkCore.DbContext
-        any System.Data.IDbConnection
+selector DataAccess = is=any(Microsoft.EntityFrameworkCore.DbContext)|any(System.Data.IDbConnection)
 
 rule ARCH001 "Controllers must not use data access directly"
-    forbid reference DataAccess
-        inside Controller
+    forbid reference type
+        inside class
+            where is=Controller
+        where is=DataAccess
 ```
 
-## Lines
+## Filters
 
-| Form | Meaning |
+A filter is `key=value`. Filters go after `where`, in a selector's body, and after `=` in a selector written on one line. Filters that share a line each hold:
+
+| Key | Holds when the subject | Value |
+|---|---|---|
+| `is=` | Matches the value | A [symbol test](#symbol-tests) |
+| `attribute=` | Carries an attribute matching the value | A type test. See [Attributes](#attributes) |
+| `modifier=` | Writes the keyword | Keywords. See [Modifiers and accessibility](#modifiers-and-accessibility) |
+| `access=` | Has the accessibility | Keywords. See [Modifiers and accessibility](#modifiers-and-accessibility) |
+| `prefix=`, `suffix=`, `word=`, `capitalization=` | Has a name that matches | Strings, keywords. See [Names](names-and-files.md) |
+| `file=` | Is declared in a document whose name matches | Globs. See [Files](names-and-files.md#files) |
+| `return=` | Has a type (return, property, field, parameter, local) that matches | A type test. See [`return=`](#return) |
+| `base=` | Has a base class or interface, at any depth, that matches | A type test. See [Base types and `any()`](#base-types-and-any) |
+| `declared_in=` | Is declared in a namespace or type that matches | A symbol test. See [`declared_in=`](#declared_in) |
+| `parameters=` | Has a parameter list that matches | A parameter list. See [Parameter lists](#parameter-lists) |
+| `custom=` | Passes the C# method | A method name. See [Custom code](custom.md) |
+
+```text
+where is=method access=public modifier=async
+where is=Contoso.Infrastructure.*
+where is=any(System.Exception)
+where is=Controller
+where attribute=Xunit.Fact|any(NUnit.Framework.TestAttribute)
+where return=bool
+where parameters=(.., System.Threading.CancellationToken)
+where declared_in=Contoso.**.Infrastructure|Contoso.Legacy.*
+where custom=InAsyncCode
+```
+
+- A key tests the subject. A function tests a symbol or type inside a value: `where base=System.Exception` tests the declaration, and `where return=base(System.Exception)` tests its return type.
+- `not` before a filter negates that filter: `where not is=nested`, `where access=private not modifier=static|const`.
+- Two filters with one key each hold: `attribute=A attribute=B` requires both, as two `modifier=` filters do.
+- The facets of a name on a line, or on the lines of one `where` or selector, are one test of the name, since the prefix comes off before the capitalization is checked: `prefix="I" capitalization=pascal_case`. A `not` before a facet negates that facet alone, so `where not prefix="Legacy" not suffix="Old"` excludes names with either.
+- A bare word after `where`, as in `where Controller` or `where class`, is an error that suggests `is=`.
+- A `custom=` filter runs after the filters beside it, whatever order they are written in, so it sees only symbols they accept. Two `custom=` filters keep their written order.
+
+### Lines
+
+| Written | Holds when |
 |---|---|
-| One test on a line | The test holds |
-| Lines indented under a line | Each holds as well (AND). They refine the line above |
-| `A or B or C` | One of them holds. Only between single tests, on one line: `System.Console or System.Diagnostics.Debug` |
-| `not A` | `A` doesn't hold. `not` takes the one test after it: `not nested`, `type not nested` |
-| `either`, and lines indented under it | At least one of the lines holds |
-| `except`, and lines indented under it | None of the lines holds |
+| Filters on one line | Each holds |
+| Several `where` lines | Each holds (AND) |
+| Lines indented under a `where` line, or under a line of a selector | Each holds as well. They continue the line above |
+| `A or B` | One of them holds |
+| `where not F` | `F` doesn't hold |
+| `not where F G` | The line as a whole doesn't hold: the subject fails `F` or fails `G` |
 
-A line under an `either` or `except` line is one alternative. Lines indented under an alternative refine it (AND).
+`not` in a line of filters negates the filter after it. `not where` negates the whole line, with the lines indented under it:
+
+| Written | Holds when |
+|---|---|
+| `where not is=class modifier=abstract` | The subject isn't a class, and it is abstract |
+| `not where is=class modifier=abstract` | The subject isn't an abstract class |
+
+With one filter on the line, the two mean the same: `not where is=nested` and `where not is=nested`. The docs write `where not` for a single filter. Several `not where` lines each hold, so each excludes what it matches:
 
 ```text
 require suffix="Async"
-    on Awaitable
-        except
-            TestMethod
-            **.Main
+    on method
+    where is=Awaitable
+    not where is=TestMethod|**.Main
 ```
 
-A keyword that takes a test may take `either` or `except`, and with it the lines under its line: `returns either`, `on either`, `not either`, `base except`. `either` and `except` can't be one side of `or`.
+### `or` between filters
 
-A line holds one test, an `or` chain of single tests, or tests that take no operand. See [Tests that share a line](#tests-that-share-a-line).
+`or` joins filters on a line: `where declared_in=Contoso.Api.** or base=Mvc.ControllerBase`. `|` joins alternatives of one key's value, and `or` joins different filters.
 
-- Tests that take no operand share a line, and each holds: a kind, `[A]`, `modifier=`, `access=`, `file=` and the facets of one name. `type not nested`, `class not modifier=abstract access=public`, `[Xunit.Fact] method`.
-- An `or` chain joins single tests: `System.DateTime.Now or System.DateTime.UtcNow`. A side of `or` can't be tests that share a line, since `method or property not modifier=static` would read two ways; write `either` with one alternative on each line.
+- Each side of `or` is one filter. A line with `or` and another filter beside it, as in `where is=method or is=property access=public`, is an error that suggests a selector for each alternative: it would read two ways.
+- `or` binds the whole line, so `not where A or B` holds when neither A nor B does, and `where not A or B` holds when A doesn't or B does.
+- Alternatives of one key may use either form. `where is=method or is=property` means the same as `where is=method|property`; the docs write `|`.
+- A `custom=` that takes a `Reference` can't be a side of `or`. See [Custom code](custom.md).
 
-A test that takes an operand (`base`, `any`, `returns`, `declared in`), a name or pattern, `custom`, and a selector name each go on a line of their own. Parentheses hold a [parameter list](#parameter-lists), and a name's facets after `not`: `not (prefix="I" capitalization=pascal_case)`. They group nothing else.
+### Values
 
-A `custom` test runs after the tests beside it, whatever order they are written in, so it sees only symbols they accept. Two `custom` tests keep their written order.
+A `key=` value has no spaces outside brackets. `return=any System.Threading.Tasks.Task` is an error that suggests `any(System.Threading.Tasks.Task)`, and so are spaces around `=` and `|`. Inside `<…>` and `(…)`, spaces are allowed, so `IHandler<$T, _>` and `parameters=(.., char, ..)` keep their usual spelling.
 
-## Tests
+A value that ends a line with `|` continues on the next line, indented one level deeper than the line it starts on. It is the only line break inside a value:
 
-| Test | Holds for |
+```text
+selector QueryOperator
+    is=Queryable.First|Queryable.FirstOrDefault|
+        Queryable.Single|Queryable.SingleOrDefault|
+        Queryable.Contains
+```
+
+- A continuation line at any other indentation is an error.
+- A `|` at the end of the last line of a rule or selector is an error: the value is missing an alternative.
+
+## Symbol tests
+
+One grammar tests a symbol or a type wherever a value holds one: `is=`, `attribute=`, `return=`, `base=` and `declared_in=` values, type arguments, parameter list entries, the subjects of `forbid reference`, and both sides of a conversion.
+
+| Form | Holds for a symbol that |
 |---|---|
-| `Contoso.Orders.Order` | That symbol. See [Symbol names](#symbol-names) |
-| `Contoso.**.Infrastructure` | A namespace, type or member whose full name matches. See [Patterns](#patterns) |
-| `Handler` | The selector of that name. See [Selectors](#selectors) |
-| `Mvc` | The namespace or type the [alias](files.md#aliases) stands for |
-| `int`, `string`, … | That C# type |
-| `WriteLine(string)`, `method(.., Order, ..)` | A method, constructor or indexer with those parameter types. See [Parameter lists](#parameter-lists) |
-| `class`, `method`, … | A symbol of that kind. See [Kinds](#kinds) |
-| `modifier=static` | A declaration that writes the keyword `static`. See [Modifiers and accessibility](#modifiers-and-accessibility) |
-| `access=public` | A declaration that writes the keyword `public`. See [Modifiers and accessibility](#modifiers-and-accessibility) |
-| `[Xunit.Fact] method access=public`, `type not nested` | Each test on the line holds. See [Tests that share a line](#tests-that-share-a-line) |
-| `[T]` | A declaration with an attribute of type `T`, or of a type deriving from it |
-| `base T` | A type with a base class or interface, at any depth, that matches `T`. See [Base types and `any`](#base-types-and-any) |
-| `any T` | A symbol that matches `T`, or for which `base T` holds |
-| `any` | Anything |
-| `declared in P` | A symbol with a declaration around it that matches `P`. See [`declared in`](#declared-in) |
-| `returns T` | A method whose return type, or a property, field, parameter or local whose type, matches `T` |
-| `prefix=`, `suffix=`, `word=`, `capitalization=` | A name of that shape. See [Names](names-and-files.md) |
-| `file="G"` | A symbol declared in a document whose name matches. See [Files](names-and-files.md#files) |
-| `custom Name` | A C# method in the analyzers project returns true. See [Custom code](custom.md) |
+| `Contoso.Orders.Order` | Is that symbol. See [Symbol names](#symbol-names) |
+| `Contoso.**.Infrastructure` | Is a namespace, type or member whose full name matches. See [Patterns](#patterns) |
+| `A\|B` | Matches A or B |
+| `any(T)` | Is T or derives from it. See [Base types and `any()`](#base-types-and-any) |
+| `base(T)` | Derives from T or implements it, at any depth, and is not T |
+| `not(T)` | Doesn't match T |
+| `declared_in(P)` | Is declared in a namespace or type matching P |
+| `_` | Is anything |
+| `$T` | Is any type, bound to `$T`, where a type variable may bind. See [Type variables](rules.md#type-variables) |
+| `class`, `method`, `nested`, … | Is of that kind. See [Kinds](#kinds) |
+| `Handler` | Matches the selector of that name. See [Selectors](#selectors) |
+| `Mvc` | Is the namespace or type the [alias](files.md#aliases) stands for |
+| `int`, `string`, … | Is that C# type |
+| `WriteLine(string)` | Is a method, constructor or indexer with those parameter types. See [Parameter lists](#parameter-lists) |
 
-The operand of `base`, `any`, `declared in` and `returns` is the rest of the line, as a [clause](#clauses)'s is: `base Microsoft.AspNetCore.Mvc.ControllerBase`, `returns either …`, `base class modifier=abstract`. So `base A or B` is `base (A or B)`, a type with either base, and `base A or base B` is an error that asks for one `base`. The innermost keyword takes the line: `not base A or B` is `not (base (A or B))`. To join a `base` test with another test by `or`, put the `base` test last: `B or base A`.
+A type test is a symbol test in a position that tests a type: `attribute=`, `return=`, `base=`, type arguments, parameter list entries and the sides of a conversion. There, a member name or member kind, such as `method`, is an error.
 
-A `not` in the operand of `base`, `any` or `declared in` is an error, as `inside not` is. `base not X` would hold for almost every type, since `object` is a base that isn't X, and `declared in not X` for almost every symbol, since a namespace around it doesn't match. Write `not base X`, `not any X` or `not declared in X`. `returns` tests one type, so `returns not bool` is allowed.
+- A selector name is a whole value or one alternative of it: `is=Controller|Handler`. Inside `<…>`, in a parameter list and on a clause line it is an error.
+- `not(T)` inside a value negates that alternative: `IHandler<not(string)>`. Before a whole filter, the docs write `not` before the filter: `where not is=class`.
+- `base(not(T))`, `any(not(T))` and `declared_in(not(T))` are errors. `base(not(X))` would hold for almost every type, since `object` is a base that isn't X, and `declared_in(not(X))` for almost every symbol, since a namespace around it doesn't match. Write `not(base(X))`, `not(any(X))` or `not(declared_in(X))`. For the same reason, `base=not(X)` and `declared_in=not(X)` are errors that suggest `not base=X` and `not declared_in=X`. `return=` tests one type, so `return=not(bool)` is allowed.
+- `declared_in()` inside a type argument or a parameter list is not supported yet (NOSFY002).
 
 ### Symbol names
 
 A dotted name without wildcards names a symbol, resolved like a C# `cref`: the longest prefix that names a type, then a member of that type. `System.DateTime.Now` is a property. A name that is no type or member may name a namespace.
 
-- A type matches itself only. `any T` adds the types that derive from it or implement it: `any System.IO.Stream`.
+- A type matches itself only. `any(T)` adds the types that derive from it or implement it: `any(System.IO.Stream)`.
 - A member matches itself and its overrides. An interface member also matches its implementations, implicit or explicit, so `System.IDisposable.Dispose` matches `Connection.Dispose` in a class that implements `IDisposable`. A method that happens to share the name, in a class that doesn't implement the interface, doesn't match.
-- A namespace matches itself, not the namespaces inside it. `Contoso.Orders.**` covers those, and so does `declared in Contoso.Orders` for the symbols in them.
+- A namespace matches itself, not the namespaces inside it. `Contoso.Orders.**` covers those, and so does `declared_in=Contoso.Orders` for the symbols in them.
 - A method name matches every overload, generic ones included: `System.Linq.Enumerable.Cast` covers `Cast<T>`. A method name stands for its group of overloads, while a type name stands for one type, so only a type name without type arguments leaves the generic ones out. Narrow a method with a parameter list, `System.Console.WriteLine(string)`, or type arguments: `Cast<_>` is the overloads with one, and `Cast<int>` that construction.
-- A name without type arguments is the type without them: `System.Threading.Tasks.Task` isn't `Task<int>`, and NOSFY014 warns about it. `System.Threading.Tasks.Task<..>` covers every arity, and `any System.Threading.Tasks.Task` covers them too, as `Task<T>` derives from `Task`, with the types derived from either. A name that only generic types have, as `System.Collections.Generic.List`, names nothing, and the example runner asks for `List<_>` or `List<..>` (NOSFY011). A generic name's type arguments are tests of one type each. See [Type arguments](#type-arguments).
+- A name without type arguments is the type without them: `System.Threading.Tasks.Task` isn't `Task<int>`, and NOSFY014 warns about it. `System.Threading.Tasks.Task<..>` covers every arity, and `any(System.Threading.Tasks.Task)` covers them too, as `Task<T>` derives from `Task`, with the types derived from either. A name that only generic types have, as `System.Collections.Generic.List`, names nothing, and the example runner asks for `List<_>` or `List<..>` (NOSFY011). A generic name's type arguments are type tests. See [Type arguments](#type-arguments).
 - A single identifier is a selector, an alias or a C# type keyword (`bool`, `byte`, `sbyte`, `char`, `decimal`, `double`, `float`, `int`, `uint`, `nint`, `nuint`, `long`, `ulong`, `short`, `ushort`, `object`, `string`, `void`). A type outside any namespace needs an alias: `alias Entry = Program`, then `Entry`.
 
 ### Type arguments
 
-A generic name writes a type argument for each of its type parameters. Each one is a test of one type:
+A generic name writes a type argument for each of its type parameters. Each one is a type test:
 
 | Type argument | Matches |
 |---|---|
 | `Contoso.Command` | That type, by identity |
-| `any Contoso.Command` | That type, or one that derives from it or implements it |
+| `any(Contoso.Command)` | That type, or one that derives from it or implements it |
+| `int\|long` | Either type |
+| `not(string)` | Any type but `string` |
 | `_` | Any type |
 | `..` | Any run of type arguments, none included, as in a [parameter list](#parameter-lists) |
 | `$T` | Any type, bound to `$T`. See [Type variables](rules.md#type-variables) |
@@ -106,8 +164,8 @@ A generic name writes a type argument for each of its type parameters. Each one 
 | `System.Func<.., bool>` | Every `Func` whose last type argument is `bool` |
 | `System.Action<_, ..>` | Every `Action<…>` with one type argument or more |
 
-- A type argument written as a name matches by identity. It doesn't match a type that derives from it or a conversion, so `IHandler<object>` doesn't match `IHandler<string>`; `IHandler<any object>` does. Nullable annotations don't count: `IHandler<string>` matches `IHandler<string?>`.
-- The name as a whole matches as any name does: a class has `base IHandler<Command, _>` when it, a base class or an interface it extends implements a matching construction.
+- A type argument written as a name matches by identity. It doesn't match a type that derives from it or a conversion, so `IHandler<object>` doesn't match `IHandler<string>`; `IHandler<any(object)>` does. Nullable annotations don't count: `IHandler<string>` matches `IHandler<string?>`.
+- The name as a whole matches as any name does: a class has `base=IHandler<Command, _>` when it, a base class or an interface it extends implements a matching construction.
 - A type parameter is a type argument of its own, so `IHandler<Command, _>` doesn't match `IHandler<TRequest, int>`.
 - A C# type keyword stands for its `System` type, as in `List<int>`. A type argument can have type arguments of its own.
 - A single identifier in a type argument is a C# type keyword, an alias or a type outside any namespace. Selectors don't apply there.
@@ -115,19 +173,19 @@ A generic name writes a type argument for each of its type parameters. Each one 
 - Only a name's last part may have type arguments other than `_`: `Task<_>.Result` names the property on every construction, and `Task<int>.Result` is not supported yet (NOSFY002). Nor are type arguments other than `_` on an attribute type or in a pattern with wildcards.
 - `..` matches any run of type arguments, as it matches parameters in a parameter list, so `X<..>` matches X with no type arguments too. It works on a name's last part only, and not beside a type variable, on an attribute type or in a pattern with wildcards (NOSFY002).
 - The empty form, as in `IHandler<,>`, is an error that suggests `IHandler<_, _>`.
-- A type variable, as in `$T`, works in a `require base`, where the `base` lines under `on` bind it and the occurrence uses it. See [Type variables](rules.md#type-variables). Anywhere else it is not supported yet (NOSFY002).
+- A type variable, as in `$T`, is a whole type argument. It binds in a `base=` filter in a `where` of the `on` of a `require base=`, and the occurrence uses it. See [Type variables](rules.md#type-variables). Anywhere else it is not supported yet (NOSFY002).
 - The [example runner](examples.md#when-examples-run) checks that each type argument names a type.
 
 ### Name resolution
 
-Names without wildcards (a dotted name, a name in a type argument or a parameter list, and the type in brackets, as in `[T]`) resolve like this:
+Names without wildcards (a dotted name, a name in a type argument or a parameter list, and an `attribute=` value) resolve like this:
 
 - A name whose first part is an [alias](files.md#aliases) stands for the alias's namespace or type, followed by the rest of the name. An alias on its own stands for the whole name.
 - Any other name is a full name.
-- In brackets, the name may also resolve with `Attribute` appended to its last part, and only types deriving from `System.Attribute` count. As in C#, `[Flag]` is ambiguous when both `Flag` and `FlagAttribute` are attribute types.
+- In an `attribute=` value, the name may also resolve with `Attribute` appended to its last part, and only types deriving from `System.Attribute` count. As in C#, `attribute=Flag` is ambiguous when both `Flag` and `FlagAttribute` are attribute types.
 - C# keyword aliases (`void`, `bool`, `int`, `string`, `object`, …) resolve to their `System` types.
 
-The [example runner](examples.md#when-examples-run) checks every name against the examples' compilation, in full when it starts with an alias. A name must resolve to a namespace, type or member. In brackets, it must resolve to exactly one attribute type. A name that doesn't resolve is NOSFY011, unless an [`assembly`](files.md#assemblies) provides it. With two attribute types, the generated analyzer matches both, since the code it analyzes may differ from the examples.
+The [example runner](examples.md#when-examples-run) checks every name against the examples' compilation, in full when it starts with an alias. A name must resolve to a namespace, type or member. In an `attribute=` value, it must resolve to exactly one attribute type. A name that doesn't resolve is NOSFY011, unless an [`assembly`](files.md#assemblies) provides it. With two attribute types, the generated analyzer matches both, since the code it analyzes may differ from the examples.
 
 ### Patterns
 
@@ -154,21 +212,25 @@ Contoso.**            Contoso and every namespace below it
 
 ### Parameter lists
 
-A parameter list follows a name or a declaration header: `System.Console.WriteLine(string)`, `method(.., Contoso.Order, ..)`. It holds for a method, constructor, local function or indexer whose parameter types are exactly those listed, in order. `..` stands for any run of parameters, including none.
+A parameter list follows a name, as in `System.Console.WriteLine(string)`, or is the value of `parameters=`, as in `where is=method parameters=(.., Contoso.Order, ..)`. It holds for a method, constructor, local function or indexer whose parameter types are exactly those listed, in order. `..` stands for any run of parameters, including none.
 
 | Written | Holds for |
 |---|---|
 | `WriteLine(string)` | `WriteLine` with one `string` parameter |
 | `WriteLine()` | `WriteLine` with no parameters |
 | `Join(.., char, ..)` | `Join` with a `char` parameter anywhere |
-| `method(Contoso.Order, ..)` | A method whose first parameter is an `Order` |
+| `parameters=(Contoso.Order, ..)` | A member whose first parameter is an `Order` |
+| `parameters=(.., char\|string, ..)` | A member with a `char` or `string` parameter anywhere |
+| `parameters=(any(System.IO.Stream))` | A member with one parameter, a `Stream` or a type deriving from it |
 
-- Each entry is a type name or `..`. A C# type keyword stands for its `System` type.
+- Each entry is a type test or `..`. A C# type keyword stands for its `System` type. `_` is any one parameter.
+- A kind of member, such as `method`, is an error in an entry. A selector is an error too.
 - A parameter matches its type as used or as declared, so `IEnumerable<_>` matches both `Join(string, IEnumerable<string>)` and `Join<T>(string, IEnumerable<T>)`.
-- A listed type matches as a [type argument](#type-arguments) does: `IEnumerable<_>` matches each construction, and `IEnumerable<string>` only that one. `_` on its own is an error: a parameter list names each type.
+- A listed type matches as a [type argument](#type-arguments) does: `IEnumerable<_>` matches each construction, and `IEnumerable<string>` only that one.
 - An extension method's receiver is its first parameter, whether it is called as an extension or as a static method.
-- `(.., A, .., B, ..)` needs `A` before `B`. For two types in either order, write two lines: `method(.., A, ..)`, then `method(.., B, ..)` under it.
+- `(.., A, .., B, ..)` needs `A` before `B`. For two types in either order, write two filters: `parameters=(.., A, ..) parameters=(.., B, ..)`.
 - `(..)` holds for every parameter list, so it is an error.
+- `ref`, `out`, `in` and `params` can't be tested yet.
 
 ### Kinds
 
@@ -177,7 +239,7 @@ A parameter list follows a name or a declaration header: `System.Console.WriteLi
 | `namespace` | A namespace |
 | `type` | Every named type, nested ones included |
 | `class` | A class, record classes included |
-| `struct` | A struct, record structs included. Not enums, and not `System.Void`, so `returns struct` means a value |
+| `struct` | A struct, record structs included. Not enums, and not `System.Void`, so `return=struct` means a value |
 | `interface`, `enum`, `delegate` | That kind of type |
 | `record` | Record classes and record structs |
 | `member` | A method, constructor, property, field or event |
@@ -209,100 +271,134 @@ A symbol from a referenced assembly has no declaration to read. It writes a keyw
 
 Both take alternatives with `|`: `modifier=static|const`, `access=public|protected`. Either holds when one of the alternatives does.
 
-### Tests that share a line
+### Attributes
 
-A kind, an attribute, `modifier=`, `access=`, `file=` and the facets of one name may share a line, in any order, and each holds:
+`attribute=A` holds for a declaration that carries an attribute of type `A`. A plain type is exact, as every type name is: `attribute=Contoso.Audit` doesn't hold for an attribute deriving from `Audit`. `attribute=any(Contoso.Audit)` does. The `Attribute` suffix may be left out, as in C#.
 
 ```text
-[Xunit.Fact] method access=public
-field access=private modifier=static modifier=readonly
-class not modifier=abstract access=public
-type not nested
-interface prefix="I" capitalization=pascal_case file="I*.cs"
+selector TestMethod = is=method attribute=Xunit.Fact|any(NUnit.Framework.TestAttribute)
 ```
 
-`not` takes the one test after it: `not class access=public` holds for a public symbol that isn't a class. A name's facets are one test, since the capitalization is checked after the prefix comes off, so they stand side by side. A `not` before several of them takes them in parentheses: `type not (prefix="I" capitalization=pascal_case)`. Without the parentheses it is an error, since it would read as negating the first facet alone. `not prefix="I"`, with one facet, needs none. `not (prefix="I" suffix="Impl")` excludes names with both. To exclude names with either, put each `not` on a line of its own, since a line holds one name test. Docs and samples write attributes first, then the kind, then `key=` tests, as in `[Xunit.Fact] method access=public`.
+### Base types and `any()`
 
-A parameter list may follow the last test, and goes with it: `access=public method(.., System.Threading.CancellationToken)`. Anything else, such as a name, goes on a line of its own under it.
-
-### Base types and `any`
-
-- `base T` holds for a type with a base class or interface, at any depth, that matches `T`. A type isn't its own base.
-- Each base type is tested on its own, so `base abstract class` holds for a type with an abstract base class, and `base declared in Contoso.Zoo` for one with a base type declared there.
+- `base=T` holds for a type with a base class or interface, at any depth, that matches `T`. A type isn't its own base.
+- Each base type is tested on its own, so `base=AbstractClass`, with `selector AbstractClass = is=class modifier=abstract`, holds for a type with an abstract base class, and `base=declared_in(Contoso.Zoo)` for one with a base type declared there.
 - Interfaces count when the type, a base type or an interface it extends declares them. A type parameter has its constraints as bases.
-- Every class, struct, enum and delegate has `object` as a base class, through `System.ValueType`, `System.Enum` or `System.Delegate` where it has those, so `base class` holds for structs, enums and delegates too. Add `class` on its own line where the kind matters.
-- `any T` holds for `T` itself, or where `base T` holds: `any System.IO.Stream` is `Stream` and every type deriving from it. `any` alone holds for anything.
-- In a `require`, `base T` can be what each declaration must have. See [require](rules.md#require).
+- Every class, struct, enum and delegate has `object` as a base class, through `System.ValueType`, `System.Enum` or `System.Delegate` where it has those, so `base=class` holds for structs, enums and delegates too. Add `is=class` where the kind matters.
+- `any(T)` holds for `T` itself, or where `base(T)` holds: `any(System.IO.Stream)` is `Stream` and every type deriving from it. `base(T)` in a value holds for the types deriving from T, without T.
+- In a `require`, `base=T` on the verb's line is what each declaration must have. See [require](rules.md#require).
 
-### `declared in`
+### `declared_in=`
 
-`declared in P` holds for a symbol with a declaration around it, up to its namespaces, that matches `P`. The symbol itself doesn't count.
+`declared_in=P` holds for a symbol with a declaration around it, up to its namespaces, that matches `P`. The symbol itself doesn't count.
 
 ```text
+selector OrdersConstructor = is=constructor declared_in=Contoso.Orders
+
 selector OrderParameters
-    parameter
-    declared in constructor
-        declared in Contoso.Orders
+    is=parameter
+    declared_in=OrdersConstructor
 ```
 
-- `declared in Contoso.Orders` holds for the types and members of `Contoso.Orders` and of the namespaces inside it.
-- `not declared in any`, under `type`, holds for a top-level type.
-- `declared in` tests a symbol. To test where an occurrence is written, use the [`inside` clause](#clauses).
+- A selector in the value refines the declaration around the symbol: each declaration around it is tested on its own, so `OrderParameters` holds for a parameter of a constructor in `Contoso.Orders`.
+- `declared_in=Contoso.Orders` holds for the types and members of `Contoso.Orders` and of the namespaces inside it.
+- `declared_in=any(Microsoft.EntityFrameworkCore.DbContext)` holds for the members of a context type.
+- `where not declared_in=any`, with `is=type`, holds for a top-level type.
+- `declared_in=` tests a symbol. To test where an occurrence is written, use the [`inside` clause](#clauses).
 
-### `returns`
+### `return=`
 
-`returns T` holds for a method whose return type, or a property, field, parameter or local whose type, matches `T`. A type name is exact, so `returns any System.Collections.IEnumerable` is needed for strings, arrays and lists. Constructors, destructors, events and types have no type to test.
+`return=T` holds for a method whose return type, or a property, field, parameter or local whose type, matches `T`. A type name is exact, so `return=any(System.Collections.IEnumerable)` is needed for strings, arrays and lists. Constructors, destructors, events and types have no type to test. A selector name as the value tests the type with the selector's filters: `return=AbstractClass`.
 
 ## Declarations
 
-`[T]`, `modifier=K`, `access=A`, name facets, `file=` and `base T` describe a declaration. On the line of `forbid` or `require` they are the [occurrence](rules.md#occurrences): what the rule flags, alone on that line. Anywhere else, such as on an `on` line, under `not` or in a selector, they test a declaration:
+`attribute=`, `modifier=`, `access=`, name facets, `file=` and `base=` describe a declaration. On the line of `forbid` or `require` they are the [occurrence](rules.md#occurrences): what the rule flags, alone on that line. After `where` and in a selector, they test a declaration:
 
 ```text
-forbid [Contoso.Audit]
+forbid attribute=Contoso.Audit
     on method
-        not [Contoso.Reviewed]
+        where not attribute=Contoso.Reviewed
 ```
 
-To flag references to symbols that carry an attribute, test the attribute in the reference, or name it in a selector:
+To flag references to symbols that carry an attribute, test the attribute in a `where` under the reference, or name it in a selector:
 
 ```text
-selector Audited = [Contoso.Audit]
+selector Audited = attribute=Contoso.Audit
 
 rule AUD001 "Audited code is called through its facade"
-    forbid reference Audited
-        outside Contoso.Facade
+    forbid reference any
+        where is=Audited
+        not inside Contoso.Facade
 ```
 
 ## Clauses
 
-Clauses go on lines of their own under the verb, at the occurrence's indentation, and say where the occurrence is. Each takes the tests on its line and the lines indented under it. See [Effects](rules.md#effects).
+Clauses go on lines of their own under the verb, at the occurrence's indentation, and say where the occurrence is. A clause line names which declarations: a kind or a name. A `where` line under it filters them. See [Effects](rules.md#effects).
+
+| Clause | Line holds | Repeated lines | Subject of a `where` under it |
+|---|---|---|---|
+| `on K` | A kind or a name | Alternatives (OR) | The declaration that owns the part |
+| `inside D` | A kind or a name | Each holds (AND), each for its own declaration | Each declaration around the occurrence |
+| `not inside D` | A kind or a name | Each holds: none of them is around | Each declaration around the occurrence |
+| `via M`, `not via M` | A name | Each holds | The member the value is passed to |
+| `where F` | Filters | Each holds (AND) | (none: `where` doesn't switch the subject) |
+| `not where F` | Filters | Each holds: the subject matches none of the lines | (none) |
 
 | Clause | Holds when |
 |---|---|
 | `on D` | The declaration that owns the flagged part matches `D`. Only for an attribute, modifier, name, file or base type occurrence. A `require` needs it. Without it, a `forbid` flags the part on any declaration that can have it |
-| `inside P` | A declaration around the occurrence matches `P`, at any depth |
-| `outside P` | No declaration around the occurrence matches `P` |
+| `inside D` | A declaration around the occurrence matches `D`, at any depth |
+| `not inside D` | No declaration around the occurrence matches `D` |
 | `via M` | The value is an argument of a method, constructor, indexer or delegate matching `M`. Only for a reference or conversion |
 | `not via M` | It isn't |
-| `where custom M` | A C# method that takes the occurrence returns true. Only for a reference. See [Custom code](custom.md) |
 
 ```text
 require modifier=sealed
     on class
-        not modifier=abstract
+        where not modifier=abstract
     inside Contoso.Orders
 
 forbid reference System.Console
     inside method
-        not modifier=static
-    outside **.Main
+        where not modifier=static
+    not inside **.Main
 ```
 
-`not` goes before `via` only. `not inside P` is an error that suggests `outside P`, and `not outside P` one that suggests `inside P`. `inside not P` would hold inside any declaration that doesn't match `P`, such as a namespace around the occurrence, so it is an error that suggests `outside P`. Likewise, `outside not P` would need every declaration around the occurrence to match `P`, so it is an error that suggests `inside P`.
+- A clause line holds kinds and names, with `|` or `or` between alternatives: `on field|local`, `not inside Contoso.**.Composition or Contoso.**.Infrastructure`. `any` holds for any declaration. A name may carry a parameter list, as it names an overload: `via System.String.Join(.., char, ..)`.
+- A filter on a clause line, as in `on property returns bool`, is an error that suggests `where`. A selector on a clause line is an error that suggests `where is=`.
+- `not` goes before `inside`, `via` and `where`, and negates the whole clause. `not on` is an error that suggests `not where …`, since `on` lines are alternatives.
+- `inside not X` is an error that suggests `not inside X`. `not inside method` holds where no method is around, while `inside not method` would hold almost everywhere, since a namespace around the occurrence is not a method.
 
-### `inside` and `outside`
+### `where`
 
-`inside P` holds when the occurrence is inside, or attached to, a declaration that matches `P`: any of the declarations around it, namespaces included. A reference belongs to the innermost declaration it is written in or attached to:
+A `where` indented under a clause filters that clause's subject. A `where` at the clause's indentation is unindented, and filters the effect's main subject:
+
+| Effect | An unindented `where` tests |
+|---|---|
+| A declaration part (`attribute=`, `modifier=`, `access=`, name facets, `file=`, `base=`) | The owner: every `on` |
+| `forbid reference` | The referenced symbol |
+| `forbid conversion` | The value's type |
+
+- An unindented `where` comes after every clause. A `where` between two clauses at their indentation is an error that asks to indent it under the clause it filters, or move it last.
+- For a declaration part, an unindented `where` is allowed only when `on` is the only clause word. With `inside` or `via` beside it, it is an error that asks to indent it under the clause it filters.
+- For `reference` and `conversion`, the main subject has no clause of its own, so an unindented `where` is allowed with any clauses.
+- `not where` follows the same placement rules as `where`.
+
+```text
+require capitalization=pascal_case
+    on field
+    on local
+    where modifier=const
+
+forbid reference type
+    inside class
+        where is=Controller
+    where is=DataAccess
+```
+
+### `inside` and `not inside`
+
+`inside D` holds when the occurrence is inside, or attached to, a declaration that matches `D`: any of the declarations around it, namespaces included. A reference belongs to the innermost declaration it is written in or attached to:
 
 - a parameter's type to the parameter
 - a field's or local's type and initializer to that variable (`int a, b;` to the first)
@@ -311,33 +407,36 @@ forbid reference System.Console
 
 For an attribute, modifier, name or file occurrence, the declaration that owns the part counts as around it. Lambdas are not declarations; their parameters are. The global namespace is not a declaration, so `inside any` holds for anything inside a type or a named namespace.
 
-`outside P` holds where `inside P` doesn't. For two places, join them with `or`: `outside Contoso.**.Composition or Infrastructure`. A rule that allowed infrastructure to use infrastructure names it there.
+`not inside D` holds where `inside D` doesn't. Two `not inside` lines each hold, so neither declaration may be around: a rule that allows infrastructure to use infrastructure writes `not inside Contoso.**.Composition`, then `not inside Contoso.**.Infrastructure`.
 
-A selector tests a symbol on its own, so a clause in a selector is an error. To test the declarations around a symbol, write [`declared in`](#declared-in).
+A `where` under `inside` filters each declaration around the occurrence. `inside class` with `where is=Controller` under it holds inside a class that is a controller. `inside D` with `not where F` under it holds inside a declaration that matches D and not F.
+
+A selector tests a symbol on its own, so a clause in a selector is an error. To test the declarations around a symbol, write [`declared_in=`](#declared_in).
 
 ### Expression trees
 
-`inside expression` holds for an occurrence inside a lambda that the compiler converts to an expression tree: `Expression<TDelegate>`, `LambdaExpression` or another type deriving from `System.Linq.Expressions.Expression`. The lambda may enclose the occurrence at any depth, through other lambdas and query clauses. Code in an expression tree doesn't run as written: a LINQ provider such as Entity Framework Core translates it. `outside expression` holds everywhere else.
+`inside expression` holds for an occurrence inside a lambda that the compiler converts to an expression tree: `Expression<TDelegate>`, `LambdaExpression` or another type deriving from `System.Linq.Expressions.Expression`. The lambda may enclose the occurrence at any depth, through other lambdas and query clauses. Code in an expression tree doesn't run as written: a LINQ provider such as Entity Framework Core translates it. `not inside expression` holds everywhere else.
 
 ```text
-forbid reference QueryOperator
-    outside expression
+forbid reference method
+    not inside expression
+    where is=QueryOperator
 ```
 
-With `outside expression`, the rule flags `db.Orders.Count()` and skips the `Count` in `db.Orders.Select(o => db.Lines.Count(l => l.OrderId == o.Id))`, which runs in the database. See [samples/EfCore.nosfy](../samples/EfCore.nosfy).
+With `not inside expression`, the rule flags `db.Orders.Count()` and skips the `Count` in `db.Orders.Select(o => db.Lines.Count(l => l.OrderId == o.Id))`, which runs in the database. See [samples/EfCore.nosfy](../samples/EfCore.nosfy).
 
-- `expression` tests where a reference or conversion occurs, so it follows `inside` or `outside`, on its own on that line. Anywhere else, and in an effect whose occurrence is an attribute, modifier, name or file, it is an error.
+- `expression` tests where a reference or conversion occurs, so it follows `inside` or `not inside`, on its own on that line. Anywhere else, and in an effect whose occurrence is an attribute, modifier, name or file, it is an error.
 - A lambda converted to a delegate is not an expression tree: `orders.Where(o => o.Lines.Any())` over a `List<Order>` runs as written. Inside a lambda that is an expression tree, it is part of that tree, so `inside expression` holds for what it contains.
 
 ## Selectors
 
-A selector names a test. Its test follows `=` on one line, or its lines are indented under it and all hold (AND).
+A selector names a set of filters. Its filters follow `=` on one line, or its lines of filters are indented under it and all hold (AND). A selector's body holds the same lines as a `where`, without the word.
 
 ````text
-selector EntryPoint = class modifier=static
+selector EntryPoint = is=class modifier=static
 
 selector Handler
-    base MediatR.IRequestHandler<_, _>
+    base=MediatR.IRequestHandler<_, _>
     not modifier=abstract
 
     example ```
@@ -345,10 +444,10 @@ selector Handler
         ```
 ````
 
-- A selector written with `=` has one line of tests, and only examples under it. For more lines, leave out the `=`.
-- A selector is used by its name, wherever a test goes: in an occurrence, a clause or another selector.
+- A selector written with `=` has one line of filters, and only examples under it. For more lines, leave out the `=`.
+- A selector is used by its name as a value of `is=`, as in `where is=Handler`, or of a key that takes a type test, as in `return=AbstractClass` or `base=AbstractClass`. On a clause or occurrence line, and inside `<…>` or a parameter list, it is an error.
 - Selectors may be declared in any order. Names are unique, and aliases share them. A selector can't have the name of a type or namespace the examples see, since the name would mean two things (NOSFY011). A selector that refers to itself, directly or through other selectors, is an error at the reference that closes the loop. A reference to an undefined selector is an error.
-- A selector tests the symbol in the position where it is used. In a reference, that is the referenced symbol, and the selector's `declared in` tests the declarations around that symbol, not around the reference.
-- A clause in a selector is an error: a selector tests a symbol on its own. To test the declarations around it, write `declared in`.
-- A selector's examples come after its tests. See [Selector examples](examples.md#selector-examples).
+- A selector tests the symbol in the position where it is used. In a reference, that is the referenced symbol, and the selector's `declared_in=` tests the declarations around that symbol, not around the reference.
+- A clause in a selector is an error: a selector tests a symbol on its own. To test the declarations around it, write `declared_in=`.
+- A selector's examples come after its filters. See [Selector examples](examples.md#selector-examples).
 - The generated analyzer has a field per selector, shared by every rule that uses it.

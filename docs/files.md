@@ -40,8 +40,8 @@ A short name for a namespace or type. `Mvc.ControllerBase` then stands for `Micr
 - An alias may go anywhere among the items, even after the rules that use it. It applies to the whole file.
 - The target is a full name. Other aliases don't apply to it.
 - Aliases and selectors share one set of names, each used once. A second alias of a name is an error. A C# type keyword can't be an alias.
-- An alias stands for the start of a name: `Mvc.ControllerBase`, `Mvc.**`. On its own, it stands for the whole name, so `forbid reference Queryable` uses it as a test.
-- An alias works in the names of tests, type arguments, parameter lists, `remove [T]` and `provides` lines. It doesn't apply to C# code: examples, preludes, templates and `add [...]`.
+- An alias stands for the start of a name: `Mvc.ControllerBase`, `Mvc.**`. On its own, it stands for the whole name, so `forbid reference Queryable` uses it as a symbol test.
+- An alias works in the names of symbol tests, type arguments, parameter lists, `remove attribute=` and `provides` lines. It doesn't apply to C# code: examples, preludes and templates, those of `add` included.
 - Nothing checks the target itself. A name that starts with the alias is checked in full, and a pattern isn't checked, as without an alias.
 
 Nosfy has no `using`. A `using` line is an error that shows the `alias` to write. See [Name resolution](conditions.md#name-resolution).
@@ -128,7 +128,7 @@ Prelude C# errors are reported at their place in the `.nosfy` file, under their 
 
 ## Selectors and rules
 
-[Selectors](conditions.md#selectors) name a test. [Rules](rules.md) report diagnostics.
+[Selectors](conditions.md#selectors) name a set of filters. [Rules](rules.md) report diagnostics.
 
 ## Layout
 
@@ -137,8 +137,10 @@ Indentation is part of the syntax. A block is the lines indented under the line 
 ```text
 rule ARCH001 "Controllers don't touch the database"
     severity error
-    forbid reference DataAccess
-        inside Controller
+    forbid reference type
+        inside class
+            where is=Controller
+        where is=DataAccess
 ```
 
 - Indent with spaces. A tab is an error.
@@ -146,6 +148,7 @@ rule ARCH001 "Controllers don't touch the database"
 - A line's indentation is the column of its first token. A line indented deeper than the line before it opens a block. A line at the same indentation continues the block. A shallower line closes blocks until its indentation matches an open one; a mismatch is an error.
 - Blank lines and lines holding only comments don't count.
 - Inside parentheses, line breaks and indentation don't count, so a [parameter list](conditions.md#parameter-lists) may span lines.
+- A value that ends a line with `|` continues on the next line, indented one level deeper than the line it starts on. See [Values](conditions.md#values).
 
 The lexer turns line structure into `NEWLINE`, `INDENT` and `DEDENT` tokens, which the grammar refers to. Elsewhere, whitespace and comments may appear between any two tokens.
 
@@ -158,7 +161,6 @@ The lexer turns line structure into `NEWLINE`, `INDENT` and `DEDENT` tokens, whi
 | String | `"..."`, on one line. Escapes: `\"`, `\\`, `\n`, `\t` |
 | Integer | Digits |
 | Inline code | C# between two backticks, on one line, with no escapes: `` substitute `System.DateTime.UtcNow` ``. See [Templates](fixes.md#templates) |
-| Attribute code | C# between brackets right after `add`, on one line: `add [System.Obsolete("Use Load")]`. Brackets and strings inside it nest, so a `]` in a string doesn't end it |
 | Code block | A fence of three backticks, as below |
 
 Keywords are lowercase, case-sensitive and reserved. A C# name that is also a Nosfy keyword is written with a leading `@`, as in C#.

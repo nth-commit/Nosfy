@@ -1,13 +1,13 @@
 # Custom code
 
-When a condition or fix can't be written in Nosfy, `custom` calls a C# method in the analyzers project. The method compiles into the analyzer, and examples run against it like any other condition or fix.
+When a condition or fix can't be written in Nosfy, `custom=` or `custom` calls a C# method in the analyzers project. The method compiles into the analyzer, and examples run against it like any other condition or fix.
 
 ````text
 rule MIN004 "Await tasks in async code"
     message "{member} blocks on {symbol}; await the task instead"
 
     forbid reference System.Threading.Tasks.Task<_>.Result or System.Threading.Tasks.Task.Wait
-        where custom InAsyncCode
+        where custom=InAsyncCode
 
     fix "Await the task"
         custom AwaitTask
@@ -35,7 +35,7 @@ The full example is [samples/Minimal/Rules](../samples/Minimal/Rules/BlockingCal
 
 ## The class
 
-`custom Name` binds to a static method `Name` on the generated analyzer class. That class is `partial`, so the analyzers project adds to it in a file of its own. Its name is the header's namespace and the file's name: `Minimal.nosfy` with `namespace Contoso` gives `Contoso.Minimal`. See [Header](files.md#header). The method may have any accessibility.
+`custom=Name` in a filter, and `custom Name` in a fix, bind to a static method `Name` on the generated analyzer class. That class is `partial`, so the analyzers project adds to it in a file of its own. Its name is the header's namespace and the file's name: `Minimal.nosfy` with `namespace Contoso` gives `Contoso.Minimal`. See [Header](files.md#header). The method may have any accessibility.
 
 ## Custom conditions
 
@@ -61,31 +61,43 @@ A setup method runs once per compilation, for work such as looking up a type, an
 | `Site` | The declaration the reference is written in or attached to, where `inside` starts. Lambdas are not declarations |
 | `CancellationToken` | The analysis's cancellation token |
 
-- A method that takes a `Reference` tests the occurrence itself, so it goes under `where`, as in `where custom InAsyncCode`. `where` belongs to a reference occurrence. Everywhere else a `custom` tests a symbol: under `reference`, in a selector, under `on`, `inside` and `outside`, and after `base`, `any`, `declared in` and `returns`.
-- A method that takes an `ISymbol` on a line under the verb tests the referenced symbol, beside the name on the verb's line.
-- A `custom` condition runs after the conditions beside it, whatever order they are written in, so it sees only symbols they accept. Two `custom` conditions keep their written order.
+`custom=Name` is a [filter](conditions.md#filters), and picks its subject from the method's parameter type. Each position accepts a set of types:
+
+| Position | Accepts |
+|---|---|
+| The line of `forbid reference` and an unindented `where` under it | `ISymbol`, `Reference` |
+| The line of `forbid conversion` and an unindented `where` under it | `ISymbol` |
+| A `where` under `on`, `inside`, `not inside`, `via`, `not via` | `ISymbol` |
+| An unindented `where` of a declaration part | `ISymbol` |
+| A selector | `ISymbol` |
+
+- A method that takes a `Reference` tests the occurrence itself, so it goes in a `where` of a reference: `where custom=InAsyncCode`.
+- A method that takes an `ISymbol` tests the subject of its position: in an unindented `where` of a reference, the referenced symbol; under a clause, the clause's declaration.
+- `custom=Name` resolves to exactly one overload among the types its position accepts. Overloads for both `ISymbol` and `Reference`, where the position accepts both, are an error.
+- A `custom=` that takes a `Reference` can't be a side of `or`, since the analyzer couldn't narrow it by name. It may follow `not`.
+- A `custom=` filter runs after the filters beside it, whatever order they are written in, so it sees only symbols they accept. Two `custom=` filters keep their written order.
 
 Here `IsObsolete` takes an `ISymbol` and tests the referenced symbol, beside its name:
 
 ```text
 forbid reference System.Console
-    custom IsObsolete
     inside method
+    where custom=IsObsolete
 ```
 
 These are errors (NOSFY003):
 
 - No method of that name.
 - No overload with one of the four signatures.
-- More than one overload with one of the four signatures.
-- A method that takes a `Reference` anywhere but under `where`.
-- A method that takes an `ISymbol` under `where`.
+- More than one overload with one of the signatures its position accepts.
+- A method that takes a `Reference` in a position that accepts only `ISymbol`. The message says what the position tests, as in `'custom=InAsync' takes a Reference; a selector tests a symbol, so it takes an ISymbol`.
+- A method that takes a `Reference` as a side of `or`.
 
 ### Narrowing
 
-The analyzer looks up only the names a rule can match. A `custom` condition alone can match any name, so the analyzer then binds every name in the code. In a reference occurrence, a `custom` that no name narrows is a warning (NOSFY005).
+The analyzer looks up only the names a rule can match. A `custom=` filter alone can match any name, so the analyzer then binds every name in the code. In a reference occurrence, a `custom=` that no name narrows is a warning (NOSFY005).
 
-A name narrows a `custom` when it is joined to it by AND: a symbol name, a pattern with a name in it, or a selector or `or` made only of such names. MIN004 above names `Task<_>.Result` and `Task.Wait`, so it binds only code that uses those names. A `custom` under `where` is narrowed by the reference's names.
+A `custom=` is narrowed by the names on the reference's line and by the filters ANDed with it: a symbol name, a pattern with a name in it, or a selector or `|` made only of such names. MIN004 above names `Task<_>.Result` and `Task.Wait`, so it binds only code that uses those names.
 
 ## Custom fixes
 
@@ -93,6 +105,6 @@ A name narrows a `custom` when it is joined to it by AND: a symbol name, a patte
 static Task<Document> Name(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)
 ```
 
-The method returns the changed document. Like other [actions](fixes.md#actions), it gets the diagnostic moved past what earlier actions in the fix changed. `custom AddControllerBase` in [samples/Architecture.nosfy](../samples/Architecture.nosfy) follows an `add [...]` in one fix.
+The method returns the changed document. Like other [actions](fixes.md#actions), it gets the diagnostic moved past what earlier actions in the fix changed. `custom AddControllerBase` in [samples/Architecture.nosfy](../samples/Architecture.nosfy) follows an ``add `[...]` `` in one fix.
 
 The code fix provider is nested in the analyzer class. Only the code fix touches `Document`, so the compiler loads the analyzer without the Workspaces assembly. See [Where the code fix lives](fixes.md#where-the-code-fix-lives).
