@@ -1,4 +1,4 @@
-// In a `reference` occurrence, the tests test the symbol each reference refers to.
+// In a `reference` occurrence, the kinds and the unindented `where` test the symbol each reference refers to.
 
 rule KND001 "References to locals"
     forbid reference local
@@ -30,7 +30,8 @@ rule KND002 "References to enums"
         ```
 
 rule KND003 "References to static fields"
-    forbid reference field modifier=static
+    forbid reference field
+        where modifier=static
 
     // A const doesn't write 'static'; 'modifier=static|const' would flag both.
     example "a const isn't a static field" ```
@@ -45,7 +46,8 @@ rule KND003 "References to static fields"
         ```
 
 rule KND004 "References to async methods"
-    forbid reference method modifier=async
+    forbid reference method
+        where modifier=async
 
     example ```
         using System.Threading.Tasks;

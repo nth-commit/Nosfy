@@ -17,5 +17,9 @@ namespace Contoso.Custom
         private static bool InAsync(Reference reference) => true;
 
         private static bool IsDomain(ISymbol symbol) => true;
+
+        private static bool Either(ISymbol symbol) => true;
+
+        private static bool Either(Reference reference) => true;
     }
 }

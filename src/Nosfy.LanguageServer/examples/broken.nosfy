@@ -1,19 +1,20 @@
 namespace Contoso version 1
 
 selector Awaitable
-    method
-    returns any System.Threading.Tasks.Task
+    is=method
+    return=any(System.Threading.Tasks.Task)
 
 rule DEMO001 "Awaitable methods end with Async"
     severity warnin
     require suffix="Async"
-        on Awaitable
+        on method
+        where is=Awaitable
 
 rule DEMO002 "Async methods are awaitable"
     severity error
     forbid modifier=async
         on method
-            not Awaitabl
+            where not is=Awaitabl
 
 rule DEMO003 "Nothing yet"
     

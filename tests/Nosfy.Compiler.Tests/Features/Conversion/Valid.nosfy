@@ -1,5 +1,5 @@
 // `conversion X to Y` flags an expression whose type matches X, used as a type that matches Y
-// and doesn't match X. A name matches that type alone, so `any X` takes the types deriving from
+// and doesn't match X. A name matches that type alone, so `any(X)` takes the types deriving from
 // or implementing it too. A foreach uses its collection as the type whose GetEnumerator it calls.
 target "net8.0"
 
@@ -31,12 +31,12 @@ prelude ```
     }
     ```
 
-selector Query = any System.Linq.IQueryable<_>
+selector Query = is=any(System.Linq.IQueryable<_>)
 
 rule CONV001 "Don't enumerate a query synchronously"
     message "{from} is used as {to} in {member}"
 
-    forbid conversion any System.Linq.IQueryable<_> to any System.Collections.IEnumerable
+    forbid conversion any(System.Linq.IQueryable<_>) to any(System.Collections.IEnumerable)
 
     example "every way a query becomes a sequence" ```
         public class Orders
@@ -102,9 +102,9 @@ rule CONV001 "Don't enumerate a query synchronously"
 rule CONV002 "Only reports enumerate queries"
     message "{member} enumerates {from}"
 
-    // Selectors on either side; `outside` tests the declarations around the conversion.
-    forbid conversion Query to any System.Collections.Generic.IEnumerable<_>
-        outside Reports.**
+    // Selectors on either side; `not inside` tests the declarations around the conversion.
+    forbid conversion Query to any(System.Collections.Generic.IEnumerable<_>)
+        not inside Reports.**
 
     example ```
         namespace Reports
@@ -125,11 +125,11 @@ rule CONV002 "Only reports enumerate queries"
         ```
 
 rule CONV003 "Queries in pages only"
-    // The lines under the conversion refine the type converted from, and `inside` tests where
-    // the conversion is.
-    forbid conversion any System.Linq.IQueryable<_> to any System.Collections.IEnumerable
-        not any System.Linq.IOrderedQueryable<_>
+    // An unindented `where` refines the type converted from, and `inside` tests where the
+    // conversion is.
+    forbid conversion any(System.Linq.IQueryable<_>) to any(System.Collections.IEnumerable)
         inside Pages.**
+        where not is=any(System.Linq.IOrderedQueryable<_>)
 
     example ```
         namespace Pages
@@ -160,7 +160,7 @@ rule CONV003 "Queries in pages only"
 rule CONV004 "Queries stay queries inside Queryable"
     message "{from} is used as {to}"
 
-    forbid conversion any System.Linq.IQueryable to any System.Collections.IEnumerable
+    forbid conversion any(System.Linq.IQueryable) to any(System.Collections.IEnumerable)
         not via System.Linq.Queryable.*
 
     example ```
@@ -207,7 +207,7 @@ rule CONV004 "Queries stay queries inside Queryable"
 
 // `via` selects conversions too: an extension method's receiver goes via the method.
 rule CONV005 "Copy queries asynchronously"
-    forbid conversion any System.Linq.IQueryable to any System.Collections.IEnumerable
+    forbid conversion any(System.Linq.IQueryable) to any(System.Collections.IEnumerable)
         via System.Linq.Enumerable.ToList
 
     example ```
@@ -226,9 +226,9 @@ rule CONV005 "Copy queries asynchronously"
         }
         ```
 
-// The operand of `via` is a line of tests, so it takes `or` and kinds such as `constructor`.
+// `via` takes names and kinds such as `constructor`, joined by `or`.
 rule CONV006 "Don't copy queries"
-    forbid conversion any System.Linq.IQueryable to any System.Collections.IEnumerable
+    forbid conversion any(System.Linq.IQueryable) to any(System.Collections.IEnumerable)
         via System.String.Join or constructor
 
     example ```
@@ -252,7 +252,7 @@ rule CONV006 "Don't copy queries"
 // The operand of `via` takes globs over full names. `*` is exactly one segment, so
 // System.*.Join matches System.String.Join and not System.Linq.Queryable.Join.
 rule CONV007 "Don't join a query in one segment"
-    forbid conversion any System.Linq.IQueryable to any System.Collections.IEnumerable
+    forbid conversion any(System.Linq.IQueryable) to any(System.Collections.IEnumerable)
         via System.*.Join
 
     example ```
@@ -272,7 +272,7 @@ rule CONV007 "Don't join a query in one segment"
 
 // `**` is any number of segments, so **.Join matches both.
 rule CONV008 "Don't join a query anywhere"
-    forbid conversion any System.Linq.IQueryable to any System.Collections.IEnumerable
+    forbid conversion any(System.Linq.IQueryable) to any(System.Collections.IEnumerable)
         via **.Join
 
     example ```

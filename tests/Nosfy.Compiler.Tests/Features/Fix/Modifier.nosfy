@@ -7,7 +7,7 @@
 rule MOD001 "Public classes are sealed"
     require modifier=sealed
         on class
-            access=public
+            where access=public
 
     fix "Make {declaration} internal"
         add internal
@@ -21,7 +21,8 @@ rule MOD001 "Public classes are sealed"
 
 rule MOD002 "No Console in static code"
     forbid reference System.Console
-        inside modifier=static
+        inside any
+            where modifier=static
 
     fix "Make {member} an instance method"
         remove static

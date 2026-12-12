@@ -16,14 +16,11 @@ prelude ```
     }
     ```
 
-selector TestMethod = [Xunit.Fact] method
+selector TestMethod = is=method attribute=Xunit.Fact
 
 selector Awaitable
-    method
-    returns either
-        any System.Threading.Tasks.Task
-        System.Threading.Tasks.ValueTask
-        System.Threading.Tasks.ValueTask<_>
+    is=method
+    return=any(System.Threading.Tasks.Task)|System.Threading.Tasks.ValueTask|System.Threading.Tasks.ValueTask<_>
 
 rule STYLE001 "Interfaces start with I"
     severity warning
@@ -69,10 +66,9 @@ rule STYLE003 "Awaitable methods end with Async"
     message "{declaration} returns an awaitable; name it {expected}"
 
     require suffix="Async"
-        on Awaitable
-            except
-                TestMethod
-                **.Main
+        on method
+        where is=Awaitable
+        not where is=TestMethod|**.Main
 
     nonexample "test methods are exempt" ```
         using System.Threading.Tasks;
@@ -107,7 +103,8 @@ rule STYLE004 "Exception types end with Exception"
     message "{declaration} is an exception; name it {expected}"
 
     require suffix="Exception"
-        on base System.Exception
+        on class
+        where base=System.Exception
 
     fix "Rename to {expected}"
         example ```
@@ -122,7 +119,8 @@ rule STYLE005 "Private instance fields are _camelCase"
     message "Field {declaration} should be named {expected}"
 
     require prefix="_" capitalization=camel_case
-        on field access=private not modifier=static|const
+        on field
+        where access=private not modifier=static|const
 
     nonexample "static and const fields are covered by other rules" ```
         public class Counter
@@ -156,8 +154,9 @@ rule STYLE006 "Constants are PascalCase"
     message "Constant {declaration} should be named {expected}"
 
     require capitalization=pascal_case
-        on modifier=const
-            field or local
+        on field
+        on local
+        where modifier=const
 
     fix "Rename to {expected}"
         example ```
@@ -178,9 +177,9 @@ rule STYLE007 "Parameters and locals are camelCase"
     message "{declaration} should be named {expected}"
 
     require capitalization=camel_case
-        on either
-            parameter
-            local not modifier=const
+        on parameter
+        on local
+            where not modifier=const
 
     fix "Rename to {expected}"
         example ```
@@ -210,7 +209,7 @@ rule STYLE008 "Boolean properties read as questions"
 
     require prefix="Is"|"Has"|"Can" capitalization=pascal_case
         on property
-            returns bool
+        where return=bool
 
     nonexample ```
         public class Order
@@ -260,7 +259,8 @@ rule STYLE010 "Top-level types live in a file named after them"
     message "{declaration} should be declared in {expected}"
 
     require file="{name}.cs"
-        on type not nested
+        on type
+        where not is=nested
 
     nonexample "nested types are exempt" file="Orders/OrderService.cs" ```
         namespace Contoso.Orders;

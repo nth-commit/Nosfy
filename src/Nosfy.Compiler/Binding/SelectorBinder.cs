@@ -68,14 +68,14 @@ namespace Nosfy.Compiler.Binding
                 .ToImmutableArray();
 
         /// <summary>
-        /// A selector's test: the tests after its '=', or the lines indented under it before its
-        /// examples. A type variable can't stand in a selector yet.
+        /// A selector's test: the filters after its '=', or the lines of filters indented under it
+        /// before its examples. A type variable can't stand in a selector yet.
         /// </summary>
         public Bound<BoundPredicate> Bind(NosfyGrammar.SelectorSyntax selector)
         {
             var test = selector.OneLine
-                ? selector.Tests is { } tests && !Failed(selector.Node) ? Conditions.BindTests(tests, ConditionContext.Symbol) : Bound<BoundPredicate>.Failed
-                : Conditions.BindLines(selector.TestLines, ConditionContext.Symbol);
+                ? selector.Filters is { } filters && !Failed(selector.Node) ? Conditions.BindFilterLines(new FilterLine?[] { new FilterLine(filters, null) }, CustomPlace.Selector) : Bound<BoundPredicate>.Failed
+                : Conditions.BindFilterLines(selector.FilterLines.Select(l => l is { Filters: { } f } ? new FilterLine(f, l.FilterBlock) : (FilterLine?)null).ToList(), CustomPlace.Selector);
             return test
                 .After(CheckSelectorLines(selector))
                 .Unless(TypeVariables.NotHere(TypeVariables.In(selector.Node), "A type variable in a selector").ToList());
@@ -94,10 +94,10 @@ namespace Nosfy.Compiler.Binding
             return 0;
         }
 
-        // Selector ::= 'selector' Identifier ( '=' Tests SelectorBlock? | SelectorBlock )
+        // Selector ::= 'selector' Identifier ( '=' Filters SelectorBlock? | SelectorBlock )
         /// <summary>
-        /// The order of a selector's lines: its tests, then its examples. A selector needs a test,
-        /// and one written after '=' has only examples under it.
+        /// The order of a selector's lines: its filters, then its examples. A selector needs a
+        /// filter, and one written after '=' has only examples under it.
         /// </summary>
         private static IReadOnlyList<Problem> CheckSelectorLines(NosfyGrammar.SelectorSyntax selector)
         {
@@ -113,14 +113,14 @@ namespace Nosfy.Compiler.Binding
 
                 switch (inner.Kind)
                 {
-                    case Kind.Line when misplaced == null && inner.ErrorAtEnd() == null:
+                    case Kind.FilterLine when misplaced == null && inner.ErrorAtEnd() == null:
                         if (selector.OneLine)
                         {
-                            problems.Add(SyntaxError(FirstToken(inner).Span, "A selector written with '=' has its test on that line, and only examples under it; to write its tests on lines of their own, leave out the '=' and indent them under the selector's name"));
+                            problems.Add(SyntaxError(FirstToken(inner).Span, "A selector written with '=' has its filters on that line, and only examples under it; to write its filters on lines of their own, leave out the '=' and indent them under the selector's name"));
                         }
                         else if (examples > 0 && !Failed(inner))
                         {
-                            problems.Add(SyntaxError(FirstToken(inner).Span, "A selector's tests come before its examples"));
+                            problems.Add(SyntaxError(FirstToken(inner).Span, "A selector's filters come before its examples"));
                         }
 
                         break;
@@ -130,9 +130,9 @@ namespace Nosfy.Compiler.Binding
                 }
             }
 
-            if (!selector.OneLine && selector.TestLines.Count == 0 && !problems.HasSyntaxErrors() && !Failed(selector.Node))
+            if (!selector.OneLine && selector.FilterLines.Count == 0 && !problems.HasSyntaxErrors() && !Failed(selector.Node))
             {
-                problems.Add(SyntaxError(new TextSpan(selector.TestsStart, 0), "Expected '=' and a test, or at least one test on the lines indented under the selector"));
+                problems.Add(SyntaxError(new TextSpan(selector.TestsStart, 0), "Expected '=' and a filter, as in 'selector Handler = is=class', or lines of filters indented under the selector"));
             }
 
             return problems;

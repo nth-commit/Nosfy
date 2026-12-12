@@ -3,7 +3,7 @@ target "net8.0"
 
 // Symbol kinds that name members, each tested against the same declarations.
 
-selector Members = member
+selector Members = is=member
 
     // Methods, constructors, properties, fields and events.
     example ```
@@ -28,7 +28,7 @@ selector Members = member
         }
         ```
 
-selector Methods = method
+selector Methods = is=method
 
     // Operators, conversions and destructors are methods; constructors are not.
     example ```
@@ -53,7 +53,7 @@ selector Methods = method
         }
         ```
 
-selector Constructors = constructor
+selector Constructors = is=constructor
 
     // Instance and static constructors.
     example ```
@@ -78,7 +78,7 @@ selector Constructors = constructor
         }
         ```
 
-selector Properties = property
+selector Properties = is=property
 
     // An indexer is a property.
     example ```
@@ -103,7 +103,7 @@ selector Properties = property
         }
         ```
 
-selector Fields = field
+selector Fields = is=field
 
     // A const is a field.
     example ```
@@ -128,7 +128,7 @@ selector Fields = field
         }
         ```
 
-selector Events = event
+selector Events = is=event
 
     // Field-like events and events with accessors.
     example ```

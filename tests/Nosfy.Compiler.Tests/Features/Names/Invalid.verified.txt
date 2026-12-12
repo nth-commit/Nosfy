@@ -38,12 +38,12 @@ error NOSFY003 (42,9): There is no autofix for a rule 'forbid capitalization=…
   42 |     fix "Rename"
      |         ^^^^^^^^
 
-error NOSFY003 (48,16): A name has one 'prefix=', and this is its second; give the alternatives in one, separated by '|', as in 'prefix="A"|"B"'
-  48 |     prefix="I" prefix="T"
+error NOSFY003 (49,16): A name has one 'prefix=', and this is its second; give the alternatives in one, separated by '|', as in 'prefix="A"|"B"'
+  49 |     prefix="I" prefix="T"
      |                ^^^^^^^^^^
 
-error NOSFY001 (51,28): Expected pascal_case, camel_case, all_upper, all_lower or first_word_upper, found identifier 'snake_case'
-  51 |     require capitalization=snake_case
+error NOSFY001 (52,28): Expected pascal_case, camel_case, all_upper, all_lower or first_word_upper, found identifier 'snake_case'
+  52 |     require capitalization=snake_case
      |                            ^^^^^^^^^^
 
 No analyzer generated.

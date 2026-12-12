@@ -1,44 +1,70 @@
 namespace Contoso.Custom
 
 rule CST001 "No method"
-    forbid reference custom Missing
+    forbid reference any
+        where custom=Missing
 
 rule CST002 "A signature custom can't call"
-    forbid reference custom Counts
+    forbid reference any
+        where custom=Counts
 
 rule CST003 "Not static"
-    forbid reference custom Instance
+    forbid reference any
+        where custom=Instance
 
 rule CST004 "Two overloads it could call"
-    forbid reference custom Overloaded
+    forbid reference any
+        where custom=Overloaded
 
 selector Async
-    custom InAsync
+    custom=InAsync
 
 rule CST005 "A reference test in a selector"
-    forbid reference Async
+    forbid reference method
+        where is=Async
 
 rule CST006 "A reference test under 'inside'"
     forbid reference System.Console
-        inside custom InAsync
+        inside method
+            where custom=InAsync
 
 rule CST007 "A reference test of an attribute occurrence"
-    forbid [System.ObsoleteAttribute]
-        on custom InAsync
+    forbid attribute=System.ObsoleteAttribute
+        on method
+        where custom=InAsync
 
 rule CST008 "A symbol test is fine in all of those places"
-    forbid [System.ObsoleteAttribute]
-        inside custom IsDomain
-        on custom IsDomain
+    forbid attribute=System.ObsoleteAttribute
+        inside class
+            where custom=IsDomain
+        on method
+            where custom=IsDomain
 
-rule CST009 "A symbol test under 'where'"
+rule CST009 "A symbol test under the reference"
     forbid reference System.Console
-        where custom IsDomain
+        where custom=IsDomain
 
-rule CST010 "A reference test where the occurrence's tests go"
+rule CST010 "A reference test as a side of 'or'"
     forbid reference System.Console
-        custom InAsync
+        where custom=InAsync or is=System.Console.WriteLine
 
-rule CST011 "A reference test under 'where' is fine"
+rule CST011 "A reference test under the reference is fine"
+    forbid reference System.Console
+        where custom=InAsync
+
+rule CST012 "An ISymbol and a Reference overload where both fit"
+    forbid reference System.Console
+        where custom=Either
+
+rule CST013 "A reference test of a conversion"
+    forbid conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
+        where custom=InAsync
+
+rule CST014 "Only one overload fits under 'via'"
+    forbid reference System.Console
+        via method
+            where custom=Either
+
+rule CST015 "A custom written as a word"
     forbid reference System.Console
         where custom InAsync

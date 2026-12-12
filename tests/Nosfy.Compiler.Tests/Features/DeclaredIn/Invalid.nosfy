@@ -1,4 +1,4 @@
 // `inside` tests where an occurrence is written, and a selector tests a symbol on its own.
 selector InsideOrders = inside Contoso.Orders
 
-selector Nothing = declared in
+selector Nothing = declared_in=

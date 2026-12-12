@@ -6,8 +6,8 @@ reported REL001 (warning) (54,24): WrongInterface must implement Requests.IHandl
   54 |         public class [|WrongInterface|] : IValidator<Command>, System.IDisposable
      |                        ^^^^^^^^^^^^^^
 
-reported REL002 (warning) (87,24): QueryHandler must implement Contoso.Requests.IHandler<Contoso.Requests.Command>
-  87 |         public class [|QueryHandler|] : IHandler<Query> { }
+reported REL002 (warning) (86,24): QueryHandler must implement Contoso.Requests.IHandler<Contoso.Requests.Command>
+  86 |         public class [|QueryHandler|] : IHandler<Query> { }
      |                        ^^^^^^^^^^^^
 
 reported REL003 (warning) (101,24): SqlConnection must implement System.IDisposable

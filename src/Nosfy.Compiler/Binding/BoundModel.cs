@@ -171,12 +171,12 @@ namespace Nosfy.Compiler.Binding
     public union BoundFixAction(BoundDerivedFix, BoundSubstituteFix, BoundRenameFix, BoundAddAttributeFix, BoundRemoveAttributeFix, BoundModifierFix, BoundSequenceFix, BoundCustomFix);
 
     /// <summary>
-    /// `add [C#]`: the attribute's C#, as a format with {0} for {name}, and where it goes:
+    /// `add` with C#: the attribute list's C#, as a format with {0} for {name}, and where it goes:
     /// a FixPlace member's name.
     /// </summary>
     public sealed record BoundAddAttributeFix(string Attribute, string Place);
 
-    /// <summary>`remove [A]`: each A on the declaration at Place, a FixPlace member's name.</summary>
+    /// <summary>`remove attribute=A`: each A on the declaration at Place, a FixPlace member's name.</summary>
     public sealed record BoundRemoveAttributeFix(BoundAttributeType Attribute, string Place);
 
     /// <summary>`add M` or `remove M`: the keyword, on the declaration at Place, a FixPlace member's name.</summary>
@@ -206,7 +206,7 @@ namespace Nosfy.Compiler.Binding
 
     public union BoundEffect(BoundForbidUse, BoundForbidAttribute, BoundForbidModifier, BoundRequireModifier, BoundRequireAttribute, BoundForbidName, BoundRequireName, BoundForbidFile, BoundRequireFile, BoundForbidConversion, BoundRequireRelation);
 
-    /// <summary>`forbid reference X`: <paramref name="Target"/> tests the referenced symbol, with the clauses' tests of where the reference is.</summary>
+    /// <summary>`forbid reference X`: <paramref name="Target"/> tests the referenced symbol, with the clauses' tests of where the reference is, and the filters of its unindented `where` lines.</summary>
     public sealed record BoundForbidUse(BoundPredicate Target);
 
     /// <summary>
@@ -215,12 +215,12 @@ namespace Nosfy.Compiler.Binding
     /// <paramref name="Source"/>. <paramref name="Occurrence"/> is everything the effect tests at
     /// the conversion: <paramref name="Source"/> and the clauses, over the type converted from.
     /// </summary>
-    /// <param name="Source">X: tests the type converted from, on its own.</param>
+    /// <param name="Source">X, with the filters of the unindented `where` lines: tests the type converted from, on its own.</param>
     /// <param name="Target">Y: tests the type converted to, on its own.</param>
     public sealed record BoundForbidConversion(BoundPredicate Source, BoundPredicate Target, BoundPredicate Occurrence);
 
     /// <summary>
-    /// `forbid [T]`, where the occurrence is the attribute. <paramref name="Declaration"/>
+    /// `forbid attribute=T`, where the occurrence is the attribute. <paramref name="Declaration"/>
     /// tests the declaration the attribute is attached to, and its `inside` starts at that declaration.
     /// </summary>
     public sealed record BoundForbidAttribute(BoundAttributeType Attribute, BoundPredicate Declaration);
@@ -234,11 +234,11 @@ namespace Nosfy.Compiler.Binding
     /// <summary>`require modifier M`: each declaration that matches, and could spell the keyword, spells it.</summary>
     public sealed record BoundRequireModifier(string Keyword, BoundPredicate Declaration);
 
-    /// <summary>`require [T]`: each declaration that matches, and could carry the attribute, has it.</summary>
+    /// <summary>`require attribute=T`: each declaration that matches, and could carry the attribute, has it.</summary>
     public sealed record BoundRequireAttribute(BoundAttributeType Attribute, BoundPredicate Declaration);
 
     /// <summary>
-    /// `require base X`: each declaration that matches, and could have a base class or interface,
+    /// `require base=X`: each declaration that matches, and could have a base class or interface,
     /// has one, at any depth, that matches <paramref name="Type"/>.
     /// </summary>
     /// <param name="Type">X: tests each base type on its own.</param>
@@ -251,7 +251,7 @@ namespace Nosfy.Compiler.Binding
     public sealed record BoundRequireRelation(BoundPredicate Type, string Target, BoundPredicate Declaration, ImmutableArray<string> Variables, ImmutableArray<BoundTypeBinding> Bindings);
 
     /// <summary>
-    /// A `base N` line under a `require base`'s `on`, where N's type arguments bind type variables:
+    /// A `base=N` filter in a `where` of a `require base=`'s `on`, where N's type arguments bind type variables:
     /// each construction of N among the declaration's base classes and interfaces binds them to
     /// its type arguments.
     /// </summary>
@@ -291,12 +291,17 @@ namespace Nosfy.Compiler.Binding
 
     /// <summary>An attribute type's name, which may leave out the "Attribute" suffix.</summary>
     /// <param name="Reference">As for <see cref="BoundSymbolPredicate.Reference"/>.</param>
-    public sealed record BoundAttributeType(string Reference, TextSpan Span);
+    /// <param name="Derived">Whether it is written `any(A)`, so the attributes deriving from A count too.</param>
+    public sealed record BoundAttributeType(string Reference, TextSpan Span, bool Derived = false)
+    {
+        /// <summary>The reference as the engine's attribute effects and fixes take it: after "+" when <see cref="Derived"/>.</summary>
+        public string Encoded => (Derived ? "+" : "") + Reference;
+    }
 
     /// <summary>
     /// A test over a symbol. A `reference`'s tests test the referenced symbol, and `inside` tests
-    /// the declarations around the occurrence. Selectors and the operands of `base`, `returns`,
-    /// `declared in` and `via` test a symbol on its own.
+    /// the declarations around the occurrence. Selectors and the values of `base=`, `return=`,
+    /// `declared_in=` and `via` test a symbol on its own.
     /// </summary>
     public union BoundPredicate(
         BoundSymbolPredicate,
@@ -310,6 +315,7 @@ namespace Nosfy.Compiler.Binding
         BoundDeclaredInPredicate,
         BoundGlobPredicate,
         BoundAttributePredicate,
+        BoundAttributeTypePredicate,
         BoundCustomPredicate,
         BoundParametersPredicate,
         BoundModifierPredicate,
@@ -327,7 +333,7 @@ namespace Nosfy.Compiler.Binding
     /// <param name="Arguments">
     /// The names its type arguments mention, nested ones included, each of which must be a type.
     /// The reference carries the arguments themselves, as in "Contoso.IHandler`2[Contoso.Command,_]",
-    /// where "_" is any type.
+    /// where "_" is any type, and each argument is a type test as for <see cref="BoundTypeName.Reference"/>.
     /// </param>
     public sealed record BoundSymbolPredicate(string Reference, TextSpan Span, ImmutableArray<BoundName> Arguments);
 
@@ -355,10 +361,10 @@ namespace Nosfy.Compiler.Binding
 
     public sealed record BoundRelationPredicate(BoundRelation Relation, BoundPredicate Operand);
 
-    /// <summary>`inside P`: a declaration around the occurrence, the one it is in included, matches the operand.</summary>
+    /// <summary>`inside P`: a declaration around the occurrence, the one it is in included, matches the operand. `not inside P` is its negation.</summary>
     public sealed record BoundInPredicate(BoundPredicate Operand);
 
-    /// <summary>`declared in P`: a declaration around the symbol, the symbol itself not included, matches the operand.</summary>
+    /// <summary>`declared_in=P`: a declaration around the symbol, the symbol itself not included, matches the operand.</summary>
     public sealed record BoundDeclaredInPredicate(BoundPredicate Operand);
 
     /// <summary>A dotted pattern with wildcards, matched against fully qualified names.</summary>
@@ -366,27 +372,34 @@ namespace Nosfy.Compiler.Binding
     /// <param name="Span">Where the pattern is written in the rules file.</param>
     public sealed record BoundGlobPredicate(ImmutableArray<string> Parts, TextSpan Span);
 
-    /// <summary>`[T]`: the declaration has an attribute of type T, or of a type deriving from it.</summary>
-    public sealed record BoundAttributePredicate(BoundAttributeType Attribute);
+    /// <summary>`attribute=T`: the declaration has an attribute whose type <paramref name="Type"/> matches.</summary>
+    public sealed record BoundAttributePredicate(BoundPredicate Type);
+
+    /// <summary>An attribute's name in `attribute=`: the attribute type it names, exactly.</summary>
+    public sealed record BoundAttributeTypePredicate(BoundAttributeType Attribute);
 
     /// <summary>
-    /// A parameter list, as in `M(string)` or `M(.., T, ..)`: a method or indexer whose parameter
-    /// types match the pattern in order.
+    /// A parameter list, as in `M(string)` or `parameters=(.., T, ..)`: a method or indexer whose
+    /// parameter types match the pattern in order.
     /// </summary>
-    /// <param name="Pattern">Each a type, or null for `..`, any run of parameters.</param>
+    /// <param name="Pattern">Each a type test, or null for `..`, any run of parameters.</param>
     public sealed record BoundParametersPredicate(ImmutableArray<BoundTypeName?> Pattern);
 
-    /// <summary>A type's name, as in a parameter list.</summary>
-    /// <param name="Reference">As for <see cref="BoundSymbolPredicate.Reference"/>.</param>
-    /// <param name="Arguments">As for <see cref="BoundSymbolPredicate.Arguments"/>.</param>
+    /// <summary>A type test, as in a parameter list.</summary>
+    /// <param name="Reference">
+    /// The test in the engine's encoding, as for a type argument: a name as for
+    /// <see cref="BoundSymbolPredicate.Reference"/>, "_", or alternatives joined by "|", each of
+    /// which may be "+(T)" for any(T), "^(T)" for base(T), "!(T)" for not(T) or "#kind".
+    /// </param>
+    /// <param name="Arguments">The names the test mentions, each of which must be a type.</param>
     public sealed record BoundTypeName(string Reference, TextSpan Span, ImmutableArray<BoundName> Arguments);
 
-    /// <summary>`custom Name`: a static method on the generated analyzer's partial class.</summary>
+    /// <summary>`custom=Name`: a static method on the generated analyzer's partial class.</summary>
     /// <param name="Form">How the method is called, by its signature.</param>
     /// <param name="Span">Where the method's name is written in the rules file.</param>
     public sealed record BoundCustomPredicate(string Method, CustomForm Form, TextSpan Span);
 
-    /// <summary>`modifier M` as a test: a declaration of the symbol spells the keyword.</summary>
+    /// <summary>`modifier=M` as a test: a declaration of the symbol spells the keyword.</summary>
     public sealed record BoundModifierPredicate(string Keyword);
 
     /// <summary>Name tests as a test: the symbol's simple name passes them.</summary>

@@ -1,5 +1,5 @@
 rule SIN001 "Not a reference"
-    forbid [System.Obsolete]
+    forbid attribute=System.Obsolete
 
     fix "Swap it"
         substitute `global::System.ObsoleteAttribute`
@@ -71,7 +71,7 @@ rule SIN011 "A global:: name in an interpolation hole"
 rule SIN012 "A rename with a todo"
     require suffix="Async"
         on method
-            returns System.Threading.Tasks.Task
+            where return=System.Threading.Tasks.Task
 
     fix "Rename"
         substitute "{name}$todo(\"Pick a suffix\")"
@@ -79,7 +79,7 @@ rule SIN012 "A rename with a todo"
 rule SIN013 "A rename that isn't a name"
     require suffix="Async"
         on method
-            returns System.Threading.Tasks.Task
+            where return=System.Threading.Tasks.Task
 
     fix "Rename"
         substitute "{name} Async"

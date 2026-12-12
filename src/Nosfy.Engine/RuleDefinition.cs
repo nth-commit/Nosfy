@@ -91,7 +91,7 @@ namespace Nosfy.Engine
     public sealed class ForbidAttribute : RuleEffect
     {
         /// <param name="declaration">Tests the declaration the attribute is attached to; its `in` starts at that declaration.</param>
-        /// <param name="attribute">The attribute type's name, as for <see cref="SymbolPredicate.Attribute"/>.</param>
+        /// <param name="attribute">The attribute type's name, as for <see cref="SymbolPredicate.AttributeType"/>, after "+" for one written <c>any(A)</c>.</param>
         public ForbidAttribute(SymbolPredicate declaration, string attribute)
         {
             Declaration = declaration;
@@ -141,7 +141,7 @@ namespace Nosfy.Engine
     /// </summary>
     public sealed class RequireAttribute : RuleEffect
     {
-        /// <param name="attribute">The attribute type's name, as for <see cref="SymbolPredicate.Attribute"/>.</param>
+        /// <param name="attribute">The attribute type's name, as for <see cref="SymbolPredicate.AttributeType"/>, after "+" for one written <c>any(A)</c>.</param>
         public RequireAttribute(SymbolPredicate declaration, string attribute)
         {
             Declaration = declaration;

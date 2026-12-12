@@ -3,14 +3,14 @@
 // error is reported once, in the selector.
 
 selector Controller
-    base Microsoft.AspNetCore.Mvc.ControllerBase
+    base=Microsoft.AspNetCore.Mvc.ControllerBase
 
     example ```
         public class [|OrdersController|] { }
         ```
 
 selector ApiController
-    Controller
+    is=Controller
     access=public
 
     example ```
@@ -19,7 +19,8 @@ selector ApiController
 
 rule FLT001 "Uses the selector"
     forbid reference System.Console
-        inside Controller
+        inside class
+            where is=Controller
 
     example ```
         public class OrdersController
@@ -29,7 +30,7 @@ rule FLT001 "Uses the selector"
         ```
 
 selector Fine
-    class
+    is=class
 
     example ```
         public class [|Order|] { }

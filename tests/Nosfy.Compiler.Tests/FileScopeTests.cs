@@ -14,7 +14,8 @@ namespace Nosfy.Compiler.Tests
 
 rule TST001 ""Console only in tests""
     forbid reference System.Console
-        outside file=""*Tests.cs""
+        not inside any
+            where file=""*Tests.cs""
 ";
 
         [Fact]
@@ -42,7 +43,7 @@ rule TST001 ""Console only in tests""
         }
 
         [Fact]
-        public async Task A_selector_under_outside_tests_the_occurrences_document_too()
+        public async Task A_selector_under_not_inside_tests_the_occurrences_document_too()
         {
             const string rules = @"namespace Contoso.Checks
 
@@ -50,7 +51,8 @@ selector TestCode = file=""*Tests.cs""
 
 rule TST002 ""Console only in tests""
     forbid reference System.Console
-        outside TestCode
+        not inside any
+            where is=TestCode
 ";
             var analyzer = GeneratorTests.BuildAnalyzerFromText("FileScope.nosfy", rules);
             var diagnostics = await GeneratorTests.Analyze(

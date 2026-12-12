@@ -1,37 +1,45 @@
-error NOSFY003 (4,29): 'custom Missing' calls a static method Missing on the partial class Contoso.Custom.Invalid, and it has none; add one such as 'static bool Missing(ISymbol symbol)'
-   4 |     forbid reference custom Missing
-     |                             ^^^^^^^
+error NOSFY003 (5,22): 'custom=Missing' calls a static method Missing on the partial class Contoso.Custom.Invalid, and it has none; add one such as 'static bool Missing(ISymbol symbol)' or 'static bool Missing(Reference reference)'
+   5 |         where custom=Missing
+     |                      ^^^^^^^
 
-error NOSFY003 (7,29): 'custom Counts' can't call static int Counts(ISymbol symbol); it calls 'static bool Counts(ISymbol symbol)' or 'static bool Counts(Reference reference)', or a 'static Func<ISymbol, bool> Counts(Compilation compilation)' or 'static Func<Reference, bool> Counts(Compilation compilation)' that returns the test
-   7 |     forbid reference custom Counts
-     |                             ^^^^^^
+error NOSFY003 (9,22): 'custom=Counts' can't call static int Counts(ISymbol symbol); it calls 'static bool Counts(ISymbol symbol)' or 'static bool Counts(Reference reference)', or a 'static Func<ISymbol, bool> Counts(Compilation compilation)' or 'static Func<Reference, bool> Counts(Compilation compilation)' that returns the test
+   9 |         where custom=Counts
+     |                      ^^^^^^
 
-error NOSFY003 (10,29): 'custom Instance' can't call bool Instance(ISymbol symbol); it calls 'static bool Instance(ISymbol symbol)' or 'static bool Instance(Reference reference)', or a 'static Func<ISymbol, bool> Instance(Compilation compilation)' or 'static Func<Reference, bool> Instance(Compilation compilation)' that returns the test
-  10 |     forbid reference custom Instance
-     |                             ^^^^^^^^
-
-error NOSFY003 (13,29): 'custom Overloaded' could call more than one overload of Overloaded (static Func<ISymbol, bool> Overloaded(Compilation compilation), static bool Overloaded(ISymbol symbol)); keep one
-  13 |     forbid reference custom Overloaded
-     |                             ^^^^^^^^^^
-
-error NOSFY003 (16,12): 'custom InAsync' takes a Reference, which tests the occurrence itself, so it follows 'where', as in 'where custom InAsync'; here it tests a symbol, so take an ISymbol instead
-  16 |     custom InAsync
-     |            ^^^^^^^
-
-error NOSFY003 (23,23): 'custom InAsync' takes a Reference, which tests the occurrence itself, so it follows 'where', as in 'where custom InAsync'; here it tests a symbol, so take an ISymbol instead
-  23 |         inside custom InAsync
-     |                       ^^^^^^^
-
-error NOSFY003 (27,19): 'custom InAsync' takes a Reference, which tests the occurrence itself, so it follows 'where', as in 'where custom InAsync'; here it tests a symbol, so take an ISymbol instead
-  27 |         on custom InAsync
-     |                   ^^^^^^^
-
-error NOSFY003 (36,22): 'where' tests the occurrence itself, so its 'custom IsDomain' takes a Reference, as in 'static bool IsDomain(Reference reference)'; to test the referenced symbol, put 'custom IsDomain' under the occurrence
-  36 |         where custom IsDomain
+error NOSFY003 (13,22): 'custom=Instance' can't call bool Instance(ISymbol symbol); it calls 'static bool Instance(ISymbol symbol)' or 'static bool Instance(Reference reference)', or a 'static Func<ISymbol, bool> Instance(Compilation compilation)' or 'static Func<Reference, bool> Instance(Compilation compilation)' that returns the test
+  13 |         where custom=Instance
      |                      ^^^^^^^^
 
-error NOSFY003 (40,16): 'custom InAsync' takes a Reference, which tests the occurrence itself, so it follows 'where', as in 'where custom InAsync'; here it tests a symbol, so take an ISymbol instead
-  40 |         custom InAsync
-     |                ^^^^^^^
+error NOSFY003 (17,22): 'custom=Overloaded' could call more than one overload of Overloaded (static Func<ISymbol, bool> Overloaded(Compilation compilation), static bool Overloaded(ISymbol symbol)); keep one
+  17 |         where custom=Overloaded
+     |                      ^^^^^^^^^^
+
+error NOSFY003 (20,12): 'custom=InAsync' takes a Reference; a selector tests a symbol, so it takes an ISymbol
+  20 |     custom=InAsync
+     |            ^^^^^^^
+
+error NOSFY003 (29,26): 'custom=InAsync' takes a Reference; under 'inside' it tests each declaration around the occurrence, so it takes an ISymbol
+  29 |             where custom=InAsync
+     |                          ^^^^^^^
+
+error NOSFY003 (34,22): 'custom=InAsync' takes a Reference; an unindented 'where' of a part tests the declaration that owns it, so it takes an ISymbol
+  34 |         where custom=InAsync
+     |                      ^^^^^^^
+
+error NOSFY003 (49,22): 'custom=InAsync' takes a Reference, so it can't be a side of 'or'; for either, use a 'case' for each
+  49 |         where custom=InAsync or is=System.Console.WriteLine
+     |                      ^^^^^^^
+
+error NOSFY003 (57,22): 'custom=Either' has overloads for ISymbol and Reference, and here it could call either; keep one, or give them different names
+  57 |         where custom=Either
+     |                      ^^^^^^
+
+error NOSFY003 (61,22): 'custom=InAsync' takes a Reference; the lines of a 'conversion' test the value's type, so it takes an ISymbol
+  61 |         where custom=InAsync
+     |                      ^^^^^^^
+
+error NOSFY001 (70,22): Expected '=', found identifier 'InAsync'; write 'custom=' and the value, with nothing between, as in 'custom=InAsyncCode'
+  70 |         where custom InAsync
+     |                      ^^^^^^^
 
 No analyzer generated.

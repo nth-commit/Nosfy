@@ -6,7 +6,7 @@
 rule REN001 "Awaitable methods end with Async"
     require suffix="Async"
         on method
-            returns any System.Threading.Tasks.Task
+            where return=any(System.Threading.Tasks.Task)
 
     fix "Add Async to {declaration}"
         substitute "{name}Async"
@@ -31,12 +31,13 @@ rule REN001 "Awaitable methods end with Async"
             ```
 
 selector Handler
-    class
+    is=class
     suffix="Handler"
 
 rule REN002 "Request handlers are sealed"
     require modifier=sealed
-        on Handler
+        on class
+            where is=Handler
 
     fix "Call it a processor"
         substitute "{name}Processor"

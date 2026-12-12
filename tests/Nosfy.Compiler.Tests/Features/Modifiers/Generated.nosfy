@@ -7,7 +7,8 @@ target "net8.0"
 // implementation, isn't reported by 'require'.
 
 rule GEN001 "Public constructors"
-    forbid reference constructor access=public
+    forbid reference constructor
+        where access=public
 
     example "a written constructor and a generated one are both public" ```
         public class Written
@@ -28,7 +29,8 @@ rule GEN001 "Public constructors"
         ```
 
 rule GEN003 "Virtual methods, as written"
-    forbid reference method modifier=virtual
+    forbid reference method
+        where modifier=virtual
 
     example "a record's generated Equals writes nothing" ```
         public record Order(int Id);

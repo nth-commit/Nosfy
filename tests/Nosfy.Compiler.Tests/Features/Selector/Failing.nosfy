@@ -1,5 +1,5 @@
 selector Classes
-    class
+    is=class
 
     example "a marked name the selector doesn't match" ```
         public class [|Order|]

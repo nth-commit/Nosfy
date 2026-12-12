@@ -136,7 +136,7 @@ namespace Nosfy.Compiler.Binding
             }
 
             // Inline code: after its opening backtick, one value character is one source character.
-            if (template.Kind is TokenKind.InlineCode or TokenKind.AttributeCode)
+            if (template.Kind is TokenKind.InlineCode)
             {
                 return Math.Min(template.Span.Start + 1 + valueOffset, Math.Max(template.Span.Start, template.Span.End - 1));
             }

@@ -36,7 +36,7 @@ rule ALI003 "In a pattern"
         ```
 
 rule ALI004 "The whole name, where a name is expected"
-    forbid [Obsolete]
+    forbid attribute=Obsolete
 
     example ```
         [[|System.Obsolete|]]

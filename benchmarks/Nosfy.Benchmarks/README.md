@@ -55,7 +55,7 @@ The two tools read a ban differently:
 | | BannedApiAnalyzers | Nosfy |
 |---|---|---|
 | Method entry | One overload, named by its documentation comment ID | Every overload |
-| Type entry | The type, and each use of its members | The type alone. `Banned.nosfy` adds `declared in BannedType` to ban the members |
+| Type entry | The type, and each use of its members | The type alone. `Banned.nosfy` adds `declared_in(BannedType)` to ban the members |
 | Type written in a declaration (a field, parameter, local or return type), a cast or a type pattern | Not reported | Reported |
 | Banned type as a type argument of a called member's type, as in `Action<StringBuilder, T>.Invoke` | Reported | Not reported |
 | Name in a documentation comment, as in `<see cref="Console"/>` | Reported | Not reported |
@@ -98,7 +98,7 @@ The two tables measure different things. Analyzer time counts the operation tree
 Nosfy binds a simple name only when the name's spelling can refer to a banned API. Two kinds of entry match names of any spelling:
 
 - A struct or a class that isn't static. `var` and inferred type arguments can stand for it without naming it.
-- A `declared in` test, which `Banned.nosfy` uses to ban the members of the banned types.
+- A `declared_in()` value, which `Banned.nosfy` uses to ban the members of the banned types.
 
 Before the syntax redesign a type entry also matched the types deriving from it or implementing it, which can have any name, so a class that isn't sealed, or an interface, matched names of any spelling too. `any X` keeps that meaning.
 

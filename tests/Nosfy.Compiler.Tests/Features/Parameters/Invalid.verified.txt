@@ -2,12 +2,12 @@ error NOSFY003 (2,46): '(..)' holds for every parameter list; leave it out, or l
    2 |     forbid reference System.Console.WriteLine(.., ..)
      |                                              ^^^^^^^^
 
-error NOSFY003 (5,49): '_' stands for any type argument; a parameter list names each type
-   5 |     forbid reference System.String.Join(string, _)
-     |                                                 ^
+error NOSFY003 (8,45): A parameter list tests a type, and 'method' is a kind of member
+   8 |     forbid reference System.String.Join(.., method, ..)
+     |                                             ^^^^^^
 
-error NOSFY001 (8,45): Expected '..' or a name, found 'class'; a parameter list holds parameter types and '..', as in 'Join(.., char, ..)'
-   8 |     forbid reference System.String.Join(.., class, ..)
+error NOSFY003 (11,45): A selector is a whole value, so 'Texts' can't stand in a parameter list; write the types, joined with '|'
+  11 |     forbid reference System.String.Join(.., Texts, ..)
      |                                             ^^^^^
 
 No analyzer generated.

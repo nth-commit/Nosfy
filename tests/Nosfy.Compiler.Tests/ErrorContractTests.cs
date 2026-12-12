@@ -36,34 +36,33 @@ namespace Nosfy.Compiler.Tests
             const string text =
                 "rule BAD1 \"Title\"\n" +
                 "    forbid reference System.Console\n" +
-                "        inside method\n" +
+                "        where is=System.Console\n" +
                 "            ,\n" +
                 "            not modifier=abstract\n";
 
             var result = Parser.Parse(text);
 
-            Assert.Equal(new[] { "NOSFY001 4:13 ',' Expected a test, such as a name, a kind or 'modifier=static', found ','" }, Describe(text, result));
-            Assert.Equal("reference(System.Console); inside(method [error; not(modifier=abstract)])", ParserTests.Show(result.File.Rules[0].RuleBody!.Effect!));
+            Assert.Equal(new[] { "NOSFY001 4:13 ',' Expected a filter, such as 'is=class' or 'modifier=static', found ','" }, Describe(text, result));
+            Assert.Equal("reference(System.Console); where(is=System.Console [error; not(modifier=abstract)])", ParserTests.Show(result.File.Rules[0].RuleBody!.Effect!));
         }
 
         [Fact]
-        public void A_broken_either_operand_keeps_the_other_operands()
+        public void A_broken_filter_line_keeps_the_other_lines()
         {
             const string text =
                 "selector Data\n" +
-                "    either\n" +
-                "        any DbContext\n" +
-                "        any ,\n" +
-                "        any System.Data.IDbConnection\n";
+                "    is=any(DbContext)\n" +
+                "    is=any(,)\n" +
+                "    is=any(System.Data.IDbConnection)\n";
 
             var result = Parser.Parse(text);
 
             Assert.Single(result.Diagnostics);
-            Assert.Equal("either [any(DbContext); error; any(System.Data.IDbConnection)]", ParserTests.Show(result.File.Selectors[0].TestLines));
+            Assert.Equal("is=any(DbContext); error; is=any(System.Data.IDbConnection)", ParserTests.Show(result.File.Selectors[0].FilterLines));
         }
 
         [Theory]
-        [InlineData("rule BAD1 \"Title\"\n    forbid reference System.Console\n        inside\n", "NOSFY001 3:15 '' Expected a test, such as a name, a kind or 'modifier=static', found the end of the line")]
+        [InlineData("rule BAD1 \"Title\"\n    forbid reference System.Console\n        inside\n", "NOSFY001 3:15 '' Expected a kind or a name, such as 'class' or 'Contoso.Domain.*', found the end of the line")]
         [InlineData("rule BAD1\n    forbid reference System.Console\n", "NOSFY001 1:10 '' Expected a rule title, found the end of the line")]
         [InlineData("rule BAD1 \"Title\"\n    forbid reference System.\n", "NOSFY001 2:29 '' Expected a name, found the end of the line")]
         public void A_missing_token_is_reported_after_the_token_before_it(string rules, string expected)
@@ -160,7 +159,7 @@ namespace Nosfy.Compiler.Tests
         [Theory]
         [InlineData(
             "selector S\n    example ```\n        class [|C|] { }\n        ```\n",
-            "NOSFY001 2:5 '' Expected '=' and a test, or at least one test on the lines indented under the selector")]
+            "NOSFY001 2:5 '' Expected '=' and a filter, as in 'selector Handler = is=class', or lines of filters indented under the selector")]
         [InlineData(
             "rule BAD1 \"Title\"\n    forbid reference System.Console\nnamespace Contoso\n",
             "NOSFY001 3:1 'namespace' Expected 'alias', 'rule', 'selector', 'prelude', 'target', 'package' or 'assembly', found 'namespace'")]

@@ -23,7 +23,7 @@ error NOSFY001 (9,10): Expected '=', as in 'alias Mvc = Microsoft.AspNetCore.Mvc
      |          ^^^^^^
 
 error NOSFY003 (11,10): An alias is already named 'Orders'; a selector needs a name of its own
-  11 | selector Orders = class
+  11 | selector Orders = is=class
      |          ^^^^^^
 
 No analyzer generated.

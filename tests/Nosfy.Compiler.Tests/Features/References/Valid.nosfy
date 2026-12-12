@@ -60,13 +60,14 @@ prelude ```
     }
     ```
 
-selector Infra = Contoso.Infra.**
+selector Infra = is=Contoso.Infra.**
 
 rule REF001 "The app doesn't use infrastructure"
     message "{member} uses {symbol}"
 
-    forbid reference Infra
+    forbid reference any
         inside Contoso.App.**
+        where is=Infra
 
     example "operators, conversions and indexers" ```
         using Contoso.Infra;
@@ -153,8 +154,8 @@ rule REF002 "The app doesn't use infrastructure types"
     message "{member} uses {symbol}"
 
     forbid reference type
-        Infra
         inside Contoso.App.**
+        where is=Infra
 
     example "var, new(), new[] and generic method calls infer a type" ```
         using Contoso.Composition;

@@ -7,7 +7,8 @@ rule REQ002 "A kind that can't spell the keyword"
 
 rule REQ003 "A selector's kinds"
     require modifier=async
-        on Types
+        on type
+        where is=Types
 
 rule REQ004 "A reference to require"
     require reference System.Console
@@ -19,11 +20,7 @@ rule REQ005 "Const"
 
 rule REQ008 "Forbid on a kind that can't spell it"
     forbid modifier=virtual
-        on either
-            class
-            struct
+        on class
+        on struct
 
-selector Types
-    either
-        class
-        interface
+selector Types = is=class|interface

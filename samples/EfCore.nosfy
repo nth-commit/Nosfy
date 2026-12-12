@@ -2,7 +2,7 @@
 //
 // EF001 flags a query that runs on the calling thread. Its first case flags a query used as a
 // sequence, and its second the operators that run a query and return its result. Code inside an
-// expression tree is translated to SQL and never runs, so both cases skip it with `outside expression`.
+// expression tree is translated to SQL and never runs, so both cases skip it with `not inside expression`.
 // Queryable's own operators take some sequences as IEnumerable, as Join and Union take their
 // second, and translate them to SQL too, so the first case skips those with `not via`.
 
@@ -40,24 +40,23 @@ prelude ```
 
 // Operators that run the query and return its result. The ones that return IQueryable only build it.
 selector QueryOperator
-    either
-        Queryable.First or Queryable.FirstOrDefault
-        Queryable.Single or Queryable.SingleOrDefault
-        Queryable.Last or Queryable.LastOrDefault
-        Queryable.ElementAt or Queryable.ElementAtOrDefault
-        Queryable.Any or Queryable.All
-        Queryable.Count or Queryable.LongCount
-        Queryable.Contains
-        Queryable.Min or Queryable.Max
-        Queryable.Sum or Queryable.Average
+    is=Queryable.First|Queryable.FirstOrDefault|
+        Queryable.Single|Queryable.SingleOrDefault|
+        Queryable.Last|Queryable.LastOrDefault|
+        Queryable.ElementAt|Queryable.ElementAtOrDefault|
+        Queryable.Any|Queryable.All|
+        Queryable.Count|Queryable.LongCount|
+        Queryable.Contains|
+        Queryable.Min|Queryable.Max|
+        Queryable.Sum|Queryable.Average
 
 rule EF001 "Run queries asynchronously"
     because "A query that runs synchronously blocks the calling thread until the database answers."
 
     case
         message "{from} is enumerated synchronously as {to}; use ToListAsync or AsAsyncEnumerable"
-        forbid conversion any System.Linq.IQueryable to any System.Collections.IEnumerable
-            outside expression
+        forbid conversion any(System.Linq.IQueryable) to any(System.Collections.IEnumerable)
+            not inside expression
             not via Queryable.*
 
         example ```
@@ -127,8 +126,9 @@ rule EF001 "Run queries asynchronously"
 
     case
         message "{symbol} runs the query synchronously; use its Async counterpart"
-        forbid reference QueryOperator
-            outside expression
+        forbid reference method
+            not inside expression
+            where is=QueryOperator
 
         example ```
             public class Orders

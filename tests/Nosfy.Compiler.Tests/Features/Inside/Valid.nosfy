@@ -2,7 +2,7 @@ target "net8.0"
 
 // `inside` on an effect tests the declarations around each reference: the innermost one, and
 // every one around it up to the namespaces. A reference belongs to the declaration it is written
-// in or attached to. `outside` holds where `inside` doesn't.
+// in or attached to. `not inside` holds where `inside` doesn't.
 
 prelude ```
     namespace Contoso.Orders
@@ -169,7 +169,7 @@ rule IN007 "In a namespace"
 
 rule IN008 "Not in a method"
     forbid reference System.Console
-        outside method
+        not inside method
 
     example ```
         using System;
@@ -183,12 +183,13 @@ rule IN008 "Not in a method"
         ```
 
 selector OrdersApi
-    class
-    declared in Contoso.Orders
+    is=class
+    declared_in=Contoso.Orders
 
 rule IN009 "Inside a selector"
     forbid reference System.Console
-        inside OrdersApi
+        inside class
+            where is=OrdersApi
 
     example ```
         namespace Contoso.Orders

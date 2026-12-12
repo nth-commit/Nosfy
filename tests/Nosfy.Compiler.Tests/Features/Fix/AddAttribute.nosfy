@@ -9,12 +9,12 @@
 // A fix's actions apply in order, as one code action.
 
 rule ADD001 "DTOs are serializable"
-    require [System.Serializable]
+    require attribute=System.Serializable
         inside Contoso.Dtos.**
         on class
 
     fix "Mark {declaration} [Serializable]"
-        add [global::System.Serializable]
+        add `[global::System.Serializable]`
 
         example ```
             namespace Contoso.Dtos;
@@ -34,10 +34,11 @@ rule ADD001 "DTOs are serializable"
 
 rule ADD002 "Console only in code the debugger skips"
     forbid reference System.Console
-        outside [System.Diagnostics.DebuggerNonUserCode]
+        not inside any
+            where attribute=System.Diagnostics.DebuggerNonUserCode
 
     fix "Mark {member}"
-        add [global::System.Diagnostics.DebuggerNonUserCode] to member
+        add `[global::System.Diagnostics.DebuggerNonUserCode]` to member
 
         example "on the member around the reference" ```
             public class Greeter
@@ -56,7 +57,7 @@ rule ADD002 "Console only in code the debugger skips"
             ```
 
     fix "Mark the type"
-        add [global::System.Diagnostics.DebuggerNonUserCode] to type
+        add `[global::System.Diagnostics.DebuggerNonUserCode]` to type
 
         example "on the type around the reference" ```
             public class Greeter
@@ -79,7 +80,7 @@ rule ADD003 "Read the clock in UTC"
 
     fix "Use UtcNow and say so"
         substitute `global::System.DateTime.UtcNow`
-        add [global::System.ComponentModel.Description("Reads the clock in UTC")]
+        add `[global::System.ComponentModel.Description("Reads the clock in UTC")]`
 
         example "the second action finds the member after the first changed it" ```
             public class Clock
@@ -100,10 +101,11 @@ rule ADD003 "Read the clock in UTC"
 
 rule ADD004 "Console only in code the debugger steps over"
     forbid reference System.Console
-        outside [System.Diagnostics.DebuggerStepThrough]
+        not inside any
+            where attribute=System.Diagnostics.DebuggerStepThrough
 
     fix "Mark {member}"
-        add [global::System.Diagnostics.DebuggerNonUserCode, global::System.Diagnostics.DebuggerStepThrough]
+        add `[global::System.Diagnostics.DebuggerNonUserCode, global::System.Diagnostics.DebuggerStepThrough]`
 
         example "several attributes in one pair of brackets" ```
             public class Greeter
@@ -123,10 +125,11 @@ rule ADD004 "Console only in code the debugger steps over"
 
 rule ADD005 "Console only in code the debugger skips, said in brackets"
     forbid reference System.Console
-        outside [System.Diagnostics.DebuggerNonUserCode]
+        not inside any
+            where attribute=System.Diagnostics.DebuggerNonUserCode
 
     fix "Mark {member}"
-        add [global::System.Diagnostics.DebuggerNonUserCode, global::System.ComponentModel.Description("Writes to [stdout]")]
+        add `[global::System.Diagnostics.DebuggerNonUserCode, global::System.ComponentModel.Description("Writes to [stdout]")]`
 
         example "the template writes its own brackets" ```
             public class Greeter
@@ -146,11 +149,11 @@ rule ADD005 "Console only in code the debugger skips, said in brackets"
             ```
 
 rule ADD006 "Types say what they are"
-    require [System.ComponentModel.Description]
+    require attribute=System.ComponentModel.Description
         on class
 
     fix "Describe {declaration}"
-        add [global::System.ComponentModel.Description("The {name} type")]
+        add `[global::System.ComponentModel.Description("The {name} type")]`
 
         example "{name} is the flagged declaration's simple name" ```
             public class [|Order|] { }

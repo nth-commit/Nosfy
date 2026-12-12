@@ -3,7 +3,7 @@ target "net8.0"
 
 // Symbol kinds declared inside members, each tested against the same declarations.
 
-selector Parameters = parameter
+selector Parameters = is=parameter
 
     // Method, local function and lambda parameters.
     example ```
@@ -35,7 +35,7 @@ selector Parameters = parameter
         }
         ```
 
-selector TypeParameters = type_parameter
+selector TypeParameters = is=type_parameter
 
     // Type parameters of types and of methods.
     example ```
@@ -67,7 +67,7 @@ selector TypeParameters = type_parameter
         }
         ```
 
-selector Locals = local
+selector Locals = is=local
 
     // Variables, constants, foreach and catch variables, and pattern variables.
     example ```
@@ -99,7 +99,7 @@ selector Locals = local
         }
         ```
 
-selector LocalFunctions = local_function
+selector LocalFunctions = is=local_function
 
     example ```
         public class Parser<TResult>
@@ -130,7 +130,7 @@ selector LocalFunctions = local_function
         }
         ```
 
-selector LocalConstants = local modifier=const
+selector LocalConstants = is=local modifier=const
 
     // `const` matches constant locals as well as const fields.
     example ```

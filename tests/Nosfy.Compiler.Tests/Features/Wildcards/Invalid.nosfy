@@ -7,5 +7,5 @@ rule WLD002 "A lone double wildcard"
 rule WLD003 "Closed generics"
     forbid reference Contoso.**.List<int>
 
-// A kind and a name are two tests, and each test goes on a line of its own.
-selector EntryPoints = method Contoso.**.Main
+// A filter is key=value, so a name after a kind needs an 'is=' of its own.
+selector EntryPoints = is=method Contoso.**.Main

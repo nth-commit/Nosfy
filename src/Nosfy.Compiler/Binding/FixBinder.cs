@@ -92,12 +92,17 @@ namespace Nosfy.Compiler.Binding
                     return custom.Identifier is { } method ? BindCustomFix(method.Token) : failed;
                 case NosfyGrammar.SubstituteFixActionFixActionSyntax substitute:
                     return TemplateToken(substitute.Template) is { } template ? BindSubstitute(template, action.Node.Span, effect) : failed;
-                case NosfyGrammar.AddAttributeFixActionFixActionSyntax addAttribute:
-                    return addAttribute.AttributeCode is { } addTemplate ? BindAddAttribute(addTemplate.Token, addAttribute.FixPlace, action.Node.Span, effect) : failed;
+                case NosfyGrammar.AddCodeFixActionFixActionSyntax addCode:
+                    return addCode.Template?.Choice switch
+                    {
+                        NosfyGrammar.StringToken text => Fail<BoundFixAction>(Error(text.Token.Span, $"'add' takes the C# it inserts between backticks, as in 'add `[{(text.Text.Length > 0 ? text.Text : "System.Serializable")}]`'")),
+                        _ when TemplateToken(addCode.Template) is { } addTemplate => BindAddAttribute(addTemplate, addCode.FixPlace, action.Node.Span, effect),
+                        _ => failed,
+                    };
                 case NosfyGrammar.RemoveAttributeFixActionFixActionSyntax removeAttribute:
-                    return removeAttribute.TypeRef is { } typeRef
-                        ? from attribute in References.BindAttributeType(typeRef)
-                          from place in BindPlace(removeAttribute.FixPlace, effect, action.Node.Span, $"remove [{typeRef}]")
+                    return removeAttribute.SymbolTest is { } removedAttribute
+                        ? from attribute in References.BindOneAttribute(removedAttribute, "'remove attribute='", "write a 'remove' line for each")
+                          from place in BindPlace(removeAttribute.FixPlace, effect, action.Node.Span, $"remove attribute={removedAttribute}")
                           select (BoundFixAction)new BoundRemoveAttributeFix(attribute, place)
                         : failed;
                 case NosfyGrammar.AddModifierFixActionFixActionSyntax addModifier:
@@ -127,7 +132,7 @@ namespace Nosfy.Compiler.Binding
             action.Node.First(NosfyGrammar.Kind.Modifier) is { } modifier ? modifier.Words() : null;
 
         /// <summary>
-        /// `add [C#]` adds the attributes the brackets hold, one or several separated by commas.
+        /// `add` with C# adds the attributes its brackets hold, one or several separated by commas.
         /// Where a rule flags references it goes on the member around the reference (`to member`,
         /// the default) or its type (`to type`); otherwise on the flagged declaration.
         /// </summary>
@@ -158,7 +163,7 @@ namespace Nosfy.Compiler.Binding
                         depth--;
                         break;
                     case Microsoft.CodeAnalysis.CSharp.SyntaxKind.OpenBracketToken or Microsoft.CodeAnalysis.CSharp.SyntaxKind.CloseBracketToken when depth <= 0:
-                        return Fail<BoundFixAction>(Error(Templates.TemplatePlace(template, token.Span, 0, text.Length, map), "The brackets of 'add [...]' hold C# attributes, separated by commas, as in 'add [global::System.Obsolete]'"));
+                        return Fail<BoundFixAction>(Error(Templates.TemplatePlace(template, token.Span, 0, text.Length, map), "'add' takes C# attributes in one pair of brackets, separated by commas, as in 'add `[global::System.Obsolete]`'"));
                 }
             }
 
@@ -167,7 +172,7 @@ namespace Nosfy.Compiler.Binding
                 : text;
             if (attributes.Length == 0)
             {
-                return Fail<BoundFixAction>(Error(template.Span, "The brackets of 'add [...]' hold C# attributes, separated by commas, as in 'add [global::System.Obsolete]'"));
+                return Fail<BoundFixAction>(Error(template.Span, "'add' takes C# attributes in one pair of brackets, separated by commas, as in 'add `[global::System.Obsolete]`'"));
             }
 
             var before = bracketed ? "" : "[";
@@ -180,7 +185,7 @@ namespace Nosfy.Compiler.Binding
                 return Fail<BoundFixAction>(problems);
             }
 
-            return BindPlace(target, effect, span, $"add [{text}]").Select(place => (BoundFixAction)new BoundAddAttributeFix(TemplateBinder.ToFormat(attributes), place));
+            return BindPlace(target, effect, span, $"add `{text}`").Select(place => (BoundFixAction)new BoundAddAttributeFix(TemplateBinder.ToFormat(attributes), place));
         }
 
         /// <summary>A template's C# errors; without any, each `global::` that starts an interpolation hole.</summary>

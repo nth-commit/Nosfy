@@ -14,4 +14,4 @@ rule FIX002 "A method that isn't a fix"
 
 rule FIX003 "A condition calling a fix"
     forbid reference System.Console
-        where custom Rewrite
+        where custom=Rewrite

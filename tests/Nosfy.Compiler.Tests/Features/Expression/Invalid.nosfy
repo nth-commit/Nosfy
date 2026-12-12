@@ -1,6 +1,6 @@
 namespace Contoso.Expression
 
-// `expression` is a place an occurrence is written in, so it follows 'inside' or 'outside'.
+// `expression` is a place an occurrence is written in, so it follows 'inside' or 'not inside'.
 selector Translated = expression
 
 rule BAD001 "Expression among the reference's tests"
@@ -8,7 +8,7 @@ rule BAD001 "Expression among the reference's tests"
         expression
 
 rule BAD002 "Expression with an attribute occurrence"
-    forbid [System.ObsoleteAttribute]
+    forbid attribute=System.ObsoleteAttribute
         on method
         inside expression
 
@@ -18,4 +18,4 @@ rule BAD003 "Expression on a side of a conversion"
 rule BAD004 "Expression among the tests of 'inside'"
     forbid reference System.Console
         inside method
-            expression
+            where is=expression

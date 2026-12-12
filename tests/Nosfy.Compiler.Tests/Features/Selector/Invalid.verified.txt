@@ -2,28 +2,28 @@ error NOSFY003 (3,10): A selector named 'Controller' is already defined
    3 | selector Controller
      |          ^^^^^^^^^^
 
-error NOSFY001 (7,5): 'inside' is a clause of an effect, and a selector tests a symbol on its own; to test the declarations around it, write 'declared in', as in 'declared in Contoso.Domain'
+error NOSFY001 (7,5): 'inside' is a clause of an effect, and a selector tests a symbol on its own; to test the declarations around it, write 'declared_in=', as in 'declared_in=Contoso.Domain'
    7 |     inside Contoso.Orders
      |     ^^^^^^
 
-error NOSFY001 (10,10): 'on' is a clause of an effect, and a selector tests a symbol on its own; to test the declarations around it, write 'declared in', as in 'declared in Contoso.Domain'
-  10 |     base on class
-     |          ^^
+error NOSFY001 (10,27): 'on' is a clause of an effect, and a selector tests a symbol on its own; to test the declarations around it, write 'declared_in=', as in 'declared_in=Contoso.Domain'
+  10 |     base=System.Exception on class
+     |                           ^^
 
-error NOSFY003 (12,20): No selector or alias is named 'Missing'; write a symbol's full name, as in 'Contoso.Orders.Missing', or declare a selector, as in 'selector Missing = class'
-  12 | selector Unknown = Missing
-     |                    ^^^^^^^
+error NOSFY003 (12,23): No selector or alias is named 'Missing'; write a symbol's full name, as in 'Contoso.Orders.Missing', or declare a selector, as in 'selector Missing = is=class'
+  12 | selector Unknown = is=Missing
+     |                       ^^^^^^^
 
-error NOSFY001 (15,11): Expected the end of the line, found ','
-  15 |     class ,
-     |           ^
+error NOSFY001 (15,14): Expected the end of the line, found ','
+  15 |     is=class ,
+     |              ^
 
-error NOSFY001 (17,17): Expected a test, such as a name, a kind or 'modifier=static', found the end of the line
+error NOSFY001 (17,17): Expected a filter, such as 'is=class' or 'modifier=static', found the end of the line
   17 | selector Empty =
      |                 ^
 
-error NOSFY001 (20,5): A selector written with '=' has its test on that line, and only examples under it; to write its tests on lines of their own, leave out the '=' and indent them under the selector's name
-  20 |     struct
-     |     ^^^^^^
+error NOSFY001 (20,5): A selector written with '=' has its filters on that line, and only examples under it; to write its filters on lines of their own, leave out the '=' and indent them under the selector's name
+  20 |     is=struct
+     |     ^^
 
 No analyzer generated.

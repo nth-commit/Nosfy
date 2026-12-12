@@ -1,33 +1,33 @@
-warning NOSFY005 (19,29): 'custom IsObsolete' runs on every reference in the project. Refine the selection to reduce calls to the custom method.
-  19 |     forbid reference custom IsObsolete
-     |                             ^^^^^^^^^^
+warning NOSFY005 (21,22): 'custom=IsObsolete' runs on every reference in the project. A custom method is narrowed by the names on the reference's line and by the filters ANDed with it; name a type or member there to reduce calls to it.
+  21 |         where custom=IsObsolete
+     |                      ^^^^^^^^^^
 
-warning NOSFY005 (37,47): 'custom IsObsolete' runs on every reference in the project. Refine the selection to reduce calls to the custom method.
-  37 |     forbid reference System.Console or custom IsObsolete
-     |                                               ^^^^^^^^^^
+warning NOSFY005 (40,43): 'custom=IsObsolete' runs on every reference in the project. A custom method is narrowed by the names on the reference's line and by the filters ANDed with it; name a type or member there to reduce calls to it.
+  40 |         where is=System.Console or custom=IsObsolete
+     |                                           ^^^^^^^^^^
 
-warning NOSFY005 (40,22): 'custom IsObsolete' in selector Legacy runs on every reference in the project. Refine the selection to reduce calls to the custom method.
-  40 |     forbid reference Legacy
-     |                      ^^^^^^
+warning NOSFY005 (44,18): 'custom=IsObsolete' in selector Legacy runs on every reference in the project. A custom method is narrowed by the names on the reference's line and by the filters ANDed with it; name a type or member there to reduce calls to it.
+  44 |         where is=Legacy
+     |                  ^^^^^^
 
-warning NOSFY005 (44,23): 'custom IsObsolete' runs on every reference in the project. Refine the selection to reduce calls to the custom method.
-  44 |         inside custom IsObsolete
-     |                       ^^^^^^^^^^
+warning NOSFY005 (49,26): 'custom=IsObsolete' runs on every reference in the project. A custom method is narrowed by the names on the reference's line and by the filters ANDed with it; name a type or member there to reduce calls to it.
+  49 |             where custom=IsObsolete
+     |                          ^^^^^^^^^^
 
-reported UNN001 (warning) (31,26): Alone, it warns
-  31 |                 public [|Ledger|] Open() => new [|Ledger|]();
+reported UNN001 (warning) (33,26): Alone, it warns
+  33 |                 public [|Ledger|] Open() => new [|Ledger|]();
      |                          ^^^^^^
 
-reported UNN001 (warning) (31,51): Alone, it warns
-  31 |                 public [|Ledger|] Open() => new [|Ledger|]();
+reported UNN001 (warning) (33,51): Alone, it warns
+  33 |                 public [|Ledger|] Open() => new [|Ledger|]();
      |                                                   ^^^^^^
 
-reported UNN010 (warning) (79,26): Before a pattern, it runs after it
-  79 |                 public [|Ledger|] Open()
+reported UNN010 (warning) (87,26): Before a pattern, it runs after it
+  87 |                 public [|Ledger|] Open()
      |                          ^^^^^^
 
-reported UNN010 (warning) (82,34): Before a pattern, it runs after it
-  82 |                     return new [|Ledger|]();
+reported UNN010 (warning) (90,34): Before a pattern, it runs after it
+  90 |                     return new [|Ledger|]();
      |                                  ^^^^^^
 
 Examples: 2 passed, 0 failed.

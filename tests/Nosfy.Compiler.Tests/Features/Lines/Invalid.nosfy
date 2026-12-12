@@ -1,29 +1,22 @@
-// A test with an operand, a name or a pattern goes on a line of its own.
-selector WithName = class System.IO.File
+// A value has no spaces outside brackets.
+selector SpaceInValue = is=method return=any System.Exception
 
-selector WithBase = class base System.Exception
+selector SpacesAroundBar = is=class | struct
 
-selector FacetsApart = prefix="I" interface capitalization=pascal_case
+selector SpaceAfterEquals = is= class
 
-selector NotInFacets = type prefix="I" not capitalization=pascal_case
+// A filter is key=value.
+selector BareWord = class
 
-// 'not' before several facets takes them in parentheses.
-selector NotBeforeFacets = type not prefix="I" capitalization=pascal_case
+// Each side of 'or' is one filter, and a line with 'or' has nothing else.
+selector OrShared = is=method or is=property not modifier=static
 
-selector GroupWithoutNot = type (prefix="I" capitalization=pascal_case)
-
-// 'base' takes the rest of the line, so it is written once.
-selector TwoBases = base System.Exception or base System.Attribute
-
-rule SHI003 "A test after a clause"
+rule SHI003 "A filter line after a clause, without 'where'"
     forbid reference System.Console
         inside class
         not modifier=static
 
-// 'or' joins single tests.
-selector OrShared = method or property not modifier=static
-
-rule SHI001 "Tests under a part"
+rule SHI001 "A kind under a part"
     forbid modifier=static
         method
 
@@ -31,16 +24,23 @@ rule SHI002 "The occurrence stands alone on the verb's line"
     forbid modifier=static class
         on type
 
-// A 'not' in the operand of 'base', 'any' or 'declared in' would hold almost always.
-selector BaseNot = base not System.Exception
+// A 'not' inside 'base()', 'any()' or 'declared_in()' would hold almost always.
+selector BaseNot = is=base(not(System.Exception))
 
-selector BaseOrNot = base System.Exception or not base System.Attribute
+selector AnyNot = is=any(not(System.Exception))
 
-selector AnyNot = any not System.Exception
+selector DeclaredInNot = is=declared_in(not(Contoso.**.Orders))
 
-selector DeclaredInNot = declared in not Contoso.**.Orders
+// A negated 'base=' or 'declared_in=' value would hold almost always too.
+selector NegatedBase = base=not(System.Exception)
 
-selector DeclaredInOrNot = declared in Contoso.**.Lines or not Contoso.**.Orders
+selector NegatedDeclaredIn = declared_in=not(Contoso.**.Orders)
 
-// Two negated name tests mean "neither", so the second goes on a line of its own.
-selector TwoNegatedNames = type not (prefix="I") not (suffix="Impl")
+// A value continues on the next line only after '|', and only indented one level deeper.
+selector NotDeeper
+    is=System.Exception|
+    System.Attribute
+
+selector WithoutBar
+    is=System.Exception
+        System.Attribute

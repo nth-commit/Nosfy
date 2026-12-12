@@ -1,0 +1,21 @@
+error NOSFY001 (3,19): Expected a kind or a name, such as 'class' or 'Contoso.Domain.*', found the end of the line
+   3 |         not inside
+     |                   ^
+
+error NOSFY001 (7,32): Expected the end of the line, found identifier 'Contoso'; 'inside' takes a kind or a name; filters go after 'where', on a line of their own indented under it
+   7 |         not inside Contoso.Cli Contoso.Web
+     |                                ^^^^^^^
+
+error NOSFY001 (11,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found identifier 'outside'
+  11 |         outside Contoso.Cli
+     |         ^^^^^^^
+
+error NOSFY003 (16,20): A declaration isn't written in an expression lambda, so 'not inside expression' goes with 'reference' or 'conversion', and this effect flags an attribute
+  16 |         not inside expression
+     |                    ^^^^^^^^^^
+
+error NOSFY001 (20,13): 'inside not' holds almost everywhere; for "not inside a D", write 'not inside D'
+  20 |         not inside not Contoso.Cli
+     |             ^^^^^^^^^^
+
+No analyzer generated.

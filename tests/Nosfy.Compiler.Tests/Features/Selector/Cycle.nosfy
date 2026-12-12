@@ -2,22 +2,22 @@
 // is reported once, at the reference that closes it.
 
 selector Itself
-    class
-    not Itself
+    is=class
+    not is=Itself
 
-selector Ping = Pong or class
+selector Ping = is=Pong or is=class
 
-selector Pong = Ping
+selector Pong = is=Ping
 
 selector First
-    Second
+    is=Second
 
 selector Second
-    base Third
+    base=Third
 
 selector Third
-    declared in First
+    declared_in=First
 
 // Referring to a selector in a loop is fine on its own.
 selector Outside
-    Ping
+    is=Ping

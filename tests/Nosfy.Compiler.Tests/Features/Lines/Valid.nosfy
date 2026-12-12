@@ -4,11 +4,10 @@ prelude ```
     namespace Contoso.Tools { public class Entry { } }
     ```
 
-// Tests without an operand share a line, and each holds: a kind, an attribute,
-// 'modifier=', 'access=', 'file=' and a name's facets. A 'not' takes the one
-// test after it, or all of a name's facets.
+// Filters on a line each hold: 'is=', 'attribute=', 'modifier=', 'access=',
+// 'file=', a name's facets and the rest. A 'not' takes the one filter after it.
 
-selector TopLevel = type not nested
+selector TopLevel = is=type not is=nested
 
     example ```
         public class [|Outer|]
@@ -17,7 +16,7 @@ selector TopLevel = type not nested
         }
         ```
 
-selector ConcretePublic = class not modifier=abstract access=public
+selector ConcretePublic = is=class not modifier=abstract access=public
 
     example ```
         public class [|Order|] { }
@@ -25,29 +24,31 @@ selector ConcretePublic = class not modifier=abstract access=public
         internal class Helper { }
         ```
 
-selector NotInterfaceNamed = type not (prefix="I" capitalization=pascal_case)
+selector InterfaceNamed = prefix="I" capitalization=pascal_case
 
-    // The facets are one name test: 'IOrders' is it, 'Iorders' isn't.
+selector NotInterfaceNamed = is=type not is=InterfaceNamed
+
+    // The facets side by side are one name test: 'IOrders' is it, 'Iorders' isn't.
     example ```
         public interface IOrders { }
         public interface [|Iorders|] { }
         public class [|Order|] { }
         ```
 
-selector LeadingNot = not class access=public
+selector LeadingNot = not is=class access=public
 
-    // The 'not' takes 'class' alone.
+    // The 'not' takes 'is=class' alone.
     example ```
         public class Order { }
         public struct [|Money|] { }
         internal struct Point { }
         ```
 
-rule SHL001 "Tests narrow the occurrence beside the clauses"
+rule SHL001 "An unindented 'where' narrows the occurrence, after the clauses"
     forbid reference method
-        declared in System.Console
-        not access=private
-        inside method not modifier=static
+        inside method
+            where not modifier=static
+        where declared_in=System.Console not access=private
 
     example ```
         public class C
@@ -82,10 +83,10 @@ rule SHL002 "Two 'inside' lines"
         }
         ```
 
-rule SHL003 "Two 'outside' lines"
+rule SHL003 "Two 'not inside' lines"
     forbid reference System.Console
-        outside Contoso.Cli
-        outside Contoso.Tools
+        not inside Contoso.Cli
+        not inside Contoso.Tools
 
     example ```
         namespace Contoso.Api
@@ -113,9 +114,9 @@ rule SHL003 "Two 'outside' lines"
         }
         ```
 
-// 'base', 'any', 'returns' and 'declared in' take the rest of the line, as a
-// clause word does: 'base A or B' is a type with either base.
-selector ExceptionOrAttribute = base System.ArgumentException or System.Attribute
+// A value with '|' holds when one of its alternatives does: 'base=A|B' is a type
+// with either base.
+selector ExceptionOrAttribute = base=System.ArgumentException|System.Attribute
 
     example ```
         public class [|BadName|] : System.ArgumentException { }
@@ -123,8 +124,8 @@ selector ExceptionOrAttribute = base System.ArgumentException or System.Attribut
         public class Plain { }
         ```
 
-// Put a 'base' test last to join it with another test by 'or'.
-selector PlainOrDerived = **.Plain or base System.Attribute
+// 'or' joins single filters.
+selector PlainOrDerived = is=**.Plain or base=System.Attribute
 
     example ```
         namespace Contoso
@@ -135,10 +136,10 @@ selector PlainOrDerived = **.Plain or base System.Attribute
         }
         ```
 
-// 'not' goes before 'base', 'any' and 'declared in'. 'returns' tests one type, so 'not' may follow it.
+// 'not' goes before a filter. In a value, 'not()' tests the one type the value tests.
 selector NotAnException
-    class
-    not base System.Exception
+    is=class
+    not base=System.Exception
 
     example ```
         public class [|Plain|] { }
@@ -146,8 +147,8 @@ selector NotAnException
         ```
 
 selector NotAPredicate
-    method
-    returns not bool
+    is=method
+    return=not(bool)
 
     example ```
         public class Counter
@@ -157,9 +158,9 @@ selector NotAPredicate
         }
         ```
 
-// Negated name tests on lines of their own each hold: a name that matches neither.
+// Negated name tests each hold: a name that matches neither.
 selector NeitherName
-    class
+    is=class
     not prefix="I"
     not suffix="Impl"
 

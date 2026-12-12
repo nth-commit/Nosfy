@@ -30,8 +30,8 @@ rule ARI001 "Every arity, none included"
         ```
 
 selector Predicates
-    method
-    returns System.Func<.., bool>
+    is=method
+    return=System.Func<.., bool>
 
     example "a run before the last argument" ```
         public class C
@@ -45,8 +45,8 @@ selector Predicates
         ```
 
 selector GenericActions
-    method
-    returns System.Action<_, ..>
+    is=method
+    return=System.Action<_, ..>
 
     example "'_' before '..' needs one argument at least" ```
         public class C
@@ -57,7 +57,7 @@ selector GenericActions
         }
         ```
 
-selector TakesAnAction = method(System.Action<..>)
+selector TakesAnAction = is=method parameters=(System.Action<..>)
 
     example "in a parameter list" ```
         public class C
@@ -69,8 +69,8 @@ selector TakesAnAction = method(System.Action<..>)
         ```
 
 selector TaskOfPredicate
-    method
-    returns System.Threading.Tasks.Task<System.Func<.., bool>>
+    is=method
+    return=System.Threading.Tasks.Task<System.Func<.., bool>>
 
     example "inside a type argument" ```
         public class C
@@ -82,8 +82,8 @@ selector TaskOfPredicate
 
 // Naming every arity keeps NOSFY014 quiet.
 selector EveryTask
-    method
-    returns System.Threading.Tasks.Task<..>
+    is=method
+    return=System.Threading.Tasks.Task<..>
 
     example ```
         public class C

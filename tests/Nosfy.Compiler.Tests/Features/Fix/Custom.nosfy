@@ -36,7 +36,7 @@ rule FIX001 "Write to the debugger"
 // Fixes that resolve the same code differently can each refer to one of the
 // rule's examples by its place. The count skips nonexamples.
 rule FIX002 "No Obsolete"
-    forbid [System.Obsolete]
+    forbid attribute=System.Obsolete
 
     nonexample ```
         public class Order

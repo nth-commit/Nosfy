@@ -27,16 +27,6 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// One token, read only after <c>add</c>: the C# between the brackets,
-        /// as in <c>add [global::System.Obsolete("Use Orders")]</c>. A ']' in a
-        /// string, or a nested pair of brackets, doesn't end it. It holds one or
-        /// more attributes, separated by commas, as C# writes them.
-        /// </remarks>
-        public sealed partial class AttributeCodeToken
-        {
-        }
-
-        /// <remarks>
         /// An <c>access=</c> value: the accessibility C# works out for a
         /// declaration, defaults included, so a field without a keyword is
         /// <c>private</c>. Each value is that accessibility alone, so
@@ -64,41 +54,31 @@ namespace Nosfy.Compiler.Language
 
         /// <remarks>
         /// <para>
-        /// A verb and an occurrence on one line, then clauses and tests that
-        /// narrow the occurrence, one per line under the verb, in any order. A
-        /// clause starts with its word. See docs/rules.md, Effects.
+        /// A verb and an occurrence on one line, then clauses, one per line
+        /// under the verb. A clause line names which declarations, a kind or a
+        /// name, and the <c>where</c> lines indented under it filter them. An
+        /// unindented <c>where</c>, after the clauses, filters the effect's main
+        /// subject. See docs/rules.md, Effects.
         /// <code>
         /// forbid reference System.Console
         ///
-        /// forbid reference DataAccess
-        ///     inside Controller
-        ///
-        /// require base System.IDisposable
-        ///     on class
-        ///         suffix="Connection"
-        ///
         /// forbid reference type
-        ///     System.IO.*
-        ///     not System.IO.Path
-        ///     inside method not modifier=static
+        ///     where is=DataAccess
+        ///     inside class
+        ///         where is=Controller
+        ///
+        /// require base=System.IDisposable
+        ///     on class
+        ///     where suffix="Connection"
         /// </code>
         /// </para>
         /// <para>
         /// <c>forbid</c> reports each occurrence that matches. <c>require</c>
-        /// reports each declaration its <c>on</c> clause matches that lacks
+        /// reports each declaration its <c>on</c> clauses match that lacks
         /// the part, so it needs <c>on</c> and a part as its occurrence.
         /// </para>
         /// </remarks>
         public sealed partial class EffectSyntax
-        {
-        }
-
-        /// <remarks>
-        /// A line under the verb: a clause, or a test that narrows the
-        /// occurrence. A part of a declaration has nothing to narrow, so only
-        /// clauses go under it.
-        /// </remarks>
-        public sealed partial class EffectLineSyntax
         {
         }
 
@@ -112,9 +92,10 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// Each reference to a symbol the tests match. A member name matches
-        /// its overrides and, for an interface member, its implementations.
-        /// <c>reference any</c> is every reference. <c>forbid</c>
+        /// Each reference to a symbol the kinds or names on the line match, joined
+        /// by <c>|</c> or <c>or</c>, and the unindented <c>where</c> lines under it.
+        /// A member name matches its overrides and, for an interface member, its
+        /// implementations. <c>reference any</c> is every reference. <c>forbid</c>
         /// only. <c>{symbol}</c> prints the referenced symbol.
         /// </remarks>
         public sealed partial class ReferenceOccurrenceOccurrenceSyntax
@@ -124,7 +105,8 @@ namespace Nosfy.Compiler.Language
         /// <remarks>
         /// <c>conversion A to B</c>: a value whose type matches A, converted
         /// implicitly or explicitly to a type that matches B and not A. Both
-        /// sides test the types on their own. Conversions include arguments,
+        /// sides are type tests, and test the types on their own; an unindented
+        /// <c>where</c> filters the type converted from. Conversions include arguments,
         /// assignments, returns, casts, an extension method's receiver and a
         /// foreach collection (its GetEnumerator's type). <c>forbid</c> only.
         /// <c>{from}</c> and <c>{to}</c> print the two types. See
@@ -137,7 +119,8 @@ namespace Nosfy.Compiler.Language
         /// <remarks>
         /// A part a declaration has or lacks. With <c>forbid</c>, each part
         /// that matches is flagged; <c>on</c>, when given, tests the
-        /// declaration that owns it. With <c>require</c>, each declaration
+        /// declaration that owns it, and so does an unindented <c>where</c> when
+        /// <c>on</c> is the only clause word. With <c>require</c>, each declaration
         /// <c>on</c> matches must have the part. <c>{declaration}</c> prints
         /// the owner.
         /// </remarks>
@@ -165,9 +148,10 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// Each attribute of the class, or of a class deriving from it, on a
-        /// declaration: <c>forbid [System.Obsolete]</c>. As in C#, the name may
-        /// leave out the "Attribute" suffix.
+        /// Each attribute of the class on a declaration:
+        /// <c>forbid attribute=System.Obsolete</c>. <c>attribute=any(A)</c> counts
+        /// the attributes deriving from A too. One attribute. As in C#, the name
+        /// may leave out the "Attribute" suffix.
         /// </remarks>
         public sealed partial class AttributePartPartSyntax
         {
@@ -184,9 +168,11 @@ namespace Nosfy.Compiler.Language
 
         /// <remarks>
         /// <c>require</c> only: the declaration must have a base class or
-        /// interface matching the test, at any depth. Type variables bind in
-        /// the <c>base</c> lines under <c>on</c>; the diagnostic goes on the
-        /// base-list entry that bound them, or on the identifier.
+        /// interface matching the type test, at any depth; narrowing it goes in
+        /// the value, as a selector. Type variables bind in the <c>base=</c>
+        /// filters of the <c>where</c> lines that test the declaration; the
+        /// diagnostic goes on the base-list entry that bound them, or on the
+        /// identifier.
         /// </remarks>
         public sealed partial class BasePartPartSyntax
         {
@@ -194,118 +180,81 @@ namespace Nosfy.Compiler.Language
 
         /// <remarks>
         /// <code>
-        /// on D        the declaration that owns the flagged part matches D;
-        ///             parts only, and required with require
-        /// inside D    a declaration around the occurrence matches D, at
-        ///             any depth; D may be a namespace pattern
-        /// outside D   no declaration around the occurrence matches D
-        /// via M       the value is passed to M: a method, constructor,
-        ///             indexer or delegate; references and conversions
-        /// not via M   it isn't
-        /// where C     a test on the occurrence itself: custom M, where M
-        ///             takes a Reference; references only
+        /// on D           the declaration that owns the flagged part matches D;
+        ///                parts only, and required with require; repeated
+        ///                'on' lines are alternatives
+        /// inside D       a declaration around the occurrence matches D, at
+        ///                any depth; D may be a namespace pattern
+        /// not inside D   no declaration around the occurrence matches D
+        /// via M          the value is passed to M: a method, constructor,
+        ///                indexer or delegate; references and conversions
+        /// not via M      it isn't
+        /// where F        filters: indented under a clause, they test its
+        ///                subject; unindented, the effect's main subject
+        /// not where F    the subject doesn't match the line
         /// </code>
-        /// <c>inside expression</c> and <c>outside expression</c> test whether the
-        /// occurrence is in a lambda converted to an expression tree.
-        /// <c>not</c> goes before <c>via</c> only.
+        /// A clause line holds a kind or a name; filters go after <c>where</c>.
+        /// <c>inside expression</c> and <c>not inside expression</c> test whether
+        /// the occurrence is in a lambda converted to an expression tree.
         /// </remarks>
         public sealed partial class ClauseSyntax
         {
         }
 
         /// <remarks>
-        /// The tests on a line, and the lines indented under it, which hold as
-        /// well (AND). Under <c>either</c> each line is an alternative, and under
-        /// <c>except</c> each is an exclusion.
+        /// <para>
+        /// Filters, each of which holds: <c>is=</c>, <c>attribute=</c>,
+        /// <c>return=</c>, <c>base=</c>, <c>declared_in=</c>,
+        /// <c>parameters=</c>, <c>custom=</c>, <c>modifier=</c>,
+        /// <c>access=</c>, <c>file=</c> and a name's facets. The lines
+        /// indented under it hold too. <c>not where</c> negates the line,
+        /// with the lines under it.
+        /// </para>
+        /// <para>
+        /// <c>custom=M</c> takes an ISymbol, or under <c>forbid reference</c>
+        /// a Reference, which tests the occurrence itself. See docs/custom.md.
+        /// </para>
         /// </remarks>
-        public sealed partial class LineSyntax
+        public sealed partial class WhereSyntax
         {
         }
 
         /// <remarks>
-        /// One test, or single tests joined by <c>or</c>. Tests that take no
-        /// operand share a line (see DeclarationHeader), but can't be a side
-        /// of <c>or</c>. Everything else goes on a line of its own.
+        /// Filters joined by <c>or</c>: one holds. Each side is one filter, and
+        /// a line that has <c>or</c> has no other filters beside it.
         /// </remarks>
-        public sealed partial class TestsSyntax
+        public sealed partial class FilterChainSyntax
         {
         }
 
         /// <remarks>
-        /// <c>not</c> takes one test.
+        /// <c>key=value</c>, or <c>not</c> before one. A value has no spaces
+        /// outside brackets. A value that ends a line with <c>|</c> continues
+        /// on the next line, indented one level deeper.
         /// </remarks>
-        public sealed partial class NotTestTestSyntax
+        public sealed partial class FilterSyntax
         {
         }
 
         /// <remarks>
-        /// At least one of the lines indented under it holds.
+        /// <code>
+        /// T                  T exactly: a type, not its subtypes
+        /// Contoso.Api.*      the glob
+        /// A|B                A or B
+        /// any(T)             T, or what derives from it or implements it
+        /// base(T)            derives from T or implements it, and isn't T
+        /// not(T)             doesn't match T
+        /// declared_in(P)     declared in a namespace or type matching P
+        /// _                  anything
+        /// $T                 binds a type variable, as a type argument
+        /// class, method, …   a kind
+        /// Selector           the selector; a whole value only
+        /// </code>
+        /// A test in a place that tests a type (<c>attribute=</c>,
+        /// <c>return=</c>, <c>base=</c>, type arguments, parameter lists)
+        /// takes no member kind.
         /// </remarks>
-        public sealed partial class EitherTestTestSyntax
-        {
-        }
-
-        /// <remarks>
-        /// None of the lines indented under it holds.
-        /// </remarks>
-        public sealed partial class ExceptTestTestSyntax
-        {
-        }
-
-        /// <remarks>
-        /// A base class or interface of the symbol, at any depth, matches the
-        /// test. Each base type is tested on its own, so <c>base class modifier=abstract</c>
-        /// works. A type parameter has its constraints. The operand is the rest
-        /// of the line, so <c>base A or B</c> is <c>base (A or B)</c>.
-        /// </remarks>
-        public sealed partial class BaseTestTestSyntax
-        {
-        }
-
-        /// <remarks>
-        /// The symbol matches the test, or <c>base</c> of it holds: a type and
-        /// what derives from or implements it. <c>any</c> alone matches every
-        /// symbol.
-        /// </remarks>
-        public sealed partial class AnyTestTestSyntax
-        {
-        }
-
-        /// <remarks>
-        /// A declaration around the symbol, up to its namespaces, matches the
-        /// test. The symbol itself doesn't count.
-        /// </remarks>
-        public sealed partial class DeclaredInTestTestSyntax
-        {
-        }
-
-        /// <remarks>
-        /// The method's return type, or the type of a property, field,
-        /// parameter or local, matches the test. A type name is exact;
-        /// <c>returns any X</c> includes subtypes. Constructors, destructors,
-        /// events and types have no type to test.
-        /// </remarks>
-        public sealed partial class ReturnsTestTestSyntax
-        {
-        }
-
-        /// <remarks>
-        /// A static method on the generated analyzer's partial class:
-        /// <c>static bool M(ISymbol symbol)</c>, or a <c>Func&lt;ISymbol, bool&gt;</c>
-        /// set up once per compilation. Under <c>where</c> it takes a
-        /// <c>Reference</c> instead. See docs/custom.md.
-        /// </remarks>
-        public sealed partial class CustomTestTestSyntax
-        {
-        }
-
-        /// <remarks>
-        /// A lambda converted to an expression tree
-        /// (System.Linq.Expressions.Expression or a type derived from it).
-        /// A clause's operand only: <c>inside expression</c>,
-        /// <c>outside expression</c>.
-        /// </remarks>
-        public sealed partial class ExpressionTestTestSyntax
+        public sealed partial class SymbolTestSyntax
         {
         }
 
@@ -323,37 +272,7 @@ namespace Nosfy.Compiler.Language
         /// A single identifier is a selector, an alias or a C# type keyword.
         /// </para>
         /// </remarks>
-        public sealed partial class NameRefTestSyntax
-        {
-        }
-
-        /// <remarks>
-        /// Tests that take no operand, on one line, each of which holds: a
-        /// kind, an attribute, <c>modifier=</c>, <c>access=</c>, <c>file=</c>
-        /// and a name's facets. <c>type not nested</c>,
-        /// <c>class not modifier=abstract access=public</c>. A <c>not</c>
-        /// takes the test after it. A name's facets stand side by side, and a
-        /// <c>not</c> before several of them takes them in parentheses:
-        /// <c>not (prefix="I" capitalization=pascal_case)</c>. A parameter list may follow the last test, and goes
-        /// with it: <c>method(.., Contoso.Order, ..)</c>.
-        /// </remarks>
-        public sealed partial class DeclarationHeaderSyntax
-        {
-        }
-
-        /// <remarks>
-        /// A glob over the name, without directories, of a document that
-        /// declares the symbol. <c>{name}</c> is the symbol's simple name.
-        /// </remarks>
-        public sealed partial class FileHeaderPartHeaderPartSyntax
-        {
-        }
-
-        /// <remarks>
-        /// A name's facets in parentheses, after <c>not</c>: the <c>not</c>
-        /// takes them all.
-        /// </remarks>
-        public sealed partial class FacetGroupHeaderPartHeaderPartSyntax
+        public sealed partial class NameTestSyntax
         {
         }
 
@@ -362,7 +281,7 @@ namespace Nosfy.Compiler.Language
         /// type            every named type, nested ones included
         /// class           record classes too
         /// struct          record structs too; not enums, and not
-        ///                 System.Void, so 'returns struct' means a value
+        ///                 System.Void, so 'return=struct' means a value
         /// record          record classes and record structs
         /// method          what a type declares as a method: operators,
         ///                 conversions, destructors and explicit interface
@@ -508,9 +427,10 @@ namespace Nosfy.Compiler.Language
         ///                      across the solution
         /// substitute `C#`      on a rule that flags references, replaces
         ///                      the reference with the template
-        /// add [A]              adds the attributes the brackets hold
+        /// add `[A]`            adds the attributes the brackets hold
         /// add M, remove M      adds or removes a modifier keyword
-        /// remove [A]           removes each matching attribute
+        /// remove attribute=A   removes each attribute of class A;
+        ///                      any(A) for those deriving from it too
         /// custom M             calls a C# fix method
         /// </code>
         /// </remarks>
@@ -578,12 +498,12 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// A type variable, as in IHandler&lt;$T&gt;. A <c>require base</c> binds
-        /// it in the <c>base</c> lines under its <c>on</c> clause, and the
+        /// A type variable, as in IHandler&lt;$T&gt;. A <c>require base=</c> binds
+        /// it in the <c>base=</c> filters that test its declaration, and the
         /// occurrence and <c>{$T}</c> use the bound type. Anywhere else it is
         /// not supported yet (NOSFY002).
         /// </remarks>
-        public sealed partial class VariableTypeArgumentSyntax
+        public sealed partial class VariableSymbolSymbolAltSyntax
         {
         }
 
@@ -665,21 +585,21 @@ namespace Nosfy.Compiler.Language
 
         /// <remarks>
         /// <para>
-        /// A named test. Order-independent; cycles are an error. Its test
-        /// follows <c>=</c> on one line, or its lines are indented under it
-        /// and every one holds (AND).
+        /// A named test. Order-independent; cycles are an error. Its filters
+        /// follow <c>=</c> on one line, or its lines of filters are indented
+        /// under it and every one holds (AND), as the lines of a <c>where</c>.
         /// <code>
-        /// selector EntryPoint = static class
+        /// selector EntryPoint = is=class modifier=static
         ///
         /// selector Handler
-        ///     base MediatR.IRequestHandler&lt;_, _&gt;
-        ///     not abstract
+        ///     base=MediatR.IRequestHandler&lt;_, _&gt;
+        ///     not modifier=abstract
         ///
         ///     example ```
         ///         public sealed class [|GetOrder|] : MediatR.IRequestHandler&lt;int, string&gt; { }
         ///         ```
         /// </code>
-        /// Examples follow the tests; see docs/examples.md, Selector
+        /// Examples follow the filters; see docs/examples.md, Selector
         /// examples, for how they are checked.
         /// </para>
         /// </remarks>
@@ -780,13 +700,5 @@ namespace Nosfy.Compiler.Language
         {
         }
 
-        /// <remarks>
-        /// Must resolve to a type. In brackets, the name may leave out the
-        /// "Attribute" suffix, as in C#. C# keyword aliases (void, bool,
-        /// int, string, object, ...) resolve to their System types.
-        /// </remarks>
-        public sealed partial class TypeRefSyntax
-        {
-        }
     }
 }

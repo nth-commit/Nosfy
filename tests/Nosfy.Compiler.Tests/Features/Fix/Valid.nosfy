@@ -5,7 +5,7 @@
 // The result must equal the `becomes` block, which must not raise the rule.
 
 rule FIX001 "No Obsolete"
-    forbid [System.Obsolete]
+    forbid attribute=System.Obsolete
 
     fix "Remove [Obsolete] from {declaration}"
         example "alone in its brackets, on a line of its own" ```
@@ -45,8 +45,8 @@ rule FIX001 "No Obsolete"
             ```
 
 rule FIX002 "[Serializable] belongs on DTOs"
-    forbid [System.Serializable]
-        outside Contoso.Dtos.**
+    forbid attribute=System.Serializable
+        not inside Contoso.Dtos.**
 
     nonexample ```
         namespace Contoso.Dtos
@@ -75,7 +75,7 @@ rule FIX002 "[Serializable] belongs on DTOs"
 rule FIX003 "Obsolete types are deleted"
     case
         message "{declaration} is an obsolete type; delete it"
-        forbid [System.Obsolete]
+        forbid attribute=System.Obsolete
             on class
 
         fix "Remove [Obsolete]"
@@ -97,7 +97,7 @@ rule FIX003 "Obsolete types are deleted"
 
     case
         message "{declaration} is obsolete"
-        forbid [System.Obsolete]
+        forbid attribute=System.Obsolete
 
         example ```
             public class Order

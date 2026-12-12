@@ -14,7 +14,7 @@ error NOSFY003 (13,20): A 'require access=' gives the one accessibility each dec
   13 |     require access=public|internal
      |                    ^^^^^^^^^^^^^^^
 
-error NOSFY001 (18,16): Expected a test, such as a name, a kind or 'modifier=static', found 'static'
+error NOSFY001 (18,16): Expected a kind or a name, such as 'class' or 'Contoso.Domain.*', found 'static'
   18 |         inside static
      |                ^^^^^^
 

@@ -1,9 +1,9 @@
-error NOSFY001 (2,25): 'inside' is a clause of an effect, and a selector tests a symbol on its own; to test the declarations around it, write 'declared in', as in 'declared in Contoso.Domain'
+error NOSFY001 (2,25): 'inside' is a clause of an effect, and a selector tests a symbol on its own; to test the declarations around it, write 'declared_in=', as in 'declared_in=Contoso.Domain'
    2 | selector InsideOrders = inside Contoso.Orders
      |                         ^^^^^^
 
-error NOSFY001 (4,31): Expected a test, such as a name, a kind or 'modifier=static', found the end of the file
-   4 | selector Nothing = declared in
-     |                               ^
+error NOSFY001 (4,32): Expected a value, such as a kind, a name or 'any(System.Exception)', found the end of the file
+   4 | selector Nothing = declared_in=
+     |                                ^
 
 No analyzer generated.

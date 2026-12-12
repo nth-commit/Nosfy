@@ -4,7 +4,7 @@ target "net8.0"
 // Symbol kinds that name types, and `nested` and `any`, each tested against the
 // same declarations.
 
-selector Namespaces = namespace
+selector Namespaces = is=namespace
 
     // Each part of a dotted namespace name declares a namespace.
     example ```
@@ -24,7 +24,7 @@ selector Namespaces = namespace
         }
         ```
 
-selector Types = type
+selector Types = is=type
 
     // Every named type, nested ones included.
     example ```
@@ -44,7 +44,7 @@ selector Types = type
         }
         ```
 
-selector Classes = class
+selector Classes = is=class
 
     // A record class is a class.
     example ```
@@ -64,7 +64,7 @@ selector Classes = class
         }
         ```
 
-selector Structs = struct
+selector Structs = is=struct
 
     // A record struct is a struct; an enum is not.
     example ```
@@ -84,7 +84,7 @@ selector Structs = struct
         }
         ```
 
-selector Interfaces = interface
+selector Interfaces = is=interface
 
     example ```
         namespace Contoso.Shapes
@@ -103,7 +103,7 @@ selector Interfaces = interface
         }
         ```
 
-selector Records = record
+selector Records = is=record
 
     // Record classes and record structs.
     example ```
@@ -123,7 +123,7 @@ selector Records = record
         }
         ```
 
-selector Enums = enum
+selector Enums = is=enum
 
     example ```
         namespace Contoso.Shapes
@@ -142,7 +142,7 @@ selector Enums = enum
         }
         ```
 
-selector Delegates = delegate
+selector Delegates = is=delegate
 
     example ```
         namespace Contoso.Shapes
@@ -161,7 +161,7 @@ selector Delegates = delegate
         }
         ```
 
-selector NestedTypes = nested
+selector NestedTypes = is=nested
 
     // A type declared inside another type.
     example ```
@@ -181,7 +181,7 @@ selector NestedTypes = nested
         }
         ```
 
-selector Everything = any
+selector Everything = is=any
 
     // Every declared symbol. The properties a positional record declares
     // have no name of their own in the source, so they aren't checked.
@@ -202,7 +202,7 @@ selector Everything = any
         }
         ```
 
-selector NotTypes = not type
+selector NotTypes = not is=type
 
     // Namespaces, parameters and enum members.
     example ```

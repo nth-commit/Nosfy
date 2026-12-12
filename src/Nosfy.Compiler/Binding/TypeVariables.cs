@@ -10,8 +10,8 @@ namespace Nosfy.Compiler.Binding
 {
     /// <summary>
     /// Type variables, as in <c>IHandler&lt;$T&gt;</c>: where a file writes them, and where they
-    /// may stand. A `require base X` binds them in the `base` lines under its `on` clause, and X
-    /// uses them. They stand nowhere else yet.
+    /// may stand. A `require base=X` binds them in the `base=` filters of the `where` lines of its
+    /// `on`, and X uses them. They stand nowhere else yet.
     /// </summary>
     internal static class TypeVariables
     {
@@ -19,8 +19,8 @@ namespace Nosfy.Compiler.Binding
         /// <param name="Name">With its '$', as in "$T".</param>
         /// <param name="Nested">Whether it is inside another type argument, as in <c>IHandler&lt;List&lt;$T&gt;&gt;</c>.</param>
         /// <param name="ReportedElsewhere">
-        /// Whether binding its reference reports a type argument there already: on
-        /// an attribute, before a name's last part, or in a pattern with wildcards.
+        /// Whether binding its value reports it there already: on an attribute, before a name's
+        /// last part, in a pattern with wildcards, or anywhere but as a whole type argument.
         /// </param>
         public sealed record Use(string Name, TextSpan Span, bool Nested, bool ReportedElsewhere);
 
@@ -45,22 +45,27 @@ namespace Nosfy.Compiler.Binding
             {
                 case Kind.TypeArgument:
                     var argument = new NosfyGrammar.TypeArgumentSyntax(node);
-                    if (argument.Choice?.Value is NosfyGrammar.VariableTypeArgumentSyntax { Name: { } name })
+                    if (argument.Choice?.Value is NosfyGrammar.SymbolTestSyntax { SymbolAlts: { Count: 1 } alts }
+                        && alts[0].Choice?.Value is NosfyGrammar.VariableSymbolSymbolAltSyntax { Identifier: { } name })
                     {
-                        uses.Add(new Use(name, node.Span, nested, elsewhere));
+                        uses.Add(new Use("$" + name.Text, node.Span, nested, elsewhere));
                         return;
                     }
 
                     // A type argument's own type arguments are nested.
                     CollectChildren(node, nested: true, elsewhere, uses);
                     return;
+                case Kind.SymbolAlt when new NosfyGrammar.SymbolAltSyntax(node).Choice?.Value is NosfyGrammar.VariableSymbolSymbolAltSyntax { Identifier: { } variable }:
+                    // Anywhere but as a whole type argument, binding the value reports it.
+                    uses.Add(new Use("$" + variable.Text, node.Span, nested, ReportedElsewhere: true));
+                    return;
                 case Kind.Part when new NosfyGrammar.PartSyntax(node).Choice?.Value is NosfyGrammar.AttributePartPartSyntax:
-                case Kind.HeaderPart when new NosfyGrammar.HeaderPartSyntax(node).Choice?.Value is NosfyGrammar.AttributeHeaderPartHeaderPartSyntax:
+                case Kind.Filter when new NosfyGrammar.FilterSyntax(node).Choice?.Value is NosfyGrammar.AttributeFilterFilterSyntax:
                 case Kind.FixAction when new NosfyGrammar.FixActionSyntax(node).Choice?.Value is NosfyGrammar.RemoveAttributeFixActionFixActionSyntax:
                 case Kind.Pattern when new NosfyGrammar.PatternSyntax(node).HasWildcards:
                     CollectChildren(node, nested, elsewhere: true, uses);
                     return;
-                case Kind.TypeRef or Kind.Pattern:
+                case Kind.Pattern:
                     // Only a name's last part may have type arguments other than '_'.
                     var parts = node.Children.OfType<Node>().ToList();
                     for (var i = 0; i < parts.Count; i++)

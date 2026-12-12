@@ -2,21 +2,23 @@ namespace Contoso.Custom
 
 target "net8.0"
 
-// A `forbid` of references warns (NOSFY005) at each `custom` that nothing
+// A `forbid` of references warns (NOSFY005) at each `custom=` that nothing
 // beside it narrows to named types or members: a name, or a pattern with a
-// name in it, joined to it by AND. Without one, the analyzer binds every name
-// in the code to call the method. The rule still builds and reports.
+// name in it, on the reference's line or ANDed with it. Without one, the
+// analyzer binds every name in the code to call the method. The rule still
+// builds and reports.
 
 selector Legacy
-    class
-    custom IsObsolete
+    is=class
+    custom=IsObsolete
 
 selector LegacyConsole
-    System.Console
-    custom IsObsolete
+    is=System.Console
+    custom=IsObsolete
 
 rule UNN001 "Alone, it warns"
-    forbid reference custom IsObsolete
+    forbid reference any
+        where custom=IsObsolete
 
     example ```
         using System;
@@ -34,40 +36,46 @@ rule UNN001 "Alone, it warns"
         ```
 
 rule UNN002 "Beside a name with 'or', it warns"
-    forbid reference System.Console or custom IsObsolete
+    forbid reference any
+        where is=System.Console or custom=IsObsolete
 
 rule UNN003 "Through a selector, it warns at the reference"
-    forbid reference Legacy
+    forbid reference type
+        where is=Legacy
 
 rule UNN004 "Under 'inside', it warns"
     forbid reference any
-        inside custom IsObsolete
+        inside class
+            where custom=IsObsolete
 
-rule UNN005 "After a name, it doesn't"
+rule UNN005 "Under a name, it doesn't"
     forbid reference System.Console
-        custom IsObsolete
+        where custom=IsObsolete
 
-rule UNN006 "After a pattern with a name in it, it doesn't"
+rule UNN006 "Under a pattern with a name in it, it doesn't"
     forbid reference Contoso.Legacy.**
-        custom IsObsolete
+        where custom=IsObsolete
 
 rule UNN007 "In a selector that names its symbols, it doesn't"
-    forbid reference LegacyConsole
+    forbid reference any
+        where is=LegacyConsole
 
-rule UNN008 "Under 'outside', its occurrence names the symbols"
+rule UNN008 "Under 'not inside', its occurrence names the symbols"
     forbid reference Contoso.Infrastructure.**
-        outside custom IsObsolete
+        not inside class
+            where custom=IsObsolete
 
 rule UNN009 "On declarations, it doesn't"
-    forbid [System.ObsoleteAttribute]
-        on custom IsObsolete
+    forbid attribute=System.ObsoleteAttribute
+        on class
+            where custom=IsObsolete
 
-// A `custom` runs after the conditions beside it, wherever it is written, so
+// A `custom=` runs after the filters beside it, wherever it is written, so
 // it sees only symbols that pass them. IsLedger casts to a type, and the
 // example's code also refers to methods.
 rule UNN010 "Before a pattern, it runs after it"
-    forbid reference custom IsLedger
-        Contoso.Orders.*
+    forbid reference any
+        where custom=IsLedger is=Contoso.Orders.*
 
     example ```
         namespace Contoso.Orders

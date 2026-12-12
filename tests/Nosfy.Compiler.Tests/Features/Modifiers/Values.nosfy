@@ -1,7 +1,7 @@
-// 'modifier=' and 'access=' take alternatives with '|', and share a line with a
-// kind and with each other: every test on the line holds.
+// 'modifier=' and 'access=' take alternatives with '|', and share a line with
+// 'is=' and with each other: every filter on the line holds.
 
-selector StaticOrConst = field modifier=static|const
+selector StaticOrConst = is=field modifier=static|const
 
     example ```
         public class Settings
@@ -12,7 +12,7 @@ selector StaticOrConst = field modifier=static|const
         }
         ```
 
-selector PublicAsync = method access=public modifier=async
+selector PublicAsync = is=method access=public modifier=async
 
     example ```
         using System.Threading.Tasks;
@@ -43,8 +43,8 @@ selector InternalOrPrivate = access=internal|private
 // A symbol from a referenced assembly has no declaration to read, so it writes
 // what the compiler records, less what C# implies.
 rule VAL001 "Static methods of the framework"
-    forbid reference method modifier=static
-        declared in System.Math
+    forbid reference method
+        where modifier=static declared_in=System.Math
 
     example ```
         public class C

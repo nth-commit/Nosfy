@@ -14,8 +14,8 @@ rule EFF002 "The occurrence under the verb"
         reference System.Console
         inside Contoso.Api
 
-rule EFF004 "Tests under a part"
-    forbid [System.Obsolete]
+rule EFF004 "A kind under a part"
+    forbid attribute=System.Obsolete
         method
 
 rule EFF005 "Nothing to forbid"
@@ -29,7 +29,7 @@ rule EFF007 "A clause in the middle of a line"
     forbid reference System.Console inside Contoso.Api
 
 rule EFF008 "A clause among another clause's tests"
-    forbid [System.Obsolete]
+    forbid attribute=System.Obsolete
         on method
             inside Contoso.Api
 
@@ -37,9 +37,11 @@ rule EFF009 "'on' on a reference"
     forbid reference System.Console
         on method
 
-rule EFF010 "'where' on a part"
-    forbid [System.Obsolete]
-        where custom IsLegacy
+rule EFF010 "An unindented 'where' of a part beside 'inside'"
+    forbid attribute=System.Obsolete
+        on method
+        inside Contoso.Api
+        where is=method
 
 rule EFF011 "'via' on a part"
     forbid modifier=static
@@ -48,10 +50,34 @@ rule EFF011 "'via' on a part"
 rule EFF012 "'require' with a reference"
     require reference System.Console
 
-rule EFF013 "'not inside'"
-    forbid reference System.Console
-        not inside Contoso.Api
+rule EFF013 "'not on'"
+    forbid attribute=System.Obsolete
+        not on method
 
 rule EFF014 "'inside not'"
     forbid reference System.Console
         inside not Contoso.Api
+
+rule EFF015 "An unindented 'where' before a clause"
+    forbid reference System.Console
+        where is=System.Console
+        inside Contoso.Api
+
+rule EFF016 "A filter on a clause line"
+    forbid attribute=System.Obsolete
+        on method access=public
+
+selector Api = is=Contoso.Api.*
+
+rule EFF017 "A selector on a clause line"
+    forbid reference System.Console
+        inside Api
+
+rule EFF018 "A bare word after 'where'"
+    forbid reference System.Console
+        inside class
+            where Api
+
+rule EFF019 "'outside'"
+    forbid reference System.Console
+        outside Contoso.Api

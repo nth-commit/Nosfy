@@ -14,8 +14,8 @@ reported FIL003 (warning) (57,24): Wrong case
   57 |         public class [|Ledger|] { }
      |                        ^^^^^^
 
-reported FIL004 (warning) (97,43): OldOrder is declared in a legacy file
-  97 |             public object Load() => new [|OldOrder|]();
+reported FIL004 (warning) (98,43): OldOrder is declared in a legacy file
+  98 |             public object Load() => new [|OldOrder|]();
      |                                           ^^^^^^^^
 
 matched Generated (63,21): namespace Contoso

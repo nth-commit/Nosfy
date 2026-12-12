@@ -1,8 +1,8 @@
-error NOSFY003 (4,23): 'expression' is a place an occurrence can be written in, so it goes after a clause: 'inside expression' or 'outside expression'
+error NOSFY001 (4,23): Expected a filter, such as 'is=class' or 'modifier=static', found 'expression'; a selector written with '=' has its filters on that line; to write them on lines of their own, leave out the '=' and indent them under the selector's name
    4 | selector Translated = expression
      |                       ^^^^^^^^^^
 
-error NOSFY003 (8,9): 'expression' is a place an occurrence can be written in, so it goes after a clause: 'inside expression' or 'outside expression'
+error NOSFY001 (8,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found 'expression'
    8 |         expression
      |         ^^^^^^^^^^
 
@@ -10,12 +10,12 @@ error NOSFY003 (13,16): A declaration isn't written in an expression lambda, so 
   13 |         inside expression
      |                ^^^^^^^^^^
 
-error NOSFY003 (16,52): 'expression' is a place an occurrence can be written in, so it goes after a clause: 'inside expression' or 'outside expression'
+error NOSFY003 (16,52): 'expression' is a place an occurrence can be written in, so it goes after a clause word: 'inside expression' or 'not inside expression'
   16 |     forbid conversion System.Linq.IQueryable<_> to expression
      |                                                    ^^^^^^^^^^
 
-error NOSFY003 (21,13): 'expression' stands alone on an 'inside' or 'outside' line; put the other tests on a clause line of their own
-  21 |             expression
-     |             ^^^^^^^^^^
+error NOSFY003 (21,22): 'expression' is a place an occurrence can be written in, so it goes after a clause word: 'inside expression' or 'not inside expression'
+  21 |             where is=expression
+     |                      ^^^^^^^^^^
 
 No analyzer generated.

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -109,10 +110,40 @@ namespace Nosfy.Engine
                 }
 
                 var written = i == parts.Length - 1 && arguments != null
-                    ? arguments.Select(argument => argument is TypeArguments.Any or TypeArguments.AnyRun ? argument : Display(argument))
+                    ? arguments.Select(argument => argument is TypeArguments.Any or TypeArguments.AnyRun ? argument : DisplayTest(argument))
                     : arity == AnyArity ? new[] { TypeArguments.AnyRun } : Enumerable.Repeat(TypeArguments.Any, arity);
                 return $"{name}<{string.Join(", ", written)}>";
             }));
+        }
+
+        /// <summary>Writes an encoded type test (see <see cref="TypeTest"/>) back in Nosfy's form: "+(A)|#interface" to "any(A)|interface".</summary>
+        public static string DisplayTest(string test)
+        {
+            var alternatives = TypeTest.Split(test, '|');
+            if (alternatives.Count > 1)
+            {
+                return string.Join("|", alternatives.Select(DisplayTest));
+            }
+
+            if (test == TypeArguments.Any || test.StartsWith("$", StringComparison.Ordinal))
+            {
+                return test;
+            }
+
+            if (test.StartsWith(TypeTest.KindPrefix, StringComparison.Ordinal))
+            {
+                return test.Substring(TypeTest.KindPrefix.Length);
+            }
+
+            foreach (var (prefix, word) in new[] { (TypeTest.AnyPrefix, "any"), (TypeTest.BasePrefix, "base"), (TypeTest.NotPrefix, "not") })
+            {
+                if (test.StartsWith(prefix + "(", StringComparison.Ordinal) && test.EndsWith(")", StringComparison.Ordinal))
+                {
+                    return $"{word}({DisplayTest(test.Substring(prefix.Length + 1, test.Length - prefix.Length - 2))})";
+                }
+            }
+
+            return Display(test);
         }
 
         private static ImmutableArray<ISymbol> Walk(INamedTypeSymbol type, string[] parts, int index)
@@ -146,6 +177,11 @@ namespace Nosfy.Engine
         /// <returns>Every attribute type found. More than one is an ambiguity, as in C#; the example runner reports it.</returns>
         public static ImmutableArray<INamedTypeSymbol> ResolveAttribute(Compilation compilation, string reference)
         {
+            if (IsDerivedAttribute(reference))
+            {
+                reference = reference.Substring(DerivedAttribute.Length);
+            }
+
             var attribute = compilation.GetTypeByMetadataName("System.Attribute");
             return new[] { reference, WithAttributeSuffix(reference) }
                 .SelectMany(name => Resolve(compilation, name))
@@ -154,6 +190,16 @@ namespace Nosfy.Engine
                 .Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default)
                 .ToImmutableArray();
         }
+
+        /// <summary>Marks an attribute effect's reference written <c>attribute=any(A)</c>, which counts the attributes deriving from A too.</summary>
+        public const string DerivedAttribute = "+";
+
+        /// <summary>Whether an attribute effect's reference counts the attributes deriving from its type too.</summary>
+        public static bool IsDerivedAttribute(string reference) => reference.StartsWith(DerivedAttribute, StringComparison.Ordinal);
+
+        /// <summary>Whether <paramref name="attribute"/> is <paramref name="target"/>, or with <paramref name="derived"/>, derives from it.</summary>
+        public static bool IsAttributeOf(INamedTypeSymbol attribute, INamedTypeSymbol target, bool derived) =>
+            derived ? SymbolPredicate.IsOrInherits(attribute, target) : SymbolEqualityComparer.Default.Equals(attribute.OriginalDefinition, target);
 
         /// <summary>"Contoso.Route" to "Contoso.RouteAttribute"; "Contoso.Tag`1" to "Contoso.TagAttribute`1".</summary>
         private static string WithAttributeSuffix(string reference)

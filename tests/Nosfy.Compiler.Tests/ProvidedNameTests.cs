@@ -19,14 +19,15 @@ assembly ""Contoso.Orders.Api""
     provides Contoso.Startup
 
 selector Cached
-    Contoso.Orders.Cache<_>
+    is=Contoso.Orders.Cache<_>
 
 rule ASM001 ""Bans""
-    forbid reference Contoso.Orders.Order.Total or Cached
+    forbid reference any
         inside Contoso.Orders.Api.Controller
+        where is=Contoso.Orders.Order.Total|Cached
 
 rule ASM002 ""Attributes""
-    forbid [Contoso.Orders.Audit]
+    forbid attribute=Contoso.Orders.Audit
 ";
 
         private const string Orders = @"namespace Contoso.Orders
@@ -54,9 +55,9 @@ rule ASM002 ""Attributes""
             Assert.Equal(
                 new[]
                 {
-                    "NOSFY020: 'Contoso.Orders.Audit' in Checks.nosfy(18,13) isn't declared in Contoso.Orders",
-                    "NOSFY020: 'Contoso.Orders.Cache<_>' in Checks.nosfy(11,5) isn't declared in Contoso.Orders",
-                    "NOSFY020: 'Contoso.Orders.Order.Total' in Checks.nosfy(14,22) isn't declared in Contoso.Orders",
+                    "NOSFY020: 'Contoso.Orders.Audit' in Checks.nosfy(19,22) isn't declared in Contoso.Orders",
+                    "NOSFY020: 'Contoso.Orders.Cache<_>' in Checks.nosfy(11,8) isn't declared in Contoso.Orders",
+                    "NOSFY020: 'Contoso.Orders.Order.Total' in Checks.nosfy(16,18) isn't declared in Contoso.Orders",
                 },
                 (await Check("Contoso.Orders", "namespace Contoso.Orders { public class Order { } public class Cache { } public class Audit { } }")).OrderBy(d => d, System.StringComparer.Ordinal));
 
@@ -95,7 +96,7 @@ assembly ""Contoso.Orders""
 
 rule ASM001 ""Globs""
     forbid reference Orders.Legacy.** or Orders.*.Total or Contoso.**.Infrastructure or **.Nothing
-        outside Orders.**
+        not inside Orders.**
 ";
 
         [Fact]

@@ -42,7 +42,7 @@ selector Sealed = modifier=sealed
 
     // Sealed classes and overrides. Structs, enums and delegates can't be
     // derived from, but don't write the keyword; a rule that means them too says
-    // 'struct or enum or delegate or modifier=sealed'.
+    // 'is=struct|enum|delegate or modifier=sealed'.
     example ```
         public abstract class Shape
         {
@@ -143,7 +143,7 @@ selector Override = modifier=override
         ```
 
 selector ConcreteClasses
-    class
+    is=class
     not modifier=abstract
 
     // A static class doesn't write 'abstract'.

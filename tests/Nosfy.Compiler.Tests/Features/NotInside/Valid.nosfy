@@ -1,8 +1,8 @@
 target "net8.0"
 
-// `forbid reference X` with `outside P` reports X except inside, or attached to, a declaration
-// that matches P. Nothing else is allowed. For infrastructure to use infrastructure, `outside`
-// names it with `or`.
+// `forbid reference X` with `not inside P` reports X except inside, or attached to, a declaration
+// that matches P. Nothing else is allowed. For infrastructure to use infrastructure, a second
+// `not inside` line names it.
 
 prelude ```
     namespace Contoso.Data
@@ -14,13 +14,15 @@ prelude ```
     }
     ```
 
-selector Infrastructure = declared in Contoso.**.Infrastructure
+selector Infrastructure = declared_in=Contoso.**.Infrastructure
 
 rule OUT001 "Infrastructure is used by infrastructure and composition code"
     message "{member} uses {symbol}"
 
-    forbid reference Infrastructure
-        outside Contoso.**.Composition or Infrastructure
+    forbid reference any
+        not inside Contoso.**.Composition
+        not inside Contoso.**.Infrastructure
+        where is=Infrastructure
 
     example "the API layer reaches into infrastructure" ```
         namespace Contoso.Orders.Infrastructure
@@ -97,12 +99,13 @@ rule OUT001 "Infrastructure is used by infrastructure and composition code"
         ```
 
 selector SystemClock
-    class
-    **.SystemClock
+    is=class
+    is=**.SystemClock
 
 rule OUT002 "Only the system clock reads the time"
     forbid reference System.DateTime.Now or System.DateTime.UtcNow
-        outside SystemClock
+        not inside class
+            where is=SystemClock
 
     example ```
         using System;
@@ -133,7 +136,7 @@ rule OUT002 "Only the system clock reads the time"
 
 rule OUT003 "Console belongs to entry points and the CLI"
     forbid reference System.Console
-        outside **.Main or Contoso.**.Cli
+        not inside **.Main or Contoso.**.Cli
 
     example ```
         namespace Contoso.Orders
@@ -163,12 +166,12 @@ rule OUT003 "Console belongs to entry points and the CLI"
         }
         ```
 
-// The occurrence can take lines of its own. `outside` names the internal namespaces, so an
-// internal type may use another.
+// An unindented `where` narrows the occurrence. `not inside` names the internal namespaces, so
+// an internal type may use another.
 rule OUT004 "Internal types stay with internal code and the composition root"
     forbid reference type
-        Contoso.**.Internal.*
-        outside Contoso.**.Composition or Contoso.**.Internal
+        not inside Contoso.**.Composition or Contoso.**.Internal
+        where is=Contoso.**.Internal.*
 
     example "a type outside the internal namespaces" ```
         namespace Contoso.Orders.Internal
@@ -200,13 +203,15 @@ rule OUT004 "Internal types stay with internal code and the composition root"
         }
         ```
 
-selector DataAccess = any Contoso.Data.IConnection
+selector DataAccess = is=any(Contoso.Data.IConnection)
 
-selector Repository = declared in Contoso.**.Repositories
+selector Repository = declared_in=Contoso.**.Repositories
 
 rule OUT005 "Connections are used by repositories"
-    forbid reference DataAccess
-        outside Repository or DataAccess
+    forbid reference type
+        not inside any
+            where is=Repository|DataAccess
+        where is=DataAccess
 
     example "a service takes a connection; calling its members is no reference to the type" ```
         namespace Contoso.Orders
@@ -240,10 +245,11 @@ rule OUT005 "Connections are used by repositories"
         }
         ```
 
-// Without `or Infrastructure`, infrastructure using infrastructure is reported.
+// Without the second `not inside`, infrastructure using infrastructure is reported.
 rule OUT006 "Infrastructure is used by composition code only"
-    forbid reference Infrastructure
-        outside Contoso.**.Composition
+    forbid reference any
+        not inside Contoso.**.Composition
+        where is=Infrastructure
 
     example ```
         namespace Contoso.Orders.Infrastructure

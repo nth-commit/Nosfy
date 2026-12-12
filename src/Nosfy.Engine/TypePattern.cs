@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -6,37 +7,160 @@ using Microsoft.CodeAnalysis;
 namespace Nosfy.Engine
 {
     /// <summary>
-    /// A type a rules file writes in a parameter list or a type argument list: one type, matched by
-    /// identity; a generic definition, which matches each of its constructions; or a definition
-    /// with type arguments, as in <c>List&lt;int&gt;</c> or <c>IHandler&lt;Command, _&gt;</c>. A
-    /// reference that starts with <see cref="AnyPrefix"/>, written <c>any X</c>, matches X and the
-    /// types deriving from or implementing it too.
+    /// A test of one type that a rules file writes in a type argument or a parameter list. Its
+    /// reference is a type test as the rules compiler encodes it: alternatives joined by
+    /// <c>|</c>, each one of <c>_</c> for any type, a name (a definition matches each of its
+    /// constructions), a name with type arguments in brackets, <c>#kind</c> for a kind such as
+    /// <c>#class</c>, <c>+(T)</c> for <c>any(T)</c>, <c>^(T)</c> for <c>base(T)</c> and
+    /// <c>!(T)</c> for <c>not(T)</c>.
+    /// </summary>
+    internal abstract class TypeTest
+    {
+        /// <summary>Marks <c>any(T)</c>: T, or a type deriving from or implementing it.</summary>
+        public const string AnyPrefix = "+";
+
+        /// <summary>Marks <c>base(T)</c>: a type deriving from or implementing T, not T itself.</summary>
+        public const string BasePrefix = "^";
+
+        /// <summary>Marks <c>not(T)</c>.</summary>
+        public const string NotPrefix = "!";
+
+        /// <summary>Marks a kind, as in <c>#class</c>.</summary>
+        public const string KindPrefix = "#";
+
+        public abstract bool Matches(ITypeSymbol type);
+
+        /// <summary>The test <paramref name="reference"/> encodes, bound to <paramref name="compilation"/>. A name that names no type matches nothing.</summary>
+        public static TypeTest Resolve(Compilation compilation, string reference)
+        {
+            var alternatives = Split(reference, '|');
+            if (alternatives.Count > 1)
+            {
+                var tests = alternatives.Select(a => Resolve(compilation, a)).ToArray();
+                return new Of(type => tests.Any(t => t.Matches(type)));
+            }
+
+            if (reference == TypeArguments.Any)
+            {
+                return new Of(_ => true);
+            }
+
+            if (reference.StartsWith(KindPrefix, System.StringComparison.Ordinal))
+            {
+                var test = SymbolKeywords.Test(reference.Substring(KindPrefix.Length));
+                return new Of(type => test(type));
+            }
+
+            if (Wrapped(reference, NotPrefix) is { } negated)
+            {
+                var operand = Resolve(compilation, negated);
+                return new Of(type => !operand.Matches(type));
+            }
+
+            if (Wrapped(reference, AnyPrefix) is { } inherited)
+            {
+                var operand = Resolve(compilation, inherited);
+                return new Of(type => operand.Matches(type) || SymbolPredicate.BasesOf(type).Any(operand.Matches));
+            }
+
+            if (Wrapped(reference, BasePrefix) is { } based)
+            {
+                var operand = Resolve(compilation, based);
+                return new Of(type => SymbolPredicate.BasesOf(type).Any(operand.Matches));
+            }
+
+            var patterns = TypePattern.Resolve(compilation, reference);
+            return new Of(type => patterns.Any(p => p.Matches(type)));
+        }
+
+        /// <summary>The names a test mentions, without their type arguments, for a check that they resolve.</summary>
+        public static IEnumerable<string> Names(string reference)
+        {
+            var alternatives = Split(reference, '|');
+            if (alternatives.Count > 1)
+            {
+                return alternatives.SelectMany(Names);
+            }
+
+            if (reference == TypeArguments.Any || reference.StartsWith(KindPrefix, System.StringComparison.Ordinal))
+            {
+                return Enumerable.Empty<string>();
+            }
+
+            if ((Wrapped(reference, NotPrefix) ?? Wrapped(reference, AnyPrefix) ?? Wrapped(reference, BasePrefix)) is { } operand)
+            {
+                return Names(operand);
+            }
+
+            return new[] { TypeArguments.Split(reference, out _) };
+        }
+
+        /// <summary>The test in <c>prefix(…)</c>; null when <paramref name="reference"/> isn't one.</summary>
+        private static string? Wrapped(string reference, string prefix) =>
+            reference.StartsWith(prefix + "(", System.StringComparison.Ordinal) && reference.EndsWith(")", System.StringComparison.Ordinal)
+                ? reference.Substring(prefix.Length + 1, reference.Length - prefix.Length - 2)
+                : null;
+
+        /// <summary>Splits <paramref name="text"/> at each <paramref name="separator"/> outside brackets and parentheses.</summary>
+        public static List<string> Split(string text, char separator)
+        {
+            var parts = new List<string>();
+            var depth = 0;
+            var start = 0;
+            for (var i = 0; i < text.Length; i++)
+            {
+                switch (text[i])
+                {
+                    case '[' or '(':
+                        depth++;
+                        break;
+                    case ']' or ')':
+                        depth--;
+                        break;
+                    default:
+                        if (text[i] == separator && depth == 0)
+                        {
+                            parts.Add(text.Substring(start, i - start));
+                            start = i + 1;
+                        }
+
+                        break;
+                }
+            }
+
+            parts.Add(text.Substring(start));
+            return parts;
+        }
+
+        private sealed class Of : TypeTest
+        {
+            private readonly Func<ITypeSymbol, bool> _test;
+
+            public Of(Func<ITypeSymbol, bool> test) => _test = test;
+
+            public override bool Matches(ITypeSymbol type) => _test(type);
+        }
+    }
+
+    /// <summary>
+    /// A type named in a type test: one type, matched by identity; a generic definition, which
+    /// matches each of its constructions; or a definition with type arguments, as in
+    /// <c>List&lt;int&gt;</c> or <c>IHandler&lt;Command, _&gt;</c>.
     /// </summary>
     internal sealed class TypePattern
     {
-        /// <summary>Marks a reference written as <c>any X</c>.</summary>
-        public const string AnyPrefix = "+";
-
         private readonly ITypeSymbol _type;
         private readonly TypeArguments? _arguments;
-        private readonly bool _inherited;
 
-        private TypePattern(ITypeSymbol type, TypeArguments? arguments, bool inherited)
+        private TypePattern(ITypeSymbol type, TypeArguments? arguments)
         {
             _type = type;
             _arguments = arguments;
-            _inherited = inherited;
         }
 
-        /// <returns>A pattern for each type <paramref name="reference"/> names; empty when it or one of its type arguments names none.</returns>
+        /// <returns>A pattern for each type <paramref name="reference"/> names; empty when it names none.</returns>
         public static ImmutableArray<TypePattern> Resolve(Compilation compilation, string reference)
         {
-            var inherited = reference.StartsWith(AnyPrefix, System.StringComparison.Ordinal);
-            if (inherited)
-            {
-                reference = reference.Substring(AnyPrefix.Length);
-            }
-
             var definition = TypeArguments.Split(reference, out var arguments);
             if (!TypeArguments.TryResolve(compilation, arguments, out var resolved))
             {
@@ -45,29 +169,11 @@ namespace Nosfy.Engine
 
             return SymbolResolver.Resolve(compilation, definition)
                 .OfType<ITypeSymbol>()
-                .Select(type => new TypePattern(type, resolved, inherited))
+                .Select(type => new TypePattern(type, resolved))
                 .ToImmutableArray();
         }
 
         public bool Matches(ITypeSymbol type)
-        {
-            if (!_inherited)
-            {
-                return MatchesItself(type);
-            }
-
-            for (var current = type; current != null; current = current.BaseType)
-            {
-                if (MatchesItself(current))
-                {
-                    return true;
-                }
-            }
-
-            return type.AllInterfaces.Any(MatchesItself);
-        }
-
-        private bool MatchesItself(ITypeSymbol type)
         {
             if (_arguments != null)
             {
@@ -98,8 +204,8 @@ namespace Nosfy.Engine
         /// <summary>Any run of type arguments, none included, as in <c>Func&lt;.., bool&gt;</c>.</summary>
         public const string AnyRun = "..";
 
-        /// <summary>Each argument's alternatives; null for <c>_</c>, <c>..</c> or a type variable.</summary>
-        private readonly ImmutableArray<TypePattern>?[] _arguments;
+        /// <summary>Each argument's test; null for <c>_</c>, <c>..</c> or a type variable.</summary>
+        private readonly TypeTest?[] _arguments;
 
         /// <summary>Each argument's type variable, as in "$T"; null for any other argument.</summary>
         private readonly string?[] _variables;
@@ -107,7 +213,7 @@ namespace Nosfy.Engine
         /// <summary>Whether each argument is <c>..</c>. The compiler allows no type variable beside one.</summary>
         private readonly bool[] _runs;
 
-        private TypeArguments(ImmutableArray<TypePattern>?[] arguments, string?[] variables, bool[] runs)
+        private TypeArguments(TypeTest?[] arguments, string?[] variables, bool[] runs)
         {
             _arguments = arguments;
             _variables = variables;
@@ -137,10 +243,10 @@ namespace Nosfy.Engine
             {
                 switch (reference[i])
                 {
-                    case '[':
+                    case '[' or '(':
                         depth++;
                         break;
-                    case ']':
+                    case ']' or ')':
                         depth--;
                         break;
                     case ',' when depth == 0:
@@ -156,8 +262,8 @@ namespace Nosfy.Engine
         }
 
         /// <returns>
-        /// False when an argument names no type, so nothing can match. <paramref name="resolved"/>
-        /// is null when <paramref name="references"/> is.
+        /// True: an argument that names no type matches no type. <paramref name="resolved"/> is
+        /// null when <paramref name="references"/> is.
         /// </returns>
         public static bool TryResolve(Compilation compilation, string[]? references, out TypeArguments? resolved)
         {
@@ -167,7 +273,7 @@ namespace Nosfy.Engine
                 return true;
             }
 
-            var arguments = new ImmutableArray<TypePattern>?[references.Length];
+            var arguments = new TypeTest?[references.Length];
             var variables = new string?[references.Length];
             var runs = new bool[references.Length];
             for (var i = 0; i < references.Length; i++)
@@ -189,13 +295,7 @@ namespace Nosfy.Engine
                     continue;
                 }
 
-                var alternatives = TypePattern.Resolve(compilation, references[i]);
-                if (alternatives.IsEmpty)
-                {
-                    return false;
-                }
-
-                arguments[i] = alternatives;
+                arguments[i] = TypeTest.Resolve(compilation, references[i]);
             }
 
             resolved = new TypeArguments(arguments, variables, runs);
@@ -221,7 +321,7 @@ namespace Nosfy.Engine
 
             for (var i = 0; i < types.Length; i++)
             {
-                if (_arguments[i] is { } alternatives && !MatchesAny(alternatives, types[i]))
+                if (_arguments[i] is { } test && !test.Matches(types[i]))
                 {
                     return false;
                 }
@@ -256,7 +356,7 @@ namespace Nosfy.Engine
 
             for (var i = 0; i < types.Length; i++)
             {
-                if (_arguments[i] is { } alternatives && !MatchesAny(alternatives, types[i]))
+                if (_arguments[i] is { } test && !test.Matches(types[i]))
                 {
                     return false;
                 }
@@ -292,21 +392,8 @@ namespace Nosfy.Engine
             }
 
             return at < types.Length
-                && (_arguments[part] is not { } alternatives || MatchesAny(alternatives, types[at]))
+                && (_arguments[part] is not { } test || test.Matches(types[at]))
                 && MatchRuns(types, at + 1, part + 1);
-        }
-
-        private static bool MatchesAny(ImmutableArray<TypePattern> alternatives, ITypeSymbol type)
-        {
-            foreach (var alternative in alternatives)
-            {
-                if (alternative.Matches(type))
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
     }
 

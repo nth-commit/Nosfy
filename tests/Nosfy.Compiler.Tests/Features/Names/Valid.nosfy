@@ -55,7 +55,7 @@ rule NAM003 "Awaitable methods end with Async"
 
     require suffix="Async"
         on method
-            returns any System.Threading.Tasks.Task
+            where return=any(System.Threading.Tasks.Task)
 
     example ```
         using System.Threading.Tasks;
@@ -93,10 +93,8 @@ rule NAM004 "Private instance fields are _camelCase"
     message "Field {declaration} should be named {expected}"
 
     require prefix="_" capitalization=camel_case
-        on field access=private
-            except
-                modifier=static
-                modifier=const
+        on field
+            where access=private not modifier=static|const
 
     example "each variable of a declaration has its own name" ```
         public class Counter
@@ -111,10 +109,9 @@ rule NAM005 "Constants are PascalCase"
     message "Constant {declaration} should be named {expected}"
 
     require capitalization=pascal_case
-        on modifier=const
-            either
-                field
-                local
+        on field
+        on local
+        where modifier=const
 
     example ```
         public static class Retry
@@ -141,9 +138,8 @@ rule NAM006 "Parameters and locals are camelCase"
     message "{declaration} should be named {expected}"
 
     require capitalization=camel_case
-        on either
-            parameter
-            local
+        on parameter
+        on local
 
     example "parameters, and locals however they are declared" ```
         using System;
@@ -198,7 +194,7 @@ rule NAM007 "Boolean properties read as questions"
 
     require prefix="Is"|"Has"|"Can" capitalization=pascal_case
         on property
-            returns bool
+            where return=bool
 
     example ```
         public class Order
@@ -299,8 +295,9 @@ selector Repository
 rule NAM012 "Names in a selector"
     message "{symbol} is a repository type"
 
-    forbid reference Repository
+    forbid reference type
         inside class
+        where is=Repository
 
     example ```
         public class OrderRepository { }
@@ -331,7 +328,7 @@ rule NAM013 "Cases"
 
 rule NAM014 "Name tests joined by 'or' are alternatives"
     forbid reference type
-        prefix="Legacy" or suffix="Old"
+        where prefix="Legacy" or suffix="Old"
 
     example "either name is flagged" ```
         public class LegacyOrders { }
@@ -351,11 +348,11 @@ rule NAM014 "Name tests joined by 'or' are alternatives"
         }
         ```
 
-rule NAM015 "Name tests under 'either' are alternatives"
+selector OldNamed = suffix="Old"
+
+rule NAM015 "A name test and a selector joined by 'or'"
     forbid reference type
-        either
-            prefix="Legacy"
-            suffix="Old"
+        where prefix="Legacy" or is=OldNamed
 
     example "either name is flagged" ```
         public class LegacyOrders { }
@@ -367,12 +364,10 @@ rule NAM015 "Name tests under 'either' are alternatives"
         }
         ```
 
-rule NAM016 "Name tests under 'except' are each excluded"
+rule NAM016 "Negated name tests are each excluded"
     require capitalization=pascal_case
         on class
-            except
-                prefix="Legacy"
-                suffix="Old"
+            where not prefix="Legacy" not suffix="Old"
 
     example "a name with neither is checked" ```
         public class [|orders|] { }

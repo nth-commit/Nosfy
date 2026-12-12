@@ -101,19 +101,11 @@ namespace Nosfy.Compiler.Language
                 {
                     LexInlineCode();
                 }
-                else if (c == '[' && _tokens.Count > 0 && _tokens[_tokens.Count - 1] is { Kind: TokenKind.Keyword, Text: "add" } add && !LineBreakBetween(add.Span.End, _pos))
+                else if (c == '[')
                 {
-                    // `add [C#]` in a fix: the brackets hold C#, so a ']' in a string or a nested
-                    // pair of brackets doesn't end them.
-                    LexAttributeCode();
-                }
-                else if (c == '[' && _tokens.Count > 0 && _tokens[_tokens.Count - 1] is { Kind: TokenKind.AttributeCode } before && !LineBreakBetween(before.Span.End, _pos))
-                {
-                    // A second pair of brackets after `add [A]`: one pair holds every attribute.
+                    // The language's earlier attribute syntax, '[A]', and 'add [C#]' in a fix.
                     // The Error token keeps the parser from reporting the line again.
-                    LexAttributeCode();
-                    Error(start, _pos - start, "Write the attributes in one pair of brackets, separated by commas, as in 'add [System.Obsolete, System.Serializable]'");
-                    Add(TokenKind.Error, "", _pos);
+                    LexBrackets();
                 }
                 else if (char.IsDigit(c))
                 {
@@ -198,14 +190,16 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <summary>
-        /// The C# of `add [...]`: from the '[' to the ']' that matches it on the line, past the
-        /// brackets and strings inside. The token's value is the text between the brackets.
+        /// Text in brackets, which the language doesn't read: an attribute is 'attribute=A', and
+        /// the C# that 'add' inserts goes between backticks. The brackets run to the ']' that
+        /// matches the '[' on its line, past the brackets and strings inside.
         /// </summary>
-        private void LexAttributeCode()
+        private void LexBrackets()
         {
             var start = _pos;
             var depth = 0;
             var i = _pos;
+            var end = -1;
             while (i < _text.Length && _text[i] != '\n')
             {
                 var c = _text[i];
@@ -221,7 +215,6 @@ namespace Nosfy.Compiler.Language
 
                     if (i == _text.Length || _text[i] == '\n')
                     {
-                        // The literal runs to the end of the line, so the attribute does too.
                         break;
                     }
                 }
@@ -231,18 +224,21 @@ namespace Nosfy.Compiler.Language
                 }
                 else if (c == ']' && --depth == 0)
                 {
-                    _pos = i + 1;
-                    Add(TokenKind.AttributeCode, _text.Substring(start + 1, i - start - 1), start);
-                    return;
+                    end = i + 1;
+                    break;
                 }
 
                 i++;
             }
 
-            Error(start, i - start, "Unterminated attribute; close the '[' of 'add [...]' with a ']' on the same line");
-            _pos = i;
-            Add(TokenKind.AttributeCode, _text.Substring(start + 1, i - start - 1).TrimEnd('\r'), start);
-            Add(TokenKind.Error, "", _pos);
+            _pos = end < 0 ? i : end;
+            var inner = _text.Substring(start + 1, Math.Max(0, (end < 0 ? i : end - 1) - start - 1)).Trim();
+            var afterAdd = _tokens.Count > 0 && _tokens[_tokens.Count - 1] is { Kind: TokenKind.Keyword, Text: "add" } add && !LineBreakBetween(add.Span.End, start);
+            var name = System.Text.RegularExpressions.Regex.IsMatch(inner, @"^[A-Za-z_@][A-Za-z0-9_.]*$") ? inner : "Xunit.Fact";
+            Error(start, _pos - start, afterAdd
+                ? $"'add' takes the C# it inserts between backticks, as in 'add `[{(inner.Length > 0 ? inner : "System.Serializable")}]`'"
+                : $"For an attribute, write 'attribute={name}'");
+            Add(TokenKind.Error, _text.Substring(start, _pos - start), start);
         }
 
         private string? MatchPunctuation()
@@ -261,7 +257,8 @@ namespace Nosfy.Compiler.Language
         /// <summary>
         /// Inserts layout tokens. A token starts a line when the token before it ends
         /// on an earlier line; its column is the line's indentation. Parentheses
-        /// suspend layout, so a parenthesized condition may span lines.
+        /// suspend layout, so a parameter list may span lines, and so does a value that ends a
+        /// line with '|', on lines indented deeper than the one it starts on.
         /// </summary>
         private ImmutableArray<Token> Layout()
         {
@@ -284,6 +281,8 @@ namespace Nosfy.Compiler.Language
             var indents = new Stack<int>();
             indents.Push(0);
             var depth = 0;
+            var angles = 0;
+            var continuationColumn = -1;
             Token? previous = null;
             foreach (var token in _tokens)
             {
@@ -301,8 +300,25 @@ namespace Nosfy.Compiler.Language
                         Error(token.Span.Start, token.Span.Length, "The first line must not be indented");
                     }
                 }
+                else if (depth == 0 && previous is { } continued && continued.IsPunctuation("|") && line > LineOf(continued.Span.Start)
+                    && column > indents.Peek() && (continuationColumn < 0 || column == continuationColumn))
+                {
+                    // A value that ends a line with '|' continues on the next line, indented
+                    // deeper than the line it starts on, with each of its lines at one column.
+                    continuationColumn = column;
+                }
                 else if (depth == 0 && previous is { } last && line > LineOf(Math.Max(last.Span.Start, last.Span.End - 1)))
                 {
+                    if (last.IsPunctuation("|"))
+                    {
+                        // The value's last alternative is missing, or a line of it is out of line.
+                        Error(last.Span.Start, last.Span.Length, continuationColumn < 0
+                            ? "A value that ends its line with '|' continues on the next line, indented one level deeper than the line it starts on; here its last alternative is missing"
+                            : "A value continued after '|' has each of its next lines at one indentation, one level deeper than the line it starts on");
+                        result.Add(new Token(TokenKind.Error, "", new TextSpan(last.Span.End, 0)));
+                    }
+
+                    continuationColumn = -1;
                     var tabbed = _text.IndexOf('\t', lineStarts[line], column) >= 0;
                     if (tabbed)
                     {
@@ -343,6 +359,22 @@ namespace Nosfy.Compiler.Language
                     }
                 }
 
+                // A value has no spaces around a '|' outside brackets.
+                if (depth == 0 && angles == 0 && previous is { } before && line == LineOf(before.Span.End)
+                    && before.Span.End < token.Span.Start && (token.IsPunctuation("|") || before.IsPunctuation("|")) && token.Kind != TokenKind.Error)
+                {
+                    Error(before.Span.End, token.Span.Start - before.Span.End, "A value has no spaces outside brackets; write its alternatives with '|' and nothing between, as in 'public|internal'");
+                }
+
+                if (token.IsPunctuation("<"))
+                {
+                    angles++;
+                }
+                else if (token.IsPunctuation(">") && angles > 0)
+                {
+                    angles--;
+                }
+
                 if (token.IsPunctuation("("))
                 {
                     depth++;
@@ -354,6 +386,12 @@ namespace Nosfy.Compiler.Language
 
                 result.Add(token);
                 previous = token;
+            }
+
+            if (previous is { } final && final.IsPunctuation("|") && depth == 0)
+            {
+                Error(final.Span.Start, final.Span.Length, "A value that ends its line with '|' continues on the next line, indented one level deeper than the line it starts on; here its last alternative is missing");
+                result.Add(new Token(TokenKind.Error, "", new TextSpan(final.Span.End, 0)));
             }
 
             var end = new TextSpan(_text.Length, 0);

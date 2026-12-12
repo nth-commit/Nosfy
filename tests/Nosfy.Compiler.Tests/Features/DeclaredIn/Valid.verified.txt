@@ -74,16 +74,16 @@ matched NestedTypes (90,36): delegate Outer.Changed
   90 |             public delegate void [|Changed|]();
      |                                    ^^^^^^^
 
-matched OrderParameters (104,39): parameter count in Shipment.Shipment(int, string)
- 104 |                 public Shipment(int [|count|], string [|address|]) { }
+matched OrderParameters (105,39): parameter count in Shipment.Shipment(int, string)
+ 105 |                 public Shipment(int [|count|], string [|address|]) { }
      |                                       ^^^^^
 
-matched OrderParameters (104,57): parameter address in Shipment.Shipment(int, string)
- 104 |                 public Shipment(int [|count|], string [|address|]) { }
+matched OrderParameters (105,57): parameter address in Shipment.Shipment(int, string)
+ 105 |                 public Shipment(int [|count|], string [|address|]) { }
      |                                                         ^^^^^^^
 
-matched TopLevelTypes (121,24): class Outer
- 121 |         public class [|Outer|]
+matched TopLevelTypes (122,24): class Outer
+ 122 |         public class [|Outer|]
      |                        ^^^^^
 
 Examples: 6 passed, 0 failed.

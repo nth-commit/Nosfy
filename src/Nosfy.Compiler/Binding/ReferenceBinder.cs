@@ -41,33 +41,56 @@ namespace Nosfy.Compiler.Binding
         {
         }
 
-        public Bound<BoundPredicate> BindIs(NosfyGrammar.TypeRefSyntax symbol)
-        {
-            var parts = symbol.NameParts;
-            if (parts.Count == 1 && parts[0].GenericSuffix == null &&
-                CSharpTypeNames.TryGetValue(parts[0].Identifier?.Text ?? "", out var metadataName))
-            {
-                return Bound<BoundPredicate>.Of(new BoundSymbolPredicate(metadataName, symbol.Node.Span, ImmutableArray<BoundName>.Empty));
-            }
-
-            return BindSymbol(parts, symbol.Node.Span);
-        }
-
         /// <summary>Lowers a reference, expanding a leading alias.</summary>
         public Bound<BoundPredicate> BindSymbol(IReadOnlyList<NosfyGrammar.NamePartSyntax> reference, TextSpan span) =>
-            BindReference(reference, Session.Facts.Aliases).Select(bound => (BoundPredicate)new BoundSymbolPredicate(bound.Reference, span, bound.Arguments));
+            BindReference(reference, Session.Facts.Aliases, IsSelector).Select(bound => (BoundPredicate)new BoundSymbolPredicate(bound.Reference, span, bound.Arguments));
 
-        /// <summary>A type in a parameter list. A C# type keyword stands for its System type.</summary>
-        public Bound<BoundTypeName> BindType(NosfyGrammar.TypeRefSyntax type) =>
-            BindArgument(type, Session.Facts.Aliases).SelectMany(bound => bound.Reference == TypeArgumentAny
-                ? Fail<BoundTypeName>(Error(type.Node.Span, "'_' stands for any type argument; a parameter list names each type"))
-                : Bound<BoundTypeName>.Of(new BoundTypeName(bound.Reference, type.Node.Span, bound.Arguments)));
+        /// <summary>Whether a single name is a selector's, and no alias's.</summary>
+        private bool IsSelector(string name) =>
+            Session.Facts.Selectors.ByName.ContainsKey(name) && !Session.Facts.Aliases.Targets.ContainsKey(name);
 
-        /// <summary>An attribute's name, as in `[T]`, resolved like any other, with the "Attribute" suffix optional.</summary>
-        public Bound<BoundAttributeType> BindAttributeType(NosfyGrammar.TypeRefSyntax reference) =>
-            BindReference(reference.NameParts, Session.Facts.Aliases).SelectMany(bound => bound.HasArguments || bound.Reference.Contains("`" + AnyArity)
-                ? Fail<BoundAttributeType>(NotSupported(reference.Node.Span, "A type argument on an attribute type"))
-                : Bound<BoundAttributeType>.Of(new BoundAttributeType(bound.Reference, reference.Node.Span)));
+        /// <summary>
+        /// A type test in a parameter list, in the engine's encoding: a C# type keyword stands for
+        /// its System type, and the test may hold `|`, `any()`, `base()`, `not()` and kinds of type.
+        /// </summary>
+        /// <param name="place">What holds it, for errors, as in "A parameter list".</param>
+        public Bound<BoundTypeName> BindTypeTest(NosfyGrammar.SymbolTestSyntax test, string place) =>
+            EncodeTest(test, Session.Facts.Aliases, IsSelector, place, variable: false)
+                .Select(bound => new BoundTypeName(bound.Reference, test.Node.Span, bound.Arguments));
+
+        /// <summary>An attribute's name, resolved like any other, with the "Attribute" suffix optional.</summary>
+        public Bound<BoundAttributeType> BindAttributeType(NosfyGrammar.PatternSyntax pattern, bool derived = false) =>
+            BindReference(pattern.PatternParts.Select(p => p.Choice?.Value).OfType<NosfyGrammar.NamePartSyntax>().ToList(), Session.Facts.Aliases, IsSelector)
+                .SelectMany(bound => bound.HasArguments || bound.Reference.Contains("`")
+                    ? Fail<BoundAttributeType>(NotSupported(pattern.Node.Span, "A type argument on an attribute type"))
+                    : Bound<BoundAttributeType>.Of(new BoundAttributeType(bound.Reference, pattern.Node.Span, derived)));
+
+        /// <summary>
+        /// The one attribute an effect's or a fix's `attribute=` names: A, exactly, or `any(A)`, for
+        /// A and the attributes deriving from it.
+        /// </summary>
+        /// <param name="written">The key as written before the value, for errors, as in "'attribute=' on the verb's line".</param>
+        /// <param name="several">What to write for several attributes.</param>
+        public Bound<BoundAttributeType> BindOneAttribute(NosfyGrammar.SymbolTestSyntax test, string written, string several)
+        {
+            if (test.SymbolAlts.Count > 1)
+            {
+                return Fail<BoundAttributeType>(Error(test.Node.Span, $"{written} takes one attribute; for several, {several}"));
+            }
+
+            var alt = test.SymbolAlts[0];
+            var derived = false;
+            if (alt.Choice?.Value is NosfyGrammar.AnySymbolSymbolAltSyntax { SymbolTest.SymbolAlts: { Count: 1 } inner })
+            {
+                alt = inner[0];
+                derived = true;
+            }
+
+            return alt.Choice?.Value is NosfyGrammar.NameTestSyntax { Parameters: null, Pattern: { HasWildcards: false } pattern }
+                && !(pattern.PatternParts.Count == 1 && (pattern.PatternParts[0].Choice is NosfyGrammar.NamePartSyntax { Identifier.Text: "_" } || IsSelector(pattern.ToString())))
+                ? BindAttributeType(pattern, derived)
+                : Fail<BoundAttributeType>(Error(test.Node.Span, $"{written} takes an attribute's name, as in 'attribute=System.Obsolete', or 'any(A)' for A and the attributes deriving from it"));
+        }
 
         /// <summary>
         /// A name in the engine's dotted metadata-style form, with a leading alias expanded, for
@@ -75,7 +98,7 @@ namespace Nosfy.Compiler.Binding
         /// `..` alone on its last part for every arity, as in <c>Contoso.IHandler`*</c>.
         /// </summary>
         public static Bound<string> BindDeclaredName(IReadOnlyList<NosfyGrammar.NamePartSyntax> reference, AliasFacts aliases) =>
-            BindReference(reference, aliases).SelectMany(bound => bound.HasArguments
+            BindReference(reference, aliases, _ => false).SelectMany(bound => bound.HasArguments
                 ? Fail<string>(Error(TextSpan.FromBounds(reference[0].Node.Span.Start, reference[reference.Count - 1].Node.Span.End),
                     "A 'provides' line names a declared type, not a use of it: write '_' for each of its type arguments, or '..' for every arity"))
                 : Bound<string>.Of(bound.Reference));
@@ -85,9 +108,9 @@ namespace Nosfy.Compiler.Binding
         /// arguments on its last part follow in brackets, as in <c>Contoso.IHandler`2[Contoso.Command,_]</c>;
         /// a part whose arguments are all <c>_</c> carries only its arity, as in <c>Task`1</c>.
         /// </summary>
-        private static Bound<BoundReference> BindReference(IReadOnlyList<NosfyGrammar.NamePartSyntax> reference, AliasFacts aliases) =>
+        private static Bound<BoundReference> BindReference(IReadOnlyList<NosfyGrammar.NamePartSyntax> reference, AliasFacts aliases, System.Func<string, bool> isSelector) =>
             reference.Count == 0 ? Bound<BoundReference>.Failed
-            : Bound.All(Enumerable.Range(0, reference.Count), i => BindPart(reference[i], i == reference.Count - 1, aliases))
+            : Bound.All(Enumerable.Range(0, reference.Count), i => BindPart(reference[i], i == reference.Count - 1, aliases, isSelector))
                 .Select(parts => new BoundReference(
                     string.Join(".", aliases.Expand(parts.Select(part => part.Name).ToImmutableArray())),
                     parts.SelectMany(part => part.Arguments).ToImmutableArray()));
@@ -98,7 +121,7 @@ namespace Nosfy.Compiler.Binding
                 {
                     NosfyGrammar.OneSegmentPatternPartSyntax => Bound<string>.Of("*"),
                     NosfyGrammar.AnySegmentsPatternPartSyntax => Bound<string>.Of("**"),
-                    NosfyGrammar.NamePartSyntax name => BindPart(name, last: true, Session.Facts.Aliases).SelectMany(bound => bound.Arguments.IsEmpty && !bound.Name.Contains("[") && !bound.Name.Contains("`" + AnyArity)
+                    NosfyGrammar.NamePartSyntax name => BindPart(name, last: true, Session.Facts.Aliases, IsSelector).SelectMany(bound => bound.Arguments.IsEmpty && !bound.Name.Contains("[") && !bound.Name.Contains("`" + AnyArity)
                         ? Bound<string>.Of(bound.Name)
                         : Fail<string>(NotSupported(name.GenericSuffix!.Node.Span, "A type argument in a pattern with wildcards"))),
                     null => Bound<string>.Failed,
@@ -110,7 +133,7 @@ namespace Nosfy.Compiler.Binding
         /// <c>List`1[System.Int32]</c> for <c>List&lt;int&gt;</c>, with the names its type
         /// arguments mention. Only a name's last part may have type arguments other than <c>_</c>.
         /// </summary>
-        private static Bound<(string Name, ImmutableArray<BoundName> Arguments)> BindPart(NosfyGrammar.NamePartSyntax part, bool last, AliasFacts aliases)
+        private static Bound<(string Name, ImmutableArray<BoundName> Arguments)> BindPart(NosfyGrammar.NamePartSyntax part, bool last, AliasFacts aliases, System.Func<string, bool> isSelector)
         {
             var name = part.Identifier?.Text ?? "";
             switch (part.GenericSuffix)
@@ -123,7 +146,7 @@ namespace Nosfy.Compiler.Binding
                 default:
                     var suffix = part.GenericSuffix;
                     var arity = suffix.TypeArguments.Count;
-                    return Bound.All(suffix.TypeArguments, argument => BindArgument(argument, aliases)).SelectMany(arguments =>
+                    return Bound.All(suffix.TypeArguments, argument => BindArgument(argument, aliases, isSelector)).SelectMany(arguments =>
                         arguments.Any(argument => argument.Reference == TypeArgumentsAny)
                             ? BindSpread(name, suffix, arguments, last)
                         : arguments.All(argument => argument.Reference == TypeArgumentAny)
@@ -159,89 +182,136 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>
-        /// A type argument: <c>_</c> for any type, <c>..</c> for any run of them, a type variable as written, as in <c>$T</c>, a C#
-        /// type keyword for its System type, or a name, with the names it mentions, each of which
-        /// must be a type. <c>any X</c> is X's reference after <see cref="AnyPrefix"/>. Where a
-        /// variable may stand is checked in <see cref="TypeVariables"/>.
+        /// A type argument: <c>..</c> for any run of them, or a type test. A type variable, as in
+        /// <c>$T</c>, stands as the whole argument; where it may stand is checked in
+        /// <see cref="TypeVariables"/>.
         /// </summary>
-        private static Bound<BoundReference> BindArgument(NosfyGrammar.TypeArgumentSyntax argument, AliasFacts aliases) => argument.Choice?.Value switch
+        private static Bound<BoundReference> BindArgument(NosfyGrammar.TypeArgumentSyntax argument, AliasFacts aliases, System.Func<string, bool> isSelector) => argument.Choice?.Value switch
         {
-            NosfyGrammar.TypeRefSyntax type => BindArgument(type, aliases),
             NosfyGrammar.AnyTypeArgumentsTypeArgumentSyntax => Bound<BoundReference>.Of(new BoundReference(TypeArgumentsAny, ImmutableArray<BoundName>.Empty)),
-            NosfyGrammar.AnyTypeArgumentTypeArgumentSyntax { TypeRef: { } type } => BindArgument(type, aliases).SelectMany(bound => bound.Reference == TypeArgumentAny
-                ? Fail<BoundReference>(Error(argument.Node.Span, "'_' is any type already, so 'any _' says no more; write '_'"))
-                : Bound<BoundReference>.Of(bound with { Reference = AnyPrefix + bound.Reference })),
-            NosfyGrammar.VariableTypeArgumentSyntax { Name: { } variable } => Bound<BoundReference>.Of(new BoundReference(variable, ImmutableArray<BoundName>.Empty)),
+            NosfyGrammar.SymbolTestSyntax test => EncodeTest(test, aliases, isSelector, "A type argument", variable: true),
             _ => Bound<BoundReference>.Failed,
         };
 
         /// <summary>
-        /// A type argument that is a type: <c>_</c> for any type, a C# type keyword for its System
-        /// type, or a name, with the names it mentions, each of which must be a type.
+        /// A type test in the engine's encoding (see <see cref="BoundTypeName.Reference"/>), with
+        /// the names it mentions, each of which must be a type.
         /// </summary>
-        private static Bound<BoundReference> BindArgument(NosfyGrammar.TypeRefSyntax argument, AliasFacts aliases)
+        /// <param name="place">What holds it, for errors, as in "A type argument".</param>
+        /// <param name="variable">Whether a type variable may stand as the whole test.</param>
+        private static Bound<BoundReference> EncodeTest(NosfyGrammar.SymbolTestSyntax test, AliasFacts aliases, System.Func<string, bool> isSelector, string place, bool variable)
         {
-            var parts = argument.NameParts;
-            if (parts.Count == 1 && parts[0].GenericSuffix == null && parts[0].Identifier?.Text is { } single)
+            var alone = test.SymbolAlts.Count == 1;
+            return Bound.All(test.SymbolAlts, alt => EncodeAlternative(alt, aliases, isSelector, place, variable && alone))
+                .Select(alts => alts.Count == 1 ? alts[0] : new BoundReference(
+                    string.Join("|", alts.Select(a => a.Reference)),
+                    alts.SelectMany(a => a.Arguments).ToImmutableArray()));
+        }
+
+        private static Bound<BoundReference> EncodeAlternative(NosfyGrammar.SymbolAltSyntax alt, AliasFacts aliases, System.Func<string, bool> isSelector, string place, bool variable)
+        {
+            var span = alt.Node.Span;
+            Bound<BoundReference> Wrap(string prefix, NosfyGrammar.SymbolTestSyntax operand, string function)
             {
-                if (single == TypeArgumentAny)
+                if (operand.SymbolAlts.Any(a => a.Choice?.Value is NosfyGrammar.NotSymbolSymbolAltSyntax) && function != "not")
                 {
-                    return Bound<BoundReference>.Of(new BoundReference(TypeArgumentAny, ImmutableArray<BoundName>.Empty));
+                    return Fail<BoundReference>(Error(operand.Node.Span, $"'{function}(not(…))' would hold for almost every type; write 'not({function}(…))'"));
                 }
 
-                if (CSharpTypeNames.TryGetValue(single, out var metadataName))
-                {
-                    return Bound<BoundReference>.Of(new BoundReference(metadataName, ImmutableArray<BoundName>.Empty));
-                }
+                return EncodeTest(operand, aliases, isSelector, place, variable: false).SelectMany(inner => function == "any" && inner.Reference == TypeArgumentAny
+                    ? Fail<BoundReference>(Error(span, "'_' is any type already, so 'any(_)' says no more; write '_'"))
+                    : Bound<BoundReference>.Of(inner with { Reference = $"{prefix}({inner.Reference})" }));
             }
 
-            return BindReference(parts, aliases).Select(bound => new BoundReference(
-                bound.Reference,
-                bound.Arguments.Insert(0, new BoundName(BoundNames.Definition(bound.Reference), argument.Node.Span, BoundNameKind.Type))));
+            switch (alt.Choice?.Value)
+            {
+                case NosfyGrammar.AnySymbolSymbolAltSyntax { SymbolTest: null }:
+                    return Bound<BoundReference>.Of(new BoundReference(TypeArgumentAny, ImmutableArray<BoundName>.Empty));
+                case NosfyGrammar.AnySymbolSymbolAltSyntax { SymbolTest: { } operand }:
+                    return Wrap(AnyPrefix, operand, "any");
+                case NosfyGrammar.BaseSymbolSymbolAltSyntax { SymbolTest: { } operand }:
+                    return Wrap("^", operand, "base");
+                case NosfyGrammar.NotSymbolSymbolAltSyntax { SymbolTest: { } operand }:
+                    return Wrap("!", operand, "not");
+                case NosfyGrammar.DeclaredInSymbolSymbolAltSyntax:
+                    return Fail<BoundReference>(NotSupported(span, "'declared_in()' in a type argument or a parameter list"));
+                case NosfyGrammar.VariableSymbolSymbolAltSyntax { Identifier: { } name }:
+                    return variable
+                        ? Bound<BoundReference>.Of(new BoundReference("$" + name.Text, ImmutableArray<BoundName>.Empty))
+                        : Fail<BoundReference>(Error(span, $"A type variable stands for a whole type argument, as in 'IHandler<${name.Text}>'"));
+                case NosfyGrammar.ExpressionSymbolSymbolAltSyntax:
+                    return Fail<BoundReference>(Error(span, $"{place} tests a type, and 'expression' is a place an occurrence can be written in"));
+                case NosfyGrammar.SymbolKind:
+                    var kind = alt.Node.Words();
+                    return ConditionBinder.NotTypeKind(kind) is { } what
+                        ? Fail<BoundReference>(Error(span, $"{place} tests a type, and '{kind}' is {what}"))
+                        : Bound<BoundReference>.Of(new BoundReference("#" + kind, ImmutableArray<BoundName>.Empty));
+                case NosfyGrammar.NameTestSyntax { Parameters: { } list }:
+                    return Fail<BoundReference>(Error(list.Node.Span, $"A parameter list goes after a member's name, and {char.ToLowerInvariant(place[0])}{place.Substring(1)} tests a type"));
+                case NosfyGrammar.NameTestSyntax { Pattern: { HasWildcards: true } pattern }:
+                    return Fail<BoundReference>(NotSupported(pattern.Node.Span, "A pattern with wildcards in a type argument or a parameter list"));
+                case NosfyGrammar.NameTestSyntax { Pattern: { } pattern }:
+                    var parts = pattern.PatternParts.Select(p => p.Choice?.Value).OfType<NosfyGrammar.NamePartSyntax>().ToList();
+                    if (parts.Count == 1 && parts[0].GenericSuffix == null && parts[0].Identifier?.Text is { } single)
+                    {
+                        if (single == TypeArgumentAny)
+                        {
+                            return Bound<BoundReference>.Of(new BoundReference(TypeArgumentAny, ImmutableArray<BoundName>.Empty));
+                        }
+
+                        if (CSharpTypeNames.TryGetValue(single, out var metadataName))
+                        {
+                            return Bound<BoundReference>.Of(new BoundReference(metadataName, ImmutableArray<BoundName>.Empty));
+                        }
+
+                        if (isSelector(single))
+                        {
+                            return Fail<BoundReference>(Error(span, $"A selector is a whole value, so '{single}' can't stand in {char.ToLowerInvariant(place[0])}{place.Substring(1)}; write the types, joined with '|'"));
+                        }
+                    }
+
+                    return BindReference(parts, aliases, isSelector).Select(bound => new BoundReference(
+                        bound.Reference,
+                        bound.Arguments.Insert(0, new BoundName(BoundNames.Definition(bound.Reference), pattern.Node.Span, BoundNameKind.Type))));
+                default:
+                    return Bound<BoundReference>.Failed;
+            }
         }
 
         /// <summary>
-        /// A reference in C# form, for messages: <c>Contoso.IHandler&lt;Contoso.Command, _&gt;</c> for
-        /// <c>Contoso.IHandler`2[Contoso.Command,_]</c>, with a C# type keyword for its System type.
+        /// A type test in C# form, for messages: <c>Contoso.IHandler&lt;Contoso.Command, _&gt;</c> for
+        /// <c>Contoso.IHandler`2[Contoso.Command,_]</c>, with a C# type keyword for its System type,
+        /// and <c>any(A)|class</c> for <c>+(A)|#class</c>.
         /// </summary>
         public static string Display(string reference)
         {
-            var position = 0;
-            return Display(reference, ref position);
-        }
-
-        private static string Display(string reference, ref int position)
-        {
-            var start = position;
-            while (position < reference.Length && reference[position] is not ('[' or ',' or ']'))
+            var alternatives = SplitTop(reference, '|');
+            if (alternatives.Count > 1)
             {
-                position++;
+                return string.Join("|", alternatives.Select(Display));
             }
 
-            var name = reference.Substring(start, position - start);
-            var any = name.StartsWith(AnyPrefix, System.StringComparison.Ordinal);
-            if (any)
+            foreach (var (prefix, word) in new[] { (AnyPrefix, "any"), ("^", "base"), ("!", "not") })
             {
-                name = name.Substring(AnyPrefix.Length);
-            }
-
-            List<string>? arguments = null;
-            if (position < reference.Length && reference[position] == '[')
-            {
-                arguments = new List<string>();
-                do
+                if (reference.StartsWith(prefix + "(", System.StringComparison.Ordinal) && reference.EndsWith(")", System.StringComparison.Ordinal))
                 {
-                    position++;
-                    arguments.Add(Display(reference, ref position));
+                    return $"{word}({Display(reference.Substring(prefix.Length + 1, reference.Length - prefix.Length - 2))})";
                 }
-                while (position < reference.Length && reference[position] == ',');
-
-                position++;
             }
 
+            if (reference.StartsWith("#", System.StringComparison.Ordinal))
+            {
+                return reference.Substring(1);
+            }
+
+            var open = reference.IndexOf('[');
+            var name = open < 0 ? reference : reference.Substring(0, open);
+            var arguments = open < 0 ? null : SplitTop(reference.Substring(open + 1, reference.Length - open - 2), ',')
+                .Select(a => a is TypeArgumentAny or TypeArgumentsAny || a.StartsWith("$", System.StringComparison.Ordinal) ? a : Display(a))
+                .ToList();
             if (arguments == null && CSharpTypeNames.FirstOrDefault(keyword => keyword.Value == name).Key is { } keyword)
             {
-                return any ? "any " + keyword : keyword;
+                return keyword;
             }
 
             var parts = name.Split('.');
@@ -259,7 +329,35 @@ namespace Nosfy.Compiler.Binding
                 }
             }
 
-            return (any ? "any " : "") + string.Join(".", parts);
+            return string.Join(".", parts);
+        }
+
+        /// <summary>Splits an encoded test at <paramref name="separator"/> outside brackets and parentheses.</summary>
+        private static List<string> SplitTop(string text, char separator)
+        {
+            var parts = new List<string>();
+            var depth = 0;
+            var start = 0;
+            for (var i = 0; i < text.Length; i++)
+            {
+                var c = text[i];
+                if (c is '[' or '(')
+                {
+                    depth++;
+                }
+                else if (c is ']' or ')')
+                {
+                    depth--;
+                }
+                else if (c == separator && depth == 0)
+                {
+                    parts.Add(text.Substring(start, i - start));
+                    start = i + 1;
+                }
+            }
+
+            parts.Add(text.Substring(start));
+            return parts;
         }
 
         /// <summary>A type argument that stands for any type.</summary>
@@ -271,7 +369,7 @@ namespace Nosfy.Compiler.Binding
         /// <summary>The arity of a name part whose type arguments hold <c>..</c>: any arity.</summary>
         internal const string AnyArity = "*";
 
-        /// <summary>Marks a type argument written as <c>any X</c>, as the engine's TypePattern reads it.</summary>
+        /// <summary>Marks a type test written as <c>any(X)</c>, as the engine's TypeTest reads it.</summary>
         private const string AnyPrefix = "+";
 
         /// <param name="Reference">As for <see cref="BoundSymbolPredicate.Reference"/>.</param>

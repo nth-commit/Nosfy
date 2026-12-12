@@ -2,9 +2,9 @@ error NOSFY011 (4,22): 'Contoso.Missing.Thing' doesn't name a namespace, type or
    4 |     forbid reference Contoso.Missing.Thing
      |                      ^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY011 (5,17): 'Contoso.Absent.Place' doesn't name a namespace, type or member in the examples' references (netstandard2.0)
-   5 |         outside Contoso.Absent.Place
-     |                 ^^^^^^^^^^^^^^^^^^^^
+error NOSFY011 (5,20): 'Contoso.Absent.Place' doesn't name a namespace, type or member in the examples' references (netstandard2.0)
+   5 |         not inside Contoso.Absent.Place
+     |                    ^^^^^^^^^^^^^^^^^^^^
 
 reported OUT002 (warning) (18,43): Resolves
   18 |             public void Run() => System.[|Console|].WriteLine();

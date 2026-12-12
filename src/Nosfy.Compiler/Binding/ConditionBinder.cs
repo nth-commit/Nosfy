@@ -10,9 +10,9 @@ using static Nosfy.Compiler.Language.TreeReading;
 namespace Nosfy.Compiler.Binding
 {
     /// <summary>
-    /// Binds tests: the lines of a selector, of an occurrence and of a clause, each with the lines
-    /// indented under it, and the operands of `not`, `or`, `either`, `except`, `base`, `any`,
-    /// `declared in` and `returns`.
+    /// Binds filters and symbol tests: the lines of a `where` and of a selector, each `key=value`
+    /// filter, and the values that test a symbol or a type, with `|`, `any()`, `base()`, `not()`
+    /// and `declared_in()`.
     /// </summary>
     internal sealed class ConditionBinder : SectionBinder
     {
@@ -22,344 +22,280 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>
-        /// Lines that all hold, as under a line or in a selector. A line the parser couldn't read,
-        /// or read out of place, has its error already, and fails the lines. Lines that are each a
-        /// lone name test join into one test of the name, since the prefix and suffix come off
-        /// before the capitalization is checked.
+        /// A `where` line, with the lines indented under it, which all hold. `not where` negates
+        /// the line together with them.
         /// </summary>
-        public Bound<BoundPredicate> BindLines(IReadOnlyList<NosfyGrammar.BlockLine> lines, ConditionContext context) =>
-            BindJoined(
-                    lines,
-                    line => line.Value is NosfyGrammar.LineSyntax { Broken: false, Block: null } read ? NameTestOf(read.Tests) : null,
-                    line => line.Value is NosfyGrammar.LineSyntax { Broken: false } read ? BindLine(read, context) : Bound<BoundPredicate>.Failed)
-                .Select(All);
-
-        /// <summary>
-        /// A line: its tests, joined by `or`, and the lines indented under it, which refine it. A
-        /// line that ends in `either` or `except` takes the lines under it as the alternatives.
-        /// </summary>
-        public Bound<BoundPredicate> BindLine(NosfyGrammar.LineSyntax line, ConditionContext context) =>
-            line.Broken || line.Tests is not { } tests ? Bound<BoundPredicate>.Failed : BindLine(tests, line.Block?.Lines, context);
-
-        /// <summary>Tests and the lines indented under them, as a line or an occurrence has.</summary>
-        /// <param name="under">The lines under the tests; null for none.</param>
-        public Bound<BoundPredicate> BindLine(NosfyGrammar.TestsSyntax tests, IReadOnlyList<NosfyGrammar.BlockLine>? under, ConditionContext context)
+        public Bound<BoundPredicate> BindWhere(NosfyGrammar.WhereSyntax where, CustomPlace place)
         {
-            var block = under ?? Array.Empty<NosfyGrammar.BlockLine>();
-            if (tests.Tests.Count == 1 && TakesBlock(tests.Tests[0]))
+            if (where.Filters is not { } filters || Broken(where.Node))
             {
-                return BindTest(tests.Tests[0], context, under);
+                return Bound<BoundPredicate>.Failed;
             }
 
-            var own = BindTests(tests, context);
-            if (block.Count == 0)
-            {
-                return own;
-            }
-
-            // A lone name test on the line joins the name tests under it.
-            if (NameTestOf(tests) != null)
-            {
-                return BindJoined(
-                        new[] { (NosfyGrammar.BlockLine?)null }.Concat(block.Select(l => (NosfyGrammar.BlockLine?)l)).ToList(),
-                        l => l == null ? NameTestOf(tests) : l.Value is NosfyGrammar.LineSyntax { Broken: false, Block: null } read ? NameTestOf(read.Tests) : null,
-                        l => l == null ? own : l.Value is NosfyGrammar.LineSyntax { Broken: false } read ? BindLine(read, context) : Bound<BoundPredicate>.Failed)
-                    .Select(All);
-            }
-
-            return own.Zip(BindLines(block, context), (first, rest) => All(ImmutableArray.Create(first, rest)));
+            var line = BindFilterLines(new FilterLine?[] { new FilterLine(filters, where.FilterBlock) }, place);
+            return where.Not ? line.Select(Not) : line;
         }
 
         /// <summary>
-        /// Tests joined by `or`, on one line. Each side is one test, so tests that share a line
-        /// can't be one: `method or property not modifier=static` would read two ways. `either`
-        /// and `except` take lines of their own.
+        /// Lines of filters that all hold, as in a selector, each with the lines indented under
+        /// it. A line the parser couldn't read, or read out of place, has its error already, and
+        /// fails the lines. The facets of a name among them join into one test of the name, since
+        /// the prefix and suffix come off before the capitalization is checked.
         /// </summary>
-        public Bound<BoundPredicate> BindTests(NosfyGrammar.TestsSyntax tests, ConditionContext context) => BindChain(tests.Tests, context);
-
-        /// <summary>
-        /// Alternatives joined by `or`. A `base`, `any`, `returns` or `declared in` takes the rest of
-        /// the line as its operand, as a clause word does, so `base A or B` is `base (A or B)`.
-        /// </summary>
-        private Bound<BoundPredicate> BindChain(IReadOnlyList<NosfyGrammar.TestSyntax> tests, ConditionContext context)
+        public Bound<BoundPredicate> BindFilterLines(IReadOnlyList<FilterLine?> lines, CustomPlace place)
         {
-            if (tests.Count == 1)
-            {
-                return BindTest(tests[0], context, block: null);
-            }
-
-            var problems = tests.Where(TakesBlock)
-                .Select(test => Error(BlockTaker(test).Node.Span, $"'{FirstToken(BlockTaker(test).Node).Text}' takes its alternatives on the lines indented under it, so it can't be one side of 'or'; put the other tests among them"))
-                .ToList();
-            problems.AddRange(tests.Where(test => HeaderOf(test) is { } header && header.HeaderItems.Count > 0)
-                .Select(test => Error(test.Node.Span, "'or' joins single tests, and this side has several; for alternatives of several tests each, write 'either' with one alternative on each line under it")));
+            var conjuncts = new List<Func<Bound<BoundPredicate>>>();
+            var facets = new List<NosfyGrammar.FacetSyntax>();
+            var problems = new List<Problem>();
+            Gather(lines, place, conjuncts, facets, problems);
             if (problems.Count > 0)
             {
                 return Fail<BoundPredicate>(problems);
             }
 
-            // The first test whose operand reaches to the end of the line takes the alternatives after it.
-            var reach = -1;
-            for (var i = 0; i < tests.Count - 1 && reach < 0; i++)
+            return Bound.All(conjuncts, bind => bind()).Select(bound => All(bound.ToImmutableArray()));
+
+            void Gather(IReadOnlyList<FilterLine?> under, CustomPlace at, List<Func<Bound<BoundPredicate>>> into, List<NosfyGrammar.FacetSyntax> named, List<Problem> found)
             {
-                reach = Reacher(tests[i]) != null ? i : -1;
+                foreach (var line in under)
+                {
+                    if (line is not { } read || Broken(read.Filters.Node))
+                    {
+                        into.Add(() => Bound<BoundPredicate>.Failed);
+                        continue;
+                    }
+
+                    var chains = read.Filters.FilterChains;
+                    if (chains.Count > 1 && chains.FirstOrDefault(c => c.Filters.Count > 1) is { } or)
+                    {
+                        found.Add(Error(read.Filters.Node.Span, "Each side of 'or' is one filter, and this line has others beside it, so it would read two ways; for alternatives of several filters each, declare a selector for each alternative and join them with '|', as in 'where is=A|B'"));
+                        continue;
+                    }
+
+                    foreach (var chain in chains)
+                    {
+                        if (chain.Filters.Count == 1 && chain.Filters[0].Choice?.Value is NosfyGrammar.FacetSyntax facet)
+                        {
+                            if (named.Count == 0)
+                            {
+                                // The name test binds where its first facet stands.
+                                into.Add(() => NameBinder.BindNameShape(facets).Select(shape => (BoundPredicate)new BoundNamePredicate(shape)));
+                            }
+
+                            if (CheckSpacing(facet.Node) is { } spaced)
+                            {
+                                found.Add(spaced);
+                            }
+
+                            named.Add(facet);
+                            continue;
+                        }
+
+                        into.Add(() => BindChain(chain, at));
+                    }
+
+                    if (read.Block is { } block)
+                    {
+                        Gather(block.Lines.Select(l => l.Value is NosfyGrammar.FilterLineSyntax { Filters: { } f } fl ? new FilterLine(f, fl.FilterBlock) : (FilterLine?)null).ToList(), at, into, named, found);
+                    }
+                }
+            }
+        }
+
+        /// <summary>Filters joined by `or`: one holds. Each side is one filter.</summary>
+        private Bound<BoundPredicate> BindChain(NosfyGrammar.FilterChainSyntax chain, CustomPlace place) =>
+            chain.Filters.Count == 1
+                ? BindFilter(chain.Filters[0], place, inOr: false)
+                : Bound.All(chain.Filters, filter => BindFilter(filter, place, inOr: true)).Select(bound => AnyOf(bound));
+
+        /// <summary>A filter: `key=value`, or `not` before one.</summary>
+        /// <param name="inOr">Whether the filter is a side of `or`.</param>
+        private Bound<BoundPredicate> BindFilter(NosfyGrammar.FilterSyntax filter, CustomPlace place, bool inOr)
+        {
+            if (filter.Choice?.Value is NosfyGrammar.NotFilterFilterSyntax { Filter: { } negated })
+            {
+                return BindFilter(negated, place, inOr).Select(Not);
             }
 
-            var own = reach < 0 ? tests : tests.Take(reach + 1).ToList();
-            var rest = reach < 0 ? null : tests.Skip(reach + 1).ToList();
-            // Each side is a test of its own: `prefix="I" or suffix="Service"` holds for either name.
-            return Bound.All(own, test => BindTest(test, context, block: null, rest: reach >= 0 && test == tests[reach] ? rest : null))
-                .Select(bound => bound.ToImmutableArray())
-                .Select(operands => operands.Length == 1 ? operands[0] : (BoundPredicate)new BoundOrPredicate(operands));
+            if (CheckSpacing(filter.Node) is { } spaced)
+            {
+                return Fail<BoundPredicate>(spaced);
+            }
+
+            return filter.Choice?.Value switch
+            {
+                NosfyGrammar.IsFilterFilterSyntax { SymbolTest: { } test } => BindSymbolTest(test, ValuePlace.Symbol("is=")),
+                NosfyGrammar.AttributeFilterFilterSyntax { SymbolTest: { } test } => BindSymbolTest(test, ValuePlace.Attribute("attribute="))
+                    .Select(type => (BoundPredicate)new BoundAttributePredicate(type)),
+                NosfyGrammar.ReturnFilterFilterSyntax { SymbolTest: { } test } => BindSymbolTest(test, ValuePlace.Type("return="))
+                    .Select(type => (BoundPredicate)new BoundRelationPredicate(BoundRelation.Returns, type)),
+                NosfyGrammar.BaseFilterFilterSyntax { SymbolTest: { } test } => CheckNegated(test, "base=", "not base=")
+                    ?? BindSymbolTest(test, ValuePlace.Type("base=")).Select(type => (BoundPredicate)new BoundRelationPredicate(BoundRelation.Base, type)),
+                NosfyGrammar.DeclaredInFilterFilterSyntax { SymbolTest: { } test } => CheckNegated(test, "declared_in=", "not declared_in=")
+                    ?? BindSymbolTest(test, ValuePlace.Symbol("declared_in=")).Select(container => (BoundPredicate)new BoundDeclaredInPredicate(container)),
+                NosfyGrammar.ParametersFilterFilterSyntax { Parameters: { } parameters } => BindParameters(parameters),
+                NosfyGrammar.CustomFilterFilterSyntax { Identifier: { } method } => BindCustom(method, place, inOr),
+                NosfyGrammar.ModifierFilterFilterSyntax { Modifiers: { } modifiers } => Of(AnyOf(KeyValuesOf(modifiers.Node, NosfyGrammar.Kind.ModifierKeyword).Select(m => (BoundPredicate)new BoundModifierPredicate(m)))),
+                NosfyGrammar.AccessFilterFilterSyntax { Accesses: { } accesses } => Of(AnyOf(KeyValuesOf(accesses.Node, NosfyGrammar.Kind.Access).Select(a => (BoundPredicate)new BoundKeywordPredicate(a)))),
+                NosfyGrammar.FileFilterFilterSyntax { Literals: { } literals } => BindFiles(literals),
+                NosfyGrammar.FacetSyntax facet => NameBinder.BindNameShape(new[] { facet }).Select(shape => (BoundPredicate)new BoundNamePredicate(shape)),
+                _ => Bound<BoundPredicate>.Failed,
+            };
         }
 
         /// <summary>
-        /// The keyword test at the end of a test's chain of keywords that take an operand, which
-        /// takes the rest of an `or` chain: `base` in `not base A`. Null when the test ends in
-        /// anything else.
+        /// A value that tests a symbol or a type: alternatives joined by `|`, one of which holds.
         /// </summary>
-        private static NosfyGrammar.TestSyntax? Reacher(NosfyGrammar.TestSyntax test) => test.Choice?.Value switch
+        public Bound<BoundPredicate> BindSymbolTest(NosfyGrammar.SymbolTestSyntax test, ValuePlace place) =>
+            Bound.All(test.SymbolAlts, alt => BindAlternative(alt, place)).Select(bound => AnyOf(bound));
+
+        private Bound<BoundPredicate> BindAlternative(NosfyGrammar.SymbolAltSyntax alt, ValuePlace place)
         {
-            NosfyGrammar.NotTestTestSyntax { Test: { } operand } => Reacher(operand),
-            NosfyGrammar.BaseTestTestSyntax { Test: { } operand } => Reacher(operand) ?? test,
-            NosfyGrammar.AnyTestTestSyntax { Test: { } operand } => Reacher(operand) ?? test,
-            NosfyGrammar.DeclaredInTestTestSyntax { Test: { } operand } => Reacher(operand) ?? test,
-            NosfyGrammar.ReturnsTestTestSyntax { Test: { } operand } => Reacher(operand) ?? test,
+            var span = alt.Node.Span;
+            switch (alt.Choice?.Value)
+            {
+                case NosfyGrammar.AnySymbolSymbolAltSyntax { SymbolTest: null }:
+                    return Of(new BoundKeywordPredicate("any"));
+                case NosfyGrammar.AnySymbolSymbolAltSyntax { SymbolTest: { } operand }:
+                    return CheckNegated(operand, "any(", "not(any(") ?? BindSymbolTest(operand, place)
+                        .Select(bound => (BoundPredicate)new BoundOrPredicate(ImmutableArray.Create(bound, (BoundPredicate)new BoundRelationPredicate(BoundRelation.Base, bound))));
+                case NosfyGrammar.BaseSymbolSymbolAltSyntax { SymbolTest: { } operand }:
+                    return CheckNegated(operand, "base(", "not(base(") ?? BindSymbolTest(operand, place)
+                        .Select(bound => (BoundPredicate)new BoundRelationPredicate(BoundRelation.Base, bound));
+                case NosfyGrammar.NotSymbolSymbolAltSyntax { SymbolTest: { } operand }:
+                    return BindSymbolTest(operand, place).Select(Not);
+                case NosfyGrammar.DeclaredInSymbolSymbolAltSyntax { SymbolTest: { } operand }:
+                    return CheckNegated(operand, "declared_in(", "not(declared_in(") ?? BindSymbolTest(operand, ValuePlace.Symbol("declared_in()"))
+                        .Select(bound => (BoundPredicate)new BoundDeclaredInPredicate(bound));
+                case NosfyGrammar.VariableSymbolSymbolAltSyntax variable:
+                    return Fail<BoundPredicate>(Error(span, $"A type variable such as '{EffectBinder.Written(variable.Node)}' stands for a type argument, as in 'IHandler<{EffectBinder.Written(variable.Node)}>'"));
+                case NosfyGrammar.ExpressionSymbolSymbolAltSyntax:
+                    return Fail<BoundPredicate>(Error(span, "'expression' is a place an occurrence can be written in, so it goes after a clause word: 'inside expression' or 'not inside expression'"));
+                case NosfyGrammar.SymbolKind:
+                    var kind = alt.Node.Words();
+                    return (place.TestsType || place.TestsAttribute) && NotTypeKind(kind) is { } what
+                        ? Fail<BoundPredicate>(Error(span, $"'{place.Key}' tests a type, and '{kind}' is {what}"))
+                        : Of(new BoundKeywordPredicate(kind));
+                case NosfyGrammar.NameTestSyntax { Pattern: { } pattern } name:
+                    if ((place.TestsType || place.TestsAttribute) && name.Parameters is { } list)
+                    {
+                        return Fail<BoundPredicate>(Error(list.Node.Span, $"A parameter list goes after a member's name, and '{place.Key}' tests a type"));
+                    }
+
+                    return place.TestsAttribute ? BindAttributeName(pattern) : BindNameRef(pattern, name.Parameters);
+                default:
+                    return Bound<BoundPredicate>.Failed;
+            }
+        }
+
+        /// <summary>What a kind that isn't a kind of type is, as in "a kind of member"; null for a kind of type.</summary>
+        internal static string? NotTypeKind(string kind) => kind switch
+        {
+            "member" or "method" or "constructor" or "property" or "field" or "event" => "a kind of member",
+            "namespace" or "parameter" or "local" or "local_function" => "not a kind of type",
             _ => null,
         };
 
         /// <summary>
-        /// The operand of a keyword that takes one, with the alternatives after it on the line. The
-        /// innermost keyword takes them: `base any A or B` is `base (any (A or B))`.
+        /// An error for `not()` among the alternatives inside a function or after a key that
+        /// would then hold almost always; null when there is none.
         /// </summary>
-        private Bound<BoundPredicate> BindOperand(NosfyGrammar.TestSyntax keyword, NosfyGrammar.TestSyntax operand, IReadOnlyList<NosfyGrammar.BlockLine>? block, IReadOnlyList<NosfyGrammar.TestSyntax>? rest)
+        /// <param name="written">The function or key as written before its value, as in "base(" or "base=".</param>
+        /// <param name="instead">The form to write, as in "not(base(" or "not base=".</param>
+        private static Bound<BoundPredicate>? CheckNegated(NosfyGrammar.SymbolTestSyntax test, string written, string instead)
         {
-            var word = FirstToken(keyword.Node).Text;
-            var phrase = word == "declared" ? "declared in" : word;
-
-            // `base not X` holds for almost every type, since `object` is a base that isn't X, as
-            // `inside not X` holds almost everywhere. `returns not X` tests one type, so it may.
-            if (word != "returns")
+            var negated = test.SymbolAlts.FirstOrDefault(alt => alt.Choice?.Value is NosfyGrammar.NotSymbolSymbolAltSyntax);
+            if (negated?.Choice?.Value is not NosfyGrammar.NotSymbolSymbolAltSyntax { SymbolTest: { } operand })
             {
-                var operands = Reacher(operand) != null ? new[] { operand } : new[] { operand }.Concat(rest ?? Array.Empty<NosfyGrammar.TestSyntax>());
-                var negated = operands.Where(test => test.Choice?.Value is NosfyGrammar.NotTestTestSyntax)
-                    .Select(test => Error(FirstToken(test.Node).Span, NegatedOperand(phrase)))
-                    .ToList();
-                if (negated.Count > 0)
-                {
-                    return Fail<BoundPredicate>(negated);
-                }
+                return null;
             }
 
-            if (rest == null || rest.Count == 0)
+            var inner = EffectBinder.Written(operand.Node);
+            var close = written.EndsWith("(", StringComparison.Ordinal) ? ")" : "";
+            var fix = instead + inner + new string(')', instead.Count(c => c == '('));
+            var why = written.TrimEnd('(', '=') switch
             {
-                return BindTest(operand, ConditionContext.Symbol, block);
-            }
-
-            if (Reacher(operand) != null)
-            {
-                return BindTest(operand, ConditionContext.Symbol, block, rest);
-            }
-
-            var repeated = rest.Where(test => FirstToken(test.Node).Text == word)
-                .Select(test => Error(FirstToken(test.Node).Span, $"'{phrase}' takes every test after it on the line, so write it once, as in '{phrase} A or B'"))
-                .ToList();
-            return repeated.Count > 0
-                ? Fail<BoundPredicate>(repeated)
-                : BindChain(new[] { operand }.Concat(rest).ToList(), ConditionContext.Symbol);
-        }
-
-        /// <summary>The error for a `not` in the operand of `base`, `any` or `declared in`.</summary>
-        private static string NegatedOperand(string phrase) => phrase switch
-        {
-            "base" => "'base not X' would hold for almost every type, since 'object' is a base that isn't X; 'base' takes every test after it on the line, so to test that no base is X, write 'not base X'",
-            "any" => "'any not X' would hold for almost every type, since every type is or derives from one that isn't X; 'any' takes every test after it on the line, so to test that a type is neither X nor derived from it, write 'not any X'",
-            _ => "'declared in not X' would hold for almost every symbol, since a namespace around it doesn't match; 'declared in' takes every test after it on the line, so to test that no container is X, write 'not declared in X'",
-        };
-
-        /// <summary>Whether a test ends in `either` or `except`, so it takes the lines under its line.</summary>
-        public static bool TakesBlock(NosfyGrammar.TestSyntax test) => BlockTaker(test).Choice?.Value is NosfyGrammar.EitherTestTestSyntax or NosfyGrammar.ExceptTestTestSyntax;
-
-        /// <summary>The test at the end of a chain of keywords that take a test, as `returns either` ends in `either`.</summary>
-        private static NosfyGrammar.TestSyntax BlockTaker(NosfyGrammar.TestSyntax test) => test.Choice?.Value switch
-        {
-            NosfyGrammar.NotTestTestSyntax { Test: { } operand } => BlockTaker(operand),
-            NosfyGrammar.BaseTestTestSyntax { Test: { } operand } => BlockTaker(operand),
-            NosfyGrammar.AnyTestTestSyntax { Test: { } operand } => BlockTaker(operand),
-            NosfyGrammar.DeclaredInTestTestSyntax { Test: { } operand } => BlockTaker(operand),
-            NosfyGrammar.ReturnsTestTestSyntax { Test: { } operand } => BlockTaker(operand),
-            _ => test,
-        };
-
-        /// <summary>A test the engine can run.</summary>
-        /// <param name="block">The lines under the test's line, for an `either` or `except` at its end; null for none.</param>
-        /// <param name="rest">The alternatives after the test on its line, which its innermost `base`, `any`, `returns` or `declared in` takes; null for none.</param>
-        public Bound<BoundPredicate> BindTest(NosfyGrammar.TestSyntax test, ConditionContext context, IReadOnlyList<NosfyGrammar.BlockLine>? block, IReadOnlyList<NosfyGrammar.TestSyntax>? rest = null)
-        {
-            var failed = Bound<BoundPredicate>.Failed;
-            var span = test.Node.Span;
-            return test.Choice?.Value switch
-            {
-                NosfyGrammar.NotTestTestSyntax { Test.Choice.Value: NosfyGrammar.DeclarationHeaderSyntax header } => BindHeader(header, notFirst: true),
-                NosfyGrammar.NotTestTestSyntax { Test: { } operand } => BindTest(operand, context, block, rest).Select(bound => (BoundPredicate)new BoundNotPredicate(bound)),
-                NosfyGrammar.EitherTestTestSyntax => BindAlternatives(test, block, context).Select(operands => (BoundPredicate)new BoundOrPredicate(operands)),
-                NosfyGrammar.ExceptTestTestSyntax => BindAlternatives(test, block, context).Select(operands => (BoundPredicate)new BoundNotPredicate(new BoundOrPredicate(operands))),
-                NosfyGrammar.BaseTestTestSyntax { Test: { } operand } => BindOperand(test, operand, block, rest).Select(bound => (BoundPredicate)new BoundRelationPredicate(BoundRelation.Base, bound)),
-                NosfyGrammar.AnyTestTestSyntax { Test: null } => Of(new BoundKeywordPredicate("any")),
-                NosfyGrammar.AnyTestTestSyntax { Test: { } operand } => BindOperand(test, operand, block, rest)
-                    .Select(bound => (BoundPredicate)new BoundOrPredicate(ImmutableArray.Create(bound, (BoundPredicate)new BoundRelationPredicate(BoundRelation.Base, bound)))),
-                NosfyGrammar.DeclaredInTestTestSyntax { Test: { } operand } => BindOperand(test, operand, block, rest).Select(bound => (BoundPredicate)new BoundDeclaredInPredicate(bound)),
-                NosfyGrammar.ReturnsTestTestSyntax { Test: { } operand } => BindOperand(test, operand, block, rest).Select(bound => (BoundPredicate)new BoundRelationPredicate(BoundRelation.Returns, bound)),
-                NosfyGrammar.CustomTestTestSyntax { Identifier: { } method } => BindCustom(method, context),
-                NosfyGrammar.ExpressionTestTestSyntax => Fail<BoundPredicate>(Error(span, context.Place == ConditionPlace.Around
-                    ? "'expression' stands alone on an 'inside' or 'outside' line; put the other tests on a clause line of their own"
-                    : "'expression' is a place an occurrence can be written in, so it goes after a clause: 'inside expression' or 'outside expression'")),
-                NosfyGrammar.DeclarationHeaderSyntax header => BindHeader(header, notFirst: false),
-                NosfyGrammar.NameRefTestSyntax { Pattern: { } pattern } reference => BindNameRef(pattern, reference.Parameters),
-                _ => failed,
+                "base" => "since 'object' is a base that isn't it",
+                "any" => "since every type is or derives from one that isn't it",
+                _ => "since a namespace around it doesn't match",
             };
+            return Fail<BoundPredicate>(Error(negated.Node.Span, $"'{written}not({inner}){close}' would hold for almost every symbol, {why}; write '{fix}'"));
         }
-
-        private static Bound<BoundPredicate> Of(BoundPredicate predicate) => Bound<BoundPredicate>.Of(predicate);
 
         /// <summary>The values after a key, as in `modifier=static|const`, as written.</summary>
         internal static IEnumerable<string> KeyValuesOf(NosfyGrammar.Node values, NosfyGrammar.Kind kind) =>
             values.Children.OfType<NosfyGrammar.Node>().Where(n => n.Kind == kind).Select(n => n.Words());
 
-        /// <summary>Alternatives after a key, as in `modifier=static|const`: one holds.</summary>
+        private static Bound<BoundPredicate> Of(BoundPredicate predicate) => Bound<BoundPredicate>.Of(predicate);
+
+        private static BoundPredicate Not(BoundPredicate predicate) => new BoundNotPredicate(predicate);
+
+        /// <summary>Alternatives: one holds.</summary>
         private static BoundPredicate AnyOf(IEnumerable<BoundPredicate> alternatives)
         {
             var all = alternatives.ToImmutableArray();
             return all.Length == 1 ? all[0] : new BoundOrPredicate(all);
         }
 
-        /// <summary>The lines under an `either` or `except`: one alternative each, refined by the lines under it.</summary>
-        private Bound<ImmutableArray<BoundPredicate>> BindAlternatives(NosfyGrammar.TestSyntax test, IReadOnlyList<NosfyGrammar.BlockLine>? block, ConditionContext context)
-        {
-            if (block == null)
-            {
-                return Fail<ImmutableArray<BoundPredicate>>(Error(test.Node.Span, $"'{FirstToken(test.Node).Text}' takes its alternatives on the lines indented under it, one per line"));
-            }
-
-            // Each line is an alternative of its own, name tests included.
-            return Bound.All(block, line => line.Value is NosfyGrammar.LineSyntax { Broken: false } read ? BindLine(read, context) : Bound<BoundPredicate>.Failed)
-                .Select(bound => bound.ToImmutableArray());
-        }
-
         /// <summary>
-        /// Tests that share a line: kinds, attributes, `modifier=`, `access=`, `file=` and the
-        /// facets of one name, each of which holds. A `not` takes the one test after it, or all of
-        /// a name's facets, which stand side by side. A parameter list after them goes with the
-        /// last test.
+        /// A value has no spaces outside brackets: an error at the first gap between two of a
+        /// filter's tokens, from its key to its value's end, outside `&lt;…&gt;` and `(…)`; null
+        /// when there is none.
         /// </summary>
-        /// <param name="notFirst">Whether a `not` stands before the first test, as the parser reads `not class modifier=static`.</param>
-        private Bound<BoundPredicate> BindHeader(NosfyGrammar.DeclarationHeaderSyntax header, bool notFirst)
+        internal static Problem? CheckSpacing(NosfyGrammar.Node node)
         {
-            var items = new List<(bool Not, NosfyGrammar.HeaderPartSyntax Part)>();
-            if (header.HeaderPart is { } first)
+            var depth = 0;
+            Token? previous = null;
+            foreach (var leaf in Leaves(node))
             {
-                items.Add((notFirst, first));
-            }
-
-            items.AddRange(header.HeaderItems.Where(i => i.HeaderPart != null).Select(i => (i.Not, i.HeaderPart!)));
-
-            // Side by side, a name's facets are one test.
-            var groups = new List<(bool Not, List<NosfyGrammar.HeaderPartSyntax> Parts)>();
-            var problems = new List<Problem>();
-            var named = false;
-            foreach (var (not, part) in items)
-            {
-                var grouped = part.Choice?.Value is NosfyGrammar.FacetGroupHeaderPartHeaderPartSyntax;
-                var facet = grouped || part.Choice?.Value is NosfyGrammar.FacetSyntax;
-                var previous = groups.Count > 0 ? groups[groups.Count - 1] : default;
-                if (grouped && !not)
+                var token = leaf.Token;
+                if (token.Kind is TokenKind.Newline or TokenKind.Indent or TokenKind.Dedent || token.Span.Length == 0)
                 {
-                    problems.Add(Error(part.Node.Span, "Parentheses hold a name's facets after 'not'; without 'not', write the facets side by side"));
-                }
-
-                if (!grouped && facet && groups.Count > 0 && previous.Parts[previous.Parts.Count - 1].Choice?.Value is NosfyGrammar.FacetSyntax)
-                {
-                    if (not)
-                    {
-                        problems.Add(Error(part.Node.Span, $"'not' takes all of a name's facets, so it goes before them, with the facets in parentheses: 'not ({string.Join(" ", previous.Parts.Append(part).Select(p => EffectBinder.Written(p.Node)))})'"));
-                    }
-
-                    previous.Parts.Add(part);
                     continue;
                 }
 
-                if (facet && named)
+                // The lexer reports the spaces around a '|', which may end a line the value continues on.
+                if (previous is { } before && depth == 0 && before.Span.End < token.Span.Start && before.Text != "|" && token.Text != "|")
                 {
-                    // Two negated name tests mean "neither", which one 'not (…)' can't say: it would mean "not both".
-                    var negatedBefore = groups.Any(g => g.Not && g.Parts[0].Choice?.Value is NosfyGrammar.FacetSyntax or NosfyGrammar.FacetGroupHeaderPartHeaderPartSyntax);
-                    problems.Add(Error(part.Node.Span, not || negatedBefore
-                        ? $"A line holds one name test; to exclude names that match either, put this one on a line of its own, as '{(not ? "not " : "")}{EffectBinder.Written(part.Node)}'"
-                        : "A name's facets are one test, so they stand side by side on the line"));
+                    return Error(TextSpan.FromBounds(before.Span.End, token.Span.Start), $"A value has no spaces outside brackets; write '{Joined(node)}'");
                 }
 
-                named |= facet;
-                groups.Add((not, new List<NosfyGrammar.HeaderPartSyntax> { part }));
+                depth += token.Text is "<" or "(" ? 1 : token.Text is ">" or ")" ? -1 : 0;
+                previous = token;
             }
 
-            // `not` before several facets would read as negating the first alone.
-            problems.AddRange(groups.Where(g => g.Not && g.Parts.Count > 1 && !g.Parts.Skip(1).Any(p => items.Any(i => i.Not && i.Part == p)))
-                .Select(g => Error(TextSpan.FromBounds(g.Parts[0].Node.Span.Start, g.Parts[g.Parts.Count - 1].Node.Span.End),
-                    $"'not' takes all of a name's facets, so they go in parentheses after it: 'not ({string.Join(" ", g.Parts.Select(p => EffectBinder.Written(p.Node)))})'")).ToList());
-            if (problems.Count > 0)
+            return null;
+        }
+
+        /// <summary>A filter as written without spaces outside brackets, as in "return=any(System.Threading.Tasks.Task)".</summary>
+        private static string Joined(NosfyGrammar.Node node)
+        {
+            var text = new System.Text.StringBuilder();
+            var depth = 0;
+            string? previous = null;
+            foreach (var leaf in Leaves(node))
             {
-                return Fail<BoundPredicate>(problems);
-            }
-
-            return Bound.All(Enumerable.Range(0, groups.Count).ToList(), i =>
+                var token = leaf.Token.Kind switch
                 {
-                    var (not, parts) = groups[i];
-                    var bound = BindHeaderGroup(parts);
-                    if (i == groups.Count - 1 && header.Parameters is { } parameters)
-                    {
-                        bound = bound.Zip(BindParameters(parameters), (test, list) => All(ImmutableArray.Create(test, list)));
-                    }
+                    TokenKind.String => "\"" + leaf.Token.Text.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"",
+                    _ => leaf.Token.Text,
+                };
+                if (token.Length == 0)
+                {
+                    continue;
+                }
 
-                    return not ? bound.Select(test => (BoundPredicate)new BoundNotPredicate(test)) : bound;
-                })
-                .Select(bound => All(bound.ToImmutableArray()));
-        }
+                if (depth > 0 && previous == ",")
+                {
+                    text.Append(' ');
+                }
 
-        /// <summary>One test of a shared line: a kind, an attribute, a key's values, or a name's facets.</summary>
-        private Bound<BoundPredicate> BindHeaderGroup(IReadOnlyList<NosfyGrammar.HeaderPartSyntax> parts)
-        {
-            var part = parts[0];
-            return part.Choice?.Value switch
-            {
-                NosfyGrammar.FacetGroupHeaderPartHeaderPartSyntax group => NameBinder.BindNameShape(group.Facets.ToList()).Select(shape => (BoundPredicate)new BoundNamePredicate(shape)),
-                NosfyGrammar.FacetSyntax => NameBinder.BindNameShape(parts.Select(p => p.Choice?.Value).OfType<NosfyGrammar.FacetSyntax>().ToList()).Select(shape => (BoundPredicate)new BoundNamePredicate(shape)),
-                NosfyGrammar.AttributeHeaderPartHeaderPartSyntax { TypeRef: { } type } => References.BindAttributeType(type).Select(bound => (BoundPredicate)new BoundAttributePredicate(bound)),
-                NosfyGrammar.ModifierHeaderPartHeaderPartSyntax { Modifiers: { } modifiers } => Of(AnyOf(KeyValuesOf(modifiers.Node, NosfyGrammar.Kind.ModifierKeyword).Select(m => (BoundPredicate)new BoundModifierPredicate(m)))),
-                NosfyGrammar.AccessHeaderPartHeaderPartSyntax { Accesses: { } accesses } => Of(AnyOf(KeyValuesOf(accesses.Node, NosfyGrammar.Kind.Access).Select(a => (BoundPredicate)new BoundKeywordPredicate(a)))),
-                NosfyGrammar.FileHeaderPartHeaderPartSyntax { Literals: { } literals } => BindFiles(literals),
-                NosfyGrammar.SymbolKind => Of(new BoundKeywordPredicate(part.Node.Words())),
-                _ => Bound<BoundPredicate>.Failed,
-            };
-        }
-
-        /// <summary>The shared line a test is, with or without a `not` before it; null for any other test.</summary>
-        private static NosfyGrammar.DeclarationHeaderSyntax? HeaderOf(NosfyGrammar.TestSyntax test) => test.Choice?.Value switch
-        {
-            NosfyGrammar.DeclarationHeaderSyntax header => header,
-            NosfyGrammar.NotTestTestSyntax { Test.Choice.Value: NosfyGrammar.DeclarationHeaderSyntax header } => header,
-            _ => null,
-        };
-
-        /// <summary>The facets of a test that is one name test and nothing else; null for any other test.</summary>
-        private static IReadOnlyList<NosfyGrammar.FacetSyntax>? FacetsOf(NosfyGrammar.TestSyntax test)
-        {
-            if (test.Choice?.Value is not NosfyGrammar.DeclarationHeaderSyntax { Parameters: null } header
-                || header.HeaderPart?.Choice?.Value is not NosfyGrammar.FacetSyntax first
-                || header.HeaderItems.Any(i => i.Not || i.HeaderPart?.Choice?.Value is not NosfyGrammar.FacetSyntax))
-            {
-                return null;
+                text.Append(token);
+                depth += token is "<" or "(" ? 1 : token is ">" or ")" ? -1 : 0;
+                previous = token;
             }
 
-            return new[] { first }.Concat(header.HeaderItems.Select(i => (NosfyGrammar.FacetSyntax)i.HeaderPart!.Choice!.Value.Value!)).ToList();
+            return text.ToString();
         }
 
         /// <summary>
@@ -383,6 +319,8 @@ namespace Nosfy.Compiler.Binding
                     case NosfyGrammar.OneSegmentPatternPartSyntax or NosfyGrammar.AnySegmentsPatternPartSyntax:
                         var wildcard = FirstToken(parts[0].Node);
                         return Fail<BoundPredicate>(Error(wildcard.Span, $"'{wildcard.Text}' needs a dotted name, as in 'Contoso.{wildcard.Text}'; write 'any' to match every symbol"));
+                    case NosfyGrammar.NamePartSyntax { Identifier: { Text: "_" } any, GenericSuffix: null }:
+                        return Of(new BoundKeywordPredicate("any"));
                     case NosfyGrammar.NamePartSyntax { Identifier: { } single, GenericSuffix: null } part:
                         return BindSingleName(single, part);
                     case NosfyGrammar.NamePartSyntax { Identifier: { } single } when !Session.Facts.Aliases.Targets.ContainsKey(single.Text):
@@ -410,28 +348,50 @@ namespace Nosfy.Compiler.Binding
             {
                 (false, _) when Session.Facts.Aliases.Targets.ContainsKey(reference.Text) =>
                     References.BindSymbol(new[] { part }, reference.Span),
-                (false, _) => Fail<BoundPredicate>(Error(reference.Span, $"No selector or alias is named '{reference.Text}'; write a symbol's full name, as in 'Contoso.Orders.{reference.Text}', or declare a selector, as in 'selector {reference.Text} = class'")),
+                (false, _) => Fail<BoundPredicate>(Error(reference.Span, $"No selector or alias is named '{reference.Text}'; write a symbol's full name, as in 'Contoso.Orders.{reference.Text}', or declare a selector, as in 'selector {reference.Text} = is=class'")),
                 (true, { } loop) => Of(new BoundSelectorPredicate(reference.Text, reference.Span)).With(loop),
                 (true, null) => Of(new BoundSelectorPredicate(reference.Text, reference.Span)),
             };
         }
 
         /// <summary>
-        /// A parameter list, as in `M(string)` or `M(.., T, ..)`: each entry a type, so a C# type
-        /// keyword stands for its System type, or `..` for any run of parameters.
+        /// A name in `attribute=`: an attribute type, with the "Attribute" suffix optional, a
+        /// pattern with wildcards over the attribute types' names, or a selector over them.
+        /// </summary>
+        private Bound<BoundPredicate> BindAttributeName(NosfyGrammar.PatternSyntax pattern)
+        {
+            var parts = pattern.PatternParts;
+            if (parts.Count == 1 && parts[0].Choice is NosfyGrammar.NamePartSyntax { Identifier: { } single, GenericSuffix: null }
+                && !Session.Facts.Aliases.Targets.ContainsKey(single.Text) && single.Text != "_")
+            {
+                return BindName(pattern);
+            }
+
+            if (pattern.HasWildcards || parts.Count == 1 && parts[0].Choice is NosfyGrammar.NamePartSyntax { Identifier.Text: "_" })
+            {
+                return BindName(pattern);
+            }
+
+            return References.BindAttributeType(pattern).Select(type => (BoundPredicate)new BoundAttributeTypePredicate(type));
+        }
+
+        /// <summary>
+        /// A parameter list, as in `M(string)` or `parameters=(.., T, ..)`: each entry a type
+        /// test, so a C# type keyword stands for its System type, or `..` for any run of
+        /// parameters.
         /// </summary>
         private Bound<BoundPredicate> BindParameters(NosfyGrammar.ParametersSyntax parameters) =>
             Bound.All(parameters.Parameters, parameter => parameter.Choice?.Value switch
                 {
                     NosfyGrammar.AnyParametersParameterSyntax => Bound<ParameterEntry>.Of(new ParameterEntry(null)),
-                    NosfyGrammar.TypeRefSyntax type => References.BindType(type).Select(bound => new ParameterEntry(bound)),
+                    NosfyGrammar.SymbolTestSyntax type => References.BindTypeTest(type, "A parameter list").Select(bound => new ParameterEntry(bound)),
                     _ => Bound<ParameterEntry>.Failed,
                 })
                 .SelectMany(pattern => pattern.Count > 0 && pattern.All(t => t.Type == null)
                     ? Fail<BoundPredicate>(Error(parameters.Node.Span, "'(..)' holds for every parameter list; leave it out, or list a type to look for, as in '(.., string, ..)'"))
                     : Of(new BoundParametersPredicate(pattern.Select(t => t.Type).ToImmutableArray())));
 
-        /// <summary>A parameter list's entry: a type, or null for `..`.</summary>
+        /// <summary>A parameter list's entry: a type test, or null for `..`.</summary>
         private readonly record struct ParameterEntry(BoundTypeName? Type);
 
         /// <summary>`file="G"`, with alternatives: a declaration of the symbol is in a document whose name matches one.</summary>
@@ -442,72 +402,58 @@ namespace Nosfy.Compiler.Binding
                     : new BoundOrPredicate(globs.Select(glob => (BoundPredicate)new BoundFilePredicate(glob)).ToImmutableArray()));
 
         /// <summary>
-        /// `custom Name` binds to a static method on the generated analyzer's partial class, by its
-        /// signature. A method that takes a Reference tests a reference, so it can only follow
-        /// `where`.
+        /// `custom=Name` binds to a static method on the generated analyzer's partial class. Its
+        /// parameter's type picks what it tests, among those <paramref name="place"/> accepts:
+        /// see <see cref="CustomPlaces"/>.
         /// </summary>
-        private Bound<BoundPredicate> BindCustom(NosfyGrammar.IdentifierToken method, ConditionContext context)
+        /// <param name="inOr">Whether the filter is a side of `or`, where a Reference custom can't go.</param>
+        private Bound<BoundPredicate> BindCustom(NosfyGrammar.IdentifierToken method, CustomPlace place, bool inOr)
         {
             var name = method.Text;
+            var accepts = CustomPlaces.Accepts(place);
             if (Session.Customs == null)
             {
-                return Of(new BoundCustomPredicate(name, context.Place == ConditionPlace.Where ? CustomForm.Reference : CustomForm.Symbol, method.Span));
+                return Of(new BoundCustomPredicate(name, CustomForm.Symbol, method.Span));
             }
 
             var overloads = Session.Customs.Find(Session.AnalyzerType, name);
             if (overloads.IsEmpty)
             {
-                var signature = context.Place == ConditionPlace.Where ? $"static bool {name}(Reference reference)" : $"static bool {name}(ISymbol symbol)";
-                return Fail<BoundPredicate>(Error(method.Span, $"'custom {name}' calls a static method {name} on the partial class {Session.AnalyzerType}, and it has none; add one such as '{signature}'"));
+                var signatures = string.Join("' or '", accepts.Select(subject => $"static bool {name}({CustomPlaces.Parameter(subject)})"));
+                return Fail<BoundPredicate>(Error(method.Span, $"'custom={name}' calls a static method {name} on the partial class {Session.AnalyzerType}, and it has none; add one such as '{signatures}'"));
             }
 
             var usable = overloads.Where(o => o.Form is { } f && f != CustomForm.Fix).ToList();
             if (usable.Count == 0)
             {
-                return Fail<BoundPredicate>(Error(method.Span, $"'custom {name}' can't call {overloads[0].Signature}; it calls 'static bool {name}(ISymbol symbol)' or 'static bool {name}(Reference reference)', or a 'static Func<ISymbol, bool> {name}(Compilation compilation)' or 'static Func<Reference, bool> {name}(Compilation compilation)' that returns the test"));
+                return Fail<BoundPredicate>(Error(method.Span, $"'custom={name}' can't call {overloads[0].Signature}; it calls 'static bool {name}(ISymbol symbol)' or 'static bool {name}(Reference reference)', or a 'static Func<ISymbol, bool> {name}(Compilation compilation)' or 'static Func<Reference, bool> {name}(Compilation compilation)' that returns the test"));
             }
 
-            if (usable.Count > 1)
+            var fitting = usable.Where(o => accepts.Contains(CustomPlaces.SubjectOf(o.Form!.Value))).ToList();
+            if (fitting.Count == 0)
             {
-                return Fail<BoundPredicate>(Error(method.Span, $"'custom {name}' could call more than one overload of {name} ({string.Join(", ", usable.Select(u => u.Signature))}); keep one"));
+                var takes = CustomPlaces.SubjectOf(usable[0].Form!.Value);
+                return Fail<BoundPredicate>(Error(method.Span, $"'custom={name}' takes {CustomPlaces.Article(takes)}; {CustomPlaces.Why(place)}"));
             }
 
-            var form = usable[0].Form!.Value;
-            var takesReference = form is CustomForm.Reference or CustomForm.ReferenceSetup;
-            if (takesReference && context.Place != ConditionPlace.Where)
+            if (fitting.Select(o => CustomPlaces.SubjectOf(o.Form!.Value)).Distinct().Count() > 1)
             {
-                return Fail<BoundPredicate>(Error(method.Span, $"'custom {name}' takes a Reference, which tests the occurrence itself, so it follows 'where', as in 'where custom {name}'; here it tests a symbol, so take an ISymbol instead"));
+                return Fail<BoundPredicate>(Error(method.Span, $"'custom={name}' has overloads for ISymbol and Reference, and here it could call either; keep one, or give them different names"));
             }
 
-            if (!takesReference && context.Place == ConditionPlace.Where)
+            if (fitting.Count > 1)
             {
-                return Fail<BoundPredicate>(Error(method.Span, $"'where' tests the occurrence itself, so its 'custom {name}' takes a Reference, as in 'static bool {name}(Reference reference)'; to test the referenced symbol, put 'custom {name}' under the occurrence"));
+                return Fail<BoundPredicate>(Error(method.Span, $"'custom={name}' could call more than one overload of {name} ({string.Join(", ", fitting.Select(u => u.Signature))}); keep one"));
+            }
+
+            var form = fitting[0].Form!.Value;
+            if (inOr && CustomPlaces.SubjectOf(form) == CustomSubject.Reference)
+            {
+                return Fail<BoundPredicate>(Error(method.Span, $"'custom={name}' takes a Reference, so it can't be a side of 'or'; for either, use a 'case' for each"));
             }
 
             return Of(new BoundCustomPredicate(name, form, method.Span));
         }
-
-        /// <summary>
-        /// Binds operands that all hold, joining the name tests among them into one test, since
-        /// the prefix and suffix come off before the capitalization is checked. Alternatives, in
-        /// an `or` or under `either` or `except`, stay apart.
-        /// </summary>
-        /// <param name="facetsOf">The facets of the name test an operand is on its own; null for any other operand.</param>
-        private static Bound<ImmutableArray<BoundPredicate>> BindJoined<T>(IReadOnlyList<T> operands, Func<T, IReadOnlyList<NosfyGrammar.FacetSyntax>?> facetsOf, Func<T, Bound<BoundPredicate>> bind)
-        {
-            // The name tests bind together, where the first of them stands.
-            var named = operands.Select((operand, i) => (Facets: facetsOf(operand), Index: i)).Where(o => o.Facets != null).ToList();
-            return Bound.All(
-                    operands.Where((operand, i) => named.Count == 0 || !named.Any(n => n.Index == i) || named[0].Index == i).ToList(),
-                    operand => facetsOf(operand) == null
-                        ? bind(operand)
-                        : NameBinder.BindNameShape(named.SelectMany(n => n.Facets!).ToList()).Select(shape => (BoundPredicate)new BoundNamePredicate(shape)))
-                .Select(bound => bound.ToImmutableArray());
-        }
-
-        /// <summary>The facets of a line's tests when they are one name test; null for any other tests.</summary>
-        private static IReadOnlyList<NosfyGrammar.FacetSyntax>? NameTestOf(NosfyGrammar.TestsSyntax? tests) =>
-            tests is { Tests: { Count: 1 } one } ? FacetsOf(one[0]) : null;
 
         /// <summary>The tests that are there, joined by AND: `any` for none, the test itself for one.</summary>
         public static BoundPredicate All(ImmutableArray<BoundPredicate> tests)
@@ -520,28 +466,99 @@ namespace Nosfy.Compiler.Binding
                 _ => new BoundAndPredicate(present),
             };
         }
+
+        /// <summary>Whether the parser stopped partway through a node; its error is already reported.</summary>
+        private static bool Broken(NosfyGrammar.Node node) => node.ErrorAtEnd() != null || Failed(node);
     }
 
-    /// <summary>What a test tests, which decides what `custom` may take there.</summary>
-    internal enum ConditionPlace
+    /// <summary>A line of filters, with the lines indented under it.</summary>
+    internal readonly record struct FilterLine(NosfyGrammar.FiltersSyntax Filters, NosfyGrammar.FilterBlockSyntax? Block);
+
+    /// <summary>Where a value that tests a symbol stands, which decides what it may hold.</summary>
+    /// <param name="Key">The key or function before it, for errors, as in "return=".</param>
+    /// <param name="TestsType">Whether it tests a type, so a member kind or a parameter list is an error.</param>
+    /// <param name="TestsAttribute">Whether it tests an attribute's type, so a name may leave out the "Attribute" suffix.</param>
+    internal readonly record struct ValuePlace(string Key, bool TestsType, bool TestsAttribute)
     {
-        /// <summary>A symbol: the one a reference refers to, a declaration, or one on its own, as in a selector.</summary>
+        public static ValuePlace Symbol(string key) => new ValuePlace(key, false, false);
+
+        public static ValuePlace Type(string key) => new ValuePlace(key, true, false);
+
+        public static ValuePlace Attribute(string key) => new ValuePlace(key, true, true);
+    }
+
+    /// <summary>What a `custom=` method tests, by its parameter's type.</summary>
+    internal enum CustomSubject
+    {
+        /// <summary>An ISymbol.</summary>
         Symbol,
 
-        /// <summary>The occurrence itself, after `where`.</summary>
-        Where,
-
-        /// <summary>The declarations around the occurrence, after `inside` or `outside`.</summary>
-        Around,
+        /// <summary>A Reference: the occurrence itself.</summary>
+        Reference,
     }
 
-    /// <summary>What a test's parent tells it: where it is.</summary>
-    internal readonly record struct ConditionContext(ConditionPlace Place)
+    /// <summary>Where a filter stands, which decides what a `custom=` there may take.</summary>
+    internal enum CustomPlace
     {
-        public static ConditionContext Symbol => new ConditionContext(ConditionPlace.Symbol);
+        /// <summary>The line of `forbid reference` and an unindented `where` under it.</summary>
+        ReferenceLine,
 
-        public static ConditionContext Where => new ConditionContext(ConditionPlace.Where);
+        /// <summary>The line of `forbid conversion` and an unindented `where` under it.</summary>
+        ConversionLine,
 
-        public static ConditionContext Around => new ConditionContext(ConditionPlace.Around);
+        /// <summary>A `where` under `on`.</summary>
+        On,
+
+        /// <summary>A `where` under `inside`.</summary>
+        Inside,
+
+        /// <summary>A `where` under `not inside`.</summary>
+        NotInside,
+
+        /// <summary>A `where` under `via`.</summary>
+        Via,
+
+        /// <summary>A `where` under `not via`.</summary>
+        NotVia,
+
+        /// <summary>An unindented `where` of a declaration part.</summary>
+        PartOwner,
+
+        /// <summary>A selector.</summary>
+        Selector,
+    }
+
+    /// <summary>
+    /// The types a `custom=` accepts in each place. Every check and error is built from this
+    /// table, so a later occurrence type is one more entry.
+    /// </summary>
+    internal static class CustomPlaces
+    {
+        private static readonly ImmutableArray<CustomSubject> SymbolOnly = ImmutableArray.Create(CustomSubject.Symbol);
+
+        private static readonly ImmutableArray<CustomSubject> SymbolOrReference = ImmutableArray.Create(CustomSubject.Symbol, CustomSubject.Reference);
+
+        public static ImmutableArray<CustomSubject> Accepts(CustomPlace place) => place == CustomPlace.ReferenceLine ? SymbolOrReference : SymbolOnly;
+
+        /// <summary>Why a place takes what it does, for the error when a method takes something else.</summary>
+        public static string Why(CustomPlace place) => place switch
+        {
+            CustomPlace.Selector => "a selector tests a symbol, so it takes an ISymbol",
+            CustomPlace.Inside => "under 'inside' it tests each declaration around the occurrence, so it takes an ISymbol",
+            CustomPlace.NotInside => "under 'not inside' it tests each declaration around the occurrence, so it takes an ISymbol",
+            CustomPlace.On => "under 'on' it tests the declaration that owns the part, so it takes an ISymbol",
+            CustomPlace.PartOwner => "an unindented 'where' of a part tests the declaration that owns it, so it takes an ISymbol",
+            CustomPlace.Via => "under 'via' it tests the member the value is passed to, so it takes an ISymbol",
+            CustomPlace.NotVia => "under 'not via' it tests the member the value is passed to, so it takes an ISymbol",
+            CustomPlace.ConversionLine => "the lines of a 'conversion' test the value's type, so it takes an ISymbol",
+            _ => "here it takes an ISymbol or a Reference",
+        };
+
+        public static CustomSubject SubjectOf(CustomForm form) =>
+            form is CustomForm.Reference or CustomForm.ReferenceSetup ? CustomSubject.Reference : CustomSubject.Symbol;
+
+        public static string Parameter(CustomSubject subject) => subject == CustomSubject.Reference ? "Reference reference" : "ISymbol symbol";
+
+        public static string Article(CustomSubject subject) => subject == CustomSubject.Reference ? "a Reference" : "an ISymbol";
     }
 }

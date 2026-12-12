@@ -2,16 +2,16 @@ reported REN001 (warning) (19,31): Awaitable methods end with Async
   19 |                 public Task [|Save|]() => Task.CompletedTask;
      |                               ^^^^
 
-reported REN002 (warning) (45,28): Request handlers are sealed
-  45 |             public class [|OrderHandler|] { }
+reported REN002 (warning) (46,28): Request handlers are sealed
+  46 |             public class [|OrderHandler|] { }
      |                            ^^^^^^^^^^^^
 
 fixed REN001 (19,31): Add Async to Orders.Save()
   19 |                 public Task [|Save|]() => Task.CompletedTask;
      |                               ^^^^
 
-fixed REN002 (45,28): Call it a processor
-  45 |             public class [|OrderHandler|] { }
+fixed REN002 (46,28): Call it a processor
+  46 |             public class [|OrderHandler|] { }
      |                            ^^^^^^^^^^^^
 
 Examples: 2 passed, 0 failed.

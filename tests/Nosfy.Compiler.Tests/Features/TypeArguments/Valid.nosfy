@@ -34,7 +34,7 @@ rule TYA001 "A closed generic: one construction"
 // `_` matches any one type argument, so `<_, _>` is every construction. It
 // mixes with types.
 selector CommandHandlers
-    base Contoso.Zoo.IHandler<Contoso.Zoo.Command, _>
+    base=Contoso.Zoo.IHandler<Contoso.Zoo.Command, _>
 
     example ```
         using Contoso.Zoo;
@@ -48,7 +48,7 @@ selector CommandHandlers
 
 // A type argument is a type, not a type that derives from it.
 selector ObjectHandlers
-    base Contoso.Zoo.IHandler<object>
+    base=Contoso.Zoo.IHandler<object>
 
     example ```
         using Contoso.Zoo;
@@ -59,7 +59,7 @@ selector ObjectHandlers
 
 // Nullable annotations don't count, so `string` matches `string?`.
 selector StringHandlers
-    base Contoso.Zoo.IHandler<string>
+    base=Contoso.Zoo.IHandler<string>
 
     example ```
         #nullable enable
@@ -71,7 +71,7 @@ selector StringHandlers
 
 // A type argument can be a generic type, with type arguments of its own.
 selector ListHandlers
-    base Contoso.Zoo.IHandler<System.Collections.Generic.List<_>>
+    base=Contoso.Zoo.IHandler<System.Collections.Generic.List<_>>
 
     example ```
         using Contoso.Zoo;
@@ -83,7 +83,7 @@ selector ListHandlers
         ```
 
 selector IntBoxes
-    base Contoso.Zoo.Box<int>
+    base=Contoso.Zoo.Box<int>
 
     example ```
         using Contoso.Zoo;
@@ -95,7 +95,7 @@ selector IntBoxes
 
 rule TYA002 "Return types"
     forbid reference method
-        returns System.Threading.Tasks.Task<int>
+        where return=System.Threading.Tasks.Task<int>
 
     example ```
         public class C

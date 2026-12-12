@@ -64,10 +64,10 @@ namespace Nosfy.LanguageServer.Tests
         [Fact]
         public async Task A_file_with_custom_methods_doesnt_run_without_csharp()
         {
-            var result = await RunAsync("namespace Contoso version 1\n\nrule TIME001 \"Use UTC\"\n    forbid reference method\n        custom IsLegacy\n");
+            var result = await RunAsync("namespace Contoso version 1\n\nrule TIME001 \"Use UTC\"\n    forbid reference method\n        where custom=IsLegacy\n");
 
             Assert.StartsWith(
-                "The file calls `custom` methods, which a rules project defines in C#, and the run has no C# files, so it can't run.\nLine 5: NOSFY003: 'custom IsLegacy' calls a static method IsLegacy",
+                "The file calls `custom` methods, which a rules project defines in C#, and the run has no C# files, so it can't run.\nLine 5: NOSFY003: 'custom=IsLegacy' calls a static method IsLegacy",
                 result.Output);
             Assert.False(result.Succeeded);
         }
@@ -95,7 +95,7 @@ namespace Nosfy.LanguageServer.Tests
         {
             var result = await RunAsync(Sample("Architecture.nosfy"), "/playground/Architecture.nosfy", new OpenFile("/playground/Other.cs", "csharp", "namespace Contoso { partial class Architecture { } }"));
 
-            Assert.StartsWith("The file's `custom` methods don't match its C# files (Other.cs), so it can't run.\nLine 225: NOSFY003: ", result.Output);
+            Assert.StartsWith("The file's `custom` methods don't match its C# files (Other.cs), so it can't run.\nLine 226: NOSFY003: ", result.Output);
             Assert.False(result.Succeeded);
         }
 

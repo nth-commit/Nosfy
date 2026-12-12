@@ -6,12 +6,12 @@
 //   - target: the framework the examples compile against
 //   - rule with title, severity and message ({symbol}, {member} placeholders)
 //   - `forbid reference` with symbols, joined by `or`
-//   - a selector, written with `=` as a C# declaration header, used after `outside`
+//   - a selector, written with `=` and its filters on one line, used under `not inside`
 //   - indentation for rule bodies
 //   - example and nonexample, checked when this project builds, for
 //     rules and for selectors
 //   - `custom`, calling a method in this project (BlockingCalls.cs), as a
-//     `where` test and as a fix, with an example inside the fix that checks it
+//     `custom=` filter and as a fix, with an example inside the fix that checks it
 //   - `assembly`, for a rule that names a type of the app's, which this
 //     project can't reference
 
@@ -64,7 +64,7 @@ rule MIN002 "Write output through a logger"
         ```
 
 // The entry point: a static class, such as Program.
-selector EntryPoint = class modifier=static
+selector EntryPoint = is=class modifier=static
     example ```
         public static class [|Program|] { }
         public class Greeter { }
@@ -75,7 +75,8 @@ rule MIN003 "Read environment variables at startup"
     message "{member} reads an environment variable; pass settings in from the entry point instead"
 
     forbid reference System.Environment.GetEnvironmentVariable
-        outside EntryPoint
+        not inside class
+            where is=EntryPoint
 
     example ```
         public class Greeter
@@ -99,7 +100,7 @@ rule MIN004 "Await tasks in async code"
     message "{member} blocks on {symbol}; await the task instead"
 
     forbid reference System.Threading.Tasks.Task<_>.Result or System.Threading.Tasks.Task.Wait
-        where custom InAsyncCode
+        where custom=InAsyncCode
 
     example ```
         using System.Threading.Tasks;
@@ -164,7 +165,7 @@ rule MIN005 "Create IDs in OrderIds"
     message "{member} creates an ID; call OrderIds.Next instead"
 
     forbid reference System.Guid.NewGuid
-        outside Contoso.Minimal.Consumer.OrderIds
+        not inside Contoso.Minimal.Consumer.OrderIds
 
     example ```
         public class Orders

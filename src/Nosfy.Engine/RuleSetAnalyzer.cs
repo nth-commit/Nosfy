@@ -173,7 +173,7 @@ namespace Nosfy.Engine
                             var types = SymbolResolver.ResolveAttribute(context.Compilation, forbidAttribute.Attribute);
                             if (!types.IsEmpty)
                             {
-                                attributeCases.Add(new AttributeCase(i + 1, @case.Descriptor, types, forbidAttribute.Declaration.Bind(binding)));
+                                attributeCases.Add(new AttributeCase(i + 1, @case.Descriptor, types, SymbolResolver.IsDerivedAttribute(forbidAttribute.Attribute), forbidAttribute.Declaration.Bind(binding)));
                             }
 
                             break;
@@ -187,7 +187,7 @@ namespace Nosfy.Engine
                             var required = SymbolResolver.ResolveAttribute(context.Compilation, requireAttribute.Attribute);
                             if (!required.IsEmpty)
                             {
-                                requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireAttribute.Declaration.Bind(binding), null, required));
+                                requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireAttribute.Declaration.Bind(binding), null, required, SymbolResolver.IsDerivedAttribute(requireAttribute.Attribute)));
                             }
 
                             break;
@@ -669,7 +669,7 @@ namespace Nosfy.Engine
             foreach (var rule in rules)
             {
                 // The first case that matches reports. The declaration's `in` starts at the declaration itself.
-                var match = rule.Cases.FirstOrDefault(c => c.Types.Any(t => SymbolPredicate.IsOrInherits(type, t)) && c.Declaration(declaration, declaration, null, Place.Of(attribute.SyntaxTree)));
+                var match = rule.Cases.FirstOrDefault(c => c.Types.Any(t => SymbolResolver.IsAttributeOf(type, t, c.Derived)) && c.Declaration(declaration, declaration, null, Place.Of(attribute.SyntaxTree)));
                 if (match == null)
                 {
                     continue;
@@ -1371,13 +1371,18 @@ namespace Nosfy.Engine
 
         private sealed class AttributeCase
         {
-            public AttributeCase(int number, DiagnosticDescriptor descriptor, ImmutableArray<INamedTypeSymbol> types, SymbolTest declaration)
+            /// <param name="derived">Whether an attribute deriving from one of <paramref name="types"/> counts too.</param>
+            public AttributeCase(int number, DiagnosticDescriptor descriptor, ImmutableArray<INamedTypeSymbol> types, bool derived, SymbolTest declaration)
             {
                 Number = number;
                 Descriptor = descriptor;
                 Types = types;
+                Derived = derived;
                 Declaration = declaration;
             }
+
+            /// <summary>Whether an attribute deriving from one of <see cref="Types"/> counts too.</summary>
+            public bool Derived { get; }
 
             /// <summary>The case's number in its rule, from 1.</summary>
             public int Number { get; }
@@ -1677,18 +1682,23 @@ namespace Nosfy.Engine
                 return false;
             }
 
-            public RequireCase(int number, DiagnosticDescriptor descriptor, SymbolTest declaration, string? keyword, ImmutableArray<INamedTypeSymbol> types)
+            /// <param name="derived">Whether an attribute deriving from one of <paramref name="types"/> counts too.</param>
+            public RequireCase(int number, DiagnosticDescriptor descriptor, SymbolTest declaration, string? keyword, ImmutableArray<INamedTypeSymbol> types, bool derived = false)
             {
                 Number = number;
                 Descriptor = descriptor;
                 Declaration = declaration;
                 Keyword = keyword;
                 Types = types;
+                _derived = derived;
                 _usages = types.Select(UsageOf).ToArray();
             }
 
             /// <summary>For each of <see cref="Types"/>, the targets its AttributeUsage allows.</summary>
             private readonly AttributeTargets[] _usages;
+
+            /// <summary>Whether an attribute deriving from one of <see cref="Types"/> counts too.</summary>
+            private readonly bool _derived;
 
             public int Number { get; }
 
@@ -1720,7 +1730,7 @@ namespace Nosfy.Engine
 
                 var target = TargetOf(symbol);
                 return _usages.Any(usage => (usage & target) != 0)
-                    && !symbol.GetAttributes().Any(a => a.AttributeClass is { } attribute && Types.Any(t => SymbolPredicate.IsOrInherits(attribute, t)));
+                    && !symbol.GetAttributes().Any(a => a.AttributeClass is { } attribute && Types.Any(t => SymbolResolver.IsAttributeOf(attribute, t, _derived)));
             }
         }
 

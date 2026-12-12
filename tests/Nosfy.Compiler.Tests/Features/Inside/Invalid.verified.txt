@@ -1,25 +1,33 @@
-error NOSFY001 (3,15): Expected a test, such as a name, a kind or 'modifier=static', found the end of the line
+error NOSFY001 (3,15): Expected a kind or a name, such as 'class' or 'Contoso.Domain.*', found the end of the line
    3 |         inside
      |               ^
 
-error NOSFY003 (7,16): No selector or alias is named 'Controller'; write a symbol's full name, as in 'Contoso.Orders.Controller', or declare a selector, as in 'selector Controller = class'
+error NOSFY003 (7,16): A selector is a value of 'is=', after 'where', as in 'where is=Controller'
    7 |         inside Controller
      |                ^^^^^^^^^^
 
-error NOSFY003 (11,9): 'inside not …' would hold inside any declaration that doesn't match, such as a namespace around it; write 'outside Contoso.Cli' for no declaration around it to match
+error NOSFY001 (11,9): 'inside not' holds almost everywhere; for "not inside a D", write 'not inside D'
   11 |         inside not Contoso.Cli
-     |         ^^^^^^^^^^^^^^^^^^^^^^
+     |         ^^^^^^^^^^
 
-error NOSFY003 (15,9): 'not outside' is 'inside'; write 'inside Contoso.Cli'
-  15 |         not outside Contoso.Cli
-     |         ^^^
+error NOSFY001 (15,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found identifier 'outside'
+  15 |         outside Contoso.Cli
+     |         ^^^^^^^
 
-error NOSFY001 (18,37): 'inside' is a clause, so it goes on a line of its own, indented under the verb; to test the declarations around a symbol, write 'declared in'
+error NOSFY001 (18,37): Expected the end of the line, found 'inside'
   18 |     forbid reference System.Console inside method
      |                                     ^^^^^^
 
 error NOSFY001 (22,5): 'inside' is a clause of an effect, so it goes under 'forbid' or 'require', indented
   22 |     inside method
      |     ^^^^^^
+
+error NOSFY003 (28,16): A selector is a value of 'is=', after 'where', as in 'where is=Controller'
+  28 |         inside Controller
+     |                ^^^^^^^^^^
+
+error NOSFY001 (32,23): Expected the end of the line, found 'modifier'; 'inside' takes a kind or a name; filters go after 'where', on a line of their own indented under it
+  32 |         inside method modifier=static
+     |                       ^^^^^^^^
 
 No analyzer generated.

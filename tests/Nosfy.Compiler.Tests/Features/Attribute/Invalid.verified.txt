@@ -1,13 +1,25 @@
-error NOSFY001 (2,20): Expected the end of the line, found '['; the part an effect flags stands alone on the verb's line, so test its declaration on a line under it, as in 'on class'
-   2 |     forbid [Audit] [Reviewed]
-     |                    ^
+error NOSFY001 (2,28): Expected the end of the line, found 'attribute'; the part an effect flags stands alone on the verb's line, so test its declaration on a line under it, as in 'on class'
+   2 |     forbid attribute=Audit attribute=Reviewed
+     |                            ^^^^^^^^^
 
-error NOSFY002 (5,13): A type argument on an attribute type is not supported by this version of the rules compiler
-   5 |     forbid [Contoso.Tag<int>]
-     |             ^^^^^^^^^^^^^^^^
+error NOSFY002 (5,22): A type argument on an attribute type is not supported by this version of the rules compiler
+   5 |     forbid attribute=Contoso.Tag<int>
+     |                      ^^^^^^^^^^^^^^^^
 
 error NOSFY003 (9,9): 'via' tests what a value is passed to, so it goes with 'reference' or 'conversion', and this effect flags an attribute
    9 |         via System.Console
      |         ^^^
+
+error NOSFY001 (12,12): For an attribute, write 'attribute=System.Obsolete'
+  12 |     forbid [System.Obsolete]
+     |            ^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (15,22): 'attribute=' on the verb's line takes one attribute; for several, use a 'case' for each
+  15 |     forbid attribute=System.Obsolete|System.SerializableAttribute
+     |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY001 (19,15): For an attribute, write 'attribute=System.Obsolete'
+  19 |         where [System.Obsolete]
+     |               ^^^^^^^^^^^^^^^^^
 
 No analyzer generated.

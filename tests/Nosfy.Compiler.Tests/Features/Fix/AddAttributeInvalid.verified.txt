@@ -1,25 +1,33 @@
-error NOSFY001 (5,39): Write the attributes in one pair of brackets, separated by commas, as in 'add [System.Obsolete, System.Serializable]'
-   5 |         add [global::System.Obsolete] [global::System.Serializable]
-     |                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-error CS1026 (11,38): ) expected
-  11 |         add [global::System.Obsolete(]
+error NOSFY003 (5,38): 'add' takes C# attributes in one pair of brackets, separated by commas, as in 'add `[global::System.Obsolete]`'
+   5 |         add `[global::System.Obsolete] [global::System.Serializable]`
      |                                      ^
 
-error NOSFY003 (18,39): 'to member' says where 'add [global::System.Obsolete]' acts around a flagged reference or conversion, and this rule flags declarations that lack something; leave it out to change the flagged declaration
-  18 |         add [global::System.Obsolete] to member
-     |                                       ^^^^^^^^^
+error CS1026 (11,39): ) expected
+  11 |         add `[global::System.Obsolete(]`
+     |                                       ^
 
-error NOSFY001 (24,42): Expected 'member' or 'type', found identifier 'symbol'
-  24 |         add [global::System.Obsolete] to symbol
-     |                                          ^^^^^^
+error NOSFY003 (18,41): 'to member' says where 'add `[global::System.Obsolete]`' acts around a flagged reference or conversion, and this rule flags declarations that lack something; leave it out to change the flagged declaration
+  18 |         add `[global::System.Obsolete]` to member
+     |                                         ^^^^^^^^^
 
-error NOSFY003 (30,13): The brackets of 'add [...]' hold C# attributes, separated by commas, as in 'add [global::System.Obsolete]'
-  30 |         add [ ]
-     |             ^^^
+error NOSFY001 (24,44): Expected 'member' or 'type', found identifier 'symbol'
+  24 |         add `[global::System.Obsolete]` to symbol
+     |                                            ^^^^^^
 
-error NOSFY003 (36,34): Write 'from type' after 'remove'
-  36 |         remove [System.Obsolete] to type
-     |                                  ^^^^^^^
+error NOSFY003 (30,13): 'add' takes C# attributes in one pair of brackets, separated by commas, as in 'add `[global::System.Obsolete]`'
+  30 |         add `[ ]`
+     |             ^^^^^
+
+error NOSFY003 (36,42): Write 'from type' after 'remove'
+  36 |         remove attribute=System.Obsolete to type
+     |                                          ^^^^^^^
+
+error NOSFY001 (42,13): 'add' takes the C# it inserts between backticks, as in 'add `[global::System.Obsolete]`'
+  42 |         add [global::System.Obsolete]
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (48,13): 'add' takes the C# it inserts between backticks, as in 'add `[System.Obsolete]`'
+  48 |         add "System.Obsolete"
+     |             ^^^^^^^^^^^^^^^^^
 
 No analyzer generated.

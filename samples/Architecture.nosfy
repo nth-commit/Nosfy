@@ -50,7 +50,7 @@ prelude ```
 // A selector's examples check which symbols it matches: every declaration
 // marked with [| |], and no other declaration in the block.
 
-selector Controller = base Mvc.ControllerBase
+selector Controller = base=Mvc.ControllerBase
     example "direct and indirect controllers" ```
         using Microsoft.AspNetCore.Mvc;
 
@@ -63,10 +63,7 @@ selector Controller = base Mvc.ControllerBase
         ```
 
 // A type name is that type alone; `any` takes the types that derive from it or implement it too.
-selector DataAccess
-    either
-        any Microsoft.EntityFrameworkCore.DbContext
-        any System.Data.IDbConnection
+selector DataAccess = is=any(Microsoft.EntityFrameworkCore.DbContext)|any(System.Data.IDbConnection)
 
     // A marked reference checks the symbol it refers to.
     example ```
@@ -82,7 +79,7 @@ selector DataAccess
         ```
 
 selector Handler
-    base MediatR.IRequestHandler<_, _>
+    base=MediatR.IRequestHandler<_, _>
     not modifier=abstract
 
     example ```
@@ -93,7 +90,7 @@ selector Handler
         public abstract class HandlerBase<TRequest> : MediatR.IRequestHandler<TRequest, string> { }
         ```
 
-selector Infrastructure = declared in Contoso.**.Infrastructure
+selector Infrastructure = declared_in=Contoso.**.Infrastructure
     example "everything declared inside the namespace" ```
         namespace Contoso.Orders.Infrastructure
         {
@@ -116,8 +113,10 @@ rule ARCH001 "Controllers must not use data access directly"
     message "{member} uses {symbol} directly; inject an application service instead"
     because "Controllers depend on application services so data access stays testable."
 
-    forbid reference DataAccess
-        inside Controller
+    forbid reference type
+        inside class
+            where is=Controller
+        where is=DataAccess
 
     example ```
         using Microsoft.AspNetCore.Mvc;
@@ -172,7 +171,8 @@ rule ARCH002 "Request handlers must be sealed"
     message "{declaration} handles requests and must be sealed"
 
     require modifier=sealed
-        on Handler
+        on class
+        where is=Handler
 
     example "an unsealed handler" ```
         public class [|GetOrderHandler|] : MediatR.IRequestHandler<int, string> { }
@@ -192,8 +192,9 @@ rule ARCH002 "Request handlers must be sealed"
 rule ARCH003 "[ApiController] belongs on controllers only"
     severity error
 
-    forbid [Mvc.ApiController]
-        outside Controller
+    forbid attribute=any(Mvc.ApiController)
+        not inside class
+            where is=Controller
 
     example "on a plain class" ```
         using Microsoft.AspNetCore.Mvc;
@@ -221,7 +222,7 @@ rule ARCH003 "[ApiController] belongs on controllers only"
     // Actions apply in order, as one code action. `custom AddControllerBase` is
     // C# in Architecture.cs.
     fix "Make {declaration} a controller"
-        add [global::Microsoft.AspNetCore.Mvc.Route("api/[controller]")]
+        add `[global::Microsoft.AspNetCore.Mvc.Route("api/[controller]")]`
         custom AddControllerBase
 
         example 1
@@ -237,8 +238,10 @@ rule ARCH004 "Infrastructure is used only by infrastructure and composition code
     severity error
 
     // Infrastructure code may use other infrastructure, so it is allowed as well.
-    forbid reference Infrastructure
-        outside Contoso.**.Composition or Infrastructure
+    forbid reference any
+        not inside Contoso.**.Composition
+        not inside Contoso.**.Infrastructure
+        where is=Infrastructure
 
     example "API layer reaches into infrastructure" ```
         namespace Contoso.Orders.Infrastructure

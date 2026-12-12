@@ -1,6 +1,6 @@
 target "net8.0"
 
-// `declared in X` tests the declarations around a symbol: the symbols that contain it, up to the
+// `declared_in=X` tests the declarations around a symbol: the symbols that contain it, up to the
 // namespaces. The symbol itself doesn't count.
 
 prelude ```
@@ -10,7 +10,7 @@ prelude ```
     }
     ```
 
-selector InOrders = declared in Contoso.Orders
+selector InOrders = declared_in=Contoso.Orders
 
     example "every declaration inside the namespace, at any depth" ```
         namespace Contoso.Orders
@@ -35,7 +35,7 @@ selector InOrders = declared in Contoso.Orders
         }
         ```
 
-selector InMethods = declared in method
+selector InMethods = declared_in=method
 
     example "local functions and lambdas are inside the method; accessors and constructors aren't methods" ```
         public class Calculator<T>
@@ -59,7 +59,7 @@ selector InMethods = declared in method
         }
         ```
 
-selector InProperties = declared in property
+selector InProperties = declared_in=property
 
     example "a local in an accessor, and an indexer's parameters" ```
         public class Grid
@@ -76,8 +76,8 @@ selector InProperties = declared in property
         ```
 
 selector NestedTypes
-    type
-    declared in type
+    is=type
+    declared_in=type
 
     example "the same types as `nested`" ```
         public class Outer
@@ -91,12 +91,13 @@ selector NestedTypes
         }
         ```
 
-selector OrderParameters
-    parameter
-    declared in constructor
-        declared in Contoso.Orders
+selector OrdersConstructor = is=constructor declared_in=Contoso.Orders
 
-    example "lines under `declared in X` refine X, and each declaration around the symbol is tested on its own" ```
+selector OrderParameters
+    is=parameter
+    declared_in=OrdersConstructor
+
+    example "a selector in `declared_in=` refines it, and each declaration around the symbol is tested on its own" ```
         namespace Contoso.Orders
         {
             public class Shipment
@@ -114,8 +115,8 @@ selector OrderParameters
         ```
 
 selector TopLevelTypes
-    type
-    not declared in any
+    is=type
+    not declared_in=any
 
     example "the global namespace isn't a declaration, so a top-level type is in nothing" ```
         public class [|Outer|]

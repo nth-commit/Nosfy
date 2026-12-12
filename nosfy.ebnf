@@ -19,11 +19,11 @@ Item            ::= Alias
 
 Alias           ::= 'alias' Identifier '=' QualifiedName
 
-Selector        ::= 'selector' Identifier ( '=' Tests SelectorBlock? | SelectorBlock )
+Selector        ::= 'selector' Identifier ( '=' Filters SelectorBlock? | SelectorBlock )
 
 SelectorBlock   ::= INDENT SelectorItem ( NEWLINE SelectorItem )* DEDENT
 
-SelectorItem    ::= Line
+SelectorItem    ::= FilterLine
                   | Example
 
 Prelude         ::= 'prelude' PreludeAssembly? CodeBlock
@@ -66,68 +66,55 @@ Severity        ::= 'error' | 'warning' | 'info' | 'hidden'
 
 Effect          ::= ( 'forbid' | 'require' ) Occurrence EffectBlock?
 
-EffectBlock     ::= INDENT EffectLine ( NEWLINE EffectLine )* DEDENT
+EffectBlock     ::= INDENT Clause ( NEWLINE Clause )* DEDENT
 
-EffectLine      ::= Clause
-                  | Line
-
-Occurrence      ::= 'reference' Tests /*= ReferenceOccurrence */
-                  | 'conversion' Tests 'to' Tests /*= ConversionOccurrence */
+Occurrence      ::= 'reference' Subjects /*= ReferenceOccurrence */
+                  | 'conversion' Subjects 'to' Subjects /*= ConversionOccurrence */
                   | Part
 
 Part            ::= Facet+ /*= NamePart */
                   | 'modifier' '=' Modifiers /*= ModifierPart */
                   | 'access' '=' Accesses /*= AccessPart */
-                  | '[' TypeRef ']' /*= AttributePart */
+                  | 'attribute' '=' SymbolTest /*= AttributePart */
                   | 'file' '=' Literals /*= FilePart */
-                  | 'base' Tests /*= BasePart */
+                  | 'base' '=' SymbolTest /*= BasePart */
 
-Clause          ::= 'not'? ClauseWord Line
+Clause          ::= 'not'? ClauseWord Subjects WhereBlock? /*= PlaceClause */
+                  | Where
 
-ClauseWord      ::= 'on' | 'inside' | 'outside' | 'via' | 'where'
+ClauseWord      ::= 'on' | 'inside' | 'via'
+
+Subjects        ::= SymbolTest ( 'or' SymbolTest )*
+
+WhereBlock      ::= INDENT Where ( NEWLINE Where )* DEDENT
+
+Where           ::= 'not'? 'where' Filters FilterBlock?
 
 
 /* ------------------------------------------------------------------ */
-/* Conditions                                                          */
+/* Filters                                                             */
 /* ------------------------------------------------------------------ */
 
-Block           ::= INDENT Line ( NEWLINE Line )* DEDENT
+FilterBlock     ::= INDENT FilterLine ( NEWLINE FilterLine )* DEDENT
 
-Line            ::= Tests Block?
+FilterLine      ::= Filters FilterBlock?
 
-Tests           ::= Test ( 'or' Test )*
+Filters         ::= FilterChain+
 
-Test            ::= 'not' Test /*= NotTest */
-                  | 'either' /*= EitherTest */
-                  | 'except' /*= ExceptTest */
-                  | 'base' Test /*= BaseTest */
-                  | 'any' Test? /*= AnyTest */
-                  | 'declared' 'in' Test /*= DeclaredInTest */
-                  | 'returns' Test /*= ReturnsTest */
-                  | 'custom' Identifier /*= CustomTest */
-                  | 'expression' /*= ExpressionTest */
-                  | DeclarationHeader
-                  | Pattern Parameters? /*= NameRef */
+FilterChain     ::= Filter ( 'or' Filter )*
 
-DeclarationHeader ::= HeaderPart HeaderItem* Parameters?
-
-HeaderItem      ::= 'not'? HeaderPart
-
-HeaderPart      ::= '[' TypeRef ']' /*= AttributeHeaderPart */
-                  | 'modifier' '=' Modifiers /*= ModifierHeaderPart */
-                  | 'access' '=' Accesses /*= AccessHeaderPart */
-                  | 'file' '=' Literals /*= FileHeaderPart */
-                  | '(' Facet+ ')' /*= FacetGroupHeaderPart */
+Filter          ::= 'not' Filter /*= NotFilter */
+                  | 'is' '=' SymbolTest /*= IsFilter */
+                  | 'attribute' '=' SymbolTest /*= AttributeFilter */
+                  | 'return' '=' SymbolTest /*= ReturnFilter */
+                  | 'base' '=' SymbolTest /*= BaseFilter */
+                  | 'declared_in' '=' SymbolTest /*= DeclaredInFilter */
+                  | 'parameters' '=' Parameters /*= ParametersFilter */
+                  | 'custom' '=' Identifier /*= CustomFilter */
+                  | 'modifier' '=' Modifiers /*= ModifierFilter */
+                  | 'access' '=' Accesses /*= AccessFilter */
+                  | 'file' '=' Literals /*= FileFilter */
                   | Facet
-                  | SymbolKind
-
-SymbolKind      ::= 'namespace'
-                  | 'type' | 'class' | 'struct' | 'interface' | 'record' | 'enum' | 'delegate'
-                  | 'member' | 'method' | 'constructor' | 'property' | 'field' | 'event'
-                  | 'parameter' | 'type_parameter'
-                  | 'local_function'
-                  | 'local'
-                  | 'nested'
 
 Modifiers       ::= ModifierKeyword ( '|' ModifierKeyword )*
 
@@ -142,10 +129,36 @@ Accessibility   ::= 'public' | 'internal' | 'protected' | 'private'
 
 Modifier        ::= Accessibility | ModifierKeyword
 
+
+/* ------------------------------------------------------------------ */
+/* Symbol and type tests                                               */
+/* ------------------------------------------------------------------ */
+
+SymbolTest      ::= SymbolAlt ( '|' SymbolAlt )*
+
+SymbolAlt       ::= 'any' ( '(' SymbolTest ')' )? /*= AnySymbol */
+                  | 'base' '(' SymbolTest ')' /*= BaseSymbol */
+                  | 'not' '(' SymbolTest ')' /*= NotSymbol */
+                  | 'declared_in' '(' SymbolTest ')' /*= DeclaredInSymbol */
+                  | '$' Identifier /*= VariableSymbol */
+                  | 'expression' /*= ExpressionSymbol */
+                  | SymbolKind
+                  | NameTest
+
+NameTest        ::= Pattern Parameters?
+
+SymbolKind      ::= 'namespace'
+                  | 'type' | 'class' | 'struct' | 'interface' | 'record' | 'enum' | 'delegate'
+                  | 'member' | 'method' | 'constructor' | 'property' | 'field' | 'event'
+                  | 'parameter' | 'type_parameter'
+                  | 'local_function'
+                  | 'local'
+                  | 'nested'
+
 Parameters      ::= '(' ( Parameter ( ',' Parameter )* )? ')'
 
 Parameter       ::= '..' /*= AnyParameters */
-                  | TypeRef
+                  | SymbolTest
 
 
 /* ------------------------------------------------------------------ */
@@ -172,9 +185,9 @@ FixBody         ::= INDENT ( FixAction ( NEWLINE FixAction )* ( NEWLINE FixExamp
                            | FixExample ( NEWLINE FixExample )* ) DEDENT
 
 FixAction       ::= 'substitute' Template /*= SubstituteFixAction */
-                  | 'add' AttributeCode FixPlace? /*= AddAttributeFixAction */
+                  | 'add' Template FixPlace? /*= AddCodeFixAction */
                   | 'add' Modifier FixPlace? /*= AddModifierFixAction */
-                  | 'remove' '[' TypeRef ']' FixPlace? /*= RemoveAttributeFixAction */
+                  | 'remove' 'attribute' '=' SymbolTest FixPlace? /*= RemoveAttributeFixAction */
                   | 'remove' Modifier FixPlace? /*= RemoveModifierFixAction */
                   | 'custom' Identifier /*= CustomFixAction */
 
@@ -195,17 +208,13 @@ PatternPart     ::= NamePart
                   | '*' /*= OneSegment */
                   | '**' /*= AnySegments */
 
-TypeRef         ::= NamePart ( '.' NamePart )*
-
 NamePart        ::= Identifier GenericSuffix?
 
 GenericSuffix   ::= '<' ','* '>'
                   | '<' TypeArgument ( ',' TypeArgument )* '>'
 
-TypeArgument    ::= TypeRef
-                  | '..' /*= AnyTypeArguments */
-                  | 'any' TypeRef /*= AnyTypeArgument */
-                  | '$' Identifier /*= Variable */
+TypeArgument    ::= '..' /*= AnyTypeArguments */
+                  | SymbolTest
 
 QualifiedName   ::= Identifier ( '.' Identifier )*
 
@@ -238,9 +247,6 @@ Escape          ::= '\' ( '"' | '\' | 'n' | 't' )
 Integer         ::= [0-9]+
 
 InlineCode      ::= '`' [^#x60#xA]* '`'
-
-AttributeCode   ::= '[' AttributeChar* ']'
-AttributeChar   ::= [^#x5D#x22#xA] | String | AttributeCode
 
 CodeBlock       ::= '```' ( 'csharp' | 'cs' )? Newline CodeLine* FenceIndent '```'
 

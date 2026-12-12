@@ -25,7 +25,7 @@ namespace Nosfy.Compiler.Tests
 rule TST001 ""Flags read as questions""
     require prefix=""Is""|""Has""|""Can"" capitalization=pascal_case
         on property
-            returns bool
+            where return=bool
 
     fix ""Rename to {expected}""
 ";
@@ -44,7 +44,7 @@ rule TST001 ""Flags read as questions""
 rule TST002 ""One type per file""
     require file=""{name}.cs""
         on type
-            not nested
+            where not is=nested
 
     fix ""Rename file to {expected}""
 ";

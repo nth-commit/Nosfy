@@ -4,12 +4,12 @@ rule FIX001 "A reference has no derived fix"
     fix "Remove the call"
 
 rule FIX002 "An unknown placeholder in a title"
-    forbid [System.Obsolete]
+    forbid attribute=System.Obsolete
 
     fix "Remove [Obsolete] from {nope}"
 
 rule FIX003 "A 'becomes' block outside a fix"
-    forbid [System.Obsolete]
+    forbid attribute=System.Obsolete
 
     example ```
         [[|System.Obsolete|]]
@@ -22,7 +22,7 @@ rule FIX003 "A 'becomes' block outside a fix"
     fix "Remove [Obsolete]"
 
 rule FIX004 "A fix's example without a 'becomes' block"
-    forbid [System.Obsolete]
+    forbid attribute=System.Obsolete
 
     fix "Remove [Obsolete]"
         example ```
@@ -31,7 +31,7 @@ rule FIX004 "A fix's example without a 'becomes' block"
             ```
 
 rule FIX005 "A nonexample inside a fix"
-    forbid [System.Obsolete]
+    forbid attribute=System.Obsolete
 
     fix "Remove [Obsolete]"
         nonexample ```
@@ -39,7 +39,7 @@ rule FIX005 "A nonexample inside a fix"
             ```
 
 rule FIX006 "A reference past the rule's examples"
-    forbid [System.Obsolete]
+    forbid attribute=System.Obsolete
 
     example ```
         [[|System.Obsolete|]]
@@ -57,7 +57,7 @@ rule FIX006 "A reference past the rule's examples"
             ```
 
 rule FIX007 "A reference with no examples"
-    forbid [System.Obsolete]
+    forbid attribute=System.Obsolete
 
     fix "Remove [Obsolete]"
         example 1
@@ -67,7 +67,7 @@ rule FIX007 "A reference with no examples"
 
 rule FIX008 "A reference past a case's examples"
     case
-        forbid [System.Obsolete]
+        forbid attribute=System.Obsolete
             on class
 
         example ```
@@ -87,4 +87,4 @@ rule FIX008 "A reference past a case's examples"
                 ```
 
     case
-        forbid [System.Obsolete]
+        forbid attribute=System.Obsolete

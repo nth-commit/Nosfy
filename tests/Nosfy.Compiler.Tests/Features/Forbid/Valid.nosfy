@@ -77,12 +77,11 @@ rule FBD004 "An open generic: every construction"
         }
         ```
 
-rule FBD005 "'or' and 'except'"
+rule FBD005 "'or' and 'not where'"
     message "{symbol} is local time"
 
     forbid reference System.DateTime.Now or System.DateTime.UtcNow or System.DateTime.Today
-        except
-            System.DateTime.UtcNow
+        not where is=System.DateTime.UtcNow
 
     example ```
         public class C
@@ -93,12 +92,10 @@ rule FBD005 "'or' and 'except'"
         }
         ```
 
-rule FBD006 "Lines under the occurrence all hold"
+rule FBD006 "The 'where' lines under the occurrence all hold"
     forbid reference any
-        either
-            System.Console.Write
-            System.Console.WriteLine
-        not System.Console.Error
+        where is=System.Console.Write|System.Console.WriteLine
+        where not is=System.Console.Error
 
     example ```
         public class C

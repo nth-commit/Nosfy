@@ -47,46 +47,38 @@ namespace Nosfy.Compiler.Binding
         };
 
         /// <summary>
-        /// Binds an effect. The occurrence is on the verb's line. The lines under it, in any
-        /// order, are clauses, which start with a clause word, and tests that narrow the
-        /// occurrence. Clauses of one word all hold. A `reference` or `conversion` is tested by its
-        /// own tests and by `inside`, `outside`, `via` and `where`. A part a declaration owns, such
-        /// as a modifier, is tested through its declaration: `on` tests the declaration, and
-        /// `inside` and `outside` the declarations around it. A `require` takes a part, and reports
-        /// each declaration `on` matches that lacks it.
+        /// Binds an effect. The occurrence is on the verb's line. The lines under it are clauses:
+        /// `on`, `inside`, `not inside`, `via` and `not via` name which declarations, each refined
+        /// by the `where` lines indented under it, and an unindented `where`, after them, filters
+        /// the effect's main subject. `on` lines are alternatives. A `reference` or `conversion` is
+        /// tested on its line and by its unindented `where` lines, and where it is written by
+        /// `inside` and `via`. A part a declaration owns, such as a modifier, is tested through its
+        /// declaration: `on` tests the declaration, and `inside` the declarations around it. A
+        /// `require` takes a part, and reports each declaration `on` matches that lacks it.
         /// </summary>
         public Bound<BoundEffect> BindEffect(NosfyGrammar.EffectSyntax effect)
         {
             var verbToken = effect.Verb;
-            var verb = verbToken.Text;
             var require = effect.Kind == NosfyGrammar.EffectKind.Require;
             var problems = new List<Problem>();
             var broken = false;
 
             // A line that didn't parse has its error already.
             var occurrence = effect.Occurrence;
-            var narrowing = new List<NosfyGrammar.BlockLine>();
-            var clauses = new List<NosfyGrammar.ClauseSyntax>();
+            var places = new List<NosfyGrammar.PlaceClauseClauseSyntax>();
+            var wheres = new List<NosfyGrammar.WhereSyntax>();
             foreach (var line in effect.Lines)
             {
                 switch (line.Value)
                 {
-                    case NosfyGrammar.EffectLineSyntax read when Failed(read.Node) || read.Node.ErrorAtEnd() != null:
+                    case NosfyGrammar.ClauseSyntax read when Failed(read.Node) || read.Node.ErrorAtEnd() != null:
                         broken = true;
                         break;
-                    case NosfyGrammar.EffectLineSyntax { Choice.Value: NosfyGrammar.ClauseSyntax clause }:
-                        clauses.Add(clause);
+                    case NosfyGrammar.ClauseSyntax { Choice.Value: NosfyGrammar.PlaceClauseClauseSyntax place }:
+                        places.Add(place);
                         break;
-                    case NosfyGrammar.EffectLineSyntax { Choice.Value: NosfyGrammar.LineSyntax test }:
-                        // A test after a clause is likely a refinement of that clause, one level short,
-                        // so the tests that narrow the occurrence come first.
-                        if (clauses.Count > 0 && clauses[clauses.Count - 1] is { } last)
-                        {
-                            var word = (last.Not ? "not " : "") + WordOf(last.ClauseWord);
-                            problems.Add(Error(test.Node.Span, $"Tests that narrow the occurrence come before the clauses; to refine the '{word}' line, indent this line under it"));
-                        }
-
-                        narrowing.Add(test);
+                    case NosfyGrammar.ClauseSyntax { Choice.Value: NosfyGrammar.WhereSyntax where }:
+                        wheres.Add(where);
                         break;
                     default:
                         broken = true;
@@ -94,10 +86,9 @@ namespace Nosfy.Compiler.Binding
                 }
             }
 
-            var under = narrowing.Count == 0 ? null : narrowing;
             if (occurrence == null)
             {
-                return broken || problems.Count > 0 || Failed(effect.Node)
+                return broken || Failed(effect.Node)
                     ? Fail<BoundEffect>(problems)
                     : Fail<BoundEffect>(SyntaxError(verbToken.Span, require
                         ? "A 'require' needs the part each declaration must have, as in 'require modifier=sealed', with 'on class' under it"
@@ -109,93 +100,72 @@ namespace Nosfy.Compiler.Binding
                 return Fail<BoundEffect>(problems);
             }
 
-            var clauseProblems = clauses.Select(CheckClause).OfType<Problem>().ToList();
-            problems.AddRange(clauseProblems);
-            if (clauseProblems.Count > 0)
+            // An unindented 'where' comes after the clauses.
+            foreach (var where in wheres.Where(w => places.Any(p => p.Node.Span.Start > w.Node.Span.Start)))
+            {
+                problems.Add(Error(Head(where.Node), "An unindented 'where' comes after the clauses; to filter one clause, indent it under that clause"));
+            }
+
+            foreach (var on in places.Where(p => p.Not && p.ClauseWord == NosfyGrammar.ClauseWord.On))
+            {
+                problems.Add(Error(Head(on.Node), $"'on' lines are alternatives, so 'not' can't go before one; write 'not where is={(on.Subjects is { } subjects ? Written(subjects.Node).Replace(" or ", "|") : "D")}'"));
+            }
+
+            if (problems.Count > 0)
             {
                 return Fail<BoundEffect>(problems);
             }
 
+            var clauses = new Clauses(places, wheres);
             return occurrence.Choice?.Value switch
             {
-                NosfyGrammar.ReferenceOccurrenceOccurrenceSyntax reference => BindReference(verbToken, require, reference, under, clauses, problems),
-                NosfyGrammar.ConversionOccurrenceOccurrenceSyntax conversion => BindConversion(verbToken, require, conversion, under, clauses, problems),
-                NosfyGrammar.PartSyntax part => BindPart(occurrence, verbToken, require, part, under, clauses, problems),
+                NosfyGrammar.ReferenceOccurrenceOccurrenceSyntax reference => BindReference(verbToken, require, reference, clauses, problems),
+                NosfyGrammar.ConversionOccurrenceOccurrenceSyntax conversion => BindConversion(verbToken, require, conversion, clauses, problems),
+                NosfyGrammar.PartSyntax part => BindPart(occurrence, verbToken, require, part, clauses, problems),
                 _ => Fail<BoundEffect>(problems),
             };
         }
 
-        /// <summary>
-        /// A clause's `not` goes before `via` only: `not inside` and `inside not …` are `outside`,
-        /// and `not outside` and `outside not …` are `inside`.
-        /// </summary>
-        private static Problem? CheckClause(NosfyGrammar.ClauseSyntax clause)
+        /// <summary>An effect's clauses: those with a clause word, and the unindented `where` lines after them.</summary>
+        private sealed record Clauses(List<NosfyGrammar.PlaceClauseClauseSyntax> Places, List<NosfyGrammar.WhereSyntax> Wheres)
         {
-            var word = clause.ClauseWord;
-            var line = clause.Line;
-            var rest = line == null ? "" : Written(line.Tests?.Node ?? line.Node);
-            if (clause.Not && word != NosfyGrammar.ClauseWord.Via)
-            {
-                var not = FirstToken(clause.Node);
-                return word switch
-                {
-                    NosfyGrammar.ClauseWord.Inside => Error(not.Span, $"'not inside' is 'outside'; write 'outside {rest}'"),
-                    NosfyGrammar.ClauseWord.Outside => Error(not.Span, $"'not outside' is 'inside'; write 'inside {rest}'"),
-                    _ => Error(not.Span, $"'not' goes before 'via' only; to test that a declaration doesn't match, write '{WordOf(word)} not {rest}'"),
-                };
-            }
-
-            if (word == NosfyGrammar.ClauseWord.Inside && line?.Tests is { Tests: { Count: 1 } tests } && tests[0].Choice?.Value is NosfyGrammar.NotTestTestSyntax { Test: { } operand })
-            {
-                return Error(TextSpan.FromBounds(clause.Node.Span.Start, tests[0].Node.Span.End), $"'inside not …' would hold inside any declaration that doesn't match, such as a namespace around it; write 'outside {Written(operand.Node)}' for no declaration around it to match");
-            }
-
-            if (word == NosfyGrammar.ClauseWord.Outside && line?.Tests is { Tests: { Count: 1 } outsideTests } && outsideTests[0].Choice?.Value is NosfyGrammar.NotTestTestSyntax { Test: { } outsideOperand })
-            {
-                return Error(TextSpan.FromBounds(clause.Node.Span.Start, outsideTests[0].Node.Span.End), $"'outside not …' would need every declaration around the occurrence to match, the namespaces around it too; write 'inside {Written(outsideOperand.Node)}' for a declaration around it to match");
-            }
-
-            return null;
+            public IEnumerable<NosfyGrammar.Node> Nodes => Places.Select(p => p.Node).Concat(Wheres.Select(w => w.Node));
         }
 
-        /// <summary>The span from the first of some lines to the last.</summary>
-        private static TextSpan SpanOf(IReadOnlyList<NosfyGrammar.BlockLine> lines) =>
-            TextSpan.FromBounds(LineNode(lines[0]).Span.Start, LineNode(lines[lines.Count - 1]).Span.End);
-
-        private static NosfyGrammar.Node LineNode(NosfyGrammar.BlockLine line) => line.Value switch
+        /// <summary>The span of a line's first words, up to and including its clause word.</summary>
+        private static TextSpan Head(NosfyGrammar.Node node)
         {
-            NosfyGrammar.LineSyntax read => read.Node,
-            NosfyGrammar.ErrorSyntax error => error.Node,
-            NosfyGrammar.MisplacedSyntax misplaced => misplaced.Node,
-            _ => throw new System.InvalidOperationException(),
-        };
+            var leaves = Leaves(node).Select(l => l.Token).Where(t => t.Span.Length > 0).ToList();
+            var word = leaves.Where(t => t.Kind == TokenKind.Keyword && t.Text is "on" or "inside" or "via" or "where").DefaultIfEmpty(leaves[0]).First();
+            return TextSpan.FromBounds(leaves[0].Span.Start, word.Span.End);
+        }
 
-        private static string WordOf(NosfyGrammar.ClauseWord? word) => word switch
-        {
-            NosfyGrammar.ClauseWord.On => "on",
-            NosfyGrammar.ClauseWord.Inside => "inside",
-            NosfyGrammar.ClauseWord.Outside => "outside",
-            NosfyGrammar.ClauseWord.Via => "via",
-            _ => "where",
-        };
+        private static string WordOf(NosfyGrammar.PlaceClauseClauseSyntax clause) =>
+            (clause.Not ? "not " : "") + clause.ClauseWord switch
+            {
+                NosfyGrammar.ClauseWord.On => "on",
+                NosfyGrammar.ClauseWord.Inside => "inside",
+                _ => "via",
+            };
 
-        /// <summary>`forbid reference C`: the reference's tests, and its clauses.</summary>
-        private Bound<BoundEffect> BindReference(Token verb, bool require, NosfyGrammar.ReferenceOccurrenceOccurrenceSyntax reference, IReadOnlyList<NosfyGrammar.BlockLine>? block, List<NosfyGrammar.ClauseSyntax> clauses, List<Problem> problems)
+        /// <summary>`forbid reference C`: the reference's tests, its unindented `where` lines, and its clauses.</summary>
+        private Bound<BoundEffect> BindReference(Token verb, bool require, NosfyGrammar.ReferenceOccurrenceOccurrenceSyntax reference, Clauses clauses, List<Problem> problems)
         {
             if (require)
             {
-                return Fail<BoundEffect>(problems.Append(Error(FirstToken(reference.Node).Span, "A 'require' needs the part each declaration must have, such as 'modifier=sealed' or 'base System.IDisposable'; to report references, write 'forbid reference …'")));
+                return Fail<BoundEffect>(problems.Append(Error(FirstToken(reference.Node).Span, "A 'require' needs the part each declaration must have, such as 'modifier=sealed' or 'base=System.IDisposable'; to report references, write 'forbid reference …'")));
             }
 
-            var target = reference.Tests is { } tests ? Conditions.BindLine(tests, block, ConditionContext.Symbol) : Bound<BoundPredicate>.Failed;
-            var places = BindPlaces(clauses, "a reference", allowVia: true, allowWhere: true, allowExpression: true);
-            problems.AddRange(target.Problems.Concat(places.Problems));
-            if (!target.HasValue || !places.HasValue)
+            var subjects = reference.Subjects is { } line ? BindSubjects(line, "reference") : Bound<BoundPredicate>.Failed;
+            var filters = Bound.All(clauses.Wheres, where => Conditions.BindWhere(where, CustomPlace.ReferenceLine));
+            var places = BindPlaces(clauses.Places, "a reference", allowVia: true, allowExpression: true);
+            problems.AddRange(subjects.Problems.Concat(filters.Problems).Concat(places.Problems));
+            if (!subjects.HasValue || !filters.HasValue || !places.HasValue)
             {
                 return Fail<BoundEffect>(problems);
             }
 
-            var predicate = All(new[] { target.Value }.Concat(places.Value).Select(p => (BoundPredicate?)p).ToArray());
+            var predicate = All(new[] { subjects.Value }.Concat(filters.Value).Concat(places.Value).Select(p => (BoundPredicate?)p).ToArray());
             CheckVariables(verb.Text, reference.Node, clauses, null, problems);
             return problems.HasErrors()
                 ? Fail<BoundEffect>(problems)
@@ -204,52 +174,113 @@ namespace Nosfy.Compiler.Binding
 
         /// <summary>
         /// `forbid conversion C1 to C2`: a value whose type matches C1, used as a type matching C2.
-        /// The lines under it refine C1, and the clauses test where the conversion is.
+        /// The unindented `where` lines filter the value's type, and the clauses test where the
+        /// conversion is.
         /// </summary>
-        private Bound<BoundEffect> BindConversion(Token verb, bool require, NosfyGrammar.ConversionOccurrenceOccurrenceSyntax conversion, IReadOnlyList<NosfyGrammar.BlockLine>? block, List<NosfyGrammar.ClauseSyntax> clauses, List<Problem> problems)
+        private Bound<BoundEffect> BindConversion(Token verb, bool require, NosfyGrammar.ConversionOccurrenceOccurrenceSyntax conversion, Clauses clauses, List<Problem> problems)
         {
             if (require)
             {
-                return Fail<BoundEffect>(problems.Append(Error(FirstToken(conversion.Node).Span, "A 'require' needs the part each declaration must have, such as 'modifier=sealed' or 'base System.IDisposable'; to report conversions, write 'forbid conversion …'")));
+                return Fail<BoundEffect>(problems.Append(Error(FirstToken(conversion.Node).Span, "A 'require' needs the part each declaration must have, such as 'modifier=sealed' or 'base=System.IDisposable'; to report conversions, write 'forbid conversion …'")));
             }
 
-            var sides = conversion.Testses;
+            var sides = conversion.Subjectses;
             if (sides.Count != 2)
             {
                 return Fail<BoundEffect>(problems);
             }
 
-            var source = Conditions.BindTests(sides[0], ConditionContext.Symbol);
-            var refined = block == null ? Bound<BoundPredicate>.Absent : Conditions.BindLines(block, ConditionContext.Symbol);
-            var converted = Conditions.BindTests(sides[1], ConditionContext.Symbol);
-            var places = BindPlaces(clauses, "a conversion", allowVia: true, allowWhere: false, allowExpression: true);
-            problems.AddRange(source.Problems.Concat(refined.Problems).Concat(converted.Problems).Concat(places.Problems));
-            if (!source.HasValue || refined.IsFailed() || !converted.HasValue || !places.HasValue)
+            var source = BindTypes(sides[0]);
+            var filters = Bound.All(clauses.Wheres, where => Conditions.BindWhere(where, CustomPlace.ConversionLine));
+            var converted = BindTypes(sides[1]);
+            var places = BindPlaces(clauses.Places, "a conversion", allowVia: true, allowExpression: true);
+            problems.AddRange(source.Problems.Concat(filters.Problems).Concat(converted.Problems).Concat(places.Problems));
+            if (!source.HasValue || !filters.HasValue || !converted.HasValue || !places.HasValue)
             {
                 return Fail<BoundEffect>(problems);
             }
 
             // A conversion gets no allowance for matching its own tests: those test a type, and
             // the clauses test where the conversion is.
-            var occurring = All(new BoundPredicate?[] { source.Value, refined.HasValue ? refined.Value : (BoundPredicate?)null }.Concat(places.Value.Select(p => (BoundPredicate?)p)).ToArray());
+            var from = All(new[] { source.Value }.Concat(filters.Value).Select(p => (BoundPredicate?)p).ToArray());
+            var occurring = All(new[] { from }.Concat(places.Value).Select(p => (BoundPredicate?)p).ToArray());
             CheckVariables(verb.Text, conversion.Node, clauses, null, problems);
             return problems.HasErrors()
                 ? Fail<BoundEffect>(problems)
-                : Bound<BoundEffect>.Of(new BoundForbidConversion(source.Value, converted.Value, occurring)).With(problems);
+                : Bound<BoundEffect>.Of(new BoundForbidConversion(from, converted.Value, occurring)).With(problems);
+        }
+
+        /// <summary>A side of a conversion: type tests joined by `or`, one of which holds.</summary>
+        private Bound<BoundPredicate> BindTypes(NosfyGrammar.SubjectsSyntax side) =>
+            Bound.All(side.SymbolTests, test => ConditionBinder.CheckSpacing(test.Node) is { } spaced
+                    ? Fail<BoundPredicate>(spaced)
+                    : Conditions.BindSymbolTest(test, ValuePlace.Type("conversion")))
+                .Select(bound => bound.Count == 1 ? bound[0] : (BoundPredicate)new BoundOrPredicate(bound.ToImmutableArray()));
+
+        /// <summary>
+        /// A clause line's or a reference's subjects: kinds and names, as in `on class` or
+        /// `inside Contoso.Domain.*`, joined by `|` or `or`. Filters, and selectors, go after `where`.
+        /// </summary>
+        /// <param name="word">The clause word, or "reference", for errors.</param>
+        private Bound<BoundPredicate> BindSubjects(NosfyGrammar.SubjectsSyntax subjects, string word)
+        {
+            var problems = new List<Problem>();
+            foreach (var test in subjects.SymbolTests)
+            {
+                if (ConditionBinder.CheckSpacing(test.Node) is { } spaced)
+                {
+                    problems.Add(spaced);
+                }
+
+                foreach (var alt in test.SymbolAlts)
+                {
+                    var written = Written(alt.Node);
+                    switch (alt.Choice?.Value)
+                    {
+                        case NosfyGrammar.AnySymbolSymbolAltSyntax { SymbolTest: not null }:
+                        case NosfyGrammar.BaseSymbolSymbolAltSyntax:
+                        case NosfyGrammar.DeclaredInSymbolSymbolAltSyntax:
+                            problems.Add(Error(alt.Node.Span, $"'{word}' takes a kind or a name; filters go after 'where', as in 'where is={written}'"));
+                            break;
+                        case NosfyGrammar.NotSymbolSymbolAltSyntax { SymbolTest: { } negated }:
+                            problems.Add(Error(alt.Node.Span, word is "inside" or "via"
+                                ? $"'{word} not(…)' holds almost everywhere; for \"not {word} a D\", write 'not {word} {Written(negated.Node)}'"
+                                : $"'{word}' takes a kind or a name; filters go after 'where', as in 'where not is={Written(negated.Node)}'"));
+                            break;
+                        case NosfyGrammar.ExpressionSymbolSymbolAltSyntax:
+                            problems.Add(Error(alt.Node.Span, word is "inside" or "not inside"
+                                ? $"'expression' stands alone on an '{word}' line"
+                                : "'expression' is a place an occurrence can be written in, so it goes after a clause word: 'inside expression' or 'not inside expression'"));
+                            break;
+                        case NosfyGrammar.NameTestSyntax { Pattern: { PatternParts: { Count: 1 } parts } } when parts[0].Choice is NosfyGrammar.NamePartSyntax { Identifier: { } single, GenericSuffix: null }
+                            && Session.Facts.Selectors.ByName.ContainsKey(single.Text) && !Session.Facts.Aliases.Targets.ContainsKey(single.Text):
+                            problems.Add(Error(alt.Node.Span, $"A selector is a value of 'is=', after 'where', as in 'where is={single.Text}'"));
+                            break;
+                    }
+                }
+            }
+
+            if (problems.Count > 0)
+            {
+                return Fail<BoundPredicate>(problems);
+            }
+
+            return Bound.All(subjects.SymbolTests, test => Conditions.BindSymbolTest(test, ValuePlace.Symbol(word)))
+                .Select(bound => bound.Count == 1 ? bound[0] : (BoundPredicate)new BoundOrPredicate(bound.ToImmutableArray()));
         }
 
         /// <summary>
-        /// The clauses that test where a reference or conversion is: `inside`, `outside`, `via`
-        /// and `where`, each that holds. `on` belongs to parts a declaration owns.
+        /// The clauses that test where a reference or conversion is: `inside`, `not inside`, `via`
+        /// and `not via`, each that holds. `on` belongs to parts a declaration owns.
         /// </summary>
-        private Bound<ImmutableArray<BoundPredicate>> BindPlaces(IEnumerable<NosfyGrammar.ClauseSyntax> clauses, string occurrence, bool allowVia, bool allowWhere, bool allowExpression) =>
-            Bound.All(clauses.ToList(), clause => BindPlace(clause, occurrence, allowVia, allowWhere, allowExpression))
+        private Bound<ImmutableArray<BoundPredicate>> BindPlaces(IEnumerable<NosfyGrammar.PlaceClauseClauseSyntax> clauses, string occurrence, bool allowVia, bool allowExpression) =>
+            Bound.All(clauses.ToList(), clause => BindPlace(clause, occurrence, allowVia, allowExpression))
                 .Select(bound => bound.ToImmutableArray());
 
-        private Bound<BoundPredicate> BindPlace(NosfyGrammar.ClauseSyntax clause, string occurrence, bool allowVia, bool allowWhere, bool allowExpression)
+        private Bound<BoundPredicate> BindPlace(NosfyGrammar.PlaceClauseClauseSyntax clause, string occurrence, bool allowVia, bool allowExpression)
         {
-            var word = clause.Node.First(NosfyGrammar.Kind.ClauseWord) is { } wordNode ? FirstToken(wordNode) : FirstToken(clause.Node);
-            if (clause.Line is not { } line)
+            var word = Head(clause.Node);
+            if (clause.Subjects is not { } subjects)
             {
                 return Bound<BoundPredicate>.Failed;
             }
@@ -257,57 +288,65 @@ namespace Nosfy.Compiler.Binding
             switch (clause.ClauseWord)
             {
                 case NosfyGrammar.ClauseWord.On:
-                    return Fail<BoundPredicate>(Error(word.Span, occurrence == "a reference"
-                        ? "'on' tests the declaration that owns a part, such as a modifier; a reference's symbol is tested on its line and the lines under the verb, and where it is written by 'inside' or 'outside'"
-                        : $"'on' tests the declaration that owns a part, such as a modifier; {occurrence}'s types are tested on its line, and where it is written by 'inside' or 'outside'"));
+                    return Fail<BoundPredicate>(Error(word, occurrence == "a reference"
+                        ? "'on' tests the declaration that owns a part, such as a modifier; a reference's symbol is tested on its line and by the unindented 'where' lines, and where it is written by 'inside' or 'not inside'"
+                        : $"'on' tests the declaration that owns a part, such as a modifier; {occurrence}'s types are tested on its line, and where it is written by 'inside' or 'not inside'"));
                 case NosfyGrammar.ClauseWord.Via when !allowVia:
-                    return Fail<BoundPredicate>(Error(word.Span, $"'via' tests what a value is passed to, so it goes with 'reference' or 'conversion', and this effect flags {occurrence}"));
-                case NosfyGrammar.ClauseWord.Where when !allowWhere:
-                    return Fail<BoundPredicate>(Error(word.Span, $"'where' tests a reference with a 'custom' method that takes a Reference, and this effect flags {occurrence}"));
+                    return Fail<BoundPredicate>(Error(word, $"'via' tests what a value is passed to, so it goes with 'reference' or 'conversion', and this effect flags {occurrence}"));
                 case NosfyGrammar.ClauseWord.Via:
-                    var method = Conditions.BindLine(line, ConditionContext.Symbol).Select(m => (BoundPredicate)new BoundViaPredicate(m));
+                    var method = BindClause(clause, subjects, clause.Not ? CustomPlace.NotVia : CustomPlace.Via).Select(m => (BoundPredicate)new BoundViaPredicate(m));
                     return clause.Not ? method.Select(m => (BoundPredicate)new BoundNotPredicate(m)) : method;
-                case NosfyGrammar.ClauseWord.Where:
-                    return Conditions.BindLine(line, ConditionContext.Where);
-                case NosfyGrammar.ClauseWord.Inside or NosfyGrammar.ClauseWord.Outside:
-                    var outside = clause.ClauseWord == NosfyGrammar.ClauseWord.Outside;
+                case NosfyGrammar.ClauseWord.Inside:
                     Bound<BoundPredicate> around;
-                    if (line.Tests is { Tests: { Count: 1 } single } && single[0].Choice?.Value is NosfyGrammar.ExpressionTestTestSyntax && line.Block == null)
+                    if (subjects.SymbolTests is { Count: 1 } single && single[0].SymbolAlts is { Count: 1 } alts && alts[0].Choice?.Value is NosfyGrammar.ExpressionSymbolSymbolAltSyntax)
                     {
-                        around = allowExpression
-                            ? Bound<BoundPredicate>.Of(BoundExpressionPredicate.Instance)
-                            : Fail<BoundPredicate>(Error(single[0].Node.Span, $"A declaration isn't written in an expression lambda, so '{word.Text} expression' goes with 'reference' or 'conversion', and this effect flags {occurrence}"));
+                        around = !allowExpression
+                            ? Fail<BoundPredicate>(Error(alts[0].Node.Span, $"A declaration isn't written in an expression lambda, so '{WordOf(clause)} expression' goes with 'reference' or 'conversion', and this effect flags {occurrence}"))
+                            : clause.WhereBlock != null
+                            ? Fail<BoundPredicate>(Error(clause.WhereBlock.Node.Span, "'expression' is a place, not a declaration, so nothing filters it; leave out the 'where'"))
+                            : Bound<BoundPredicate>.Of(BoundExpressionPredicate.Instance);
                     }
                     else
                     {
                         // The tests test declarations around the occurrence, each on its own.
-                        around = Conditions.BindLine(line, ConditionContext.Around).Select(operand => (BoundPredicate)new BoundInPredicate(operand));
+                        around = BindClause(clause, subjects, clause.Not ? CustomPlace.NotInside : CustomPlace.Inside).Select(operand => (BoundPredicate)new BoundInPredicate(operand));
                     }
 
-                    return outside ? around.Select(a => (BoundPredicate)new BoundNotPredicate(a)) : around;
+                    return clause.Not ? around.Select(a => (BoundPredicate)new BoundNotPredicate(a)) : around;
                 default:
                     return Bound<BoundPredicate>.Failed;
             }
         }
 
+        /// <summary>A clause's subjects and the `where` lines indented under it, which all hold.</summary>
+        private Bound<BoundPredicate> BindClause(NosfyGrammar.PlaceClauseClauseSyntax clause, NosfyGrammar.SubjectsSyntax subjects, CustomPlace place)
+        {
+            var subject = BindSubjects(subjects, WordOf(clause));
+            var filters = Bound.All(clause.WhereBlock?.Lines ?? System.Array.Empty<NosfyGrammar.WhereBlockLine>(), line => line.Value is NosfyGrammar.WhereSyntax where
+                ? Conditions.BindWhere(where, place)
+                : Bound<BoundPredicate>.Failed);
+            return subject.Zip(filters, (s, f) => ConditionBinder.All(new[] { s }.Concat(f).ToImmutableArray()));
+        }
+
         /// <summary>
         /// A part a declaration owns: a name, modifier, attribute, file or base type. `on` tests
-        /// the declaration, and `inside` and `outside` the declarations around it, the declaration
-        /// itself included.
+        /// the declaration, and `inside` and `not inside` the declarations around it, the
+        /// declaration itself included. An unindented `where` tests the declaration too, when
+        /// `on` is the only clause word.
         /// </summary>
-        private Bound<BoundEffect> BindPart(NosfyGrammar.OccurrenceSyntax occurrence, Token verb, bool require, NosfyGrammar.PartSyntax part, IReadOnlyList<NosfyGrammar.BlockLine>? block, List<NosfyGrammar.ClauseSyntax> clauses, List<Problem> problems)
+        private Bound<BoundEffect> BindPart(NosfyGrammar.OccurrenceSyntax occurrence, Token verb, bool require, NosfyGrammar.PartSyntax part, Clauses clauses, List<Problem> problems)
         {
             var kind = Describe(occurrence);
-            var basePart = part.Choice?.Value as NosfyGrammar.BasePartPartSyntax;
-            if (block != null && basePart == null)
+            var ons = clauses.Places.Where(c => c.ClauseWord == NosfyGrammar.ClauseWord.On).ToList();
+            if (clauses.Wheres.Count > 0 && clauses.Places.FirstOrDefault(c => c.ClauseWord != NosfyGrammar.ClauseWord.On) is { } other)
             {
-                problems.Add(Error(SpanOf(block), $"{Capitalized(kind)} has nothing to narrow, so the lines under it are clauses; test its declaration under 'on', as in 'on class'"));
+                problems.Add(Error(Head(clauses.Wheres[0].Node), $"This 'where' could filter the 'on' or the '{WordOf(other)}'; indent it under the clause it filters"));
             }
 
-            var ons = clauses.Where(c => c.ClauseWord == NosfyGrammar.ClauseWord.On).ToList();
-            var declaration = Bound.All(ons, on => on.Line is { } line ? Conditions.BindLine(line, ConditionContext.Symbol) : Bound<BoundPredicate>.Failed);
-            var places = BindPlaces(clauses.Where(c => c.ClauseWord != NosfyGrammar.ClauseWord.On), kind, allowVia: false, allowWhere: false, allowExpression: false);
-            problems.AddRange(declaration.Problems.Concat(places.Problems));
+            var declaration = Bound.All(ons, on => on.Subjects is { } subjects ? BindClause(on, subjects, CustomPlace.On) : Bound<BoundPredicate>.Failed);
+            var filters = Bound.All(clauses.Wheres, where => Conditions.BindWhere(where, CustomPlace.PartOwner));
+            var places = BindPlaces(clauses.Places.Where(c => c.ClauseWord != NosfyGrammar.ClauseWord.On), kind, allowVia: false, allowExpression: false);
+            problems.AddRange(declaration.Problems.Concat(filters.Problems).Concat(places.Problems));
 
             // A `require` reports the declarations `on` matches.
             var partSpan = part.Node.Span;
@@ -317,12 +356,24 @@ namespace Nosfy.Compiler.Binding
                 problems.Add(Error(verb.Span, $"A 'require' needs 'on' to say which declarations must have '{must}', as in 'require {must}' with 'on class' under it"));
             }
 
-            if (!declaration.HasValue || !places.HasValue || problems.HasErrors())
+            if (part.Choice?.Value is not NosfyGrammar.NamePartPartSyntax && ConditionBinder.CheckSpacing(part.Node) is { } spaced)
+            {
+                problems.Add(spaced);
+            }
+
+            if (!declaration.HasValue || !filters.HasValue || !places.HasValue || problems.HasErrors())
             {
                 return Fail<BoundEffect>(problems);
             }
 
-            var declared = All(declaration.Value.Concat(places.Value).Select(p => (BoundPredicate?)p).ToArray());
+            // `on` lines are alternatives.
+            var owner = declaration.Value.Count switch
+            {
+                0 => (BoundPredicate?)null,
+                1 => declaration.Value[0],
+                _ => new BoundOrPredicate(declaration.Value.ToImmutableArray()),
+            };
+            var declared = All(new[] { owner }.Concat(filters.Value.Concat(places.Value).Select(p => (BoundPredicate?)p)).ToArray());
             switch (part.Choice?.Value)
             {
                 case NosfyGrammar.NamePartPartSyntax name:
@@ -334,6 +385,7 @@ namespace Nosfy.Compiler.Binding
 
                     var shape = NameBinder.BindNameShape(name.Facets);
                     problems.AddRange(shape.Problems);
+                    problems.AddRange(name.Facets.Select(f => ConditionBinder.CheckSpacing(f.Node)).OfType<Problem>());
                     CheckVariables(verb.Text, part.Node, clauses, null, problems);
                     return !shape.HasValue || problems.HasErrors() ? Fail<BoundEffect>(problems)
                         : Bound<BoundEffect>.Of(require ? new BoundRequireName(shape.Value, declared) : new BoundForbidName(shape.Value, declared)).With(problems);
@@ -383,9 +435,9 @@ namespace Nosfy.Compiler.Binding
                         : Bound<BoundEffect>.Of(new BoundRequireModifier(keywords[0], declared)).With(problems);
                 }
 
-                case NosfyGrammar.AttributePartPartSyntax { TypeRef: { } type }:
+                case NosfyGrammar.AttributePartPartSyntax { SymbolTest: { } type }:
                 {
-                    var attribute = References.BindAttributeType(type);
+                    var attribute = References.BindOneAttribute(type, "'attribute=' on the verb's line", "use a 'case' for each");
                     problems.AddRange(attribute.Problems);
                     CheckVariables(verb.Text, part.Node, clauses, null, problems);
                     return !attribute.HasValue || problems.HasErrors() ? Fail<BoundEffect>(problems)
@@ -419,23 +471,12 @@ namespace Nosfy.Compiler.Binding
                 }
 
                 case NosfyGrammar.BasePartPartSyntax when !require:
-                    return Fail<BoundEffect>(problems.Append(NotSupported(FirstToken(part.Node).Span, "'forbid base'", "to flag where a type is used as a base, write 'forbid reference' with the type, or test 'base' under 'on'")));
+                    return Fail<BoundEffect>(problems.Append(NotSupported(FirstToken(part.Node).Span, "'forbid base='", "to flag where a type is used as a base, write 'forbid reference' with the type, or filter 'where base=' under 'on'")));
 
-                case NosfyGrammar.BasePartPartSyntax { Tests: { Tests: { Count: > 0 } bases } baseTests }:
+                case NosfyGrammar.BasePartPartSyntax { SymbolTest: { } baseTest }:
                 {
-                    // `base X or Y`: a base type matching X or Y. A lone `base either` takes the lines under it.
-                    var repeated = bases.Skip(1).Where(b => b.Choice?.Value is NosfyGrammar.BaseTestTestSyntax)
-                        .Select(b => Error(FirstToken(b.Node).Span, "'base' takes every test after it on the line, so write it once, as in 'require base A or B'"))
-                        .ToList();
-                    var type = repeated.Count > 0 ? Fail<BoundPredicate>(repeated)
-                        : bases.Count == 1
-                        ? (ConditionBinder.TakesBlock(bases[0])
-                            ? Conditions.BindTest(bases[0], ConditionContext.Symbol, block)
-                            : block == null ? Conditions.BindTest(bases[0], ConditionContext.Symbol, null)
-                            : Conditions.BindTest(bases[0], ConditionContext.Symbol, null).Zip(Conditions.BindLines(block, ConditionContext.Symbol), (first, rest) => ConditionBinder.All(ImmutableArray.Create(first, rest))))
-                        : block != null
-                            ? Fail<BoundPredicate>(Error(SpanOf(block), "Tests under 'base X or Y' would narrow only one of them; give each its own 'case'"))
-                            : Conditions.BindTests(baseTests, ConditionContext.Symbol);
+                    // `base=X|Y`: a base type matching X or Y. Narrowing it goes in the value, as a selector.
+                    var type = Conditions.BindSymbolTest(baseTest, ValuePlace.Type("base="));
                     problems.AddRange(type.Problems);
                     if (CheckCanRelate(declared, FirstToken(part.Node)) is { } cannot)
                     {
@@ -448,7 +489,10 @@ namespace Nosfy.Compiler.Binding
                         return Fail<BoundEffect>(problems);
                     }
 
-                    var target = type.Value is BoundSymbolPredicate single ? ReferenceBinder.Display(single.Reference) : string.Join(" or ", bases.Select(b => Written(b.Node)));
+                    // {expected} reads "A or B" for alternatives, as a message says it.
+                    var target = type.Value is BoundSymbolPredicate single
+                        ? ReferenceBinder.Display(single.Reference)
+                        : string.Join(" or ", baseTest.SymbolAlts.Select(alt => Written(alt.Node)));
                     return Bound<BoundEffect>.Of(new BoundRequireRelation(type.Value, target, declared, variables.Names, variables.Bindings)).With(problems);
                 }
 
@@ -460,66 +504,93 @@ namespace Nosfy.Compiler.Binding
         private static string Capitalized(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text.Substring(1);
 
         /// <summary>
-        /// The effect's type variables. A `require base X` binds them in the `base N` lines of its
-        /// `on`, the `on` line's own test or the lines right under it, where N is one name, and X
-        /// uses them; X may use only variables such a line binds. A variable anywhere else is
-        /// NOSFY002, as is one inside another type argument.
+        /// The effect's type variables. A `require base=X` binds them in the `base=N` filters of
+        /// the `where` lines that test its owner, under an `on` or unindented, where N is one name,
+        /// and X uses them; X may use only variables such a filter binds. A filter binds when it
+        /// stands on its own on a `where` line or a line under it, not after `not` or beside `or`,
+        /// and not in a `not where`. A variable anywhere else is NOSFY002, as is one inside another
+        /// type argument.
         /// </summary>
         /// <param name="occurrence">The occurrence's node.</param>
-        /// <param name="basePart">The `base` part a `require` asks for; null for any other occurrence.</param>
+        /// <param name="basePart">The `base=` part a `require` asks for; null for any other occurrence.</param>
         private (ImmutableArray<string> Names, ImmutableArray<BoundTypeBinding> Bindings) CheckVariables(
-            string verb, NosfyGrammar.Node occurrence, List<NosfyGrammar.ClauseSyntax> clauses, NosfyGrammar.PartSyntax? basePart, List<Problem> problems)
+            string verb, NosfyGrammar.Node occurrence, Clauses clauses, NosfyGrammar.PartSyntax? basePart, List<Problem> problems)
         {
             var none = (ImmutableArray<string>.Empty, ImmutableArray<BoundTypeBinding>.Empty);
             var inOccurrence = TypeVariables.In(occurrence);
-            var inClauses = clauses.Select(c => (Clause: c, Uses: TypeVariables.In(c.Node))).ToList();
-            if (inOccurrence.Count == 0 && inClauses.All(c => c.Uses.Count == 0))
+            var inClauses = TypeVariables.In(clauses.Nodes);
+            if (inOccurrence.Count == 0 && inClauses.Count == 0)
             {
                 return none;
             }
 
             if (basePart == null)
             {
-                problems.AddRange(TypeVariables.NotHere(inOccurrence.Concat(inClauses.SelectMany(c => c.Uses)), verb != "require"
+                problems.AddRange(TypeVariables.NotHere(inOccurrence.Concat(inClauses), verb != "require"
                     ? $"A type variable in a '{verb}'"
-                    : "A type variable in a 'require' whose occurrence isn't 'base'"));
+                    : "A type variable in a 'require' whose occurrence isn't 'base='"));
                 return none;
             }
 
-            // The `base N` lines of `on`: the clause's own test, and each line right under it.
+            // The `where` lines that test the owner: under each `on`, and unindented.
+            var owners = clauses.Places.Where(c => c.ClauseWord == NosfyGrammar.ClauseWord.On)
+                .SelectMany(on => on.WhereBlock?.Wheres ?? (IReadOnlyList<NosfyGrammar.WhereSyntax>)System.Array.Empty<NosfyGrammar.WhereSyntax>())
+                .Concat(clauses.Wheres)
+                .Where(where => !where.Not)
+                .ToList();
+            var filters = new List<NosfyGrammar.BaseFilterFilterSyntax>();
+            void Collect(NosfyGrammar.FiltersSyntax? line, NosfyGrammar.FilterBlockSyntax? block)
+            {
+                foreach (var chain in line?.FilterChains ?? (IReadOnlyList<NosfyGrammar.FilterChainSyntax>)System.Array.Empty<NosfyGrammar.FilterChainSyntax>())
+                {
+                    if (chain.Filters.Count == 1 && chain.Filters[0].Choice?.Value is NosfyGrammar.BaseFilterFilterSyntax filter)
+                    {
+                        filters.Add(filter);
+                    }
+                }
+
+                foreach (var under in block?.FilterLines ?? (IReadOnlyList<NosfyGrammar.FilterLineSyntax>)System.Array.Empty<NosfyGrammar.FilterLineSyntax>())
+                {
+                    Collect(under.Filters, under.FilterBlock);
+                }
+            }
+
+            foreach (var where in owners)
+            {
+                Collect(where.Filters, where.FilterBlock);
+            }
+
             var names = new List<string>();
             var bindings = new List<BoundTypeBinding>();
             var binding = new List<NosfyGrammar.Node>();
-            foreach (var on in clauses.Where(c => c.ClauseWord == NosfyGrammar.ClauseWord.On && c.Line != null))
+            foreach (var filter in filters)
             {
-                var lines = new[] { on.Line!.Tests }.Concat((on.Line.Block?.Lines ?? Array.Empty<NosfyGrammar.BlockLine>()).Select(l => (l.Value as NosfyGrammar.LineSyntax)?.Tests));
-                foreach (var tests in lines)
+                if (filter.SymbolTest is not { SymbolAlts: { Count: 1 } alts } || alts[0].Choice?.Value is not NosfyGrammar.NameTestSyntax { Parameters: null, Pattern: { HasWildcards: false } name })
                 {
-                    if (tests is { Tests: { Count: 1 } one } && one[0].Choice?.Value is NosfyGrammar.BaseTestTestSyntax { Test.Choice.Value: NosfyGrammar.NameRefTestSyntax { Parameters: null, Pattern: { HasWildcards: false } name } })
-                    {
-                        binding.Add(tests.Node);
-                        var here = TypeVariables.In(tests.Node);
-                        if (here.Count == 0)
-                        {
-                            continue;
-                        }
+                    continue;
+                }
 
-                        var nested = here.Select(TypeVariables.Nested).OfType<Problem>().ToList();
-                        problems.AddRange(nested);
-                        if (nested.Count == 0 && !here.Any(use => use.ReportedElsewhere)
-                            && References.BindSymbol(name.PatternParts.Select(p => p.Choice?.Value).OfType<NosfyGrammar.NamePartSyntax>().ToList(), name.Node.Span).TryGetWithoutErrors(out var reference)
-                            && reference is BoundSymbolPredicate symbol)
-                        {
-                            bindings.Add(new BoundTypeBinding(symbol.Reference));
-                            names.AddRange(here.Select(use => use.Name).Where(n => !names.Contains(n)));
-                        }
-                    }
+                binding.Add(filter.Node);
+                var here = TypeVariables.In(filter.Node);
+                if (here.Count == 0)
+                {
+                    continue;
+                }
+
+                var nested = here.Select(TypeVariables.Nested).OfType<Problem>().ToList();
+                problems.AddRange(nested);
+                if (nested.Count == 0 && !here.Any(use => use.ReportedElsewhere)
+                    && References.BindSymbol(name.PatternParts.Select(p => p.Choice?.Value).OfType<NosfyGrammar.NamePartSyntax>().ToList(), name.Node.Span).TryGetWithoutErrors(out var reference)
+                    && reference is BoundSymbolPredicate symbol)
+                {
+                    bindings.Add(new BoundTypeBinding(symbol.Reference));
+                    names.AddRange(here.Select(use => use.Name).Where(n => !names.Contains(n)));
                 }
             }
 
             bool Binds(TypeVariables.Use use) => binding.Any(node => node.Span.Start <= use.Span.Start && use.Span.End <= node.Span.End);
-            var mentioned = new HashSet<string>(inClauses.SelectMany(c => c.Uses).Where(Binds).Select(use => use.Name));
-            problems.AddRange(TypeVariables.NotHere(inClauses.SelectMany(c => c.Uses).Where(use => !Binds(use)), "A type variable in a test other than a 'base' line under 'on'"));
+            var mentioned = new HashSet<string>(inClauses.Where(Binds).Select(use => use.Name));
+            problems.AddRange(TypeVariables.NotHere(inClauses.Where(use => !Binds(use)), "A type variable in a filter other than a 'base=' that tests the declaration"));
             foreach (var use in inOccurrence.Where(use => !use.ReportedElsewhere))
             {
                 if (TypeVariables.Nested(use) is { } nested)
@@ -528,7 +599,7 @@ namespace Nosfy.Compiler.Binding
                 }
                 else if (!mentioned.Contains(use.Name))
                 {
-                    problems.Add(Error(use.Span, $"Nothing binds '{use.Name}'; bind it in a 'base' line under 'on', as in 'on class' with 'base IValidator<{use.Name}>' under it, or write '_' for any type"));
+                    problems.Add(Error(use.Span, $"Nothing binds '{use.Name}'; bind it in a 'base=' filter of the declaration, as in 'on class' with 'where base=IValidator<{use.Name}>' under it, or write '_' for any type"));
                 }
             }
 
@@ -580,7 +651,6 @@ namespace Nosfy.Compiler.Binding
                 {
                     TokenKind.String => "\"" + leaf.Token.Text.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"",
                     TokenKind.InlineCode => "`" + leaf.Token.Text + "`",
-                    TokenKind.AttributeCode => "[" + leaf.Token.Text + "]",
                     _ => leaf.Token.Text,
                 };
                 if (token.Length == 0)
@@ -612,11 +682,11 @@ namespace Nosfy.Compiler.Binding
                 .Select(found =>
                 {
                     var (custom, through) = found;
-                    var place = through == null ? $"'custom {custom.Method}'" : $"'custom {custom.Method}' in selector {through.Name}";
+                    var place = through == null ? $"'custom={custom.Method}'" : $"'custom={custom.Method}' in selector {through.Name}";
                     return Warning(
                         NosfyDiagnostics.UnconstrainedCustom,
                         through?.Span ?? custom.Span,
-                        $"{place} runs on every reference in the project. Refine the selection to reduce calls to the custom method.");
+                        $"{place} runs on every reference in the project. A custom method is narrowed by the names on the reference's line and by the filters ANDed with it; name a type or member there to reduce calls to it.");
                 })
                 .ToList();
 

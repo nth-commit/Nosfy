@@ -1,10 +1,10 @@
 namespace Contoso.Base
 
-selector Nothing = base
+selector Nothing = base=
 
 rule BAD001 "base on a declaration's part needs 'on'"
-    require base System.IDisposable
+    require base=System.IDisposable
 
 rule BAD002 "base on declarations that can't have one"
-    require base System.IDisposable
+    require base=System.IDisposable
         on method

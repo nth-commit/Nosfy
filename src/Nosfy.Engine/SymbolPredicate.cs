@@ -126,11 +126,16 @@ namespace Nosfy.Engine
         public const string AnyParameters = "..";
 
         /// <summary>
-        /// `attribute T`: a declaration with an attribute whose class is, or derives from, the
-        /// attribute type <paramref name="reference"/> names. The name may leave out the
-        /// "Attribute" suffix, as in C#.
+        /// `attribute=T`: a declaration with an attribute whose class matches <paramref name="type"/>,
+        /// tested on its own.
         /// </summary>
-        public static SymbolPredicate Attribute(string reference) => new AttributePredicate(reference);
+        public static SymbolPredicate Attribute(SymbolPredicate type) => new AttributePredicate(type);
+
+        /// <summary>
+        /// An attribute type's name in `attribute=`: the type <paramref name="reference"/> names,
+        /// exactly. The name may leave out the "Attribute" suffix, as in C#.
+        /// </summary>
+        public static SymbolPredicate AttributeType(string reference) => new AttributeTypePredicate(reference);
 
         /// <summary>
         /// `custom Name`, for `static bool Name(ISymbol symbol)` in the rules project. The
@@ -1195,20 +1200,12 @@ namespace Nosfy.Engine
 
             public ParametersPredicate(string[] pattern) => _pattern = pattern;
 
-            private IEnumerable<string> Types => _pattern.Where(t => t != AnyParameters);
-
             internal override SymbolTest Bind(Binding binding)
             {
                 // Null for '..'.
                 var pattern = _pattern
-                    .Select(t => t == AnyParameters ? (ImmutableArray<TypePattern>?)null : TypePattern.Resolve(binding.Compilation, t))
+                    .Select(t => t == AnyParameters ? null : TypeTest.Resolve(binding.Compilation, t))
                     .ToArray();
-                if (pattern.Any(t => t is { IsEmpty: true }))
-                {
-                    // A type isn't part of this compilation, so no parameter has it.
-                    return (_, _, _, _) => false;
-                }
-
                 return (symbol, _, _, _) => Signature(symbol) is { } signature && Matches(signature, 0, pattern, 0);
             }
 
@@ -1216,11 +1213,6 @@ namespace Nosfy.Engine
             /// <summary>Methods, constructors and indexers have parameters; types don't.</summary>
             internal override Candidates CandidatesIn(Binding binding)
             {
-                if (Types.Any(t => !binding.Resolve(TypeArguments.Split(t.StartsWith(TypePattern.AnyPrefix, StringComparison.Ordinal) ? t.Substring(1) : t, out _)).OfType<ITypeSymbol>().Any()))
-                {
-                    return Candidates.None;
-                }
-
                 return new Candidates(types: new HashSet<string>(), members: null, constructed: null, inferredTypes: false, builders: true,
                     SymbolKinds.Method | SymbolKinds.Constructor | SymbolKinds.LocalFunction | SymbolKinds.Other | SymbolKinds.Property);
             }
@@ -1243,7 +1235,7 @@ namespace Nosfy.Engine
             }
 
             /// <summary>Whether the parameters from <paramref name="at"/> on match the pattern from <paramref name="part"/> on.</summary>
-            private static bool Matches((ITypeSymbol Used, ITypeSymbol Declared)[] signature, int at, ImmutableArray<TypePattern>?[] pattern, int part)
+            private static bool Matches((ITypeSymbol Used, ITypeSymbol Declared)[] signature, int at, TypeTest?[] pattern, int part)
             {
                 if (part == pattern.Length)
                 {
@@ -1263,35 +1255,52 @@ namespace Nosfy.Engine
                     return false;
                 }
 
-                return at < signature.Length && Matches(signature[at], types) && Matches(signature, at + 1, pattern, part + 1);
+                return at < signature.Length && (types.Matches(signature[at].Used) || types.Matches(signature[at].Declared)) && Matches(signature, at + 1, pattern, part + 1);
             }
-
-            private static bool Matches((ITypeSymbol Used, ITypeSymbol Declared) parameter, ImmutableArray<TypePattern> types) =>
-                types.Any(t => t.Matches(parameter.Used) || t.Matches(parameter.Declared));
         }
 
         private sealed class AttributePredicate : SymbolPredicate
         {
-            private readonly string _reference;
+            private readonly SymbolPredicate _type;
 
-            public AttributePredicate(string reference)
-            {
-                _reference = reference;
-            }
+            public AttributePredicate(SymbolPredicate type) => _type = type;
+
+            internal override bool CallsCustom => _type.CallsCustom;
 
             internal override SymbolTest Bind(Binding binding)
             {
-                var types = SymbolResolver.ResolveAttribute(binding.Compilation, _reference);
-                if (types.IsEmpty)
+                if (_type.CandidatesIn(binding).IsNone)
                 {
                     return (_, _, _, _) => false;
                 }
 
-                return (symbol, _, _, _) => symbol.GetAttributes().Any(a => a.AttributeClass is { } type && types.Any(t => IsOrInherits(type, t)));
+                var type = _type.Bind(binding);
+                return (symbol, _, _, _) => symbol.GetAttributes().Any(a => a.AttributeClass is { } attribute && type(attribute, attribute.ContainingSymbol, null, null));
             }
 
             internal override Candidates CandidatesIn(Binding binding) =>
-                SymbolResolver.ResolveAttribute(binding.Compilation, _reference).IsEmpty ? Candidates.None : Candidates.Any;
+                _type.CandidatesIn(binding).IsNone ? Candidates.None : Candidates.Any;
+        }
+
+        private sealed class AttributeTypePredicate : SymbolPredicate
+        {
+            private readonly string _reference;
+
+            public AttributeTypePredicate(string reference) => _reference = reference;
+
+            internal override SymbolTest Bind(Binding binding)
+            {
+                var types = SymbolResolver.ResolveAttribute(binding.Compilation, _reference);
+                return (symbol, _, _, _) => symbol is INamedTypeSymbol type && types.Any(t => SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, t));
+            }
+
+            internal override Candidates CandidatesIn(Binding binding)
+            {
+                var types = SymbolResolver.ResolveAttribute(binding.Compilation, _reference);
+                return types.IsEmpty
+                    ? Candidates.None
+                    : new Candidates(new HashSet<string>(types.Select(t => t.Name)), new HashSet<string>(), new HashSet<string>(), inferredTypes: true, builders: false, SymbolKindsOf.AnyType);
+            }
         }
     }
 }

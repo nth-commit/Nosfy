@@ -42,7 +42,8 @@ rule NIN010 "No fix to derive"
     fix "Rename"
 
 rule NIN012 "Two prefixes in a selector"
-    forbid reference Prefixed
+    forbid reference type
+        where is=Prefixed
 
 selector Prefixed
     prefix="I" prefix="T"

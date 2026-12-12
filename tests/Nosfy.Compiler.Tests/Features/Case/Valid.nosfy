@@ -56,7 +56,7 @@ rule CAS002 "Files stay in infrastructure"
     case
         message "{member} deletes a file; only Contoso.Infrastructure may"
         forbid reference System.IO.File.Delete
-            outside Contoso.Infrastructure
+            not inside Contoso.Infrastructure
 
         example ```
             namespace Contoso.Domain
@@ -97,7 +97,7 @@ rule CAS002 "Files stay in infrastructure"
 rule CAS003 "No Obsolete without a replacement"
     case
         message "{declaration} is an obsolete type; delete it instead"
-        forbid [System.Obsolete]
+        forbid attribute=System.Obsolete
             on class
 
         example ```
@@ -107,7 +107,7 @@ rule CAS003 "No Obsolete without a replacement"
 
     case
         message "{declaration} is obsolete; say what replaces it"
-        forbid [System.Obsolete]
+        forbid attribute=System.Obsolete
 
         example ```
             public class Order
@@ -127,7 +127,7 @@ rule CAS003 "No Obsolete without a replacement"
 rule CAS004 "Queries run asynchronously"
     case
         message "A query of {from} is enumerated synchronously as {to}"
-        forbid conversion System.Linq.IQueryable<_> to any System.Collections.IEnumerable
+        forbid conversion System.Linq.IQueryable<_> to any(System.Collections.IEnumerable)
 
         example ```
             using System.Collections.Generic;
@@ -176,7 +176,7 @@ rule CAS004 "Queries run asynchronously"
 rule CAS005 "No Obsolete"
     case
         message "{declaration} is marked obsolete"
-        forbid [System.Obsolete]
+        forbid attribute=System.Obsolete
 
         example ```
             [[|System.Obsolete|]]

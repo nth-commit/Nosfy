@@ -14,10 +14,10 @@ prelude ```
     }
     ```
 
-// A selector's tests go on lines under it, or after '=' when they fit on one
+// A selector's filters go on lines under it, or after '=' when they fit on one
 // line. Selectors may refer to selectors declared after them.
 selector ApiController
-    Controller
+    is=Controller
     access=public
 
     example ```
@@ -27,7 +27,7 @@ selector ApiController
         internal class AdminController : ControllerBase { }
         ```
 
-selector Controller = base Mvc.ControllerBase
+selector Controller = base=Mvc.ControllerBase
 
     example "direct and indirect controllers" ```
         using Microsoft.AspNetCore.Mvc;
@@ -44,10 +44,10 @@ selector Controller = base Mvc.ControllerBase
         public class OrdersController { }
         ```
 
+// A value that ends a line with '|' continues on the next, indented deeper.
 selector DataAccess
-    either
-        any Microsoft.EntityFrameworkCore.DbContext
-        any System.Data.IDbConnection
+    is=any(Microsoft.EntityFrameworkCore.DbContext)|
+        any(System.Data.IDbConnection)
 
     // A marked reference checks the symbol it refers to.
     example ```
@@ -65,8 +65,10 @@ selector DataAccess
 rule FLT001 "Controllers must not use data access directly"
     message "{member} uses {symbol} directly"
 
-    forbid reference DataAccess
-        inside Controller
+    forbid reference type
+        inside class
+            where is=Controller
+        where is=DataAccess
 
     example ```
         using System.Data;

@@ -151,7 +151,7 @@ namespace Nosfy.Engine
 
         private readonly string _attribute;
 
-        /// <param name="attribute">The attribute type's name, as for <see cref="SymbolPredicate.Attribute"/>.</param>
+        /// <param name="attribute">The attribute type's name, as for <see cref="SymbolPredicate.AttributeType"/>, after "+" for one written <c>any(A)</c>.</param>
         public AddAttributeFix(string attribute)
         {
             _attribute = attribute;

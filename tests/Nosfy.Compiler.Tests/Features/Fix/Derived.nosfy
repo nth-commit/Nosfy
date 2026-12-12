@@ -77,7 +77,7 @@ rule DER003 "Services are public"
             ```
 
 rule DER004 "DTOs are serializable"
-    require [System.Serializable]
+    require attribute=System.Serializable
         inside Contoso.Dtos.**
         on class
 
@@ -144,7 +144,7 @@ rule DER005 "Interfaces start with I"
 rule DER006 "Flags read as questions"
     require prefix="Is"|"Has"|"Can" capitalization=pascal_case
         on property
-            returns bool
+            where return=bool
 
     fix "Rename to {expected}"
         example "the first alternative's action, when the name holds none" ```
@@ -197,7 +197,7 @@ rule DER008 "No Impl"
 rule DER009 "One type per file"
     require file="{name}.cs"
         on type
-            not nested
+            where not is=nested
 
     fix "Rename file to {expected}"
         example file="Orders/Service.cs" ```

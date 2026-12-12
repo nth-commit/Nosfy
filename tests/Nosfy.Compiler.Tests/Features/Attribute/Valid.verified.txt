@@ -106,40 +106,44 @@ reported ATT005 (warning) (165,33): Audits inside classes
  165 |             public void Ship([[|Audit|]] int count) { }
      |                                 ^^^^^
 
-reported ATT006 (warning) (185,12): Audits belong on services
- 185 |         [[|Audit|]]
+reported ATT006 (warning) (186,12): Audits belong on services
+ 186 |         [[|Audit|]]
      |            ^^^^^
 
-reported ATT006 (warning) (188,16): Audits belong on services
- 188 |             [[|Audit|]]
+reported ATT006 (warning) (189,16): Audits belong on services
+ 189 |             [[|Audit|]]
      |                ^^^^^
 
-reported ATT007 (warning) (239,36): Billing.Run() uses Ledger
- 239 |                 var ledger = new [|Ledger|]();
+reported ATT007 (warning) (241,36): Billing.Run() uses Ledger
+ 241 |                 var ledger = new [|Ledger|]();
      |                                    ^^^^^^
 
-reported ATT007 (warning) (240,19): Billing.Run() uses Ledger
- 240 |                 [|Ledger|].[|Post|]();
+reported ATT007 (warning) (242,19): Billing.Run() uses Ledger
+ 242 |                 [|Ledger|].[|Post|]();
      |                   ^^^^^^
 
-reported ATT007 (warning) (240,30): Billing.Run() uses Ledger.Post()
- 240 |                 [|Ledger|].[|Post|]();
+reported ATT007 (warning) (242,30): Billing.Run() uses Ledger.Post()
+ 242 |                 [|Ledger|].[|Post|]();
      |                              ^^^^
 
-reported ATT008 (warning) (255,44): Console inside audited code
- 255 |             public void Ship() => System.[|Console|].WriteLine("ship");
+reported ATT008 (warning) (258,44): Console inside audited code
+ 258 |             public void Ship() => System.[|Console|].WriteLine("ship");
      |                                            ^^^^^^^
 
-matched Audited (211,24): class Order
- 211 |         public class [|Order|]
+reported ATT009 (warning) (270,12): A plain attribute name is exact
+ 270 |         [[|Audit|]]
+     |            ^^^^^
+
+matched Audited (212,24): class Order
+ 212 |         public class [|Order|]
      |                        ^^^^^
 
-matched Audited (214,27): method Order.Ship(int)
- 214 |             public void [|Ship|]([Audit] int [|count|]) { }
+matched Audited (215,27): method Order.Ship(int)
+ 215 |             public void [|Ship|]([Audit] int [|count|]) { }
      |                           ^^^^
 
-matched Audited (214,48): parameter count in Order.Ship(int)
- 214 |             public void [|Ship|]([Audit] int [|count|]) { }
+matched Audited (215,48): parameter count in Order.Ship(int)
+ 215 |             public void [|Ship|]([Audit] int [|count|]) { }
      |                                                ^^^^^
 
-Examples: 11 passed, 0 failed.
+Examples: 13 passed, 0 failed.

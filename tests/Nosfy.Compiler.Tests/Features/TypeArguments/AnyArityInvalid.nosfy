@@ -12,11 +12,11 @@ rule ARX002 "'..' before the last part"
     forbid reference Contoso.Outer<..>.Inner
 
 rule ARX003 "A type variable beside '..'"
-    require base System.IEquatable<.., $T>
+    require base=System.IEquatable<.., $T>
         on class
 
 rule ARX004 "'..' in a pattern with wildcards"
     forbid reference Contoso.**.Outer<..>
 
 rule ARX005 "'..' on an attribute"
-    forbid [Contoso.Tag<..>]
+    forbid attribute=Contoso.Tag<..>

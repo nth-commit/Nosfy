@@ -6,7 +6,7 @@ error NOSFY001 (13,11): A 'forbid' needs what it forbids on its line, as in 'for
   13 |     forbid
      |           ^
 
-error NOSFY003 (19,9): An attribute has nothing to narrow, so the lines under it are clauses; test its declaration under 'on', as in 'on class'
+error NOSFY001 (19,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found 'method'
   19 |         method
      |         ^^^^^^
 
@@ -18,36 +18,56 @@ error NOSFY001 (26,5): 'inside' is a clause of an effect, so it goes under 'forb
   26 |     inside Contoso.Api
      |     ^^^^^^
 
-error NOSFY001 (29,37): 'inside' is a clause, so it goes on a line of its own, indented under the verb; to test the declarations around a symbol, write 'declared in'
+error NOSFY001 (29,37): Expected the end of the line, found 'inside'
   29 |     forbid reference System.Console inside Contoso.Api
      |                                     ^^^^^^
 
-error NOSFY001 (34,13): 'inside' is a clause, so it goes on a line of its own, indented under the verb; to test the declarations around a symbol, write 'declared in'
+error NOSFY001 (34,13): Expected 'where', found 'inside'
   34 |             inside Contoso.Api
      |             ^^^^^^
 
-error NOSFY003 (38,9): 'on' tests the declaration that owns a part, such as a modifier; a reference's symbol is tested on its line and the lines under the verb, and where it is written by 'inside' or 'outside'
+error NOSFY003 (38,9): 'on' tests the declaration that owns a part, such as a modifier; a reference's symbol is tested on its line and by the unindented 'where' lines, and where it is written by 'inside' or 'not inside'
   38 |         on method
      |         ^^
 
-error NOSFY003 (42,9): 'where' tests a reference with a 'custom' method that takes a Reference, and this effect flags an attribute
-  42 |         where custom IsLegacy
+error NOSFY003 (44,9): This 'where' could filter the 'on' or the 'inside'; indent it under the clause it filters
+  44 |         where is=method
      |         ^^^^^
 
-error NOSFY003 (46,9): 'via' tests what a value is passed to, so it goes with 'reference' or 'conversion', and this effect flags a modifier
-  46 |         via System.Console
+error NOSFY003 (48,9): 'via' tests what a value is passed to, so it goes with 'reference' or 'conversion', and this effect flags a modifier
+  48 |         via System.Console
      |         ^^^
 
-error NOSFY003 (49,13): A 'require' needs the part each declaration must have, such as 'modifier=sealed' or 'base System.IDisposable'; to report references, write 'forbid reference …'
-  49 |     require reference System.Console
+error NOSFY003 (51,13): A 'require' needs the part each declaration must have, such as 'modifier=sealed' or 'base=System.IDisposable'; to report references, write 'forbid reference …'
+  51 |     require reference System.Console
      |             ^^^^^^^^^
 
-error NOSFY003 (53,9): 'not inside' is 'outside'; write 'outside Contoso.Api'
-  53 |         not inside Contoso.Api
-     |         ^^^
+error NOSFY003 (55,9): 'on' lines are alternatives, so 'not' can't go before one; write 'not where is=method'
+  55 |         not on method
+     |         ^^^^^^
 
-error NOSFY003 (57,9): 'inside not …' would hold inside any declaration that doesn't match, such as a namespace around it; write 'outside Contoso.Api' for no declaration around it to match
-  57 |         inside not Contoso.Api
-     |         ^^^^^^^^^^^^^^^^^^^^^^
+error NOSFY001 (59,9): 'inside not' holds almost everywhere; for "not inside a D", write 'not inside D'
+  59 |         inside not Contoso.Api
+     |         ^^^^^^^^^^
+
+error NOSFY003 (63,9): An unindented 'where' comes after the clauses; to filter one clause, indent it under that clause
+  63 |         where is=System.Console
+     |         ^^^^^
+
+error NOSFY001 (68,19): Expected the end of the line, found 'access'; 'on' takes a kind or a name; filters go after 'where', on a line of their own indented under it
+  68 |         on method access=public
+     |                   ^^^^^^
+
+error NOSFY003 (74,16): A selector is a value of 'is=', after 'where', as in 'where is=Api'
+  74 |         inside Api
+     |                ^^^
+
+error NOSFY001 (79,19): A filter is 'key=value'; for a name, kind or selector, write 'is=Api'
+  79 |             where Api
+     |                   ^^^
+
+error NOSFY001 (83,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found identifier 'outside'
+  83 |         outside Contoso.Api
+     |         ^^^^^^^
 
 No analyzer generated.

@@ -2,24 +2,24 @@ reported RAT001 (warning) (15,37): Nothing is obsolete
   15 |             [System.Serializable, [|System.Obsolete|]]
      |                                     ^^^^^^^^^^^^^^^
 
-reported RAT002 (warning) (34,49): No Console in code the debugger skips
-  34 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
+reported RAT002 (warning) (35,49): No Console in code the debugger skips
+  35 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
      |                                                 ^^^^^^^
 
-reported RAT002 (warning) (51,49): No Console in code the debugger skips
-  51 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
+reported RAT002 (warning) (52,49): No Console in code the debugger skips
+  52 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
      |                                                 ^^^^^^^
 
 fixed RAT001 (15,37): Remove [Obsolete]
   15 |             [System.Serializable, [|System.Obsolete|]]
      |                                     ^^^^^^^^^^^^^^^
 
-fixed RAT002 (34,49): Let the debugger into Greeter.Greet()
-  34 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
+fixed RAT002 (35,49): Let the debugger into Greeter.Greet()
+  35 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
      |                                                 ^^^^^^^
 
-fixed RAT002 (51,49): Let the debugger into the type
-  51 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
+fixed RAT002 (52,49): Let the debugger into the type
+  52 |                 public void Greet() => System.[|Console|].WriteLine("Hello");
      |                                                 ^^^^^^^
 
 Examples: 3 passed, 0 failed.

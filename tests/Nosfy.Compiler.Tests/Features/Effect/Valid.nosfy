@@ -1,8 +1,9 @@
 // How an effect is written. 'forbid' or 'require' comes first, then what the
 // effect flags: the occurrence, on the verb's line. The lines under the verb are
-// clauses, which start with 'on', 'inside', 'outside', 'via' or 'where', and
-// tests that narrow the occurrence. Each clause takes tests after its word, and
-// more tests on the lines indented under it.
+// clauses, which start with 'on', 'inside', 'not inside', 'via', 'not via' or
+// 'where'. A clause line holds a kind or a name, and the 'where' lines indented
+// under it filter what it names. An unindented 'where', after the clauses,
+// filters what the effect flags.
 
 prelude ```
     namespace Contoso.Api
@@ -27,7 +28,7 @@ rule EFF001 "No clause: one line"
         ```
 
 rule EFF002 "Clauses go under the verb, in any order"
-    forbid [System.Obsolete]
+    forbid attribute=System.Obsolete
         inside Contoso.Api
         on method
 
@@ -51,10 +52,10 @@ rule EFF002 "Clauses go under the verb, in any order"
         }
         ```
 
-rule EFF003 "Tests side by side all hold, and 'or' joins alternatives"
+rule EFF003 "Filters side by side all hold, and 'or' joins alternatives"
     forbid reference System.Console.WriteLine or System.Console.Write
         inside class
-            not modifier=static
+            where not modifier=static
 
     example ```
         public class Report
@@ -73,11 +74,12 @@ rule EFF003 "Tests side by side all hold, and 'or' joins alternatives"
         }
         ```
 
-rule EFF004 "Tests under the verb narrow the occurrence, beside the clauses"
+rule EFF004 "An unindented 'where' narrows the occurrence, after the clauses"
     forbid reference type
-        System.IO.*
-        not System.IO.Path
-        inside method not modifier=static
+        inside method
+            where not modifier=static
+        where is=System.IO.*
+        not where is=System.IO.Path
 
     example ```
         public class Files
@@ -90,11 +92,10 @@ rule EFF004 "Tests under the verb narrow the occurrence, beside the clauses"
         }
         ```
 
-rule EFF005 "A first test on the clause's line, and more under it"
+rule EFF005 "A kind on the clause's line, and filters under it"
     require suffix="Async"
         on method
-            returns any System.Threading.Tasks.Task
-            not modifier=override
+            where return=any(System.Threading.Tasks.Task) not modifier=override
 
     example ```
         using System.Threading.Tasks;
@@ -135,9 +136,9 @@ rule EFF006 "'reference any': every reference in a place"
         }
         ```
 
-rule EFF007 "'outside': where the occurrence may be"
+rule EFF007 "'not inside': where the occurrence may be"
     forbid reference System.Console
-        outside Contoso.Cli
+        not inside Contoso.Cli
 
     example ```
         namespace Contoso.Cli

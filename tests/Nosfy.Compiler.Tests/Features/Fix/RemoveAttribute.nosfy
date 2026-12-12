@@ -6,10 +6,10 @@
 // `from type` removes it from the member's type instead.
 
 rule RAT001 "Nothing is obsolete"
-    forbid [System.Obsolete]
+    forbid attribute=System.Obsolete
 
     fix "Remove [Obsolete]"
-        remove [System.Obsolete]
+        remove attribute=System.Obsolete
 
         example "from the flagged declaration, keeping the attributes beside it" ```
             [System.Serializable, [|System.Obsolete|]]
@@ -22,10 +22,11 @@ rule RAT001 "Nothing is obsolete"
 
 rule RAT002 "No Console in code the debugger skips"
     forbid reference System.Console
-        inside [System.Diagnostics.DebuggerNonUserCode]
+        inside any
+            where attribute=System.Diagnostics.DebuggerNonUserCode
 
     fix "Let the debugger into {member}"
-        remove [System.Diagnostics.DebuggerNonUserCode]
+        remove attribute=System.Diagnostics.DebuggerNonUserCode
 
         example "from the member around the reference" ```
             public class Greeter
@@ -42,7 +43,7 @@ rule RAT002 "No Console in code the debugger skips"
             ```
 
     fix "Let the debugger into the type"
-        remove [System.Diagnostics.DebuggerNonUserCode] from type
+        remove attribute=System.Diagnostics.DebuggerNonUserCode from type
 
         example "from the type around the reference" ```
             [System.Diagnostics.DebuggerNonUserCode]

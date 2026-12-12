@@ -11,13 +11,8 @@ rule BAD002 "A require of a conversion"
     require conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
 
 rule BAD003 "A conversion and an attribute"
-    forbid [System.ObsoleteAttribute]
+    forbid attribute=System.ObsoleteAttribute
         conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
-
-rule BAD004 "A conversion inside either"
-    forbid reference either
-        conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
-        System.Console
 
 rule BAD005 "A fix to derive"
     forbid conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
@@ -41,7 +36,7 @@ rule BAD010 "via under inside"
         inside via System.Linq.Queryable.*
 
 rule BAD011 "via on an attribute"
-    forbid [System.Obsolete]
+    forbid attribute=System.Obsolete
         on method
         via System.Linq.Queryable.*
 
@@ -55,6 +50,6 @@ rule BAD013 "on with a conversion"
 
 rule BAD014 "where with a conversion"
     forbid conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
-        where custom IsQuery
+        where custom=IsQuery
 
 selector ViaSelector = via System.Linq.Queryable.*

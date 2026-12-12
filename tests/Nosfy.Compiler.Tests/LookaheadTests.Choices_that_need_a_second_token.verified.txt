@@ -1,7 +1,6 @@
-DeclarationHeader, at HeaderItem*: HeaderItem | what follows: both start '('
-EffectLine: Clause | Line: both start 'not'
-FixAction: 'add' AttributeCode FixPlace? | 'add' Modifier FixPlace?: both start 'add'
-FixAction: 'remove' '[' TypeRef ']' FixPlace? | 'remove' Modifier FixPlace?: both start 'remove'
+Clause: 'not'? ClauseWord Subjects WhereBlock? | Where: both start 'not'
+FixAction: 'add' Template FixPlace? | 'add' Modifier FixPlace?: both start 'add'
+FixAction: 'remove' 'attribute' '=' SymbolTest FixPlace? | 'remove' Modifier FixPlace?: both start 'remove'
 FixBody, at ( NEWLINE FixAction )*: NEWLINE FixAction | what follows: both start NEWLINE
 GenericSuffix: '<' ','* '>' | '<' TypeArgument ( ',' TypeArgument )* '>': both start '<'
 RuleBody, at ( NEWLINE Example )*: NEWLINE Example | what follows: both start NEWLINE

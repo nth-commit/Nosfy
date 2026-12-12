@@ -1,10 +1,10 @@
 target "net8.0"
 
-// `returns`: the return type, or the type of a property, field, parameter or
-// local, matches the operand. A type name is exact; `any` includes its subtypes.
+// `return=`: the return type, or the type of a property, field, parameter or
+// local, matches the value. A type name is exact; `any()` includes its subtypes.
 
 selector Ints
-    returns int
+    return=int
 
     // Methods, fields, parameters and locals of exactly int: int? and int[]
     // are other types.
@@ -36,7 +36,7 @@ selector Ints
         ```
 
 selector Void
-    returns void
+    return=void
 
     // Constructors don't count, though they return nothing.
     example ```
@@ -67,7 +67,7 @@ selector Void
         ```
 
 selector Arrays
-    returns any System.Array
+    return=any(System.Array)
 
     // Array types derive from System.Array.
     example ```
@@ -98,7 +98,7 @@ selector Arrays
         ```
 
 selector Sequences
-    returns any System.Collections.IEnumerable
+    return=any(System.Collections.IEnumerable)
 
     // string, arrays and lists all implement IEnumerable.
     example ```
@@ -129,7 +129,7 @@ selector Sequences
         ```
 
 selector Nullables
-    returns System.Nullable<_>
+    return=System.Nullable<_>
 
     example ```
         public class Order
@@ -159,7 +159,7 @@ selector Nullables
         ```
 
 selector Generic
-    returns type_parameter
+    return=type_parameter
 
     example ```
         public class Order
@@ -189,7 +189,7 @@ selector Generic
         ```
 
 selector Tasks
-    returns System.Threading.Tasks.Task<_>
+    return=System.Threading.Tasks.Task<_>
 
     // An async method returns its declared Task type.
     example ```
@@ -220,9 +220,9 @@ selector Tasks
         ```
 
 selector ValueTypes
-    returns struct
+    return=struct
 
-    // int, int?, tuples: the operand tests the type itself.
+    // int, int?, tuples: the value tests the type itself.
     example ```
         public class Order
         {
@@ -251,7 +251,7 @@ selector ValueTypes
         ```
 
 selector ReturnsAnything
-    returns any
+    return=any
 
     // Events, types and constructors have no type to test.
     example ```

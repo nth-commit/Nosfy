@@ -38,7 +38,7 @@ namespace Nosfy.Compiler.Tests.Grammar
         /// <summary>Productions implemented by the hand-written lexer, not interpreted.</summary>
         private static readonly ImmutableHashSet<string> Lexical = ImmutableHashSet.Create(
             "Identifier", "IdentStart", "IdentPart", "String", "Escape",
-            "Integer", "InlineCode", "AttributeCode", "AttributeChar", "CodeBlock", "Comment",
+            "Integer", "InlineCode", "CodeBlock", "Comment",
             "TemplateText", "TemplateChar", "Placeholder", "Todo", "NEWLINE", "INDENT", "DEDENT");
 
         /// <summary>Lexical productions the syntactic grammar refers to, and the token kind each matches.</summary>
@@ -48,7 +48,6 @@ namespace Nosfy.Compiler.Tests.Grammar
             ["String"] = "string",
             ["Integer"] = "int",
             ["InlineCode"] = "inline",
-            ["AttributeCode"] = "attribute",
             ["CodeBlock"] = "code",
             ["NEWLINE"] = "newline",
             ["INDENT"] = "indent",
@@ -283,41 +282,6 @@ namespace Nosfy.Compiler.Tests.Grammar
                     tokens.Add(Make("inline", text.Substring(i + 1, end - i - 1), i, end + 1));
                     i = end + 1;
                 }
-                else if (c == '[' && tokens.Count > 0 && tokens[^1] is { Kind: "kw", Value: "add" })
-                {
-                    // AttributeCode: to the matching ']' on the line, past strings and nested brackets.
-                    var j = i;
-                    var depth = 0;
-                    while (true)
-                    {
-                        if (j >= text.Length || text[j] == '\n')
-                        {
-                            throw new LexError("unterminated attribute", Where(i));
-                        }
-
-                        if (text[j] == '"')
-                        {
-                            j++;
-                            while (j < text.Length && text[j] != '"' && text[j] != '\n')
-                            {
-                                j += text[j] == '\\' ? 2 : 1;
-                            }
-                        }
-                        else if (text[j] == '[')
-                        {
-                            depth++;
-                        }
-                        else if (text[j] == ']' && --depth == 0)
-                        {
-                            break;
-                        }
-
-                        j++;
-                    }
-
-                    tokens.Add(Make("attribute", text.Substring(i + 1, j - i - 1), i, j + 1));
-                    i = j + 1;
-                }
                 else if (c == '"')
                 {
                     var j = i + 1;
@@ -380,6 +344,11 @@ namespace Nosfy.Compiler.Tests.Grammar
                         : Make("ident", word, i, j));
                     i = j;
                 }
+                else if (c == '$' && !(i + 1 < text.Length && (text[i + 1] == '_' || char.IsLetter(text[i + 1]))))
+                {
+                    // A type variable: '$' and its name, with nothing between.
+                    throw new LexError("'$' without a name after it", Where(i));
+                }
                 else
                 {
                     var punctuation = _punctuation.FirstOrDefault(p => At(i, p))
@@ -401,7 +370,11 @@ namespace Nosfy.Compiler.Tests.Grammar
             Token? previous = null;
             foreach (var token in tokens)
             {
-                if (previous != null && depth == 0 && token.Line > previous.EndLine)
+                if (previous is { Kind: "punct", Value: "|" } && depth == 0 && token.Line > previous.EndLine && token.Column - 1 > indents.Peek())
+                {
+                    // A value that ends a line with '|' continues on the next, more deeply indented line.
+                }
+                else if (previous != null && depth == 0 && token.Line > previous.EndLine)
                 {
                     var whitespace = text.Substring(lineStarts[token.Line - 1], token.Column - 1);
                     if (whitespace.Contains('\t'))

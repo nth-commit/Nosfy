@@ -1,20 +1,20 @@
-selector Controller = class
+selector Controller = is=class
 
 selector Controller
-    struct
+    is=struct
 
 selector Allowed
     inside Contoso.Orders
 
 selector Related
-    base on class
+    base=System.Exception on class
 
-selector Unknown = Missing
+selector Unknown = is=Missing
 
 selector Broken
-    class ,
+    is=class ,
 
 selector Empty =
 
-selector Both = class
-    struct
+selector Both = is=class
+    is=struct

@@ -1,6 +1,6 @@
 // `inside expression` holds for a reference or conversion inside a lambda that C# converts to
 // an expression tree, or inside a lambda nested in one. A query provider translates that code,
-// and never runs it. `outside expression` holds everywhere else.
+// and never runs it. `not inside expression` holds everywhere else.
 target "net8.0"
 
 prelude ```
@@ -33,7 +33,7 @@ prelude ```
 
 rule EXP001 "Run query operators asynchronously"
     forbid reference System.Linq.Queryable.Count or System.Linq.Queryable.Any
-        outside expression
+        not inside expression
 
     example ```
         public class Orders
@@ -98,8 +98,8 @@ rule EXP002 "Expression trees can't format"
         ```
 
 rule EXP003 "Don't enumerate a query synchronously"
-    forbid conversion any System.Linq.IQueryable<_> to any System.Collections.IEnumerable
-        outside expression
+    forbid conversion any(System.Linq.IQueryable<_>) to any(System.Collections.IEnumerable)
+        not inside expression
 
     example ```
         public class Orders

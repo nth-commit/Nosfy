@@ -1,10 +1,10 @@
 // A type name without type arguments is that type alone. When generic types of the
 // same name sit beside it, NOSFY014 warns, since a rule about Task likely means
-// Task<T> too. 'Task<..>' or 'any Task' takes both, as Task<T> derives from Task.
+// Task<T> too. 'Task<..>' or 'any(Task)' takes both, as Task<T> derives from Task.
 
 selector TaskAlone
-    method
-    returns System.Threading.Tasks.Task
+    is=method
+    return=System.Threading.Tasks.Task
 
     example ```
         public class C
@@ -15,8 +15,8 @@ selector TaskAlone
         ```
 
 selector EveryTask
-    method
-    returns any System.Threading.Tasks.Task
+    is=method
+    return=any(System.Threading.Tasks.Task)
 
     example ```
         public class C
@@ -27,16 +27,16 @@ selector EveryTask
         ```
 
 // Action<T> doesn't derive from Action, so the warning suggests Action<..> alone.
-selector ActionAlone = returns System.Action
+selector ActionAlone = return=System.Action
 
-selector EveryAction = returns System.Action or System.Action<_>
+selector EveryAction = return=System.Action|System.Action<_>
 
 // A parameter list holds exact types, so the warning has nothing to suggest there.
-selector TakesATask = method(System.Threading.Tasks.Task)
+selector TakesATask = is=method parameters=(System.Threading.Tasks.Task)
 
-// 'base Task' holds for a type deriving from Task<int>, since Task<int> derives from
-// Task, so it needs no warning. Under 'base', a name whose generic namesakes don't
+// 'base=Task' holds for a type deriving from Task<int>, since Task<int> derives from
+// Task, so it needs no warning. In 'base=', a name whose generic namesakes don't
 // derive from it still gets one.
-selector TaskTypes = base System.Threading.Tasks.Task
+selector TaskTypes = base=System.Threading.Tasks.Task
 
-selector ActionTypes = base System.Action
+selector ActionTypes = base=System.Action

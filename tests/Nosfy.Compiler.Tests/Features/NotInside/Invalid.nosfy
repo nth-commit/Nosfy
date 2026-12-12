@@ -1,0 +1,20 @@
+rule OUT003 "Nothing after not inside"
+    forbid reference System.Console
+        not inside
+
+rule OUT004 "Two places on one not inside line"
+    forbid reference System.Console
+        not inside Contoso.Cli Contoso.Web
+
+rule OUT005 "outside, for not inside"
+    forbid reference System.Console
+        outside Contoso.Cli
+
+rule OUT006 "not inside expression with an attribute occurrence"
+    forbid attribute=System.ObsoleteAttribute
+        on method
+        not inside expression
+
+rule OUT007 "not inside not, for inside"
+    forbid reference System.Console
+        not inside not Contoso.Cli

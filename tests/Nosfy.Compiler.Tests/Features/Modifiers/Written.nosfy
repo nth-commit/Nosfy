@@ -61,7 +61,7 @@ rule MOD001 "Sealed as written"
 rule MOD002 "Partial types outside generated code"
     forbid modifier=partial
         on type
-        outside Contoso.Generated
+        not inside Contoso.Generated
 
     example "each declaration of a partial type spells the keyword" ```
         namespace Contoso.Orders

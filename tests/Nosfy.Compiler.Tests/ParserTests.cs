@@ -50,52 +50,38 @@ namespace Nosfy.Compiler.Tests
         [Theory]
         [InlineData("forbid reference System.Console", "reference(System.Console)")]
         [InlineData("forbid reference System.Console or System.IO.File", "reference(or(System.Console, System.IO.File))")]
+        [InlineData("forbid reference System.Console|System.IO.File", "reference(System.Console|System.IO.File)")]
         [InlineData("forbid reference any", "reference(any)")]
         [InlineData("forbid reference Contoso.**.Infrastructure", "reference(Contoso.**.Infrastructure)")]
         [InlineData("forbid reference **.Main", "reference(**.Main)")]
         [InlineData("forbid reference System.Console.WriteLine(string)", "reference(System.Console.WriteLine(string))")]
         [InlineData("forbid reference System.String.Join(.., char, ..)", "reference(System.String.Join(.., char, ..))")]
-        [InlineData("forbid reference System.Console\n        inside method\n            not modifier=static", "reference(System.Console); inside(method [not(modifier=static)])")]
-        [InlineData("forbid reference System.Console\n        outside Contoso.Cli or Contoso.Tools", "reference(System.Console); outside(or(Contoso.Cli, Contoso.Tools))")]
-        [InlineData("forbid reference System.Console\n        not System.Console.Error\n        inside method", "reference(System.Console); not(System.Console.Error); inside(method)")]
-        [InlineData("forbid [System.Obsolete]\n        on method\n        inside Contoso.**", "[System.Obsolete]; on(method); inside(Contoso.**)")]
-        [InlineData("forbid [System.Obsolete]\n        on\n            method\n            access=public", "[System.Obsolete]; on(error)")]
-        [InlineData("require modifier=sealed\n        on class access=public modifier=static", "modifier=sealed; on(class access=public modifier=static)")]
+        [InlineData("forbid reference System.Console\n        inside method\n            where not modifier=static", "reference(System.Console); inside(method) [where(not(modifier=static))]")]
+        [InlineData("forbid reference System.Console\n        not inside Contoso.Cli or Contoso.Tools", "reference(System.Console); not inside(or(Contoso.Cli, Contoso.Tools))")]
+        [InlineData("forbid reference type\n        where is=System.IO.*\n        not where is=System.IO.Path\n        inside method", "reference(type); where(is=System.IO.*); not where(is=System.IO.Path); inside(method)")]
+        [InlineData("forbid attribute=System.Obsolete\n        on method\n        inside Contoso.**", "attribute=System.Obsolete; on(method); inside(Contoso.**)")]
+        [InlineData("forbid attribute=any(System.Obsolete)\n        on method", "attribute=any(System.Obsolete); on(method)")]
+        [InlineData("require modifier=sealed\n        on class\n        where access=public modifier=static", "modifier=sealed; on(class); where(access=public modifier=static)")]
         [InlineData("require prefix=\"I\"|\"T\" capitalization=pascal_case\n        on interface", "name(prefix=I|T capitalization=pascal_case); on(interface)")]
         [InlineData("require file=\"{name}.cs\"\n        on type", "file={name}.cs; on(type)")]
-        [InlineData("require base Contoso.IHandler<$T> or Contoso.IHandler<$T, _>\n        on class\n            base Contoso.IValidator<$T>", "base(Contoso.IHandler<$T>, Contoso.IHandler<$T, _>); on(class [base(Contoso.IValidator<$T>)])")]
-        [InlineData("forbid conversion any System.Linq.IQueryable to any System.Collections.IEnumerable\n        outside expression\n        not via System.Linq.Queryable.*", "conversion(any(System.Linq.IQueryable), any(System.Collections.IEnumerable)); outside(expression); not via(System.Linq.Queryable.*)")]
-        [InlineData("forbid reference System.Threading.Tasks.Task.Wait\n        where custom InAsyncCode", "reference(System.Threading.Tasks.Task.Wait); where(custom InAsyncCode)")]
-        [InlineData("forbid reference property\n        returns any System.Threading.Tasks.Task", "reference(property); returns(any(System.Threading.Tasks.Task))")]
-        [InlineData("forbid reference declared in Contoso.Legacy", "reference(declared in(Contoso.Legacy))")]
-        [InlineData("forbid reference [Xunit.Fact] method", "reference([Xunit.Fact] method)")]
-        [InlineData("forbid reference field access=private_protected", "reference(field access=private_protected)")]
+        [InlineData("require base=Contoso.IHandler<$T>|Contoso.IHandler<$T, _>\n        on class\n        where base=Contoso.IValidator<$T>", "base=Contoso.IHandler<$T>|Contoso.IHandler<$T, _>; on(class); where(base=Contoso.IValidator<$T>)")]
+        [InlineData("forbid conversion any(System.Linq.IQueryable) to any(System.Collections.IEnumerable)\n        not inside expression\n        not via System.Linq.Queryable.*", "conversion(any(System.Linq.IQueryable), any(System.Collections.IEnumerable)); not inside(expression); not via(System.Linq.Queryable.*)")]
+        [InlineData("forbid reference System.Threading.Tasks.Task.Wait\n        where custom=InAsyncCode", "reference(System.Threading.Tasks.Task.Wait); where(custom=InAsyncCode)")]
+        [InlineData("forbid reference property\n        where return=any(System.Threading.Tasks.Task)", "reference(property); where(return=any(System.Threading.Tasks.Task))")]
+        [InlineData("forbid reference any\n        where declared_in=Contoso.Legacy", "reference(any); where(declared_in=Contoso.Legacy)")]
+        [InlineData("forbid reference method\n        where attribute=Xunit.Fact", "reference(method); where(attribute=Xunit.Fact)")]
+        [InlineData("forbid reference field\n        where access=private_protected", "reference(field); where(access=private_protected)")]
         [InlineData("forbid reference local_function", "reference(local_function)")]
-        [InlineData("forbid reference type not nested", "reference(type not(nested))")]
-        [InlineData("forbid reference not method modifier=static", "reference(not(method) modifier=static)")]
-        [InlineData("forbid reference [Xunit.Fact] method access=public not modifier=async", "reference([Xunit.Fact] method access=public not(modifier=async))")]
-        [InlineData("forbid reference class not (prefix=\"I\" capitalization=pascal_case) file=\"*.g.cs\"", "reference(class not(name(prefix=I capitalization=pascal_case)) file=*.g.cs)")]
+        [InlineData("forbid reference type\n        where not is=nested", "reference(type); where(not(is=nested))")]
+        [InlineData("forbid reference method\n        where is=method or is=property", "reference(method); where(or(is=method, is=property))")]
+        [InlineData("forbid reference method\n        where parameters=(.., string|char, ..)", "reference(method); where(parameters=(.., string|char, ..))")]
+        [InlineData("forbid reference method\n        where attribute=Xunit.Fact access=public not modifier=async", "reference(method); where(attribute=Xunit.Fact access=public not(modifier=async))")]
+        [InlineData("forbid reference class\n        where not prefix=\"I\" file=\"*.g.cs\"", "reference(class); where(not(prefix=I) file=*.g.cs)")]
+        [InlineData("forbid reference method\n        where is=method\n            access=public", "reference(method); where(is=method [access=public])")]
+        [InlineData("forbid reference method\n        where is=Contoso.A|\n            Contoso.B|\n            Contoso.C", "reference(method); where(is=Contoso.A|Contoso.B|Contoso.C)")]
         public void Reads_effects(string effect, string expected)
         {
             Assert.Equal(expected, Show(ParseEffect(effect, allowErrors: expected.Contains("error"))));
-        }
-
-        [Fact]
-        public void Reads_either_and_except_as_indented_lists()
-        {
-            const string effect =
-                "require suffix=\"Async\"\n" +
-                "        on method\n" +
-                "            either\n" +
-                "                access=public\n" +
-                "                access=protected\n" +
-                "            except\n" +
-                "                Contoso.Tests\n" +
-                "                **.Main";
-
-            Assert.Equal(
-                "name(suffix=Async); on(method [either [access=public; access=protected]; except [Contoso.Tests; **.Main]])",
-                Show(ParseEffect(effect)));
         }
 
         [Fact]
@@ -103,7 +89,7 @@ namespace Nosfy.Compiler.Tests
         {
             const string text =
                 "selector Handler\n" +
-                "    base MediatR.IRequestHandler<_, _>\n" +
+                "    base=MediatR.IRequestHandler<_, _>\n" +
                 "    not modifier=abstract\n" +
                 "    example ```\n" +
                 "        class [|H|] { }\n" +
@@ -112,7 +98,7 @@ namespace Nosfy.Compiler.Tests
                 "        abstract class H { }\n" +
                 "        ```\n" +
                 "\n" +
-                "selector Entry = class modifier=static\n" +
+                "selector Entry = is=class modifier=static\n" +
                 "    example ```\n" +
                 "        static class [|Program|] { }\n" +
                 "        ```\n";
@@ -122,38 +108,60 @@ namespace Nosfy.Compiler.Tests
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
             var selectors = result.File!.Selectors;
             Assert.Equal("Handler", selectors[0].Identifier!.Text);
-            Assert.Equal("base(MediatR.IRequestHandler<_, _>); not(modifier=abstract)", Show(selectors[0].TestLines));
+            Assert.Equal("base=MediatR.IRequestHandler<_, _>; not(modifier=abstract)", Show(selectors[0].FilterLines));
             Assert.Equal(2, selectors[0].Examples.Count);
             Assert.True(selectors[1].OneLine);
-            Assert.Equal("class modifier=static", Show(selectors[1].Tests!));
+            Assert.Equal("is=class modifier=static", Show(selectors[1].Filters!));
             Assert.Single(selectors[1].Examples);
         }
 
         [Theory]
-        [InlineData("forbid reference either System.Console", "'either' takes the lines indented under it")]
         [InlineData("forbid reference List<int>", "'List' is not qualified")]
         [InlineData("forbid reference **", "needs a dotted name")]
-        [InlineData("forbid reference System.Console or", "Expected a test, such as a name, a kind or 'modifier=static', found the end of the line")]
+        [InlineData("forbid reference System.Console or", "Expected a value, such as a kind, a name or 'any(System.Exception)', found the end of the line")]
         [InlineData("forbid System.Console", "write 'reference' before it, as in 'forbid reference System.Console'")]
-        [InlineData("forbid reference type System.IO.File", "only kinds, attributes and 'key=' tests share a line")]
         [InlineData("forbid\n        reference System.Console", "A 'forbid' needs what it forbids on its line")]
-        [InlineData("forbid reference System.Console\n        method or property not modifier=static", "'or' joins single tests")]
-        [InlineData("forbid reference type\n        prefix=\"I\" not capitalization=pascal_case", "'not' takes all of a name's facets")]
-        [InlineData("forbid [System.Obsolete]\n        method", "has nothing to narrow")]
-        [InlineData("forbid reference System.Console\n        inside not method", "write 'outside method'")]
+        [InlineData("forbid reference type\n        where is=method or is=property access=public", "Each side of 'or' is one filter")]
+        [InlineData("forbid reference type\n        where Controller", "A filter is 'key=value'; for a name, kind or selector, write 'is=Controller'")]
+        [InlineData("forbid reference type\n        where class", "A filter is 'key=value'; for a name, kind or selector, write 'is=class'")]
+        [InlineData("forbid reference method\n        where return=any System.Threading.Tasks.Task", "A value has no spaces; for a type or its subtypes, write 'any(System.Threading.Tasks.Task)'")]
+        [InlineData("forbid reference method\n        where return=method", "'return=' tests a type, and 'method' is a kind of member")]
+        [InlineData("forbid reference type\n        where is=System.Console | System.IO.File", "A value has no spaces outside brackets")]
+        [InlineData("forbid reference type\n        where is= System.Console", "A value has no spaces outside brackets; write 'is=System.Console'")]
+        [InlineData("forbid attribute=System.Obsolete|System.ObsoleteAttribute\n        on method", "'attribute=' on the verb's line takes one attribute; for several, use a 'case' for each")]
+        [InlineData("forbid reference System.Console\n        inside not method", "'inside not' holds almost everywhere; for \"not inside a D\", write 'not inside D'")]
+        [InlineData("forbid reference System.Console\n        outside method", "Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found identifier 'outside'")]
+        [InlineData("require modifier=sealed\n        not on class", "'on' lines are alternatives, so 'not' can't go before one; write 'not where is=class'")]
+        [InlineData("require modifier=sealed\n        where is=class\n        on class", "An unindented 'where' comes after the clauses; to filter one clause, indent it under that clause")]
+        [InlineData("require modifier=sealed\n        on class\n        inside Contoso.Domain\n        where is=class", "This 'where' could filter the 'on' or the 'inside'; indent it under the clause it filters")]
+        [InlineData("forbid reference System.Console\n        inside method returns bool", "'inside' takes a kind or a name; filters go after 'where'")]
+        [InlineData("forbid attribute=System.Obsolete\n        on method", "")]
         public void Reports_test_errors(string effect, string message)
         {
-            var diagnostics = NosfyGenerator.Compile("Test.nosfy", $"namespace Contoso\n\nrule TEST1 \"Title\"\n    {effect}\n").Diagnostics.Where(d => d.IsError);
+            var diagnostics = NosfyGenerator.Compile("Test.nosfy", $"namespace Contoso\n\nselector Controller = is=class\n\nrule TEST1 \"Title\"\n    {effect}\n").Diagnostics.Where(d => d.IsError);
+
+            if (message.Length == 0)
+            {
+                Assert.Empty(diagnostics);
+                return;
+            }
 
             Assert.Contains(message, Assert.Single(diagnostics).Message);
         }
+
+        [Theory]
+        [InlineData("forbid reference Controller", "A selector is a value of 'is=', after 'where', as in 'where is=Controller'")]
+        [InlineData("forbid reference type\n        inside Controller", "A selector is a value of 'is=', after 'where', as in 'where is=Controller'")]
+        [InlineData("forbid reference type\n        inside any(Contoso.Base)", "'inside' takes a kind or a name; filters go after 'where', as in 'where is=any(Contoso.Base)'")]
+        [InlineData("forbid [System.Obsolete]", "For an attribute, write 'attribute=System.Obsolete'")]
+        public void Reports_errors_that_point_to_the_new_form(string effect, string message) => Reports_test_errors(effect, message);
 
         [Fact]
         public void Reports_tests_after_a_selectors_examples()
         {
             const string text =
                 "selector Handler\n" +
-                "    class\n" +
+                "    is=class\n" +
                 "    example ```\n" +
                 "        class [|H|] { }\n" +
                 "        ```\n" +
@@ -161,7 +169,7 @@ namespace Nosfy.Compiler.Tests
 
             var diagnostic = Assert.Single(SyntaxErrors(text));
 
-            Assert.Equal("A selector's tests come before its examples", diagnostic.Message);
+            Assert.Equal("A selector's filters come before its examples", diagnostic.Message);
             Assert.Equal("modifier", text.Substring(diagnostic.Span.Start, diagnostic.Span.Length));
         }
 
@@ -233,9 +241,10 @@ namespace Nosfy.Compiler.Tests
         }
 
         [Theory]
-        [InlineData("add [System.Obsolete]", "add [System.Obsolete] Default")]
-        [InlineData("add [System.Obsolete(\"Use B\")] to type", "add [System.Obsolete(\"Use B\")] to type")]
-        [InlineData("remove [System.Obsolete] from type", "remove [System.Obsolete] from type")]
+        [InlineData("add `[System.Obsolete]`", "add [System.Obsolete] Default")]
+        [InlineData("add `[System.Obsolete(\"Use B\")]` to type", "add [System.Obsolete(\"Use B\")] to type")]
+        [InlineData("remove attribute=System.Obsolete from type", "remove attribute=System.Obsolete from type")]
+        [InlineData("remove attribute=any(System.Obsolete)", "remove attribute=any(System.Obsolete) Default")]
         [InlineData("add sealed to member", "add sealed to member")]
         [InlineData("remove static", "remove static Default")]
         [InlineData("substitute \"{name}Async\"", "substitute {name}Async")]
@@ -298,7 +307,7 @@ namespace Nosfy.Compiler.Tests
             "example", "A rule's examples come before its fixes")]
         public void Reports_misplaced_fix_examples(string body, string at, string message)
         {
-            var text = "rule FIX1 \"Title\"\n    forbid [System.Obsolete]\n" + body;
+            var text = "rule FIX1 \"Title\"\n    forbid attribute=System.Obsolete\n" + body;
 
             var diagnostic = Assert.Single(SyntaxErrors(text));
 
@@ -307,9 +316,9 @@ namespace Nosfy.Compiler.Tests
         }
 
         [Theory]
-        [InlineData("add", "Expected an attribute in brackets, as in 'add [System.Obsolete]', or a modifier, found the end of the line")]
+        [InlineData("add", "Expected C# between backticks, as in 'add `[System.Obsolete]`' or a modifier, found the end of the line")]
         [InlineData("substitute 42", "Expected a new name in quotes, C# between backticks, or a code block, found number 42")]
-        [InlineData("remove", "Expected an attribute in brackets, as in 'remove [System.Obsolete]', or a modifier, found the end of the line")]
+        [InlineData("remove", "Expected 'attribute=', as in 'remove attribute=System.Obsolete' or a modifier, found the end of the line")]
         [InlineData("add sealed to nowhere", "Expected 'member' or 'type', found identifier 'nowhere'")]
         [InlineData("frob", "Expected a fix action ('substitute', 'add', 'remove' or 'custom'), found identifier 'frob'")]
         public void Reports_fix_action_errors(string action, string message)
@@ -323,8 +332,9 @@ namespace Nosfy.Compiler.Tests
         [InlineData("forbid reference System.Collections.Generic.List<int>", "reference(System.Collections.Generic.List<int>)")]
         [InlineData("forbid reference System.Collections.Generic.Dictionary<string, System.Uri>", "reference(System.Collections.Generic.Dictionary<string, System.Uri>)")]
         [InlineData("forbid reference System.Collections.Generic.Dictionary<_, _>", "reference(System.Collections.Generic.Dictionary<_, _>)")]
-        [InlineData("forbid reference System.Collections.Generic.List<any System.IO.Stream>", "reference(System.Collections.Generic.List<any System.IO.Stream>)")]
-        [InlineData("forbid reference base System.Collections.Generic.IEnumerable<_>", "reference(base(System.Collections.Generic.IEnumerable<_>))")]
+        [InlineData("forbid reference System.Collections.Generic.List<any(System.IO.Stream)>", "reference(System.Collections.Generic.List<any(System.IO.Stream)>)")]
+        [InlineData("forbid reference System.Collections.Generic.List<not(string)|int>", "reference(System.Collections.Generic.List<not(string)|int>)")]
+        [InlineData("forbid reference type\n        where base=System.Collections.Generic.IEnumerable<_>", "reference(type); where(base=System.Collections.Generic.IEnumerable<_>)")]
         public void Reads_generic_names(string effect, string expected) => Reads_effects(effect, expected);
 
         [Fact]
@@ -357,8 +367,8 @@ namespace Nosfy.Compiler.Tests
 
         private static string ShowAction(NosfyGrammar.FixActionSyntax action) => action.Choice switch
         {
-            NosfyGrammar.AddAttributeFixActionFixActionSyntax a => $"add [{a.AttributeCode!.Text}] {Place(a.FixPlace)}",
-            NosfyGrammar.RemoveAttributeFixActionFixActionSyntax a => $"remove [{a.TypeRef}] {Place(a.FixPlace)}",
+            NosfyGrammar.AddCodeFixActionFixActionSyntax a => $"add {Text(a.Template!)} {Place(a.FixPlace)}",
+            NosfyGrammar.RemoveAttributeFixActionFixActionSyntax a => $"remove attribute={a.SymbolTest} {Place(a.FixPlace)}",
             NosfyGrammar.AddModifierFixActionFixActionSyntax a => $"add {a.Modifier.ToString()!.ToLowerInvariant()} {Place(a.FixPlace)}",
             NosfyGrammar.RemoveModifierFixActionFixActionSyntax a => $"remove {a.Modifier.ToString()!.ToLowerInvariant()} {Place(a.FixPlace)}",
             NosfyGrammar.SubstituteFixActionFixActionSyntax a => $"substitute {Text(a.Template!)}",
@@ -379,22 +389,22 @@ namespace Nosfy.Compiler.Tests
 
         /// <summary>
         /// A compact rendering of an effect, for assertions: the occurrence, then each clause as
-        /// its word around its line, as in inside(method), joined by "; ".
+        /// its word around its subjects, as in inside(method), with the `where` lines under it in
+        /// brackets, joined by "; ".
         /// </summary>
         internal static string Show(NosfyGrammar.EffectSyntax effect)
         {
             var parts = new List<string>();
             if (effect.Occurrence is { } occurrence)
             {
-                parts.Add(Show(occurrence, null));
+                parts.Add(Show(occurrence));
             }
 
             foreach (var line in effect.Lines)
             {
                 parts.Add(line.Value switch
                 {
-                    NosfyGrammar.EffectLineSyntax { Choice.Value: NosfyGrammar.ClauseSyntax clause } => Show(clause),
-                    NosfyGrammar.EffectLineSyntax { Choice.Value: NosfyGrammar.LineSyntax test } when !test.Broken => Show(test),
+                    NosfyGrammar.ClauseSyntax { Choice: not null } clause => Show(clause),
                     _ => "error",
                 });
             }
@@ -402,109 +412,83 @@ namespace Nosfy.Compiler.Tests
             return string.Join("; ", parts);
         }
 
-        private static string Show(NosfyGrammar.OccurrenceSyntax occurrence, NosfyGrammar.BlockSyntax? block)
+        private static string Show(NosfyGrammar.OccurrenceSyntax occurrence) => occurrence.Choice?.Value switch
         {
-            var shown = occurrence.Choice?.Value switch
-            {
-                NosfyGrammar.ReferenceOccurrenceOccurrenceSyntax reference => $"reference({Show(reference.Tests!)}{Under(block)})",
-                NosfyGrammar.ConversionOccurrenceOccurrenceSyntax conversion => $"conversion({string.Join(", ", conversion.Testses.Select(Show))}{Under(block)})",
-                NosfyGrammar.PartSyntax part => Show(part) + Under(block),
-                _ => "error",
-            };
-            return shown;
-        }
+            NosfyGrammar.ReferenceOccurrenceOccurrenceSyntax reference => $"reference({Show(reference.Subjects!)})",
+            NosfyGrammar.ConversionOccurrenceOccurrenceSyntax conversion => $"conversion({string.Join(", ", conversion.Subjectses.Select(Show))})",
+            NosfyGrammar.PartSyntax part => Show(part),
+            _ => "error",
+        };
 
         private static string Show(NosfyGrammar.PartSyntax part) => part.Choice?.Value switch
         {
             NosfyGrammar.NamePartPartSyntax name => $"name({string.Join(" ", name.Facets.Select(f => f.Node.Words().Replace(" ", "")))})",
-            NosfyGrammar.ModifierPartPartSyntax or NosfyGrammar.AccessPartPartSyntax => part.Node.Words().Replace(" ", ""),
-            NosfyGrammar.AttributePartPartSyntax attribute => $"[{attribute.TypeRef}]",
-            NosfyGrammar.FilePartPartSyntax => part.Node.Words().Replace(" ", ""),
-            NosfyGrammar.BasePartPartSyntax bases => $"base({string.Join(", ", bases.Tests!.Tests.Select(Show))})",
+            NosfyGrammar.AttributePartPartSyntax attribute => $"attribute={Show(attribute.SymbolTest!)}",
+            NosfyGrammar.BasePartPartSyntax bases => $"base={Show(bases.SymbolTest!)}",
+            _ => part.Node.Words().Replace(" ", ""),
+        };
+
+        private static string Show(NosfyGrammar.ClauseSyntax clause) => clause.Choice?.Value switch
+        {
+            NosfyGrammar.PlaceClauseClauseSyntax place =>
+                $"{(place.Not ? "not " : "")}{place.Node.First(NosfyGrammar.Kind.ClauseWord)!.Words()}({Show(place.Subjects!)}){Under(place.WhereBlock?.Wheres)}",
+            NosfyGrammar.WhereSyntax where => Show(where),
             _ => "error",
         };
 
-        private static string Show(NosfyGrammar.ClauseSyntax clause)
-        {
-            var word = clause.Node.First(NosfyGrammar.Kind.ClauseWord) is { } node ? node.Words() : "error";
-            return $"{(clause.Not ? "not " : "")}{word}({(clause.Line is { } line && !line.Broken ? Show(line) : "error")})";
-        }
+        private static string Show(NosfyGrammar.WhereSyntax where) =>
+            $"{(where.Not ? "not " : "")}where({(where.Filters is { } filters && !Broken(filters.Node) ? Show(filters) : "error")}{Under(where.FilterBlock)})";
 
-        /// <summary>The lines under a line, in brackets after it; nothing without any.</summary>
-        private static string Under(NosfyGrammar.BlockSyntax? block) =>
-            block == null ? "" : $" [{string.Join("; ", block.Lines.Select(Show))}]";
+        /// <summary>The `where` lines under a clause, in brackets after it; nothing without any.</summary>
+        private static string Under(IReadOnlyList<NosfyGrammar.WhereSyntax>? wheres) =>
+            wheres == null ? "" : $" [{string.Join("; ", wheres.Select(Show))}]";
+
+        /// <summary>The lines under a line of filters, in brackets after it; nothing without any.</summary>
+        private static string Under(NosfyGrammar.FilterBlockSyntax? block) =>
+            block == null ? "" : $" [{Show(block.Lines.Select(l => l.Value as NosfyGrammar.FilterLineSyntax).ToList())}]";
 
         /// <summary>
-        /// A compact rendering of lines, for assertions: each line, then the lines under it in
-        /// brackets, joined by "; ". A line that didn't parse is "error".
+        /// A compact rendering of lines of filters, for assertions: each line, then the lines
+        /// under it in brackets, joined by "; ". A line that didn't parse is "error".
         /// </summary>
-        internal static string Show(IReadOnlyList<NosfyGrammar.BlockLine> lines) => string.Join("; ", lines.Select(Show));
+        internal static string Show(IReadOnlyList<NosfyGrammar.FilterLineSyntax?> lines) =>
+            string.Join("; ", lines.Select(line => line is { Filters: { } filters } read && !Broken(filters.Node)
+                ? Show(filters) + Under(read.FilterBlock)
+                : "error"));
 
-        private static string Show(NosfyGrammar.BlockLine line) => line.Value switch
+        internal static string Show(NosfyGrammar.FiltersSyntax filters) =>
+            string.Join(" ", filters.FilterChains.Select(chain => chain.Filters.Count == 1 ? Show(chain.Filters[0]) : $"or({string.Join(", ", chain.Filters.Select(Show))})"));
+
+        private static string Show(NosfyGrammar.FilterSyntax filter) => filter.Choice?.Value switch
         {
-            NosfyGrammar.LineSyntax read when !read.Broken => Show(read),
-            _ => "error",
+            NosfyGrammar.NotFilterFilterSyntax not => $"not({Show(not.Filter!)})",
+            NosfyGrammar.IsFilterFilterSyntax f => $"is={Show(f.SymbolTest!)}",
+            NosfyGrammar.AttributeFilterFilterSyntax f => $"attribute={Show(f.SymbolTest!)}",
+            NosfyGrammar.ReturnFilterFilterSyntax f => $"return={Show(f.SymbolTest!)}",
+            NosfyGrammar.BaseFilterFilterSyntax f => $"base={Show(f.SymbolTest!)}",
+            NosfyGrammar.DeclaredInFilterFilterSyntax f => $"declared_in={Show(f.SymbolTest!)}",
+            NosfyGrammar.ParametersFilterFilterSyntax f => $"parameters={Show(f.Parameters!)}",
+            _ => filter.Node.Words().Replace(" ", ""),
         };
 
-        private static string Show(NosfyGrammar.LineSyntax line) => Show(line.Tests!) + Under(line.Block);
+        private static string Show(NosfyGrammar.SubjectsSyntax subjects) =>
+            subjects.SymbolTests.Count == 1 ? Show(subjects.SymbolTests[0]) : $"or({string.Join(", ", subjects.SymbolTests.Select(Show))})";
 
-        private static string Show(NosfyGrammar.TestsSyntax tests) =>
-            tests.Tests.Count == 1 ? Show(tests.Tests[0]) : $"or({string.Join(", ", tests.Tests.Select(Show))})";
+        private static string Show(NosfyGrammar.SymbolTestSyntax test) => string.Join("|", test.SymbolAlts.Select(Show));
 
-        private static string Show(NosfyGrammar.TestSyntax test) => test.Choice?.Value switch
+        private static string Show(NosfyGrammar.SymbolAltSyntax alt) => alt.Choice?.Value switch
         {
-            NosfyGrammar.NotTestTestSyntax { Test.Choice.Value: NosfyGrammar.DeclarationHeaderSyntax header } => Show(header, notFirst: true),
-            NosfyGrammar.NotTestTestSyntax not => $"not({Show(not.Test!)})",
-            NosfyGrammar.EitherTestTestSyntax => "either",
-            NosfyGrammar.ExceptTestTestSyntax => "except",
-            NosfyGrammar.BaseTestTestSyntax b => $"base({Show(b.Test!)})",
-            NosfyGrammar.AnyTestTestSyntax { Test: null } => "any",
-            NosfyGrammar.AnyTestTestSyntax any => $"any({Show(any.Test!)})",
-            NosfyGrammar.DeclaredInTestTestSyntax declared => $"declared in({Show(declared.Test!)})",
-            NosfyGrammar.ReturnsTestTestSyntax returns => $"returns({Show(returns.Test!)})",
-            NosfyGrammar.CustomTestTestSyntax custom => $"custom {custom.Identifier!.Text}",
-            NosfyGrammar.ExpressionTestTestSyntax => "expression",
-            NosfyGrammar.DeclarationHeaderSyntax header => Show(header, notFirst: false),
-            NosfyGrammar.NameRefTestSyntax reference => reference.Pattern!.ToString() + (reference.Parameters is { } parameters ? Show(parameters) : ""),
-            _ => "error",
+            NosfyGrammar.NameTestSyntax name => name.Pattern!.ToString() + (name.Parameters is { } parameters ? Show(parameters) : ""),
+            NosfyGrammar.AnySymbolSymbolAltSyntax { SymbolTest: { } operand } => $"any({Show(operand)})",
+            NosfyGrammar.BaseSymbolSymbolAltSyntax { SymbolTest: { } operand } => $"base({Show(operand)})",
+            NosfyGrammar.NotSymbolSymbolAltSyntax { SymbolTest: { } operand } => $"not({Show(operand)})",
+            NosfyGrammar.DeclaredInSymbolSymbolAltSyntax { SymbolTest: { } operand } => $"declared_in({Show(operand)})",
+            _ => alt.ToString(),
         };
 
-        /// <summary>A shared line's tests, each with its 'not'; a name's facets side by side as name(…).</summary>
-        private static string Show(NosfyGrammar.DeclarationHeaderSyntax header, bool notFirst)
-        {
-            var items = new[] { (Not: notFirst, Part: header.HeaderPart!) }.Concat(header.HeaderItems.Select(i => (i.Not, Part: i.HeaderPart!))).ToList();
-            var shown = new List<string>();
-            for (var i = 0; i < items.Count; i++)
-            {
-                var (not, part) = items[i];
-                string text;
-                if (part.Choice?.Value is NosfyGrammar.FacetSyntax)
-                {
-                    var facets = new List<string>();
-                    for (; i < items.Count && items[i].Part.Choice?.Value is NosfyGrammar.FacetSyntax && (facets.Count == 0 || !items[i].Not); i++)
-                    {
-                        facets.Add(items[i].Part.Node.Words().Replace(" ", ""));
-                    }
-
-                    i--;
-                    text = $"name({string.Join(" ", facets)})";
-                }
-                else if (part.Choice?.Value is NosfyGrammar.FacetGroupHeaderPartHeaderPartSyntax group)
-                {
-                    text = $"name({string.Join(" ", group.Facets.Select(f => f.Node.Words().Replace(" ", "")))})";
-                }
-                else
-                {
-                    text = part.Choice?.Value is NosfyGrammar.AttributeHeaderPartHeaderPartSyntax a ? $"[{a.TypeRef}]" : part.Node.Words().Replace(" ", "");
-                }
-
-                shown.Add(not ? $"not({text})" : text);
-            }
-
-            return string.Join(" ", shown) + (header.Parameters is { } list ? Show(list) : "");
-        }
+        private static bool Broken(NosfyGrammar.Node node) => node.ErrorAtEnd() != null || TreeReading.Failed(node);
 
         private static string Show(NosfyGrammar.ParametersSyntax parameters) =>
-            $"({string.Join(", ", parameters.Parameters.Select(p => p.Choice?.Value is NosfyGrammar.TypeRefSyntax type ? type.ToString() : ".."))})";
+            $"({string.Join(", ", parameters.Parameters.Select(p => p.Choice?.Value is NosfyGrammar.SymbolTestSyntax type ? Show(type) : ".."))})";
     }
 }

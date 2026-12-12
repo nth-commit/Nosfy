@@ -224,7 +224,7 @@ namespace Nosfy.Engine
         }
 
         /// <summary>`remove attribute A`: removes each A on the declaration at <paramref name="place"/>.</summary>
-        /// <param name="attribute">The attribute type's name, as for <see cref="SymbolPredicate.Attribute"/>.</param>
+        /// <param name="attribute">The attribute type's name, as for <see cref="SymbolPredicate.AttributeType"/>, after "+" for one written <c>any(A)</c>.</param>
         public RemoveAttributeFix(string attribute, FixPlace place)
         {
             _attribute = attribute;
@@ -273,7 +273,7 @@ namespace Nosfy.Engine
 
             var types = SymbolResolver.ResolveAttribute(model.Compilation, _attribute);
             var matching = Written(declaration)
-                .Where(a => model.GetTypeInfo(a, cancellationToken).Type is INamedTypeSymbol type && types.Any(t => SymbolPredicate.IsOrInherits(type, t)))
+                .Where(a => model.GetTypeInfo(a, cancellationToken).Type is INamedTypeSymbol type && types.Any(t => SymbolResolver.IsAttributeOf(type, t, SymbolResolver.IsDerivedAttribute(_attribute))))
                 .ToList();
             return matching.Count == 0 ? document : document.WithSyntaxRoot(Remove(root, matching));
         }

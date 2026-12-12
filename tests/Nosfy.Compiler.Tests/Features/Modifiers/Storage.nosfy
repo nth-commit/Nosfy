@@ -142,7 +142,7 @@ selector Const = modifier=const
         ```
 
 selector StaticFields
-    field modifier=static
+    is=field modifier=static
     not modifier=const
 
     example ```

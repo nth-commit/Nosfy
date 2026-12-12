@@ -33,10 +33,10 @@ namespace Nosfy.Compiler.Binding
         {
             BoundForbidUse forbid => forbid.Target,
             BoundForbidConversion forbid => new BoundAndPredicate(ImmutableArray.Create(forbid.Target, forbid.Occurrence)),
-            BoundForbidAttribute forbid => new BoundAndPredicate(ImmutableArray.Create<BoundPredicate>(new BoundAttributePredicate(forbid.Attribute), forbid.Declaration)),
+            BoundForbidAttribute forbid => new BoundAndPredicate(ImmutableArray.Create<BoundPredicate>(new BoundAttributeTypePredicate(forbid.Attribute), forbid.Declaration)),
             BoundForbidModifier forbid => forbid.Declaration,
             BoundRequireModifier require => require.Declaration,
-            BoundRequireAttribute require => new BoundAndPredicate(ImmutableArray.Create<BoundPredicate>(new BoundAttributePredicate(require.Attribute), require.Declaration)),
+            BoundRequireAttribute require => new BoundAndPredicate(ImmutableArray.Create<BoundPredicate>(new BoundAttributeTypePredicate(require.Attribute), require.Declaration)),
             BoundForbidName forbid => forbid.Declaration,
             BoundRequireName require => require.Declaration,
             BoundForbidFile forbid => forbid.Declaration,
@@ -61,7 +61,7 @@ namespace Nosfy.Compiler.Binding
         public static IEnumerable<BoundName> In(BoundPredicate predicate) =>
             All(predicate).GroupBy(name => name.Span).Select(place => place.First());
 
-        /// <summary>The names in a condition that `any` takes, as in `any System.Threading.Tasks.Task`.</summary>
+        /// <summary>The names in a condition that `any()` takes, as in `any(System.Threading.Tasks.Task)`.</summary>
         public static IEnumerable<BoundName> WithAny(BoundPredicate predicate) => predicate switch
         {
             BoundOrPredicate { Operands: { Length: 2 } operands } when IsAny(operands) => All(operands[0]),
@@ -71,18 +71,19 @@ namespace Nosfy.Compiler.Binding
             BoundRelationPredicate relation => WithAny(relation.Operand),
             BoundDeclaredInPredicate declaredIn => WithAny(declaredIn.Operand),
             BoundViaPredicate via => WithAny(via.Method),
+            BoundAttributePredicate attribute => WithAny(attribute.Type),
             BoundInPredicate @in => WithAny(@in.Operand),
             _ => Enumerable.Empty<BoundName>(),
         };
 
-        /// <summary>Whether two alternatives are what `any X` binds to: X, or a base matching X.</summary>
+        /// <summary>Whether two alternatives are what `any(X)` binds to: X, or a base matching X.</summary>
         private static bool IsAny(ImmutableArray<BoundPredicate> operands) =>
             operands[1] is BoundRelationPredicate { Relation: BoundRelation.Base } relation
             && All(operands[0]).Select(n => n.Span).SequenceEqual(All(relation.Operand).Select(n => n.Span));
 
         /// <summary>
-        /// The names a `base` tests directly, as `System.Threading.Tasks.Task` in `base
-        /// System.Threading.Tasks.Task`: not those under `any`, in a type argument or in a
+        /// The names a `base=` or `base()` tests directly, as `System.Threading.Tasks.Task` in
+        /// `base=System.Threading.Tasks.Task`: not those under `any()`, in a type argument or in a
         /// parameter list.
         /// </summary>
         public static IEnumerable<BoundName> UnderBase(BoundPredicate predicate, bool under = false) => predicate switch
@@ -95,6 +96,7 @@ namespace Nosfy.Compiler.Binding
             BoundNotPredicate not => UnderBase(not.Operand, under),
             BoundDeclaredInPredicate declaredIn => UnderBase(declaredIn.Operand, under: false),
             BoundViaPredicate via => UnderBase(via.Method, under: false),
+            BoundAttributePredicate attribute => UnderBase(attribute.Type, under: false),
             BoundInPredicate @in => UnderBase(@in.Operand, under: false),
             BoundSymbolPredicate symbol when under => new[] { new BoundName(Definition(symbol.Reference), symbol.Span, BoundNameKind.Symbol) },
             _ => Enumerable.Empty<BoundName>(),
@@ -110,6 +112,7 @@ namespace Nosfy.Compiler.Binding
             BoundRelationPredicate relation => InParameters(relation.Operand),
             BoundDeclaredInPredicate declaredIn => InParameters(declaredIn.Operand),
             BoundViaPredicate via => InParameters(via.Method),
+            BoundAttributePredicate attribute => InParameters(attribute.Type),
             BoundInPredicate @in => InParameters(@in.Operand),
             _ => Enumerable.Empty<BoundName>(),
         };
@@ -117,7 +120,8 @@ namespace Nosfy.Compiler.Binding
         private static IEnumerable<BoundName> All(BoundPredicate predicate) => predicate switch
         {
             BoundSymbolPredicate symbol => symbol.Arguments.Insert(0, new BoundName(Definition(symbol.Reference), symbol.Span, BoundNameKind.Symbol)),
-            BoundAttributePredicate attribute => new[] { new BoundName(attribute.Attribute.Reference, attribute.Attribute.Span, BoundNameKind.Attribute) },
+            BoundAttributePredicate attribute => All(attribute.Type),
+            BoundAttributeTypePredicate attribute => new[] { new BoundName(attribute.Attribute.Reference, attribute.Attribute.Span, BoundNameKind.Attribute) },
             BoundParametersPredicate parameters => parameters.Pattern.OfType<BoundTypeName>().SelectMany(t => t.Arguments.Insert(0, new BoundName(Definition(t.Reference), t.Span, BoundNameKind.Type))),
             BoundGlobPredicate glob => new[] { new BoundName(string.Join(".", glob.Parts), glob.Span, BoundNameKind.Glob) },
             BoundOrPredicate or => or.Operands.SelectMany(All),

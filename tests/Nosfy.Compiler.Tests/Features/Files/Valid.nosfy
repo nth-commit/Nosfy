@@ -71,7 +71,7 @@ selector Generated = file="*.g.cs"
         ```
 
 selector InOwnFile
-    type
+    is=type
     file="{name}.cs"
 
     example "{name} is each symbol's own name" file="Order.cs" ```
@@ -80,14 +80,15 @@ selector InOwnFile
         ```
 
 selector Legacy
-    type
+    is=type
     file="Legacy*.cs"
 
 rule FIL004 "Methods don't use legacy types"
     message "{symbol} is declared in a legacy file"
 
-    forbid reference Legacy
+    forbid reference type
         inside method
+        where is=Legacy
 
     example "'file=' tests where a symbol in the compilation's source is declared" file="LegacyOrders.cs" ```
         public class OldOrder { }

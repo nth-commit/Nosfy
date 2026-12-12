@@ -6,8 +6,8 @@ prelude ```
     public class Handler { }
     ```
 
-selector Contoso = class
+selector Contoso = is=class
 
-selector Handler = method
+selector Handler = is=method
 
-selector Handlers = class
+selector Handlers = is=class

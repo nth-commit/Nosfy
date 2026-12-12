@@ -78,28 +78,28 @@ reported IN008 (warning) (179,45): Not in a method
  179 |             private readonly int _width = [|Console|].WindowWidth;
      |                                             ^^^^^^^
 
-reported IN009 (warning) (198,47): Inside a selector
- 198 |                 public void Get() => System.[|Console|].WriteLine("get");
+reported IN009 (warning) (199,47): Inside a selector
+ 199 |                 public void Get() => System.[|Console|].WriteLine("get");
      |                                               ^^^^^^^
 
-reported IN010 (warning) (226,38): Each occurrence where it is
- 226 |                 public Logger() => [|Console|].WriteLine("new");
+reported IN010 (warning) (227,38): Each occurrence where it is
+ 227 |                 public Logger() => [|Console|].WriteLine("new");
      |                                      ^^^^^^^
 
-reported IN010 (warning) (243,41): Each occurrence where it is
- 243 |                 public void Write() { [|TextWriter|] writer = [|TextWriter|].Null; }
+reported IN010 (warning) (244,41): Each occurrence where it is
+ 244 |                 public void Write() { [|TextWriter|] writer = [|TextWriter|].Null; }
      |                                         ^^^^^^^^^^
 
-reported IN010 (warning) (243,65): Each occurrence where it is
- 243 |                 public void Write() { [|TextWriter|] writer = [|TextWriter|].Null; }
+reported IN010 (warning) (244,65): Each occurrence where it is
+ 244 |                 public void Write() { [|TextWriter|] writer = [|TextWriter|].Null; }
      |                                                                 ^^^^^^^^^^
 
-reported IN011 (warning) (256,40): In an interface member's implementations
- 256 |             public void Dispose() => [|Console|].WriteLine("closed");
+reported IN011 (warning) (257,40): In an interface member's implementations
+ 257 |             public void Dispose() => [|Console|].WriteLine("closed");
      |                                        ^^^^^^^
 
-reported IN011 (warning) (261,45): In an interface member's implementations
- 261 |             void IDisposable.Dispose() => [|Console|].WriteLine("closed");
+reported IN011 (warning) (262,45): In an interface member's implementations
+ 262 |             void IDisposable.Dispose() => [|Console|].WriteLine("closed");
      |                                             ^^^^^^^
 
 Examples: 13 passed, 0 failed.

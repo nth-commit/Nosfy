@@ -327,10 +327,10 @@ namespace Nosfy.ExampleRunner
             }
 
             /// <summary>
-            /// NOSFY014: a type name without type arguments is that type alone, so `returns
+            /// NOSFY014: a type name without type arguments is that type alone, so `return=
             /// System.Threading.Tasks.Task` misses `Task&lt;int&gt;`. The warning goes on a name of a
             /// non-generic type that has generic types of the same name beside it, unless the
-            /// condition also names them, as `Task&lt;..&gt;` does, or takes the name with `any` and
+            /// condition also names them, as `Task&lt;..&gt;` does, or takes the name with `any()` and
             /// they derive from it.
             /// </summary>
             private void CheckGenericSiblings(Compilation compilation, BoundName name, BoundPredicate condition)
@@ -352,7 +352,7 @@ namespace Nosfy.ExampleRunner
                     return;
                 }
 
-                // 'base X' holds for a type deriving from X<T> when X<T> derives from X, as 'any X' does.
+                // 'base(X)' holds for a type deriving from X<T> when X<T> derives from X, as 'any(X)' does.
                 var named = BoundNames.In(condition).Select(n => n.Reference).ToHashSet();
                 var withAny = BoundNames.WithAny(condition).Concat(BoundNames.UnderBase(condition)).Any(n => n.Span == name.Span);
                 if (siblings.Count == 0 || named.Contains($"{name.Reference}`*") || siblings.Any(sibling => named.Contains($"{name.Reference}`{sibling.Arity}"))
@@ -365,7 +365,7 @@ namespace Nosfy.ExampleRunner
                 var first = siblings[0];
                 var others = siblings.Count == 1 ? "" : $" or the {siblings.Count - 1} other generic types of its name";
                 Warn(name.Span, GenericSiblingId, $"'{written}' is {type.ToDisplayString()} alone, not {first.ToDisplayString()}{others}; write '{written}<..>' for every arity"
-                    + (siblings.All(sibling => DerivesFrom(sibling, type)) ? $", or 'any {written}' to take the types derived from it as well" : ""));
+                    + (siblings.All(sibling => DerivesFrom(sibling, type)) ? $", or 'any({written})' to take the types derived from it as well" : ""));
             }
 
             private static bool DerivesFrom(INamedTypeSymbol type, INamedTypeSymbol @base)
@@ -1122,7 +1122,8 @@ namespace Nosfy.ExampleRunner
             BoundViaPredicate via => SelectorReferences(via.Method),
             BoundInPredicate @in => SelectorReferences(@in.Operand),
             BoundDeclaredInPredicate declaredIn => SelectorReferences(declaredIn.Operand),
-            BoundSymbolPredicate or BoundKeywordPredicate or BoundGlobPredicate or BoundAttributePredicate or BoundCustomPredicate or BoundParametersPredicate or BoundModifierPredicate or BoundNamePredicate or BoundFilePredicate or BoundExpressionPredicate => Enumerable.Empty<string>(),
+            BoundAttributePredicate attribute => SelectorReferences(attribute.Type),
+            BoundSymbolPredicate or BoundKeywordPredicate or BoundGlobPredicate or BoundAttributeTypePredicate or BoundCustomPredicate or BoundParametersPredicate or BoundModifierPredicate or BoundNamePredicate or BoundFilePredicate or BoundExpressionPredicate => Enumerable.Empty<string>(),
         };
 
         /// <summary>An example as failures name it: <c>example "label"</c>, or <c>nonexample</c>.</summary>

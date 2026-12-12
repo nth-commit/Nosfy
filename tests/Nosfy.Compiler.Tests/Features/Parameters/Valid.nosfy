@@ -144,7 +144,7 @@ rule PAR006 "An indexer has parameters"
         }
         ```
 
-selector TakesOrder = method(.., Contoso.Order, ..)
+selector TakesOrder = is=method parameters=(.., Contoso.Order, ..)
 
     example ```
         namespace Contoso.Shipping

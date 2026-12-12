@@ -8,4 +8,4 @@ alias
 alias System.IO
 alias Io System.IO
 
-selector Orders = class
+selector Orders = is=class

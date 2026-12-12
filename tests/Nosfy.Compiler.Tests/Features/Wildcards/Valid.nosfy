@@ -6,7 +6,7 @@ target "net8.0"
 // functions and lambdas don't, so a glob never matches them. A constructor is
 // named after its type, as in C#. Globs ignore `using`.
 
-selector Infrastructure = Contoso.**.Infrastructure
+selector Infrastructure = is=Contoso.**.Infrastructure
 
     example "`**` matches zero or more segments, and only whole segments" ```
         namespace Contoso.[|Infrastructure|] { }
@@ -19,7 +19,7 @@ selector Infrastructure = Contoso.**.Infrastructure
         namespace Fabrikam.Infrastructure { }
         ```
 
-selector InInfrastructure = Contoso.**.Infrastructure.*
+selector InInfrastructure = is=Contoso.**.Infrastructure.*
 
     example "`*` matches exactly one segment: a type, or a namespace one level down" ```
         namespace Contoso.Orders.Infrastructure
@@ -38,7 +38,7 @@ selector InInfrastructure = Contoso.**.Infrastructure.*
         }
         ```
 
-selector Members = Contoso.Orders.Order.*
+selector Members = is=Contoso.Orders.Order.*
 
     example "every member of a type, and its nested types; not accessors, parameters or locals" ```
         using System;
@@ -75,7 +75,7 @@ selector Members = Contoso.Orders.Order.*
         }
         ```
 
-selector Constructors = **.Order.Order
+selector Constructors = is=**.Order.Order
 
     example "a constructor is named after its type" ```
         namespace Contoso.Orders
@@ -89,7 +89,7 @@ selector Constructors = **.Order.Order
         }
         ```
 
-selector PairHandler = Contoso.*.IHandler<_, _>
+selector PairHandler = is=Contoso.*.IHandler<_, _>
 
     example "a generic suffix matches that arity only" ```
         namespace Contoso.Messaging
@@ -100,7 +100,7 @@ selector PairHandler = Contoso.*.IHandler<_, _>
         }
         ```
 
-selector AnyHandler = Contoso.*.IHandler
+selector AnyHandler = is=Contoso.*.IHandler
 
     example "without a suffix, any arity" ```
         namespace Contoso.Messaging
@@ -111,7 +111,7 @@ selector AnyHandler = Contoso.*.IHandler
         }
         ```
 
-selector Mains = **.Main
+selector Mains = is=**.Main
 
     example "a symbol of any kind with that name, at any depth" ```
         namespace Contoso
@@ -136,8 +136,8 @@ selector Mains = **.Main
         ```
 
 selector EntryPoints
-    method
-    **.Main
+    is=method
+    is=**.Main
 
     example "combined with a kind" ```
         public static class Program
@@ -151,7 +151,7 @@ selector EntryPoints
         }
         ```
 
-selector Disposers = **.Dispose
+selector Disposers = is=**.Dispose
 
     example "an explicit interface implementation has the member's name" ```
         using System;

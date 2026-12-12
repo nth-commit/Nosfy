@@ -1,8 +1,8 @@
-// The occurrence and `outside` resolve their names once each. The rule's examples are skipped.
+// The occurrence and `not inside` resolve their names once each. The rule's examples are skipped.
 
 rule OUT001 "Unresolved names"
     forbid reference Contoso.Missing.Thing
-        outside Contoso.Absent.Place
+        not inside Contoso.Absent.Place
 
     example ```
         public class Service { }
@@ -10,7 +10,7 @@ rule OUT001 "Unresolved names"
 
 rule OUT002 "Resolves"
     forbid reference System.Console
-        outside **.Main
+        not inside **.Main
 
     example ```
         public class Service
