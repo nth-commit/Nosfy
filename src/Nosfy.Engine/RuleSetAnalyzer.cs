@@ -769,6 +769,43 @@ namespace Nosfy.Engine
         }
 
         /// <summary>
+        /// The C# keywords that name a type, with the metadata name of the type each names. `nint`
+        /// and `nuint` are contextual, so source writes them as identifiers.
+        /// </summary>
+        private static readonly ImmutableDictionary<string, string> KeywordTypes = new Dictionary<string, string>
+        {
+            ["bool"] = "Boolean", ["byte"] = "Byte", ["sbyte"] = "SByte", ["char"] = "Char",
+            ["decimal"] = "Decimal", ["double"] = "Double", ["float"] = "Single",
+            ["int"] = "Int32", ["uint"] = "UInt32", ["long"] = "Int64", ["ulong"] = "UInt64",
+            ["short"] = "Int16", ["ushort"] = "UInt16", ["object"] = "Object", ["string"] = "String",
+            ["nint"] = "IntPtr", ["nuint"] = "UIntPtr",
+        }.ToImmutableDictionary();
+
+        /// <summary>
+        /// A type written without a simple name: a keyword such as `int`, which names its type;
+        /// `T?` for a value type, which names `Nullable&lt;T&gt;`; and a tuple type such as
+        /// `(int, string)`, which names a `ValueTuple`. The diagnostic goes on the whole syntax, as
+        /// it goes on the whole of `Nullable&lt;int&gt;`. `string?` names `string` alone, which
+        /// its keyword reports.
+        /// </summary>
+        private static void AnalyzeTypeSyntax(Action<Diagnostic> report, NameSymbols symbols, TypeSyntax type, UseRule[] rules, CancellationToken cancellationToken)
+        {
+            var model = symbols.Model;
+            var symbol = symbols.SymbolOf(type) ?? model.GetTypeInfo(type, cancellationToken).Type;
+            if (symbol is not ITypeSymbol named || named.TypeKind == TypeKind.Error)
+            {
+                return;
+            }
+
+            if (type is NullableTypeSyntax && named.OriginalDefinition.SpecialType != SpecialType.System_Nullable_T)
+            {
+                return;
+            }
+
+            Report(report, model, type, type.GetLocation(), new ISymbol[] { named }, rules, cancellationToken);
+        }
+
+        /// <summary>
         /// `var` stands for the type the compiler infers for it. A type that the initializer
         /// names is reported there, so `var` reports only the types the code doesn't name.
         /// </summary>
@@ -1948,6 +1985,11 @@ namespace Nosfy.Engine
                             }
 
                             break;
+                        case PredefinedTypeSyntax keyword when KeywordTypes.TryGetValue(keyword.Keyword.ValueText, out var keywordType) && _candidates.MayBeSpelled(keywordType):
+                        case NullableTypeSyntax when _candidates.MayBeSpelled("Nullable"):
+                        case TupleTypeSyntax when _candidates.MayBeSpelled("ValueTuple"):
+                            AnalyzeTypeSyntax(report, symbols, (TypeSyntax)node, _rules, cancellationToken);
+                            break;
                         case CommonForEachStatementSyntax when _forEach:
                         case AwaitExpressionSyntax when _await:
                         case AssignmentExpressionSyntax { Left: TupleExpressionSyntax or DeclarationExpressionSyntax } when _deconstruction && node.IsKind(SyntaxKind.SimpleAssignmentExpression):
@@ -1976,6 +2018,7 @@ namespace Nosfy.Engine
             {
                 var text = name.Identifier.ValueText;
                 return _candidates.MayBeSpelled(text)
+                    || (KeywordTypes.TryGetValue(text, out var keywordType) && _candidates.MayBeSpelled(keywordType))
                     || (_candidates.InferredTypes && name is IdentifierNameSyntax identifier && (identifier.IsVar || !SyntaxFacts.IsInNamespaceOrTypeContext(identifier)))
                     || (aliases != null && aliases.Contains(text))
                     || _globalAliases.Value.Contains(text);

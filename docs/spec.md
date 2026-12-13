@@ -761,6 +761,7 @@ A reference is a use of a symbol in source, with or without a name:
 | Code | References |
 | --- | --- |
 | A name | The symbol it binds to. `Console.WriteLine` is a reference to `Console` and one to `WriteLine`. `nameof(T)` references `T`. |
+| A type keyword, `T?`, a tuple type | The type it names, at the whole type. `int` references `System.Int32` and `nint` `System.IntPtr`. `int?` references `System.Nullable<int>`, and its `int` references `System.Int32`. `(int, string)` references `System.ValueTuple<int, string>`. An array type references its element type, not `System.Array`. |
 | `new T(…)` | The type and its constructor, at `T`. An attribute name, as in `[Audit]`, likewise. |
 | `new()`, `base(…)`, `[a, b]` | The constructor. `new()` also references the type it infers. |
 | `var` | The type it infers and that type's type arguments, except those the initializer names |

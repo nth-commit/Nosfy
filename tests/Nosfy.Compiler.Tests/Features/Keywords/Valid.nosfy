@@ -1,0 +1,79 @@
+target "net8.0"
+
+// A type written without a simple name is a reference too: a keyword such as `int` names
+// System.Int32, `int?` names Nullable<int>, a tuple type names a ValueTuple, and `nint`
+// names IntPtr. An array type names its element type, not System.Array.
+
+rule KWD001 "Int32"
+    forbid reference System.Int32
+
+    example ```
+        public class C
+        {
+            public [|int|] F;
+            public object M() => [|int|].MaxValue + typeof([|int|]).Name.Length + default([|int|]);
+            public System.Collections.Generic.List<[|int|]> L;
+        }
+        ```
+
+rule KWD002 "String and Object"
+    forbid reference System.String|System.Object
+
+    example ```
+        public class C
+        {
+            public [|string|] S = [|string|].Empty;
+            public [|object|] O;
+        }
+        ```
+
+rule KWD003 "Nullable"
+    forbid reference System.Nullable<_>
+
+    example ```
+        public class C
+        {
+            public [|int?|] A;
+            public System.[|Nullable<int>|] B;
+        }
+        ```
+
+rule KWD004 "ValueTuple"
+    forbid reference System.ValueTuple<_, _>
+
+    example ```
+        public class C
+        {
+            public [|(int, string)|] T;
+        }
+        ```
+
+rule KWD005 "IntPtr"
+    forbid reference System.IntPtr
+
+    example ```
+        public class C
+        {
+            public [|nint|] N;
+        }
+        ```
+
+rule KWD006 "Int32.Parse"
+    forbid reference System.Int32.Parse
+
+    example ```
+        public class C
+        {
+            public int M() => int.[|Parse|]("1");
+        }
+        ```
+
+rule KWD007 "Array"
+    forbid reference System.Array
+
+    nonexample ```
+        public class C
+        {
+            public int[] A;
+        }
+        ```

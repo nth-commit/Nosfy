@@ -1,0 +1,53 @@
+reported KWD001 (warning) (13,22): Int32
+  13 |             public [|int|] F;
+     |                      ^^^
+
+reported KWD001 (warning) (14,36): Int32
+  14 |             public object M() => [|int|].MaxValue + typeof([|int|]).Name.Length + default([|int|]);
+     |                                    ^^^
+
+reported KWD001 (warning) (14,62): Int32
+  14 |             public object M() => [|int|].MaxValue + typeof([|int|]).Name.Length + default([|int|]);
+     |                                                              ^^^
+
+reported KWD001 (warning) (14,93): Int32
+  14 |             public object M() => [|int|].MaxValue + typeof([|int|]).Name.Length + default([|int|]);
+     |                                                                                             ^^^
+
+reported KWD001 (warning) (15,54): Int32
+  15 |             public System.Collections.Generic.List<[|int|]> L;
+     |                                                      ^^^
+
+reported KWD002 (warning) (25,22): String and Object
+  25 |             public [|string|] S = [|string|].Empty;
+     |                      ^^^^^^
+
+reported KWD002 (warning) (25,37): String and Object
+  25 |             public [|string|] S = [|string|].Empty;
+     |                                     ^^^^^^
+
+reported KWD002 (warning) (26,22): String and Object
+  26 |             public [|object|] O;
+     |                      ^^^^^^
+
+reported KWD003 (warning) (36,22): Nullable
+  36 |             public [|int?|] A;
+     |                      ^^^^
+
+reported KWD003 (warning) (37,29): Nullable
+  37 |             public System.[|Nullable<int>|] B;
+     |                             ^^^^^^^^^^^^^
+
+reported KWD004 (warning) (47,22): ValueTuple
+  47 |             public [|(int, string)|] T;
+     |                      ^^^^^^^^^^^^^
+
+reported KWD005 (warning) (57,22): IntPtr
+  57 |             public [|nint|] N;
+     |                      ^^^^
+
+reported KWD006 (warning) (67,37): Int32.Parse
+  67 |             public int M() => int.[|Parse|]("1");
+     |                                     ^^^^^
+
+Examples: 7 passed, 0 failed.
