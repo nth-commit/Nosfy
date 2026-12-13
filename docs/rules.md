@@ -73,7 +73,7 @@ require <part>
 | `forbid` | Each occurrence that matches |
 | `require` | Each declaration that `on` matches and that lacks the part |
 
-An effect is a verb and an occurrence on one line, then its clauses, one per line, indented under the verb. A clause line names which declarations, with `on`, `inside`, `not inside`, `via` or `not via` and a kind or a name. A `where` line holds filters. Indented under a clause, it filters that clause's subject. At the clauses' indentation, after them, it filters the effect's main subject: the declaration that owns a part, the referenced symbol, or a conversion's value type. An effect with no clauses is one line. One effect has one occurrence; for several checks under one ID, use [`case`](#cases).
+An effect is a verb and an occurrence on one line, then its clauses, one per line, indented under the verb. A clause line names which declarations, with `on`, `inside`, `not inside`, `via` or `not via` and a symbol test: a kind, a name, a selector or a function such as `any(X)`. A `where` line holds filters. Indented under a clause, it filters that clause's subject. At the clauses' indentation, after them, it filters the effect's main subject: the declaration that owns a part, the referenced symbol, or a conversion's value type. An effect with no clauses is one line. One effect has one occurrence; for several checks under one ID, use [`case`](#cases).
 
 ```text
 forbid reference System.Console
@@ -130,7 +130,7 @@ The occurrence describes what the rule reports. It is one of these:
 | A file | `file="G"`, one glob. See [Files](names-and-files.md#files) | `forbid`, `require` |
 | A base type | `base=X`, or `base=X\|Y`. See [require](#require) | `require` |
 
-A reference's symbol test goes after `reference`, and an unindented `where` filters the referenced symbol further: `forbid reference type` with `where DataAccess`. A reference matches its symbol by name: a type name is that type alone, and a member name is that member, its overrides and, for an interface member, its implementations. `any(X)` includes the types that derive from or implement X. A selector after `reference` is an error that suggests `where is=`. A conversion's tests test the two types, and an unindented `where` filters the value's type.
+A reference's symbol test goes after `reference`, and an unindented `where` filters the referenced symbol further: `forbid reference type` with `where Handler`. A reference matches its symbol by name: a type name is that type alone, and a member name is that member, its overrides and, for an interface member, its implementations. `any(X)` includes the types that derive from or implement X. A selector's name and a function such as `any(X)` or `declared_in(N)` also go after `reference`: `forbid reference DataAccess`, `forbid reference any(System.Exception)`. A conversion's tests test the two types, and an unindented `where` filters the value's type.
 
 An attribute, modifier, name, file or base type is a part of a declaration, and `on` tests the declaration that owns it. An `attribute=`, `modifier=`, `access=`, name test or `file=` after `where`, or in a selector, is a filter of a declaration. See [Conditions](conditions.md#declarations).
 

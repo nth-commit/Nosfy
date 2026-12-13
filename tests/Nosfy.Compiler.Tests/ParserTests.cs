@@ -160,7 +160,6 @@ namespace Nosfy.Compiler.Tests
         }
 
         [Theory]
-        [InlineData("forbid reference type\n        inside any(Contoso.Base)", "'inside' takes a kind or a name; filters go after 'where', as in 'where is=any(Contoso.Base)'")]
         [InlineData("forbid [System.Obsolete]", "For an attribute, write 'attribute=System.Obsolete'")]
         public void Reports_errors_that_point_to_the_new_form(string effect, string message) => Reports_test_errors(effect, message);
 

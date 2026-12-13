@@ -142,7 +142,7 @@ A rule has one effect: a verb, what it flags (the occurrence), and clauses, one 
 | `forbid` a part: `attribute=A`, `modifier=K`, a name test, `file="…"` | Each declaration part that matches |
 | `require` a part, with `on D` | Each declaration matching D that lacks the part |
 
-Clauses say where the occurrence is. A clause line names a kind or a name, and a `where` line filters: indented under a clause, it filters that clause's declaration, and after the clauses, the effect's main subject.
+Clauses say where the occurrence is. A clause line names a symbol test, such as a kind, a name, a selector or `any(X)`, and a `where` line filters: indented under a clause, it filters that clause's declaration, and after the clauses, the effect's main subject.
 
 | Clause | Holds when |
 |---|---|

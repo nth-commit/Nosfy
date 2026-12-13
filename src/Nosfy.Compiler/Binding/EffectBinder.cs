@@ -252,14 +252,8 @@ namespace Nosfy.Compiler.Binding
 
                 foreach (var alt in test.SymbolAlts)
                 {
-                    var written = Written(alt.Node);
                     switch (alt.Choice?.Value)
                     {
-                        case NosfyGrammar.AnySymbolSymbolAltSyntax { SymbolTest: not null }:
-                        case NosfyGrammar.BaseSymbolSymbolAltSyntax:
-                        case NosfyGrammar.DeclaredInSymbolSymbolAltSyntax:
-                            problems.Add(Error(alt.Node.Span, $"'{word}' takes a kind or a name; filters go after 'where', as in 'where is={written}'"));
-                            break;
                         case NosfyGrammar.NotSymbolSymbolAltSyntax { SymbolTest: { } negated }:
                             problems.Add(Error(alt.Node.Span, word is "inside" or "via"
                                 ? $"'{word} not(…)' holds almost everywhere; for \"not {word} a D\", write 'not {word} {Written(negated.Node)}'"

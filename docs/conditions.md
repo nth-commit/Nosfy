@@ -341,13 +341,13 @@ rule AUD001 "Audited code is called through its facade"
 
 ## Clauses
 
-Clauses go on lines of their own under the verb, at the occurrence's indentation, and say where the occurrence is. A clause line names which declarations: a kind or a name. A `where` line under it filters them. See [Effects](rules.md#effects).
+Clauses go on lines of their own under the verb, at the occurrence's indentation, and say where the occurrence is. A clause line names which declarations: a symbol test, such as a kind, a name, a selector or `any(X)`. A `where` line under it filters them. See [Effects](rules.md#effects).
 
 | Clause | Line holds | Repeated lines | Subject of a `where` under it |
 |---|---|---|---|
-| `on K` | A kind or a name | Alternatives (OR) | The declaration that owns the part |
-| `inside D` | A kind or a name | Each holds (AND), each for its own declaration | Each declaration around the occurrence |
-| `not inside D` | A kind or a name | Each holds: none of them is around | Each declaration around the occurrence |
+| `on K` | A symbol test | Alternatives (OR) | The declaration that owns the part |
+| `inside D` | A symbol test | Each holds (AND), each for its own declaration | Each declaration around the occurrence |
+| `not inside D` | A symbol test | Each holds: none of them is around | Each declaration around the occurrence |
 | `via M`, `not via M` | A name | Each holds | The member the value is passed to |
 | `where F` | Filters | Each holds (AND) | (none: `where` doesn't switch the subject) |
 | `not where F` | Filters | Each holds: the subject matches none of the lines | (none) |
@@ -372,7 +372,7 @@ forbid reference System.Console
     not inside **.Main
 ```
 
-- A clause line holds kinds, names and selectors, with `|` between alternatives: `on field|local`, `not inside Contoso.**.Composition|Contoso.**.Infrastructure`, `inside Controller`. `or` there is an error that suggests `|`, since `or` joins filters after `where`. `any` holds for any declaration. A name may carry a parameter list, as it names an overload: `via System.String.Join(.., char, ..)`.
+- A clause line holds a symbol test: kinds, names, selectors and functions such as `any(X)`, with `|` between alternatives: `on field|local`, `not inside Contoso.**.Composition|Contoso.**.Infrastructure`, `inside Controller`. `or` there is an error that suggests `|`, since `or` joins filters after `where`. `any` holds for any declaration. A name may carry a parameter list, as it names an overload: `via System.String.Join(.., char, ..)`.
 - A filter on a clause line, as in `on property returns bool`, is an error that suggests `where`. A selector's name is allowed on a clause line, as in `inside Controller`, and holds where its filters do.
 - `not` goes before `inside`, `via` and `where`, and negates the whole clause. `not on` is an error that suggests `not where …`, since `on` lines are alternatives.
 - `inside not X` is an error that suggests `not inside X`. `not inside method` holds where no method is around, while `inside not method` would hold almost everywhere, since a namespace around the occurrence is not a method.

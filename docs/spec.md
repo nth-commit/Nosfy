@@ -597,7 +597,7 @@ forbid reference type
     where not is=System.IO.Path
 ```
 
-The occurrence is always on the verb's line. Each line under the verb is a clause (section 5.4): a clause word and a kind or a name, as in `inside method`, or a `where` line of filters. A `where` indented under a clause filters that clause's subject. A `where` at the clauses' indentation, after them, is unindented, and filters the effect's main subject (section 5.4.4). An effect with no lines under it is one line: `forbid reference System.Console`.
+The occurrence is always on the verb's line. Each line under the verb is a clause (section 5.4): a clause word and a symbol test, as in `inside method` or `inside any(Contoso.Base)`, or a `where` line of filters. A `where` indented under a clause filters that clause's subject. A `where` at the clauses' indentation, after them, is unindented, and filters the effect's main subject (section 5.4.4). An effect with no lines under it is one line: `forbid reference System.Console`.
 
 A declaration part (`attribute=`, `modifier=`, `access=`, name facets, `file=`, `base=`) is tested through its owning declaration, under `on`:
 
@@ -880,7 +880,7 @@ An effect whose `on` lines, with the `is=`, `base=` and `parameters=` filters an
 
 ### 5.4 Clauses
 
-Clause words say where the occurrence is. Each clause is a line under the verb. A clause line holds a kind, a name or a selector, with `|` between alternatives, and the `where` lines indented under it filter what it names. A `where` line holds filters (section 7).
+Clause words say where the occurrence is. Each clause is a line under the verb. A clause line holds a symbol test (section 6.0): a kind, a name, a selector or a function such as `any(X)`, with `|` between alternatives, and the `where` lines indented under it filter what it names. A `where` line holds filters (section 7).
 
 | Clause | Holds when | Repeated lines | Subject of a `where` under it | Occurrences |
 | --- | --- | --- | --- | --- |
@@ -982,7 +982,7 @@ Edge cases:
 
 - A value that isn't an argument, as in an assignment, a return, a cast or a `foreach`, goes via nothing: `via M` doesn't hold and `not via M` does.
 - `via` and `not via` apply to `reference` and `conversion` only. With a declaration part they are an error.
-- M is a kind or a name, as in `via System.String.Join|constructor`, and the `where` lines under it filter the member.
+- M is a symbol test, as in `via System.String.Join|constructor`, and the `where` lines under it filter the member.
 
 #### 5.4.4 `where`
 

@@ -1,0 +1,68 @@
+target "net8.0"
+
+prelude ```
+    namespace Contoso
+    {
+        public class Base { }
+    }
+
+    namespace Contoso.Legacy
+    {
+        public class Old { }
+    }
+    ```
+
+// 'any()', 'base()' and 'declared_in()' are symbol tests, so they go on a
+// reference's line and on a clause line as they go after 'is='.
+
+rule RFN001 "No exceptions or their subtypes"
+    forbid reference any(System.Exception)
+
+    example ```
+        class C
+        {
+            object M() => new System.[|InvalidOperationException|]();
+        }
+        ```
+
+    nonexample ```
+        class C
+        {
+            object M() => new System.Text.StringBuilder();
+        }
+        ```
+
+rule RFN002 "No Console inside subtypes of Contoso.Base"
+    forbid reference System.Console
+        inside any(Contoso.Base)
+
+    example ```
+        namespace Contoso
+        {
+            public class Derived : Base
+            {
+                void M() => System.[|Console|].WriteLine();
+            }
+        }
+        ```
+
+    nonexample ```
+        namespace Contoso
+        {
+            public class Other
+            {
+                void M() => System.Console.WriteLine();
+            }
+        }
+        ```
+
+rule RFN003 "No types declared in Contoso.Legacy"
+    forbid reference declared_in(Contoso.Legacy)
+
+    example ```
+        public class C { object M() => new Contoso.Legacy.[|Old|](); }
+        ```
+
+    nonexample ```
+        public class C { object M() => new Contoso.Base(); }
+        ```
