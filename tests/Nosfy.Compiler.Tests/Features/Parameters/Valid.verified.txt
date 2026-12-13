@@ -30,8 +30,12 @@ reported PAR006 (warning) (136,60): An indexer has parameters
  136 |             public int M(Contoso.Ledger ledger) => ledger[|["cash"]|];
      |                                                            ^^^^^^^^
 
+reported PAR007 (warning) (170,34): A type test among the parameters
+ 170 |             public void M() => [|Take|](1, null);
+     |                                  ^^^^
+
 matched TakesOrder (154,31): method Shipper.Ship(Order, int)
  154 |                 public void [|Ship|](Contoso.Order order, int priority) { }
      |                               ^^^^
 
-Examples: 13 passed, 0 failed.
+Examples: 15 passed, 0 failed.

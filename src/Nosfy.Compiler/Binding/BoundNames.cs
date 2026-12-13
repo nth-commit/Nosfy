@@ -122,7 +122,8 @@ namespace Nosfy.Compiler.Binding
             BoundSymbolPredicate symbol => symbol.Arguments.Insert(0, new BoundName(Definition(symbol.Reference), symbol.Span, BoundNameKind.Symbol)),
             BoundAttributePredicate attribute => All(attribute.Type),
             BoundAttributeTypePredicate attribute => new[] { new BoundName(attribute.Attribute.Reference, attribute.Attribute.Span, BoundNameKind.Attribute) },
-            BoundParametersPredicate parameters => parameters.Pattern.OfType<BoundTypeName>().SelectMany(t => t.Arguments.Insert(0, new BoundName(Definition(t.Reference), t.Span, BoundNameKind.Type))),
+            // A parameter's test lists its own names, each at its place: its reference may be a whole test, as in "System.Char|System.String".
+            BoundParametersPredicate parameters => parameters.Pattern.OfType<BoundTypeName>().SelectMany(t => t.Arguments),
             BoundGlobPredicate glob => new[] { new BoundName(string.Join(".", glob.Parts), glob.Span, BoundNameKind.Glob) },
             BoundOrPredicate or => or.Operands.SelectMany(All),
             BoundAndPredicate and => and.Operands.SelectMany(All),

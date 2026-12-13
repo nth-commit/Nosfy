@@ -157,3 +157,24 @@ selector TakesOrder = is=method parameters=(.., Contoso.Order, ..)
             }
         }
         ```
+
+// A parameter's type test may hold alternatives and functions; its names are checked one by one.
+rule PAR007 "A type test among the parameters"
+    forbid reference method
+        where parameters=(.., char|any(Contoso.Order), ..)
+
+    example ```
+        public class C
+        {
+            public void Take(int n, Contoso.Order order) { }
+            public void M() => [|Take|](1, null);
+        }
+        ```
+
+    nonexample ```
+        public class C
+        {
+            public void Take(int n) { }
+            public void M() => Take(1);
+        }
+        ```
