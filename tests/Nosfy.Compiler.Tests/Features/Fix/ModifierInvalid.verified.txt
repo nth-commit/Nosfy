@@ -1,0 +1,9 @@
+error NOSFY001 (8,13): Expected C# between backticks, as in 'add `[System.Obsolete]`' or 'modifier=' or 'access=', found 'static'; write 'add modifier=static'
+   8 |         add static
+     |             ^^^^^^
+
+error NOSFY001 (13,16): Expected 'attribute=', as in 'remove attribute=System.Obsolete' or 'modifier=' or 'access=', found 'public'; write 'remove access=public'
+  13 |         remove public
+     |                ^^^^^^
+
+No analyzer generated.

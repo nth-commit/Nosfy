@@ -107,11 +107,11 @@ namespace Nosfy.Compiler.Binding
                         : failed;
                 case NosfyGrammar.AddModifierFixActionFixActionSyntax addModifier:
                     return ModifierText(action) is { } added
-                        ? BindPlace(addModifier.FixPlace, effect, action.Node.Span, $"add {added}").Select(place => (BoundFixAction)new BoundModifierFix(added, Add: true, place))
+                        ? BindPlace(addModifier.FixPlace, effect, action.Node.Span, $"add {EffectBinder.Written(addModifier.Modifier!.Node)}").Select(place => (BoundFixAction)new BoundModifierFix(added, Add: true, place))
                         : failed;
                 case NosfyGrammar.RemoveModifierFixActionFixActionSyntax removeModifier:
                     return ModifierText(action) is { } removed
-                        ? BindPlace(removeModifier.FixPlace, effect, action.Node.Span, $"remove {removed}").Select(place => (BoundFixAction)new BoundModifierFix(removed, Add: false, place))
+                        ? BindPlace(removeModifier.FixPlace, effect, action.Node.Span, $"remove {EffectBinder.Written(removeModifier.Modifier!.Node)}").Select(place => (BoundFixAction)new BoundModifierFix(removed, Add: false, place))
                         : failed;
                 default:
                     return failed;
@@ -129,7 +129,7 @@ namespace Nosfy.Compiler.Binding
 
         /// <summary>The modifier keyword of an 'add' or 'remove' action, as written.</summary>
         private static string? ModifierText(NosfyGrammar.FixActionSyntax action) =>
-            action.Node.First(NosfyGrammar.Kind.Modifier) is { } modifier ? modifier.Words() : null;
+            action.Node.First(NosfyGrammar.Kind.Modifier) is { } modifier && (modifier.First(NosfyGrammar.Kind.ModifierKeyword) ?? modifier.First(NosfyGrammar.Kind.Access)) is { } value ? value.Words() : null;
 
         /// <summary>
         /// `add` with C# adds the attributes its brackets hold, one or several separated by commas.

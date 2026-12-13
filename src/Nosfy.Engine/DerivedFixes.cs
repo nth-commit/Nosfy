@@ -43,7 +43,7 @@ namespace Nosfy.Engine
             if (diagnostic.Location.SourceTree?.GetRoot() is { } root
                 && DeclarationSyntax.For(root, diagnostic, _place) is { } declaration
                 && Modifiers.ListOf(declaration) is { } modifiers
-                && !modifiers.Any(m => m.Text == _keyword))
+                && !Written(modifiers))
             {
                 yield return null;
             }
@@ -72,6 +72,14 @@ namespace Nosfy.Engine
             return await DeclarationSyntax.ChangeAsync(document, changes, cancellationToken).ConfigureAwait(false);
         }
 
+        /// <summary>Whether the declaration writes the keyword already: each of its words, and no other access keyword beside an access.</summary>
+        private bool Written(IReadOnlyList<SyntaxToken> modifiers)
+        {
+            var words = _keyword.Split(' ');
+            return words.All(w => modifiers.Any(m => m.Text == w))
+                && (!words.All(Access.Contains) || modifiers.Count(m => Access.Contains(m.Text)) == words.Length);
+        }
+
         private static int Rank(string keyword)
         {
             if (Access.Contains(keyword.Split(' ')[0]))
@@ -86,7 +94,8 @@ namespace Nosfy.Engine
 
     /// <summary>
     /// Removes a keyword and the space after it. The fix derived from `forbid modifier M` removes
-    /// the flagged keyword; `remove M` removes M from a declaration's modifiers.
+    /// the flagged keyword; `remove modifier=M` and `remove access=A` remove M, or each word of
+    /// A, as in private_protected, from a declaration's modifiers.
     /// </summary>
     public sealed class RemoveModifierFix : FixAction
     {
@@ -98,16 +107,16 @@ namespace Nosfy.Engine
         {
         }
 
-        /// <summary>`remove M`: removes the keyword from the declaration at <paramref name="place"/>.</summary>
+        /// <summary>`remove modifier=M` or `remove access=A`: removes the keyword from the declaration at <paramref name="place"/>.</summary>
         public RemoveModifierFix(string keyword, FixPlace place)
         {
-            _keyword = keyword;
+            _keyword = keyword.Replace('_', ' ');
             _place = place;
         }
 
         public override IEnumerable<string?> Variants(Diagnostic diagnostic)
         {
-            if (diagnostic.Location.SourceTree?.GetRoot() is { } root && Keyword(root, diagnostic) is { } token && !token.IsKind(SyntaxKind.None))
+            if (diagnostic.Location.SourceTree?.GetRoot() is { } root && Keywords(root, diagnostic) is { Count: > 0 })
             {
                 yield return null;
             }
@@ -116,26 +125,31 @@ namespace Nosfy.Engine
         public override async Task<Document> ApplyAsync(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)
         {
             var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-            if (root == null || Keyword(root, diagnostic) is not { } token || token.IsKind(SyntaxKind.None))
+            if (root == null || Keywords(root, diagnostic) is not { Count: > 0 } tokens)
             {
                 return document;
             }
 
-            var change = new TextChange(TextSpan.FromBounds(token.SpanStart, token.FullSpan.End), "");
-            return await DeclarationSyntax.ChangeAsync(document, new[] { change }, cancellationToken).ConfigureAwait(false);
+            var changes = tokens.Select(token => new TextChange(TextSpan.FromBounds(token.SpanStart, token.FullSpan.End), "")).ToList();
+            return await DeclarationSyntax.ChangeAsync(document, changes, cancellationToken).ConfigureAwait(false);
         }
 
-        private SyntaxToken? Keyword(SyntaxNode root, Diagnostic diagnostic)
+        /// <summary>The keyword tokens to remove: the flagged one, or each word of the keyword; empty when the declaration doesn't write them all.</summary>
+        private List<SyntaxToken> Keywords(SyntaxNode root, Diagnostic diagnostic)
         {
             if (_keyword == null)
             {
                 var flagged = root.FindToken(diagnostic.Location.SourceSpan.Start);
-                return flagged.Span == diagnostic.Location.SourceSpan ? flagged : null;
+                return flagged.Span == diagnostic.Location.SourceSpan && !flagged.IsKind(SyntaxKind.None) ? new List<SyntaxToken> { flagged } : new List<SyntaxToken>();
             }
 
-            return DeclarationSyntax.For(root, diagnostic, _place) is { } declaration && Modifiers.ListOf(declaration) is { } modifiers
-                ? modifiers.FirstOrDefault(m => m.Text == _keyword)
-                : null;
+            if (DeclarationSyntax.For(root, diagnostic, _place) is not { } declaration || Modifiers.ListOf(declaration) is not { } modifiers)
+            {
+                return new List<SyntaxToken>();
+            }
+
+            var found = _keyword.Split(' ').Select(word => modifiers.FirstOrDefault(m => m.Text == word)).ToList();
+            return found.All(t => !t.IsKind(SyntaxKind.None)) ? found : new List<SyntaxToken>();
         }
     }
 

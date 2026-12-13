@@ -715,11 +715,23 @@ namespace Nosfy.Compiler.Language
             /// <summary>Where Modifier chooses one of its options.</summary>
             Modifier_Choice,
 
-            /// <summary>Modifier ::= Accessibility ^ | ...</summary>
-            Modifier_Accessibility,
+            /// <summary>Modifier ::= 'modifier' ^ '=' ModifierKeyword | ...</summary>
+            Modifier_Modifier,
 
-            /// <summary>Modifier ::= ... | ModifierKeyword ^</summary>
+            /// <summary>Modifier ::= 'modifier' '=' ^ ModifierKeyword | ...</summary>
+            Modifier_Modifier_Equals,
+
+            /// <summary>Modifier ::= 'modifier' '=' ModifierKeyword ^ | ...</summary>
             Modifier_ModifierKeyword,
+
+            /// <summary>Modifier ::= ... | 'access' ^ '=' Access</summary>
+            Modifier_Access,
+
+            /// <summary>Modifier ::= ... | 'access' '=' ^ Access</summary>
+            Modifier_Access_Equals,
+
+            /// <summary>Modifier ::= ... | 'access' '=' Access ^</summary>
+            Modifier_Equals_Access,
 
             /// <summary>Where ModifierKeyword chooses one of its options.</summary>
             ModifierKeyword_Choice,
@@ -2854,7 +2866,7 @@ namespace Nosfy.Compiler.Language
             public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
 
             /// <summary>The Modifier at the ^ in <c>FixAction ::= ... | 'add' Modifier ^ FixPlace? | ...</c>. Null when the parser stopped before it.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.Modifier? Modifier => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Modifier) is { } n ? global::Nosfy.Compiler.Language.NosfyGrammar.ModifierSyntax.Read(n) : null;
+            public global::Nosfy.Compiler.Language.NosfyGrammar.ModifierSyntax? Modifier => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Modifier) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.ModifierSyntax(n) : null;
 
             /// <summary>The FixPlace at the ^ in <c>FixAction ::= ... | 'add' Modifier FixPlace? ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.FixPlaceSyntax? FixPlace => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.FixPlace) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.FixPlaceSyntax(n) : null;
@@ -2886,7 +2898,7 @@ namespace Nosfy.Compiler.Language
             public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
 
             /// <summary>The Modifier at the ^ in <c>FixAction ::= ... | 'remove' Modifier ^ FixPlace? | ...</c>. Null when the parser stopped before it.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.Modifier? Modifier => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Modifier) is { } n ? global::Nosfy.Compiler.Language.NosfyGrammar.ModifierSyntax.Read(n) : null;
+            public global::Nosfy.Compiler.Language.NosfyGrammar.ModifierSyntax? Modifier => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Modifier) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.ModifierSyntax(n) : null;
 
             /// <summary>The FixPlace at the ^ in <c>FixAction ::= ... | 'remove' Modifier FixPlace? ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.FixPlaceSyntax? FixPlace => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.FixPlace) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.FixPlaceSyntax(n) : null;
@@ -3151,7 +3163,7 @@ namespace Nosfy.Compiler.Language
             public global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyGrammar.StringToken> Strings => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.FindAll("String"), leaf => new global::Nosfy.Compiler.Language.NosfyGrammar.StringToken(leaf)));
         }
 
-        /// <summary>A Modifier node: <c>Accessibility | ModifierKeyword</c></summary>
+        /// <summary>A Modifier node: <c>'modifier' '=' ModifierKeyword | 'access' '=' Access</c></summary>
         public sealed partial class ModifierSyntax
         {
             /// <summary>A view of <paramref name="node"/>, a Modifier node.</summary>
@@ -3163,61 +3175,53 @@ namespace Nosfy.Compiler.Language
             /// <summary>The view of <paramref name="element"/> when it is a Modifier node; otherwise null.</summary>
             public static ModifierSyntax? From(global::Nosfy.Compiler.Language.NosfyGrammar.Element? element) => element is global::Nosfy.Compiler.Language.NosfyGrammar.Node { Kind: global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Modifier } node ? new ModifierSyntax(node) : null;
 
-            /// <summary>The keyword the node holds.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.Modifier Value => Read(Node);
-
-            /// <summary>The keyword a Modifier node holds.</summary>
-            public static global::Nosfy.Compiler.Language.NosfyGrammar.Modifier Read(global::Nosfy.Compiler.Language.NosfyGrammar.Node node)
+            /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.ModifierChoice? Choice
             {
-                switch (node.Words())
+                get
                 {
-                    case "public": return global::Nosfy.Compiler.Language.NosfyGrammar.Modifier.Public;
-                    case "internal": return global::Nosfy.Compiler.Language.NosfyGrammar.Modifier.Internal;
-                    case "protected": return global::Nosfy.Compiler.Language.NosfyGrammar.Modifier.Protected;
-                    case "private": return global::Nosfy.Compiler.Language.NosfyGrammar.Modifier.Private;
-                    case "static": return global::Nosfy.Compiler.Language.NosfyGrammar.Modifier.Static;
-                    case "abstract": return global::Nosfy.Compiler.Language.NosfyGrammar.Modifier.Abstract;
-                    case "sealed": return global::Nosfy.Compiler.Language.NosfyGrammar.Modifier.Sealed;
-                    case "virtual": return global::Nosfy.Compiler.Language.NosfyGrammar.Modifier.Virtual;
-                    case "override": return global::Nosfy.Compiler.Language.NosfyGrammar.Modifier.Override;
-                    case "async": return global::Nosfy.Compiler.Language.NosfyGrammar.Modifier.Async;
-                    case "readonly": return global::Nosfy.Compiler.Language.NosfyGrammar.Modifier.Readonly;
-                    case "partial": return global::Nosfy.Compiler.Language.NosfyGrammar.Modifier.Partial;
-                    case "const": return global::Nosfy.Compiler.Language.NosfyGrammar.Modifier.Const;
-                    default: throw new global::System.InvalidOperationException("A Modifier node holds no keyword of Modifier: " + node.Words());
+                    if (Node.HasLeaf(0, "'modifier'"))
+                    {
+                        return new global::Nosfy.Compiler.Language.NosfyGrammar.ModifierChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.ModifierModifierSyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'access'"))
+                    {
+                        return new global::Nosfy.Compiler.Language.NosfyGrammar.ModifierChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.AccessModifierSyntax(Node));
+                    }
+
+                    return null;
                 }
             }
         }
 
-        /// <summary>The keywords of Modifier: <c>Accessibility | ModifierKeyword</c></summary>
-        public enum Modifier
+        /// <summary>The option a Modifier node holds: <c>'modifier' '=' ModifierKeyword | 'access' '=' Access</c></summary>
+        public union ModifierChoice(ModifierModifierSyntax, AccessModifierSyntax);
+
+        /// <summary>A Modifier node of the option <c>'modifier' '=' ModifierKeyword</c>.</summary>
+        public sealed partial class ModifierModifierSyntax
         {
-            /// <summary><c>'public'</c></summary>
-            Public,
-            /// <summary><c>'internal'</c></summary>
-            Internal,
-            /// <summary><c>'protected'</c></summary>
-            Protected,
-            /// <summary><c>'private'</c></summary>
-            Private,
-            /// <summary><c>'static'</c></summary>
-            Static,
-            /// <summary><c>'abstract'</c></summary>
-            Abstract,
-            /// <summary><c>'sealed'</c></summary>
-            Sealed,
-            /// <summary><c>'virtual'</c></summary>
-            Virtual,
-            /// <summary><c>'override'</c></summary>
-            Override,
-            /// <summary><c>'async'</c></summary>
-            Async,
-            /// <summary><c>'readonly'</c></summary>
-            Readonly,
-            /// <summary><c>'partial'</c></summary>
-            Partial,
-            /// <summary><c>'const'</c></summary>
-            Const,
+            /// <summary>A view of <paramref name="node"/>, a Modifier node.</summary>
+            public ModifierModifierSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
+
+            /// <summary>The node the view reads.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
+
+            /// <summary>The ModifierKeyword at the ^ in <c>Modifier ::= 'modifier' '=' ModifierKeyword ^ | ...</c>. Null when the parser stopped before it.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.ModifierKeyword? ModifierKeyword => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.ModifierKeyword) is { } n ? global::Nosfy.Compiler.Language.NosfyGrammar.ModifierKeywordSyntax.Read(n) : null;
+        }
+
+        /// <summary>A Modifier node of the option <c>'access' '=' Access</c>.</summary>
+        public sealed partial class AccessModifierSyntax
+        {
+            /// <summary>A view of <paramref name="node"/>, a Modifier node.</summary>
+            public AccessModifierSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
+
+            /// <summary>The node the view reads.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
+
+            /// <summary>The Access at the ^ in <c>Modifier ::= ... | 'access' '=' Access ^</c>. Null when the parser stopped before it.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.Access? Access => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Access) is { } n ? global::Nosfy.Compiler.Language.NosfyGrammar.AccessSyntax.Read(n) : null;
         }
 
         /// <summary>A ModifierKeyword node: <c>'static' | 'abstract' | 'sealed' | 'virtual' | 'override' | 'async' | 'readonly' | 'partial' | 'const'</c></summary>
@@ -6616,7 +6620,7 @@ namespace Nosfy.Compiler.Language
                             Parse_FixPlace(children, Position.FixAction_FixPlace);
                         }
                     }
-                    else if ((At(0, "'add'") && (At(1, "'abstract'") || At(1, "'async'") || At(1, "'const'") || At(1, "'internal'") || At(1, "'override'") || At(1, "'partial'") || At(1, "'private'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'virtual'"))))
+                    else if ((At(0, "'add'") && (At(1, "'access'") || At(1, "'modifier'"))))
                     {
                         Expect(children, "'add'", Position.FixAction_Add2);
                         Parse_Modifier(children, Position.FixAction_Add_Modifier);
@@ -6636,7 +6640,7 @@ namespace Nosfy.Compiler.Language
                             Parse_FixPlace(children, Position.FixAction_FixPlace3);
                         }
                     }
-                    else if ((At(0, "'remove'") && (At(1, "'abstract'") || At(1, "'async'") || At(1, "'const'") || At(1, "'internal'") || At(1, "'override'") || At(1, "'partial'") || At(1, "'private'") || At(1, "'protected'") || At(1, "'public'") || At(1, "'readonly'") || At(1, "'sealed'") || At(1, "'static'") || At(1, "'virtual'"))))
+                    else if ((At(0, "'remove'") && (At(1, "'access'") || At(1, "'modifier'"))))
                     {
                         Expect(children, "'remove'", Position.FixAction_Remove2);
                         Parse_Modifier(children, Position.FixAction_Remove_Modifier);
@@ -7457,27 +7461,31 @@ namespace Nosfy.Compiler.Language
                 into.Add(Make(Kind.Literals, children, from));
             }
 
-            // Modifier ::= Accessibility | ModifierKeyword
+            // Modifier ::= 'modifier' '=' ModifierKeyword | 'access' '=' Access
             private void Parse_Modifier(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
                 var children = new global::System.Collections.Generic.List<Element>();
                 try
                 {
-                    if (At(0, "'internal'") || At(0, "'private'") || At(0, "'protected'") || At(0, "'public'"))
+                    if (At(0, "'modifier'"))
                     {
-                        Parse_Accessibility(children, Position.Modifier_Accessibility);
-                    }
-                    else if (At(0, "'abstract'") || At(0, "'async'") || At(0, "'const'") || At(0, "'override'") || At(0, "'partial'") || At(0, "'readonly'") || At(0, "'sealed'") || At(0, "'static'") || At(0, "'virtual'"))
-                    {
+                        Expect(children, "'modifier'", Position.Modifier_Modifier);
+                        Expect(children, "'='", Position.Modifier_Modifier_Equals);
                         Parse_ModifierKeyword(children, Position.Modifier_ModifierKeyword);
+                    }
+                    else if (At(0, "'access'"))
+                    {
+                        Expect(children, "'access'", Position.Modifier_Access);
+                        Expect(children, "'='", Position.Modifier_Access_Equals);
+                        Parse_Access(children, Position.Modifier_Equals_Access);
                     }
                     else
                     {
                         throw new Failure(_pos, Position.Modifier_Choice, ExpectedLabel(Position.Modifier_Choice) ?? Join(static labels =>
                         {
-                            Expected_Accessibility(labels, Position.Modifier_Accessibility);
-                            Expected_ModifierKeyword(labels, Position.Modifier_ModifierKeyword);
+                            labels.Add(Label(Position.Modifier_Modifier, "'modifier'"));
+                            labels.Add(Label(Position.Modifier_Access, "'access'"));
                         }));
                     }
                 }
@@ -10043,40 +10051,8 @@ namespace Nosfy.Compiler.Language
                     }
                     else
                     {
-                        Expected_Accessibility(labels, Position.Modifier_Accessibility);
-                        Expected_ModifierKeyword(labels, Position.Modifier_ModifierKeyword);
-                    }
-                }
-            }
-
-            /// <summary>What a syntax error says was expected where ModifierKeyword starts, at <paramref name="at"/>.</summary>
-            private static void Expected_ModifierKeyword(global::System.Collections.Generic.List<string> labels, Position? at)
-            {
-                if (at is { } place && ExpectedLabel(place) is { } label)
-                {
-                    labels.Add(label);
-                }
-                else if (ExpectedLabel(Kind.ModifierKeyword) is { } production)
-                {
-                    labels.Add(production);
-                }
-                else
-                {
-                    if (ExpectedLabel(Position.ModifierKeyword_Choice) is { } label97)
-                    {
-                        labels.Add(label97);
-                    }
-                    else
-                    {
-                        labels.Add(Label(Position.ModifierKeyword_Static, "'static'"));
-                        labels.Add(Label(Position.ModifierKeyword_Abstract, "'abstract'"));
-                        labels.Add(Label(Position.ModifierKeyword_Sealed, "'sealed'"));
-                        labels.Add(Label(Position.ModifierKeyword_Virtual, "'virtual'"));
-                        labels.Add(Label(Position.ModifierKeyword_Override, "'override'"));
-                        labels.Add(Label(Position.ModifierKeyword_Async, "'async'"));
-                        labels.Add(Label(Position.ModifierKeyword_Readonly, "'readonly'"));
-                        labels.Add(Label(Position.ModifierKeyword_Partial, "'partial'"));
-                        labels.Add(Label(Position.ModifierKeyword_Const, "'const'"));
+                        labels.Add(Label(Position.Modifier_Modifier, "'modifier'"));
+                        labels.Add(Label(Position.Modifier_Access, "'access'"));
                     }
                 }
             }
@@ -10145,9 +10121,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.Part_Choice) is { } label98)
+                    if (ExpectedLabel(Position.Part_Choice) is { } label97)
                     {
-                        labels.Add(label98);
+                        labels.Add(label97);
                     }
                     else
                     {
@@ -10191,9 +10167,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.PatternPart_Choice) is { } label99)
+                    if (ExpectedLabel(Position.PatternPart_Choice) is { } label98)
                     {
-                        labels.Add(label99);
+                        labels.Add(label98);
                     }
                     else
                     {
@@ -10285,9 +10261,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.Effect_Choice) is { } label100)
+                    if (ExpectedLabel(Position.Effect_Choice) is { } label99)
                     {
-                        labels.Add(label100);
+                        labels.Add(label99);
                     }
                     else
                     {
@@ -10361,9 +10337,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.SelectorItem_Choice) is { } label101)
+                    if (ExpectedLabel(Position.SelectorItem_Choice) is { } label100)
                     {
-                        labels.Add(label101);
+                        labels.Add(label100);
                     }
                     else
                     {
@@ -10386,9 +10362,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.Setting_Choice) is { } label102)
+                    if (ExpectedLabel(Position.Setting_Choice) is { } label101)
                     {
-                        labels.Add(label102);
+                        labels.Add(label101);
                     }
                     else
                     {
@@ -10414,9 +10390,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.SymbolKind_Choice) is { } label103)
+                    if (ExpectedLabel(Position.SymbolKind_Choice) is { } label102)
                     {
-                        labels.Add(label103);
+                        labels.Add(label102);
                     }
                     else
                     {
@@ -10474,9 +10450,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.SymbolAlt_Choice) is { } label104)
+                    if (ExpectedLabel(Position.SymbolAlt_Choice) is { } label103)
                     {
-                        labels.Add(label104);
+                        labels.Add(label103);
                     }
                     else
                     {
@@ -10522,9 +10498,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.Template_Choice) is { } label105)
+                    if (ExpectedLabel(Position.Template_Choice) is { } label104)
                     {
-                        labels.Add(label105);
+                        labels.Add(label104);
                     }
                     else
                     {
@@ -10548,9 +10524,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.TypeArgument_Choice) is { } label106)
+                    if (ExpectedLabel(Position.TypeArgument_Choice) is { } label105)
                     {
-                        labels.Add(label106);
+                        labels.Add(label105);
                     }
                     else
                     {

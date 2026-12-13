@@ -1,4 +1,5 @@
-// `add K` and `remove K` change a declaration's modifiers.
+// `add modifier=K`, `add access=A`, `remove modifier=K` and `remove access=A`
+// change a declaration's modifiers, written as the filters that test them.
 // `add` puts the keyword in the usual order of C# modifiers.
 // An access keyword replaces the declaration's own.
 // Where a rule flags a declaration part, the declaration is the flagged one.
@@ -10,7 +11,7 @@ rule MOD001 "Public classes are sealed"
             where access=public
 
     fix "Make {declaration} internal"
-        add internal
+        add access=internal
 
         example "an access keyword replaces the declaration's own" ```
             public class [|Order|] { }
@@ -25,7 +26,7 @@ rule MOD002 "No Console in static code"
             where modifier=static
 
     fix "Make {member} an instance method"
-        remove static
+        remove modifier=static
 
         example "from the member around the reference" ```
             public class Greeter
@@ -37,5 +38,48 @@ rule MOD002 "No Console in static code"
             public class Greeter
             {
                 public void Greet() => System.Console.WriteLine("Hello");
+            }
+            ```
+
+rule MOD003 "Nested helpers are private protected"
+    require access=private_protected
+        on class
+            where is=nested suffix="Helper"
+
+    fix "Make {declaration} private protected"
+        add access=private_protected
+
+        example "both words replace the declaration's access" ```
+            public class Outer
+            {
+                internal class [|OrderHelper|] { }
+            }
+            ```
+        becomes ```
+            public class Outer
+            {
+                private protected class OrderHelper { }
+            }
+            ```
+
+rule MOD004 "Nested caches are private"
+    require access=private
+        on class
+            where suffix="Cache"
+
+    fix "Make {declaration} private"
+        remove access=private_protected
+        add access=private
+
+        example "both words come off" ```
+            public class Outer
+            {
+                private protected class [|OrderCache|] { }
+            }
+            ```
+        becomes ```
+            public class Outer
+            {
+                private class OrderCache { }
             }
             ```

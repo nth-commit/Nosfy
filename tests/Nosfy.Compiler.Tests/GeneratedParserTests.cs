@@ -196,7 +196,7 @@ namespace Nosfy.Compiler.Tests
                 "        where declared_in=System.*.Console.**\n" +
                 "        where is=M(.., int)\n" +
                 "    fix \"Make it public\"\n" +
-                "        add public to type\n" +
+                "        add access=public to type\n" +
                 "        substitute \"x\"\n" +
                 "        substitute `x`\n";
             var result = NosfyGrammar.Parse(Lexer.Lex(text, new List<NosfyDiagnostic>()));
@@ -237,7 +237,7 @@ namespace Nosfy.Compiler.Tests
             // Options that share a keyword, named by the keyword and what follows it.
             var actions = rule.RuleBody.Fixes.Single().FixBody!.FixActions.Select(a => a.Choice?.Value).ToList();
             var add = Assert.IsType<NosfyGrammar.AddModifierFixActionFixActionSyntax>(actions[0]);
-            Assert.Equal(NosfyGrammar.Modifier.Public, add.Modifier);
+            Assert.Equal("access = public", add.Modifier!.Node.Words());
             Assert.Equal("to type", add.FixPlace!.Node.Words());
             var rename = Assert.IsType<NosfyGrammar.SubstituteFixActionFixActionSyntax>(actions[1]);
             Assert.Equal("x", Assert.IsType<NosfyGrammar.StringToken>(rename.Template!.Choice?.Value).Text);

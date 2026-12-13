@@ -307,8 +307,8 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// A keyword of an <c>add</c> or <c>remove</c> fix action: a modifier or
-        /// an access keyword.
+        /// What an <c>add</c> or <c>remove</c> fix action writes or takes away,
+        /// in the form of a filter: <c>modifier=static</c> or <c>access=private</c>.
         /// </remarks>
         public sealed partial class ModifierSyntax
         {

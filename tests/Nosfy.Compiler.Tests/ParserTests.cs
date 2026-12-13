@@ -253,8 +253,10 @@ namespace Nosfy.Compiler.Tests
         [InlineData("add `[System.Obsolete(\"Use B\")]` to type", "add [System.Obsolete(\"Use B\")] to type")]
         [InlineData("remove attribute=System.Obsolete from type", "remove attribute=System.Obsolete from type")]
         [InlineData("remove attribute=any(System.Obsolete)", "remove attribute=any(System.Obsolete) Default")]
-        [InlineData("add sealed to member", "add sealed to member")]
-        [InlineData("remove static", "remove static Default")]
+        [InlineData("add modifier=sealed to member", "add modifier=sealed to member")]
+        [InlineData("remove modifier=static", "remove modifier=static Default")]
+        [InlineData("add access=private_protected", "add access=private_protected Default")]
+        [InlineData("remove access=internal from type", "remove access=internal from type")]
         [InlineData("substitute \"{name}Async\"", "substitute {name}Async")]
         [InlineData("substitute `global::System.Console.Out`", "substitute global::System.Console.Out")]
         [InlineData("substitute ```\n            global::System.Console.Out.Flush()\n            ```", "substitute global::System.Console.Out.Flush()\n")]
@@ -277,7 +279,7 @@ namespace Nosfy.Compiler.Tests
                 "    fix \"Seal it\"\n" +
                 "        example \"open\" file=\"C.cs\" ```\n            class C { }\n            ```\n" +
                 "        becomes ```\n            sealed class C { }\n            ```\n" +
-                "    fix \"Other\"\n        add sealed\n" +
+                "    fix \"Other\"\n        add modifier=sealed\n" +
                 "        example 1\n        becomes ```\n            sealed class C { }\n            ```\n");
 
             Assert.Empty(result.Diagnostics.Select(d => d.Message));
@@ -324,10 +326,11 @@ namespace Nosfy.Compiler.Tests
         }
 
         [Theory]
-        [InlineData("add", "Expected C# between backticks, as in 'add `[System.Obsolete]`' or a modifier, found the end of the line")]
+        [InlineData("add", "Expected C# between backticks, as in 'add `[System.Obsolete]`' or 'modifier=' or 'access=', found the end of the line")]
+        [InlineData("add static", "Expected C# between backticks, as in 'add `[System.Obsolete]`' or 'modifier=' or 'access=', found 'static'; write 'add modifier=static'")]
         [InlineData("substitute 42", "Expected a new name in quotes, C# between backticks, or a code block, found number 42")]
-        [InlineData("remove", "Expected 'attribute=', as in 'remove attribute=System.Obsolete' or a modifier, found the end of the line")]
-        [InlineData("add sealed to nowhere", "Expected 'member' or 'type', found identifier 'nowhere'")]
+        [InlineData("remove", "Expected 'attribute=', as in 'remove attribute=System.Obsolete' or 'modifier=' or 'access=', found the end of the line")]
+        [InlineData("add modifier=sealed to nowhere", "Expected 'member' or 'type', found identifier 'nowhere'")]
         [InlineData("frob", "Expected a fix action ('substitute', 'add', 'remove' or 'custom'), found identifier 'frob'")]
         public void Reports_fix_action_errors(string action, string message)
         {
@@ -377,8 +380,8 @@ namespace Nosfy.Compiler.Tests
         {
             NosfyGrammar.AddCodeFixActionFixActionSyntax a => $"add {Text(a.Template!)} {Place(a.FixPlace)}",
             NosfyGrammar.RemoveAttributeFixActionFixActionSyntax a => $"remove attribute={a.SymbolTest} {Place(a.FixPlace)}",
-            NosfyGrammar.AddModifierFixActionFixActionSyntax a => $"add {a.Modifier.ToString()!.ToLowerInvariant()} {Place(a.FixPlace)}",
-            NosfyGrammar.RemoveModifierFixActionFixActionSyntax a => $"remove {a.Modifier.ToString()!.ToLowerInvariant()} {Place(a.FixPlace)}",
+            NosfyGrammar.AddModifierFixActionFixActionSyntax a => $"add {a.Modifier!.Node.Words().Replace(" ", "")} {Place(a.FixPlace)}",
+            NosfyGrammar.RemoveModifierFixActionFixActionSyntax a => $"remove {a.Modifier!.Node.Words().Replace(" ", "")} {Place(a.FixPlace)}",
             NosfyGrammar.SubstituteFixActionFixActionSyntax a => $"substitute {Text(a.Template!)}",
             NosfyGrammar.CustomFixActionFixActionSyntax a => $"custom {a.Identifier!.Text}",
             null => "(error)",

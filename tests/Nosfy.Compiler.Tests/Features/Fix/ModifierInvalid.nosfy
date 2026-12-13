@@ -1,0 +1,13 @@
+// A fix action writes what it adds or removes as the filter that tests it:
+// 'add modifier=static', 'remove access=public'. A keyword alone is an error
+// that shows that form.
+
+rule MDI001 "A modifier keyword alone after 'add'"
+    forbid reference System.Console
+    fix "Make it static"
+        add static
+
+rule MDI002 "An access keyword alone after 'remove'"
+    forbid reference System.Console
+    fix "Drop public"
+        remove public

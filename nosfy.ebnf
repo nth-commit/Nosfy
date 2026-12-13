@@ -126,7 +126,8 @@ Access          ::= Accessibility | 'private_protected' | 'protected_internal'
 
 Accessibility   ::= 'public' | 'internal' | 'protected' | 'private'
 
-Modifier        ::= Accessibility | ModifierKeyword
+Modifier        ::= 'modifier' '=' ModifierKeyword
+                  | 'access' '=' Access
 
 
 /* ------------------------------------------------------------------ */

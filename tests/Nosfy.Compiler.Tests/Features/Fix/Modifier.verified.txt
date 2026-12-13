@@ -1,17 +1,33 @@
-reported MOD001 (warning) (16,28): Public classes are sealed
-  16 |             public class [|Order|] { }
+reported MOD001 (warning) (17,28): Public classes are sealed
+  17 |             public class [|Order|] { }
      |                            ^^^^^
 
-reported MOD002 (warning) (33,56): No Console in static code
-  33 |                 public static void Greet() => System.[|Console|].WriteLine("Hello");
+reported MOD002 (warning) (34,56): No Console in static code
+  34 |                 public static void Greet() => System.[|Console|].WriteLine("Hello");
      |                                                        ^^^^^^^
 
-fixed MOD001 (16,28): Make Order internal
-  16 |             public class [|Order|] { }
+reported MOD003 (warning) (55,34): Nested helpers are private protected
+  55 |                 internal class [|OrderHelper|] { }
+     |                                  ^^^^^^^^^^^
+
+reported MOD004 (warning) (77,43): Nested caches are private
+  77 |                 private protected class [|OrderCache|] { }
+     |                                           ^^^^^^^^^^
+
+fixed MOD001 (17,28): Make Order internal
+  17 |             public class [|Order|] { }
      |                            ^^^^^
 
-fixed MOD002 (33,56): Make Greeter.Greet() an instance method
-  33 |                 public static void Greet() => System.[|Console|].WriteLine("Hello");
+fixed MOD002 (34,56): Make Greeter.Greet() an instance method
+  34 |                 public static void Greet() => System.[|Console|].WriteLine("Hello");
      |                                                        ^^^^^^^
 
-Examples: 2 passed, 0 failed.
+fixed MOD003 (55,34): Make Outer.OrderHelper private protected
+  55 |                 internal class [|OrderHelper|] { }
+     |                                  ^^^^^^^^^^^
+
+fixed MOD004 (77,43): Make Outer.OrderCache private
+  77 |                 private protected class [|OrderCache|] { }
+     |                                           ^^^^^^^^^^
+
+Examples: 4 passed, 0 failed.

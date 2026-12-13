@@ -63,7 +63,7 @@ namespace Nosfy.Compiler.Language
             Kind.FixAction => "a fix action ('substitute', 'add', 'remove' or 'custom')",
             Kind.FixPlace => "'to member', 'to type', 'from member' or 'from type'",
             Kind.Template => "a new name in quotes, C# between backticks, or a code block",
-            Kind.Modifier => "a modifier",
+            Kind.Modifier => "'modifier=' or 'access='",
             Kind.Capitalization => "pascal_case, camel_case, all_upper, all_lower or first_word_upper",
             Kind.Facet => "'prefix=', 'suffix=', 'word=' or 'capitalization='",
             Kind.Literals => "a string, as in \"Async\"",
@@ -166,7 +166,12 @@ namespace Nosfy.Compiler.Language
             }
 
             var word = FoundWord(report.Found);
-            if (word == "$")
+            if (TokenBefore(error) is { Text: "add" or "remove" } fixVerb && word is { } keyword && OldFixKeyword(keyword) is { } fixKey)
+            {
+                // The earlier 'add static' and 'remove public': a fix action writes what it adds or removes as the filter that tests it.
+                report = report.With(report.Span, $"{report.Message}; write '{fixVerb.Text} {fixKey}={keyword}'");
+            }
+            else if (word == "$")
             {
                 report = report.With(report.Span, $"{report.Message}; a type variable such as '$T' stands for a type argument, as in 'IHandler<$T>'");
             }
@@ -358,6 +363,14 @@ namespace Nosfy.Compiler.Language
 
             return found.Length > 2 && found[0] == '\'' && found[found.Length - 1] == '\'' ? found.Substring(1, found.Length - 2) : null;
         }
+
+        /// <summary>The key a modifier or access keyword goes after, as in 'modifier' for 'static'; null for any other word.</summary>
+        private static string? OldFixKeyword(string word) => word switch
+        {
+            "static" or "abstract" or "sealed" or "virtual" or "override" or "async" or "readonly" or "partial" or "const" => "modifier",
+            "public" or "internal" or "protected" or "private" or "private_protected" or "protected_internal" => "access",
+            _ => null,
+        };
 
         /// <summary>The kinds of symbol a clause or 'is=' names.</summary>
         private static readonly System.Collections.Immutable.ImmutableHashSet<string> Kinds = System.Collections.Immutable.ImmutableHashSet.Create(

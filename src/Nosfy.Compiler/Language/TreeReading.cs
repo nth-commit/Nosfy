@@ -245,6 +245,6 @@ namespace Nosfy.Compiler.Language
 
         /// <summary>The modifier keyword in a node that holds a Modifier, as written; null when the parser found none.</summary>
         public static string? ModifierText(Node node) =>
-            node.First(Kind.Modifier) is { } modifier ? modifier.Words() : null;
+            node.First(Kind.Modifier) is { } modifier && (modifier.First(Kind.ModifierKeyword) ?? modifier.First(Kind.Access)) is { } value ? value.Words() : null;
     }
 }
