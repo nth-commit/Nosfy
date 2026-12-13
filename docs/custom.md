@@ -6,7 +6,7 @@ When a condition or fix can't be written in Nosfy, `custom=` or `custom` calls a
 rule MIN004 "Await tasks in async code"
     message "{member} blocks on {symbol}; await the task instead"
 
-    forbid reference System.Threading.Tasks.Task<_>.Result or System.Threading.Tasks.Task.Wait
+    forbid reference System.Threading.Tasks.Task<_>.Result|System.Threading.Tasks.Task.Wait
         where custom=InAsyncCode
 
     fix "Await the task"

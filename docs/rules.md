@@ -97,7 +97,7 @@ forbid reference type
     where not modifier=static
 ```
 
-Each clause takes a kind or a name after its word, and `|` or `or` joins alternatives on its line. A `where` takes [filters](conditions.md#filters). `on` lines are alternatives (OR): `on field` and `on local` check both. Every other clause holds (AND), and so do two clauses of one word: `inside Contoso.Api` and `inside method` hold when some declaration around the occurrence is in `Contoso.Api` and some declaration, maybe another, is a method. `not inside A` and `not inside B` hold when neither is around. A `where` indented under a clause describes the same declaration as the clause's line.
+Each clause takes a kind, a name or a selector after its word, and `|` joins alternatives on its line. A `where` takes [filters](conditions.md#filters). `on` lines are alternatives (OR): `on field` and `on local` check both. Every other clause holds (AND), and so do two clauses of one word: `inside Contoso.Api` and `inside method` hold when some declaration around the occurrence is in `Contoso.Api` and some declaration, maybe another, is a method. `not inside A` and `not inside B` hold when neither is around. A `where` indented under a clause describes the same declaration as the clause's line.
 
 | Clause | Holds when |
 |---|---|

@@ -76,8 +76,10 @@ Other effects have no derived fix and need actions: `forbid reference`, `forbid 
 | ``substitute `C#` `` | On a rule that flags references, replaces the reference with the template |
 | ``add `[A]` `` | Adds the attributes the brackets hold |
 | `remove attribute=A` | Removes each `A`, and with `any(A)` each attribute derived from it |
-| `add M` | Adds the modifier keyword `M` |
-| `remove M` | Removes the modifier keyword `M` |
+| `add modifier=K` | Adds the modifier keyword `K` |
+| `remove modifier=K` | Removes the modifier keyword `K` |
+| `add access=A` | Writes `A` in place of the declaration's access keywords |
+| `remove access=A` | Removes the access keywords of `A` |
 | `custom Name` | Calls a C# method in the analyzers project. See [Custom fixes](custom.md#custom-fixes) |
 
 A fix's actions apply in order, as one code action. Each action gets the diagnostic moved past the code the actions before it changed. The fix is offered where every action is.
@@ -119,15 +121,17 @@ add `[global::System.Diagnostics.DebuggerNonUserCode]` to type
 
 `add` takes a code template, as `substitute` does: C# between backticks, or a code block on the lines under it. The template holds one pair of attribute brackets with one attribute, or several separated by commas, as C# writes them. It takes the template's placeholders and `$todo`. A second pair of brackets is an error; put every attribute in one pair. A string after `add` is an error that asks for backticks. The fix puts the attributes in brackets of their own, after the declaration's other attributes, on a line of its own when the declaration starts its line.
 
-### remove attribute=A, add M, remove M
+### remove attribute=A, add modifier=K, add access=A
 
 - `remove attribute=A` removes each `A` on the declaration, and the brackets left empty. `remove attribute=any(A)` also removes the attributes deriving from `A`. As in C#, the name may leave out the `Attribute` suffix. It is offered where the declaration has an attribute written with `A`'s simple name.
-- `add M` adds `M` in the usual order of C# modifiers. An access keyword replaces the declaration's own. It is offered where the declaration lacks `M`.
-- `remove M` removes `M` and the space after it, where the declaration has it.
+- `add modifier=K` adds `K` in the usual order of C# modifiers. It is offered where the declaration lacks `K`.
+- `add access=A` replaces the declaration's access keywords with `A`, as `add access=private_protected` writes `private protected`. It is offered where the declaration's access differs.
+- `remove modifier=K` and `remove access=A` remove the keywords and the space after each, where the declaration has them.
+- The values are written as in a filter, so a fix action reads like the test it undoes. `add static`, the form of earlier versions, is an error that suggests `add modifier=static`.
 
 ### Where add and remove act
 
-``add `[A]` ``, `remove attribute=A`, `add M` and `remove M` change the flagged declaration. For a rule that flags references or conversions, they change a declaration around the occurrence, named after the action:
+``add `[A]` ``, `remove attribute=A`, `add modifier=` and `remove modifier=`, with `access=` as well, change the flagged declaration. For a rule that flags references or conversions, they change a declaration around the occurrence, named after the action:
 
 | After `add` | After `remove` | Declaration |
 |---|---|---|

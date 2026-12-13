@@ -11,7 +11,7 @@ Terms used throughout:
 - **Owning declaration**: the declaration a declaration part belongs to.
 - **Subject**: the thing a condition tests: a symbol, a declaration, a type or the occurrence itself.
 - **Filter**: one condition that holds or doesn't hold for a subject, written `key=value`, such as `modifier=static`, `is=System.Console` or `return=bool`, or a declared selector's name alone, such as `Controller`.
-- **Symbol test**: a value that tests a symbol or a type, such as `System.Console`, `any(System.Exception)` or `class|struct`. `is=`, `attribute=`, `return=`, `base=` and `declared_in=` take one, and so do type arguments, parameter list entries and the subjects of an occurrence.
+- **Symbol test**: a value that tests a symbol or a type, such as `System.Console`, `any(System.Exception)` or `class|struct`. `is=`, `attribute=`, `return=`, `type=`, `base=` and `declared_in=` take one, and so do type arguments, parameter list entries and the subjects of an occurrence.
 - **Clause**: a line under the verb that starts with a clause word (`on`, `inside`, `not inside`, `via`, `not via`, `where`, `not where`) and says where the occurrence is.
 - **Code as written**: `modifier=` checks the keywords a declaration writes, not what C# implies. `modifier=static` doesn't hold for a const. A symbol from a referenced assembly has no text, so it writes what the compiler records, less what C# implies. `access=` is the exception: it is the accessibility C# works out (section 6.9).
 - "Is an error" means the compiler reports a diagnostic and generates no analyzer for the file. Section 12 gives each error's ID and message.
@@ -302,7 +302,8 @@ Edge cases:
 | `.` | Separates name segments |
 | `*`, `**` | Glob segments in a name; `*` and `?` in a file glob |
 | `<…>` | Type arguments |
-| `_` | Any symbol or type; any one type argument or parameter |
+| `_` | Any one type argument or parameter |
+| `any` | Any symbol, after `is=` or on an occurrence's or clause's line |
 | `$T` | A type variable |
 | `(…)` | A parameter list. After `any`, `base`, `not` and `declared_in`, a symbol test |
 | `..` | Any run of parameters |
@@ -661,7 +662,7 @@ The word after the verb names what the rule flags. A selector or a bare name nev
 forbid reference System.DateTime.Now|System.DateTime.UtcNow
 ```
 
-Flags each reference to a symbol that matches C. C is a symbol test (section 6.0), and its alternatives may also be joined with `or`. An unindented `where` filters the referenced symbol further:
+Flags each reference to a symbol that matches C. C is a symbol test (section 6.0), so a selector's name is one, and its alternatives are joined with `|`. `or` there is an error that suggests `|`. An unindented `where` filters the referenced symbol further:
 
 ```text
 forbid reference type
@@ -694,7 +695,7 @@ Edge cases:
 
 - A type name in C matches that type only, not its subtypes. Write `any(X)` to include them.
 - A member name in C matches the member and its overrides, and an interface member's implementations (section 6.1).
-- A selector in C is an error that suggests `where is=` (section 13 lists selectors on clause and occurrence lines as deferred).
+- A selector's name in C holds for the symbols its filters hold for: `forbid reference DataAccess`.
 - A reference to a member is not a reference to its type. `store.Save()` references `Save`, so `reference Contoso.Store` doesn't flag it.
 - One place is reported once per rule, for the first symbol there that matches.
 - `dynamic`, reflection, the types of implicitly typed lambda parameters, the `Dispose` behind `using`, and generated code are out of reach. Names in documentation comments are not references.
@@ -879,7 +880,7 @@ An effect whose `on` lines, with the `is=`, `base=` and `parameters=` filters an
 
 ### 5.4 Clauses
 
-Clause words say where the occurrence is. Each clause is a line under the verb. A clause line holds a kind or a name, with `|` or `or` between alternatives, and the `where` lines indented under it filter what it names. A `where` line holds filters (section 7).
+Clause words say where the occurrence is. Each clause is a line under the verb. A clause line holds a kind, a name or a selector, with `|` between alternatives, and the `where` lines indented under it filter what it names. A `where` line holds filters (section 7).
 
 | Clause | Holds when | Repeated lines | Subject of a `where` under it | Occurrences |
 | --- | --- | --- | --- | --- |
@@ -899,7 +900,7 @@ Edge cases:
 - A name on a clause line may carry a parameter list, as it names an overload: `via System.String.Join(.., char, ..)`.
 - `any` on a clause line holds for any declaration.
 - A filter on a clause line, as in `on property returns bool`, is an error that suggests `where`.
-- A selector on a clause line is an error that suggests `where is=` (section 13).
+- A selector's name on a clause line holds for the declarations its filters hold for: `inside Controller`, `on Handler`.
 - `not` goes before `inside`, `via` and `where`, and negates the whole clause. `not on D` is an error that suggests `not where is=D`, since `on` lines are alternatives.
 - `inside not D` is an error that suggests `not inside D`.
 - `outside`, a clause word of earlier versions, is not a word of the language, and gets the parser's usual error.
@@ -963,7 +964,7 @@ Edge cases:
 - D may be a namespace name or glob. `inside Contoso.Api` holds in `Contoso.Api.Orders` too, since the namespace `Contoso.Api` contains it.
 - The global namespace is not a declaration, so `inside any` holds for anything inside a type or a named namespace.
 - `inside not …` is an error that suggests `not inside …`: every occurrence is inside some declaration that fails a test, such as a namespace around it.
-- `not inside A or B` holds when no declaration around the occurrence matches A or B, as two `not inside` lines do.
+- `not inside A|B` holds when no declaration around the occurrence matches A or B, as two `not inside` lines do.
 - `inside D` with `not where F` under it holds inside a declaration that matches D and not F.
 - In a `where` under `inside` and `not inside`, including in a selector used there, `file="G"` tests the document the occurrence is written in: the document of the part of each declaration around it. A namespace or partial type declared in other documents too doesn't bring them along.
 - `inside expression` and `not inside expression` are covered in section 5.6.
@@ -1029,7 +1030,8 @@ Edge cases:
 | `base=X`, `base(X)` | Each base type of the subject |
 | `any(X)` | The subject, then each base type |
 | `declared_in=X`, `declared_in(X)` | Each declaration around the subject symbol |
-| `return=X` | The subject's type |
+| `return=X` | The subject's return type |
+| `type=X` | The type the subject holds |
 | `attribute=X` | Each attribute class on the subject |
 | A type argument | That type argument |
 | A parameter list entry | That parameter's type |
@@ -1086,7 +1088,8 @@ A condition is made of filters, on `where` lines and in selectors (section 7), a
 | `access=` | Has the accessibility | Keywords | 6.9 |
 | `prefix=`, `suffix=`, `word=`, `capitalization=` | Has a name that matches | Strings, keywords | 6.12 |
 | `file=` | Is declared in a matching document | Globs | 6.13 |
-| `return=` | Has a type (return, property, field, parameter, local) that matches | A type test | 6.7 |
+| `return=` | Is a method, local function or delegate whose return type matches | A type test | 6.7 |
+| `type=` | Is a property, field, parameter, local or event whose type matches | A type test | 6.7 |
 | `base=` | Has a base class or interface, at any depth, that matches | A type test | 6.5 |
 | `declared_in=` | Is declared in a namespace or type that matches | A symbol test | 6.6 |
 | `parameters=` | Has a parameter list that matches | A parameter list | 6.4 |
@@ -1112,14 +1115,14 @@ One grammar tests a symbol or a type wherever a value holds one:
 | `base(T)` | Derives from T or implements it, at any depth, and is not T (section 6.5) |
 | `not(T)` | Doesn't match T |
 | `declared_in(P)` | Is declared in a namespace or type matching P (section 6.6) |
-| `_` | Is anything |
-| `any` | Is anything |
+| `any` | Is anything. In a type argument or a parameter list, `_` is written instead, and `any` there is an error that suggests `_` |
+| `_` | Is any type, in a type argument or a parameter list. Elsewhere it is an error that suggests `any` |
 | `$T` | Binds a type variable, where one may bind (section 5.7) |
 | `class`, `method`, `nested`, … | Is of that kind (section 6.8) |
 | A selector name | Matches the selector (section 6.15). Only as a whole value or one alternative of it, not inside `<…>` |
 | `M(A, ..)` | Is a method, constructor or indexer named M with those parameters (section 6.4) |
 
-It is used in `is=` and `declared_in=` values; in `attribute=`, `return=` and `base=` values, which test a type; in type arguments and parameter list entries; on the line of `forbid reference` and on both sides of a conversion; and on clause lines, without selectors.
+It is used in `is=` and `declared_in=` values; in `attribute=`, `return=`, `type=` and `base=` values, which test a type; in type arguments and parameter list entries; on the line of `forbid reference` and on both sides of a conversion; and on clause lines, without selectors.
 
 A type test is a symbol test in a position that tests a type. There, a member name or member kind, such as `method`, is an error: `'return=' tests a type, and 'method' is a kind of member`.
 
@@ -1259,20 +1262,22 @@ Edge cases:
 - A selector in the value refines the declaration around the symbol, and each declaration around it is tested on its own: `declared_in=OrdersConstructor`, with `selector OrdersConstructor = is=constructor declared_in=Contoso.Orders`.
 - The global namespace is not a declaration, so `not declared_in=any` holds for a top-level type.
 
-### 6.7 `return=`
+### 6.7 `return=` and `type=`
 
 ```text
-return=bool
 return=any(System.Threading.Tasks.Task)|System.Threading.Tasks.ValueTask|System.Threading.Tasks.ValueTask<_>
 return=AbstractClass
+type=bool
 ```
 
-`return=X` holds when the type of the subject matches X: a method's return type, or the type of a property, field, parameter or local. X is a type test, so `|` gives alternatives and a selector name gives several filters of the type.
+`return=X` holds when the subject is a method, local function or delegate whose return type matches X. `type=X` holds when the subject is a property, field, parameter, local or event whose type matches X. X is a type test, so `|` gives alternatives and a selector name gives several filters of the type.
 
 Edge cases:
 
-- Constructors, destructors, events and types have no type to test, so `return=` doesn't hold for them.
-- `return=System.Array` doesn't hold for `int[]`. Write `return=any(System.Array)`.
+- Constructors, destructors and types have neither, so neither key holds for them.
+- When the filters beside the key leave only kinds the key doesn't test, the key is an error (NOSFY003) that suggests the other: `on property` with `where return=bool` gives `'return=' tests what a method, local function or delegate returns, and these declarations are properties; for the type a property, field, parameter, local or event holds, write 'type=bool'`.
+- A subject that can be of both kinds, as `on member`, keeps the key, and it holds only for the kinds it tests. A selector over both writes `return=int or type=int`.
+- `type=System.Array` doesn't hold for `int[]`. Write `type=any(System.Array)`.
 - `return=System.Threading.Tasks.Task` doesn't hold for `Task<int>`, and the example runner warns (NOSFY014, section 6.1).
 - A member kind in the value, as `return=method`, is an error.
 
@@ -1530,7 +1535,7 @@ Edge cases:
 - A selector's `declared_in=` tests where the subject symbol is declared, in every position.
 - `where S` and `where is=S` mean the same. The docs write `where S`, and keep `is=` for a value with other alternatives.
 - A name alone as a filter that no selector has is an error. A dotted name or a glob, as in `where System.Exception`, and an alias, suggest `is=`.
-- A selector name is a whole value or one alternative of it. Inside `<…>`, in a parameter list, on a clause line and on the line of `forbid reference` it is an error.
+- A selector name is a whole value or one alternative of it. It also stands on an occurrence's line, a clause's line and either side of a conversion. Inside `<…>` and in a parameter list it is an error.
 
 ## 7. Logic
 
@@ -1566,7 +1571,7 @@ Edge cases:
 - Each side of `or` is one filter. A line with `or` and another filter beside it, as in `where is=method or is=property access=public`, is an error that suggests a selector for each alternative: it would read two ways.
 - `or` binds the whole line, so `not where A or B` holds when neither A nor B does, and `where not A or B` holds when A doesn't or B does.
 - Alternatives of one key may use either form. `where is=method or is=property` means the same as `where is=method|property`; the docs write `|`.
-- On clause lines and the line of `forbid reference`, `or` joins symbol tests, as `|` does: `not inside Contoso.**.Composition or Contoso.**.Infrastructure`.
+- On an occurrence's or a clause's line, `or` is an error that suggests `|`: `not inside Contoso.**.Composition|Contoso.**.Infrastructure`.
 - A `custom=` that takes a `Reference` can't be a side of `or` (section 6.14).
 
 ### 7.3 `not` and `not where`
@@ -1690,8 +1695,10 @@ Edge cases:
 | --- | --- |
 | `substitute "{name}Async"` | On a rule that flags declarations by their names, files or base types: renames the owning declaration across the solution. The string is the new name; `{name}` is the current one |
 | ``substitute `…` ``, or `substitute` and a C# block | On a `reference` rule: replaces the flagged reference with the C# |
-| `add M` | Adds the modifier keyword M |
-| `remove M` | Removes the modifier keyword M |
+| `add modifier=K` | Adds the modifier keyword K |
+| `remove modifier=K` | Removes the modifier keyword K |
+| `add access=A` | Writes A in place of the declaration's access keywords |
+| `remove access=A` | Removes the access keywords of A |
 | ``add `[C#]` ``, or `add` and a C# block | Adds the attributes the template's brackets hold |
 | `remove attribute=A` | Removes each attribute A, and with `any(A)` each one deriving from A |
 | `custom M` | Calls `static Task<Document> M(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)` |
@@ -1717,10 +1724,11 @@ Edge cases:
 - `substitute` on a rule that flags attributes or modifiers is an error. On a `conversion` rule it is NOSFY002; a `custom` fix writes the change.
 - A rename by `substitute` is a string. It can't contain `$todo`, `{symbol}` or `{member}`, and the result must be a C# name.
 - A replacement by `substitute` replaces the code the reference writes: a call with its arguments, a member access with its receiver, a type name with what qualifies it. It isn't offered in a using directive or after `?.`.
-- M in `add M` and `remove M` is `public`, `internal`, `protected`, `private`, or one of the keywords of `modifier=`. An added access keyword replaces the declaration's own.
+- K in `add modifier=K` and `remove modifier=K` is one of the keywords of `modifier=`. A in `add access=A` and `remove access=A` is one of the keywords of `access=`, so `add access=private_protected` writes `private protected`. An added access replaces the declaration's own.
+- `add static`, `remove public` and the other keyword-only forms of earlier versions are errors that suggest `add modifier=static` and `remove access=public`.
 - `add` takes a code template, as `substitute` does. The template holds one pair of attribute brackets with one attribute, or several separated by commas. It takes the template's placeholders and `$todo`. Aliases don't apply inside it. A second pair of brackets is an error, and so are empty brackets. A string after `add` is an error that asks for backticks. `add [C#]`, the form of earlier versions, is an error that asks for backticks.
 - `remove attribute=A` takes a type test, as `attribute=` does in a filter. It is offered where the declaration has an attribute written with A's simple name.
-- `add M` is offered where the declaration lacks M. `remove M` is offered where it has it.
+- `add modifier=K` and `add access=A` are offered where the declaration lacks the keywords. `remove modifier=K` and `remove access=A` are offered where it has them.
 
 ### 9.3 Fix places
 
@@ -1729,7 +1737,7 @@ fix "Mark {member} as reviewed"
     add `[global::Annotations.Reviewed]` to member
 
 fix "Make the type static"
-    add static to type
+    add modifier=static to type
 ```
 
 For a declaration part, `add` and `remove` act on the owning declaration. For a `reference` or `conversion` rule, they act on a declaration around the occurrence:
@@ -1952,6 +1960,7 @@ Filter          ::= 'not' Filter
                   | 'is' '=' SymbolTest
                   | 'attribute' '=' SymbolTest
                   | 'return' '=' SymbolTest
+                  | 'type' '=' SymbolTest
                   | 'base' '=' SymbolTest
                   | 'declared_in' '=' SymbolTest
                   | 'parameters' '=' Parameters
@@ -1967,7 +1976,8 @@ ModifierKeyword ::= 'static' | 'abstract' | 'sealed' | 'virtual' | 'override'
 Accesses        ::= '|'? Access ( '|' Access )*
 Access          ::= Accessibility | 'private_protected' | 'protected_internal'
 Accessibility   ::= 'public' | 'internal' | 'protected' | 'private'
-Modifier        ::= Accessibility | ModifierKeyword
+Modifier        ::= 'modifier' '=' ModifierKeyword
+                  | 'access' '=' Access
 
 /* Symbol and type tests */
 SymbolTest      ::= '|'? SymbolAlt ( '|' SymbolAlt )*
@@ -2054,7 +2064,7 @@ Tokens:
 
 The rule ID is an `IDENT`; its form is checked after parsing. Inside parentheses, after a `|` that ends a line, and before a line that starts with `|`, the lexer emits no layout tokens when the next line is indented deeper than the line the value starts on.
 
-The grammar accepts some text that later checks reject. Those checks are in section 12, among them: the order of a rule's lines, which clauses go with which occurrence, where an unindented `where` stands, a selector or a filter on a clause line, a type test that holds a member kind, a line with `or` and other filters, a `not` inside `base()`, `any()` or `declared_in()`, `inside not` and `not on`, one value in an occurrence's `attribute=`, `modifier=`, `access=` and `file=`, `custom=` positions, spaces in values, a string after `add`, type arguments and type variables where they aren't supported, and placeholder use.
+The grammar accepts some text that later checks reject. Those checks are in section 12, among them: the order of a rule's lines, which clauses go with which occurrence, where an unindented `where` stands, a filter on a clause line, `or` on an occurrence's or a clause's line, `_` and `any` out of place, the keyword-only fix actions of earlier versions, `return=` and `type=` on the wrong kinds, a type test that holds a member kind, a line with `or` and other filters, a `not` inside `base()`, `any()` or `declared_in()`, `inside not` and `not on`, one value in an occurrence's `attribute=`, `modifier=`, `access=` and `file=`, `custom=` positions, spaces in values, a string after `add`, type arguments and type variables where they aren't supported, and placeholder use.
 
 ## 12. Diagnostics
 
@@ -2143,7 +2153,12 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | A kind alone on a line under the verb, as in `method` | NOSFY001 | `Expected a clause: …, found 'method'; a kind goes after a clause word, as in 'on method'`; under `reference` or `conversion`, `as in 'inside method'` || A line under the verb that isn't a clause | NOSFY001 | `Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found 'method'` |
 | A `not` before a filter under the verb | NOSFY001 | `…; 'not' goes before 'inside', 'via' or 'where'; to negate a filter, write it after 'where', as in 'where not modifier=static'` |
 | A filter on a clause line, as in `on property returns bool` | NOSFY001 | `Expected the end of the line, found identifier 'returns'; 'on' takes a kind or a name; filters go after 'where', on a line of their own indented under it` |
-| A selector on a clause line or after `reference` | NOSFY003 | `A selector is a filter, after 'where', as in 'where Controller'` |
+| `or` between alternatives on an occurrence's or a clause's line, as in `not inside A or B` | NOSFY003 | `On this line, alternatives are joined with '\|', and 'or' joins filters after 'where'; write 'A\|B'` |
+| `any` in a type argument or a parameter list, as in `List<any>` | NOSFY003 | `A type argument writes any type as '_'; 'any' alone stands for every symbol, after 'is=' or on an occurrence's or clause's line` |
+| `_` outside a type argument or a parameter list, as in `is=_` or `on _` | NOSFY003 | `'_' stands for any type in a type argument or a parameter list; for every symbol, write 'any'` |
+| A keyword alone after `add` or `remove`, as in `add static` | NOSFY001 | `…, found 'static'; write 'add modifier=static'`; for an access keyword, `write 'remove access=public'` |
+| `return=` where every kind the subject can be holds a value, as in `on property` with `where return=bool` | NOSFY003 | `'return=' tests what a method, local function or delegate returns, and these declarations are properties; for the type a property, field, parameter, local or event holds, write 'type=bool'` |
+| `type=` where every kind the subject can be returns a value, as in `on method` with `where type=bool` | NOSFY003 | `'type=' tests the type a property, field, parameter, local or event holds, and these declarations are methods; for what a method returns, write 'return=bool'` |
 | An unindented `where` before a clause | NOSFY003 | `An unindented 'where' comes after the clauses; to filter one clause, indent it under that clause` |
 | An unindented `where` of a part with `inside` or `via` | NOSFY003 | `This 'where' could filter the 'on' or the 'inside'; indent it under the clause it filters`; with no `on`, `This 'where' could filter the declaration or the 'not inside'; to filter the declaration, write an 'on' line with its kind, as in 'on class', and indent the 'where' under it or keep it last` |
 | A clause in the middle of a line, or under another clause's line | NOSFY001 | `'inside' is a clause, so it goes on a line of its own, indented under the verb`; for `where`, `'where' starts a line of its own, indented under the clause it filters, or under the verb to filter the occurrence` |
@@ -2266,6 +2281,5 @@ These questions are open in this version of the language. The rest of the specif
 1. **Types in the global namespace.** A single identifier is a selector, an alias or a C# type keyword, so outside a type argument a type declared in the global namespace, such as `Program`, can be named only through an alias: `alias Entry = Program`. Whether `global::Program` should parse, or the error for an undeclared selector should suggest the alias, is not decided.
 2. **`substitute` on conversions.** `substitute` on a conversion rule is NOSFY002. Whether it should replace the converted value, and what its template's placeholders are then, is not decided.
 3. **`ref`, `out`, `in` and `params` in parameter lists.** A parameter list entry is a type test, so `M(any(System.IO.Stream))` and `M(char|string)` work. Whether a list can test `ref`, `out`, `in` and `params` is not decided.
-4. **Selectors on clause and occurrence lines.** `forbid reference DataAccess` is written `forbid reference type` with `where DataAccess`, and `inside Controller` is `inside class` with `where Controller`. Allowing a selector where a name goes would keep the shorter forms. It is additive, so it can follow if rules need it.
-5. **`via` on non-values.** For a reference, `via M` tests the value the reference reads. What it tests for a reference that is not an expression with a value, such as a type name or a method group, is not decided.
-6. **Word separators.** Whether a word separator other than `_` can be chosen for `all_upper`, `all_lower` and the recasing of `{expected}`, as `.editorconfig`'s `word_separator` allows.
+4. **`via` on non-values.** For a reference, `via M` tests the value the reference reads. What it tests for a reference that is not an expression with a value, such as a type name or a method group, is not decided.
+5. **Word separators.** Whether a word separator other than `_` can be chosen for `all_upper`, `all_lower` and the recasing of `{expected}`, as `.editorconfig`'s `word_separator` allows.

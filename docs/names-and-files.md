@@ -10,7 +10,7 @@ rule NAM001 "Interfaces start with I"
 rule NAM002 "Boolean properties read as questions"
     require prefix="Is"|"Has"|"Can" capitalization=pascal_case
         on property
-        where return=bool
+        where type=bool
 
 rule NAM003 "No vague type names"
     forbid word="Manager"|"Helper"|"Util"|"Utils"

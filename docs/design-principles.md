@@ -38,7 +38,7 @@ Reasoning: when the kind of occurrence follows from the operand, moving a test i
 Every condition tests a subject. The subject changes in these ways only:
 
 - A clause word (`on`, `inside`, `not inside`, `via`, `not via`) switches from the occurrence to something around it: the owning declaration, the surrounding declarations, or the method the value is passed to.
-- A key that names a related symbol (`return=`, `base=`, `declared_in=`, `attribute=`) tests that symbol with its value, and so does a function inside a value (`base()`, `any()`, `declared_in()`), a type argument or a parameter list entry. The subject of the filter beside it stays the same.
+- A key that names a related symbol (`return=`, `type=`, `base=`, `declared_in=`, `attribute=`) tests that symbol with its value, and so does a function inside a value (`base()`, `any()`, `declared_in()`), a type argument or a parameter list entry. The subject of the filter beside it stays the same.
 - A `custom=` in the one position that accepts two types, an unindented `where` of a reference, switches by its signature: an `ISymbol` tests the referenced symbol and a `Reference` the occurrence itself.
 
 `where` never switches the subject. Its indentation says which clause it filters: indented under a clause, it filters that clause's subject; unindented, it filters the effect's main subject, the owning declaration, the referenced symbol or the value's type. A selector holds filters only, and can't contain a clause word. So a selector means the same in every position: it tests the subject of the place where it is used.
@@ -84,7 +84,7 @@ Reasoning: a word with two meanings forces the reader to know which applies, and
 
 ### 2.5 Every filter is `key=value`
 
-A filter is written `key=value`, or as a declared selector's name alone: `prefix="I"`, `capitalization=pascal_case`, `modifier=static`, `access=internal`, `file="{name}.cs"`, `is=class`, `return=bool`, `base=System.Exception`, `attribute=Xunit.Fact`, `custom=IsLedger`, `Controller`. Alternatives of one value are joined with `|`: `prefix="Is"|"Has"|"Can"`, `is=method|property`. A value that tests a symbol or a type has one grammar everywhere: in `is=`, `return=`, `base=`, `attribute=` and `declared_in=`, in type arguments, in parameter lists and on clause lines.
+A filter is written `key=value`, or as a declared selector's name alone: `prefix="I"`, `capitalization=pascal_case`, `modifier=static`, `access=internal`, `file="{name}.cs"`, `is=class`, `return=bool`, `type=bool`, `base=System.Exception`, `attribute=Xunit.Fact`, `custom=IsLedger`, `Controller`. Alternatives of one value are joined with `|`: `prefix="Is"|"Has"|"Can"`, `is=method|property`. A value that tests a symbol or a type has one grammar everywhere: in `is=`, `return=`, `base=`, `attribute=` and `declared_in=`, in type arguments, in parameter lists and on clause lines.
 
 Reasoning: one shape for every filter means a reader never has to know which shape a test takes, or how each shape shares a line. A selector's name is the one exception: it names a set of filters, so it is read as one, and `where Infrastructure` reads as plainly as the filters it stands for. A name that no selector has stays an error, so a symbol's name still needs `is=`. A key says what is tested and the value says what it must be. `|` binds inside one value, so `prefix="Is"|"Has"` needs no parentheses, while `or` stays a join between filters. Bare keywords for modifiers (`static class`) looked like C# but read as C#'s meaning, which the language doesn't use (2.7), and bare kinds and names on lines needed rules of their own for sharing a line.
 
@@ -115,7 +115,7 @@ Accessibility is the exception. `access=A` is the accessibility C# works out, de
 
 What the text says is what the rule does. There are no implicit allowances and no defaults that depend on a selector's content.
 
-- An allowance is written. A layering rule that lets infrastructure use infrastructure says `not inside Contoso.**.Composition or Contoso.**.Infrastructure`.
+- An allowance is written. A layering rule that lets infrastructure use infrastructure says `not inside Contoso.**.Composition|Contoso.**.Infrastructure`.
 - An unknown placeholder fails the build instead of printing as text.
 - `custom=M` tests what M's parameter type says, and the compiler checks that the position accepts that type. Where a position accepts both types, overloads for both are an error.
 - A fix example refers to a rule's example by its number, `example 1`, counted among the examples without nonexamples. Its `becomes` block is checked, so a reference that points at another example after a reorder fails the build.
@@ -168,7 +168,7 @@ Reasoning: an example is the cheapest check that the text means what its author 
 | `prefix=`, `suffix=` | `.editorconfig` `required_prefix` and `required_suffix` | The same concept, shortened since the context is a name test. |
 | `type_parameter`, `local_function`, `local`, `parameter`, `namespace` | `.editorconfig` `applicable_kinds` | The kind names C# tooling already uses, spelled with `_`. |
 | `modifier=static`, `access=private_protected` | `.editorconfig` `required_modifiers` and `applicable_accessibilities` | A key with a value from a fixed set, and the same value names. `access=` is the computed accessibility, as in `.editorconfig`. |
-| `attribute=`, `return=`, `base=` | `.editorconfig`'s `key = value`, and the filter keys of the rest of the language | One shape for every filter (2.5). |
+| `attribute=`, `return=`, `type=`, `base=` | `.editorconfig`'s `key = value`, and the filter keys of the rest of the language | One shape for every filter (2.5). |
 | `WriteLine(string)`, `Join(.., char, ..)`, `Func<.., bool>` | C# XML-doc `cref` signatures, and C# list patterns for `..` | A member is named as a `cref` names it. `..` reads as "any run", as in `[.., x, ..]`, among parameters and type arguments alike. |
 | `base=X`, `base(X)` | C#'s base list and `base` keyword; the C# specification calls base classes and base interfaces "base types" | One word for both, as the C# specification uses one term. |
 | `any(X)` | C# `x is X` and `Type.IsAssignableTo`, both true for X and its subtypes | The inclusive match a C# developer already reasons with. |
@@ -285,7 +285,7 @@ A verb of the form "restrict X to P" was considered for layering rules, carrying
 
 ```text
 forbid reference Infrastructure
-    not inside Contoso.**.Composition or Contoso.**.Infrastructure
+    not inside Contoso.**.Composition|Contoso.**.Infrastructure
 ```
 
 The implied allowance was usually what authors wanted, but a reader couldn't see it (2.8), and it had exceptions of its own for attributes. Writing it costs a few words and shows the whole rule.
@@ -360,7 +360,7 @@ The alternatives were to keep the clause line as a line of tests and add only ke
 ## 6. Trade-offs accepted on purpose
 
 - **Longer verb lines.** `forbid reference System.Console` is one word longer than a form that infers the occurrence. The word buys 2.1. A default to references when the word is missing would make `forbid Repository` and `forbid prefix="I"` look alike again.
-- **A clause and its filters take two lines.** `on property` and `where return=bool` are two lines, since a clause line names a declaration and `where` filters it. Filters share a line, so `where access=private not modifier=static|const` is one.
+- **A clause and its filters take two lines.** `on property` and `where type=bool` are two lines, since a clause line names a declaration and `where` filters it. Filters share a line, so `where access=private not modifier=static|const` is one.
 - **Indentation can still pick a subject.** A filter meant for the main subject and indented under a clause tests the clause's declaration instead, and compiles. Ordering catches the opposite slip (2.2); examples catch this one.
 - **`where not` and `not where`.** The two differ in word order and mean different things for a line of several filters. Both are valid, so examples are the check.
 - **`any()` where subtypes are wanted.** Rules that rely on subtypes need `any()`. Examples catch a missing one at build time, and NOSFY014 catches the generic case.
@@ -368,7 +368,7 @@ The alternatives were to keep the clause line as a line of tests and add only ke
 - **`base=` doesn't say class or interface.** A rule that cares adds `is=class` or `is=interface` beside it.
 - **No sigil.** A declared name can clash with a C# name. The example runner reports a clash with a type or namespace it can see.
 - **`declared_in=` is a key.** It is rare, and its spelling keeps it apart from `inside`.
-- **Two languages in fixes.** ``add `[...]` `` holds C# and needs `global::`, while `remove attribute=` and the effect hold Nosfy names. `add internal` writes a C# keyword where a test writes `access=internal`.
+- **Two languages in fixes.** ``add `[...]` `` holds C# and needs `global::`, while `remove attribute=` and the effect hold Nosfy names. `add access=internal` writes the C# keyword `internal`.
 - **Examples by number.** `example 1` moves with a reorder. The `becomes` check catches it.
 - **Ordered parameter lists.** `Name(.., A, .., B, ..)` means A before B. Two `parameters=` filters express "both, in any order".
 - **No per-alternative locations.** Different locations for different references in one rule take separate cases.

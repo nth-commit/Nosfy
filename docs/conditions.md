@@ -22,7 +22,8 @@ A filter is `key=value`, or a declared [selector](#selectors)'s name alone, as i
 | `access=` | Has the accessibility | Keywords. See [Modifiers and accessibility](#modifiers-and-accessibility) |
 | `prefix=`, `suffix=`, `word=`, `capitalization=` | Has a name that matches | Strings, keywords. See [Names](names-and-files.md) |
 | `file=` | Is declared in a document whose name matches | Globs. See [Files](names-and-files.md#files) |
-| `return=` | Has a type (return, property, field, parameter, local) that matches | A type test. See [`return=`](#return) |
+| `return=` | Is a method, local function or delegate whose return type matches | A type test. See [`return=` and `type=`](#return-and-type) |
+| `type=` | Is a property, field, parameter, local or event whose type matches | A type test. See [`return=` and `type=`](#return-and-type) |
 | `base=` | Has a base class or interface, at any depth, that matches | A type test. See [Base types and `any()`](#base-types-and-any) |
 | `declared_in=` | Is declared in a namespace or type that matches | A symbol test. See [`declared_in=`](#declared_in) |
 | `parameters=` | Has a parameter list that matches | A parameter list. See [Parameter lists](#parameter-lists) |
@@ -34,7 +35,8 @@ where is=Contoso.Infrastructure.*
 where is=any(System.Exception)
 where Controller
 where attribute=Xunit.Fact|any(NUnit.Framework.TestAttribute)
-where return=bool
+where type=bool
+where return=any(System.Threading.Tasks.Task)
 where parameters=(.., System.Threading.CancellationToken)
 where declared_in=Contoso.**.Infrastructure|Contoso.Legacy.*
 where custom=InAsyncCode
@@ -107,7 +109,7 @@ In a selector written with `=`, as above, the lines after the value are its exam
 
 ## Symbol tests
 
-One grammar tests a symbol or a type wherever a value holds one: `is=`, `attribute=`, `return=`, `base=` and `declared_in=` values, type arguments, parameter list entries, the subjects of `forbid reference`, and both sides of a conversion.
+One grammar tests a symbol or a type wherever a value holds one: `is=`, `attribute=`, `return=`, `type=`, `base=` and `declared_in=` values, type arguments, parameter list entries, the subjects of `forbid reference`, and both sides of a conversion.
 
 | Form | Holds for a symbol that |
 |---|---|
@@ -118,7 +120,8 @@ One grammar tests a symbol or a type wherever a value holds one: `is=`, `attribu
 | `base(T)` | Derives from T or implements it, at any depth, and is not T |
 | `not(T)` | Doesn't match T |
 | `declared_in(P)` | Is declared in a namespace or type matching P |
-| `_` | Is anything |
+| `any` | Is anything. In a type argument or a parameter list, write `_` |
+| `_` | Is any type, in a type argument or a parameter list. Elsewhere, write `any` |
 | `$T` | Is any type, bound to `$T`, where a type variable may bind. See [Type variables](rules.md#type-variables) |
 | `class`, `method`, `nested`, … | Is of that kind. See [Kinds](#kinds) |
 | `Handler` | Matches the selector of that name. See [Selectors](#selectors). Alone, it is also a filter: `where Handler` |
@@ -126,9 +129,9 @@ One grammar tests a symbol or a type wherever a value holds one: `is=`, `attribu
 | `int`, `string`, … | Is that C# type |
 | `WriteLine(string)` | Is a method, constructor or indexer with those parameter types. See [Parameter lists](#parameter-lists) |
 
-A type test is a symbol test in a position that tests a type: `attribute=`, `return=`, `base=`, type arguments, parameter list entries and the sides of a conversion. There, a member name or member kind, such as `method`, is an error.
+A type test is a symbol test in a position that tests a type: `attribute=`, `return=`, `type=`, `base=`, type arguments, parameter list entries and the sides of a conversion. There, a member name or member kind, such as `method`, is an error.
 
-- A selector name is a whole value or one alternative of it: `is=Controller|Handler`. On its own, write it without `is=`: `where Controller`. Inside `<…>`, in a parameter list and on a clause line it is an error.
+- A selector name is a whole value or one alternative of it: `is=Controller|Handler`. On its own, write it without `is=`: `where Controller`. It also stands alone on an occurrence's or a clause's line: `forbid reference DataAccess`, `inside Controller`. Inside `<…>` and in a parameter list it is an error.
 - `not(T)` inside a value negates that alternative: `IHandler<not(string)>`. Before a whole filter, the docs write `not` before the filter: `where not is=class`.
 - `base(not(T))`, `any(not(T))` and `declared_in(not(T))` are errors. `base(not(X))` would hold for almost every type, since `object` is a base that isn't X, and `declared_in(not(X))` for almost every symbol, since a namespace around it doesn't match. Write `not(base(X))`, `not(any(X))` or `not(declared_in(X))`. For the same reason, `base=not(X)` and `declared_in=not(X)` are errors that suggest `not base=X` and `not declared_in=X`. `attribute=not(X)` is an error too: it would hold for a symbol that carries any other attribute, so it suggests `not attribute=X`. `return=` tests one type, so `return=not(bool)` is allowed.
 - `declared_in()` inside a type argument or a parameter list is not supported yet (NOSFY002).
@@ -310,9 +313,11 @@ selector OrderParameters
 - `where not declared_in=any`, with `is=type`, holds for a top-level type.
 - `declared_in=` tests a symbol. To test where an occurrence is written, use the [`inside` clause](#clauses).
 
-### `return=`
+### `return=` and `type=`
 
-`return=T` holds for a method whose return type, or a property, field, parameter or local whose type, matches `T`. A type name is exact, so `return=any(System.Collections.IEnumerable)` is needed for strings, arrays and lists. Constructors, destructors, events and types have no type to test. A selector name as the value tests the type with the selector's filters: `return=AbstractClass`.
+`return=T` holds for a method, local function or delegate whose return type matches `T`. `type=T` holds for a property, field, parameter, local or event whose type matches `T`. A type name is exact, so `type=any(System.Collections.IEnumerable)` is needed for strings, arrays and lists. Constructors, destructors and types have neither. A selector name as the value tests the type with the selector's filters: `return=AbstractClass`.
+
+When the subject can only be of kinds the key doesn't test, the key is an error that suggests the other one: `on property` with `where return=bool` asks for `type=bool`. A subject that can be of both, as `on member`, keeps the key, and it holds only for the kinds it tests. A selector over both writes the two keys with `or`: `return=int or type=int`.
 
 ## Declarations
 
@@ -367,8 +372,8 @@ forbid reference System.Console
     not inside **.Main
 ```
 
-- A clause line holds kinds and names, with `|` or `or` between alternatives: `on field|local`, `not inside Contoso.**.Composition or Contoso.**.Infrastructure`. `any` holds for any declaration. A name may carry a parameter list, as it names an overload: `via System.String.Join(.., char, ..)`.
-- A filter on a clause line, as in `on property returns bool`, is an error that suggests `where`. A selector on a clause line is an error that suggests `where is=`.
+- A clause line holds kinds, names and selectors, with `|` between alternatives: `on field|local`, `not inside Contoso.**.Composition|Contoso.**.Infrastructure`, `inside Controller`. `or` there is an error that suggests `|`, since `or` joins filters after `where`. `any` holds for any declaration. A name may carry a parameter list, as it names an overload: `via System.String.Join(.., char, ..)`.
+- A filter on a clause line, as in `on property returns bool`, is an error that suggests `where`. A selector's name is allowed on a clause line, as in `inside Controller`, and holds where its filters do.
 - `not` goes before `inside`, `via` and `where`, and negates the whole clause. `not on` is an error that suggests `not where …`, since `on` lines are alternatives.
 - `inside not X` is an error that suggests `not inside X`. `not inside method` holds where no method is around, while `inside not method` would hold almost everywhere, since a namespace around the occurrence is not a method.
 

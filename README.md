@@ -70,7 +70,7 @@ A selector names a set of symbols. Rules use selectors, and selectors use other 
 | Accessibility, as C# works it out | `access=public`, `access=private\|protected` |
 | Base class or interface, at any depth | `base=Microsoft.AspNetCore.Mvc.ControllerBase`, `base=MediatR.IRequestHandler<_, _>` |
 | A type or what derives from it | `is=any(System.Data.IDbConnection)` |
-| Return or declared type | `return=bool`, `return=any(System.Threading.Tasks.Task)` |
+| Return type of a method, type of a property, field, parameter or local | `return=any(System.Threading.Tasks.Task)`, `type=bool` |
 | Parameters | `is=System.Console.WriteLine(string)`, `parameters=(.., Newtonsoft.Json.JsonSerializerSettings, ..)` |
 | Attribute | `attribute=Xunit.Fact`, `attribute=any(NUnit.Framework.TestAttribute)` |
 | Name shape | `prefix="I" capitalization=pascal_case`, `suffix="Async"`, `word="Manager"` |
@@ -116,7 +116,7 @@ selector Legacy = file="Legacy*.cs"
 
 ```text
 rule MIN004 "Await tasks in async code"
-    forbid reference System.Threading.Tasks.Task<_>.Result or System.Threading.Tasks.Task.Wait
+    forbid reference System.Threading.Tasks.Task<_>.Result|System.Threading.Tasks.Task.Wait
         where custom=InAsyncCode
 ```
 
@@ -255,7 +255,7 @@ An `example` without spans passes when the rule reports at least once, anywhere 
 
 ````text
 rule MIN001 "Read the time through TimeProvider"
-    forbid reference System.DateTime.Now or System.DateTime.UtcNow
+    forbid reference System.DateTime.Now|System.DateTime.UtcNow
 
     example ```
         public class Clock
@@ -271,7 +271,7 @@ In an `example` with spans, `[| |]` marks each span the rule must report. The ru
 
 ````text
 rule MIN001 "Read the time through TimeProvider"
-    forbid reference System.DateTime.Now or System.DateTime.UtcNow
+    forbid reference System.DateTime.Now|System.DateTime.UtcNow
 
     example "Now and UtcNow" ```
         public class Clock
@@ -290,7 +290,7 @@ A `nonexample` checks that the rule is constrained enough. Use one for code that
 
 ````text
 rule MIN001 "Read the time through TimeProvider"
-    forbid reference System.DateTime.Now or System.DateTime.UtcNow
+    forbid reference System.DateTime.Now|System.DateTime.UtcNow
 
     nonexample "TimeProvider is the replacement" ```
         public class Clock
