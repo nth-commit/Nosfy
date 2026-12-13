@@ -46,7 +46,7 @@ error NOSFY001 (52,23): Expected pascal_case, camel_case, all_upper, all_lower o
   52 |     require name_case snake_case
      |                       ^^^^^^^^^^
 
-error NOSFY001 (56,33): Expected the end of the line, found 'or'; a part's alternatives are joined with '|', as in 'name_suffix="Async"|"Task"'
+error NOSFY001 (56,33): Expected the end of the line, found 'or'; a part's alternatives are joined with '|', as in 'name_suffix "Async"|"Task"'
   56 |     require name_suffix "Async" or "Task"
      |                                 ^^
 

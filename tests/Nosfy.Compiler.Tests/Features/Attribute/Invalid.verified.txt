@@ -14,7 +14,7 @@ error NOSFY001 (12,12): For an attribute, write 'attribute=System.Obsolete'
   12 |     forbid [System.Obsolete]
      |            ^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (15,22): 'attribute=' on the verb's line takes one attribute; for several, use a 'case' for each
+error NOSFY003 (15,22): 'attribute' on the verb's line takes one attribute; for several, use a 'case' for each
   15 |     forbid attribute System.Obsolete|System.SerializableAttribute
      |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -22,7 +22,7 @@ error NOSFY001 (19,15): For an attribute, write 'attribute=System.Obsolete'
   19 |         where [System.Obsolete]
      |               ^^^^^^^^^^^^^^^^^
 
-error NOSFY001 (22,38): Expected the end of the line, found 'or'; 'attribute=' on the verb's line takes one value; for several, use a 'case' for each
+error NOSFY001 (22,38): Expected the end of the line, found 'or'; 'attribute' on the verb's line takes one value; for several, use a 'case' for each
   22 |     forbid attribute System.Obsolete or System.SerializableAttribute
      |                                      ^^
 

@@ -723,7 +723,7 @@ Edge cases:
 
 - `require` takes only a declaration part: `attribute A`, `modifier K`, `access A`, name facets, `file`, `base`, `type` or `return`. `require reference`, `require conversion` and `require value` are errors.
 - `require` needs an `on` clause. Without one it is an error.
-- `forbid base` and `forbid access` are not supported (NOSFY002).
+- `forbid access` is not supported (NOSFY002).
 - `require not …` is an error: the occurrence is a part, and `not` is not one.
 
 ### 5.3 Occurrences
@@ -816,7 +816,7 @@ Edge cases:
 - A conversion has no derived fix, and `substitute` on a conversion is NOSFY002. A `custom` fix works.
 - `on` with a conversion is an error.
 
-#### 5.3.3 `attribute=A`
+#### 5.3.3 `attribute A`
 
 ```text
 forbid attribute any(Mvc.ApiController)
@@ -838,7 +838,7 @@ Edge cases:
 - Type arguments other than `_` on an attribute type are NOSFY002.
 - `[A]`, the form of earlier versions, is an error that suggests `attribute=A`.
 
-#### 5.3.4 `modifier=K`
+#### 5.3.4 `modifier K`
 
 ```text
 forbid modifier partial
@@ -853,7 +853,7 @@ Edge cases:
 - As an occurrence, `modifier=` takes one keyword. `forbid modifier static|const` is an error that suggests a `case` for each, and `require modifier sealed|static` is an error.
 - `require modifier const` is an error: adding the keyword can't make a constant.
 
-#### 5.3.5 `access=A`
+#### 5.3.5 `access A`
 
 ```text
 require access internal
@@ -885,7 +885,7 @@ Edge cases:
 - `require name_word` is an error: no name follows from it. Require a prefix or suffix.
 - Only names the author chooses are tested (section 6.12.4).
 
-#### 5.3.7 `file=`
+#### 5.3.7 `file`
 
 ```text
 require file "{name}.cs"
@@ -904,7 +904,7 @@ Edge cases:
 - An `on` whose declarations can't include a type is an error.
 - Documents that Roslyn treats as generated, such as `*.g.cs`, are never reported.
 
-#### 5.3.8 `base=C`
+#### 5.3.8 `base C`
 
 ```text
 require base System.IDisposable
@@ -912,7 +912,19 @@ require base System.IDisposable
     where name_suffix="Connection"
 ```
 
-Reports each declaration that `on` matches and that has no base class or interface matching C, at any depth. `base=` here has the meaning of the `base=` filter (section 6.5). The `base=` on the verb's line is the occurrence. A `base=` filter in a `where` tests the declaration.
+`require base C` reports each declaration that `on` matches and that has no base class or interface matching C, at any depth. `forbid base C` reports each class, struct or interface that has one. `base C` here has the meaning of the `base=` filter (section 6.5). The `base` on the verb's line is the occurrence. A `base=` filter in a `where` tests the declaration.
+
+```text
+rule WEB001 "Controllers derive from ApiController"
+    message "{declaration} derives from {base}"
+
+    forbid base Microsoft.AspNetCore.Mvc.ControllerBase
+        on class
+            where not is=Contoso.ApiController
+            where not base=Contoso.ApiController
+```
+
+A `forbid base` reports once for each declaration, at the base-list entry that brings C in: C itself, or a base that derives from it or implements it. With no such entry, as for the `IEquatable<T>` a record gets, it reports at the identifier. `{base}` prints C as the declaration has it, and when C comes in through another entry it adds that entry: `Contoso.Web.Orders derives from Microsoft.AspNetCore.Mvc.ControllerBase, through Contoso.Web.Middle`. To allow one subclass of C and what derives from it, exclude both under `on`, as above.
 
 C is a type test, so alternatives join with `|`:
 
@@ -935,37 +947,82 @@ rule ERR001 "Domain errors derive from an abstract exception"
 
 Edge cases:
 
-- `base=` doesn't say whether C is a class or an interface. Use a selector with `is=class` or `is=interface` where it matters.
-- A `base=` occurrence has no derived fix.
-- A required type that the analyzed project can't have leaves the rule nothing to report.
+- `base C` doesn't say whether C is a class or an interface. Use a selector with `is=class` or `is=interface` where it matters.
+- A `base` occurrence has no derived fix.
+- A type that the analyzed project can't have leaves the rule nothing to report.
+- A type variable in a `forbid base` is NOSFY002.
 
-#### 5.3.9 Which declarations can have a part
+#### 5.3.9 `value C`
+
+```text
+rule LOG001 "Write an entity's ID to the console, not the entity"
+    message "{symbol} is an entity; write its ID instead"
+
+    forbid value Entity
+        via System.Console.WriteLine
+```
+
+Reports each value written in source whose own type, before any conversion, matches C. A value is a local, a parameter, a field, property, event or element read, `this`, a call, an object, array or anonymous object creation, a cast, a literal, `default`, `await`, a conditional, a `??`, a `?.`, a tuple, an interpolated string, and a unary or binary operator. A type name is not a value. Nor is a value the compiler adds, such as an implicit `this` or an implicit conversion, nor a place written to: an assignment's target, an `out` argument and a declaration such as `out var x`. A call that returns `void` is not a value.
+
+- Of nested values whose types match C, only the outermost reports, within one expression. A call is around its arguments, so with `Order Find(Order order)`, `Find(order)` reports and `order` inside it doesn't. In `order.Id`, `order` reports, since `order.Id` is an `int`.
+- `{symbol}` prints the value's type.
+- `via M` holds when the value is an argument of M, past implicit conversions and parentheses. `inside` and `not inside` test where the value is written, as for a conversion. An unindented `where` under the verb narrows C.
+- `on` is an error, since a value is not a declaration. `require value` is an error.
+- A `value` occurrence has no derived fix.
+
+#### 5.3.10 `type C` and `return C`
+
+```text
+typeset UniqueKeyType = string|enum
+
+rule KEY001 "A unique key is a string or an enum"
+    message "{declaration} is a key of type {type}; use {expected}"
+
+    require type UniqueKeyType
+        on property
+            where attribute=Contoso.UniqueKey
+```
+
+`type C` tests the type a property, field, parameter, local or event holds, as the `type=` filter does (section 6.7). `return C` tests the type a method, local function or delegate returns, as the `return=` filter does. A `forbid` reports a declaration whose type matches C. A `require` reports a declaration `on` matches whose type doesn't.
+
+- It reports once for each declaration, at the type as written: `int?` and `List<int>` are one place each. A `var` local reports at `var`. A field or local declaration of several variables reports once, for the first variable that matches, and so does a deconstruction.
+- A lambda's parameter without a type writes none, so it is not reported.
+- `{type}` prints the declaration's type. In a `require`, `{expected}` prints C as written.
+- The kinds on `on` lines must include one that holds a type, for `type`, or one that returns one, for `return`; otherwise the rule is an error.
+- `require type` and `require return` need `on`.
+- A `type` or `return` occurrence has no derived fix.
+
+#### 5.3.11 Which declarations can have a part
 
 `forbid` with no `on` flags the part on any declaration that can have it. `require` tests only the declarations that can have it:
 
 | Part | Declarations |
 | --- | --- |
-| `modifier=K` | Where C# allows K and doesn't imply it: not a struct for `sealed`, not a static or abstract class, not a record's positional property, not a member the compiler generates |
-| `access=A` | Where C# allows an access keyword: not an override, an explicit interface implementation, a static constructor, an operator, a local function, a record's positional property or a member the compiler generates. An interface member can write one, so `require access public` reports interface members that don't. `protected` and its compounds don't go on a member of a struct or static class |
-| `attribute=A` | Where A's `AttributeUsage` allows it |
+| `modifier K` | Where C# allows K and doesn't imply it: not a struct for `sealed`, not a static or abstract class, not a record's positional property, not a member the compiler generates |
+| `access A` | Where C# allows an access keyword: not an override, an explicit interface implementation, a static constructor, an operator, a local function, a record's positional property or a member the compiler generates. An interface member can write one, so `require access public` reports interface members that don't. `protected` and its compounds don't go on a member of a struct or static class |
+| `attribute A` | Where A's `AttributeUsage` allows it |
 | Name facets | Names the author chooses (section 6.12.4) |
-| `file=` | Top-level types |
-| `base=` | Classes, structs, records and interfaces, other than static classes |
+| `file` | Top-level types |
+| `base` | Classes, structs, records and interfaces, other than static classes |
+| `type` | Properties, fields, parameters, locals and events |
+| `return` | Methods, local functions and delegates, other than constructors |
 
-An effect whose `on` lines, with the `is=`, `base=` and `parameters=` filters and selectors of its `where` lines, show that no declaration can have the part is an error, as in `require modifier sealed` with `on namespace`. The same holds for `forbid modifier`, for a `file=` occurrence, and for `require base` on enums, delegates or members.
+An effect whose `on` lines, with the `is=`, `base=` and `parameters=` filters and selectors of its `where` lines, show that no declaration can have the part is an error, as in `require modifier sealed` with `on namespace`. The same holds for `forbid modifier`, for a `file` occurrence, for `base` on enums, delegates or members, and for `type` and `return`.
 
-#### 5.3.10 Where diagnostics are reported
+#### 5.3.12 Where diagnostics are reported
 
 | Occurrence | `forbid` | `require` |
 | --- | --- | --- |
 | `reference` | The name. For a use without a name, the place section 5.3.1 gives | |
 | `conversion` | The converted value. For a cast or `as`, its operand. For an extension method's receiver, the method's name. | |
-| `attribute=A` | The attribute | The declaration's identifier |
-| `modifier=K` | The keyword | The declaration's identifier |
-| `access=A` | | The declaration's identifier |
+| `value` | The value | |
+| `attribute A` | The attribute | The declaration's identifier |
+| `modifier K` | The keyword | The declaration's identifier |
+| `access A` | | The declaration's identifier |
 | Name facets | The declaration's identifier | The declaration's identifier |
-| `file=` | The type's identifier in that document | The identifier at the type's first declaration |
-| `base=` | | The identifier, at the first declaration of a partial type. With type variables, the base-list entry that bound them, in whichever partial declaration lists it, or the identifier when a base type brought the binding in |
+| `file` | The type's identifier in that document | The identifier at the type's first declaration |
+| `type`, `return` | The type as written | The type as written |
+| `base` | The base-list entry that brings C in, or the identifier when no entry does | The identifier, at the first declaration of a partial type. With type variables, the base-list entry that bound them, in whichever partial declaration lists it, or the identifier when a base type brought the binding in |
 
 ### 5.4 Clauses
 
@@ -2265,7 +2322,7 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | A verb followed by a name, as in `forbid System.Console` | NOSFY001 | `Expected what the effect flags: 'reference', 'conversion', 'attribute=', 'modifier=', a name test such as 'name_suffix="Async"', 'file=' or 'base=', found identifier 'System'; to report where a symbol is used, write 'reference' before it, as in 'forbid reference System.Console'` |
 | A second occurrence under the verb | NOSFY001 | `An effect has one occurrence, on the verb's line; for several checks under one ID, use 'case' blocks` |
 | More after a part on the verb's line, as in `forbid modifier static class` | NOSFY001 | `Expected the end of the line, found 'class'; the part an effect flags stands alone on the verb's line, so test its declaration on a line under it, as in 'on class'` |
-| `or` after a part on the verb's line, as in `require name_suffix "Async" or "Task"` | NOSFY001 | `Expected the end of the line, found 'or'; a part's alternatives are joined with '\|', as in 'name_suffix="Async"\|"Task"'`; after `base=`, the example is `'base=System.IDisposable\|System.IAsyncDisposable'`; after `attribute=`, `modifier=`, `access=` or `file=`, which take one value there, `'attribute=' on the verb's line takes one value; for several, use a 'case' for each` |
+| `or` after a part on the verb's line, as in `require name_suffix "Async" or "Task"` | NOSFY001 | `Expected the end of the line, found 'or'; a part's alternatives are joined with '\|', as in 'name_suffix "Async"\|"Task"'`; after `base`, `type` or `return`, the example is `'base System.IDisposable\|System.IAsyncDisposable'`; after `attribute`, `modifier`, `access` or `file`, which take one value there, `'attribute' on the verb's line takes one value; for several, use a 'case' for each` |
 | A kind alone on a line under the verb, as in `method` | NOSFY001 | `Expected a clause: …, found 'method'; a kind goes after a clause word, as in 'on method'`; under `reference` or `conversion`, `as in 'inside method'` || A line under the verb that isn't a clause | NOSFY001 | `Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found 'method'` |
 | A `not` before a filter under the verb | NOSFY001 | `…; 'not' goes before 'inside', 'via' or 'where'; to negate a filter, write it after 'where', as in 'where not modifier=static'` |
 | A filter on a clause line, as in `on property returns bool` | NOSFY001 | `Expected the end of the line, found identifier 'returns'; 'on' takes a kind or a name; filters go after 'where', on a line of their own indented under it` |
@@ -2280,7 +2337,7 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | A clause in the middle of a line, or under another clause's line | NOSFY001 | `'inside' is a clause, so it goes on a line of its own, indented under the verb`; for `where`, `'where' starts a line of its own, indented under the clause it filters, or under the verb to filter the occurrence` |
 | A clause outside an effect | NOSFY001 | `'inside' is a clause of an effect, so it goes under 'forbid' or 'require', indented` |
 | `outside D` | NOSFY001 | `Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found identifier 'outside'` |
-| `require reference` or `require conversion` | NOSFY003 | `A 'require' needs the part each declaration must have, such as 'modifier=sealed' or 'base=System.IDisposable'; to report references, write 'forbid reference …'` |
+| `require reference`, `require conversion` or `require value` | NOSFY003 | `A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report references, write 'forbid reference …'`; for `require value`, `to report values, write 'forbid value …'` |
 | `require` without `on` | NOSFY003 | `A 'require' needs 'on' to say which declarations must have 'modifier=sealed', as in 'require modifier sealed' with 'on class' under it` |
 | `on` with `reference` or `conversion` | NOSFY003 | `'on' tests the declaration that owns a part, such as a modifier; a reference's symbol is tested on its line and by the unindented 'where' lines, and where it is written by 'inside' or 'not inside'` |
 | `not on D` | NOSFY003 | `'on' lines are alternatives, so 'not' can't go before one; write 'not where is=method'` |
@@ -2291,7 +2348,11 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | `inside expression` with a declaration part | NOSFY003 | `A declaration isn't written in an expression lambda, so 'inside expression' goes with 'reference' or 'conversion', and this effect flags an attribute` |
 | An effect whose declarations can't have the part | NOSFY003 | `This rule's declarations are namespaces, which can't be 'sealed', so it would never report; 'modifier=sealed' goes on classes, methods, properties and events` |
 | `require modifier const` | NOSFY003 | `A const needs a constant value, so adding the keyword can't meet 'require modifier const'; use 'forbid' for the declarations that must not be const` |
-| Several values in an occurrence | NOSFY003 | `'attribute=' on the verb's line takes one attribute; for several, use a 'case' for each`; `A 'forbid modifier' takes one keyword; for several, use a 'case' for each`; `A 'require access' gives the one accessibility each declaration must have`; `A 'require file' gives the one file name each type must be declared in` |
+| Several values in an occurrence | NOSFY003 | `'attribute' on the verb's line takes one attribute; for several, use a 'case' for each`; `A 'forbid modifier' takes one keyword; for several, use a 'case' for each`; `A 'require access' gives the one accessibility each declaration must have`; `A 'require file' gives the one file name each type must be declared in` |
+| `type` or `return` on declarations that hold or return no type | NOSFY003 | `This rule's declarations are classes, and 'type' is what a property, field, parameter, local or event holds, so it would never report; for what a method returns, write 'forbid return'` |
+| `forbid base` on declarations that have no base | NOSFY003 | `This rule's declarations are methods, which can't have a base class or interface, so it would never report; 'forbid base' goes on classes, structs and interfaces` |
+| A fix derived from `forbid value`, `forbid base`, or `type` or `return` | NOSFY003 | `A 'forbid base' rule has no fix of its own; write the fix's actions on lines under 'fix'` |
+| `on` under `forbid value` | NOSFY003 | `'on' tests the declaration that owns a part, such as a modifier; a value's types are tested on its line, and where it is written by 'inside' or 'not inside'` |
 | `require name_word` | NOSFY003 | `A 'require' with 'name_word=' can't say which name would satisfy it; require a 'name_prefix=' or 'name_suffix=', or use 'name_word=' in a 'forbid'` |
 | `require file` with `*` or `?` | NOSFY003 | `A 'require file' with a wildcard can't say which file name would satisfy it; give the whole name, as in 'file="{name}.cs"'` |
 | A type variable that the occurrence uses and nothing binds | NOSFY003 | `Nothing binds '$T'; bind it in a 'base=' filter of the declaration, as in 'on class' with 'where base=IValidator<$T>' under it, or write '_' for any type` |

@@ -42,7 +42,7 @@ error NOSFY002 (45,41): A type variable in a 'forbid' is not supported by this v
   45 |     forbid reference Contoso.IValidator<$T>
      |                                         ^^
 
-error NOSFY002 (51,43): A type variable in a 'require' whose occurrence isn't 'base=' is not supported by this version of the rules compiler
+error NOSFY002 (51,43): A type variable in a 'require' whose occurrence isn't 'base' is not supported by this version of the rules compiler
   51 |             where base=Contoso.IValidator<$T>
      |                                           ^^
 

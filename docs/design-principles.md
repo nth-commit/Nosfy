@@ -19,7 +19,7 @@ Four facts follow from that:
 
 ### 2.1 The verb line names the occurrence
 
-The verb line holds `forbid` or `require` and the occurrence, and nothing else: `reference`, `conversion`, or a declaration part (`attribute=A`, `modifier=K`, `access=A`, a name facet, `file=`, `base=`). An effect has one occurrence, always on that line.
+The verb line holds `forbid` or `require` and the occurrence, and nothing else: `reference`, `conversion`, `value`, or a declaration part, written as its key and value with a space (`attribute A`, `modifier K`, `access A`, a name facet, `file "G"`, `base C`, `type C`, `return C`). An effect has one occurrence, always on that line.
 
 ```text
 forbid reference Contoso.Orders.OrderRepository

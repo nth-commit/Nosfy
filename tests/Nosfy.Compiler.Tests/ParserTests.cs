@@ -138,7 +138,7 @@ namespace Nosfy.Compiler.Tests
         [InlineData("forbid reference method\n        where return=method", "'return=' tests a type, and 'method' is a kind of member")]
         [InlineData("forbid reference type\n        where is=System.Console | System.IO.File", "A value has no spaces outside brackets")]
         [InlineData("forbid reference type\n        where is= System.Console", "A value has no spaces outside brackets; write 'is=System.Console'")]
-        [InlineData("forbid attribute System.Obsolete|System.ObsoleteAttribute\n        on method", "'attribute=' on the verb's line takes one attribute; for several, use a 'case' for each")]
+        [InlineData("forbid attribute System.Obsolete|System.ObsoleteAttribute\n        on method", "'attribute' on the verb's line takes one attribute; for several, use a 'case' for each")]
         [InlineData("forbid reference System.Console\n        inside not method", "'inside not' holds almost everywhere; for \"not inside a D\", write 'not inside D'")]
         [InlineData("forbid reference System.Console\n        outside method", "Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found identifier 'outside'")]
         [InlineData("require modifier sealed\n        not on class", "'on' lines are alternatives, so 'not' can't go before one; write 'not where is=class'")]

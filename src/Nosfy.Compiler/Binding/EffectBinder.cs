@@ -161,7 +161,7 @@ namespace Nosfy.Compiler.Binding
         {
             if (require)
             {
-                return Fail<BoundEffect>(problems.Append(Error(FirstToken(reference.Node).Span, "A 'require' needs the part each declaration must have, such as 'modifier=sealed' or 'base=System.IDisposable'; to report references, write 'forbid reference …'")));
+                return Fail<BoundEffect>(problems.Append(Error(FirstToken(reference.Node).Span, "A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report references, write 'forbid reference …'")));
             }
 
             var subjects = reference.Subjects is { } line ? BindSubjects(line, "reference") : Bound<BoundPredicate>.Failed;
@@ -190,7 +190,7 @@ namespace Nosfy.Compiler.Binding
         {
             if (require)
             {
-                return Fail<BoundEffect>(problems.Append(Error(FirstToken(conversion.Node).Span, "A 'require' needs the part each declaration must have, such as 'modifier=sealed' or 'base=System.IDisposable'; to report conversions, write 'forbid conversion …'")));
+                return Fail<BoundEffect>(problems.Append(Error(FirstToken(conversion.Node).Span, "A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report conversions, write 'forbid conversion …'")));
             }
 
             var sides = conversion.Subjectses;
@@ -493,7 +493,7 @@ namespace Nosfy.Compiler.Binding
                 {
                     if (!require)
                     {
-                        return Fail<BoundEffect>(problems.Append(NotSupported(partSpan, "'forbid access'", "filter 'where access=' under 'on', or write 'require access=' with the accessibility each declaration must have")));
+                        return Fail<BoundEffect>(problems.Append(NotSupported(partSpan, "'forbid access'", "filter 'where access=' under 'on', or write 'require access' with the accessibility each declaration must have")));
                     }
 
                     var keywords = ConditionBinder.KeyValuesOf(accesses.Node, NosfyGrammar.Kind.Access).ToList();
@@ -509,7 +509,7 @@ namespace Nosfy.Compiler.Binding
 
                 case NosfyGrammar.AttributePartPartSyntax { SymbolTest: { } type }:
                 {
-                    var attribute = References.BindOneAttribute(type, "'attribute=' on the verb's line", "use a 'case' for each");
+                    var attribute = References.BindOneAttribute(type, "'attribute' on the verb's line", "use a 'case' for each");
                     problems.AddRange(attribute.Problems);
                     CheckVariables(verb.Text, part.Node, clauses, null, problems);
                     return !attribute.HasValue || problems.HasErrors() ? Fail<BoundEffect>(problems)
@@ -560,7 +560,7 @@ namespace Nosfy.Compiler.Binding
                 case NosfyGrammar.BasePartPartSyntax { SymbolTest: { } baseTest }:
                 {
                     // `base=X|Y`: a base type matching X or Y. Narrowing it goes in the value, as a selector.
-                    var type = Conditions.BindSymbolTest(baseTest, ValuePlace.Type("base="));
+                    var type = Conditions.BindSymbolTest(baseTest, ValuePlace.Type("'base' on the verb's line"));
                     problems.AddRange(type.Problems);
                     if (CheckCanRelate(declared, verb, FirstToken(part.Node)) is { } cannot)
                     {
@@ -638,7 +638,7 @@ namespace Nosfy.Compiler.Binding
             {
                 problems.AddRange(TypeVariables.NotHere(inOccurrence.Concat(inClauses), verb != "require"
                     ? $"A type variable in a '{verb}'"
-                    : "A type variable in a 'require' whose occurrence isn't 'base='"));
+                    : "A type variable in a 'require' whose occurrence isn't 'base'"));
                 return none;
             }
 
@@ -722,13 +722,13 @@ namespace Nosfy.Compiler.Binding
             if (keyword == null)
             {
                 return (kinds & DeclarationKinds.Type) == 0
-                    ? Error(span, $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, and 'file=' checks the documents that top-level types are declared in, so it would never report")
+                    ? Error(span, $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, and 'file' checks the documents that top-level types are declared in, so it would never report")
                     : null;
             }
 
             var spelling = DeclarationKindsOf.Spelling(keyword);
             return (kinds & spelling) == 0
-                ? Error(span, $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, which can't be '{keyword}', so it would never report; 'modifier={keyword}' goes on {DeclarationKindsOf.Describe(spelling)}")
+                ? Error(span, $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, which can't be '{keyword}', so it would never report; 'modifier {keyword}' goes on {DeclarationKindsOf.Describe(spelling)}")
                 : null;
         }
 

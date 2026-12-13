@@ -6,7 +6,7 @@ error NOSFY001 (8,9): An effect has one occurrence, on the verb's line; for seve
    8 |         conversion System.Linq.IQueryable<_> to object
      |         ^^^^^^^^^^
 
-error NOSFY003 (11,13): A 'require' needs the part each declaration must have, such as 'modifier=sealed' or 'base=System.IDisposable'; to report conversions, write 'forbid conversion …'
+error NOSFY003 (11,13): A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report conversions, write 'forbid conversion …'
   11 |     require conversion System.Linq.IQueryable<_> to System.Collections.IEnumerable
      |             ^^^^^^^^^^
 

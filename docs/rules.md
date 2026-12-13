@@ -186,12 +186,15 @@ require base Contoso.IHandler<_>|Contoso.IHandler<_, _>
   | Attribute | Where the attribute's `AttributeUsage` allows it |
   | Name | A name the author chooses. See [Names](names-and-files.md#which-names-are-tested) |
   | File | A top-level type |
-  | `base=` | A class, struct, record or interface, other than a static class |
+  | Base | A class, struct, record or interface, other than a static class |
+  | Type | A property, field, parameter, local or event |
+  | Return | A method, local function or delegate |
 
 - `require modifier const` is an error, since adding the keyword can't make a const. `forbid access` is not supported (NOSFY002): test `access=` in a `where`, or `require` the accessibility each declaration must have. `require access A` reports a declaration whose accessibility isn't `A`, and its fix writes `A` in place of the accessibility keywords written. A class without a keyword is internal, so `require access internal` doesn't report it. `require name_word` is an error, since no name follows from it; require a `name_prefix=` or `name_suffix=` instead. `require file` with a wildcard is an error for the same reason.
-- When the kinds and names on `on` lines, with the `is=`, `base=` and `parameters=` filters and selectors in its `where` lines, show that none of the declarations can write the modifier, the rule is an error, as in `require modifier sealed` with `on namespace`. The same holds for `forbid modifier`, for a `file=` occurrence on declarations that include no type, and for `require base` on declarations that include no class, struct or interface.
-- A `base=` part has no derived fix. `custom` fixes work.
-- `forbid base` is not supported yet (NOSFY002). To flag where a type is used as a base, write `forbid reference` with the type, or test `base=` in a `where`.
+- When the kinds and names on `on` lines, with the `is=`, `base=` and `parameters=` filters and selectors in its `where` lines, show that none of the declarations can write the modifier, the rule is an error, as in `require modifier sealed` with `on namespace`. The same holds for `forbid modifier`, for a `file` occurrence on declarations that include no type, for `base` on declarations that include no class, struct or interface, and for `type` or `return` on declarations that hold or return no type.
+- A `base`, `type` or `return` part has no derived fix. `custom` fixes work.
+- `forbid base X` reports a class, struct or interface with a base matching X at any depth, once, at the base-list entry that brings X in. `{base}` names X, and the entry when X comes in through it: `Orders derives from ControllerBase, through Middle`. To allow one subclass of X and what derives from it, write `where not is=Sub` and `where not base=Sub` under `on`.
+- `type C` and `return C` test the type a declaration holds or returns, at the type as written, once per declaration: `int?` is one place, and `var` reports at `var`. `{type}` prints the type. See [spec §5.3.10](spec.md#5310-type-c-and-return-c).
 - A required type that the project can't have, as one from a library it doesn't reference, leaves the rule nothing to report, as an attribute type does.
 
 #### Type variables

@@ -10,7 +10,7 @@ error NOSFY003 (10,17): Unknown placeholder '{type}' in a file glob; use {name},
   10 |     forbid file "{type}.cs"
      |                 ^^^^^^^^^^^
 
-error NOSFY003 (14,13): This rule's declarations are methods, and 'file=' checks the documents that top-level types are declared in, so it would never report
+error NOSFY003 (14,13): This rule's declarations are methods, and 'file' checks the documents that top-level types are declared in, so it would never report
   14 |     require file "{name}.cs"
      |             ^^^^^^^^^^^^^^^^
 

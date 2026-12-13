@@ -1,4 +1,4 @@
-error NOSFY002 (2,12): 'forbid access' is not supported by this version of the rules compiler; filter 'where access=' under 'on', or write 'require access=' with the accessibility each declaration must have
+error NOSFY002 (2,12): 'forbid access' is not supported by this version of the rules compiler; filter 'where access=' under 'on', or write 'require access' with the accessibility each declaration must have
    2 |     forbid access public
      |            ^^^^^^^^^^^^^
 

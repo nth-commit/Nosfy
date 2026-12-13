@@ -1,4 +1,4 @@
-error NOSFY001 (4,39): Expected the end of the line, found 'or'; a part's alternatives are joined with '|', as in 'base=System.IDisposable|System.IAsyncDisposable'
+error NOSFY001 (4,39): Expected the end of the line, found 'or'; a part's alternatives are joined with '|', as in 'base System.IDisposable|System.IAsyncDisposable'
    4 |     require base Requests.IHandler<_> or base=Requests.IHandler<_, _>
      |                                       ^^
 
@@ -18,7 +18,7 @@ error NOSFY003 (24,9): A 'require base' rule has no fix of its own; write the fi
   24 |     fix "Implement IDisposable"
      |         ^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY001 (27,13): Expected what the effect flags: 'reference', 'conversion', 'attribute=', 'modifier=', a name test such as 'name_suffix="Async"', 'file=' or 'base=', found 'not'
+error NOSFY001 (27,13): Expected what the effect flags: 'reference', 'conversion', 'value', or a part of a declaration such as 'attribute', 'modifier', 'name_suffix', 'file', 'base', 'type' or 'return', found 'not'
   27 |     require not base=System.IDisposable
      |             ^^^
 
