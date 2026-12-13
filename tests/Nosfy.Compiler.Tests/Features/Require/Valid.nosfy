@@ -35,7 +35,7 @@ rule REQ001 "Handlers are sealed"
 
     require modifier sealed
         on class
-            where Handler
+        where Handler
 
     example "the diagnostic is on the declaration's name" ```
         using Contoso.Handlers;
@@ -109,7 +109,7 @@ rule REQ002 "Audited public methods"
 rule REQ003 "Private fields are readonly"
     require modifier readonly
         on field
-            where access=private
+        where access=private
 
     example "a const field can't be readonly, and each variable of a field is reported" ```
         public class Order

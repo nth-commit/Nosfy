@@ -144,7 +144,7 @@ rule DER005 "Interfaces start with I"
 rule DER006 "Flags read as questions"
     require name_prefix "Is"|"Has"|"Can" name_case pascal_case
         on property
-            where type=bool
+        where type=bool
 
     fix "Rename to {expected}"
         example "the first alternative's action, when the name holds none" ```

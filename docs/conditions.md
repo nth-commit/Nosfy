@@ -323,12 +323,12 @@ When the subject can only be of kinds the key doesn't test, the key is an error 
 
 ## Declarations
 
-`attribute=`, `modifier=`, `access=`, name facets, `file=` and `base=` describe a declaration. On the line of `forbid` or `require` they are the [occurrence](rules.md#occurrences): what the rule flags, alone on that line. After `where` and in a selector, they test a declaration:
+`attribute=`, `modifier=`, `access=`, name facets, `file=`, `base=`, `type=` and `return=` describe a declaration. On the line of `forbid` or `require` they are the [occurrence](rules.md#occurrences), written as the key, a space and the value, as `forbid attribute Contoso.Audit`: what the rule flags, alone on that line. After `where` and in a selector, they test a declaration:
 
 ```text
 forbid attribute Contoso.Audit
     on method
-        where not attribute=Contoso.Reviewed
+    where not attribute=Contoso.Reviewed
 ```
 
 To flag references to symbols that carry an attribute, test the attribute in a `where` under the reference, or name it in a selector:

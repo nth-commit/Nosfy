@@ -14,7 +14,7 @@ rule DEMO002 "Async methods are awaitable"
     severity error
     forbid modifier async
         on method
-            where not is=Awaitabl
+        where not is=Awaitabl
 
 rule DEMO003 "Nothing yet"
     

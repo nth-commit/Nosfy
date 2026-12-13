@@ -55,7 +55,7 @@ rule NAM003 "Awaitable methods end with Async"
 
     require name_suffix "Async"
         on method
-            where return=any(System.Threading.Tasks.Task)
+        where return=any(System.Threading.Tasks.Task)
 
     example ```
         using System.Threading.Tasks;
@@ -94,7 +94,7 @@ rule NAM004 "Private instance fields are _camelCase"
 
     require name_prefix "_" name_case camel_case
         on field
-            where access=private not modifier=static|const
+        where access=private not modifier=static|const
 
     example "each variable of a declaration has its own name" ```
         public class Counter
@@ -194,7 +194,7 @@ rule NAM007 "Boolean properties read as questions"
 
     require name_prefix "Is"|"Has"|"Can" name_case pascal_case
         on property
-            where type=bool
+        where type=bool
 
     example ```
         public class Order
@@ -367,7 +367,7 @@ rule NAM015 "A name test and a selector joined by 'or'"
 rule NAM016 "Negated name tests are each excluded"
     require name_case pascal_case
         on class
-            where not name_prefix="Legacy" not name_suffix="Old"
+        where not name_prefix="Legacy" not name_suffix="Old"
 
     example "a name with neither is checked" ```
         public class [|orders|] { }
@@ -398,7 +398,7 @@ rule NAM101 "No managers or helpers"
 rule NAM102 "A class named Program is static"
     require modifier static
         on class
-            where name="Program"
+        where name="Program"
 
     example ```
         public class [|Program|] { }

@@ -512,7 +512,7 @@ dotnet_diagnostic.ARCH001.severity = warning
 | [Integration](docs/integration.md) | Projects, packaging, standard tooling |
 | [Architecture](docs/architecture.md) | Scope, layout, pipeline, decision register |
 
-The syntax is in [nosfy.ebnf](nosfy.ebnf). [samples/Architecture.nosfy](samples/Architecture.nosfy) and [samples/Style.nosfy](samples/Style.nosfy) use most of the language. [samples/EfCore.nosfy](samples/EfCore.nosfy) bans blocking Entity Framework Core queries with `conversion`, `outside expression`, `not via` and a `package`, and keeps entities out of the console with a typeset that scans for them.
+The syntax is in [nosfy.ebnf](nosfy.ebnf). [samples/Architecture.nosfy](samples/Architecture.nosfy) and [samples/Style.nosfy](samples/Style.nosfy) use most of the language. [samples/EfCore.nosfy](samples/EfCore.nosfy) bans blocking Entity Framework Core queries with `conversion`, `not inside expression`, `not via` and a `package`, keeps entities out of the console with `value` and a typeset that scans for them, and requires `[MaxLength]` on an entity's strings.
 
 ## Building
 

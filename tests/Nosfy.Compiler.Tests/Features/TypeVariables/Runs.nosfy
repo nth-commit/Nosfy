@@ -26,7 +26,7 @@ rule RUN001 "Implement a validator on its request's handler"
 
     require base Contoso.IHandler<$T, ..>
         on class
-            where base=Contoso.IValidator<$T>
+        where base=Contoso.IValidator<$T>
 
     example "a validator of a request it doesn't handle" ```
         using Contoso;
@@ -50,7 +50,7 @@ rule RUN002 "Validate what a converter produces"
 
     require base Contoso.IValidator<$T>
         on class
-            where base=Contoso.IConverter<.., $T>
+        where base=Contoso.IConverter<.., $T>
 
     example ```
         using Contoso;
@@ -70,7 +70,7 @@ rule RUN003 "Validate both sides of a converter"
 
     require base Contoso.IValidator<$T>
         on class
-            where base=Contoso.IConverter<.., $T, ..>
+        where base=Contoso.IConverter<.., $T, ..>
 
     example "one side validated" ```
         using Contoso;
@@ -90,7 +90,7 @@ rule RUN004 "A pair of one type"
 
     require base Contoso.IValidator<$T>
         on class
-            where base=Contoso.IPair<$T, .., $T>
+        where base=Contoso.IPair<$T, .., $T>
 
     example ```
         using Contoso;

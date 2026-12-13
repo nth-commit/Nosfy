@@ -68,7 +68,7 @@ rule UNN008 "Under 'not inside', its occurrence names the symbols"
 rule UNN009 "On declarations, it doesn't"
     forbid attribute System.ObsoleteAttribute
         on class
-            where custom=IsObsolete
+        where custom=IsObsolete
 
 // A `custom=` runs after the filters beside it, wherever it is written, so
 // it sees only symbols that pass them. IsLedger casts to a type, and the

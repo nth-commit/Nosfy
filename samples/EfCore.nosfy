@@ -1,4 +1,4 @@
-// Sample rule set: Entity Framework Core queries run asynchronously, and entities stay out of the console. See docs/README.md for the language.
+// Sample rule set: Entity Framework Core queries run asynchronously, entities stay out of the console, and an entity's strings have a maximum length. See docs/README.md for the language.
 //
 // EF001 flags a query that runs on the calling thread. Its first case flags a query used as a
 // sequence, and its second the operators that run a query and return its result. Code inside an
@@ -8,6 +8,9 @@
 //
 // EF002 flags an entity written whole to the console. Entity is a typeset that scans: its members
 // are the T of each DbSet<T> property on a DbContext, in this project or one it references.
+//
+// EF003 flags a string property of an entity without [MaxLength]. A property EF Core doesn't map,
+// one marked [NotMapped], has no column and is skipped.
 
 namespace Contoso.Data
 
@@ -215,4 +218,53 @@ rule EF002 "Write an entity's ID to the console, not the entity"
         }
 
         public class Note { }
+        ```
+
+rule EF003 "Give an entity's string properties a maximum length"
+    message "{declaration} is a string column without a maximum length; add [MaxLength(n)]"
+    because "Without a maximum length, EF Core maps a string to the provider's unbounded type, as nvarchar(max) on SQL Server, which can't be indexed and lets any length in."
+
+    require attribute System.ComponentModel.DataAnnotations.MaxLength
+        on property
+        where type=string declared_in=Entity
+        where not attribute=System.ComponentModel.DataAnnotations.Schema.NotMapped
+
+    example "a string, a nullable string, and one with another attribute" ```
+        using System.ComponentModel.DataAnnotations;
+
+        public class Customer
+        {
+            public int Id { get; set; }
+            public string [|Name|] { get; set; } = "";
+            public string? [|Notes|] { get; set; }
+            [Required] public string [|Email|] { get; set; } = "";
+        }
+
+        public class Crm : DbContext
+        {
+            public DbSet<Customer> Customers => Set<Customer>();
+        }
+        ```
+
+    nonexample "a maximum length, a property that isn't mapped, another type, and a class that isn't an entity" ```
+        using System.ComponentModel.DataAnnotations;
+        using System.ComponentModel.DataAnnotations.Schema;
+
+        public class Customer
+        {
+            public int Id { get; set; }
+            [MaxLength(200)] public string Name { get; set; } = "";
+            [NotMapped] public string Display => Name;
+            public int Age { get; set; }
+        }
+
+        public class Crm : DbContext
+        {
+            public DbSet<Customer> Customers => Set<Customer>();
+        }
+
+        public class CustomerView
+        {
+            public string Name { get; set; } = "";
+        }
         ```

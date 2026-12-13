@@ -689,7 +689,7 @@ A declaration part is written as its filter's key, a space and the filter's valu
 ```text
 forbid modifier static
     on method
-        where not attribute=Xunit.Fact
+    where not attribute=Xunit.Fact
 ```
 
 Edge cases:
@@ -716,7 +716,7 @@ forbid modifier partial
 
 require modifier sealed
     on class
-        where base=MediatR.IRequestHandler<_, _>
+    where base=MediatR.IRequestHandler<_, _>
 ```
 
 Edge cases:
@@ -824,7 +824,7 @@ forbid attribute any(Mvc.ApiController)
 
 require attribute System.Serializable
     on class
-        where base=System.Exception
+    where base=System.Exception
 ```
 
 `forbid attribute A` flags each attribute A. `require attribute A` reports each declaration that `on` matches and that carries no such attribute. A plain type is exact, as every type name is: `attribute=any(A)` also takes the attributes deriving from A.
@@ -834,7 +834,7 @@ An attribute belongs to the declaration whose attribute list holds it: a field d
 Edge cases:
 
 - The `Attribute` suffix may be left out (section 3.12).
-- On the verb's line, `attribute=` takes one attribute. `forbid attribute A|B` is an error that suggests a `case` for each.
+- On the verb's line, `attribute` takes one attribute. `forbid attribute A|B` is an error that suggests a `case` for each.
 - Type arguments other than `_` on an attribute type are NOSFY002.
 - `[A]`, the form of earlier versions, is an error that suggests `attribute=A`.
 
@@ -850,7 +850,7 @@ forbid modifier partial
 Edge cases:
 
 - The occurrence reads the code as written (section 6.10). A struct is sealed but doesn't write `sealed`, so `forbid modifier sealed` doesn't flag it.
-- As an occurrence, `modifier=` takes one keyword. `forbid modifier static|const` is an error that suggests a `case` for each, and `require modifier sealed|static` is an error.
+- As an occurrence, `modifier` takes one keyword. `forbid modifier static|const` is an error that suggests a `case` for each, and `require modifier sealed|static` is an error.
 - `require modifier const` is an error: adding the keyword can't make a constant.
 
 #### 5.3.5 `access A`
@@ -865,7 +865,7 @@ require access internal
 
 Edge cases:
 
-- As an occurrence, `access=` takes one value. `require access public|internal` is an error.
+- As an occurrence, `access` takes one value. `require access public|internal` is an error.
 - `forbid access A` is NOSFY002. Filter `where access=` under `on`, or require the accessibility each declaration must have.
 
 #### 5.3.6 Name facets
@@ -899,7 +899,7 @@ Tests the documents a top-level type is declared in. Nested types are skipped, s
 
 Edge cases:
 
-- As an occurrence, `file=` takes one glob. `forbid file "A"|"B"` is an error that suggests a `case` for each, and `require file "A"|"B"` is an error.
+- As an occurrence, `file` takes one glob. `forbid file "A"|"B"` is an error that suggests a `case` for each, and `require file "A"|"B"` is an error.
 - In `require`, F can't contain `*` or `?`, since `{expected}` is F with `{name}` filled in.
 - An `on` whose declarations can't include a type is an error.
 - Documents that Roslyn treats as generated, such as `*.g.cs`, are never reported.
@@ -920,8 +920,8 @@ rule WEB001 "Controllers derive from ApiController"
 
     forbid base Microsoft.AspNetCore.Mvc.ControllerBase
         on class
-            where not is=Contoso.ApiController
-            where not base=Contoso.ApiController
+        where not is=Contoso.ApiController
+        where not base=Contoso.ApiController
 ```
 
 A `forbid base` reports once for each declaration, at the base-list entry that brings C in: C itself, or a base that derives from it or implements it. With no such entry, as for the `IEquatable<T>` a record gets, it reports at the identifier. `{base}` prints C as the declaration has it, and when C comes in through another entry it adds that entry: `Contoso.Web.Orders derives from Microsoft.AspNetCore.Mvc.ControllerBase, through Contoso.Web.Middle`. To allow one subclass of C and what derives from it, exclude both under `on`, as above.
@@ -931,7 +931,7 @@ C is a type test, so alternatives join with `|`:
 ```text
 require base Contoso.IHandler<$T>|Contoso.IHandler<$T, _>
     on class
-        where base=Contoso.IValidator<$T>
+    where base=Contoso.IValidator<$T>
 ```
 
 Narrowing the required base type goes in the value, through a selector:
@@ -980,7 +980,7 @@ rule KEY001 "A unique key is a string or an enum"
 
     require type UniqueKeyType
         on property
-            where attribute=Contoso.UniqueKey
+        where attribute=Contoso.UniqueKey
 ```
 
 `type C` tests the type a property, field, parameter, local or event holds, as the `type=` filter does (section 6.7). `return C` tests the type a method, local function or delegate returns, as the `return=` filter does. A `forbid` reports a declaration whose type matches C. A `require` reports a declaration `on` matches whose type doesn't.
@@ -1056,7 +1056,7 @@ Edge cases:
 ```text
 forbid attribute Annotations.Audit
     on method
-        where not attribute=Annotations.Reviewed
+    where not attribute=Annotations.Reviewed
 
 require name_case pascal_case
     on field
@@ -1145,9 +1145,10 @@ A `where` line holds filters (section 7), and all of them hold for its subject. 
 
 | Effect | An unindented `where` tests |
 | --- | --- |
-| A declaration part (`attribute=`, `modifier=`, `access=`, name facets, `file=`, `base=`) | The owner: every `on` |
+| A declaration part (`attribute`, `modifier`, `access`, name facets, `file`, `base`, `type`, `return`) | The owner: every `on` |
 | `forbid reference` | The referenced symbol |
 | `forbid conversion` | The value's type |
+| `forbid value` | The value's type |
 
 `not where F` holds when the subject fails the line F as a whole (section 7.3).
 
@@ -1155,7 +1156,7 @@ Edge cases:
 
 - An unindented `where` comes after every clause. A `where` between two clauses at their indentation is an error that asks to indent it under the clause it filters, or move it last.
 - For a declaration part, an unindented `where` is allowed only when `on` is the only clause word. With `inside` or `via` beside it, it is an error that asks to indent it under the clause it filters.
-- For `reference` and `conversion`, the main subject has no clause of its own, so an unindented `where` is allowed with any clauses.
+- For `reference`, `conversion` and `value`, the main subject has no clause of its own, so an unindented `where` is allowed with any clauses.
 - `not where` follows the same placement rules as `where`.
 - A `where` line has no lines indented under it. More filters go on the same line or on a second `where` line, which also holds.
 - A name alone after `where` is a declared selector's (section 6.15). Any other bare word is an error: a kind suggests `is=`, a keyword such as `static` or `public` suggests `modifier=` or `access=`, and a name that no selector has says so.
@@ -1205,7 +1206,7 @@ rule MIN010 "Implement a validator on its request's handler"
 
     require base Contoso.IHandler<$T>|Contoso.IHandler<$T, _>
         on class
-            where base=Contoso.IValidator<$T>
+        where base=Contoso.IValidator<$T>
 ```
 
 A type variable binds in a `base=` filter of a `where` line that tests the declaration of a `require base` effect, under `on` or unindented, where the variable is a whole type argument. The occurrence uses the binding. A typeset's scan binds its variable in `type=`, `return=` and `base=` too (section 3.9.1).
@@ -1625,7 +1626,7 @@ Edge cases:
 - Names compare ordinally, case included.
 - A symbol from a referenced assembly has no document, so it never matches.
 - In a `where` under `inside` and `not inside`, `file=` tests the document the occurrence is written in (section 5.4.2).
-- On the verb's line, `file=` behaves as section 5.3.7 says.
+- On the verb's line, `file` behaves as section 5.3.7 says.
 
 ### 6.14 `custom=`
 
@@ -1697,7 +1698,7 @@ A `where` line, and each line of a selector, holds filters. Filters that share a
 ```text
 require name_prefix "_" name_case camel_case
     on field
-        where access=private not modifier=static|const
+    where access=private not modifier=static|const
 ```
 
 Above, the declaration is a private field that writes neither `static` nor `const`.

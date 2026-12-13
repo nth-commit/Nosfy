@@ -20,8 +20,8 @@ rule BAS001 "Derive from ApiController"
 
     forbid base Contoso.ControllerBase
         on class
-            where not is=Contoso.ApiController
-            where not base=Contoso.ApiController
+        where not is=Contoso.ApiController
+        where not base=Contoso.ApiController
 
     example "directly, through a base of its own, and in a partial declaration's base list" ```
         using Contoso;

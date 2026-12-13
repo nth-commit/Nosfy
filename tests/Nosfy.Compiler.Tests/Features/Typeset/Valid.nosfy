@@ -99,7 +99,7 @@ rule TS004 "A typeset in a parameter list"
 rule TS005 "A typeset after 'type=' and 'return='"
     require modifier readonly
         on field
-            where type=Entity
+        where type=Entity
 
     example ```
         class C { Contoso.Orders.Order [|o|]; }
@@ -112,7 +112,7 @@ rule TS005 "A typeset after 'type=' and 'return='"
 rule TS006 "A typeset after 'return='"
     require name_suffix "Async"
         on method
-            where return=Awaitable
+        where return=Awaitable
 
     example ```
         class C { System.Threading.Tasks.ValueTask<int> [|Get|]() => default; }

@@ -152,7 +152,7 @@ Reports each occurrence that matches. `on` is optional: without it, a part is fl
 ```text
 forbid attribute Contoso.Audit
     on method
-        where not attribute=Contoso.Reviewed
+    where not attribute=Contoso.Reviewed
 ```
 
 A `forbid` needs an occurrence. To forbid every reference in some declarations, write `forbid reference any` with `inside` under it.
@@ -175,7 +175,7 @@ require base Contoso.IHandler<_>|Contoso.IHandler<_, _>
 
 - The occurrence must be a part. A `require` of a reference or a conversion is an error.
 - `require base X` reports a declaration with no base class or interface matching X, however far up: directly, through a base class or through another interface. X is a type test, so selectors, `_`, `any()` and closed type arguments work. `base=X|Y` requires either. To narrow the required base type, put a selector in the value: `require base AbstractException`, with `selector AbstractException = is=class is=any(System.Exception) modifier=abstract`.
-- The `base=` on the `require` line is the occurrence, and a `base=` filter in a `where` tests the declaration. Above, the class must implement a handler because it implements a validator.
+- The `base` on the `require` line is the occurrence, and a `base=` filter in a `where` tests the declaration. Above, the class must implement a handler because it implements a validator.
 - It needs `on` to name the declarations it checks, as in `on class`.
 - It tests only declarations that can carry the part:
 
@@ -207,7 +207,7 @@ rule MIN010 "Implement a validator on its request's handler"
 
     require base Contoso.IHandler<$T>|Contoso.IHandler<$T, _>
         on class
-            where base=Contoso.IValidator<$T>
+        where base=Contoso.IValidator<$T>
 ```
 
 - `$T` binds in the `base=` filters of the `where` lines that test the declaration: under `on`, or unindented, as in `where base=Contoso.IValidator<$T>` above. Each construction they match is a binding: `class Handler : IValidator<Command>` binds `$T` to `Command`.

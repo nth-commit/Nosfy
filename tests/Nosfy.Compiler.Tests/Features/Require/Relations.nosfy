@@ -44,7 +44,7 @@ rule REL001 "Validators have a handler"
 
     require base Requests.IHandler<_>|Requests.IHandler<_, _>
         on class
-            where base=Requests.IValidator<_>
+        where base=Requests.IValidator<_>
 
     example "a class with a validator and no handler" ```
         using Contoso.Requests;
@@ -78,7 +78,7 @@ rule REL002 "Command handlers handle commands"
 
     require base Requests.IHandler<Requests.Command>
         on class
-            where base=Requests.IHandler<_> not modifier=abstract
+        where base=Requests.IHandler<_> not modifier=abstract
 
     example "a concrete type argument must match" ```
         using Contoso.Requests;
@@ -95,7 +95,7 @@ rule REL003 "Connections are disposable"
 
     require base System.IDisposable
         on any
-            where name_suffix="Connection"
+        where name_suffix="Connection"
 
     example "classes, records, structs and interfaces are tested" ```
         public class [|SqlConnection|] { }
@@ -136,7 +136,7 @@ rule REL004 "Aggregates derive from AggregateRoot"
 
     require base Domain.AggregateRoot
         on class
-            where name_suffix="Aggregate"
+        where name_suffix="Aggregate"
 
     example "the diagnostic is on the first declaration of a partial class, once" ```
         using Contoso.Domain;
@@ -165,7 +165,7 @@ rule REL005 "Records are events"
 
     require base Domain.Event
         on record
-            where not is=struct
+        where not is=struct
 
     example "'base' covers interfaces, so a record struct would be tested; 'not struct' leaves it out" ```
         using Contoso.Domain;
@@ -201,7 +201,7 @@ rule REL007 "Selectors as the required type"
 
     require base Handler
         on class
-            where base=Requests.IValidator<_>
+        where base=Requests.IValidator<_>
 
     example "{expected} is the operand as written when it isn't one name" ```
         using Contoso.Requests;

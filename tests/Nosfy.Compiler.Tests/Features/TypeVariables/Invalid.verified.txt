@@ -6,29 +6,29 @@ error NOSFY003 (10,35): Nothing binds '$T'; bind it in a 'base=' filter of the d
   10 |     require base Contoso.IHandler<$T>
      |                                   ^^
 
-error NOSFY002 (12,43): A type variable in a filter other than a 'base=' that tests the declaration is not supported by this version of the rules compiler
-  12 |             where base=Contoso.IValidator<$T>|Contoso.ICommandValidator<$T>
+error NOSFY002 (12,39): A type variable in a filter other than a 'base=' that tests the declaration is not supported by this version of the rules compiler
+  12 |         where base=Contoso.IValidator<$T>|Contoso.ICommandValidator<$T>
+     |                                       ^^
+
+error NOSFY002 (12,69): A type variable in a filter other than a 'base=' that tests the declaration is not supported by this version of the rules compiler
+  12 |         where base=Contoso.IValidator<$T>|Contoso.ICommandValidator<$T>
+     |                                                                     ^^
+
+error NOSFY002 (17,43): A type variable in a filter other than a 'base=' that tests the declaration is not supported by this version of the rules compiler
+  17 |         not where base=Contoso.IValidator<$T>
      |                                           ^^
-
-error NOSFY002 (12,73): A type variable in a filter other than a 'base=' that tests the declaration is not supported by this version of the rules compiler
-  12 |             where base=Contoso.IValidator<$T>|Contoso.ICommandValidator<$T>
-     |                                                                         ^^
-
-error NOSFY002 (17,47): A type variable in a filter other than a 'base=' that tests the declaration is not supported by this version of the rules compiler
-  17 |             not where base=Contoso.IValidator<$T>
-     |                                               ^^
 
 error NOSFY001 (23,17): A 'where' line has no lines under it; for more filters, write them on this line or on a second 'where' line
   23 |                 base=Contoso.ICommandValidator<$T>
      |                 ^^^^
 
-error NOSFY002 (28,47): A type variable in a filter other than a 'base=' that tests the declaration is not supported by this version of the rules compiler
-  28 |             where base=any(Contoso.IValidator<$T>)
-     |                                               ^^
+error NOSFY002 (28,43): A type variable in a filter other than a 'base=' that tests the declaration is not supported by this version of the rules compiler
+  28 |         where base=any(Contoso.IValidator<$T>)
+     |                                           ^^
 
-error NOSFY002 (33,50): A type variable in a filter other than a 'base=' that tests the declaration is not supported by this version of the rules compiler
-  33 |             where declared_in=Contoso.IValidator<$T>
-     |                                                  ^^
+error NOSFY002 (33,46): A type variable in a filter other than a 'base=' that tests the declaration is not supported by this version of the rules compiler
+  33 |         where declared_in=Contoso.IValidator<$T>
+     |                                              ^^
 
 error NOSFY002 (39,43): A type variable in a filter other than a 'base=' that tests the declaration is not supported by this version of the rules compiler
   39 |             where base=Contoso.IValidator<$T>
@@ -42,17 +42,17 @@ error NOSFY002 (45,41): A type variable in a 'forbid' is not supported by this v
   45 |     forbid reference Contoso.IValidator<$T>
      |                                         ^^
 
-error NOSFY002 (51,43): A type variable in a 'require' whose occurrence isn't 'base' is not supported by this version of the rules compiler
-  51 |             where base=Contoso.IValidator<$T>
-     |                                           ^^
+error NOSFY002 (51,39): A type variable in a 'require' whose occurrence isn't 'base' is not supported by this version of the rules compiler
+  51 |         where base=Contoso.IValidator<$T>
+     |                                       ^^
 
 error NOSFY002 (54,67): A type variable inside another type argument, as in 'IHandler<List<$T>>', is not supported by this version of the rules compiler
   54 |     require base Contoso.IHandler<System.Collections.Generic.List<$T>>
      |                                                                   ^^
 
-error NOSFY002 (56,75): A type variable inside another type argument, as in 'IHandler<List<$T>>', is not supported by this version of the rules compiler
-  56 |             where base=Contoso.IValidator<System.Collections.Generic.List<$T>>
-     |                                                                           ^^
+error NOSFY002 (56,71): A type variable inside another type argument, as in 'IHandler<List<$T>>', is not supported by this version of the rules compiler
+  56 |         where base=Contoso.IValidator<System.Collections.Generic.List<$T>>
+     |                                                                       ^^
 
 error NOSFY002 (58,46): A type variable in a selector is not supported by this version of the rules compiler
   58 | selector Validator = base=Contoso.IValidator<$T>
@@ -82,16 +82,16 @@ error NOSFY003 (93,35): Nothing binds '$T'; bind it in a 'base=' filter of the d
   93 |     require base Contoso.IHandler<$T>
      |                                   ^^
 
-error NOSFY002 (95,43): A type variable in a filter other than a 'base=' that tests the declaration is not supported by this version of the rules compiler
-  95 |             where base=Contoso.IValidator<$T> or base=Contoso.ICommandValidator<$T>
+error NOSFY002 (95,39): A type variable in a filter other than a 'base=' that tests the declaration is not supported by this version of the rules compiler
+  95 |         where base=Contoso.IValidator<$T> or base=Contoso.ICommandValidator<$T>
+     |                                       ^^
+
+error NOSFY002 (95,77): A type variable in a filter other than a 'base=' that tests the declaration is not supported by this version of the rules compiler
+  95 |         where base=Contoso.IValidator<$T> or base=Contoso.ICommandValidator<$T>
+     |                                                                             ^^
+
+error NOSFY002 (100,43): A type variable in a filter other than a 'base=' that tests the declaration is not supported by this version of the rules compiler
+ 100 |         where not base=Contoso.IValidator<$T>
      |                                           ^^
-
-error NOSFY002 (95,81): A type variable in a filter other than a 'base=' that tests the declaration is not supported by this version of the rules compiler
-  95 |             where base=Contoso.IValidator<$T> or base=Contoso.ICommandValidator<$T>
-     |                                                                                 ^^
-
-error NOSFY002 (100,47): A type variable in a filter other than a 'base=' that tests the declaration is not supported by this version of the rules compiler
- 100 |             where not base=Contoso.IValidator<$T>
-     |                                               ^^
 
 No analyzer generated.

@@ -22,7 +22,7 @@ rule TYP001 "A [UniqueKey] property must be a string or enum"
 
     require type UniqueKeyType
         on property
-            where attribute=Contoso.UniqueKey
+        where attribute=Contoso.UniqueKey
 
     example "a number, a nullable and a list, each once" ```
         using Contoso;
