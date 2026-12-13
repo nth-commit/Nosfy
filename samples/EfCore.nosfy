@@ -10,7 +10,8 @@
 // are the T of each DbSet<T> property on a DbContext, in this project or one it references.
 //
 // EF003 flags a string property of an entity without [MaxLength]. A property EF Core doesn't map,
-// one marked [NotMapped], has no column and is skipped.
+// one marked [NotMapped], has no column and is skipped. Its fix adds [MaxLength] with a TODO
+// marker where the length goes. The marker raises EF003 until someone writes the length and deletes it.
 
 namespace Contoso.Data
 
@@ -268,3 +269,34 @@ rule EF003 "Give an entity's string properties a maximum length"
             public string Name { get; set; } = "";
         }
         ```
+
+    fix "Add [MaxLength] to {declaration}"
+        add `[global::System.ComponentModel.DataAnnotations.MaxLength($todo("Choose the column's maximum length"))]`
+
+        example ```
+            public class Customer
+            {
+                public int Id { get; set; }
+                public string [|Name|] { get; set; } = "";
+            }
+
+            public class Crm : DbContext
+            {
+                public DbSet<Customer> Customers => Set<Customer>();
+            }
+            ```
+        becomes ```
+            using System.ComponentModel.DataAnnotations;
+
+            public class Customer
+            {
+                public int Id { get; set; }
+                [MaxLength(/* TODO(EF003): Choose the column's maximum length */)]
+                public string Name { get; set; } = "";
+            }
+
+            public class Crm : DbContext
+            {
+                public DbSet<Customer> Customers => Set<Customer>();
+            }
+            ```
