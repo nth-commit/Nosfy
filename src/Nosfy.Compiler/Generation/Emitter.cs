@@ -160,6 +160,7 @@ namespace Nosfy.Compiler.Generation
             BoundForbidName forbid => $"new {Engine}.ForbidName({Predicate(forbid.Declaration)}, {Shape(forbid.Name)})",
             BoundRequireName require => $"new {Engine}.RequireName({Predicate(require.Declaration)}, {Shape(require.Name)})",
             BoundForbidFile forbid => $"new {Engine}.ForbidFile({Predicate(forbid.Declaration)}, new {Engine}.FileGlob({Literal(forbid.Glob)}))",
+            BoundDeclaredType declared => $"new {Engine}.DeclaredType({Predicate(declared.Declaration)}, {Predicate(declared.Type)}, {(declared.Returns ? "true" : "false")}, {(declared.Require ? "true" : "false")}, {Literal(declared.Target)})",
             BoundRequireFile require => $"new {Engine}.RequireFile({Predicate(require.Declaration)}, new {Engine}.FileGlob({Literal(require.Glob)}))",
             BoundRequireRelation { Variables.IsEmpty: true } require => $"new {Engine}.RequireBase({Predicate(require.Declaration)}, {Predicate(require.Type)}, {Literal(require.Target)})",
             BoundRequireRelation require =>

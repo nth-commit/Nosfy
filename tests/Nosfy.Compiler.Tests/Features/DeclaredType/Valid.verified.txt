@@ -1,0 +1,65 @@
+reported TYP001 (warning) (33,34): Customer.Id is a key of type int; use UniqueKeyType
+  33 |             [UniqueKey] public [|int|] Id { get; set; }
+     |                                  ^^^
+
+reported TYP001 (warning) (34,34): Customer.Code is a key of type int?; use UniqueKeyType
+  34 |             [UniqueKey] public [|int?|] Code { get; set; }
+     |                                  ^^^^
+
+reported TYP001 (warning) (35,34): Customer.Parts is a key of type System.Collections.Generic.List<int>; use UniqueKeyType
+  35 |             [UniqueKey] public [|List<int>|] Parts { get; set; }
+     |                                  ^^^^^^^^^
+
+reported TYP002 (warning) (61,27): Contoso.Web.Page._order holds Contoso.Order
+  61 |                 private [|Order|] _order, _other;
+     |                           ^^^^^
+
+reported TYP002 (warning) (62,36): order holds Contoso.Order
+  62 |                 public void Show([|Order|] order, object item)
+     |                                    ^^^^^
+
+reported TYP002 (warning) (64,23): copy holds Contoso.Order
+  64 |                     [|var|] copy = order;
+     |                       ^^^
+
+reported TYP002 (warning) (65,32): each holds Contoso.Order
+  65 |                     foreach ([|var|] each in new[] { order }) { }
+     |                                ^^^
+
+reported TYP002 (warning) (66,35): found holds Contoso.Order
+  66 |                     if (item is [|Order|] found) { }
+     |                                   ^^^^^
+
+reported TYP002 (warning) (67,52): o holds Contoso.Order
+  67 |                     System.Action<Order> show = ([|Order|] o) => { };
+     |                                                    ^^^^^
+
+reported TYP002 (warning) (69,32): result holds Contoso.Order
+  69 |                     Find(out [|var|] result);
+     |                                ^^^
+
+reported TYP002 (warning) (70,23): first holds Contoso.Order
+  70 |                     [|var|] (first, second) = (order, order);
+     |                       ^^^
+
+reported TYP002 (warning) (73,41): order holds Contoso.Order
+  73 |                 private void Find(out [|Order|] order) => order = null;
+     |                                         ^^^^^
+
+reported TYP003 (warning) (100,27): Loader returns System.Threading.Tasks.Task<Contoso.Order>
+ 100 |         public delegate [|Task<Order>|] Loader();
+     |                           ^^^^^^^^^^^
+
+reported TYP003 (warning) (104,22): Api.Get() returns System.Threading.Tasks.Task<Contoso.Order>
+ 104 |             public [|Task<Order>|] Get() => null;
+     |                      ^^^^^^^^^^^
+
+reported TYP003 (warning) (107,19): Local() returns System.Threading.Tasks.Task<Contoso.Order>
+ 107 |                 [|Task<Order>|] Local() => null;
+     |                   ^^^^^^^^^^^
+
+reported TYP004 (warning) (128,46): Overrides are the base's choice
+ 128 |         public class Base { public virtual [|int|] Size { get; } }
+     |                                              ^^^
+
+Examples: 7 passed, 0 failed.

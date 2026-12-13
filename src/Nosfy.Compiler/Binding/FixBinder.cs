@@ -61,6 +61,8 @@ namespace Nosfy.Compiler.Binding
                         return Fail<BoundFixAction>(Error(title.Span, "A 'forbid file' rule has no fix of its own; write the fix's actions on lines under 'fix'"));
                     case BoundForbidConversion:
                         return Fail<BoundFixAction>(Error(title.Span, "A 'forbid conversion' rule has no fix of its own; write the fix's actions on lines under 'fix'"));
+                    case BoundDeclaredType { Returns: var returns, Require: var required }:
+                        return Fail<BoundFixAction>(Error(title.Span, $"A '{(required ? "require" : "forbid")} {(returns ? "return" : "type")}' rule has no fix of its own; write the fix's actions on lines under 'fix'"));
                     case BoundRequireRelation:
                         return Fail<BoundFixAction>(Error(title.Span, "A 'require base' rule has no fix of its own; write the fix's actions on lines under 'fix'"));
                     case BoundForbidName:

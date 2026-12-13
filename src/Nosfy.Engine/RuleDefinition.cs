@@ -268,6 +268,38 @@ namespace Nosfy.Engine
     }
 
     /// <summary>
+    /// `forbid type C` and `require type C`: the type a property, field, parameter, local or event
+    /// holds, at the type as written. `return C` is the same for what a method, local function or
+    /// delegate returns. A `forbid` reports a declaration whose type matches C; a `require` one
+    /// whose type doesn't.
+    /// </summary>
+    public sealed class DeclaredType : RuleEffect
+    {
+        /// <param name="declaration">Tests the declaration that writes the type; its `in` starts at that declaration.</param>
+        /// <param name="type">C, a type test.</param>
+        /// <param name="returns">Whether it is the type returned; false for the type held.</param>
+        /// <param name="target">What {expected} prints: C as written.</param>
+        public DeclaredType(SymbolPredicate declaration, SymbolPredicate type, bool returns, bool require, string target)
+        {
+            Declaration = declaration;
+            Type = type;
+            Returns = returns;
+            Require = require;
+            Target = target;
+        }
+
+        public SymbolPredicate Declaration { get; }
+
+        public SymbolPredicate Type { get; }
+
+        public bool Returns { get; }
+
+        public bool Require { get; }
+
+        public string Target { get; }
+    }
+
+    /// <summary>
     /// `forbid file "G"`: each declaration of a top-level type that matches
     /// <see cref="Declaration"/>, in a document whose name matches <see cref="File"/>.
     /// </summary>

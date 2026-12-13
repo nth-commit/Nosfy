@@ -211,7 +211,7 @@ namespace Nosfy.Compiler.Binding
     /// <summary>`custom Name`: a static method on the analyzer's partial class.</summary>
     public sealed record BoundCustomFix(string Method);
 
-    public union BoundEffect(BoundForbidUse, BoundForbidAttribute, BoundForbidModifier, BoundRequireModifier, BoundRequireAttribute, BoundForbidName, BoundRequireName, BoundForbidFile, BoundRequireFile, BoundForbidConversion, BoundRequireRelation);
+    public union BoundEffect(BoundForbidUse, BoundForbidAttribute, BoundForbidModifier, BoundRequireModifier, BoundRequireAttribute, BoundForbidName, BoundRequireName, BoundForbidFile, BoundRequireFile, BoundForbidConversion, BoundRequireRelation, BoundDeclaredType);
 
     /// <summary>`forbid reference X`: <paramref name="Target"/> tests the referenced symbol, with the clauses' tests of where the reference is, and the filters of its unindented `where` lines.</summary>
     public sealed record BoundForbidUse(BoundPredicate Target);
@@ -271,6 +271,12 @@ namespace Nosfy.Compiler.Binding
     /// it, and that passes the tests.
     /// </summary>
     public sealed record BoundForbidName(BoundNameShape Name, BoundPredicate Declaration);
+
+    /// <summary>
+    /// `forbid type C` or `require type C`, and `return C`: the type a declaration holds or
+    /// returns, at the type as written. <paramref name="Target"/> is C as written, for {expected}.
+    /// </summary>
+    public sealed record BoundDeclaredType(BoundPredicate Type, bool Returns, bool Require, string Target, BoundPredicate Declaration);
 
     /// <summary>
     /// `require` with name tests: each declaration that matches, and whose author chooses its

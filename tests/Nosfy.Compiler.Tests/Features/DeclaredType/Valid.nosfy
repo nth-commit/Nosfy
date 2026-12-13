@@ -1,0 +1,130 @@
+target "net8.0"
+
+// 'type C' flags the type a property, field, parameter, local or event holds, and 'return C'
+// what a method, local function or delegate returns. Each reports once, at the type as written:
+// 'int?' and 'List<int>' are one place each, a 'var' local reports at 'var', and a field or local
+// of several variables reports once. A 'require' reports a declaration 'on' matches whose type
+// doesn't match C; {expected} is C as written. {type} prints the declaration's type.
+
+prelude ```
+    namespace Contoso
+    {
+        public sealed class UniqueKeyAttribute : System.Attribute { }
+        public class Order { }
+        public enum Status { Open }
+    }
+    ```
+
+typeset UniqueKeyType = string|enum
+
+rule TYP001 "A [UniqueKey] property must be a string or enum"
+    message "{declaration} is a key of type {type}; use {expected}"
+
+    require type UniqueKeyType
+        on property
+            where attribute=Contoso.UniqueKey
+
+    example "a number, a nullable and a list, each once" ```
+        using Contoso;
+        using System.Collections.Generic;
+
+        public class Customer
+        {
+            [UniqueKey] public [|int|] Id { get; set; }
+            [UniqueKey] public [|int?|] Code { get; set; }
+            [UniqueKey] public [|List<int>|] Parts { get; set; }
+        }
+        ```
+
+    nonexample "a string, an enum, and a property without the attribute" ```
+        using Contoso;
+
+        public class Customer
+        {
+            [UniqueKey] public string Email { get; set; }
+            [UniqueKey] public Status State { get; set; }
+            public int Age { get; set; }
+        }
+        ```
+
+rule TYP002 "Hold no Order outside the domain"
+    message "{declaration} holds {type}"
+
+    forbid type Contoso.Order
+        inside Contoso.Web.**
+
+    example "fields, parameters, locals and patterns" ```
+        namespace Contoso.Web
+        {
+            public class Page
+            {
+                private [|Order|] _order, _other;
+                public void Show([|Order|] order, object item)
+                {
+                    [|var|] copy = order;
+                    foreach ([|var|] each in new[] { order }) { }
+                    if (item is [|Order|] found) { }
+                    System.Action<Order> show = ([|Order|] o) => { };
+                    System.Action<Order> implicitly = o => { };
+                    Find(out [|var|] result);
+                    [|var|] (first, second) = (order, order);
+                }
+
+                private void Find(out [|Order|] order) => order = null;
+            }
+        }
+        ```
+
+    nonexample "outside the web layer, and a type that only names Order" ```
+        namespace Contoso.Data
+        {
+            public class Store { private Contoso.Order _order; }
+        }
+
+        namespace Contoso.Web
+        {
+            public class Page { private System.Collections.Generic.List<Contoso.Order> _orders; }
+        }
+        ```
+
+rule TYP003 "Return no Task<Order> from the API"
+    message "{declaration} returns {type}"
+
+    forbid return System.Threading.Tasks.Task<Contoso.Order>
+        on method|local_function|delegate
+
+    example ```
+        using System.Threading.Tasks;
+        using Contoso;
+
+        public delegate [|Task<Order>|] Loader();
+
+        public class Api
+        {
+            public [|Task<Order>|] Get() => null;
+            public void Run()
+            {
+                [|Task<Order>|] Local() => null;
+            }
+        }
+        ```
+
+    nonexample "a property of the type, and another return type" ```
+        using System.Threading.Tasks;
+        using Contoso;
+
+        public class Api
+        {
+            public Task<Order> Pending { get; }
+            public Task<int> Count() => null;
+        }
+        ```
+
+rule TYP004 "Overrides are the base's choice"
+    forbid type int
+        on property
+
+    example ```
+        public class Base { public virtual [|int|] Size { get; } }
+        public class Derived : Base { public override int Size { get; } }
+        ```

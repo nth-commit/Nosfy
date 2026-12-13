@@ -1,0 +1,17 @@
+error NOSFY003 (4,12): This rule's declarations are classes, and 'type' is what a property, field, parameter, local or event holds, so it would never report; for what a method returns, write 'forbid return'
+   4 |     forbid type int
+     |            ^^^^
+
+error NOSFY003 (8,13): This rule's declarations are properties, and 'return' is what a method, local function or delegate returns, so it would never report; for the type a property, field, parameter, local or event holds, write 'require type'
+   8 |     require return bool
+     |             ^^^^^^
+
+error NOSFY003 (15,9): A 'forbid type' rule has no fix of its own; write the fix's actions on lines under 'fix'
+  15 |     fix "Make it long"
+     |         ^^^^^^^^^^^^^^
+
+error NOSFY003 (18,5): A 'require' needs 'on' to say which declarations must have 'type string', as in 'require type string' with 'on class' under it
+  18 |     require type string
+     |     ^^^^^^^
+
+No analyzer generated.

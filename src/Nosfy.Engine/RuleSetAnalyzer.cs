@@ -20,7 +20,7 @@ namespace Nosfy.Engine
     /// Message format arguments, as the rules compiler numbers them:
     /// {0} symbol, {1} target, {2} site, {3} rule title.
     /// </remarks>
-    public abstract class RuleSetAnalyzer : DiagnosticAnalyzer
+    public abstract partial class RuleSetAnalyzer : DiagnosticAnalyzer
     {
         private readonly ImmutableArray<RuleDefinition> _rules;
         private readonly ImmutableArray<SymbolPredicate> _selectors;
@@ -122,6 +122,7 @@ namespace Nosfy.Engine
             var requireRules = new List<RequireRule>();
             var nameRules = new List<NameRule>();
             var fileRules = new List<FileRule>();
+            var typeRules = new List<DeclaredTypeRule>();
             foreach (var rule in _rules)
             {
                 // A rule's cases go to the analysis of their kind. Of one kind, the first that matches reports.
@@ -132,6 +133,7 @@ namespace Nosfy.Engine
                 var requireCases = new List<RequireCase>();
                 var nameCases = new List<NameRuleCase>();
                 var fileCases = new List<FileRuleCase>();
+                var typeCases = new List<DeclaredTypeCase>();
                 for (var i = 0; i < rule.Cases.Length; i++)
                 {
                     var @case = rule.Cases[i];
@@ -217,7 +219,18 @@ namespace Nosfy.Engine
                         case RequireFile requireFile:
                             fileCases.Add(new FileRuleCase(i + 1, @case.Descriptor, requireFile.Declaration.Bind(binding), requireFile.File, require: true));
                             break;
+
+                        // A forbidden type the compilation can't have is never written; a required one still reports.
+                        case DeclaredType declaredType when declaredType.Require || !declaredType.Type.CandidatesIn(binding).IsNone:
+                            var held = declaredType.Returns ? SymbolPredicate.Returns(declaredType.Type) : SymbolPredicate.ValueType(declaredType.Type);
+                            typeCases.Add(new DeclaredTypeCase(i + 1, @case.Descriptor, declaredType.Declaration.Bind(binding), held.Bind(binding), declaredType.Returns, declaredType.Require, declaredType.Target, declaredType.Declaration.CandidatesIn(binding).Kinds));
+                            break;
                     }
+                }
+
+                if (typeCases.Count > 0)
+                {
+                    typeRules.Add(new DeclaredTypeRule(rule, typeCases.ToArray()));
                 }
 
                 if (fileCases.Count > 0)
@@ -301,6 +314,11 @@ namespace Nosfy.Engine
                 }
             }
 
+            if (typeRules.Count > 0)
+            {
+                RegisterDeclaredTypes(context, typeRules.ToArray());
+            }
+
             if (modifierRules.Count > 0 || requireRules.Count > 0)
             {
                 var modifiers = modifierRules.ToArray();
@@ -327,6 +345,7 @@ namespace Nosfy.Engine
             RequireName requireName => requireName.Declaration,
             ForbidFile forbidFile => forbidFile.Declaration,
             RequireFile requireFile => requireFile.Declaration,
+            DeclaredType declaredType => declaredType.Declaration,
             _ => null,
         };
 

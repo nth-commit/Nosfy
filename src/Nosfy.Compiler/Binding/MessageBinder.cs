@@ -21,7 +21,7 @@ namespace Nosfy.Compiler.Binding
         };
 
         /// <summary>The placeholders whose meaning depends on the effect; <see cref="ResolveVariables"/> numbers them.</summary>
-        private static readonly string[] Named = { "symbol", "declaration", "attribute", "modifier", "file", "from", "to", "expected", "name" };
+        private static readonly string[] Named = { "symbol", "declaration", "attribute", "modifier", "file", "type", "from", "to", "expected", "name" };
 
         /// <summary>
         /// Turns a message with {name} placeholders into a string.Format pattern, doubling every
@@ -119,6 +119,7 @@ namespace Nosfy.Compiler.Binding
             BoundRequireName or BoundRequireFile => 4,
             BoundForbidName when derived => 4,
             BoundRequireModifier or BoundRequireAttribute or BoundRequireRelation => 1,
+            BoundDeclaredType { Require: true } => 4,
             _ => null,
         };
 
@@ -140,6 +141,7 @@ namespace Nosfy.Compiler.Binding
                 "attribute" when effect is BoundForbidAttribute or BoundRequireAttribute => 1,
                 "modifier" when effect is BoundForbidModifier or BoundRequireModifier => 1,
                 "file" when effect is BoundForbidFile or BoundRequireFile => 1,
+                "type" when effect is BoundDeclaredType => 1,
                 "name" when !conversion => 5,
                 "expected" => ExpectedSlot(effect, derived) ?? 4,
                 _ => null,
@@ -154,7 +156,8 @@ namespace Nosfy.Compiler.Binding
             "from" or "to" => "a 'conversion''s types",
             "attribute" => "the attribute an '[A]' effect flags",
             "modifier" => "the keyword a 'modifier' effect flags",
-            "file" => "the document a 'file=' effect checks",
+            "file" => "the document a 'file' effect checks",
+            "type" => "the type a 'type' or 'return' effect checks",
             _ => "the simple name of the flagged symbol or declaration",
         };
 

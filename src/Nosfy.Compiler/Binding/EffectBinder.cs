@@ -30,6 +30,8 @@ namespace Nosfy.Compiler.Binding
             BoundRequireModifier or BoundRequireAttribute or BoundRequireRelation => "declarations that lack something",
             BoundForbidName or BoundRequireName => "names",
             BoundForbidFile or BoundRequireFile => "files",
+            BoundDeclaredType { Returns: false } => "the types declarations hold",
+            BoundDeclaredType => "the types declarations return",
         };
 
         /// <summary>What an occurrence is, for messages: "a reference", "a conversion", or the part a declaration owns.</summary>
@@ -43,6 +45,9 @@ namespace Nosfy.Compiler.Binding
             NosfyGrammar.PartSyntax { Choice.Value: NosfyGrammar.AttributePartPartSyntax } => "an attribute",
             NosfyGrammar.PartSyntax { Choice.Value: NosfyGrammar.FilePartPartSyntax } => "a file",
             NosfyGrammar.PartSyntax { Choice.Value: NosfyGrammar.BasePartPartSyntax } => "a base type",
+            NosfyGrammar.PartSyntax { Choice.Value: NosfyGrammar.TypePartPartSyntax } => "a declaration's type",
+            NosfyGrammar.PartSyntax { Choice.Value: NosfyGrammar.ReturnPartPartSyntax } => "a return type",
+            NosfyGrammar.ValueOccurrenceOccurrenceSyntax => "a value",
             _ => "an occurrence",
         };
 
@@ -527,12 +532,35 @@ namespace Nosfy.Compiler.Binding
                     return Bound<BoundEffect>.Of(new BoundRequireRelation(type.Value, target, declared, variables.Names, variables.Bindings)).With(problems);
                 }
 
-                case NosfyGrammar.TypePartPartSyntax or NosfyGrammar.ReturnPartPartSyntax:
-                    return Fail<BoundEffect>(problems.Append(NotSupported(FirstToken(part.Node).Span, $"'{verb.Text} {FirstToken(part.Node).Text}'")));
+                case NosfyGrammar.TypePartPartSyntax { SymbolTest: { } typeTest }:
+                    return BindDeclaredType(verb, require, part, typeTest, returns: false, declared, clauses, problems);
+
+                case NosfyGrammar.ReturnPartPartSyntax { SymbolTest: { } returnTest }:
+                    return BindDeclaredType(verb, require, part, returnTest, returns: true, declared, clauses, problems);
 
                 default:
                     return Fail<BoundEffect>(problems);
             }
+        }
+
+        /// <summary>`type C` or `return C`: C is a type test, and the declarations `on` matches must be ones that hold or return a type.</summary>
+        private Bound<BoundEffect> BindDeclaredType(Token verb, bool require, NosfyGrammar.PartSyntax part, NosfyGrammar.SymbolTestSyntax test, bool returns, BoundPredicate declared, Clauses clauses, List<Problem> problems)
+        {
+            var key = returns ? "return" : "type";
+            var type = Conditions.BindSymbolTest(test, ValuePlace.Type($"'{key}' on the verb's line"));
+            problems.AddRange(type.Problems);
+            var kinds = DeclarationKindsOf.Of(declared, name => Selectors.ConditionOf(name));
+            var tested = returns ? DeclarationKindsOf.Returning : DeclarationKindsOf.Holding;
+            if ((kinds & tested) == 0)
+            {
+                problems.Add(Error(FirstToken(part.Node).Span, returns
+                    ? $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, and 'return' is what a method, local function or delegate returns, so it would never report; for the type a property, field, parameter, local or event holds, write '{verb.Text} type'"
+                    : $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, and 'type' is what a property, field, parameter, local or event holds, so it would never report; for what a method returns, write '{verb.Text} return'"));
+            }
+
+            CheckVariables(verb.Text, part.Node, clauses, null, problems);
+            return !type.HasValue || problems.HasErrors() ? Fail<BoundEffect>(problems)
+                : Bound<BoundEffect>.Of(new BoundDeclaredType(type.Value, returns, require, Written(test.Node), declared)).With(problems);
         }
 
         private static string Capitalized(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text.Substring(1);

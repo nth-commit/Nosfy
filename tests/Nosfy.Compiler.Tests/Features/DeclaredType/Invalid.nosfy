@@ -1,0 +1,18 @@
+target "net8.0"
+
+rule TYX001 "A class holds no type"
+    forbid type int
+        on class
+
+rule TYX002 "A property returns nothing"
+    require return bool
+        on property
+
+rule TYX003 "No derived fix"
+    forbid type int
+        on property
+
+    fix "Make it long"
+
+rule TYX004 "'require' without 'on'"
+    require type string
