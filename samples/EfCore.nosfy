@@ -1,10 +1,13 @@
-// Sample rule set: Entity Framework Core queries run asynchronously. See docs/README.md for the language.
+// Sample rule set: Entity Framework Core queries run asynchronously, and entities stay out of the console. See docs/README.md for the language.
 //
 // EF001 flags a query that runs on the calling thread. Its first case flags a query used as a
 // sequence, and its second the operators that run a query and return its result. Code inside an
 // expression tree is translated to SQL and never runs, so both cases skip it with `not inside expression`.
 // Queryable's own operators take some sequences as IEnumerable, as Join and Union take their
 // second, and translate them to SQL too, so the first case skips those with `not via`.
+//
+// EF002 flags an entity written whole to the console. Entity is a typeset that scans: its members
+// are the T of each DbSet<T> property on a DbContext, in this project or one it references.
 
 namespace Contoso.Data
 
@@ -170,3 +173,46 @@ rule EF001 "Run queries asynchronously"
                     select o;
             }
             ```
+
+// An entity is the T of a DbSet<T> property on a DbContext, in this project or one it references.
+typeset Entity = $T
+    on property
+        where type=Microsoft.EntityFrameworkCore.DbSet<$T>
+        where declared_in=any(Microsoft.EntityFrameworkCore.DbContext)
+
+    example "the T of each DbSet property on a context" ```
+        public class [|Invoice|] { public int Id { get; set; } }
+        public class Note { public int Id { get; set; } }
+
+        public class Billing : DbContext
+        {
+            public DbSet<Invoice> Invoices => Set<Invoice>();
+        }
+
+        public class Uses { [|Order|] order; [|Line|] line; }
+        ```
+
+rule EF002 "Write an entity's ID to the console, not the entity"
+    message "{from} is an entity; write its ID instead"
+    because "An entity's ToString shows its type, or whatever it prints, and may load its navigations; its ID says which row it is."
+
+    forbid conversion Entity to object
+        via System.Console.WriteLine
+
+    example ```
+        public class Orders
+        {
+            public void Print(Order order) => System.Console.WriteLine([|order|]);
+        }
+        ```
+
+    nonexample ```
+        public class Orders
+        {
+            public void Print(Order order) => System.Console.WriteLine(order.Id);
+
+            public void Print(Note note) => System.Console.WriteLine(note);
+        }
+
+        public class Note { }
+        ```
