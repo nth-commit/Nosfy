@@ -413,10 +413,12 @@ namespace Nosfy.Engine
 
                         foreach (var values in found)
                         {
-                            var bound = values.Copy();
-                            if (binder.Arguments.Bind(named.TypeArguments, bound) && !next.Any(other => other.SameAs(bound)))
+                            foreach (var bound in binder.Arguments.Bindings(named.TypeArguments, values))
                             {
-                                next.Add(bound);
+                                if (!next.Any(other => other.SameAs(bound)))
+                                {
+                                    next.Add(bound);
+                                }
                             }
                         }
                     }

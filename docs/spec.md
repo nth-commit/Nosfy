@@ -202,7 +202,7 @@ Edge cases:
 - A type argument is a type test. A member kind or member name, a selector and `declared_in()` are errors there.
 - Spaces are allowed inside `<…>`.
 - A name without type arguments is the type without them (section 6.1). `List<_>` matches the arity-1 `List` only.
-- `..` matches any run of type arguments, none included, as it does in a parameter list: `System.Action<..>` matches `Action` and every `Action<…>`, `System.Func<.., bool>` every `Func` whose last type argument is `bool`, and `System.Action<_, ..>` every `Action` with one type argument or more. It goes on a name's last part only, and not beside a type variable, on an attribute type or in a pattern with wildcards (NOSFY002).
+- `..` matches any run of type arguments, none included, as it does in a parameter list: `System.Action<..>` matches `Action` and every `Action<…>`, `System.Func<.., bool>` every `Func` whose last type argument is `bool`, and `System.Action<_, ..>` every `Action` with one type argument or more. It goes on a name's last part only, and not on an attribute type or in a pattern with wildcards (NOSFY002). A type variable may stand beside it, as in `IHandler<$T, ..>` (section 5.7).
 
 ### 2.8 Type variables
 
@@ -550,7 +550,7 @@ typeset Entity = $T
 
 A typeset whose value is a type variable alone is a scan. The `on` lines under it name the declarations to read, with `where` lines under each, as under an effect's `on` (section 5.4.1). `on` lines are alternatives, so the set is the union of what each binds. Examples come after the `on` lines.
 
-The variable binds in a `type=`, `return=` or `base=` filter of those `where` lines, where it is a whole type argument, as it binds in `base=` under `require base=` (section 5.7). Each declaration the lines hold for binds it once for each construction the filter matches: `type=` and `return=` test the type the declaration holds or returns, and `base=` each of its base classes and interfaces. The set holds the bound types, compared by their definition, so `DbSet<Order>` adds `Order`, and `DbSet<Line<int>>` adds `Line<TKey>`, which then holds for `Line<string>` too.
+The variable binds in a `type=`, `return=` or `base=` filter of those `where` lines, where it is a whole type argument, as it binds in `base=` under `require base=` (section 5.7). Each declaration the lines hold for binds it once for each construction the filter matches, and beside `..` once for each place the variable can take: `type=` and `return=` test the type the declaration holds or returns, and `base=` each of its base classes and interfaces. The set holds the bound types, compared by their definition, so `DbSet<Order>` adds `Order`, and `DbSet<Line<int>>` adds `Line<TKey>`, which then holds for `Line<string>` too.
 
 The scan reads the declarations of the compilation, and those of each referenced assembly that the compilation sees: public and protected ones, and internal ones when the assembly gives the compilation access. It reads types, their members, and the parameters of methods, constructors and indexers. It builds the set the first time a rule asks, once per compilation, and rules then test one type at a time.
 
@@ -1153,6 +1153,7 @@ A type variable binds in a `base=` filter of a `where` line that tests the decla
 - Each construction a `base=` filter matches is a binding. `class Handler : IValidator<Command>` binds `$T` to `Command`, and must then have a base `IHandler<Command>` or `IHandler<Command, _>`.
 - A declaration with several bindings is checked once for each, and each binding that fails reports.
 - Every `$T` in one effect is the same type. `base=IConverter<$T, $T>` matches `IConverter<int, int>` only.
+- A variable may stand beside `..`. In the occurrence, `..` takes the type arguments around the bound type, so `require base=Contoso.IHandler<$T, ..>` holds for `IHandler<Command>` and `IHandler<Command, int>`, and replaces the pair `IHandler<$T>|IHandler<$T, _>`. In a `base=` filter, a construction where `..` lets the variable take several places binds once for each: `base=IConverter<.., $T, ..>` binds `$T` to `Command` and to `Result` from `IConverter<Command, Result>`, and each binding is checked. `<$T, .., $T>` holds only where the first and last type arguments are one type.
 - `_` matches any type and binds nothing.
 - A type parameter binds as itself, so `class Handler<TRequest> : IHandler<TRequest>, IValidator<TRequest>` satisfies MIN010.
 - `{$T}` in the message or a fix title prints the bound type.

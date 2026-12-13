@@ -1720,10 +1720,12 @@ namespace Nosfy.Engine
 
                         foreach (var (values, through) in found)
                         {
-                            var bound = values.Copy();
-                            if (binding.Arguments.Bind(named.TypeArguments, bound) && !Contains(next, bound))
+                            foreach (var bound in binding.Arguments.Bindings(named.TypeArguments, values))
                             {
-                                next.Add((bound, through ?? named));
+                                if (!Contains(next, bound))
+                                {
+                                    next.Add((bound, through ?? named));
+                                }
                             }
                         }
                     }

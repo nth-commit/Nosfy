@@ -1375,6 +1375,12 @@ namespace Nosfy.Engine
                 public bool Matches(int part, int at) =>
                     _tests[part] is { } test
                     && (test.Matches(_signature[at].Used) || test.Matches(_signature[at].Declared) || _constructible?.Invoke(part, _signature[at].Declared) == true);
+
+                public void Undo(int part, int at)
+                {
+                }
+
+                public bool Found() => true;
             }
         }
 

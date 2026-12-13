@@ -221,11 +221,6 @@ namespace Nosfy.Compiler.Binding
                 return Fail<(string, ImmutableArray<BoundName>)>(NotSupported(suffix.Node.Span, "'..' in the type arguments before a name's last part"));
             }
 
-            if (arguments.Any(argument => argument.Reference.StartsWith("$", System.StringComparison.Ordinal)))
-            {
-                return Fail<(string, ImmutableArray<BoundName>)>(NotSupported(suffix.Node.Span, "A type variable beside '..'"));
-            }
-
             return Bound<(string, ImmutableArray<BoundName>)>.Of(arguments.All(argument => argument.Reference == TypeArgumentsAny)
                 ? ($"{name}`{AnyArity}", ImmutableArray<BoundName>.Empty)
                 : ($"{name}`{AnyArity}[{string.Join(",", arguments.Select(argument => argument.Reference))}]", arguments.SelectMany(argument => argument.Arguments).ToImmutableArray()));

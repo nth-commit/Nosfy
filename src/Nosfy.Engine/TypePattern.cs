@@ -222,7 +222,7 @@ namespace Nosfy.Engine
         /// <summary>Each argument's type variable, as in "$T"; null for any other argument.</summary>
         private readonly string?[] _variables;
 
-        /// <summary>Whether each argument is <c>..</c>. The compiler allows no type variable beside one.</summary>
+        /// <summary>Whether each argument is <c>..</c>.</summary>
         private readonly bool[] _runs;
 
         private readonly bool _hasRuns;
@@ -321,12 +321,12 @@ namespace Nosfy.Engine
         /// <param name="values">The types the variables are bound to; null treats each variable as <c>_</c>.</param>
         public bool Match(ITypeSymbol type, TypeValues? values = null) => type is INamedTypeSymbol named && Match(named.TypeArguments, values);
 
-        /// <param name="values">The types the variables are bound to; null treats each variable as <c>_</c>.</param>
+        /// <param name="values">The types the variables are bound to; null, or a variable bound to none, holds for any type.</param>
         public bool Match(ImmutableArray<ITypeSymbol> types, TypeValues? values = null)
         {
             if (_hasRuns)
             {
-                return Runs.Match(_runs, types.Length, new Entries(_arguments, types));
+                return Runs.Match(_runs, types.Length, new Checked(this, types, values));
             }
 
             if (types.Length != _arguments.Length)
@@ -336,13 +336,7 @@ namespace Nosfy.Engine
 
             for (var i = 0; i < types.Length; i++)
             {
-                if (_arguments[i] is { } test && !test.Matches(types[i]))
-                {
-                    return false;
-                }
-
-                // The default comparer ignores nullable annotations, as a type argument's match does.
-                if (values != null && _variables[i] is { } variable && values.Get(variable) is { } value && !SymbolEqualityComparer.Default.Equals(types[i], value))
+                if (!Holds(i, types[i], values))
                 {
                     return false;
                 }
@@ -352,52 +346,138 @@ namespace Nosfy.Engine
         }
 
         /// <summary>
-        /// Binds the variables to <paramref name="types"/>, a construction's type arguments, in
-        /// <paramref name="values"/>, when the other arguments match. A variable already bound, by
-        /// another condition or another argument, must be bound to the same type.
+        /// Each binding of the variables that <paramref name="types"/>, a construction's type
+        /// arguments, give when the other arguments match, extending <paramref name="values"/>,
+        /// which is left as it is. A variable already bound, by another condition or another
+        /// argument, must be bound to the same type. Beside <c>..</c> a construction may bind in
+        /// several ways, as <c>&lt;.., $T, ..&gt;</c> binds <c>A</c> and <c>B</c> from
+        /// <c>&lt;A, B&gt;</c>, and each is one binding; without one it binds once or not at all.
         /// </summary>
-        /// <returns>False when the construction doesn't match; <paramref name="values"/> may then hold some of its bindings.</returns>
-        public bool Bind(ImmutableArray<ITypeSymbol> types, TypeValues values)
+        public List<TypeValues> Bindings(ImmutableArray<ITypeSymbol> types, TypeValues values)
         {
+            var found = new List<TypeValues>();
+            var bound = values.Copy();
             if (_hasRuns)
             {
-                return Runs.Match(_runs, types.Length, new Entries(_arguments, types));
+                Runs.Match(_runs, types.Length, new Binder(this, types, bound, found));
+                return found;
             }
 
             if (types.Length != _arguments.Length)
             {
-                return false;
+                return found;
             }
 
             for (var i = 0; i < types.Length; i++)
             {
                 if (_arguments[i] is { } test && !test.Matches(types[i]))
                 {
-                    return false;
+                    return found;
                 }
 
-                if (_variables[i] is { } variable && !values.TryBind(variable, types[i]))
+                if (_variables[i] is { } variable && !bound.TryBind(variable, types[i], out _))
+                {
+                    return found;
+                }
+            }
+
+            found.Add(bound);
+            return found;
+        }
+
+        /// <summary>Whether argument <paramref name="part"/> holds for <paramref name="type"/>, with a variable checked against its bound type.</summary>
+        private bool Holds(int part, ITypeSymbol type, TypeValues? values) =>
+            (_arguments[part] is not { } test || test.Matches(type))
+            // The default comparer ignores nullable annotations, as a type argument's match does.
+            && (values == null || _variables[part] is not { } variable || values.Get(variable) is not { } value || SymbolEqualityComparer.Default.Equals(type, value));
+
+        /// <summary>A construction's type arguments against the arguments, which bind nothing.</summary>
+        private readonly struct Checked : IRunEntries
+        {
+            private readonly TypeArguments _arguments;
+            private readonly ImmutableArray<ITypeSymbol> _types;
+            private readonly TypeValues? _values;
+
+            public Checked(TypeArguments arguments, ImmutableArray<ITypeSymbol> types, TypeValues? values)
+            {
+                _arguments = arguments;
+                _types = types;
+                _values = values;
+            }
+
+            public bool Matches(int part, int at) => _arguments.Holds(part, _types[at], _values);
+
+            public void Undo(int part, int at)
+            {
+            }
+
+            public bool Found() => true;
+        }
+
+        /// <summary>
+        /// A construction's type arguments against the arguments, binding each variable that has
+        /// no type yet and undoing it when the search backs out. Each whole match adds a copy of
+        /// the bindings to the list, and the search goes on.
+        /// </summary>
+        private readonly struct Binder : IRunEntries
+        {
+            private readonly TypeArguments _arguments;
+            private readonly ImmutableArray<ITypeSymbol> _types;
+            private readonly TypeValues _values;
+            private readonly List<TypeValues> _found;
+
+            /// <summary>Whether the argument at each part bound its variable, so <see cref="Undo"/> unbinds it.</summary>
+            private readonly bool[] _bound;
+
+            public Binder(TypeArguments arguments, ImmutableArray<ITypeSymbol> types, TypeValues values, List<TypeValues> found)
+            {
+                _arguments = arguments;
+                _types = types;
+                _values = values;
+                _found = found;
+                _bound = new bool[arguments._arguments.Length];
+            }
+
+            public bool Matches(int part, int at)
+            {
+                if (_arguments._arguments[part] is { } test && !test.Matches(_types[at]))
                 {
                     return false;
                 }
+
+                if (_arguments._variables[part] is not { } variable)
+                {
+                    return true;
+                }
+
+                if (!_values.TryBind(variable, _types[at], out var bound))
+                {
+                    return false;
+                }
+
+                _bound[part] = bound;
+                return true;
             }
 
-            return true;
-        }
-
-        /// <summary>A construction's type arguments against the tests: <c>_</c>, with no test, holds for any.</summary>
-        private readonly struct Entries : IRunEntries
-        {
-            private readonly TypeTest?[] _tests;
-            private readonly ImmutableArray<ITypeSymbol> _types;
-
-            public Entries(TypeTest?[] tests, ImmutableArray<ITypeSymbol> types)
+            public void Undo(int part, int at)
             {
-                _tests = tests;
-                _types = types;
+                if (_bound[part])
+                {
+                    _values.Unbind(_arguments._variables[part]!);
+                    _bound[part] = false;
+                }
             }
 
-            public bool Matches(int part, int at) => _tests[part] is not { } test || test.Matches(_types[at]);
+            public bool Found()
+            {
+                var values = _values;
+                if (!_found.Any(other => other.SameAs(values)))
+                {
+                    _found.Add(values.Copy());
+                }
+
+                return false;
+            }
         }
     }
 
@@ -437,23 +517,38 @@ namespace Nosfy.Engine
         }
 
         /// <summary>Binds <paramref name="name"/> to <paramref name="type"/>; false when it is bound to another type already.</summary>
-        public bool TryBind(string name, ITypeSymbol type)
+        /// <param name="bound">Whether this call bound it, so that <see cref="Unbind"/> can undo it; false when it was bound already.</param>
+        public bool TryBind(string name, ITypeSymbol type, out bool bound)
         {
+            bound = false;
             for (var i = 0; i < _names.Length; i++)
             {
                 if (_names[i] == name)
                 {
-                    if (_types[i] is { } bound)
+                    if (_types[i] is { } existing)
                     {
-                        return SymbolEqualityComparer.Default.Equals(bound, type);
+                        return SymbolEqualityComparer.Default.Equals(existing, type);
                     }
 
                     _types[i] = type;
+                    bound = true;
                     return true;
                 }
             }
 
             return false;
+        }
+
+        /// <summary>Leaves <paramref name="name"/> bound to no type, undoing a <see cref="TryBind"/> that bound it.</summary>
+        public void Unbind(string name)
+        {
+            for (var i = 0; i < _names.Length; i++)
+            {
+                if (_names[i] == name)
+                {
+                    _types[i] = null;
+                }
+            }
         }
 
         public TypeValues Copy() => new TypeValues(_names, (ITypeSymbol?[])_types.Clone());

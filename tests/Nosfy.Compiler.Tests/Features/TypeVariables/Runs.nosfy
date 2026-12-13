@@ -1,0 +1,120 @@
+target "net8.0"
+
+// A type variable may stand beside '..', any run of type arguments. Where a filter binds it, a
+// construction can bind it in more than one way, as '<.., $T, ..>' binds each of '<A, B>'s
+// arguments, and each way is one binding. Where an occurrence uses it, '..' takes the other
+// arguments around the bound type.
+
+prelude ```
+    namespace Contoso
+    {
+        public class Command { }
+        public class OtherCommand { }
+
+        public interface IHandler<TRequest> { }
+        public interface IHandler<TRequest, TResult> { }
+        public interface IValidator<TRequest> { }
+        public interface IConverter<TFrom, TTo> { }
+        public interface IPair<TFirst, TSecond> { }
+        public interface IJob<TPayload, TResult> { }
+    }
+    ```
+
+// '<$T, ..>' as the required base: a handler with or without a result.
+rule RUN001 "Implement a validator on its request's handler"
+    message "{member} validates {$T} but doesn't handle it"
+
+    require base=Contoso.IHandler<$T, ..>
+        on class
+            where base=Contoso.IValidator<$T>
+
+    example "a validator of a request it doesn't handle" ```
+        using Contoso;
+
+        public class Handler : IHandler<Command>, [|IValidator<OtherCommand>|] { }
+
+        public class Other : IHandler<OtherCommand, int>, [|IValidator<Command>|] { }
+        ```
+
+    nonexample "a handler with a result, and one without" ```
+        using Contoso;
+
+        public class Plain : IHandler<Command>, IValidator<Command> { }
+
+        public class WithResult : IHandler<Command, int>, IValidator<Command> { }
+        ```
+
+// '<.., $T>' in a filter binds the last argument.
+rule RUN002 "Validate what a converter produces"
+    message "{member} converts to {$T} without validating it"
+
+    require base=Contoso.IValidator<$T>
+        on class
+            where base=Contoso.IConverter<.., $T>
+
+    example ```
+        using Contoso;
+
+        public class Converter : [|IConverter<Command, OtherCommand>|], IValidator<Command> { }
+        ```
+
+    nonexample ```
+        using Contoso;
+
+        public class Converter : IConverter<Command, OtherCommand>, IValidator<OtherCommand> { }
+        ```
+
+// '<.., $T, ..>' binds each argument in turn, and each binding is checked on its own.
+rule RUN003 "Validate both sides of a converter"
+    message "{member} converts {$T} without validating it"
+
+    require base=Contoso.IValidator<$T>
+        on class
+            where base=Contoso.IConverter<.., $T, ..>
+
+    example "one side validated" ```
+        using Contoso;
+
+        public class Converter : [|IConverter<Command, OtherCommand>|], IValidator<Command> { }
+        ```
+
+    nonexample "both sides validated" ```
+        using Contoso;
+
+        public class Converter : IConverter<Command, OtherCommand>, IValidator<Command>, IValidator<OtherCommand> { }
+        ```
+
+// A variable used twice must be one type, so '<$T, .., $T>' holds only where the ends are equal.
+rule RUN004 "A pair of one type"
+    message "{member} pairs {$T} with itself"
+
+    require base=Contoso.IValidator<$T>
+        on class
+            where base=Contoso.IPair<$T, .., $T>
+
+    example ```
+        using Contoso;
+
+        public class Same : [|IPair<Command, Command>|] { }
+        ```
+
+    nonexample "different ends bind nothing" ```
+        using Contoso;
+
+        public class Different : IPair<Command, OtherCommand> { }
+        ```
+
+// A scan binds beside '..' too.
+typeset Payload = $T
+    on class
+        where base=Contoso.IJob<$T, ..>
+
+    example ```
+        namespace Contoso
+        {
+            public class [|Import|] { }
+            public class Result { }
+
+            public class Jobs : IJob<Import, Result> { }
+        }
+        ```
