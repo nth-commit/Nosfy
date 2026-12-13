@@ -90,14 +90,32 @@ A [selector](conditions.md#selectors)'s examples check which declarations it mat
 - Unmarked references are not checked.
 - The runner takes the selector from the built analyzer, so it tests the generated code.
 
+## Typeset examples
+
+A [typeset](conditions.md#typesets)'s examples work as a selector's, over types only: the types marked with `[| |]` are members, and no other type declared in the example is.
+
+````text
+typeset Entity = Contoso.Orders.Order|Contoso.Orders.Line
+
+    example ```
+        namespace Contoso.Orders { public class Invoice { } }
+
+        public class Uses { Contoso.Orders.[|Order|] o; Contoso.Orders.[|Line|] l; }
+        ```
+````
+
+- Only type declarations count. Members, namespaces, parameters and type parameters aren't checked, so a typeset never "also matches" one.
+- A span on a reference checks the type it refers to, as for a selector.
+- A marked name that isn't a type's fails the example: `A typeset holds types; mark only type declarations`.
+
 ## When examples run
 
 After a rule set builds, `build/Nosfy.targets` runs `Nosfy.ExampleRunner` over every `.nosfy` file in the project. Each file is checked in stages, and each stage runs only when the one before it passed:
 
 1. The [packages](files.md#packages) restore for the file's `target`. A package that doesn't is reported at its line under NuGet's own `NU` ID.
 2. The preludes compile against the reference assemblies of the file's `target` and the packages' assemblies. Their C# errors are reported at their place in the `.nosfy` file, under their own `CS` IDs.
-3. Every name a selector or rule mentions resolves in that compilation. A name that doesn't is NOSFY011, unless an [`assembly`](files.md#assemblies) provides it. The runner resolves names with the engine's own resolver, so it matches what the analyzer does.
-4. The examples run. A rule's examples run only once the rule's own names resolve. A selector's examples, and those of every selector and rule that uses it, run only once the selector's names resolve. A failing example is NOSFY010.
+3. Every name a selector, typeset or rule mentions resolves in that compilation. A name that doesn't is NOSFY011, unless an [`assembly`](files.md#assemblies) provides it. The runner resolves names with the engine's own resolver, so it matches what the analyzer does.
+4. The examples run. A rule's examples run only once the rule's own names resolve. A selector's or typeset's examples, and those of every selector, typeset and rule that uses it, run only once its names resolve. A failing example is NOSFY010.
 
 The runner prints problems in MSBuild's error format, at their exact place in the `.nosfy` file. That includes C# errors in preludes, examples and fix templates, which keep their own `CS` IDs. The runner runs only on files the compiler accepted.
 

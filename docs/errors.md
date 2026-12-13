@@ -11,8 +11,9 @@ The compiler reports problems in a `.nosfy` file as build diagnostics, at their 
 | NOSFY003 | Error | Compiler | Invalid rule definition: a check made after parsing failed |
 | NOSFY004 | Error | Compiler | The compiler threw. This is a bug in Nosfy |
 | NOSFY005 | Warning | Compiler | A `custom=` filter in a reference rule that no name narrows. A custom method is narrowed by the names on the reference's line and by the filters ANDed with it. See [Narrowing](custom.md#narrowing) |
+| NOSFY007 | Warning | Compiler | A selector whose only filter is an `is=` of types, as `selector DataAccess = is=any(System.Data.IDbConnection)`. A [typeset](conditions.md#typesets) names a set of types; the message shows the one to declare |
 | NOSFY010 | Error | Example runner | An example or nonexample failed its check, or its code made the analyzer throw |
-| NOSFY011 | Error | Example runner | A name that doesn't resolve in the examples' compilation, such as a name without type arguments that only generic types have, or a selector with the name of a type or namespace there |
+| NOSFY011 | Error | Example runner | A name that doesn't resolve in the examples' compilation, such as a name without type arguments that only generic types have, or a selector or typeset with the name of a type or namespace there |
 | NOSFY012 | Error | Example runner | A [`package`](files.md#packages) restore that failed without a NuGet error, for example because `dotnet` couldn't start |
 | NOSFY014 | Warning | Example runner | A type name without type arguments that has generic types of the same name, as `System.Threading.Tasks.Task` has `Task<T>`. It doesn't warn when the rule also names one of them, when the name is in `any()`, `base()` or `base=` and they derive from it, or in a parameter list, which holds exact types |
 | NOSFY013 | Error | Example runner | The analyzer assembly didn't load, most often because it references a newer Roslyn than the runner's. See [A newer Roslyn](integration.md#a-newer-roslyn) |
@@ -28,10 +29,11 @@ These features are NOSFY002 today:
 |---|---|
 | Type arguments other than `_` before a name's last part (`Task<int>.Result`), on an attribute type, and in patterns with wildcards | [Type arguments](conditions.md#type-arguments) |
 | `declared_in()`, and a pattern with wildcards, in a type argument or a parameter list | [Symbol tests](conditions.md#symbol-tests) |
-| Type variables (`$T`) outside a `base=` filter that tests the declaration of a `require base=`: in a `forbid`, in a `require` of another part, in a selector, in another filter, and inside another type argument (`IHandler<List<$T>>`) | [Type variables](rules.md#type-variables) |
+| Type variables (`$T`) outside a `base=` filter that tests the declaration of a `require base=`: in a `forbid`, in a `require` of another part, in a selector or a typeset, in another filter, and inside another type argument (`IHandler<List<$T>>`) | [Type variables](rules.md#type-variables) |
 | `forbid base=` | [require](rules.md#require) |
 | `forbid access=` | [require](rules.md#require) |
 | `substitute` in a rule that flags conversions | [Conversions](rules.md#conversions) |
+| A typeset that scans declarations for its types, as `typeset Entity = $T` with `on` lines under it | [Typesets](conditions.md#typesets) |
 
 Each NOSFY002 message says what to write instead where there is a way, as in `'forbid base=' is not supported by this version of the rules compiler; to flag where a type is used as a base, write 'forbid reference' with the type, or filter 'where base=' under 'on'`.
 
@@ -42,7 +44,7 @@ The parser and binder are built to run on every edit in an editor, so each point
 - **Never fails.** Any text produces a result and diagnostics. The compiler throws no exception, and every diagnostic's span lies inside the file.
 - **Always a tree.** The parser returns a syntax tree for every file. A missing or broken part is kept as a missing token (empty, at the place it was expected) or an error node, so the parts around it still have a tree.
 - **Errors don't block each other.** Lexical errors don't stop parsing, and syntax errors don't stop binding. The binder skips error nodes and missing tokens without reporting them again. Only generating the analyzer needs a file without errors.
-- **Recovery by line.** A line that doesn't parse costs that line and the lines indented under it. The rule, selector, case or list holding it keeps its other lines. A broken header line (`rule`, `selector`, `prelude`) costs its whole item only when the item can't be named.
+- **Recovery by line.** A line that doesn't parse costs that line and the lines indented under it. The rule, selector, case or list holding it keeps its other lines. A broken header line (`rule`, `selector`, `typeset`, `prelude`) costs its whole item only when the item can't be named.
 - **One error per mistake.** A line reports at most one syntax error, and a line with a syntax error reports no NOSFY003. A character the lexer can't read is reported by the lexer alone, and the parser treats its line as already reported.
 - **Positions.** A missing token is reported as a zero-length span just after the token before it, where an editor puts the caret. An unexpected token is reported on that token.
 - **Messages** say what was expected and what was found: `Expected a filter, such as 'is=class' or 'modifier=static', found ','`. Where the line is a common mistake, the message adds what to write, as in `Expected the end of the line, found identifier 'returns'; 'on' takes a kind or a name; filters go after 'where', on a line of their own indented under it`.

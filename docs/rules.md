@@ -97,7 +97,7 @@ forbid reference type
     where not modifier=static
 ```
 
-Each clause takes a kind, a name or a selector after its word, and `|` joins alternatives on its line. A `where` takes [filters](conditions.md#filters). `on` lines are alternatives (OR): `on field` and `on local` check both. Every other clause holds (AND), and so do two clauses of one word: `inside Contoso.Api` and `inside method` hold when some declaration around the occurrence is in `Contoso.Api` and some declaration, maybe another, is a method. `not inside A` and `not inside B` hold when neither is around. A `where` indented under a clause describes the same declaration as the clause's line.
+Each clause takes a kind, a name, a selector or a [typeset](conditions.md#typesets) after its word, and `|` joins alternatives on its line. A `where` takes [filters](conditions.md#filters). `on` lines are alternatives (OR): `on field` and `on local` check both. Every other clause holds (AND), and so do two clauses of one word: `inside Contoso.Api` and `inside method` hold when some declaration around the occurrence is in `Contoso.Api` and some declaration, maybe another, is a method. `not inside A` and `not inside B` hold when neither is around. A `where` indented under a clause describes the same declaration as the clause's line.
 
 | Clause | Holds when |
 |---|---|
@@ -130,7 +130,7 @@ The occurrence describes what the rule reports. It is one of these:
 | A file | `file="G"`, one glob. See [Files](names-and-files.md#files) | `forbid`, `require` |
 | A base type | `base=X`, or `base=X\|Y`. See [require](#require) | `require` |
 
-A reference's symbol test goes after `reference`, and an unindented `where` filters the referenced symbol further: `forbid reference type` with `where Handler`. A reference matches its symbol by name: a type name is that type alone, and a member name is that member, its overrides and, for an interface member, its implementations. `any(X)` includes the types that derive from or implement X. A selector's name and a function such as `any(X)` or `declared_in(N)` also go after `reference`: `forbid reference DataAccess`, `forbid reference any(System.Exception)`. A conversion's tests test the two types, and an unindented `where` filters the value's type.
+A reference's symbol test goes after `reference`, and an unindented `where` filters the referenced symbol further: `forbid reference type` with `where Handler`. A reference matches its symbol by name: a type name is that type alone, and a member name is that member, its overrides and, for an interface member, its implementations. `any(X)` includes the types that derive from or implement X. A selector's or typeset's name and a function such as `any(X)` or `declared_in(N)` also go after `reference`: `forbid reference DataAccess`, `forbid reference any(System.Exception)`. A conversion's tests test the two types, and an unindented `where` filters the value's type.
 
 An attribute, modifier, name, file or base type is a part of a declaration, and `on` tests the declaration that owns it. An `attribute=`, `modifier=`, `access=`, name test or `file=` after `where`, or in a selector, is a filter of a declaration. See [Conditions](conditions.md#declarations).
 

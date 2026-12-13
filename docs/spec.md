@@ -263,7 +263,7 @@ where is=Queryable.First|Queryable.FirstOrDefault|
     Queryable.Single|Queryable.SingleOrDefault
 ```
 
-The declarations `alias` and `selector` use `=` with spaces around it: `alias Mvc = Microsoft.AspNetCore.Mvc`.
+The declarations `alias`, `selector` and `typeset` use `=` with spaces around it: `alias Mvc = Microsoft.AspNetCore.Mvc`.
 
 Edge cases:
 
@@ -308,7 +308,7 @@ Edge cases:
 | `(…)` | A parameter list. After `any`, `base`, `not` and `declared_in`, a symbol test |
 | `..` | Any run of parameters |
 | `,` | Separates type arguments, and parameters |
-| `=` | Gives a key its value. In `alias` and `selector`, declares a name |
+| `=` | Gives a key its value. In `alias`, `selector` and `typeset`, declares a name |
 | `\|` | Separates alternatives of one value. At the end of a line, continues the value on the next |
 | `{…}` | A placeholder |
 | `{{`, `}}` | A literal brace |
@@ -329,17 +329,19 @@ alias Queryable = System.Linq.Queryable
 
 selector EntryPoint = is=class modifier=static
 
+typeset Clock = System.DateTime|System.DateTimeOffset
+
 rule MIN003 "Read environment variables at startup"
     forbid reference System.Environment.GetEnvironmentVariable
         not inside EntryPoint
 ```
 
-A file has an optional header line, then items in any order: `target`, `package`, `alias`, `assembly`, `prelude`, `selector` and `rule`.
+A file has an optional header line, then items in any order: `target`, `package`, `alias`, `assembly`, `prelude`, `selector`, `typeset` and `rule`.
 
 Edge cases:
 
 - The header, when present, is the file's first line.
-- Aliases and selectors may be used before the line that declares them.
+- Aliases, selectors and typesets may be used before the line that declares them.
 - Items start at indentation 0.
 - Nosfy has no `using`. A `using` line is an error that shows the `alias` to write.
 
@@ -472,17 +474,61 @@ A selector is a named set of filters. The one-line form, `selector S = …`, hol
 
 A selector is used by its name alone as a filter, as in `where Controller`, or as a value or alternative of `is=` or of a key that takes a type test, as in `is=TestMethod|**.Main` or `return=AbstractClass` (section 6.15). It tests the subject of the position where it is used.
 
+A selector holds filters; a named set of types is a typeset (section 3.9). A selector whose only filter is an `is=` of types is the warning NOSFY007, which suggests the typeset to declare.
+
 Edge cases:
 
 - A selector holds filters only. A clause word (`on`, `inside`, `via`, `where`) in a selector is an error. `on` and `inside` suggest `declared_in=`. An occurrence word (`reference`, `conversion`) in a selector is an error.
 - A one-line selector with lines of tests under it is an error that suggests the block form.
 - A selector that refers to itself, directly or through other selectors, is an error at the use that closes the loop.
 - A use of an undeclared selector is an error.
-- A selector name doesn't start a longer name. With `selector Controller = …`, `Controller.Foo` is a full name, checked like any other (section 3.11).
+- Selectors, typesets and aliases share one set of names.
+- A selector name doesn't start a longer name. With `selector Controller = …`, `Controller.Foo` is a full name, checked like any other (section 3.12).
 - A selector can't have the name of a type or namespace that the examples see, since the name would mean two things. The example runner reports it as NOSFY011.
 - A type variable in a selector is NOSFY002.
 
-### 3.9 `rule`
+### 3.9 `typeset`
+
+````text
+typeset DataAccess = any(Microsoft.EntityFrameworkCore.DbContext)|any(System.Data.IDbConnection)
+
+typeset AwaitableType =
+    |any(System.Threading.Tasks.Task)
+    |System.Threading.Tasks.ValueTask
+    |System.Threading.Tasks.ValueTask<_>
+
+    example "the awaitable types" ```
+        public class Jobs
+        {
+            System.Threading.Tasks.[|Task|] a;
+            System.Threading.Tasks.[|ValueTask|] b;
+        }
+        ```
+````
+
+A typeset is a named type test. Its value, after `=`, is a type test (section 6.0): names, globs, `any()`, `base()`, `not()`, `declared_in()`, kinds of type, C# type keywords, `_` inside type arguments, other typesets, and `|` between alternatives. It continues over lines that start with `|`, as any value does (section 2.10). It holds for a type the test holds for, and means nothing else. Examples go under it (section 10.3).
+
+A typeset's name is a type test, so it goes wherever one goes: after `is=`, `attribute=`, `type=`, `return=`, `base=` and `declared_in=`; inside `<…>` and in parameter lists, where a selector can't go; on an occurrence's line and either side of a conversion; on clause lines; among a value's alternatives; and in another typeset's value. In a selector it stands after `is=`, as in `selector EntityClass = is=Entity modifier=sealed`.
+
+| A selector | A typeset |
+| --- | --- |
+| Filters, a predicate over the subject where it is used | A value: a set of types |
+| `where Controller`, or `is=Controller` among other alternatives | `where is=Entity`; never alone after `where` |
+| Not inside `<…>` or a parameter list | Inside `<…>` and parameter lists too |
+
+Edge cases:
+
+- A kind of member, as `method`, a namespace kind, or a member's parameter list in a typeset's value is an error: `A typeset holds types, and 'method' is a kind of member; for members, declare a selector`. A member's name is checked as in any type test.
+- A selector's name in a typeset's value is an error. A selector is a predicate with filters a type test doesn't hold.
+- A typeset's name alone after `where` is an error that suggests `is=`: `'Entity' is a typeset, a set of types; write 'where is=Entity'`. A name alone after `where` stays a selector's.
+- After `via`, which names a method, a typeset is an error.
+- A typeset that refers to itself, directly or through other typesets, is an error at the use that closes the loop: `'Stored' refers to itself through 'Entity'; a typeset can't contain itself`.
+- Inside `<…>` and in a parameter list, a typeset stands for its value, as if written there. A value that can't stand there, as one with `declared_in()` or `any` alone, is an error at the typeset's name.
+- Only examples go under a typeset. An `on` line is an error that names the scan form, and any other clause is an error.
+- A typeset can't have the name of a type or namespace that the examples see (NOSFY011), as for a selector.
+- The scan form, a type variable alone as the value with `on` lines under it, as in `typeset Entity = $T`, is NOSFY002. A type variable among other alternatives is an error, and a type variable inside the value is NOSFY002.
+
+### 3.10 `rule`
 
 ````text
 rule MIN002 "Write output through a logger"
@@ -509,7 +555,7 @@ Edge cases:
 - A rule with cases has no effect, examples or fixes of its own outside the cases.
 - A line out of order is a syntax error on that line: metadata after the effect, an example after a fix, and so on (section 12.6).
 
-### 3.10 `case`
+### 3.11 `case`
 
 ````text
 rule ARCH005 "Serialize with System.Text.Json"
@@ -539,15 +585,15 @@ Edge cases:
 - A rule with only one case is an error that suggests writing the effect directly under the rule. A rule with an effect and cases is an error.
 - Each case has a descriptor of its own, with the rule's ID and settings and the case's message, and the custom tag `RulesCase:n`, where `n` counts the cases from 1.
 
-### 3.11 Name resolution
+### 3.12 Name resolution
 
 A name in rule text resolves as follows:
 
-1. A single identifier is a selector, an alias, or a C# type keyword (`bool`, `byte`, `sbyte`, `char`, `decimal`, `double`, `float`, `int`, `uint`, `nint`, `nuint`, `long`, `ulong`, `short`, `ushort`, `object`, `string`, `void`). A C# type keyword stands for its `System` type.
+1. A single identifier is a selector, a typeset, an alias, or a C# type keyword (`bool`, `byte`, `sbyte`, `char`, `decimal`, `double`, `float`, `int`, `uint`, `nint`, `nuint`, `long`, `ulong`, `short`, `ushort`, `object`, `string`, `void`). A C# type keyword stands for its `System` type.
 2. A dotted name whose first segment is an alias stands for the alias's name followed by the rest.
 3. Any other dotted name is a full name. It resolves like a C# `cref`: the longest prefix that names a type, then a member of that type. A name that names no type or member may name a namespace.
 4. In an `attribute=` value, the name may also resolve with `Attribute` appended to its last segment, and only types that derive from `System.Attribute` count. When both `Flag` and `FlagAttribute` are attribute types, `attribute=Flag` is ambiguous, as in C#.
-5. In a type argument, a single identifier is a C# type keyword, an alias, or a type outside any namespace. Selectors don't apply there.
+5. In a type argument, a single identifier is a C# type keyword, a typeset, an alias, or a type outside any namespace. Selectors don't apply there.
 
 The example runner checks each name without wildcards against the examples' compilation. A name that doesn't resolve is NOSFY011, unless an `assembly` provides it. In an `attribute=` value, a name must resolve to exactly one attribute type. Globs are not checked by the runner. A non-generic type name that has generic types of the same name gets the warning NOSFY014 (section 6.1).
 
@@ -744,7 +790,7 @@ An attribute belongs to the declaration whose attribute list holds it: a field d
 
 Edge cases:
 
-- The `Attribute` suffix may be left out (section 3.11).
+- The `Attribute` suffix may be left out (section 3.12).
 - On the verb's line, `attribute=` takes one attribute. `forbid attribute=A|B` is an error that suggests a `case` for each.
 - Type arguments other than `_` on an attribute type are NOSFY002.
 - `[A]`, the form of earlier versions, is an error that suggests `attribute=A`.
@@ -1026,6 +1072,7 @@ Edge cases:
 | `inside D`, `not inside D`, and a `where` under them | Each declaration around the occurrence |
 | `via M`, and a `where` under it | The member the value is passed to |
 | A selector's body | The subject where the selector is used |
+| A typeset's name | The subject where the name is used, as for the type test it names |
 | `is=X` | The subject |
 | `base=X`, `base(X)` | Each base type of the subject |
 | `any(X)` | The subject, then each base type |
@@ -1120,11 +1167,12 @@ One grammar tests a symbol or a type wherever a value holds one:
 | `$T` | Binds a type variable, where one may bind (section 5.7) |
 | `class`, `method`, `nested`, … | Is of that kind (section 6.8) |
 | A selector name | Matches the selector (section 6.15). Only as a whole value or one alternative of it, not inside `<…>` |
+| A typeset name | Is a type in the typeset (section 3.9). Anywhere a type test goes, inside `<…>` and parameter lists too |
 | `M(A, ..)` | Is a method, constructor or indexer named M with those parameters (section 6.4) |
 
-It is used in `is=` and `declared_in=` values; in `attribute=`, `return=`, `type=` and `base=` values, which test a type; in type arguments and parameter list entries; on the line of `forbid reference` and on both sides of a conversion; and on clause lines, without selectors.
+It is used in `is=` and `declared_in=` values; in `attribute=`, `return=`, `type=` and `base=` values, which test a type; in type arguments and parameter list entries; in a typeset's value; on the line of `forbid reference` and on both sides of a conversion; and on clause lines.
 
-A type test is a symbol test in a position that tests a type. There, a member name or member kind, such as `method`, is an error: `'return=' tests a type, and 'method' is a kind of member`.
+A type test is a symbol test in a position that tests a type. There, a member name or member kind, such as `method`, is an error: `'return=' tests a type, and 'method' is a kind of member`. A typeset names a type test (section 3.9).
 
 Edge cases:
 
@@ -1188,7 +1236,7 @@ Edge cases:
 - Nullable annotations don't count: `IHandler<string>` matches `IHandler<string?>`.
 - A generic method's name takes type arguments the same way: `System.Linq.Enumerable.Cast<int>`, and `Cast<_>` for the overloads with one type parameter.
 - Only a name's last segment may have type arguments other than `_`. `Task<_>.Result` names the property on every construction of `Task<T>`; `Task<int>.Result` is NOSFY002.
-- A selector or a member kind in a type argument is an error.
+- A selector or a member kind in a type argument is an error. A typeset stands for its value: `Contoso.IHandler<Entity>`.
 - The example runner checks that each type argument names a type.
 
 ### 6.4 Parameter lists
@@ -1214,7 +1262,7 @@ Edge cases:
 - A parameter matches its type as declared or as constructed, so `IEnumerable<_>` matches both `Join(string, IEnumerable<string>)` and `Join<T>(string, IEnumerable<T>)`.
 - An extension method's receiver is its first parameter.
 - `(.., A, .., B, ..)` means A comes before B. For two types in either order, write two filters: `parameters=(.., A, ..) parameters=(.., B, ..)`.
-- `_` is any one parameter. A member kind or a selector as an entry is an error.
+- `_` is any one parameter. A typeset as an entry stands for its value: `parameters=(.., Entity, ..)`. A member kind or a selector as an entry is an error.
 - `(..)` holds for every parameter list, so it is an error.
 - `ref`, `out`, `in` and `params` can't be tested (section 13).
 
@@ -1363,7 +1411,7 @@ is=method attribute=Annotations.Audit
 attribute=Xunit.Fact|any(NUnit.Framework.TestAttribute)
 ```
 
-`attribute=A` holds for a declaration that carries an attribute whose class matches A. A is a type test. A plain type is exact, as every type name is; `attribute=any(A)` also holds for attributes deriving from A. Name resolution follows section 3.11, so the `Attribute` suffix may be left out.
+`attribute=A` holds for a declaration that carries an attribute whose class matches A. A is a type test. A plain type is exact, as every type name is; `attribute=any(A)` also holds for attributes deriving from A. Name resolution follows section 3.12, so the `Attribute` suffix may be left out.
 
 Edge cases:
 
@@ -1535,7 +1583,8 @@ Edge cases:
 - A selector's `declared_in=` tests where the subject symbol is declared, in every position.
 - `where S` and `where is=S` mean the same. The docs write `where S`, and keep `is=` for a value with other alternatives.
 - A name alone as a filter that no selector has is an error. A dotted name or a glob, as in `where System.Exception`, and an alias, suggest `is=`.
-- A selector name is a whole value or one alternative of it. It also stands on an occurrence's line, a clause's line and either side of a conversion. Inside `<…>` and in a parameter list it is an error.
+- A selector name is a whole value or one alternative of it. It also stands on an occurrence's line, a clause's line and either side of a conversion. Inside `<…>` and in a parameter list it is an error; a typeset names a set of types there (section 3.9).
+- A typeset's name alone after `where` is an error that suggests `is=`. A typeset is a value, and a name alone after `where` is a selector's.
 
 ## 7. Logic
 
@@ -1855,7 +1904,7 @@ Edge cases:
 - An example in a fix without a `becomes` block is an error.
 - A `becomes` block may have the compile errors that code left at TODO markers causes: errors in the code after a marker, and a call's complaints about its arguments when a marker is among them. Any other compile error fails it. The markers in a `becomes` block don't count as raising the rule.
 
-### 10.3 Selector examples
+### 10.3 Selector and typeset examples
 
 ````text
 selector Handler
@@ -1880,14 +1929,16 @@ Edge cases:
 - The checked symbols are those declared in the example's source. Implicit ones, such as default constructors, aren't checked.
 - A symbol declared in several places counts as marked when any of its names is marked.
 
+A typeset's examples work the same way, over types only: the types marked are members, and no other type declared in the example is. Members, namespaces and type parameters aren't checked. A marked name that isn't a type's fails the example: `A typeset holds types; mark only type declarations`.
+
 ### 10.4 When examples run
 
 After the rule set builds, the example runner checks each file the compiler accepted, in stages, each only when the one before it passed:
 
 1. The packages restore for the file's target.
 2. The preludes compile.
-3. Every name a selector or rule uses resolves (NOSFY011), unless an `assembly` provides it. A selector named like a type or namespace the examples see is NOSFY011 too. A non-generic type name with generic types of the same name is the warning NOSFY014.
-4. The examples run (NOSFY010). A rule's examples run once the rule's own names resolve, and a selector's once its names resolve.
+3. Every name a selector, typeset or rule uses resolves (NOSFY011), unless an `assembly` provides it. A selector or typeset named like a type or namespace the examples see is NOSFY011 too. A non-generic type name with generic types of the same name is the warning NOSFY014.
+4. The examples run (NOSFY010). A rule's examples run once the rule's own names resolve, and a selector's or typeset's once its names resolve.
 
 The runner reports each problem at its place in the `.nosfy` file. A warning doesn't fail the run.
 
@@ -1903,6 +1954,7 @@ Header          ::= 'namespace' QualifiedName ( 'version' INTEGER )?
                   | 'version' INTEGER
 Item            ::= Alias
                   | Selector
+                  | Typeset
                   | Prelude
                   | Target
                   | Package
@@ -1913,6 +1965,10 @@ Selector        ::= 'selector' IDENT ( '=' Filters SelectorBlock? | SelectorBloc
 SelectorBlock   ::= INDENT SelectorItem ( NEWLINE SelectorItem )* DEDENT
 SelectorItem    ::= FilterLine
                   | Example
+Typeset         ::= 'typeset' IDENT '=' SymbolTest TypesetBlock?
+TypesetBlock    ::= INDENT TypesetItem ( NEWLINE TypesetItem )* DEDENT
+TypesetItem     ::= Example
+                  | Clause
 Prelude         ::= 'prelude' PreludeAssembly? CODE_BLOCK
 PreludeAssembly ::= 'assembly' '=' STRING
 Target          ::= 'target' STRING
@@ -2077,8 +2133,9 @@ Each diagnostic is reported at the text it names. Where a correct form exists, i
 | NOSFY003 | Error | Compiler | Invalid rule definition: a check made after parsing failed |
 | NOSFY004 | Error | Compiler | The compiler threw: a bug in Nosfy |
 | NOSFY005 | Warning | Compiler | A `custom=` filter in a reference rule that no name narrows |
+| NOSFY007 | Warning | Compiler | A selector whose only filter is an `is=` of types, which a typeset names |
 | NOSFY010 | Error | Example runner | An example or nonexample failed its check, or its code made the analyzer throw |
-| NOSFY011 | Error | Example runner | A name that doesn't resolve in the examples' compilation, or a selector with the name of a type or namespace there |
+| NOSFY011 | Error | Example runner | A name that doesn't resolve in the examples' compilation, or a selector or typeset with the name of a type or namespace there |
 | NOSFY012 | Error | Example runner | A package restore that failed without a NuGet error |
 | NOSFY013 | Error | Example runner | The analyzer assembly didn't load |
 | NOSFY014 | Warning | Example runner | A non-generic type name that has generic types of the same name |
@@ -2180,7 +2237,7 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | `require file=` with `*` or `?` | NOSFY003 | `A 'require file=' with a wildcard can't say which file name would satisfy it; give the whole name, as in 'file="{name}.cs"'` |
 | A type variable that the occurrence uses and nothing binds | NOSFY003 | `Nothing binds '$T'; bind it in a 'base=' filter of the declaration, as in 'on class' with 'where base=IValidator<$T>' under it, or write '_' for any type` |
 
-### 12.4 Selectors, names and declarations
+### 12.4 Selectors, typesets, names and declarations
 
 | Mistake | ID | Message |
 | --- | --- | --- |
@@ -2188,7 +2245,16 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | `reference` or `conversion` in a selector | NOSFY001 | `Expected a filter, such as 'is=class' or 'modifier=static', found 'conversion'; …` |
 | A selector written with `=` and lines of filters under it | NOSFY001 | `A selector written with '=' has its filters on that line, and only examples under it; to write its filters on lines of their own, leave out the '=' and indent them under the selector's name` |
 | A selector that refers to itself | NOSFY003 | `Selector 'Ping' refers to itself: Ping -> Pong -> Ping` |
-| A name declared twice as an alias or selector | NOSFY003 | `A selector named 'Controller' is already defined`; `An alias is already named 'Orders'; a selector needs a name of its own` |
+| A name declared twice as an alias, selector or typeset | NOSFY003 | `A selector named 'Controller' is already defined`; `An alias is already named 'Orders'; a selector needs a name of its own`; `A selector is already named 'Entity'; selectors and typesets share their names, so this typeset needs a name of its own` |
+| A selector whose only filter is an `is=` of types | NOSFY007 (warning) | `'DataAccess' only lists types; declare it as 'typeset DataAccess = any(System.Data.IDbConnection)\|any(System.IO.Stream)'` |
+| A kind of member, or a member's parameter list, in a typeset | NOSFY003 | `A typeset holds types, and 'method' is a kind of member; for members, declare a selector`; `A parameter list goes after a member's name, and a typeset holds types` |
+| A selector in a typeset's value | NOSFY003 | `'Controller' is a selector, which tests filters; a typeset holds type tests only. Write its type test here, or use 'is=Controller' after 'where'` |
+| A typeset's name alone after `where` | NOSFY003 | `'Entity' is a typeset, a set of types; write 'where is=Entity'` |
+| A typeset after `via` | NOSFY003 | `'via' names a method; 'Entity' is a set of types` |
+| A typeset that refers to itself | NOSFY003 | `'Stored' refers to itself through 'Entity'; a typeset can't contain itself` |
+| A typeset inside `<…>` or a parameter list whose value can't stand there | NOSFY003 or NOSFY002, as for the value | `Typeset 'Everything' can't stand in a type argument here, since its value can't: a type argument writes any type as '_'; …` |
+| A clause line under a typeset | NOSFY003 | `'on' lines belong to a scan, whose value is '$T' alone`; `A typeset's types are on its line, after '=', and only its examples go under it` |
+| A type variable among a typeset's alternatives | NOSFY003 | `A scan's value is '$T' alone; combine sets in another typeset, as 'typeset Stored = Entity\|OwnedType'` |
 | A C# type keyword as an alias | NOSFY003 | `'bool' is a C# type keyword, so it can't be an alias` |
 | An alias without `=` | NOSFY001 | `Expected '=', as in 'alias Mvc = Microsoft.AspNetCore.Mvc', found identifier 'System'` |
 | A `provides` line with a glob other than `N.**`, or with type arguments | NOSFY003 | `'provides' takes an exact name, or one followed by '.**' for everything under it, as in 'Contoso.Orders.**'` |
@@ -2259,18 +2325,20 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | `substitute` on a conversion rule | `'substitute' for a rule that flags conversions is not supported by this version of the rules compiler; write the change in C#, as a 'custom' fix` |
 | Type arguments other than `_` before a name's last segment, on an attribute type, or in a glob | `A type argument in a pattern with wildcards is not supported by this version of the rules compiler`, and likewise |
 | `declared_in()`, or a glob, in a type argument or a parameter list | `'declared_in()' in a type argument or a parameter list is not supported by this version of the rules compiler`, and likewise |
-| A type variable outside a `base=` filter that tests the declaration of a `require base=` | `A type variable in a 'forbid' is not supported by this version of the rules compiler`, and likewise for a selector, a `require` of another part, a filter other than a `base=` that tests the declaration, and a variable inside another type argument |
+| A type variable outside a `base=` filter that tests the declaration of a `require base=` | `A type variable in a 'forbid' is not supported by this version of the rules compiler`, and likewise for a selector, a typeset, a `require` of another part, a filter other than a `base=` that tests the declaration, and a variable inside another type argument |
+| A typeset's scan form, `typeset Entity = $T` | `A typeset that scans, as in 'typeset Entity = $T' with 'on' lines under it, is not supported by this version of the rules compiler; list the types, as in 'typeset Entity = Contoso.Order\|Contoso.Line'` |
 
 ### 12.8 Example runner and generated analyzer
 
 | Problem | ID | Message |
 | --- | --- | --- |
 | A failing example | NOSFY010 | The rule's ID and the example's description, then what the check expected and found, as in `EXM001 example "marked in the wrong place": expected EXM001 at 'System' (3,28), but it was reported at 'Console' (3,35)` |
+| A member marked in a typeset's example | NOSFY010 | `Entity example "a member marked": A typeset holds types; mark only type declarations, and property Order.Id at 'Id' (1,60) isn't one` |
 | A name that doesn't resolve and that no `assembly` provides | NOSFY011 | `'System.Consol' doesn't name a namespace, type or member in the examples' references (netstandard2.0)` |
 | A name without type arguments that only generic types have | NOSFY011 | `'System.Collections.Generic.List' names only generic types, as System.Collections.Generic.List<T>, and a name without type arguments is a type without them; write 'System.Collections.Generic.List<_>' for that arity, or 'System.Collections.Generic.List<..>' for every arity` |
 | `<..>` alone after a method's name | NOSFY011 | `'System.Linq.Enumerable.Cast<..>' holds for every arity of the method, as 'System.Linq.Enumerable.Cast' alone does; leave out '<..>'` |
 | An `attribute=` name that isn't one attribute type | NOSFY011 | `'Annotations.Flag' is ambiguous between Contoso.Annotations.Flag and Contoso.Annotations.FlagAttribute; write the full name, with the 'Attribute' suffix for the type that has it` |
-| A selector named like a type or namespace the examples see | NOSFY011 | `Selector 'Handler' has the name of the type Handler in the examples' references (netstandard2.0) or preludes, so 'Handler' would mean two things; give the selector another name` |
+| A selector or typeset named like a type or namespace the examples see | NOSFY011 | `Selector 'Handler' has the name of the type Handler in the examples' references (netstandard2.0) or preludes, so 'Handler' would mean two things; give the selector another name` |
 | A non-generic type name with generic types of the same name | NOSFY014 (warning) | `'System.Threading.Tasks.Task' is System.Threading.Tasks.Task alone, not System.Threading.Tasks.Task<TResult>; write 'System.Threading.Tasks.Task<..>' for every arity, or 'any(System.Threading.Tasks.Task)' to take the types derived from it as well` |
 | A provided name or glob the analyzed assembly doesn't declare | NOSFY020 | Reported by the generated analyzer when it runs on that assembly |
 
@@ -2283,3 +2351,5 @@ These questions are open in this version of the language. The rest of the specif
 3. **`ref`, `out`, `in` and `params` in parameter lists.** A parameter list entry is a type test, so `M(any(System.IO.Stream))` and `M(char|string)` work. Whether a list can test `ref`, `out`, `in` and `params` is not decided.
 4. **`via` on non-values.** For a reference, `via M` tests the value the reference reads. What it tests for a reference that is not an expression with a value, such as a type name or a method group, is not decided.
 5. **Word separators.** Whether a word separator other than `_` can be chosen for `all_upper`, `all_lower` and the recasing of `{expected}`, as `.editorconfig`'s `word_separator` allows.
+6. **A typeset's name alone after `where`.** `where Entity` for a typeset is an error that suggests `is=`, so a name alone after `where` is always a selector's predicate. Whether to accept it as `is=Entity`, as a selector's name alone already means `is=` of the selector, is not decided.
+7. **A typeset's scan form.** `typeset Entity = $T` with `on` lines under it, a set of types found by scanning declarations, is NOSFY002.

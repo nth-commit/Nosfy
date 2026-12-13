@@ -1,9 +1,9 @@
 # Conditions
 
-Conditions describe symbols and declarations. A clause line names which declarations, a `where` line says what they must satisfy, and a selector names a set of filters.
+Conditions describe symbols and declarations. A clause line names which declarations, a `where` line says what they must satisfy, a selector names a set of filters, and a typeset names a set of types.
 
 ```text
-selector DataAccess = is=any(Microsoft.EntityFrameworkCore.DbContext)|any(System.Data.IDbConnection)
+typeset DataAccess = any(Microsoft.EntityFrameworkCore.DbContext)|any(System.Data.IDbConnection)
 
 rule ARCH001 "Controllers must not use data access directly"
     forbid reference DataAccess
@@ -46,7 +46,7 @@ where custom=InAsyncCode
 - `not` before a filter negates that filter: `where not is=nested`, `where access=private not modifier=static|const`.
 - Two filters with one key each hold: `attribute=A attribute=B` requires both, as two `modifier=` filters do.
 - The facets of a name on a line, on the lines of a selector, or on the `where` lines that test one subject, are one test of the name, since the prefix comes off before the capitalization is checked: `prefix="I" capitalization=pascal_case`. So `where prefix="I"` and `where capitalization=pascal_case` on two lines under `on class` reject `Item`, as on one line. The `where` lines under one clause test one subject, and so do the unindented ones. A `not where` line stands alone. A `not` before a facet negates that facet alone, so `where not prefix="Legacy" not suffix="Old"` excludes names with either.
-- A name alone is a declared selector's: `where Controller` means `where is=Controller`. Any other bare word is an error that suggests the key it needs: `where class` suggests `is=class`, `where static` suggests `modifier=static`, and `where System.Exception` suggests `is=System.Exception`. A name that no selector has is an error that says so.
+- A name alone is a declared selector's: `where Controller` means `where is=Controller`. A [typeset](#typesets)'s name alone is an error that suggests `is=`: `where is=Entity`. Any other bare word is an error that suggests the key it needs: `where class` suggests `is=class`, `where static` suggests `modifier=static`, and `where System.Exception` suggests `is=System.Exception`. A name that no selector has is an error that says so.
 - A `custom=` filter runs after the filters beside it, whatever order they are written in, so it sees only symbols they accept. Two `custom=` filters keep their written order.
 
 ### Lines
@@ -109,7 +109,7 @@ In a selector written with `=`, as above, the lines after the value are its exam
 
 ## Symbol tests
 
-One grammar tests a symbol or a type wherever a value holds one: `is=`, `attribute=`, `return=`, `type=`, `base=` and `declared_in=` values, type arguments, parameter list entries, the subjects of `forbid reference`, and both sides of a conversion.
+One grammar tests a symbol or a type wherever a value holds one: `is=`, `attribute=`, `return=`, `type=`, `base=` and `declared_in=` values, type arguments, parameter list entries, a typeset's value, the subjects of `forbid reference`, both sides of a conversion, and clause lines.
 
 | Form | Holds for a symbol that |
 |---|---|
@@ -125,13 +125,15 @@ One grammar tests a symbol or a type wherever a value holds one: `is=`, `attribu
 | `$T` | Is any type, bound to `$T`, where a type variable may bind. See [Type variables](rules.md#type-variables) |
 | `class`, `method`, `nested`, … | Is of that kind. See [Kinds](#kinds) |
 | `Handler` | Matches the selector of that name. See [Selectors](#selectors). Alone, it is also a filter: `where Handler` |
+| `Entity` | Is a type in the typeset of that name. See [Typesets](#typesets) |
 | `Mvc` | Is the namespace or type the [alias](files.md#aliases) stands for |
 | `int`, `string`, … | Is that C# type |
 | `WriteLine(string)` | Is a method, constructor or indexer with those parameter types. See [Parameter lists](#parameter-lists) |
 
-A type test is a symbol test in a position that tests a type: `attribute=`, `return=`, `type=`, `base=`, type arguments, parameter list entries and the sides of a conversion. There, a member name or member kind, such as `method`, is an error.
+A type test is a symbol test in a position that tests a type: `attribute=`, `return=`, `type=`, `base=`, type arguments, parameter list entries, a typeset's value and the sides of a conversion. There, a member name or member kind, such as `method`, is an error.
 
-- A selector name is a whole value or one alternative of it: `is=Controller|Handler`. On its own, write it without `is=`: `where Controller`. It also stands alone on an occurrence's or a clause's line: `forbid reference DataAccess`, `inside Controller`. Inside `<…>` and in a parameter list it is an error.
+- A selector name is a whole value or one alternative of it: `is=Controller|Handler`. On its own, write it without `is=`: `where Controller`. It also stands alone on an occurrence's or a clause's line: `forbid reference DataAccess`, `inside Controller`. Inside `<…>` and in a parameter list it is an error; a typeset goes there.
+- A typeset name goes wherever a type test goes, inside `<…>` and parameter lists too: `Contoso.IHandler<Entity>`, `parameters=(.., Entity, ..)`, `forbid reference DataAccess`, `inside Entity`. After `where`, write it after `is=`: `where is=Entity`.
 - `not(T)` inside a value negates that alternative: `IHandler<not(string)>`. Before a whole filter, the docs write `not` before the filter: `where not is=class`.
 - `base(not(T))`, `any(not(T))` and `declared_in(not(T))` are errors. `base(not(X))` would hold for almost every type, since `object` is a base that isn't X, and `declared_in(not(X))` for almost every symbol, since a namespace around it doesn't match. Write `not(base(X))`, `not(any(X))` or `not(declared_in(X))`. For the same reason, `base=not(X)` and `declared_in=not(X)` are errors that suggest `not base=X` and `not declared_in=X`. `attribute=not(X)` is an error too: it would hold for a symbol that carries any other attribute, so it suggests `not attribute=X`. `return=` tests one type, so `return=not(bool)` is allowed.
 - `declared_in()` inside a type argument or a parameter list is not supported yet (NOSFY002).
@@ -145,7 +147,7 @@ A dotted name without wildcards names a symbol, resolved like a C# `cref`: the l
 - A namespace matches itself, not the namespaces inside it. `Contoso.Orders.**` covers those, and so does `declared_in=Contoso.Orders` for the symbols in them.
 - A method name matches every overload, generic ones included: `System.Linq.Enumerable.Cast` covers `Cast<T>`. A method name stands for its group of overloads, while a type name stands for one type, so only a type name without type arguments leaves the generic ones out. Narrow a method with a parameter list, `System.Console.WriteLine(string)`, or type arguments: `Cast<_>` is the overloads with one, and `Cast<int>` that construction.
 - A name without type arguments is the type without them: `System.Threading.Tasks.Task` isn't `Task<int>`, and NOSFY014 warns about it. `System.Threading.Tasks.Task<..>` covers every arity, and `any(System.Threading.Tasks.Task)` covers them too, as `Task<T>` derives from `Task`, with the types derived from either. A name that only generic types have, as `System.Collections.Generic.List`, names nothing, and the example runner asks for `List<_>` or `List<..>` (NOSFY011). A generic name's type arguments are type tests. See [Type arguments](#type-arguments).
-- A single identifier is a selector, an alias or a C# type keyword (`bool`, `byte`, `sbyte`, `char`, `decimal`, `double`, `float`, `int`, `uint`, `nint`, `nuint`, `long`, `ulong`, `short`, `ushort`, `object`, `string`, `void`). A type outside any namespace needs an alias: `alias Entry = Program`, then `Entry`.
+- A single identifier is a selector, a typeset, an alias or a C# type keyword (`bool`, `byte`, `sbyte`, `char`, `decimal`, `double`, `float`, `int`, `uint`, `nint`, `nuint`, `long`, `ulong`, `short`, `ushort`, `object`, `string`, `void`). A type outside any namespace needs an alias: `alias Entry = Program`, then `Entry`.
 
 ### Type arguments
 
@@ -175,7 +177,7 @@ A generic name writes a type argument for each of its type parameters. Each one 
 - The name as a whole matches as any name does: a class has `base=IHandler<Command, _>` when it, a base class or an interface it extends implements a matching construction.
 - A type parameter is a type argument of its own, so `IHandler<Command, _>` doesn't match `IHandler<TRequest, int>`.
 - A C# type keyword stands for its `System` type, as in `List<int>`. A type argument can have type arguments of its own.
-- A single identifier in a type argument is a C# type keyword, an alias or a type outside any namespace. Selectors don't apply there.
+- A single identifier in a type argument is a C# type keyword, a typeset, an alias or a type outside any namespace. Selectors don't apply there. A typeset stands for its value: `IHandler<Entity>` is `IHandler<Contoso.Order|Contoso.Line>` for `typeset Entity = Contoso.Order|Contoso.Line`.
 - A generic method's name takes its type arguments the same way: `System.Linq.Enumerable.Cast<int>` matches a call of `Cast<int>`, and `Cast<_>` the overloads with one type parameter. `Cast` alone is every overload, so `Cast<..>` is an error (NOSFY011) that asks to leave out `<..>`. `..` beside other type arguments stays: `Cast<.., int>`.
 - Only a name's last part may have type arguments other than `_`: `Task<_>.Result` names the property on every construction, and `Task<int>.Result` is not supported yet (NOSFY002). Nor are type arguments other than `_` on an attribute type or in a pattern with wildcards.
 - `..` matches any run of type arguments, as it matches parameters in a parameter list, so `X<..>` matches X with no type arguments too. It works on a name's last part only, and not beside a type variable, on an attribute type or in a pattern with wildcards (NOSFY002).
@@ -231,7 +233,7 @@ A parameter list follows a name, as in `System.Console.WriteLine(string)`, or is
 | `parameters=(any(System.IO.Stream))` | A member with one parameter, a `Stream` or a type deriving from it |
 
 - Each entry is a type test or `..`. A C# type keyword stands for its `System` type. `_` is any one parameter.
-- A kind of member, such as `method`, is an error in an entry. A selector is an error too.
+- A kind of member, such as `method`, is an error in an entry. A selector is an error too. A typeset stands for its value: `parameters=(.., Entity, ..)`.
 - A parameter matches its type as used or as declared, so `IEnumerable<_>` matches both `Join(string, IEnumerable<string>)` and `Join<T>(string, IEnumerable<T>)`.
 - A listed type matches as a [type argument](#type-arguments) does: `IEnumerable<_>` matches each construction, and `IEnumerable<string>` only that one.
 - An extension method's receiver is its first parameter, whether it is called as an extension or as a static method.
@@ -450,9 +452,50 @@ selector Handler
 ````
 
 - A selector written with `=` has one line of filters, and only examples under it. For more lines, leave out the `=`.
-- A selector is used by its name alone as a filter, as in `where Handler` or `where not Handler`, or as a value or alternative of `is=` or of a key that takes a type test, as in `is=TestMethod|**.Main`, `return=AbstractClass` or `base=AbstractClass`. On a clause or occurrence line, and inside `<…>` or a parameter list, it is an error that suggests `where`.
-- Selectors may be declared in any order. Names are unique, and aliases share them. A selector can't have the name of a type or namespace the examples see, since the name would mean two things (NOSFY011). A selector that refers to itself, directly or through other selectors, is an error at the reference that closes the loop. A reference to an undefined selector is an error.
+- A selector is used by its name alone as a filter, as in `where Handler` or `where not Handler`, or as a value or alternative of `is=` or of a key that takes a type test, as in `is=TestMethod|**.Main`, `return=AbstractClass` or `base=AbstractClass`. It also stands on a clause or occurrence line: `inside Controller`, `forbid reference QueryOperator`. Inside `<…>` or a parameter list it is an error; name the types with a [typeset](#typesets) there.
+- Selectors may be declared in any order. Names are unique, and aliases and typesets share them. A selector can't have the name of a type or namespace the examples see, since the name would mean two things (NOSFY011). A selector that refers to itself, directly or through other selectors, is an error at the reference that closes the loop. A reference to an undefined selector is an error.
 - A selector tests the symbol in the position where it is used. In a reference, that is the referenced symbol, and the selector's `declared_in=` tests the declarations around that symbol, not around the reference.
 - A clause in a selector is an error: a selector tests a symbol on its own. To test the declarations around it, write `declared_in=`.
 - A selector's examples come after its filters. See [Selector examples](examples.md#selector-examples).
 - The generated analyzer has a field per selector, shared by every rule that uses it.
+- A selector whose only filter is an `is=` of types, as `selector DataAccess = is=any(System.Data.IDbConnection)`, is the warning NOSFY007, which suggests a typeset. A value counts as types when each alternative is `any(…)`, `base(…)`, a name with type arguments, a C# type keyword or a typeset. A kind, such as `is=class`, or a dotted name, which may name a namespace or a member, keeps the selector.
+
+## Typesets
+
+A typeset is a named type test. Its value, after `=`, is a type test: names, globs, `any()`, `base()`, `not()`, `declared_in()`, kinds of type, C# type keywords, other typesets, and `|` between alternatives. It continues over lines that start with `|`. It holds for a type that is a member, and means nothing else. Where a selector is filters, a typeset is a value.
+
+````text
+typeset DataAccess = any(Microsoft.EntityFrameworkCore.DbContext)|any(System.Data.IDbConnection)
+
+typeset AwaitableType =
+    |any(System.Threading.Tasks.Task)
+    |System.Threading.Tasks.ValueTask
+    |System.Threading.Tasks.ValueTask<_>
+
+selector Awaitable = is=method return=AwaitableType
+
+rule ARCH001 "Controllers must not use data access directly"
+    forbid reference DataAccess
+        inside Controller
+````
+
+| Position | Example |
+|---|---|
+| `is=` | `where is=Entity`, `where is=Entity\|Contoso.Money` |
+| `attribute=`, `type=`, `return=`, `base=` | `where attribute=Audited`, `where type=Entity`, `where return=AwaitableType` |
+| `declared_in=` | `where declared_in=Entity` |
+| Type arguments | `forbid reference Contoso.IHandler<Entity>` |
+| Parameter lists | `where parameters=(.., Entity, ..)` |
+| Occurrence lines | `forbid reference DataAccess`, `forbid conversion Entity to object` |
+| Clause lines | `inside DataAccess`, `not inside Entity`, `on Entity` |
+| Another typeset | `typeset Stored = Entity\|Contoso.Orders.Note` |
+| A selector's `is=` | `selector EntityClass = is=Entity modifier=sealed` |
+
+- A typeset's name alone after `where` is an error that suggests `is=`: a name alone after `where` stays a selector's.
+- Inside `<…>` and in a parameter list, a typeset stands for its value, as if written there. A value that can't stand there, as one with `declared_in()`, is an error at the typeset's name.
+- A kind of member, as `method`, a member's parameter list, or a selector's name in a typeset's value is an error. For members, declare a selector.
+- After `via`, which names a method, a typeset is an error.
+- A typeset that refers to itself, directly or through others, is an error at the use that closes the loop.
+- Selectors, typesets and aliases share one set of names. A typeset can't have the name of a type or namespace the examples see (NOSFY011).
+- A typeset's examples mark the types that are members. See [Typeset examples](examples.md#typeset-examples).
+- A typeset that scans declarations for its types, as `typeset Entity = $T` with `on` lines under it, is not supported yet (NOSFY002).

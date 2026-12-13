@@ -136,7 +136,7 @@ Reasoning: `.editorconfig` naming rules already spell the same kinds and capital
 
 ### 2.11 Few symbols, each with one meaning
 
-Each symbol has one job. Parentheses hold a parameter list, or the argument of a function in a value: `any(…)`, `base(…)`, `not(…)`, `declared_in(…)`. Indentation groups. `|` joins alternatives of one value, at the end of a line or at the start of the next. `=` gives a key its value, or a declared alias or selector its body. Backticks and code blocks hold C#.
+Each symbol has one job. Parentheses hold a parameter list, or the argument of a function in a value: `any(…)`, `base(…)`, `not(…)`, `declared_in(…)`. Indentation groups. `|` joins alternatives of one value, at the end of a line or at the start of the next. `=` gives a key its value, or a declared alias, selector or typeset its body. Backticks and code blocks hold C#.
 
 Reasoning: when parentheses group arbitrary conditions as well as holding parameters, `Name(A, B)` and `(A or B)` look alike and mean different things. A function's parentheses follow its keyword with nothing between, and a parameter list follows a name, so the two can't be confused. Each symbol added to the language costs that symbol's other uses some clarity, so a new symbol, or a new role for one, has to be unambiguous where it appears.
 
@@ -151,6 +151,7 @@ When a likely misreading has a recognizable shape, the compiler rejects it and n
 - `base(not(X))` holds for almost every type, so it suggests `not(base(X))`.
 - A bare word after `where` that no selector has suggests the key it needs, and `[A]` suggests `attribute=A`.
 - A plain type name with generic namesakes gets NOSFY014, and a selector named like a type or namespace gets NOSFY011.
+- A typeset's name alone after `where` suggests `is=`, and a selector whose only filter is an `is=` of types gets NOSFY007, which suggests a typeset.
 
 Reasoning: the grammar is kept small (2.11), so some text parses that no author means. A targeted error costs nothing at runtime and teaches the right form at the moment of the mistake. The language has few users, so removed forms get the parser's usual error, without a pointer to their replacement. `[A]` and a bare word after `where` are the exceptions, since they are the likeliest to be typed from habit.
 
@@ -356,6 +357,14 @@ L45 split the two jobs. A clause line names which declarations: a kind or a name
 Three amendments followed review (L56 to L58). A selector's name alone is a filter again, as in `where Infrastructure`, since `is=` before one name read as noise. A `where` line has no lines under it, since a second `where` line already holds as well. And a long value goes on lines that start with `|`, after a key's `=` that ends its line, so `selector QueryOperator = is=` lists its operators one per line.
 
 The alternatives were to keep the clause line as a line of tests and add only keys, which left two shapes of test, and to make `where` a block under each clause line, which added a level of indentation to every filter.
+
+### 5.17 Typesets beside selectors
+
+A named list of types was a selector with one `is=` filter, as `selector DataAccess = is=any(…)|any(…)`. A selector is filters, a predicate over the subject where it is used. That made two problems. A selector can't go inside `<…>` or a parameter list, where the engine reads a type test from a string, so `IHandler<DataAccess>` had to list the types again. And a usage-defined set, such as the EF Core entities a `DbSet<T>` names, would have needed a selector whose body tests other declarations, against 2.2.
+
+L65 added `typeset`: a named type test, a value. Its name goes wherever a type test goes, inside `<…>` and parameter lists too. Each idea has one home: a selector whose only filter is an `is=` of types is a warning (NOSFY007) that suggests the typeset, and a typeset's name alone after `where` is an error that suggests `is=`, so a name alone after `where` is always a selector's predicate (2.5).
+
+The alternatives were to let selectors stand in type arguments, which gives a predicate over the subject a second reading as a set, and to accept `where Entity` for a typeset as a selector's name is accepted, which is shorter and hides which of the two it is. The second is open (spec section 13). The scan form, a typeset found by scanning declarations, is proposed and not built.
 
 ## 6. Trade-offs accepted on purpose
 

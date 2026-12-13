@@ -9,7 +9,7 @@ Nosfy is a declarative language for writing Roslyn analyzers as rules. A `.nosfy
 ````text
 selector Controller = base=Microsoft.AspNetCore.Mvc.ControllerBase
 
-selector DataAccess = is=any(Microsoft.EntityFrameworkCore.DbContext)|any(System.Data.IDbConnection)
+typeset DataAccess = any(Microsoft.EntityFrameworkCore.DbContext)|any(System.Data.IDbConnection)
 
 rule ARCH001 "Controllers must not use data access directly"
     severity error
@@ -98,6 +98,22 @@ selector EntryPoint = is=class modifier=static
 
 selector Legacy = file="Legacy*.cs"
 ```
+
+### Typesets
+
+A typeset names a set of types: its value is a type test, as after `type=`. A selector is filters that test a symbol; a typeset is a value, so it also goes inside type arguments and parameter lists, where a selector can't.
+
+```text
+typeset DataAccess = any(Microsoft.EntityFrameworkCore.DbContext)|any(System.Data.IDbConnection)
+
+typeset Entity = Contoso.Orders.Order|Contoso.Orders.Line
+
+rule ORD001 "Handlers of entities go through the domain"
+    forbid reference Contoso.IHandler<Entity>
+        not inside Contoso.Domain.**
+```
+
+After `where`, a typeset goes after a key: `where is=Entity`, `where type=Entity`. A selector whose only filter is `is=` of types gets a warning that suggests the typeset.
 
 #### Logical operations
 

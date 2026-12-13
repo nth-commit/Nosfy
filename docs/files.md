@@ -6,10 +6,11 @@ A `.nosfy` file is one rule set. It compiles to one analyzer class.
 namespace Contoso version 1        header (optional)
 
 alias Mvc = Microsoft.AspNetCore.Mvc
-target "net8.0"                    items: aliases, target, packages, assemblies, preludes, selectors, rules
+target "net8.0"                    items: aliases, target, packages, assemblies, preludes, selectors, typesets, rules
 package "Microsoft.EntityFrameworkCore" version="8.0.0"
 prelude ``` ... ```
 selector Handler ...
+typeset Entity = ...
 rule ARCH001 "..." ...
 ```
 
@@ -39,7 +40,7 @@ A short name for a namespace or type. `Mvc.ControllerBase` then stands for `Micr
 
 - An alias may go anywhere among the items, even after the rules that use it. It applies to the whole file.
 - The target is a full name. Other aliases don't apply to it.
-- Aliases and selectors share one set of names, each used once. A second alias of a name is an error. A C# type keyword can't be an alias.
+- Aliases, selectors and typesets share one set of names, each used once. A second alias of a name is an error. A C# type keyword can't be an alias.
 - An alias stands for the start of a name: `Mvc.ControllerBase`, `Mvc.**`. On its own, it stands for the whole name, so `forbid reference Queryable` uses it as a symbol test.
 - An alias works in the names of symbol tests, type arguments, parameter lists, `remove attribute=` and `provides` lines. It doesn't apply to C# code: examples, preludes and templates, those of `add` included.
 - Nothing checks the target itself. A name that starts with the alias is checked in full, and a pattern isn't checked, as without an alias.
@@ -126,9 +127,9 @@ C# that the examples compile with, usually stubs for the types the rules name, s
 
 Prelude C# errors are reported at their place in the `.nosfy` file, under their own `CS` IDs. See [Examples](examples.md#when-examples-run).
 
-## Selectors and rules
+## Selectors, typesets and rules
 
-[Selectors](conditions.md#selectors) name a set of filters. [Rules](rules.md) report diagnostics.
+[Selectors](conditions.md#selectors) name a set of filters. [Typesets](conditions.md#typesets) name a set of types. [Rules](rules.md) report diagnostics.
 
 ## Layout
 
