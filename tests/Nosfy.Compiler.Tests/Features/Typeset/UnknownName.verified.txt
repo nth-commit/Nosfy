@@ -1,0 +1,33 @@
+error NOSFY003 (6,20): No typeset, selector or alias is named 'UnknownType'; write a type's full name, as in 'Contoso.Orders.UnknownType', or declare a typeset, as in 'typeset UnknownType = Contoso.Orders.A|Contoso.Orders.B'
+   6 |         where type=UnknownType
+     |                    ^^^^^^^^^^^
+
+error NOSFY003 (10,22): No typeset, selector or alias is named 'UnknownReturn'; write a type's full name, as in 'Contoso.Orders.UnknownReturn', or declare a typeset, as in 'typeset UnknownReturn = Contoso.Orders.A|Contoso.Orders.B'
+  10 |         where return=UnknownReturn
+     |                      ^^^^^^^^^^^^^
+
+error NOSFY003 (13,18): No typeset, selector or alias is named 'UnknownBase'; write a type's full name, as in 'Contoso.Orders.UnknownBase', or declare a typeset, as in 'typeset UnknownBase = Contoso.Orders.A|Contoso.Orders.B'
+  13 |     require base=UnknownBase
+     |                  ^^^^^^^^^^^
+
+error NOSFY003 (18,25): No typeset, selector or alias is named 'UnknownAttribute'; write a type's full name, as in 'Contoso.Orders.UnknownAttribute', or declare a typeset, as in 'typeset UnknownAttribute = Contoso.Orders.A|Contoso.Orders.B'
+  18 |         where attribute=UnknownAttribute
+     |                         ^^^^^^^^^^^^^^^^
+
+error NOSFY003 (21,23): No typeset, selector or alias is named 'UnknownFrom'; write a type's full name, as in 'Contoso.Orders.UnknownFrom', or declare a typeset, as in 'typeset UnknownFrom = Contoso.Orders.A|Contoso.Orders.B'
+  21 |     forbid conversion UnknownFrom to object
+     |                       ^^^^^^^^^^^
+
+error NOSFY003 (24,18): No typeset or alias is named 'UnknownInTypeset'; write a type's full name, as in 'Contoso.Orders.UnknownInTypeset', or declare a typeset, as in 'typeset UnknownInTypeset = Contoso.Orders.A|Contoso.Orders.B'
+  24 | typeset Stored = UnknownInTypeset
+     |                  ^^^^^^^^^^^^^^^^
+
+error NOSFY003 (29,18): No selector, typeset or alias is named 'UnknownSymbol'; write a symbol's full name, as in 'Contoso.Orders.UnknownSymbol', or declare a selector, as in 'selector UnknownSymbol = is=class'
+  29 |         where is=UnknownSymbol
+     |                  ^^^^^^^^^^^^^
+
+error NOSFY003 (32,22): No selector, typeset or alias is named 'UnknownReference'; write a symbol's full name, as in 'Contoso.Orders.UnknownReference', or declare a selector, as in 'selector UnknownReference = is=class'
+  32 |     forbid reference UnknownReference
+     |                      ^^^^^^^^^^^^^^^^
+
+No analyzer generated.

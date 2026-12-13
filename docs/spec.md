@@ -2239,6 +2239,8 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | A second facet of one kind, as in `prefix="I" prefix="T"` | NOSFY003 | `A name has one 'prefix=', and this is its second; give the alternatives in one, separated by '\|', as in 'prefix="A"\|"B"'` |
 | `custom` without `=` | NOSFY001 | `Expected '=', found identifier 'InAsync'; write 'custom=' and the value, with nothing between, as in 'custom=InAsyncCode'` |
 | An undeclared selector or alias | NOSFY003 | `No selector, typeset or alias is named 'Unknown'; write a symbol's full name, as in 'Contoso.Orders.Unknown', or declare a selector, as in 'selector Unknown = is=class'` |
+| An undeclared name where a type test goes: after `type=`, `return=`, `base=` or `attribute=`, or a side of a conversion | NOSFY003 | `No typeset, selector or alias is named 'Unknown'; write a type's full name, as in 'Contoso.Orders.Unknown', or declare a typeset, as in 'typeset Unknown = Contoso.Orders.A\|Contoso.Orders.B'` |
+| An undeclared name in a typeset's value | NOSFY003 | `No typeset or alias is named 'Unknown'; write a type's full name, as in 'Contoso.Orders.Unknown', or declare a typeset, as in 'typeset Unknown = Contoso.Orders.A\|Contoso.Orders.B'` |
 
 ### 12.3 Effects
 

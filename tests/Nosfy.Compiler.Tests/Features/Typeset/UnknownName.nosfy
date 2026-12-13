@@ -1,0 +1,32 @@
+target "net8.0"
+
+// Where a type test goes, an unknown name suggests a typeset.
+rule TYP001 "type="
+    forbid reference any
+        where type=UnknownType
+
+rule TYP002 "return="
+    forbid reference any
+        where return=UnknownReturn
+
+rule TYP003 "base="
+    require base=UnknownBase
+        on class
+
+rule TYP004 "attribute="
+    forbid reference any
+        where attribute=UnknownAttribute
+
+rule TYP005 "a side of a conversion"
+    forbid conversion UnknownFrom to object
+
+// A typeset's value holds no selector, so its message names typesets and aliases only.
+typeset Stored = UnknownInTypeset
+
+// Where a symbol test goes, it still suggests a selector.
+rule SYM001 "is="
+    forbid reference any
+        where is=UnknownSymbol
+
+rule SYM002 "a reference"
+    forbid reference UnknownReference

@@ -540,11 +540,23 @@ namespace Nosfy.Compiler.Binding
             {
                 (false, _) when aliased =>
                     References.BindSymbol(new[] { part }, reference.Span),
-                (false, _) => Fail<BoundPredicate>(Error(reference.Span, $"No selector, typeset or alias is named '{reference.Text}'; write a symbol's full name, as in 'Contoso.Orders.{reference.Text}', or declare a selector, as in 'selector {reference.Text} = is=class'")),
+                (false, _) => Fail<BoundPredicate>(Error(reference.Span, UnknownName(reference.Text, place))),
                 (true, { } loop) => Of(new BoundSelectorPredicate(reference.Text, reference.Span)).With(loop),
                 (true, null) => Of(new BoundSelectorPredicate(reference.Text, reference.Span)),
             };
         }
+
+        /// <summary>
+        /// The error for a single name that no selector, typeset or alias declares. Where a type
+        /// test goes, it suggests a typeset; a typeset's value holds no selector, so there it
+        /// names only typesets and aliases.
+        /// </summary>
+        private static string UnknownName(string name, ValuePlace place) => place switch
+        {
+            { InTypeset: true } => $"No typeset or alias is named '{name}'; write a type's full name, as in 'Contoso.Orders.{name}', or declare a typeset, as in 'typeset {name} = Contoso.Orders.A|Contoso.Orders.B'",
+            { TestsType: true } => $"No typeset, selector or alias is named '{name}'; write a type's full name, as in 'Contoso.Orders.{name}', or declare a typeset, as in 'typeset {name} = Contoso.Orders.A|Contoso.Orders.B'",
+            _ => $"No selector, typeset or alias is named '{name}'; write a symbol's full name, as in 'Contoso.Orders.{name}', or declare a selector, as in 'selector {name} = is=class'",
+        };
 
         /// <summary>
         /// A name in `attribute=`: an attribute type, with the "Attribute" suffix optional, a
