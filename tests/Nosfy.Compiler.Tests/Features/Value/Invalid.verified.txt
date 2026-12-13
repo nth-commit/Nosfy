@@ -1,0 +1,13 @@
+error NOSFY003 (4,13): A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report values, write 'forbid value …'
+   4 |     require value Contoso.Order
+     |             ^^^^^
+
+error NOSFY003 (9,9): 'on' tests the declaration that owns a part, such as a modifier; a value's types are tested on its line, and where it is written by 'inside' or 'not inside'
+   9 |         on method
+     |         ^^
+
+error NOSFY003 (14,9): A 'forbid value' rule has no fix of its own; write the fix's actions on lines under 'fix'
+  14 |     fix "Remove it"
+     |         ^^^^^^^^^^^
+
+No analyzer generated.

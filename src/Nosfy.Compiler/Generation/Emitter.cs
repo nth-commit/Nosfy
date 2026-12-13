@@ -152,6 +152,7 @@ namespace Nosfy.Compiler.Generation
         private static string Effect(BoundEffect effect) => effect switch
         {
             BoundForbidUse forbid => $"new {Engine}.ForbidUse({Predicate(forbid.Target)})",
+            BoundForbidValue forbid => $"new {Engine}.ForbidValue({Predicate(forbid.Type)}, {Predicate(forbid.Occurrence)})",
             BoundForbidConversion forbid => $"new {Engine}.ForbidConversion({Predicate(forbid.Source)}, {Predicate(forbid.Target)}, {Predicate(forbid.Occurrence)})",
             BoundForbidAttribute forbid => $"new {Engine}.ForbidAttribute({Predicate(forbid.Declaration)}, {Literal(forbid.Attribute.Encoded)})",
             BoundForbidModifier forbid => $"new {Engine}.ForbidModifier({Predicate(forbid.Declaration)}, {Literal(forbid.Keyword)})",

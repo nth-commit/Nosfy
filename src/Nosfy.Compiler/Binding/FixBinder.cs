@@ -59,6 +59,8 @@ namespace Nosfy.Compiler.Binding
                         return Bound<BoundFixAction>.Of(new BoundDerivedFix(bound));
                     case BoundForbidFile:
                         return Fail<BoundFixAction>(Error(title.Span, "A 'forbid file' rule has no fix of its own; write the fix's actions on lines under 'fix'"));
+                    case BoundForbidValue:
+                        return Fail<BoundFixAction>(Error(title.Span, "A 'forbid value' rule has no fix of its own; write the fix's actions on lines under 'fix'"));
                     case BoundForbidConversion:
                         return Fail<BoundFixAction>(Error(title.Span, "A 'forbid conversion' rule has no fix of its own; write the fix's actions on lines under 'fix'"));
                     case BoundDeclaredType { Returns: var returns, Require: var required }:

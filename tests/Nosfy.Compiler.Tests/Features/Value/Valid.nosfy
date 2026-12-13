@@ -1,0 +1,121 @@
+target "net8.0"
+
+// 'value C' flags each value written in source whose own type, before any conversion, matches
+// C: a local, a parameter, a field or property read, a call, 'new T(…)', a cast, a literal.
+// A type name isn't a value, and neither is one the compiler adds, as an implicit 'this', nor a
+// place written to. 'via M' holds for an argument of M, as for a conversion. Of nested values,
+// the outermost that matches reports. {symbol} is the value's type.
+
+prelude ```
+    namespace Contoso
+    {
+        public class Order
+        {
+            public int Id { get; set; }
+            public Customer Customer { get; set; }
+            public static Order Load() => null;
+        }
+
+        public class Customer { }
+
+        public class Draft : Order { }
+    }
+    ```
+
+rule VAL001 "Write an entity's ID to the console, not the entity"
+    message "{symbol} is an entity; write its ID instead"
+
+    forbid value any(Contoso.Order)
+        via System.Console.WriteLine
+
+    example "a local, a call, a creation and a cast" ```
+        using Contoso;
+
+        public class C
+        {
+            public void M(Order order, object item)
+            {
+                System.Console.WriteLine([|order|]);
+                System.Console.WriteLine([|Order.Load()|]);
+                System.Console.WriteLine([|new Draft()|]);
+                System.Console.WriteLine([|(Order)item|]);
+            }
+        }
+        ```
+
+    nonexample "the ID, another method, and a value inside an interpolated string" ```
+        using Contoso;
+
+        public class C
+        {
+            public void M(Order order)
+            {
+                System.Console.WriteLine(order.Id);
+                System.Console.Write(order);
+                System.Console.WriteLine($"{order}");
+            }
+        }
+        ```
+
+rule VAL002 "No orders in the web layer"
+    message "{symbol} in the web layer"
+
+    forbid value Contoso.Order
+        inside Contoso.Web.**
+
+    example "the receiver of a read, which is a value of its own, and not the read around it" ```
+        namespace Contoso.Web
+        {
+            public class Page
+            {
+                private Order _order;
+
+                public int Show(Order order)
+                {
+                    var customer = [|order|].Customer;
+                    return [|_order|].Id + [|this._order|].Id;
+                }
+            }
+        }
+        ```
+
+    nonexample "a type name, a place written to, an 'out' argument and a declaration" ```
+        namespace Contoso.Web
+        {
+            public class Page
+            {
+                private Order _order;
+
+                public void Show(Customer customer)
+                {
+                    Order local;
+                    local = null;
+                    _order = null;
+                    Find(out _order);
+                    var id = typeof(Order);
+                    Customer other = customer;
+                }
+
+                private static void Find(out Order order) => order = null;
+            }
+        }
+        ```
+
+// An unindented 'where' narrows C.
+rule VAL003 "No drafts written out"
+    forbid value any(Contoso.Order)
+        via System.Console.WriteLine
+        where not is=Contoso.Order
+
+    example ```
+        using Contoso;
+
+        public class C
+        {
+            public void M(Order order, Draft draft)
+            {
+                System.Console.WriteLine(order);
+                System.Console.WriteLine([|draft|]);
+            }
+        }
+        ```

@@ -57,6 +57,26 @@ namespace Nosfy.Engine
     }
 
     /// <summary>
+    /// `forbid value C`: each value written in source whose own type, before any conversion,
+    /// matches <see cref="Type"/>, where <see cref="Occurrence"/> holds. Of nested values, only
+    /// the outermost that matches reports.
+    /// </summary>
+    public sealed class ForbidValue : RuleEffect
+    {
+        /// <param name="type">C, with the unindented `where` filters: tests the value's type on its own.</param>
+        /// <param name="occurrence">Tests the value's type where the value is: <paramref name="type"/> and the clauses.</param>
+        public ForbidValue(SymbolPredicate type, SymbolPredicate occurrence)
+        {
+            Type = type;
+            Occurrence = occurrence;
+        }
+
+        public SymbolPredicate Type { get; }
+
+        public SymbolPredicate Occurrence { get; }
+    }
+
+    /// <summary>
     /// `forbid X as Y`: each place where an expression whose type matches <see cref="Source"/> is
     /// used as a type that matches <see cref="Target"/> and doesn't match <see cref="Source"/>:
     /// a conversion, implicit or written, or the collection of a `foreach`, used as the type

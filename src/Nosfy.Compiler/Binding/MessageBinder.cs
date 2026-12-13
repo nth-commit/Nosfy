@@ -131,10 +131,11 @@ namespace Nosfy.Compiler.Binding
         {
             var reference = effect is BoundForbidUse;
             var conversion = effect is BoundForbidConversion;
-            var part = !reference && !conversion;
+            var value = effect is BoundForbidValue;
+            var part = !reference && !conversion && !value;
             return name switch
             {
-                "symbol" when reference => 0,
+                "symbol" when reference || value => 0,
                 "declaration" when part => 0,
                 "from" when conversion => 0,
                 "to" when conversion => 1,
@@ -142,7 +143,7 @@ namespace Nosfy.Compiler.Binding
                 "modifier" when effect is BoundForbidModifier or BoundRequireModifier => 1,
                 "file" when effect is BoundForbidFile or BoundRequireFile => 1,
                 "type" when effect is BoundDeclaredType => 1,
-                "name" when !conversion => 5,
+                "name" when !conversion && !value => 5,
                 "expected" => ExpectedSlot(effect, derived) ?? 4,
                 _ => null,
             };

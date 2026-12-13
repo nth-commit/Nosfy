@@ -1,0 +1,14 @@
+target "net8.0"
+
+rule VLX001 "A 'require value'"
+    require value Contoso.Order
+        on class
+
+rule VLX002 "'on' with a value"
+    forbid value System.String
+        on method
+
+rule VLX003 "No derived fix"
+    forbid value System.String
+
+    fix "Remove it"

@@ -25,6 +25,7 @@ namespace Nosfy.Compiler.Binding
         {
             BoundForbidUse => "references",
             BoundForbidConversion => "conversions",
+            BoundForbidValue => "values",
             BoundForbidAttribute => "attributes",
             BoundForbidModifier => "modifiers",
             BoundRequireModifier or BoundRequireAttribute or BoundRequireRelation => "declarations that lack something",
@@ -127,7 +128,7 @@ namespace Nosfy.Compiler.Binding
                 NosfyGrammar.ReferenceOccurrenceOccurrenceSyntax reference => BindReference(verbToken, require, reference, clauses, problems),
                 NosfyGrammar.ConversionOccurrenceOccurrenceSyntax conversion => BindConversion(verbToken, require, conversion, clauses, problems),
                 NosfyGrammar.PartSyntax part => BindPart(occurrence, verbToken, require, part, clauses, problems),
-                NosfyGrammar.ValueOccurrenceOccurrenceSyntax => Fail<BoundEffect>(problems.Append(NotSupported(FirstToken(occurrence.Node).Span, "'value'"))),
+                NosfyGrammar.ValueOccurrenceOccurrenceSyntax value => BindValue(verbToken, require, value, clauses, problems),
                 _ => Fail<BoundEffect>(problems),
             };
         }
@@ -219,6 +220,40 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>
+        /// `forbid value C`: C is a type test, narrowed by the unindented `where` lines. The
+        /// clauses test where the value is, as they do for a conversion, so `on` is an error.
+        /// </summary>
+        private Bound<BoundEffect> BindValue(Token verb, bool require, NosfyGrammar.ValueOccurrenceOccurrenceSyntax value, Clauses clauses, List<Problem> problems)
+        {
+            if (require)
+            {
+                return Fail<BoundEffect>(problems.Append(Error(FirstToken(value.Node).Span, "A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report values, write 'forbid value …'")));
+            }
+
+            if (value.Subjects is not { } subjects)
+            {
+                return Fail<BoundEffect>(problems);
+            }
+
+            var type = BindTypes(subjects, "value");
+            var filters = Conditions.BindWheres(clauses.Wheres, CustomPlace.ConversionLine);
+            var places = BindPlaces(clauses.Places, "a value", allowVia: true, allowExpression: true);
+            problems.AddRange(type.Problems.Concat(filters.Problems).Concat(places.Problems));
+            if (!type.HasValue || !filters.HasValue || !places.HasValue)
+            {
+                return Fail<BoundEffect>(problems);
+            }
+
+            var of = All(new[] { type.Value }.Concat(filters.Value).Select(p => (BoundPredicate?)p).ToArray());
+            var occurring = All(new[] { of }.Concat(places.Value).Select(p => (BoundPredicate?)p).ToArray());
+            problems.AddRange(Conditions.TypeKeyProblems(occurring));
+            CheckVariables(verb.Text, value.Node, clauses, null, problems);
+            return problems.HasErrors()
+                ? Fail<BoundEffect>(problems)
+                : Bound<BoundEffect>.Of(new BoundForbidValue(of, occurring)).With(problems);
+        }
+
+        /// <summary>
         /// An error for alternatives joined by `or` on an occurrence's or clause's line, where `|`
         /// joins them and `or` joins filters; null when there is no `or`.
         /// </summary>
@@ -228,12 +263,12 @@ namespace Nosfy.Compiler.Binding
                     $"On this line, alternatives are joined with '|', and 'or' joins filters after 'where'; write '{string.Join("|", subjects.SymbolTests.Select(t => Written(t.Node)))}'")
                 : null;
 
-        /// <summary>A side of a conversion: a type test.</summary>
-        private Bound<BoundPredicate> BindTypes(NosfyGrammar.SubjectsSyntax side) =>
+        /// <summary>A side of a conversion, or a value's type: a type test.</summary>
+        private Bound<BoundPredicate> BindTypes(NosfyGrammar.SubjectsSyntax side, string place = "conversion") =>
             OrBetweenSubjects(side) is { } or ? Fail<BoundPredicate>(or) :
             Bound.All(side.SymbolTests, test => ConditionBinder.CheckSpacing(test.Node) is { } spaced
                     ? Fail<BoundPredicate>(spaced)
-                    : Conditions.BindSymbolTest(test, ValuePlace.Type("conversion")))
+                    : Conditions.BindSymbolTest(test, ValuePlace.Type(place)))
                 .Select(bound => bound.Count == 1 ? bound[0] : (BoundPredicate)new BoundOrPredicate(bound.ToImmutableArray()));
 
         /// <summary>

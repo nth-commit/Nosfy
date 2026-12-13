@@ -516,7 +516,7 @@ typeset JobRequest = $T
         where base=Contoso.Jobs.IJob<$T>
 
 rule LOG001 "Keep entities out of the console"
-    forbid conversion Entity to object
+    forbid value Entity
         via System.Console.WriteLine
 ````
 

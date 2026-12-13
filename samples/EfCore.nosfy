@@ -193,10 +193,10 @@ typeset Entity = $T
         ```
 
 rule EF002 "Write an entity's ID to the console, not the entity"
-    message "{from} is an entity; write its ID instead"
+    message "{symbol} is an entity; write its ID instead"
     because "An entity's ToString shows its type, or whatever it prints, and may load its navigations; its ID says which row it is."
 
-    forbid conversion Entity to object
+    forbid value Entity
         via System.Console.WriteLine
 
     example ```
