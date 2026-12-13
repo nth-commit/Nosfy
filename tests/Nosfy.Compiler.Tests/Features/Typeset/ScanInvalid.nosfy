@@ -1,0 +1,66 @@
+target "net8.0"
+
+// A scan's value is '$T' alone.
+typeset Mixed = $T|Contoso.Orders.Order
+    on property
+        where type=System.Collections.Generic.List<$T>
+
+// A scan names its declarations with 'on' lines.
+typeset Bare = $T
+
+// 'on' lines belong to a scan.
+typeset Listed = Contoso.Orders.Order
+    on property
+
+// A type variable can't stand inside a list typeset's value.
+typeset Nested = System.Collections.Generic.List<$T>
+
+// Each 'on' line binds the variable in 'type=', 'return=' or 'base='.
+typeset Unbound = $T
+    on property
+        where type=System.Collections.Generic.List<$T>
+    on method
+        where return=string
+
+// The variable can't bind under 'not', 'not where' or 'or', or in another filter.
+typeset Negated = $T
+    on property
+        where not type=System.Collections.Generic.List<$T>
+
+typeset NotWhere = $T
+    on property
+        not where type=System.Collections.Generic.List<$T>
+
+typeset Either = $T
+    on property
+        where type=System.Collections.Generic.List<$T> or type=string
+
+typeset Attributed = $T
+    on class
+        where attribute=Contoso.MarkAttribute<$T>
+
+// The variable is a whole type argument.
+typeset Deep = $T
+    on property
+        where type=System.Collections.Generic.List<System.Collections.Generic.List<$T>>
+
+// A scan's lines are 'on' lines, each with its own 'where' lines.
+typeset Placed = $T
+    inside class
+    on property
+        where type=System.Collections.Generic.List<$T>
+    where is=property
+
+typeset NotOn = $T
+    not on property
+
+// A scan reads declarations a referenced assembly carries.
+typeset Locals = $T
+    on local
+        where type=System.Collections.Generic.List<$T>
+
+// A scan can't contain itself.
+typeset Self = $T
+    on property
+        where type=System.Collections.Generic.List<$T>
+        where declared_in=Self

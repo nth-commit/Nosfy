@@ -78,7 +78,7 @@ namespace Nosfy.Engine
         /// runner checks selector examples with it.
         /// </summary>
         public Func<ISymbol, bool>? GetSelector(string name, Compilation compilation) =>
-            _selectors.OfType<SymbolPredicate.SelectorPredicate>().FirstOrDefault(f => f.Name == name)?.Bind(compilation);
+            _selectors.OfType<SymbolPredicate.SelectorPredicate>().FirstOrDefault(f => f.Name == name)?.Bind(compilation, _selectors);
 
         public sealed override void Initialize(AnalysisContext context)
         {
@@ -114,7 +114,7 @@ namespace Nosfy.Engine
             }
 
             // One binding for every rule, so each selector resolves its names once.
-            var binding = new SymbolPredicate.Binding(context.Compilation);
+            var binding = new SymbolPredicate.Binding(context.Compilation, _selectors);
             var useRules = new List<UseRule>();
             var conversionRules = new List<ConversionRule>();
             var attributeRules = new List<AttributeRule>();
@@ -1597,7 +1597,7 @@ namespace Nosfy.Engine
                 {
                     var targets = binding.Resolve(bindings[i].Reference).OfType<INamedTypeSymbol>().ToImmutableArray();
                     TypeArguments.Split(bindings[i].Reference, out var references);
-                    if (targets.IsEmpty || !TypeArguments.TryResolve(binding.Compilation, references, out var arguments) || arguments == null)
+                    if (targets.IsEmpty || !TypeArguments.TryResolve(binding, references, out var arguments) || arguments == null)
                     {
                         return null;
                     }

@@ -1162,20 +1162,27 @@ namespace Nosfy.ExampleRunner
                 + (examples.Preludes.IsEmpty ? "" : " or preludes");
         }
 
-        /// <summary>The selectors a condition uses directly.</summary>
+        /// <summary>The selectors and typesets a condition uses directly, a scan's marker in a type argument or a parameter list included.</summary>
         private static IEnumerable<string> SelectorReferences(BoundPredicate predicate) => predicate switch
         {
             BoundSelectorPredicate selector => new[] { selector.Name },
+            BoundSymbolPredicate symbol => Markers(symbol.Reference),
+            BoundParametersPredicate parameters => parameters.Pattern.OfType<BoundTypeName>().SelectMany(type => Markers(type.Reference)),
             BoundOrPredicate or => or.Operands.SelectMany(SelectorReferences),
             BoundAndPredicate and => and.Operands.SelectMany(SelectorReferences),
             BoundNotPredicate not => SelectorReferences(not.Operand),
             BoundRelationPredicate relation => SelectorReferences(relation.Operand),
             BoundViaPredicate via => SelectorReferences(via.Method),
+            BoundScanPredicate scan => scan.Lines.SelectMany(line => SelectorReferences(line.Declaration)),
             BoundInPredicate @in => SelectorReferences(@in.Operand),
             BoundDeclaredInPredicate declaredIn => SelectorReferences(declaredIn.Operand),
             BoundAttributePredicate attribute => SelectorReferences(attribute.Type),
-            BoundSymbolPredicate or BoundKeywordPredicate or BoundGlobPredicate or BoundAttributeTypePredicate or BoundCustomPredicate or BoundParametersPredicate or BoundModifierPredicate or BoundNamePredicate or BoundFilePredicate or BoundExpressionPredicate => Enumerable.Empty<string>(),
+            BoundKeywordPredicate or BoundGlobPredicate or BoundAttributeTypePredicate or BoundCustomPredicate or BoundModifierPredicate or BoundNamePredicate or BoundFilePredicate or BoundExpressionPredicate => Enumerable.Empty<string>(),
         };
+
+        /// <summary>The scans a reference's type arguments name by their marker, as "@Entity".</summary>
+        private static IEnumerable<string> Markers(string reference) =>
+            System.Text.RegularExpressions.Regex.Matches(reference, "@([A-Za-z_][A-Za-z0-9_]*)").Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value);
 
         /// <summary>An example as failures name it: <c>example "label"</c>, or <c>nonexample</c>.</summary>
         private static string Describe(NosfyGrammar.ExampleSyntax example)

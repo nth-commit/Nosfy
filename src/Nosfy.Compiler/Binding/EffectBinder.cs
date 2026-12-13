@@ -133,7 +133,7 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>The span of a line's first words, up to and including its clause word.</summary>
-        private static TextSpan Head(NosfyGrammar.Node node)
+        internal static TextSpan Head(NosfyGrammar.Node node)
         {
             var leaves = Leaves(node).Select(l => l.Token).Where(t => t.Span.Length > 0).ToList();
             var word = leaves.Where(t => t.Kind == TokenKind.Keyword && t.Text is "on" or "inside" or "via" or "where").DefaultIfEmpty(leaves[0]).First();
@@ -330,7 +330,7 @@ namespace Nosfy.Compiler.Binding
         /// A clause's subjects and the `where` lines indented under it, which all hold, with
         /// <paramref name="also"/>: other `where` lines that test the same declaration.
         /// </summary>
-        private Bound<BoundPredicate> BindClause(NosfyGrammar.PlaceClauseClauseSyntax clause, NosfyGrammar.SubjectsSyntax subjects, CustomPlace place, IEnumerable<(NosfyGrammar.WhereSyntax, CustomPlace)>? also = null)
+        internal Bound<BoundPredicate> BindClause(NosfyGrammar.PlaceClauseClauseSyntax clause, NosfyGrammar.SubjectsSyntax subjects, CustomPlace place, IEnumerable<(NosfyGrammar.WhereSyntax, CustomPlace)>? also = null)
         {
             var subject = BindSubjects(subjects, WordOf(clause));
             var lines = clause.WhereBlock?.Lines ?? System.Array.Empty<NosfyGrammar.WhereBlockLine>();

@@ -1,16 +1,187 @@
 target "net8.0"
 
-// The scan form, a type variable alone with 'on' lines under it, is reserved for a later version.
+// A stand-in for EF Core, in an assembly of its own, as the package is.
+prelude assembly="Microsoft.EntityFrameworkCore" ```
+    namespace Microsoft.EntityFrameworkCore
+    {
+        public class DbContext
+        {
+            protected DbSet<T> Set<T>() where T : class => null;
+        }
+
+        public class DbSet<T> where T : class { }
+    }
+    ```
+
+// A referenced project with entities and its own context.
+prelude assembly="Shop.Data" ```
+    namespace Shop.Data
+    {
+        public class Customer { }
+        public class Supplier { }
+        internal class Secret { }
+
+        public class ShopContext : Microsoft.EntityFrameworkCore.DbContext
+        {
+            public Microsoft.EntityFrameworkCore.DbSet<Customer> Customers => Set<Customer>();
+            internal Microsoft.EntityFrameworkCore.DbSet<Secret> Secrets => Set<Secret>();
+        }
+
+        // A generic base context: a type parameter binds nothing.
+        public class StoreContext<TEntity> : Microsoft.EntityFrameworkCore.DbContext where TEntity : class
+        {
+            public Microsoft.EntityFrameworkCore.DbSet<TEntity> Items => Set<TEntity>();
+        }
+
+        // A DbSet outside a context isn't an entity's.
+        public class Report
+        {
+            public Microsoft.EntityFrameworkCore.DbSet<Supplier> Suppliers => null;
+        }
+    }
+    ```
+
+// A referenced project that doesn't reference EF Core, which the scan skips.
+prelude assembly="Shop.Text" ```
+    namespace Shop.Text
+    {
+        public class Label { public string Text { get; set; } }
+    }
+    ```
+
+// The API's own types, in the examples' source.
+prelude ```
+    namespace Contoso
+    {
+        public interface IJob<TRequest> { }
+        public class Quote { }
+        public class Other { }
+
+        public class Api
+        {
+            public System.Threading.Tasks.Task<Quote> Get() => null;
+            public Other Find() => null;
+        }
+    }
+    ```
+
+// An entity is the T of a DbSet<T> property on a DbContext, in this project or one it references.
 typeset Entity = $T
     on property
         where type=Microsoft.EntityFrameworkCore.DbSet<$T>
+        where declared_in=any(Microsoft.EntityFrameworkCore.DbContext)
 
-// A scan's value is '$T' alone.
-typeset Mixed = $T|Contoso.Orders.Order
+    example "entities of the compilation, and of a referenced assembly" ```
+        using Microsoft.EntityFrameworkCore;
 
-// 'on' lines belong to a scan.
-typeset Listed = Contoso.Orders.Order
-    on property
+        public class [|Order|] { }
+        public class [|Line|]<TKey> { }
+        public class Note { }
 
-// A type variable can't stand inside a typeset's value.
-typeset Nested = System.Collections.Generic.List<$T>
+        public class Store : DbContext
+        {
+            public DbSet<Order> Orders => Set<Order>();
+            public DbSet<Line<int>> Lines => Set<Line<int>>();
+        }
+
+        // A generic context: its own type parameter binds nothing.
+        public class Bin<TItem> : DbContext where TItem : class
+        {
+            public DbSet<TItem> Items => Set<TItem>();
+        }
+
+        public class Uses { Shop.Data.[|Customer|] c; Shop.Data.Supplier s; Shop.Text.Label l; }
+        ```
+
+    nonexample "a DbSet outside a context, and a context without one" ```
+        public class Note { }
+        public class Holder { public Microsoft.EntityFrameworkCore.DbSet<Note> Notes => null; }
+        public class Empty : Microsoft.EntityFrameworkCore.DbContext { }
+        ```
+
+// 'on' lines are alternatives: the set is the union of what each binds.
+typeset Payload = $T
+    on class
+        where base=Contoso.IJob<$T>
+    on method
+        where return=System.Threading.Tasks.Task<$T>
+        where declared_in=Contoso.Api
+
+    example "the T of each IJob<T> a class implements, and of each Task<T> the API returns" ```
+        namespace Contoso
+        {
+            public class [|Import|] { }
+            public class [|Export|] { }
+            public class Unused { }
+
+            public class Jobs : IJob<Import>, IJob<Export> { }
+
+            public class Elsewhere
+            {
+                public System.Threading.Tasks.Task<Unused> Get() => null;
+                public [|Quote|] Quote;
+            }
+        }
+        ```
+
+// A scan's name goes where a type test goes: on an occurrence's line, inside '<…>' and in a parameter list.
+rule SCAN002 "A list of entities"
+    message "{symbol} holds entities; use a projection"
+
+    forbid reference System.Collections.Generic.List<Entity>
+
+    example ```
+        using System.Collections.Generic;
+
+        class C { [|List<Shop.Data.Customer>|] customers; List<Shop.Text.Label> labels; }
+        ```
+
+rule SCAN003 "An entity as a reference"
+    forbid reference Entity
+        inside Contoso.Web.*
+
+    example ```
+        namespace Contoso.Web { class Page { Shop.Data.[|Customer|] c; Shop.Data.Supplier s; } }
+        ```
+
+rule SCAN004 "An entity in a parameter list"
+    forbid reference method
+        inside Contoso.Web.*
+        where parameters=(.., Entity)
+
+    example ```
+        namespace Contoso.Web
+        {
+            class Page
+            {
+                void Save(int id, Shop.Data.Customer customer) { }
+                void M() => [|Save|](1, null);
+            }
+        }
+        ```
+
+    nonexample ```
+        namespace Contoso.Web
+        {
+            class Page
+            {
+                void Save(int id, Shop.Data.Supplier supplier) { }
+                void M() => Save(1, null);
+            }
+        }
+        ```
+
+// A list typeset may name a scan, and stands for it inside '<…>' too.
+typeset Stored = Entity|Payload
+
+rule SCAN005 "A list of stored types"
+    forbid reference System.Collections.Generic.IList<Stored>
+
+    example ```
+        namespace Contoso
+        {
+            public class Import { }
+            public class Jobs : IJob<Import> { }
+            class C { System.Collections.Generic.[|IList<Import>|] imports; System.Collections.Generic.IList<string> names; }
+        }
+        ```

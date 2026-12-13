@@ -164,8 +164,18 @@ namespace Nosfy.Compiler.Generation
             BoundRequireRelation { Variables.IsEmpty: true } require => $"new {Engine}.RequireBase({Predicate(require.Declaration)}, {Predicate(require.Type)}, {Literal(require.Target)})",
             BoundRequireRelation require =>
                 $"new {Engine}.RequireBase({Predicate(require.Declaration)}, {Predicate(require.Type)}, {Literal(require.Target)}, {Strings(require.Variables)}, "
-                + $"new {Engine}.TypeBinding[] {{ {string.Join(", ", require.Bindings.Select(b => $"{Engine}.TypeBinding.Base({Literal(b.Reference)})"))} }})",
+                + $"{TypeBindings(require.Bindings)})",
         };
+
+        private static string TypeBindings(System.Collections.Immutable.ImmutableArray<BoundTypeBinding> bindings) =>
+            $"new {Engine}.TypeBinding[] {{ {string.Join(", ", bindings.Select(b => $"{Engine}.TypeBinding.{b.Relation}({Literal(b.Reference)})"))} }}";
+
+        /// <summary>A typeset's scan: its variable, whether a referenced assembly's set may be shared, and a line for each `on`.</summary>
+        private static string Scan(BoundScanPredicate scan) =>
+            $"{Engine}.SymbolPredicate.Scan({Literal(scan.Variable)}, {(scan.Shareable ? "true" : "false")}, "
+            + string.Join(", ", scan.Lines.Select(line =>
+                $"new {Engine}.ScanLine({Predicate(line.Declaration)}, {TypeBindings(line.Bindings)}, new string[][] {{ {string.Join(", ", line.Requires.Select(Strings))} }})"))
+            + ")";
 
         private static string Shape(BoundNameShape shape) =>
             $"new {Engine}.NameShape({Strings(shape.Prefixes)}, {Strings(shape.Suffixes)}, new {Engine}.NameCase[] {{ {string.Join(", ", shape.Cases.Select(c => $"{Engine}.NameCase.{c}"))} }}, {Strings(shape.Words)})";
@@ -193,6 +203,7 @@ namespace Nosfy.Compiler.Generation
             BoundFilePredicate file => $"{Engine}.SymbolPredicate.File({Literal(file.Glob)})",
             BoundExpressionPredicate => $"{Engine}.SymbolPredicate.InExpression()",
             BoundViaPredicate via => $"{Engine}.SymbolPredicate.Via({Predicate(via.Method)})",
+            BoundScanPredicate scan => Scan(scan),
             BoundParametersPredicate parameters => $"{Engine}.SymbolPredicate.Parameters({string.Join(", ", parameters.Pattern.Select(t => Literal(t?.Reference ?? "..")))})",
         };
 

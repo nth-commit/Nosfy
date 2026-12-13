@@ -71,6 +71,7 @@ namespace Nosfy.Compiler.Binding
             BoundRelationPredicate relation => WithAny(relation.Operand),
             BoundDeclaredInPredicate declaredIn => WithAny(declaredIn.Operand),
             BoundViaPredicate via => WithAny(via.Method),
+            BoundScanPredicate scan => scan.Lines.SelectMany(line => WithAny(line.Declaration)),
             BoundAttributePredicate attribute => WithAny(attribute.Type),
             BoundInPredicate @in => WithAny(@in.Operand),
             _ => Enumerable.Empty<BoundName>(),
@@ -96,6 +97,7 @@ namespace Nosfy.Compiler.Binding
             BoundNotPredicate not => UnderBase(not.Operand, under),
             BoundDeclaredInPredicate declaredIn => UnderBase(declaredIn.Operand, under: false),
             BoundViaPredicate via => UnderBase(via.Method, under: false),
+            BoundScanPredicate scan => scan.Lines.SelectMany(line => UnderBase(line.Declaration, under: false)),
             BoundAttributePredicate attribute => UnderBase(attribute.Type, under: false),
             BoundInPredicate @in => UnderBase(@in.Operand, under: false),
             BoundSymbolPredicate symbol when under => new[] { new BoundName(Definition(symbol.Reference), symbol.Span, BoundNameKind.Symbol) },
@@ -112,6 +114,7 @@ namespace Nosfy.Compiler.Binding
             BoundRelationPredicate relation => InParameters(relation.Operand),
             BoundDeclaredInPredicate declaredIn => InParameters(declaredIn.Operand),
             BoundViaPredicate via => InParameters(via.Method),
+            BoundScanPredicate scan => scan.Lines.SelectMany(line => InParameters(line.Declaration)),
             BoundAttributePredicate attribute => InParameters(attribute.Type),
             BoundInPredicate @in => InParameters(@in.Operand),
             _ => Enumerable.Empty<BoundName>(),
@@ -132,6 +135,7 @@ namespace Nosfy.Compiler.Binding
             BoundRelationPredicate relation => All(relation.Operand),
             BoundDeclaredInPredicate declaredIn => All(declaredIn.Operand),
             BoundViaPredicate via => All(via.Method),
+            BoundScanPredicate scan => scan.Lines.SelectMany(line => All(line.Declaration)),
             BoundInPredicate @in => All(@in.Operand),
         };
     }

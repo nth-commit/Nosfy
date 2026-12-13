@@ -108,6 +108,21 @@ namespace Nosfy.Engine
         public static SymbolPredicate Selector(string name, SymbolPredicate condition) => new SelectorPredicate(name, condition);
 
         /// <summary>
+        /// A typeset's scan, as in `typeset Entity = $T` with `on` lines under it: a type whose
+        /// definition <paramref name="variable"/> binds to in a declaration that one of
+        /// <paramref name="lines"/> holds for, in the compilation or an assembly it references.
+        /// The set is built on first use, once per compilation. Give it to <see cref="Selector"/>
+        /// for its name, which a type argument or a parameter list refers to as "@Name".
+        /// </summary>
+        /// <param name="variable">The variable whose types are members, as in "$T".</param>
+        /// <param name="shareable">
+        /// Whether what the lines find in a referenced assembly depends on that assembly alone, so
+        /// that another compilation sharing the assembly reuses it: the lines call no `custom`
+        /// method and use no other scan.
+        /// </param>
+        public static SymbolPredicate Scan(string variable, bool shareable, params ScanLine[] lines) => new ScanPredicate(variable, lines, shareable);
+
+        /// <summary>
         /// A dotted pattern with wildcards, matched against a symbol's fully qualified name. Each
         /// part is a name ("Contoso", or "IHandler`2" for an open generic), "*" for exactly one
         /// segment, or "**" for zero or more. Only namespaces, types and members have a fully
@@ -187,15 +202,16 @@ namespace Nosfy.Engine
         /// </summary>
         internal virtual bool CallsCustom => false;
 
-        /// <summary>Resolves names against <paramref name="compilation"/> and returns a test of a symbol on its own.</summary>
-        public Func<ISymbol, bool> Bind(Compilation compilation)
+        /// <summary>
+        /// Resolves names against <paramref name="compilation"/> and returns a test of a symbol on
+        /// its own. A scan typeset that a type argument or a parameter list names, as "@Name", is
+        /// found among <paramref name="selectors"/>; without them, it holds for no type.
+        /// </summary>
+        public Func<ISymbol, bool> Bind(Compilation compilation, ImmutableArray<SymbolPredicate> selectors = default)
         {
-            var test = BindTest(compilation);
+            var test = Bind(new Binding(compilation, selectors));
             return symbol => test(symbol, symbol.ContainingSymbol, null, null);
         }
-
-        /// <summary>Resolves names against <paramref name="compilation"/> and returns the test.</summary>
-        internal SymbolTest BindTest(Compilation compilation) => Bind(new Binding(compilation));
 
         internal abstract SymbolTest Bind(Binding binding);
 
@@ -299,7 +315,7 @@ namespace Nosfy.Engine
             }
         }
 
-        private static IEnumerable<ITypeSymbol> Returned(ISymbol symbol)
+        internal static IEnumerable<ITypeSymbol> Returned(ISymbol symbol)
         {
             var type = symbol switch
             {
@@ -312,7 +328,7 @@ namespace Nosfy.Engine
             return type == null ? Enumerable.Empty<ITypeSymbol>() : new[] { type };
         }
 
-        private static IEnumerable<ITypeSymbol> Held(ISymbol symbol)
+        internal static IEnumerable<ITypeSymbol> Held(ISymbol symbol)
         {
             var type = symbol switch
             {
@@ -327,16 +343,48 @@ namespace Nosfy.Engine
             return type == null ? Enumerable.Empty<ITypeSymbol>() : new[] { type };
         }
 
-        /// <summary>What one compilation's binding shares: each selector binds once, however many conditions use it.</summary>
+        /// <summary>
+        /// What one compilation's binding shares: each selector binds once, however many conditions
+        /// use it. It isn't safe to share between threads: bind with it while setting up, and make
+        /// another with <see cref="Fresh"/> for work done later.
+        /// </summary>
         internal sealed class Binding
         {
             private readonly Dictionary<SelectorPredicate, SymbolTest> _selectors = new Dictionary<SelectorPredicate, SymbolTest>();
             private readonly Dictionary<SelectorPredicate, Candidates> _selectorCandidates = new Dictionary<SelectorPredicate, Candidates>();
             private readonly Dictionary<string, ImmutableArray<ISymbol>> _resolved = new Dictionary<string, ImmutableArray<ISymbol>>();
 
-            public Binding(Compilation compilation) => Compilation = compilation;
+            /// <summary>The rule set's selectors and typesets, where a typeset's marker, as "@Entity", finds its scan.</summary>
+            private readonly ImmutableArray<SymbolPredicate> _named;
+
+            /// <param name="named">The rule set's selectors and typesets; default for none.</param>
+            public Binding(Compilation compilation, ImmutableArray<SymbolPredicate> named = default)
+            {
+                Compilation = compilation;
+                _named = named.IsDefault ? ImmutableArray<SymbolPredicate>.Empty : named;
+            }
 
             public Compilation Compilation { get; }
+
+            /// <summary>A binding of the same compilation and names that shares nothing with this one, for another thread.</summary>
+            public Binding Fresh() => new Binding(Compilation, _named);
+
+            /// <summary>
+            /// The test of the typeset a marker names, as "@Entity" in a type argument or a parameter
+            /// list: a scan, whose members only analysis finds. Null when the rule set has none of the name.
+            /// </summary>
+            public SymbolTest? Typeset(string name)
+            {
+                foreach (var named in _named)
+                {
+                    if (named is SelectorPredicate selector && selector.Name == name)
+                    {
+                        return Selector(selector);
+                    }
+                }
+
+                return null;
+            }
 
             public SymbolTest Selector(SelectorPredicate selector)
             {
@@ -775,7 +823,7 @@ namespace Nosfy.Engine
             {
                 // A reference with type arguments resolves to its generic definition.
                 var targets = binding.Resolve(_reference);
-                if (targets.IsEmpty || !TypeArguments.TryResolve(binding.Compilation, _arguments, out var arguments))
+                if (targets.IsEmpty || !TypeArguments.TryResolve(binding, _arguments, out var arguments))
                 {
                     // The referenced library, or a type argument's, isn't part of this compilation: nothing can use it.
                     return (_, _, _, _) => false;
@@ -790,7 +838,7 @@ namespace Nosfy.Engine
             internal override VariableTest BindVariables(Binding binding)
             {
                 var targets = binding.Resolve(_reference);
-                if (targets.IsEmpty || !TypeArguments.TryResolve(binding.Compilation, _arguments, out var arguments))
+                if (targets.IsEmpty || !TypeArguments.TryResolve(binding, _arguments, out var arguments))
                 {
                     return (_, _) => false;
                 }
@@ -1219,7 +1267,7 @@ namespace Nosfy.Engine
             {
                 // Null for '..'.
                 var pattern = _pattern
-                    .Select(t => t == AnyParameters ? null : TypeTest.Resolve(binding.Compilation, t))
+                    .Select(t => t == AnyParameters ? null : TypeTest.Resolve(binding, t))
                     .ToArray();
                 return (symbol, _, _, _) => Signature(symbol) is { } signature && Matches(signature, 0, pattern, 0);
             }

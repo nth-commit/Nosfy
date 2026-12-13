@@ -256,12 +256,13 @@ namespace Nosfy.Compiler.Binding
     public sealed record BoundRequireRelation(BoundPredicate Type, string Target, BoundPredicate Declaration, ImmutableArray<string> Variables, ImmutableArray<BoundTypeBinding> Bindings);
 
     /// <summary>
-    /// A `base=N` filter in a `where` of a `require base=`'s `on`, where N's type arguments bind type variables:
-    /// each construction of N among the declaration's base classes and interfaces binds them to
-    /// its type arguments.
+    /// A filter whose type arguments bind type variables. `base=N`, in a `where` of a `require
+    /// base=`'s `on` or of a typeset's scan: each construction of N among the declaration's base
+    /// classes and interfaces binds them to its type arguments. `type=N` and `return=N`, in a scan:
+    /// the type the declaration holds or returns, when it is a construction of N.
     /// </summary>
     /// <param name="Reference">N, as for <see cref="BoundSymbolPredicate.Reference"/>, with its variables as written, as in "Contoso.IValidator`1[$T]".</param>
-    public sealed record BoundTypeBinding(string Reference);
+    public sealed record BoundTypeBinding(string Reference, BoundRelation Relation = BoundRelation.Base);
 
     /// <summary>
     /// `forbid` with name tests: the name of each declaration that matches, whose author chooses
@@ -327,7 +328,8 @@ namespace Nosfy.Compiler.Binding
         BoundNamePredicate,
         BoundFilePredicate,
         BoundExpressionPredicate,
-        BoundViaPredicate);
+        BoundViaPredicate,
+        BoundScanPredicate);
 
     /// <summary>A name: a namespace, a type and its constructions, or a member, its overrides and its implementations.</summary>
     /// <param name="Reference">
@@ -435,4 +437,27 @@ namespace Nosfy.Compiler.Binding
     /// </summary>
     /// <param name="Method">Tests the receiving member on its own.</param>
     public sealed record BoundViaPredicate(BoundPredicate Method);
+
+    /// <summary>
+    /// A typeset's scan, `typeset Name = $T` with `on` lines under it: a type whose definition
+    /// <paramref name="Variable"/> binds to, in a declaration of the compilation or of an assembly
+    /// it references that one of <paramref name="Lines"/> holds for. It is a typeset's whole
+    /// condition, and only analysis finds its members.
+    /// </summary>
+    /// <param name="Variable">With its '$', as in "$T".</param>
+    /// <param name="Shareable">
+    /// Whether what the lines find in a referenced assembly depends on that assembly alone: they
+    /// call no `custom` method and use no other scan, through selectors and typesets too.
+    /// </param>
+    public sealed record BoundScanPredicate(string Variable, ImmutableArray<BoundScanLine> Lines, bool Shareable);
+
+    /// <summary>One `on` line of a scan, with the `where` lines under it.</summary>
+    /// <param name="Declaration">The `on` line and its `where` lines, each type variable as `_`.</param>
+    /// <param name="Bindings">The `type=`, `return=` and `base=` filters that bind the variables.</param>
+    /// <param name="Requires">
+    /// Groups of type names, as for <see cref="BoundSymbolPredicate.Reference"/>, from filters
+    /// that must hold: an assembly that doesn't reach one type's assembly of each group can't
+    /// declare a match, and the scan skips it.
+    /// </param>
+    public sealed record BoundScanLine(BoundPredicate Declaration, ImmutableArray<BoundTypeBinding> Bindings, ImmutableArray<ImmutableArray<string>> Requires);
 }

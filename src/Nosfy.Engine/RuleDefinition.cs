@@ -192,21 +192,44 @@ namespace Nosfy.Engine
     }
 
     /// <summary>
-    /// A `base N` line under a `require base`'s `on`, whose type arguments bind type variables, as
-    /// in <c>base Contoso.IValidator&lt;$T&gt;</c>: each construction of N among a declaration's
-    /// base classes and interfaces binds them to its type arguments.
+    /// A filter whose type arguments bind type variables. `base=N`, as in
+    /// <c>base=Contoso.IValidator&lt;$T&gt;</c>: each construction of N among a declaration's
+    /// base classes and interfaces binds them to its type arguments. `type=N` and `return=N`, in a
+    /// typeset's scan: the type the declaration holds or returns, when it is a construction of N.
     /// </summary>
     public sealed class TypeBinding
     {
-        private TypeBinding(string reference)
+        private TypeBinding(string reference, TypeRelation relation)
         {
             Reference = reference;
+            Relation = relation;
         }
 
         /// <param name="reference">N, as for <see cref="SymbolPredicate.Symbol"/>, with its variables, as in "Contoso.IValidator`1[$T]".</param>
-        public static TypeBinding Base(string reference) => new TypeBinding(reference);
+        public static TypeBinding Base(string reference) => new TypeBinding(reference, TypeRelation.Base);
+
+        /// <summary>`type=N`: the type a property, field, parameter or event holds.</summary>
+        public static TypeBinding ValueType(string reference) => new TypeBinding(reference, TypeRelation.ValueType);
+
+        /// <summary>`return=N`: the type a method or delegate returns.</summary>
+        public static TypeBinding Returns(string reference) => new TypeBinding(reference, TypeRelation.Returns);
 
         public string Reference { get; }
+
+        public TypeRelation Relation { get; }
+    }
+
+    /// <summary>Which types of a declaration a <see cref="TypeBinding"/> looks at.</summary>
+    public enum TypeRelation
+    {
+        /// <summary>Its base classes and interfaces, at any depth.</summary>
+        Base,
+
+        /// <summary>The type it holds.</summary>
+        ValueType,
+
+        /// <summary>The type it returns.</summary>
+        Returns,
     }
 
     /// <summary>

@@ -79,6 +79,12 @@ namespace Nosfy.Compiler.Binding
                 return Bound<BoundReference>.Failed;
             }
 
+            // A scan's members are known only at analysis, so the engine finds it by its marker.
+            if (TypesetBinder.IsScan(new NosfyGrammar.TypesetSyntax(Session.Facts.Selectors.Typesets[name.Text])))
+            {
+                return Bound<BoundReference>.Of(new BoundReference(ScanMarker + name.Text, ImmutableArray<BoundName>.Empty));
+            }
+
             var encoded = EncodeTest(value, Scope, place, variable: false);
             if (encoded.HasValue)
             {
@@ -349,7 +355,7 @@ namespace Nosfy.Compiler.Binding
                 }
             }
 
-            if (reference.StartsWith("#", System.StringComparison.Ordinal))
+            if (reference.StartsWith("#", System.StringComparison.Ordinal) || reference.StartsWith(ScanMarker, System.StringComparison.Ordinal))
             {
                 return reference.Substring(1);
             }
@@ -421,6 +427,9 @@ namespace Nosfy.Compiler.Binding
 
         /// <summary>Marks a type test written as <c>any(X)</c>, as the engine's TypeTest reads it.</summary>
         private const string AnyPrefix = "+";
+
+        /// <summary>Marks a typeset that scans, by its name, as the engine's TypeTest reads it: <c>@Entity</c>.</summary>
+        internal const string ScanMarker = "@";
 
         /// <param name="Reference">As for <see cref="BoundSymbolPredicate.Reference"/>.</param>
         /// <param name="Arguments">The names the type arguments mention, as for <see cref="BoundSymbolPredicate.Arguments"/>.</param>

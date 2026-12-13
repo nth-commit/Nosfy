@@ -1,0 +1,61 @@
+error NOSFY003 (4,17): A scan's value is '$T' alone; combine sets in another typeset, as 'typeset Stored = Entity|OwnedType'
+   4 | typeset Mixed = $T|Contoso.Orders.Order
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (9,16): 'typeset Bare = $T' scans the declarations its 'on' lines name; add one, as 'on property'
+   9 | typeset Bare = $T
+     |                ^^
+
+error NOSFY003 (13,5): 'on' lines belong to a scan, whose value is '$T' alone
+  13 |     on property
+     |     ^^
+
+error NOSFY002 (16,50): A type variable in a typeset is not supported by this version of the rules compiler
+  16 | typeset Nested = System.Collections.Generic.List<$T>
+     |                                                  ^^
+
+error NOSFY003 (22,5): Nothing binds '$T'; bind it in 'type=', 'return=' or 'base=', as 'where type=Contoso.DbSet<$T>'
+  22 |     on method
+     |     ^^
+
+error NOSFY002 (28,56): A type variable in a scan's filter other than a 'type=', 'return=' or 'base=' that stands on its own is not supported by this version of the rules compiler
+  28 |         where not type=System.Collections.Generic.List<$T>
+     |                                                        ^^
+
+error NOSFY002 (32,56): A type variable in a scan's filter other than a 'type=', 'return=' or 'base=' that stands on its own is not supported by this version of the rules compiler
+  32 |         not where type=System.Collections.Generic.List<$T>
+     |                                                        ^^
+
+error NOSFY002 (36,52): A type variable in a scan's filter other than a 'type=', 'return=' or 'base=' that stands on its own is not supported by this version of the rules compiler
+  36 |         where type=System.Collections.Generic.List<$T> or type=string
+     |                                                    ^^
+
+error NOSFY002 (40,25): A type argument on an attribute type is not supported by this version of the rules compiler
+  40 |         where attribute=Contoso.MarkAttribute<$T>
+     |                         ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY002 (45,84): A type variable inside another type argument, as in 'IHandler<List<$T>>', is not supported by this version of the rules compiler
+  45 |         where type=System.Collections.Generic.List<System.Collections.Generic.List<$T>>
+     |                                                                                    ^^
+
+error NOSFY003 (49,5): A scan names the declarations it reads with 'on' lines; 'inside' and 'via' test where an occurrence is written, and a scan has no occurrence
+  49 |     inside class
+     |     ^^^^^^
+
+error NOSFY003 (52,5): In a scan, a 'where' filters the 'on' line it is indented under; indent it under one
+  52 |     where is=property
+     |     ^^^^^
+
+error NOSFY003 (55,5): 'on' lines are alternatives, so 'not' can't go before one; write 'not where is=property' under the 'on' line
+  55 |     not on property
+     |     ^^^^^^
+
+error NOSFY002 (59,8): A scan of 'local' declarations is not supported by this version of the rules compiler; a scan reads types, their members and the parameters of methods, constructors and indexers
+  59 |     on local
+     |        ^^^^^
+
+error NOSFY003 (66,27): 'Self' refers to itself; a typeset can't contain itself
+  66 |         where declared_in=Self
+     |                           ^^^^
+
+No analyzer generated.

@@ -28,16 +28,28 @@ namespace Nosfy.Engine
         /// <summary>Marks a kind, as in <c>#class</c>.</summary>
         public const string KindPrefix = "#";
 
+        /// <summary>
+        /// Marks a typeset that scans, as in <c>@Entity</c>: its members are known only at
+        /// analysis, so the rules compiler writes its name in place of its value.
+        /// </summary>
+        public const string TypesetPrefix = "@";
+
         public abstract bool Matches(ITypeSymbol type);
 
-        /// <summary>The test <paramref name="reference"/> encodes, bound to <paramref name="compilation"/>. A name that names no type matches nothing.</summary>
-        public static TypeTest Resolve(Compilation compilation, string reference)
+        /// <summary>The test <paramref name="reference"/> encodes, bound to <paramref name="binding"/>'s compilation. A name that names no type matches nothing.</summary>
+        public static TypeTest Resolve(SymbolPredicate.Binding binding, string reference)
         {
             var alternatives = Split(reference, '|');
             if (alternatives.Count > 1)
             {
-                var tests = alternatives.Select(a => Resolve(compilation, a)).ToArray();
+                var tests = alternatives.Select(a => Resolve(binding, a)).ToArray();
                 return new Of(type => tests.Any(t => t.Matches(type)));
+            }
+
+            if (reference.StartsWith(TypesetPrefix, System.StringComparison.Ordinal))
+            {
+                var typeset = binding.Typeset(reference.Substring(TypesetPrefix.Length));
+                return typeset == null ? new Of(_ => false) : new Of(type => typeset(type, type.ContainingSymbol, null, null));
             }
 
             if (reference == TypeArguments.Any)
@@ -53,23 +65,23 @@ namespace Nosfy.Engine
 
             if (Wrapped(reference, NotPrefix) is { } negated)
             {
-                var operand = Resolve(compilation, negated);
+                var operand = Resolve(binding, negated);
                 return new Of(type => !operand.Matches(type));
             }
 
             if (Wrapped(reference, AnyPrefix) is { } inherited)
             {
-                var operand = Resolve(compilation, inherited);
+                var operand = Resolve(binding, inherited);
                 return new Of(type => operand.Matches(type) || SymbolPredicate.BasesOf(type).Any(operand.Matches));
             }
 
             if (Wrapped(reference, BasePrefix) is { } based)
             {
-                var operand = Resolve(compilation, based);
+                var operand = Resolve(binding, based);
                 return new Of(type => SymbolPredicate.BasesOf(type).Any(operand.Matches));
             }
 
-            var patterns = TypePattern.Resolve(compilation, reference);
+            var patterns = TypePattern.Resolve(binding, reference);
             return new Of(type => patterns.Any(p => p.Matches(type)));
         }
 
@@ -82,7 +94,7 @@ namespace Nosfy.Engine
                 return alternatives.SelectMany(Names);
             }
 
-            if (reference == TypeArguments.Any || reference.StartsWith(KindPrefix, System.StringComparison.Ordinal))
+            if (reference == TypeArguments.Any || reference.StartsWith(KindPrefix, System.StringComparison.Ordinal) || reference.StartsWith(TypesetPrefix, System.StringComparison.Ordinal))
             {
                 return Enumerable.Empty<string>();
             }
@@ -159,15 +171,15 @@ namespace Nosfy.Engine
         }
 
         /// <returns>A pattern for each type <paramref name="reference"/> names; empty when it names none.</returns>
-        public static ImmutableArray<TypePattern> Resolve(Compilation compilation, string reference)
+        public static ImmutableArray<TypePattern> Resolve(SymbolPredicate.Binding binding, string reference)
         {
             var definition = TypeArguments.Split(reference, out var arguments);
-            if (!TypeArguments.TryResolve(compilation, arguments, out var resolved))
+            if (!TypeArguments.TryResolve(binding, arguments, out var resolved))
             {
                 return ImmutableArray<TypePattern>.Empty;
             }
 
-            return SymbolResolver.Resolve(compilation, definition)
+            return binding.Resolve(definition)
                 .OfType<ITypeSymbol>()
                 .Select(type => new TypePattern(type, resolved))
                 .ToImmutableArray();
@@ -265,7 +277,7 @@ namespace Nosfy.Engine
         /// True: an argument that names no type matches no type. <paramref name="resolved"/> is
         /// null when <paramref name="references"/> is.
         /// </returns>
-        public static bool TryResolve(Compilation compilation, string[]? references, out TypeArguments? resolved)
+        public static bool TryResolve(SymbolPredicate.Binding binding, string[]? references, out TypeArguments? resolved)
         {
             resolved = null;
             if (references == null)
@@ -295,7 +307,7 @@ namespace Nosfy.Engine
                     continue;
                 }
 
-                arguments[i] = TypeTest.Resolve(compilation, references[i]);
+                arguments[i] = TypeTest.Resolve(binding, references[i]);
             }
 
             resolved = new TypeArguments(arguments, variables, runs);
