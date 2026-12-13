@@ -13,11 +13,11 @@ The compiler reports problems in a `.nosfy` file as build diagnostics, at their 
 | NOSFY005 | Warning | Compiler | A `custom=` filter in a reference rule that no name narrows. A custom method is narrowed by the names on the reference's line and by the filters ANDed with it. See [Narrowing](custom.md#narrowing) |
 | NOSFY007 | Warning | Compiler | A selector whose only filter is an `is=` of types, as `selector DataAccess = is=any(System.Data.IDbConnection)`. A [typeset](conditions.md#typesets) names a set of types; the message shows the one to declare |
 | NOSFY010 | Error | Example runner | An example or nonexample failed its check, or its code made the analyzer throw |
-| NOSFY011 | Error | Example runner | A name that doesn't resolve in the examples' compilation, such as a name without type arguments that only generic types have, or a selector or typeset with the name of a type or namespace there |
+| NOSFY011 | Error | Example runner | A name that doesn't resolve in the examples' compilation, such as a name without type arguments that only generic types have, a parameter list that no overload of its name matches, or a selector or typeset with the name of a type or namespace there |
 | NOSFY012 | Error | Example runner | A [`package`](files.md#packages) restore that failed without a NuGet error, for example because `dotnet` couldn't start |
 | NOSFY014 | Warning | Example runner | A type name without type arguments that has generic types of the same name, as `System.Threading.Tasks.Task` has `Task<T>`. It doesn't warn when the rule also names one of them, when the name is in `any()`, `base()` or `base=` and they derive from it, or in a parameter list, which holds exact types |
 | NOSFY013 | Error | Example runner | The analyzer assembly didn't load, most often because it references a newer Roslyn than the runner's. See [A newer Roslyn](integration.md#a-newer-roslyn) |
-| NOSFY020 | Error | The generated analyzer | A name that an [`assembly`](files.md#assemblies) item says the analyzed project provides, and that its source doesn't declare. Also a glob or `provides N.**` line that matches nothing its source declares |
+| NOSFY020 | Error | The generated analyzer | A name that an [`assembly`](files.md#assemblies) item says the analyzed project provides, and that its source doesn't declare. Also a glob or `provides N.**` line that matches nothing its source declares, and a parameter list that no overload declared there matches |
 | `NU....` | Error | Example runner | A [`package`](files.md#packages) that doesn't restore, under NuGet's own ID |
 | `CS....` | Error | Both | A C# error in a fix template (compiler), or in a prelude, example or `becomes` block (runner), under its own ID |
 

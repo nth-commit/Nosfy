@@ -1,0 +1,69 @@
+error NOSFY011 (11,22): 'System.String.Join(System.Guid)' matches no overload of System.String.Join in the examples' references (net8.0); its overloads take (char, params object?[]), (char, params string?[]), (char, string?[], int, int), (string?, IEnumerable<string?>), (string?, params object?[]) and 4 more
+  11 |     forbid reference System.String.Join(System.Guid)
+     |                      ^^^^^^^^^^^^^^^^^^
+
+error NOSFY011 (18,22): 'System.String.Join(.., System.Guid, ..)' matches no overload of System.String.Join in the examples' references (net8.0); its overloads take (char, params object?[]), (char, params string?[]), (char, string?[], int, int), (string?, IEnumerable<string?>), (string?, params object?[]) and 4 more
+  18 |     forbid reference System.String.Join(.., System.Guid, ..)
+     |                      ^^^^^^^^^^^^^^^^^^
+
+error NOSFY011 (25,22): 'System.String.Join(.., string, .., char)' matches no overload of System.String.Join in the examples' references (net8.0); its overloads take (char, params object?[]), (char, params string?[]), (char, string?[], int, int), (string?, IEnumerable<string?>), (string?, params object?[]) and 4 more
+  25 |     forbid reference System.String.Join(.., string, .., char)
+     |                      ^^^^^^^^^^^^^^^^^^
+
+error NOSFY011 (32,22): 'System.Math.Abs(_, _)' matches no overload of System.Math.Abs in the examples' references (net8.0); its overloads take (decimal), (double), (short), (int), (long) and 3 more
+  32 |     forbid reference System.Math.Abs(_, _)
+     |                      ^^^^^^^^^^^^^^^
+
+error NOSFY011 (39,22): 'System.Math.Abs()' matches no overload of System.Math.Abs in the examples' references (net8.0); its overloads take (decimal), (double), (short), (int), (long) and 3 more
+  39 |     forbid reference System.Math.Abs()
+     |                      ^^^^^^^^^^^^^^^
+
+error NOSFY011 (46,22): 'System.Text.StringBuilder(int)' has a parameter list, and System.Text.StringBuilder has none; a list goes with a method or indexer, and a constructor is tested by its kind, as in 'forbid reference constructor' with 'where declared_in=System.Text.StringBuilder parameters=(int)'
+  46 |     forbid reference System.Text.StringBuilder(int)
+     |                      ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY011 (54,13): 'System.String.Join(System.Guid)' matches no overload of System.String.Join in the examples' references (net8.0); its overloads take (char, params object?[]), (char, params string?[]), (char, string?[], int, int), (string?, IEnumerable<string?>), (string?, params object?[]) and 4 more
+  54 |         via System.String.Join(System.Guid)
+     |             ^^^^^^^^^^^^^^^^^^
+
+error NOSFY011 (62,18): 'System.String.Join with parameters=(char, ..) and parameters=(string, ..)' matches no overload of System.String.Join in the examples' references (net8.0); its overloads take (char, params object?[]), (char, params string?[]), (char, string?[], int, int), (string?, IEnumerable<string?>), (string?, params object?[]) and 4 more
+  62 |         where is=System.String.Join parameters=(char, ..) parameters=(string, ..)
+     |                  ^^^^^^^^^^^^^^^^^^
+
+error NOSFY011 (69,22): 'System.Math.Max(int, .., int, .., int)' matches no overload of System.Math.Max in the examples' references (net8.0); its overloads take (byte, byte), (decimal, decimal), (double, double), (short, short), (int, int) and 8 more
+  69 |     forbid reference System.Math.Max(int, .., int, .., int)
+     |                      ^^^^^^^^^^^^^^^
+
+error NOSFY011 (75,25): 'System.String.Join(.., System.Guid, ..)' matches no overload of System.String.Join in the examples' references (net8.0); its overloads take (char, params object?[]), (char, params string?[]), (char, string?[], int, int), (string?, IEnumerable<string?>), (string?, params object?[]) and 4 more
+  75 | selector GuidJoins = is=System.String.Join parameters=(.., System.Guid, ..)
+     |                         ^^^^^^^^^^^^^^^^^^
+
+reported OVL101 (warning) (85,43): Exact lists, '..' and '_'
+  85 |             public string M() => string.[|Join|](',', "a", "b");
+     |                                           ^^^^
+
+reported OVL106 (warning) (95,57): '..' at either end, and between two entries with nothing between them
+  95 |             public int M(int a, int b) => System.Math.[|Max|](a, b);
+     |                                                         ^^^
+
+reported OVL102 (warning) (106,71): A constructor, by its kind and its type
+ 106 |             public System.Text.StringBuilder M() => new System.Text.[|StringBuilder|](16);
+     |                                                                       ^^^^^^^^^^^^^
+
+reported OVL103 (warning) (116,43): A typeset among the entries
+ 116 |             public string M() => string.[|Join|](",", "a", "b");
+     |                                           ^^^^
+
+reported OVL104 (warning) (130,25): A generic parameter matches a constructed entry
+ 130 |                 items.[|Add|](1);
+     |                         ^^^
+
+reported OVL104 (warning) (131,32): A generic parameter matches a constructed entry
+ 131 |                 return items.[|First|]();
+     |                                ^^^^^
+
+reported OVL105 (warning) (144,67): An extension method's receiver is its first parameter
+ 144 |             public List<int> M(IEnumerable<int> items) => items.[|ToList|]();
+     |                                                                   ^^^^^^
+
+Examples: 6 passed, 0 failed.

@@ -102,12 +102,29 @@ namespace Nosfy.Compiler.Binding
                 .Select(name => (Name: name, Assembly: name.Kind == BoundNameKind.Glob ? BoundAssembly.ProvidingAll(assemblies, name.Reference) : BoundAssembly.Providing(assemblies, name.Reference)));
             var listed = assemblies.SelectMany(assembly => assembly.Provides, (assembly, provides) =>
                 (Name: new BoundName(provides.ToString(), provides.Span, provides.Below ? BoundNameKind.Glob : BoundNameKind.Symbol), Assembly: (BoundAssembly?)assembly));
-            return mentioned.Concat(listed)
+            var names = mentioned.Concat(listed)
                 .Where(provided => provided.Assembly != null)
                 .OrderBy(provided => provided.Name.Span.Start)
                 .GroupBy(provided => (provided.Assembly!.Name, provided.Name.Reference, provided.Name.Kind))
-                .Select(same => new BoundProvidedName(same.Key.Name, same.Key.Reference, same.Key.Kind, source?.Lines.GetLinePosition(same.First().Name.Span.Start) ?? default))
-                .ToImmutableArray();
+                .Select(same => new BoundProvidedName(same.Key.Name, same.Key.Reference, same.Key.Kind, source?.Lines.GetLinePosition(same.First().Name.Span.Start) ?? default));
+
+            // A name with parameter lists needs an overload that matches them, each written form once.
+            var overloads = selectors.Select(selector => selector.Condition)
+                .Concat(rules.SelectMany(rule => rule.Cases).Select(@case => BoundNames.Condition(@case.Effect)))
+                .SelectMany(BoundNames.WithParameters)
+                .Select(overload => (Overload: overload, Assembly: BoundAssembly.Providing(assemblies, overload.Name.Reference)))
+                .Where(provided => provided.Assembly != null)
+                .OrderBy(provided => provided.Overload.Name.Span.Start)
+                .Select(provided => (provided.Overload, provided.Assembly, Written: source == null ? BoundNames.Definition(provided.Overload.Name.Reference) : provided.Overload.Written(source)))
+                .GroupBy(provided => (provided.Assembly!.Name, provided.Written))
+                .Select(same => new BoundProvidedName(
+                    same.Key.Name,
+                    same.First().Overload.Name.Reference,
+                    BoundNameKind.Overload,
+                    source?.Lines.GetLinePosition(same.First().Overload.Name.Span.Start) ?? default,
+                    same.Key.Written,
+                    same.First().Overload.Encoded));
+            return names.Concat(overloads).OrderBy(name => name.Position).ToImmutableArray();
         }
     }
 }

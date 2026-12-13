@@ -140,6 +140,9 @@ namespace Nosfy.Engine
         /// </summary>
         public static SymbolPredicate Parameters(params string[] pattern) => new ParametersPredicate(pattern);
 
+        /// <summary>Whether a construction of <paramref name="symbol"/> could match each parameter list; see <see cref="Overloads"/>.</summary>
+        internal static bool ParametersCanMatch(Binding binding, ISymbol symbol, IEnumerable<string[]> lists) => ParametersPredicate.CanMatch(binding, symbol, lists);
+
         /// <summary>`..` in a parameter list: any run of parameters.</summary>
         public const string AnyParameters = "..";
 
@@ -1269,8 +1272,60 @@ namespace Nosfy.Engine
                 var pattern = _pattern
                     .Select(t => t == AnyParameters ? null : TypeTest.Resolve(binding, t))
                     .ToArray();
-                return (symbol, _, _, _) => Signature(symbol) is { } signature && Matches(signature, 0, pattern, 0);
+                return (symbol, _, _, _) => Signature(symbol) is { } signature && Matches(signature, 0, pattern, 0, constructible: null);
             }
+
+            /// <summary>
+            /// Whether some construction of <paramref name="symbol"/>, a member as declared, could
+            /// match each of <paramref name="lists"/>. A parameter whose declared type is a type
+            /// parameter matches any entry, and one whose type holds a type parameter, as
+            /// `IEnumerable&lt;T&gt;`, matches an entry that names its generic type. An entry with a
+            /// scanning typeset or a type variable matches any one parameter, since only analysis
+            /// knows its types.
+            /// </summary>
+            internal static bool CanMatch(Binding binding, ISymbol symbol, IEnumerable<string[]> lists)
+            {
+                if (Signature(symbol) is not { } signature)
+                {
+                    return false;
+                }
+
+                foreach (var list in lists)
+                {
+                    var entries = list.Select(t => t == AnyParameters ? null : KnownOnlyAtAnalysis(t) ? TypeArguments.Any : t).ToArray();
+                    var pattern = entries.Select(t => t == null ? null : TypeTest.Resolve(binding, t)).ToArray();
+                    var definitions = entries
+                        .Select(t => t == null ? new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default) : new HashSet<ITypeSymbol>(
+                            TypeTest.Names(t).SelectMany(name => binding.Resolve(name)).OfType<ITypeSymbol>().Select(type => type.OriginalDefinition),
+                            SymbolEqualityComparer.Default))
+                        .ToArray();
+                    bool Constructible(int part, ITypeSymbol declared) => declared switch
+                    {
+                        ITypeParameterSymbol => true,
+                        INamedTypeSymbol generic when HoldsTypeParameter(declared) => definitions[part].Contains(generic.OriginalDefinition),
+                        IArrayTypeSymbol or IPointerTypeSymbol => HoldsTypeParameter(declared),
+                        _ => false,
+                    };
+
+                    if (!Matches(signature, 0, pattern, 0, Constructible))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            private static bool KnownOnlyAtAnalysis(string test) => test.Contains(TypeTest.TypesetPrefix) || test.Contains("$");
+
+            private static bool HoldsTypeParameter(ITypeSymbol type) => type switch
+            {
+                ITypeParameterSymbol => true,
+                IArrayTypeSymbol array => HoldsTypeParameter(array.ElementType),
+                IPointerTypeSymbol pointer => HoldsTypeParameter(pointer.PointedAtType),
+                INamedTypeSymbol named => named.TypeArguments.Any(HoldsTypeParameter),
+                _ => false,
+            };
 
             /// <summary>Each parameter's type as used and as declared; null for a symbol without a parameter list.</summary>
             /// <summary>Methods, constructors and indexers have parameters; types don't.</summary>
@@ -1298,7 +1353,8 @@ namespace Nosfy.Engine
             }
 
             /// <summary>Whether the parameters from <paramref name="at"/> on match the pattern from <paramref name="part"/> on.</summary>
-            private static bool Matches((ITypeSymbol Used, ITypeSymbol Declared)[] signature, int at, TypeTest?[] pattern, int part)
+            /// <param name="constructible">Whether entry N could match a construction of a declared type; null to match types as they are.</param>
+            private static bool Matches((ITypeSymbol Used, ITypeSymbol Declared)[] signature, int at, TypeTest?[] pattern, int part, Func<int, ITypeSymbol, bool>? constructible)
             {
                 if (part == pattern.Length)
                 {
@@ -1309,7 +1365,7 @@ namespace Nosfy.Engine
                 {
                     for (var next = at; next <= signature.Length; next++)
                     {
-                        if (Matches(signature, next, pattern, part + 1))
+                        if (Matches(signature, next, pattern, part + 1, constructible))
                         {
                             return true;
                         }
@@ -1318,7 +1374,9 @@ namespace Nosfy.Engine
                     return false;
                 }
 
-                return at < signature.Length && (types.Matches(signature[at].Used) || types.Matches(signature[at].Declared)) && Matches(signature, at + 1, pattern, part + 1);
+                return at < signature.Length
+                    && (types.Matches(signature[at].Used) || types.Matches(signature[at].Declared) || constructible?.Invoke(part, signature[at].Declared) == true)
+                    && Matches(signature, at + 1, pattern, part + 1, constructible);
             }
         }
 

@@ -77,7 +77,7 @@ namespace Nosfy.Compiler.Generation
             {
                 source.AppendLine($", global::System.Collections.Immutable.ImmutableArray.Create<{Engine}.ProvidedName>(");
                 source.Append(string.Join(",\n", ruleSet.Provided.Select(name =>
-                    $"                new {Engine}.ProvidedName({Literal(name.Assembly)}, {Literal(name.Reference)}, {Engine}.ProvidedNameKind.{name.Kind}, {Literal($"{ruleSet.ClassName}.nosfy({name.Position.Line + 1},{name.Position.Character + 1})")})")));
+                    $"                new {Engine}.ProvidedName({Literal(name.Assembly)}, {Literal(name.Reference)}, {Engine}.ProvidedNameKind.{name.Kind}, {Literal($"{ruleSet.ClassName}.nosfy({name.Position.Line + 1},{name.Position.Character + 1})")}{OverloadArguments(name)})")));
                 source.Append(")");
             }
 
@@ -236,5 +236,10 @@ namespace Nosfy.Compiler.Generation
 
         private static string Literal(string? value) =>
             value == null ? "null" : SymbolDisplay.FormatLiteral(value, quote: true);
+
+        /// <summary>An overload's written form and its parameter lists, after a provided name's other arguments.</summary>
+        private static string OverloadArguments(BoundProvidedName name) => name.Lists == null
+            ? ""
+            : $", {Literal(name.Written)}, new string[][] {{ {string.Join(", ", name.Lists.Select(list => $"new string[] {{ {string.Join(", ", list.Select(Literal))} }}"))} }}";
     }
 }

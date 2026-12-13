@@ -19,6 +19,28 @@ namespace Nosfy.Compiler.Binding
 
         /// <summary>A pattern with wildcards, which matches any number of symbols.</summary>
         Glob,
+
+        /// <summary>A member's name with parameter lists, which one overload must match.</summary>
+        Overload,
+    }
+
+    /// <summary>
+    /// A name with the parameter lists one member must match: `System.String.Join(.., char, ..)`,
+    /// or `is=` with `parameters=` beside it on a line.
+    /// </summary>
+    public sealed record BoundOverload(BoundSymbolPredicate Name, ImmutableArray<BoundParametersPredicate> Lists)
+    {
+        /// <summary>The lists in the engine's encoding, as Nosfy.Engine.Overloads takes them.</summary>
+        public string[][] Encoded => Lists.Select(list => list.Pattern.Select(t => t?.Reference ?? "..").ToArray()).ToArray();
+
+        /// <summary>The name and its lists as <paramref name="source"/> writes them: "Join(.., char)", or "Join with parameters=(char, ..) and parameters=(.., int)" for several.</summary>
+        public string Written(SourceText source)
+        {
+            var lists = Lists.Select(list => "(" + string.Join(", ", list.Pattern.Select(t => t == null ? ".." : source.ToString(t.Span))) + ")").ToList();
+            return lists.Count == 1
+                ? source.ToString(Name.Span) + lists[0]
+                : source.ToString(Name.Span) + " with " + string.Join(" and ", lists.Select(list => "parameters=" + list));
+        }
     }
 
     /// <summary>A name or pattern a condition mentions.</summary>
@@ -60,6 +82,45 @@ namespace Nosfy.Compiler.Binding
         /// </summary>
         public static IEnumerable<BoundName> In(BoundPredicate predicate) =>
             All(predicate).GroupBy(name => name.Span).Select(place => place.First());
+
+        /// <summary>
+        /// The names in a condition that go with parameter lists, each place once: a name and the
+        /// lists that test the same symbol beside it.
+        /// </summary>
+        public static IEnumerable<BoundOverload> WithParameters(BoundPredicate predicate) =>
+            Overloads(predicate).GroupBy(overload => overload.Name.Span).Select(place => place.First());
+
+        private static IEnumerable<BoundOverload> Overloads(BoundPredicate predicate)
+        {
+            switch (predicate)
+            {
+                case BoundAndPredicate and:
+                    // A union's cases match by pattern, not by OfType.
+                    var lists = and.Operands.SelectMany(operand => operand is BoundParametersPredicate list ? new[] { list } : new BoundParametersPredicate[0]).ToImmutableArray();
+                    var here = lists.IsEmpty
+                        ? Enumerable.Empty<BoundOverload>()
+                        : and.Operands.SelectMany(operand => operand is BoundSymbolPredicate name ? new[] { new BoundOverload(name, lists) } : new BoundOverload[0]);
+                    return here.Concat(and.Operands.SelectMany(Overloads));
+                case BoundOrPredicate or:
+                    return or.Operands.SelectMany(Overloads);
+                case BoundNotPredicate not:
+                    return Overloads(not.Operand);
+                case BoundRelationPredicate relation:
+                    return Overloads(relation.Operand);
+                case BoundDeclaredInPredicate declaredIn:
+                    return Overloads(declaredIn.Operand);
+                case BoundViaPredicate via:
+                    return Overloads(via.Method);
+                case BoundScanPredicate scan:
+                    return scan.Lines.SelectMany(line => Overloads(line.Declaration));
+                case BoundAttributePredicate attribute:
+                    return Overloads(attribute.Type);
+                case BoundInPredicate @in:
+                    return Overloads(@in.Operand);
+                default:
+                    return Enumerable.Empty<BoundOverload>();
+            }
+        }
 
         /// <summary>The names in a condition that `any()` takes, as in `any(System.Threading.Tasks.Task)`.</summary>
         public static IEnumerable<BoundName> WithAny(BoundPredicate predicate) => predicate switch

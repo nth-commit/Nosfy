@@ -1,0 +1,146 @@
+// A name with a parameter list must name an overload that the list matches, in the examples'
+// references (NOSFY011). A parameter whose type holds a type parameter matches any entry, since a
+// use may construct it as anything.
+target "net8.0"
+
+typeset Texts = string|char
+
+// Reported: no overload has these parameters.
+
+rule OVL001 "No overload of that type"
+    forbid reference System.String.Join(System.Guid)
+
+    nonexample ```
+        public class C { }
+        ```
+
+rule OVL002 "'..' around a type no overload takes"
+    forbid reference System.String.Join(.., System.Guid, ..)
+
+    nonexample ```
+        public class C { }
+        ```
+
+rule OVL003 "'..' keeps the order: no Join ends with a char"
+    forbid reference System.String.Join(.., string, .., char)
+
+    nonexample ```
+        public class C { }
+        ```
+
+rule OVL004 "'_' is one parameter, and Abs has one"
+    forbid reference System.Math.Abs(_, _)
+
+    nonexample ```
+        public class C { }
+        ```
+
+rule OVL005 "An empty list is the overload without parameters"
+    forbid reference System.Math.Abs()
+
+    nonexample ```
+        public class C { }
+        ```
+
+rule OVL006 "A list after a type's name"
+    forbid reference System.Text.StringBuilder(int)
+
+    nonexample ```
+        public class C { }
+        ```
+
+rule OVL007 "A list after a name in 'via'"
+    forbid reference any
+        via System.String.Join(System.Guid)
+
+    nonexample ```
+        public class C { }
+        ```
+
+rule OVL008 "Two lists one overload must both match"
+    forbid reference method
+        where is=System.String.Join parameters=(char, ..) parameters=(string, ..)
+
+    nonexample ```
+        public class C { }
+        ```
+
+rule OVL009 "'..' may be empty, but each entry needs a parameter: Max has two"
+    forbid reference System.Math.Max(int, .., int, .., int)
+
+    nonexample ```
+        public class C { }
+        ```
+
+selector GuidJoins = is=System.String.Join parameters=(.., System.Guid, ..)
+
+// Not reported: an overload matches.
+
+rule OVL101 "Exact lists, '..' and '_'"
+    forbid reference System.String.Join(.., char, ..)|System.Math.Abs(_)|System.Math.Abs(.., int, ..)|System.Console.WriteLine()
+
+    example ```
+        public class C
+        {
+            public string M() => string.[|Join|](',', "a", "b");
+        }
+        ```
+
+rule OVL106 "'..' at either end, and between two entries with nothing between them"
+    forbid reference System.Math.Max(.., int)|System.Math.Max(int, ..)|System.Math.Max(int, .., int)
+
+    example ```
+        public class C
+        {
+            public int M(int a, int b) => System.Math.[|Max|](a, b);
+        }
+        ```
+
+rule OVL102 "A constructor, by its kind and its type"
+    forbid reference constructor
+        where declared_in=System.Text.StringBuilder parameters=(int)
+
+    example ```
+        public class C
+        {
+            public System.Text.StringBuilder M() => new System.Text.[|StringBuilder|](16);
+        }
+        ```
+
+rule OVL103 "A typeset among the entries"
+    forbid reference System.String.Join(Texts, ..)
+
+    example ```
+        public class C
+        {
+            public string M() => string.[|Join|](",", "a", "b");
+        }
+        ```
+
+rule OVL104 "A generic parameter matches a constructed entry"
+    forbid reference System.Linq.Enumerable.First(System.Collections.Generic.IEnumerable<int>)|System.Collections.Generic.List<_>.Add(int)
+
+    example ```
+        using System.Collections.Generic;
+        using System.Linq;
+        public class C
+        {
+            public int M(List<int> items)
+            {
+                items.[|Add|](1);
+                return items.[|First|]();
+            }
+        }
+        ```
+
+rule OVL105 "An extension method's receiver is its first parameter"
+    forbid reference System.Linq.Enumerable.ToList(System.Collections.Generic.IEnumerable<_>)
+
+    example ```
+        using System.Collections.Generic;
+        using System.Linq;
+        public class C
+        {
+            public List<int> M(IEnumerable<int> items) => items.[|ToList|]();
+        }
+        ```

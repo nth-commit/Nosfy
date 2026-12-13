@@ -195,5 +195,46 @@ rule ASM001 ""A""
             Assert.Equal(
                 new[] { "NOSFY020: 'Contoso.IHandler<_, _>' in Checks.nosfy(8,14) isn't declared in Contoso.Pairs" },
                 await Check("Contoso.Pairs", "namespace Contoso { class Other { } }", EveryArity));
+
+        private const string Overloads = @"namespace Contoso.Checks
+
+assembly ""Contoso.Orders""
+    provides Contoso.Orders.**
+
+rule ASM001 ""Lists""
+    forbid reference Contoso.Orders.Repo.Get(System.Guid)|Contoso.Orders.Repo.Get(.., string)|Contoso.Orders.Repo.Find(System.Guid)|Contoso.Orders.Repo.Missing(int)
+
+rule ASM002 ""Lists that match""
+    forbid reference Contoso.Orders.Repo.Get(int)|Contoso.Orders.Repo.Get(.., int, ..)|Contoso.Orders.Repo.Find(System.Collections.Generic.List<string>)|Contoso.Orders.Repo.Make(System.Guid)
+
+rule ASM003 ""A list on a 'where' line""
+    forbid reference method
+        where is=Contoso.Orders.Repo.Get parameters=(.., System.Guid, ..)
+";
+
+        private const string Repo = @"namespace Contoso.Orders
+{
+    using System.Collections.Generic;
+    public class Repo
+    {
+        public int Get(int id) => id;
+        public int Get(int id, int version) => id;
+        public T Find<T>(List<T> items) => items[0];
+        public T Make<T>(T seed) => seed;
+    }
+}";
+
+        [Fact]
+        public async Task A_parameter_list_that_no_declared_overload_matches_is_reported_and_a_missing_name_once() =>
+            Assert.Equal(
+                new[]
+                {
+                    "NOSFY020: 'Contoso.Orders.Repo.Find(System.Guid)' in Checks.nosfy(7,95) matches no overload declared in Contoso.Orders",
+                    "NOSFY020: 'Contoso.Orders.Repo.Get(.., System.Guid, ..)' in Checks.nosfy(14,18) matches no overload declared in Contoso.Orders",
+                    "NOSFY020: 'Contoso.Orders.Repo.Get(.., string)' in Checks.nosfy(7,59) matches no overload declared in Contoso.Orders",
+                    "NOSFY020: 'Contoso.Orders.Repo.Get(System.Guid)' in Checks.nosfy(7,22) matches no overload declared in Contoso.Orders",
+                    "NOSFY020: 'Contoso.Orders.Repo.Missing' in Checks.nosfy(7,133) isn't declared in Contoso.Orders",
+                },
+                (await Check("Contoso.Orders", Repo, Overloads)).OrderBy(d => d, System.StringComparer.Ordinal));
     }
 }

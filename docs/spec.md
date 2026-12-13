@@ -431,7 +431,7 @@ Edge cases:
 - `provides N` covers the name N. `provides N.**` covers N and every name under it. Any other glob is an error.
 - A generic name takes `_` for each type argument. `N<..>` as the last part covers N at every arity, none included. Any other type argument is an error: `A 'provides' line names a declared type, not a use of it: write '_' for each of its type arguments, or '..' for every arity`.
 - When several assemblies cover a name, the longest covering name decides, whatever the order of the lines, and an exact arity wins over `<..>`. The same `provides` line twice is an error.
-- In the analyzed assembly, each exact provided name used in a rule or selector, and each `provides N` line, must be declared in its source. A `provides N<..>` line needs one arity of N; each arity a rule or selector names is checked on its own. Each glob that only that assembly can match, and each `provides N.**` line, must match at least one declared namespace, type or member. A miss is reported by the generated analyzer as NOSFY020.
+- In the analyzed assembly, each exact provided name used in a rule or selector, and each `provides N` line, must be declared in its source. A `provides N<..>` line needs one arity of N; each arity a rule or selector names is checked on its own. Each glob that only that assembly can match, and each `provides N.**` line, must match at least one declared namespace, type or member. A provided name with a parameter list needs an overload declared there that the list matches. A miss is reported by the generated analyzer as NOSFY020.
 
 ### 3.7 `prelude`
 
@@ -634,7 +634,7 @@ A name in rule text resolves as follows:
 4. In an `attribute=` value, the name may also resolve with `Attribute` appended to its last segment, and only types that derive from `System.Attribute` count. When both `Flag` and `FlagAttribute` are attribute types, `attribute=Flag` is ambiguous, as in C#.
 5. In a type argument, a single identifier is a C# type keyword, a typeset, an alias, or a type outside any namespace. Selectors don't apply there.
 
-The example runner checks each name without wildcards against the examples' compilation. A name that doesn't resolve is NOSFY011, unless an `assembly` provides it. In an `attribute=` value, a name must resolve to exactly one attribute type. Globs are not checked by the runner. A non-generic type name that has generic types of the same name gets the warning NOSFY014 (section 6.1).
+The example runner checks each name without wildcards against the examples' compilation. A name that doesn't resolve is NOSFY011, unless an `assembly` provides it. In an `attribute=` value, a name must resolve to exactly one attribute type. Globs are not checked by the runner. A name with a parameter list needs an overload the list matches (section 6.4). A non-generic type name that has generic types of the same name gets the warning NOSFY014 (section 6.1).
 
 Edge cases:
 
@@ -1305,6 +1305,7 @@ Edge cases:
 - `_` is any one parameter. A typeset as an entry stands for its value: `parameters=(.., Entity, ..)`. A member kind or a selector as an entry is an error.
 - `(..)` holds for every parameter list, so it is an error.
 - `ref`, `out`, `in` and `params` can't be tested (section 13).
+- A name with a list must have an overload the list matches, or the list holds for nothing. The example runner checks it against the examples' references (NOSFY011), and the analyzer checks a provided name in its assembly (NOSFY020). So does a name in `is=` with `parameters=` beside it. A parameter whose type is a type parameter, as `T` in `Make<T>(T)`, matches any entry, and one whose type holds a type parameter, as `IEnumerable<T>`, matches an entry that names its generic type. An entry with a scanning typeset matches any one parameter, since only analysis knows its types.
 
 ### 6.5 `base=`, `base()` and `any()`
 
@@ -2177,11 +2178,11 @@ Each diagnostic is reported at the text it names. Where a correct form exists, i
 | NOSFY005 | Warning | Compiler | A `custom=` filter in a reference rule that no name narrows |
 | NOSFY007 | Warning | Compiler | A selector whose only filter is an `is=` of types, which a typeset names |
 | NOSFY010 | Error | Example runner | An example or nonexample failed its check, or its code made the analyzer throw |
-| NOSFY011 | Error | Example runner | A name that doesn't resolve in the examples' compilation, or a selector or typeset with the name of a type or namespace there |
+| NOSFY011 | Error | Example runner | A name that doesn't resolve in the examples' compilation, a parameter list that no overload of its name matches, or a selector or typeset with the name of a type or namespace there |
 | NOSFY012 | Error | Example runner | A package restore that failed without a NuGet error |
 | NOSFY013 | Error | Example runner | The analyzer assembly didn't load |
 | NOSFY014 | Warning | Example runner | A non-generic type name that has generic types of the same name |
-| NOSFY020 | Error | Generated analyzer | A name or glob that an `assembly` provides and its source doesn't declare |
+| NOSFY020 | Error | Generated analyzer | A name or glob that an `assembly` provides and its source doesn't declare, or a parameter list that no overload declared there matches |
 | `NU….` | Error | Example runner | A package that doesn't restore, under NuGet's own ID |
 | `CS….` | Error | Both | A C# error in a fix template (compiler), or in a prelude, example or `becomes` block (runner), under its own ID |
 
@@ -2386,6 +2387,8 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | A name that doesn't resolve and that no `assembly` provides | NOSFY011 | `'System.Consol' doesn't name a namespace, type or member in the examples' references (netstandard2.0)` |
 | A name without type arguments that only generic types have | NOSFY011 | `'System.Collections.Generic.List' names only generic types, as System.Collections.Generic.List<T>, and a name without type arguments is a type without them; write 'System.Collections.Generic.List<_>' for that arity, or 'System.Collections.Generic.List<..>' for every arity` |
 | `<..>` alone after a method's name | NOSFY011 | `'System.Linq.Enumerable.Cast<..>' holds for every arity of the method, as 'System.Linq.Enumerable.Cast' alone does; leave out '<..>'` |
+| A parameter list that no overload matches | NOSFY011 | `'System.String.Join(System.Guid)' matches no overload of System.String.Join in the examples' references (net8.0); its overloads take (char, params object?[]), (char, params string?[]), … and 4 more` |
+| A parameter list after a name that has none, as a type's | NOSFY011 | `'System.Text.StringBuilder(int)' has a parameter list, and System.Text.StringBuilder has none; a list goes with a method or indexer, and a constructor is tested by its kind, as in 'forbid reference constructor' with 'where declared_in=System.Text.StringBuilder parameters=(int)'` |
 | An `attribute=` name that isn't one attribute type | NOSFY011 | `'Annotations.Flag' is ambiguous between Contoso.Annotations.Flag and Contoso.Annotations.FlagAttribute; write the full name, with the 'Attribute' suffix for the type that has it` |
 | A selector or typeset named like a type or namespace the examples see | NOSFY011 | `Selector 'Handler' has the name of the type Handler in the examples' references (netstandard2.0) or preludes, so 'Handler' would mean two things; give the selector another name` |
 | A non-generic type name with generic types of the same name | NOSFY014 (warning) | `'System.Threading.Tasks.Task' is System.Threading.Tasks.Task alone, not System.Threading.Tasks.Task<TResult>; write 'System.Threading.Tasks.Task<..>' for every arity, or 'any(System.Threading.Tasks.Task)' to take the types derived from it as well` |

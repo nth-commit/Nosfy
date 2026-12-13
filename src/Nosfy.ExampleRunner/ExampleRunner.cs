@@ -284,6 +284,7 @@ namespace Nosfy.ExampleRunner
             private bool CheckNames(ExampleSetup setup, BoundRuleSet ruleSet, BoundPredicate condition, HashSet<string> resolvedSelectors)
             {
                 var ok = SelectorReferences(condition).All(resolvedSelectors.Contains);
+                var unresolved = new HashSet<TextSpan>();
 
                 // A glob that matches nothing in the examples may match the analyzed code.
                 foreach (var name in BoundNames.In(condition).Where(name => name.Kind != BoundNameKind.Glob))
@@ -316,6 +317,7 @@ namespace Nosfy.ExampleRunner
                     }
 
                     ok = false;
+                    unresolved.Add(name.Span);
                     if (candidates.Count > 1)
                     {
                         // As in C#, [X] is ambiguous when both X and XAttribute are attributes; only the suffix tells them apart.
@@ -343,8 +345,35 @@ namespace Nosfy.ExampleRunner
                     }
                 }
 
+                // A name that resolves needs an overload its lists match; one that doesn't is reported above, or by the analyzer.
+                foreach (var overload in BoundNames.WithParameters(condition))
+                {
+                    var compilation = setup.Compilation;
+                    var reference = overload.Name.Reference;
+                    var resolved = SymbolResolver.Resolve(compilation, reference);
+                    // An entry whose name doesn't resolve is reported above.
+                    var entries = overload.Lists.SelectMany(list => list.Pattern).Where(t => t != null).SelectMany(t => t!.Arguments);
+                    if (resolved.IsEmpty || entries.Any(entry => unresolved.Contains(entry.Span)) || Overloads.CanMatch(compilation, reference, overload.Encoded))
+                    {
+                        continue;
+                    }
+
+                    ok = false;
+                    var written = overload.Written(_source);
+                    var described = Overloads.Described(compilation, reference).ToList();
+                    Fail(overload.Name.Span, NameId, described.Count == 0
+                        ? $"'{written}' has a parameter list, and {resolved[0].ToDisplayString()} has none; a list goes with a method or indexer, and a constructor is tested by its kind, as in 'forbid reference constructor' with 'where declared_in={resolved[0].ToDisplayString()} parameters=(int)'"
+                        : $"'{written}' matches no overload of {SymbolResolver.Display(BoundNames.Definition(reference))} in {Where(ruleSet.Examples)}; its overloads take {Listed(described)}");
+                }
+
                 return ok;
             }
+
+            /// <summary>The overloads a message lists, up to five.</summary>
+            private static string Listed(List<string> overloads) =>
+                overloads.Count <= 5
+                    ? string.Join(", ", overloads)
+                    : $"{string.Join(", ", overloads.Take(5))} and {overloads.Count - 5} more";
 
             /// <summary>
             /// NOSFY014: a type name without type arguments is that type alone, so `return=

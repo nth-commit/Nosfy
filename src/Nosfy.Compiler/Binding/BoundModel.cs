@@ -114,7 +114,9 @@ namespace Nosfy.Compiler.Binding
 
     /// <summary>A name that the source of the assembly <paramref name="Assembly"/> must declare, or a pattern that must match something it declares.</summary>
     /// <param name="Position">Where the rules file first writes the name.</param>
-    public sealed record BoundProvidedName(string Assembly, string Reference, BoundNameKind Kind, LinePosition Position);
+    /// <param name="Written">For an overload, the name and its lists as the rules file writes them.</param>
+    /// <param name="Lists">For an overload, its parameter lists in the engine's encoding.</param>
+    public sealed record BoundProvidedName(string Assembly, string Reference, BoundNameKind Kind, LinePosition Position, string? Written = null, string[][]? Lists = null);
 
     /// <summary>
     /// `selector Name` or `typeset Name`: a named condition that rules, selectors and typesets
