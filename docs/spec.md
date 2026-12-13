@@ -804,7 +804,7 @@ forbid conversion any(System.Linq.IQueryable<_>) to any(System.Collections.IEnum
     where not is=any(System.Linq.IOrderedQueryable<_>)
 ```
 
-A conversion is any implicit or explicit conversion the compiler applies to a value whose type differs from its target type: an argument, an extension method's receiver, an assignment, a return, a cast, an initializer, a collection element. A `foreach` converts its collection to the type that declares the `GetEnumerator` it calls.
+A conversion is any implicit or explicit conversion the compiler applies to a value whose type differs from its target type: an argument, an extension method's receiver, an assignment, a return, a cast, an initializer, a collection element. A `foreach` converts its collection to the type that declares the `GetEnumerator` it calls, and a spread in a collection expression, as in `[.. query]`, converts its operand the same way.
 
 Edge cases:
 
@@ -1066,7 +1066,7 @@ forbid conversion any(System.Linq.IQueryable) to any(System.Collections.IEnumera
 
 Edge cases:
 
-- A value that isn't an argument, as in an assignment, a return, a cast or a `foreach`, goes via nothing: `via M` doesn't hold and `not via M` does.
+- A value that isn't an argument, as in an assignment, a return, a cast, a `foreach` or a spread, goes via nothing: `via M` doesn't hold and `not via M` does.
 - `via` and `not via` apply to `reference` and `conversion` only. With a declaration part they are an error.
 - M is a symbol test, as in `via System.String.Join|constructor`, and the `where` lines under it filter the member.
 

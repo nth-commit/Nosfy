@@ -274,7 +274,7 @@ namespace Nosfy.Engine
             if (conversionRules.Count > 0)
             {
                 var bound = conversionRules.ToArray();
-                context.RegisterOperationAction(c => AnalyzeConversion(c, bound), OperationKind.Conversion, OperationKind.Loop);
+                context.RegisterOperationAction(c => AnalyzeConversion(c, bound), OperationKind.Conversion, OperationKind.Loop, OperationKind.Spread);
             }
 
             if (attributeRules.Count > 0)
@@ -1024,7 +1024,8 @@ namespace Nosfy.Engine
 
         /// <summary>
         /// Reports an expression used as another type: a conversion, implicit or written, or the
-        /// collection of a `foreach`, used as the type whose GetEnumerator the loop calls. The type
+        /// collection of a `foreach` or of a spread in a collection expression, used as the type
+        /// whose GetEnumerator the loop or the spread calls. The type
         /// converted from is the expression's own: of conversions nested at one place, only the
         /// outermost is a use.
         /// </summary>
@@ -1068,6 +1069,16 @@ namespace Nosfy.Engine
                     target = model.GetForEachStatementInfo(statement).GetEnumeratorMethod?.ContainingType;
                     location = converted.Syntax.GetLocation();
                     break;
+                case ISpreadOperation { Operand: { Type: { } spreadType } operand, Syntax: SpreadElementSyntax spread }:
+                    converted = operand;
+                    while (converted is IConversionOperation { IsImplicit: true } implicitConversion)
+                    {
+                        converted = implicitConversion.Operand;
+                    }
+
+                    target = SpreadEnumerable(model, spread.Expression, spreadType);
+                    location = converted.Syntax.GetLocation();
+                    break;
                 default:
                     return;
             }
@@ -1104,7 +1115,12 @@ namespace Nosfy.Engine
 
                     if (@case.UsesReference)
                     {
-                        reference ??= new ReferenceContext(at, operation is IForEachLoopOperation forEach ? forEach.Collection : operation, model, cancellationToken);
+                        reference ??= new ReferenceContext(at, operation switch
+                        {
+                            IForEachLoopOperation forEach => forEach.Collection,
+                            ISpreadOperation spread => spread.Operand,
+                            _ => operation,
+                        }, model, cancellationToken);
                     }
 
                     if (!@case.Occurrence(source, scope, reference, place))
@@ -1119,6 +1135,40 @@ namespace Nosfy.Engine
                     break;
                 }
             }
+        }
+
+        /// <summary>
+        /// The type whose GetEnumerator a spread calls, which is the one a `foreach` over the same
+        /// expression calls. Roslyn doesn't give it for a spread, so a `foreach` is bound in its
+        /// place. Where no statement can be bound, as in a field's initializer, it is the type of
+        /// an accessible GetEnumerator without parameters, or else the sequence interface the
+        /// type implements.
+        /// </summary>
+        private static ITypeSymbol? SpreadEnumerable(SemanticModel model, ExpressionSyntax collection, ITypeSymbol type)
+        {
+            var loop = SyntaxFactory.ForEachStatement(SyntaxFactory.IdentifierName("var"), SyntaxFactory.Identifier("_"), collection.WithoutTrivia(), SyntaxFactory.Block());
+            if (model.TryGetSpeculativeSemanticModel(collection.SpanStart, loop, out var speculative))
+            {
+                return speculative.GetForEachStatementInfo(loop).GetEnumeratorMethod?.ContainingType;
+            }
+
+            var methods = model.LookupSymbols(collection.SpanStart, type, "GetEnumerator")
+                .OfType<IMethodSymbol>()
+                .Where(method => !method.IsStatic && method.Parameters.IsEmpty)
+                .ToList();
+            if (methods.Count == 1)
+            {
+                return methods[0].ContainingType;
+            }
+
+            var interfaces = type is INamedTypeSymbol { TypeKind: TypeKind.Interface } self ? type.AllInterfaces.Add(self) : type.AllInterfaces;
+            var sequences = interfaces.Where(candidate => candidate.ConstructedFrom.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T).ToList();
+            if (sequences.Count == 1)
+            {
+                return sequences[0];
+            }
+
+            return interfaces.FirstOrDefault(candidate => candidate.SpecialType == SpecialType.System_Collections_IEnumerable);
         }
 
         /// <summary>

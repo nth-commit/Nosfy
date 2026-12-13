@@ -1,6 +1,7 @@
 // `conversion X to Y` flags an expression whose type matches X, used as a type that matches Y
 // and doesn't match X. A name matches that type alone, so `any(X)` takes the types deriving from
-// or implementing it too. A foreach uses its collection as the type whose GetEnumerator it calls.
+// or implementing it too. A foreach and a spread use their collection as the type whose GetEnumerator
+// they call.
 target "net8.0"
 
 prelude ```
@@ -66,6 +67,17 @@ rule CONV001 "Don't enumerate a query synchronously"
                 {
                 }
             }
+
+            public List<Order> Spread(Shop db) => [.. [|db.Orders|]];
+
+            public Order[] Spread(IQueryable<Order> query)
+            {
+                Order[] all = [new Order(), .. [|query.Where(o => o.Id > 10)|]];
+                return all;
+            }
+
+            // A property's initializer, where no statement binds.
+            public List<Order> Snapshot { get; } = [.. [|new Shop().Orders|]];
         }
         ```
 
@@ -96,6 +108,8 @@ rule CONV001 "Don't enumerate a query synchronously"
                 {
                 }
             }
+
+            public List<Order> Spread(List<Order> orders) => [.. orders, .. orders.Where(o => o.Id > 10)];
         }
         ```
 
