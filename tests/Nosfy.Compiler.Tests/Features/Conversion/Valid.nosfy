@@ -31,7 +31,7 @@ prelude ```
     }
     ```
 
-selector Query = is=any(System.Linq.IQueryable<_>)
+typeset Query = any(System.Linq.IQueryable<_>)
 
 rule CONV001 "Don't enumerate a query synchronously"
     message "{from} is used as {to} in {member}"

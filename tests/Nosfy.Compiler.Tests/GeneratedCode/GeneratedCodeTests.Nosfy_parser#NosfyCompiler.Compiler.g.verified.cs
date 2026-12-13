@@ -113,10 +113,10 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <summary>
-        /// A node that binds on its own. <see cref="Process"/> binds one, and <see cref="Binding.Read{T}(BindingUnit)"/> reads one. The productions [GeneratedCompiler]'s BindingUnits names: File, Rule, Selector.
+        /// A node that binds on its own. <see cref="Process"/> binds one, and <see cref="Binding.Read{T}(BindingUnit)"/> reads one. The productions [GeneratedCompiler]'s BindingUnits names: File, Rule, Selector, Typeset.
         /// Its view converts to it.
         /// </summary>
-        public union BindingUnit(global::Nosfy.Compiler.Language.NosfyGrammar.FileSyntax, global::Nosfy.Compiler.Language.NosfyGrammar.RuleSyntax, global::Nosfy.Compiler.Language.NosfyGrammar.SelectorSyntax)
+        public union BindingUnit(global::Nosfy.Compiler.Language.NosfyGrammar.FileSyntax, global::Nosfy.Compiler.Language.NosfyGrammar.RuleSyntax, global::Nosfy.Compiler.Language.NosfyGrammar.SelectorSyntax, global::Nosfy.Compiler.Language.NosfyGrammar.TypesetSyntax)
         {
             /// <summary>The unit's node.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node => Value switch
@@ -124,6 +124,7 @@ namespace Nosfy.Compiler.Language
                 global::Nosfy.Compiler.Language.NosfyGrammar.FileSyntax unit => unit.Node,
                 global::Nosfy.Compiler.Language.NosfyGrammar.RuleSyntax unit => unit.Node,
                 global::Nosfy.Compiler.Language.NosfyGrammar.SelectorSyntax unit => unit.Node,
+                global::Nosfy.Compiler.Language.NosfyGrammar.TypesetSyntax unit => unit.Node,
                 _ => throw new global::System.InvalidOperationException("A default BindingUnit has no node"),
             };
         }
@@ -223,10 +224,10 @@ namespace Nosfy.Compiler.Language
             }
 
             /// <summary>Whether a node of <paramref name="kind"/> is a unit, so the sweep reads it.</summary>
-            private static bool IsUnit(global::Nosfy.Compiler.Language.NosfyGrammar.Kind kind) => kind is global::Nosfy.Compiler.Language.NosfyGrammar.Kind.File or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Rule or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Selector;
+            private static bool IsUnit(global::Nosfy.Compiler.Language.NosfyGrammar.Kind kind) => kind is global::Nosfy.Compiler.Language.NosfyGrammar.Kind.File or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Rule or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Selector or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Typeset;
 
             /// <summary>Whether a node of <paramref name="kind"/> can hold a unit, so the sweep looks inside it.</summary>
-            private static bool HoldsUnits(global::Nosfy.Compiler.Language.NosfyGrammar.Kind kind) => kind is global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Assembly or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Clause or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Effect or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.EffectBlock or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.File or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.FileBody or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Fix or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.FixBody or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Item or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Rule or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.RuleBody or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.RuleCase or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Selector or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.SelectorBlock or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.SelectorItem or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.WhereBlock or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Misplaced;
+            private static bool HoldsUnits(global::Nosfy.Compiler.Language.NosfyGrammar.Kind kind) => kind is global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Assembly or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Clause or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Effect or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.EffectBlock or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.File or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.FileBody or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Fix or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.FixBody or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Item or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Rule or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.RuleBody or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.RuleCase or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Selector or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.SelectorBlock or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.SelectorItem or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Typeset or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.TypesetBlock or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.TypesetItem or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.WhereBlock or global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Misplaced;
 
             /// <summary>Whether <paramref name="unit"/> is binding, so reading it now would be a cycle; <see cref="Evaluating"/> gives the path.</summary>
             public bool IsEvaluating(BindingUnit unit) => _byNode.TryGetValue(unit.Node, out var section) && section.IsEvaluating;
@@ -273,6 +274,7 @@ namespace Nosfy.Compiler.Language
                     case global::Nosfy.Compiler.Language.NosfyGrammar.Kind.File: return new BindingUnit(new global::Nosfy.Compiler.Language.NosfyGrammar.FileSyntax(node));
                     case global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Rule: return new BindingUnit(new global::Nosfy.Compiler.Language.NosfyGrammar.RuleSyntax(node));
                     case global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Selector: return new BindingUnit(new global::Nosfy.Compiler.Language.NosfyGrammar.SelectorSyntax(node));
+                    case global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Typeset: return new BindingUnit(new global::Nosfy.Compiler.Language.NosfyGrammar.TypesetSyntax(node));
                     default: throw new global::System.ArgumentOutOfRangeException(nameof(node), node.Kind, null);
                 }
             }

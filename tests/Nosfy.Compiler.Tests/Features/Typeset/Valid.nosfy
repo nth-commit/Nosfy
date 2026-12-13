@@ -1,0 +1,169 @@
+target "net8.0"
+
+prelude ```
+    namespace Contoso.Orders
+    {
+        public partial class Order { public void Ship() { } }
+        public partial class Line { }
+        public partial class Note { }
+        public interface IHandler<T> { }
+        public class AuditAttribute : System.Attribute { }
+        public class TraceAttribute : AuditAttribute { }
+    }
+    ```
+
+// A typeset is a named type test: it holds for a type that is a member.
+typeset Entity = Contoso.Orders.Order|Contoso.Orders.Line
+
+    example "the marked types are members, and no other type declared here is" ```
+        namespace Contoso.Orders
+        {
+            public class Invoice { }
+            public class Shipment { }
+        }
+
+        public class Uses { Contoso.Orders.[|Order|] o; Contoso.Orders.[|Line|] l; }
+        ```
+
+// Its value continues on lines that start with '|', and may name other typesets.
+typeset Stored =
+    |Entity
+    |Contoso.Orders.Note
+
+    nonexample "a type that isn't a member" ```
+        public class Other { }
+        ```
+
+typeset Audited = any(Contoso.Orders.AuditAttribute)
+
+typeset Awaitable = any(System.Threading.Tasks.Task)|System.Threading.Tasks.ValueTask|System.Threading.Tasks.ValueTask<_>
+
+// A selector takes a typeset after 'is=', beside its other filters.
+selector PublicEntity = is=Entity access=public
+
+rule TS001 "A typeset after 'reference'"
+    forbid reference Entity
+        not inside Contoso.Orders.*
+
+    example ```
+        class C { Contoso.Orders.[|Order|] M() => null; }
+        ```
+
+    nonexample ```
+        class C { Contoso.Orders.Note M() => null; }
+        ```
+
+rule TS002 "A typeset in a type argument"
+    forbid reference Contoso.Orders.IHandler<Stored>
+
+    example ```
+        class C : Contoso.Orders.[|IHandler<Contoso.Orders.Note>|] { }
+        ```
+
+    nonexample ```
+        class C : Contoso.Orders.IHandler<string> { }
+        ```
+
+rule TS003 "A typeset in 'not()' in a type argument"
+    forbid reference Contoso.Orders.IHandler<not(Entity)>
+
+    example ```
+        class C : Contoso.Orders.[|IHandler<string>|] { }
+        ```
+
+    nonexample ```
+        class C : Contoso.Orders.IHandler<Contoso.Orders.Line> { }
+        ```
+
+rule TS004 "A typeset in a parameter list"
+    forbid reference method
+        not inside Contoso.Orders.*
+        where parameters=(.., Entity, ..)
+
+    example ```
+        class C
+        {
+            void Take(int n, Contoso.Orders.Order o) { }
+            void M() => [|Take|](1, null);
+        }
+        ```
+
+    nonexample ```
+        class C
+        {
+            void Take(int n, Contoso.Orders.Note o) { }
+            void M() => Take(1, null);
+        }
+        ```
+
+rule TS005 "A typeset after 'type=' and 'return='"
+    require modifier=readonly
+        on field
+            where type=Entity
+
+    example ```
+        class C { Contoso.Orders.Order [|o|]; }
+        ```
+
+    nonexample ```
+        class C { Contoso.Orders.Note n; }
+        ```
+
+rule TS006 "A typeset after 'return='"
+    require suffix="Async"
+        on method
+            where return=Awaitable
+
+    example ```
+        class C { System.Threading.Tasks.ValueTask<int> [|Get|]() => default; }
+        ```
+
+    nonexample ```
+        class C { int Get() => 0; }
+        ```
+
+rule TS007 "A typeset after 'attribute='"
+    forbid reference method
+        where attribute=Audited
+
+    example ```
+        class C
+        {
+            [Contoso.Orders.Trace] void Old() { }
+            void M() => [|Old|]();
+        }
+        ```
+
+rule TS008 "A typeset after 'base=' and 'declared_in='"
+    forbid reference method
+        where declared_in=Entity|base(Entity)
+
+    example ```
+        class C { void M(Contoso.Orders.Order o) => o.[|Ship|](); }
+        ```
+
+rule TS009 "A typeset on a clause line"
+    forbid reference System.Console
+        inside Entity
+
+    example ```
+        namespace Contoso.Orders { public partial class Line { void M() => System.[|Console|].WriteLine(); } }
+        ```
+
+    nonexample ```
+        class C { void M() => System.Console.WriteLine(); }
+        ```
+
+rule TS010 "A typeset on a side of a conversion"
+    forbid conversion Entity to object
+
+    example ```
+        class C { object M(Contoso.Orders.Order o) => [|o|]; }
+        ```
+
+rule TS011 "A selector that uses a typeset"
+    forbid reference PublicEntity
+
+    example ```
+        class C { Contoso.Orders.[|Order|] M() => null; }
+        ```

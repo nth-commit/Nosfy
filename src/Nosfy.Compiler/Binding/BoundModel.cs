@@ -22,10 +22,10 @@ namespace Nosfy.Compiler.Binding
     /// <param name="Source">The rules file's text, so a C# error in a template is reported where it is in the template.</param>
     public sealed record BindOptions(string ClassName, CustomMethods? Customs = null, string? RootNamespace = null, SourceText? Source = null);
 
-    /// <summary>What a node that binds on its own binds to: the file, a selector's condition, or a rule.</summary>
+    /// <summary>What a node that binds on its own binds to: the file, a selector's or a typeset's condition, or a rule.</summary>
     public union BoundItem(BoundRuleSet, BoundPredicate, BoundRule);
 
-    /// <param name="Selectors">Every selector, each after the selectors it refers to.</param>
+    /// <param name="Selectors">Every selector and typeset, each after the selectors and typesets it refers to.</param>
     /// <param name="Assemblies">The file's `assembly` items, in file order.</param>
     /// <param name="Provided">The names the analyzer checks when it runs on the assembly that provides them.</param>
     public sealed record BoundRuleSet(
@@ -116,8 +116,13 @@ namespace Nosfy.Compiler.Binding
     /// <param name="Position">Where the rules file first writes the name.</param>
     public sealed record BoundProvidedName(string Assembly, string Reference, BoundNameKind Kind, LinePosition Position);
 
-    /// <summary>`selector Name`: a named condition that rules and other selectors share.</summary>
-    public sealed record BoundSelector(string Name, BoundPredicate Condition);
+    /// <summary>
+    /// `selector Name` or `typeset Name`: a named condition that rules, selectors and typesets
+    /// share. A typeset's condition is its type test, and the generated analyzer holds it as it
+    /// holds a selector's.
+    /// </summary>
+    /// <param name="Typeset">Whether it is a typeset.</param>
+    public sealed record BoundSelector(string Name, BoundPredicate Condition, bool Typeset = false);
 
     /// <summary>How the examples compile. The emitter ignores it; the example runner uses it.</summary>
     /// <param name="Target">A member of <see cref="TargetFrameworks.Supported"/>.</param>
@@ -346,7 +351,7 @@ namespace Nosfy.Compiler.Binding
     /// <summary>A symbol kind (`class`, `local_function`), a bare modifier (`static`), `nested` or `any`.</summary>
     public sealed record BoundKeywordPredicate(string Keyword);
 
-    /// <summary>A reference to a selector, by name.</summary>
+    /// <summary>A reference to a selector or a typeset, by name.</summary>
     /// <param name="Span">Where the reference is written in the rules file.</param>
     public sealed record BoundSelectorPredicate(string Name, TextSpan Span);
 

@@ -1,0 +1,10 @@
+target "net8.0"
+
+alias Orders = Contoso.Orders
+
+// Selectors, typesets and aliases share one set of names.
+selector Entity = is=class
+typeset Entity = Contoso.Orders.Order
+typeset Line = Contoso.Orders.Line
+typeset Line = Contoso.Orders.Note
+typeset Orders = Contoso.Orders.Order

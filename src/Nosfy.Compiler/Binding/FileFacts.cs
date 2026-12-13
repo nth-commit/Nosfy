@@ -12,7 +12,7 @@ namespace Nosfy.Compiler.Binding
 {
     /// <summary>
     /// What a file says before anything binds: its lines, its namespace, its aliases, its
-    /// selectors' names and its rules' IDs. <see cref="NosfyGrammar"/>'s Prepare reads it from the
+    /// selectors' and typesets' names and its rules' IDs. <see cref="NosfyGrammar"/>'s Prepare reads it from the
     /// syntax alone, once, so every node sees the same facts whichever binds first. A fact the
     /// file gives twice keeps the first, and the rest are problems that the node that owns the
     /// syntax returns.
@@ -154,29 +154,49 @@ namespace Nosfy.Compiler.Binding
     }
 
     /// <summary>
-    /// A file's selectors by name, the first of each name, since a condition may refer to a
-    /// selector defined after it. A selector the parser stopped in keeps its name.
+    /// A file's selectors and typesets by name, the first of each name, since a condition may
+    /// refer to one defined after it. Selectors and typesets share one set of names, with the
+    /// aliases. One the parser stopped in keeps its name.
     /// </summary>
+    /// <param name="ByName">Each selector by name.</param>
+    /// <param name="Typesets">Each typeset by name.</param>
+    /// <param name="Names">The name of each selector and typeset that is the first of its name.</param>
     internal sealed record SelectorFacts(
         ImmutableDictionary<string, Node> ByName,
+        ImmutableDictionary<string, Node> Typesets,
         ImmutableDictionary<Node, string> Names,
         ImmutableArray<Problem> Errors)
     {
+        /// <summary>Whether a name is a typeset's, and no alias's.</summary>
+        public bool IsTypeset(string name, AliasFacts aliases) => Typesets.ContainsKey(name) && !aliases.Targets.ContainsKey(name);
+
         public static SelectorFacts Of(IEnumerable<Node> items, AliasFacts aliases)
         {
             var named = items
-                .Where(item => item.Kind == Kind.Selector)
-                .SelectMany(item => new NosfyGrammar.SelectorSyntax(item).Identifier?.Token is { } name ? new[] { (Node: item, Name: name) } : Array.Empty<(Node Node, Token Name)>())
+                .Where(item => item.Kind is Kind.Selector or Kind.Typeset)
+                .SelectMany(item => NameOf(item) is { } name ? new[] { (Node: item, Name: name) } : Array.Empty<(Node Node, Token Name)>())
                 .ToList();
-            var byName = named.Aggregate(ImmutableDictionary<string, Node>.Empty, (first, selector) => first.ContainsKey(selector.Name.Text) ? first : first.Add(selector.Name.Text, selector.Node));
+            var first = named.Aggregate(ImmutableDictionary<string, Node>.Empty, (found, item) => found.ContainsKey(item.Name.Text) ? found : found.Add(item.Name.Text, item.Node));
             var errors = named
-                .Where(selector => byName[selector.Name.Text] != selector.Node)
-                .Select(selector => BoundProblems.Error(selector.Name.Span, $"A selector named '{selector.Name.Text}' is already defined"))
+                .Where(item => first[item.Name.Text] != item.Node)
+                .Select(item => BoundProblems.Error(item.Name.Span, first[item.Name.Text].Kind == item.Node.Kind
+                    ? $"A {What(item.Node)} named '{item.Name.Text}' is already defined"
+                    : $"A {What(first[item.Name.Text])} is already named '{item.Name.Text}'; selectors and typesets share their names, so this {What(item.Node)} needs a name of its own"))
                 .Concat(named
-                    .Where(selector => aliases.Targets.ContainsKey(selector.Name.Text))
-                    .Select(selector => BoundProblems.Error(selector.Name.Span, $"An alias is already named '{selector.Name.Text}'; a selector needs a name of its own")))
+                    .Where(item => aliases.Targets.ContainsKey(item.Name.Text))
+                    .Select(item => BoundProblems.Error(item.Name.Span, $"An alias is already named '{item.Name.Text}'; a {What(item.Node)} needs a name of its own")))
                 .ToImmutableArray();
-            return new SelectorFacts(byName, byName.ToImmutableDictionary(pair => pair.Value, pair => pair.Key), errors);
+            return new SelectorFacts(
+                first.Where(pair => pair.Value.Kind == Kind.Selector).ToImmutableDictionary(),
+                first.Where(pair => pair.Value.Kind == Kind.Typeset).ToImmutableDictionary(),
+                first.ToImmutableDictionary(pair => pair.Value, pair => pair.Key),
+                errors);
         }
+
+        private static Token? NameOf(Node item) => item.Kind == Kind.Selector
+            ? new NosfyGrammar.SelectorSyntax(item).Identifier?.Token
+            : new NosfyGrammar.TypesetSyntax(item).Identifier?.Token;
+
+        private static string What(Node item) => item.Kind == Kind.Selector ? "selector" : "typeset";
     }
 }

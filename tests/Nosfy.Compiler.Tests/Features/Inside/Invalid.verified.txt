@@ -2,7 +2,7 @@ error NOSFY001 (3,15): Expected a kind or a name, such as 'class' or 'Contoso.Do
    3 |         inside
      |               ^
 
-error NOSFY003 (7,16): No selector or alias is named 'Gateway'; write a symbol's full name, as in 'Contoso.Orders.Gateway', or declare a selector, as in 'selector Gateway = is=class'
+error NOSFY003 (7,16): No selector, typeset or alias is named 'Gateway'; write a symbol's full name, as in 'Contoso.Orders.Gateway', or declare a selector, as in 'selector Gateway = is=class'
    7 |         inside Gateway
      |                ^^^^^^^
 

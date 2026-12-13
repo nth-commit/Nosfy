@@ -62,10 +62,11 @@ selector Controller = base=Mvc.ControllerBase
         public class OrdersController { }
         ```
 
-// A type name is that type alone; `any` takes the types that derive from it or implement it too.
-selector DataAccess = is=any(Microsoft.EntityFrameworkCore.DbContext)|any(System.Data.IDbConnection)
+// A typeset names a set of types. A type name is that type alone; `any` takes the types that
+// derive from it or implement it too.
+typeset DataAccess = any(Microsoft.EntityFrameworkCore.DbContext)|any(System.Data.IDbConnection)
 
-    // A marked reference checks the symbol it refers to.
+    // A marked reference checks the type it refers to.
     example ```
         using System.Data;
         using Microsoft.EntityFrameworkCore;

@@ -202,19 +202,25 @@ namespace Nosfy.ExampleRunner
                     return;
                 }
 
-                // Selectors come in dependency order, so each one's selectors are checked before it.
+                // Selectors and typesets come in dependency order, so each one's selectors and typesets are checked before it.
                 var resolvedSelectors = new HashSet<string>();
-                var declared = syntax.Items.Select(i => i.Choice?.Value).OfType<NosfyGrammar.SelectorSyntax>()
-                    .Where(s => s.Identifier != null)
-                    .GroupBy(s => s.Identifier!.Text)
-                    .ToDictionary(g => g.Key, g => g.First().Identifier!.Span);
+                var declared = syntax.Items.Select(i => i.Choice?.Value switch
+                    {
+                        NosfyGrammar.SelectorSyntax selector => selector.Identifier,
+                        NosfyGrammar.TypesetSyntax typeset => typeset.Identifier,
+                        _ => null,
+                    })
+                    .OfType<NosfyGrammar.IdentifierToken>()
+                    .GroupBy(identifier => identifier.Text)
+                    .ToDictionary(g => g.Key, g => g.First().Span);
                 foreach (var selector in ruleSet.Selectors)
                 {
-                    // A selector's name reads as a name, so it mustn't be one: 'Infrastructure' would mean two things.
+                    // A selector's or typeset's name reads as a name, so it mustn't be one: 'Infrastructure' would mean two things.
                     if (declared.TryGetValue(selector.Name, out var nameSpan) && SymbolResolver.Resolve(setup.Compilation, selector.Name).FirstOrDefault() is { } same)
                     {
                         var what = same is INamespaceSymbol ? "namespace" : same is ITypeSymbol ? "type" : "member";
-                        Fail(new TextSpan(nameSpan.Start, nameSpan.Length), NameId, $"Selector '{selector.Name}' has the name of the {what} {same.ToDisplayString()} in {Where(ruleSet.Examples)}, so '{selector.Name}' would mean two things; give the selector another name");
+                        var item = selector.Typeset ? "typeset" : "selector";
+                        Fail(new TextSpan(nameSpan.Start, nameSpan.Length), NameId, $"{char.ToUpperInvariant(item[0])}{item.Substring(1)} '{selector.Name}' has the name of the {what} {same.ToDisplayString()} in {Where(ruleSet.Examples)}, so '{selector.Name}' would mean two things; give the {item} another name");
                         continue;
                     }
 
@@ -240,7 +246,10 @@ namespace Nosfy.ExampleRunner
                     switch (item.Choice?.Value)
                     {
                         case NosfyGrammar.SelectorSyntax selector when resolvedSelectors.Contains(selector.Identifier!.Text) && selectors != null:
-                            RunSelectorExamples(setup, selector, selectors);
+                            RunSelectorExamples(setup, selector.Identifier.Text, selector.Examples, selectors, typesOnly: false);
+                            break;
+                        case NosfyGrammar.TypesetSyntax typeset when typeset.Identifier is { } identifier && resolvedSelectors.Contains(identifier.Text) && selectors != null:
+                            RunSelectorExamples(setup, identifier.Text, typeset.Examples, selectors, typesOnly: true);
                             break;
                         case NosfyGrammar.RuleSyntax rule when resolvedRules.Contains(rule.Identifier!.Text):
                             await RunExamplesAsync(setup, rule);
@@ -491,12 +500,10 @@ namespace Nosfy.ExampleRunner
                     switch (item.Choice?.Value)
                     {
                         case NosfyGrammar.SelectorSyntax selector when selectors.Contains(selector.Identifier!.Text):
-                            foreach (var example in selector.Examples)
-                            {
-                                _cancellationToken.ThrowIfCancellationRequested();
-                                Compile(setup, $"{selector.Identifier.Text} {Describe(example)}", example.CodeBlock!.Token, Path(example), example.Kind == NosfyGrammar.ExampleKind.Example, example.Node.Span);
-                            }
-
+                            CompileExamples(setup, selector.Identifier.Text, selector.Examples);
+                            break;
+                        case NosfyGrammar.TypesetSyntax typeset when typeset.Identifier is { } identifier && selectors.Contains(identifier.Text):
+                            CompileExamples(setup, identifier.Text, typeset.Examples);
                             break;
                         case NosfyGrammar.RuleSyntax rule when rules.Contains(rule.Identifier!.Text):
                             CompileExamples(setup, rule);
@@ -564,20 +571,31 @@ namespace Nosfy.ExampleRunner
                 }
             }
 
-            private void RunSelectorExamples(ExampleSetup setup, NosfyGrammar.SelectorSyntax selector, Func<string, Compilation, Func<ISymbol, bool>?> selectors)
+            /// <summary>Compiles the examples of a selector or a typeset.</summary>
+            private void CompileExamples(ExampleSetup setup, string id, IReadOnlyList<NosfyGrammar.ExampleSyntax> examples)
             {
-                var id = selector.Identifier!.Text;
-                foreach (var example in selector.Examples)
+                foreach (var example in examples)
+                {
+                    _cancellationToken.ThrowIfCancellationRequested();
+                    Compile(setup, $"{id} {Describe(example)}", example.CodeBlock!.Token, Path(example), example.Kind == NosfyGrammar.ExampleKind.Example, example.Node.Span);
+                }
+            }
+
+            /// <param name="typesOnly">Whether only type declarations count, as for a typeset.</param>
+            private void RunSelectorExamples(ExampleSetup setup, string id, IReadOnlyList<NosfyGrammar.ExampleSyntax> examples, Func<string, Compilation, Func<ISymbol, bool>?> selectors, bool typesOnly)
+            {
+                foreach (var example in examples)
                 {
                     var name = $"{id} {Describe(example)}";
-                    Count(CheckSelector(setup, id, name, selectors, example.CodeBlock!.Token, Path(example), expectMatch: example.Kind == NosfyGrammar.ExampleKind.Example, example.Node.Span));
+                    Count(CheckSelector(setup, id, name, selectors, example.CodeBlock!.Token, Path(example), expectMatch: example.Kind == NosfyGrammar.ExampleKind.Example, example.Node.Span, typesOnly));
                 }
             }
 
             /// <summary>
-            /// Checks which declarations a selector matches. With [| |] spans, the selector must match
-            /// each marked name, and exactly the marked ones of the declarations. Without spans, it
-            /// must match at least one declaration; in a nonexample, none.
+            /// Checks which declarations a selector or a typeset matches. With [| |] spans, it must
+            /// match each marked name, and exactly the marked ones of the declarations. Without
+            /// spans, it must match at least one declaration; in a nonexample, none. For a typeset,
+            /// only type declarations count, and a marked name must be a type's.
             /// </summary>
             /// <returns>Whether the example passed.</returns>
             private bool CheckSelector(
@@ -588,7 +606,8 @@ namespace Nosfy.ExampleRunner
                 Token block,
                 string? path,
                 bool expectMatch,
-                TextSpan exampleSpan)
+                TextSpan exampleSpan,
+                bool typesOnly = false)
             {
                 if (Compile(setup, name, block, path, expectMatch, exampleSpan) is not { } compiled)
                 {
@@ -605,7 +624,7 @@ namespace Nosfy.ExampleRunner
                 }
 
                 var model = compilation.GetSemanticModel(tree);
-                var declarations = Declarations.In(model).ToList();
+                var declarations = Declarations.In(model).Where(d => !typesOnly || IsType(d.Symbol)).ToList();
                 var problems = new List<string>();
                 var matched = new HashSet<ISymbol>(Declarations.Comparer);
 
@@ -623,6 +642,12 @@ namespace Nosfy.ExampleRunner
                     if (symbol == null)
                     {
                         problems.Add($"{Spans(marked.Code, new[] { span })} isn't the name of a declaration or a reference");
+                        continue;
+                    }
+
+                    if (typesOnly && !IsType(symbol))
+                    {
+                        problems.Add($"A typeset holds types; mark only type declarations, and {Declarations.Describe(symbol)} at {Spans(marked.Code, new[] { span })} isn't one");
                         continue;
                     }
 
@@ -1092,11 +1117,26 @@ namespace Nosfy.ExampleRunner
                     .First()
                     .Span;
 
+            /// <summary>Whether a symbol is a type a typeset can hold: a type declared by name, not a type parameter.</summary>
+            private static bool IsType(ISymbol symbol) => symbol is ITypeSymbol and not ITypeParameterSymbol;
+
+            /// <summary>
+            /// Reports a failure once: a typeset's names, which a type argument holds in its place,
+            /// are checked with the typeset and with each rule that uses it.
+            /// </summary>
             private void Fail(TextSpan span, string id, string message) =>
-                _failures.Add(new RunnerDiagnostic(_path, span, _source.Lines.GetLinePosition(span.Start), id, message));
+                Add(new RunnerDiagnostic(_path, span, _source.Lines.GetLinePosition(span.Start), id, message));
 
             private void Warn(TextSpan span, string id, string message) =>
-                _failures.Add(new RunnerDiagnostic(_path, span, _source.Lines.GetLinePosition(span.Start), id, message, IsWarning: true));
+                Add(new RunnerDiagnostic(_path, span, _source.Lines.GetLinePosition(span.Start), id, message, IsWarning: true));
+
+            private void Add(RunnerDiagnostic failure)
+            {
+                if (!_failures.Contains(failure))
+                {
+                    _failures.Add(failure);
+                }
+            }
 
             /// <summary>Places a location in a prelude's source at the same text in the rules file.</summary>
             private TextSpan MapToPrelude(Location location, BoundPrelude prelude) =>

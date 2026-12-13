@@ -4,10 +4,10 @@ target "net8.0"
 // both sides of a conversion, on 'on', 'inside' and 'not inside' lines, and
 // among a value's alternatives.
 
-selector DataAccess = is=any(System.Data.IDbConnection)
+selector DataAccess = is=any(System.Data.IDbConnection) access=public
 selector Controller = is=class suffix="Controller"
 selector Handler = is=class suffix="Handler"
-selector Texts = is=string
+selector Texts = is=string access=public
 
 rule SOL001 "A selector after 'reference' and 'inside'"
     forbid reference DataAccess

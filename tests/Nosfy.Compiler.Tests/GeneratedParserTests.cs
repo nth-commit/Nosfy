@@ -102,6 +102,7 @@ namespace Nosfy.Compiler.Tests
             {
                 NosfyGrammar.AliasSyntax a => "alias " + a.Identifier!.Text,
                 NosfyGrammar.SelectorSyntax s => "selector " + s.Identifier!.Text,
+                NosfyGrammar.TypesetSyntax t => "typeset " + t.Identifier!.Text,
                 NosfyGrammar.PreludeSyntax => "prelude",
                 NosfyGrammar.TargetSyntax => "target",
                 NosfyGrammar.PackageSyntax => "package",

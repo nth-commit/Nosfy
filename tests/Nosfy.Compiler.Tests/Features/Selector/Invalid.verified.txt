@@ -10,7 +10,7 @@ error NOSFY001 (10,27): 'on' is a clause of an effect, and a selector tests a sy
   10 |     base=System.Exception on class
      |                           ^^
 
-error NOSFY003 (12,23): No selector or alias is named 'Missing'; write a symbol's full name, as in 'Contoso.Orders.Missing', or declare a selector, as in 'selector Missing = is=class'
+error NOSFY003 (12,23): No selector, typeset or alias is named 'Missing'; write a symbol's full name, as in 'Contoso.Orders.Missing', or declare a selector, as in 'selector Missing = is=class'
   12 | selector Unknown = is=Missing
      |                       ^^^^^^^
 

@@ -8,7 +8,7 @@ using Nosfy.Compiler.Language;
 namespace Nosfy.Compiler.Tests
 {
     /// <summary>
-    /// The listed selectors and rules of the samples, each cut out of its file with the header,
+    /// The listed selectors, typesets and rules of the samples, each cut out of its file with the header,
     /// usings and preludes, pass their examples. Fixes the compiler doesn't support are left out,
     /// with the examples inside them, so a rule's detection and its supported fixes are checked
     /// on their own.
@@ -39,6 +39,7 @@ namespace Nosfy.Compiler.Tests
             var examples = Parser.Parse(slice).File.Items.Sum(i => i.Choice?.Value switch
             {
                 NosfyGrammar.SelectorSyntax selector => selector.Examples.Count,
+                NosfyGrammar.TypesetSyntax typeset => typeset.Examples.Count,
                 NosfyGrammar.RuleSyntax rule => rule.Bodies.Sum(b => b.Examples.Count + b.Fixes.Sum(f => f.FixBody?.FixExamples.Count ?? 0)),
                 _ => 0,
             });
@@ -46,13 +47,13 @@ namespace Nosfy.Compiler.Tests
         }
 
         /// <summary>
-        /// The file's header and usings, its preludes and target, and the named selectors and
-        /// rules, without the fixes the compiler doesn't support.
+        /// The file's header and usings, its preludes and target, and the named selectors,
+        /// typesets and rules, without the fixes the compiler doesn't support.
         /// </summary>
         private static string Slice(string text, ImmutableHashSet<string> names)
         {
             var syntax = Parser.Parse(text).File;
-            var declared = syntax.Selectors.Select(f => f.Identifier!.Text).Concat(syntax.Rules.Select(r => r.Identifier!.Text));
+            var declared = syntax.Selectors.Select(f => f.Identifier!.Text).Concat(syntax.Typesets.Select(t => t.Identifier!.Text)).Concat(syntax.Rules.Select(r => r.Identifier!.Text));
             Assert.Empty(names.Except(declared));
 
             var header = text.Substring(0, syntax.Items[0].Node.Span.Start);
@@ -60,6 +61,7 @@ namespace Nosfy.Compiler.Tests
                 .Where(i => i.Choice?.Value switch
                 {
                     NosfyGrammar.SelectorSyntax selector => names.Contains(selector.Identifier!.Text),
+                    NosfyGrammar.TypesetSyntax typeset => names.Contains(typeset.Identifier!.Text),
                     NosfyGrammar.RuleSyntax rule => names.Contains(rule.Identifier!.Text),
                     _ => true,
                 })

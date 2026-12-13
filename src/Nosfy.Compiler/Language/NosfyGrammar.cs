@@ -56,8 +56,8 @@ namespace Nosfy.Compiler.Language
             Kind.Part => "a part of a declaration: 'attribute=', 'modifier=', a name test such as 'suffix=\"Async\"', 'file=' or 'base='",
             Kind.EffectBlock => "the clauses, one per line, indented on the lines below",
             Kind.Clause or Kind.ClauseWord => "a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where'",
-            Kind.File => "'namespace', 'alias', 'rule', 'selector', 'prelude', 'target', 'package' or 'assembly'",
-            Kind.Item => "'alias', 'rule', 'selector', 'prelude', 'target', 'package' or 'assembly'",
+            Kind.File => "'namespace', 'alias', 'rule', 'selector', 'typeset', 'prelude', 'target', 'package' or 'assembly'",
+            Kind.Item => "'alias', 'rule', 'selector', 'typeset', 'prelude', 'target', 'package' or 'assembly'",
             Kind.Setting => "a setting",
             Kind.Severity => "error, warning, info or hidden",
             Kind.FixAction => "a fix action ('substitute', 'add', 'remove' or 'custom')",
@@ -76,6 +76,8 @@ namespace Nosfy.Compiler.Language
             Position.Alias_QualifiedName => "the full name of a namespace or type",
             Position.Selector_Identifier => "a selector name",
             Position.Selector_Choice => "'=' and the selector's filters, or its filters indented on the lines below",
+            Position.Typeset_Identifier => "a typeset name",
+            Position.Typeset_Equals => "'=' and the typeset's types, as in 'typeset DataAccess = any(System.Data.IDbConnection)'",
             Position.Target_String => "a target framework",
             Position.Package_Package_String => "a package ID, as in \"Microsoft.EntityFrameworkCore\"",
             Position.Package_Version => "the package's version, as in 'version=\"8.0.0\"'",
@@ -637,7 +639,7 @@ namespace Nosfy.Compiler.Language
 
             return error.Node.Children.OfType<Node>().FirstOrDefault() switch
             {
-                { Kind: Kind.Header } => error.With(first.Span, $"Expected 'alias', 'rule', 'selector', 'prelude', 'target', 'package' or 'assembly', found '{first.Text}'"),
+                { Kind: Kind.Header } => error.With(first.Span, $"Expected 'alias', 'rule', 'selector', 'typeset', 'prelude', 'target', 'package' or 'assembly', found '{first.Text}'"),
                 _ => error,
             };
         }
@@ -663,6 +665,9 @@ namespace Nosfy.Compiler.Language
 
             /// <summary>The selectors that parsed as selectors, with those the parser stopped in.</summary>
             public IReadOnlyList<SelectorSyntax> Selectors => ItemNodes(Kind.Selector).Select(n => new SelectorSyntax(n)).ToList();
+
+            /// <summary>The typesets that parsed as typesets, with those the parser stopped in.</summary>
+            public IReadOnlyList<TypesetSyntax> Typesets => ItemNodes(Kind.Typeset).Select(n => new TypesetSyntax(n)).ToList();
 
             /// <summary>The aliases that parsed as aliases, with those the parser stopped in.</summary>
             public IReadOnlyList<AliasSyntax> Aliases => ItemNodes(Kind.Alias).Select(n => new AliasSyntax(n)).ToList();
@@ -761,6 +766,17 @@ namespace Nosfy.Compiler.Language
 
             private static bool StartsExample(Node line) =>
                 TreeReading.FirstLeaf(line)?.Token is { } first && (first.IsKeyword("example") || first.IsKeyword("nonexample"));
+        }
+
+        /// <summary>Typeset ::= 'typeset' Identifier '=' SymbolTest TypesetBlock?</summary>
+        public sealed partial class TypesetSyntax
+        {
+            /// <summary>The typeset's examples, in order: its <c>example</c> and <c>nonexample</c> lines that parsed.</summary>
+            public IReadOnlyList<ExampleSyntax> Examples =>
+                (TypesetBlock?.Lines ?? System.Array.Empty<TypesetBlockLine>())
+                    .Select(l => l.Value is TypesetItemSyntax { Choice: ExampleSyntax example } && example.Node.ErrorAtEnd() == null ? example : null)
+                    .OfType<ExampleSyntax>()
+                    .ToList();
         }
 
         /// <summary>Fix ::= 'fix' String FixBody?</summary>

@@ -35,7 +35,14 @@ namespace Nosfy.Compiler.Language
         public static readonly DiagnosticDescriptor UnconstrainedCustom = new DiagnosticDescriptor(
             "NOSFY005", "Custom condition runs on every reference", "{0}", Category, DiagnosticSeverity.Warning, true);
 
-        private static readonly DiagnosticDescriptor[] Reported = { SyntaxError, NotSupported, SemanticError, UnconstrainedCustom };
+        /// <summary>
+        /// A selector whose only filter is an `is=` of types, which a typeset names. NOSFY006 isn't
+        /// used: the decision register names it for a warning L44 turned down.
+        /// </summary>
+        public static readonly DiagnosticDescriptor SelectorOfTypes = new DiagnosticDescriptor(
+            "NOSFY007", "Selector that only lists types", "{0}", Category, DiagnosticSeverity.Warning, true);
+
+        private static readonly DiagnosticDescriptor[] Reported = { SyntaxError, NotSupported, SemanticError, UnconstrainedCustom, SelectorOfTypes };
 
         /// <summary>One descriptor for each C# error ID a template has given, so the C# code shows in the rules file.</summary>
         private static readonly ConcurrentDictionary<string, DiagnosticDescriptor> CSharpErrors = new ConcurrentDictionary<string, DiagnosticDescriptor>();

@@ -6,8 +6,12 @@ error NOSFY003 (8,45): A parameter list tests a type, and 'method' is a kind of 
    8 |     forbid reference System.String.Join(.., method, ..)
      |                                             ^^^^^^
 
-error NOSFY003 (11,45): A selector is a whole value, so 'Texts' can't stand in a parameter list; write the types, joined with '|'
+error NOSFY003 (11,45): A selector is a whole value, so 'Texts' can't stand in a parameter list; write the types, joined with '|', or declare them as a typeset, as in 'typeset Texts = …'
   11 |     forbid reference System.String.Join(.., Texts, ..)
      |                                             ^^^^^
+
+warning NOSFY007 (13,10): 'Texts' only lists types; declare it as 'typeset Texts = string'
+  13 | selector Texts = is=string
+     |          ^^^^^
 
 No analyzer generated.

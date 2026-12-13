@@ -250,4 +250,4 @@ rule REL008 "Cases"
             }
             ```
 
-selector Handler = is=Requests.IHandler<_>|Requests.IHandler<_, _>
+typeset Handler = Requests.IHandler<_>|Requests.IHandler<_, _>

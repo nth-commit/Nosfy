@@ -1,0 +1,32 @@
+target "net8.0"
+
+selector Controller = is=class suffix="Controller"
+
+// A typeset holds types: no kind of member, no member's parameter list and no selector.
+typeset Members = method
+typeset Spaces = namespace
+typeset Calls = System.String.Join(string)
+typeset Controllers = Controller|Contoso.Orders.Order
+
+typeset Entity = Contoso.Orders.Order|Contoso.Orders.Line
+
+// A typeset is a value, so a bare name after 'where' stays a selector's.
+rule TS101 "A typeset alone after 'where'"
+    forbid reference type
+        where Entity
+
+// 'via' names a method.
+rule TS102 "A typeset after 'via'"
+    forbid reference System.String
+        via Entity
+
+// A typeset's value is on its line; only examples go under it.
+typeset Under = Contoso.Orders.Order
+    on property
+    inside class
+
+// 'any' alone is every symbol; a type argument writes any type as '_'.
+typeset Everything = any
+
+rule TS103 "A typeset whose value a type argument can't hold"
+    forbid reference System.Collections.Generic.List<Everything>

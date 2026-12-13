@@ -19,6 +19,7 @@ namespace Nosfy.Compiler.Binding
             File = new FileBinder(this);
             References = new ReferenceBinder(this);
             Selectors = new SelectorBinder(this);
+            Typesets = new TypesetBinder(this);
             Rules = new RuleBinder(this);
             Effects = new EffectBinder(this);
             Fixes = new FixBinder(this);
@@ -50,6 +51,8 @@ namespace Nosfy.Compiler.Binding
 
         public SelectorBinder Selectors { get; }
 
+        public TypesetBinder Typesets { get; }
+
         public RuleBinder Rules { get; }
 
         public EffectBinder Effects { get; }
@@ -61,13 +64,14 @@ namespace Nosfy.Compiler.Binding
         public ConditionBinder Conditions { get; }
 
         /// <summary>
-        /// The binding of <paramref name="unit"/>: the file, a selector or a rule binds on its own,
+        /// The binding of <paramref name="unit"/>: the file, a selector, a typeset or a rule binds on its own,
         /// and everything else binds inside one of them.
         /// </summary>
         public static Bound<BoundItem> Process(NosfyCompiler.BindingUnit unit, NosfyCompiler.Binding binding) => unit switch
         {
             NosfyGrammar.FileSyntax file => new BindSession(binding, "").File.Bind(file).Select(set => (BoundItem)set),
             NosfyGrammar.SelectorSyntax selector => new BindSession(binding, "").Selectors.Bind(selector).Select(condition => (BoundItem)condition),
+            NosfyGrammar.TypesetSyntax typeset => new BindSession(binding, "").Typesets.Bind(typeset).Select(condition => (BoundItem)condition),
             NosfyGrammar.RuleSyntax rule => new BindSession(binding, RuleBinder.RuleId(rule).Text).Rules.Bind(rule).Select(r => (BoundItem)r),
         };
     }

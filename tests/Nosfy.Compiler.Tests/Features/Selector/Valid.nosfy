@@ -48,6 +48,7 @@ selector Controller = base=Mvc.ControllerBase
 selector DataAccess
     is=any(Microsoft.EntityFrameworkCore.DbContext)|
         any(System.Data.IDbConnection)
+    access=public
 
     // A marked reference checks the symbol it refers to.
     example ```

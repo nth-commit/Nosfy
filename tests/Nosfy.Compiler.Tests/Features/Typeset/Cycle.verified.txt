@@ -1,0 +1,13 @@
+error NOSFY003 (5,16): 'Self' refers to itself; a typeset can't contain itself
+   5 | typeset Self = Self|Contoso.Orders.Order
+     |                ^^^^
+
+error NOSFY003 (8,39): 'Stored' refers to itself through 'Entity'; a typeset can't contain itself
+   8 | typeset Entity = Contoso.Orders.Order|Stored
+     |                                       ^^^^^^
+
+error NOSFY003 (11,51): 'Wrapped' refers to itself; a typeset can't contain itself
+  11 | typeset Wrapped = System.Collections.Generic.List<Wrapped>
+     |                                                   ^^^^^^^
+
+No analyzer generated.

@@ -16,7 +16,8 @@ namespace Nosfy.LanguageServer
     /// <summary>
     /// Nosfy for MiniDsl's language server: the generated compiler, read by
     /// <see cref="GeneratedLanguage"/>, with what only Nosfy knows: which names declare selectors
-    /// and rules, which name namespaces and types, and that a name in a condition can be a selector.
+    /// and rules, which name namespaces and types, and that a name in a condition can be a selector
+    /// or a typeset.
     /// Its check is the example runner's first two stages and the compiles of its third: the
     /// packages restore, the preludes compile, the names resolve, and each example's C# compiles.
     /// </summary>
@@ -87,6 +88,7 @@ namespace Nosfy.LanguageServer
                 SymbolKindOf = node => node.Kind switch
                 {
                     "Selector" => SymbolKind.Function,
+                    "Typeset" => SymbolKind.Enum,
                     "Rule" => SymbolKind.Class,
                     _ => null,
                 },
@@ -162,6 +164,7 @@ namespace Nosfy.LanguageServer
             return within switch
             {
                 "Selector" => ((TokenClass)SemanticTokenType.Function).With(SemanticTokenModifier.Declaration),
+                "Typeset" => ((TokenClass)SemanticTokenType.Type).With(SemanticTokenModifier.Declaration),
                 "Rule" => ((TokenClass)SemanticTokenType.EnumMember).With(SemanticTokenModifier.Declaration),
                 "Test" or "FixAction" when Previous(path[^1], token) == "custom" => SemanticTokenType.Method,
                 "NamePart" when IsSelectorName(path) => SemanticTokenType.Function,
@@ -186,14 +189,16 @@ namespace Nosfy.LanguageServer
         private static string? Previous(SyntaxNode node, SyntaxToken token) =>
             node.Tokens().TakeWhile(t => t != token).LastOrDefault()?.Text;
 
-        /// <summary>The file's selectors, which a name in a condition can refer to.</summary>
+        /// <summary>The file's selectors and typesets, which a name in a condition can refer to.</summary>
         private static IEnumerable<CompletionItem> Selectors(DocumentAnalysis analysis) =>
             Nodes(analysis.Root)
-                .Where(n => n.Kind == "Selector")
-                .Select(n => n.Tokens().FirstOrDefault(t => t.Kind == "Identifier")?.Text)
-                .OfType<string>()
-                .Distinct()
-                .Select(name => new CompletionItem { Label = name, Kind = CompletionItemKind.Function, Detail = "selector" });
+                .Where(n => n.Kind is "Selector" or "Typeset")
+                .Select(n => (Kind: n.Kind, Name: n.Tokens().FirstOrDefault(t => t.Kind == "Identifier")?.Text))
+                .Where(n => n.Name != null)
+                .GroupBy(n => n.Name)
+                .Select(n => n.First().Kind == "Typeset"
+                    ? new CompletionItem { Label = n.Key!, Kind = CompletionItemKind.Enum, Detail = "typeset" }
+                    : new CompletionItem { Label = n.Key!, Kind = CompletionItemKind.Function, Detail = "selector" });
 
         private static IEnumerable<SyntaxNode> Nodes(SyntaxNode node) =>
             node.Children.OfType<SyntaxNode>().SelectMany(Nodes).Prepend(node);

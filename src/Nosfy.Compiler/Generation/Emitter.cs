@@ -26,7 +26,9 @@ namespace Nosfy.Compiler.Generation
             source.AppendLine($"    public sealed partial class {Identifier(ruleSet.ClassName)} : {Engine}.RuleSetAnalyzer");
             source.AppendLine("    {");
 
-            // Selectors come first, each after the selectors it refers to, since static fields initialize in order.
+            // Selectors and typesets come first, each after those it refers to, since static fields
+            // initialize in order. A typeset is a named type test, which the engine holds as it holds
+            // a selector, so a typeset's examples find it by name as a selector's do.
             foreach (var selector in ruleSet.Selectors)
             {
                 source.AppendLine($"        private static readonly {Engine}.SymbolPredicate {SelectorField(selector.Name)} =");

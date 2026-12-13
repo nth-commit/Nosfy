@@ -203,7 +203,7 @@ rule OUT004 "Internal types stay with internal code and the composition root"
         }
         ```
 
-selector DataAccess = is=any(Contoso.Data.IConnection)
+typeset DataAccess = any(Contoso.Data.IConnection)
 
 selector Repository = declared_in=Contoso.**.Repositories
 
@@ -211,7 +211,7 @@ rule OUT005 "Connections are used by repositories"
     forbid reference type
         not inside any
             where is=Repository|DataAccess
-        where DataAccess
+        where is=DataAccess
 
     example "a service takes a connection; calling its members is no reference to the type" ```
         namespace Contoso.Orders

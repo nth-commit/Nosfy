@@ -14,6 +14,8 @@ namespace Nosfy.Compiler.Binding
 
         protected SelectorBinder Selectors => Session.Selectors;
 
+        protected TypesetBinder Typesets => Session.Typesets;
+
         protected RuleBinder Rules => Session.Rules;
 
         protected EffectBinder Effects => Session.Effects;

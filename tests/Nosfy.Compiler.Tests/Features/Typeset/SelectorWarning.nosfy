@@ -1,0 +1,31 @@
+target "net8.0"
+
+prelude ```
+    namespace Contoso.Orders
+    {
+        public class Order { }
+        public interface IHandler<T> { }
+    }
+    ```
+
+typeset Entity = Contoso.Orders.Order
+
+// A selector whose only filter is an 'is=' of types names a set of types: a warning suggests a typeset.
+selector DataAccess = is=any(System.Data.IDbConnection)|any(System.IO.Stream)
+selector Handlers
+    is=Contoso.Orders.IHandler<_>
+selector Texts = is=string|char
+selector Entities = is=Entity|base(Entity)
+
+// Not a list of types: a kind, a dotted name, which may name a namespace or a member, or a selector with another filter.
+selector Classes = is=class
+selector Named = is=Contoso.Orders.Order
+selector PublicStreams = is=any(System.IO.Stream) access=public
+selector NotStreams = is=not(any(System.IO.Stream))
+
+rule TSW001 "Uses the selectors"
+    forbid reference DataAccess|Handlers|Texts|Entities|Classes|Named|PublicStreams|NotStreams
+
+    example ```
+        class C { Contoso.Orders.[|Order|] M() => null; }
+        ```

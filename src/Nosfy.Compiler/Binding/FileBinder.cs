@@ -32,13 +32,13 @@ namespace Nosfy.Compiler.Binding
             // Only the first line can be a header.
             var problems = facts.MisplacedHeaders
                 .Select(FirstToken)
-                .Select(keyword => SyntaxError(keyword.Span, $"Expected 'alias', 'rule', 'selector', 'prelude', 'target', 'package' or 'assembly', found '{keyword.Text}'"))
+                .Select(keyword => SyntaxError(keyword.Span, $"Expected 'alias', 'rule', 'selector', 'typeset', 'prelude', 'target', 'package' or 'assembly', found '{keyword.Text}'"))
                 .ToList();
 
             // Errors about the file as a whole point at its namespace, or, without one, at its first alias or item.
             var headerSpan = header.Span ?? new TextSpan(
                 facts.AliasLines.Select(u => u.Node.Span.Start)
-                    .Concat(items.Where(i => i.Kind is Kind.Selector or Kind.Rule || (i.Kind is Kind.Prelude or Kind.Target or Kind.Package or Kind.Assembly && i.ErrorAtEnd() == null)).Select(i => i.Span.Start))
+                    .Concat(items.Where(i => i.Kind is Kind.Selector or Kind.Typeset or Kind.Rule || (i.Kind is Kind.Prelude or Kind.Target or Kind.Package or Kind.Assembly && i.ErrorAtEnd() == null)).Select(i => i.Span.Start))
                     .DefaultIfEmpty(0)
                     .Min(),
                 0);
@@ -60,15 +60,22 @@ namespace Nosfy.Compiler.Binding
                 problems.Add(Error(version.Span, $"Unknown language version {version.Text}; this compiler understands version 1"));
             }
 
-            // The facts kept the first of each alias and selector name; the file reports the rest.
+            // The facts kept the first of each alias, selector and typeset name; the file reports the rest.
             problems.AddRange(facts.Aliases.Errors.Concat(facts.Selectors.Errors));
             var examples = ExampleSetupBinder.Bind(items);
 
-            // Every selector binds, in file order, then every rule; a selector a condition refers to
-            // binds sooner. Each reports its own problems.
-            foreach (var selector in items.Where(i => i.Kind == Kind.Selector))
+            // Every selector and typeset binds, in file order, then every rule; one a condition
+            // refers to binds sooner. Each reports its own problems.
+            foreach (var named in items.Where(i => i.Kind is Kind.Selector or Kind.Typeset))
             {
-                Session.Binding.Read<BoundPredicate>(new NosfyGrammar.SelectorSyntax(selector));
+                if (named.Kind == Kind.Selector)
+                {
+                    Session.Binding.Read<BoundPredicate>(new NosfyGrammar.SelectorSyntax(named));
+                }
+                else
+                {
+                    Session.Binding.Read<BoundPredicate>(new NosfyGrammar.TypesetSyntax(named));
+                }
             }
 
             var bound = items

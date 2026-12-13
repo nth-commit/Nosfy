@@ -1,0 +1,11 @@
+target "net8.0"
+
+// A typeset that refers to itself, directly or through others, is an error at the use that
+// closes the loop.
+typeset Self = Self|Contoso.Orders.Order
+
+typeset Stored = Entity|Contoso.Orders.Note
+typeset Entity = Contoso.Orders.Order|Stored
+
+// The loop also closes through a type argument, where a typeset stands for its value.
+typeset Wrapped = System.Collections.Generic.List<Wrapped>

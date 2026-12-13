@@ -1,0 +1,13 @@
+error NOSFY003 (7,9): A selector is already named 'Entity'; selectors and typesets share their names, so this typeset needs a name of its own
+   7 | typeset Entity = Contoso.Orders.Order
+     |         ^^^^^^
+
+error NOSFY003 (9,9): A typeset named 'Line' is already defined
+   9 | typeset Line = Contoso.Orders.Note
+     |         ^^^^
+
+error NOSFY003 (10,9): An alias is already named 'Orders'; a typeset needs a name of its own
+  10 | typeset Orders = Contoso.Orders.Order
+     |         ^^^^^^
+
+No analyzer generated.

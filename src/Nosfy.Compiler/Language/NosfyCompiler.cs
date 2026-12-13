@@ -28,7 +28,7 @@ namespace Nosfy.Compiler.Language
         Binds = typeof(BoundItem),
         Context = typeof(FileFacts),
         Input = typeof(BindOptions),
-        BindingUnits = new[] { "File", "Selector", "Rule" })]
+        BindingUnits = new[] { "File", "Selector", "Typeset", "Rule" })]
     public static partial class NosfyCompiler
     {
         private static partial FileFacts Prepare(NosfyGrammar.FileSyntax root, BindOptions input) => FileFacts.Of(root, input);

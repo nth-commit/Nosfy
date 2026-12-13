@@ -1,4 +1,4 @@
-error NOSFY003 (2,22): No selector or alias is named 'Unknown'; write a symbol's full name, as in 'Contoso.Orders.Unknown', or declare a selector, as in 'selector Unknown = is=class'
+error NOSFY003 (2,22): No selector, typeset or alias is named 'Unknown'; write a symbol's full name, as in 'Contoso.Orders.Unknown', or declare a selector, as in 'selector Unknown = is=class'
    2 |     forbid reference Unknown
      |                      ^^^^^^^
 

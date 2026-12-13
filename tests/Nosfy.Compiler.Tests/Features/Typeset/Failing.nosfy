@@ -1,0 +1,30 @@
+target "net8.0"
+
+prelude ```
+    namespace Contoso.Orders
+    {
+        public class Order { public int Id { get; set; } }
+        public class Line { }
+    }
+    ```
+
+typeset Entity = Contoso.Orders.Order|Contoso.Orders.Line
+
+    // Only type declarations count, so a marked member fails.
+    example "a member marked" ```
+        public class Uses { Contoso.Orders.Order o; int Get() => o.[|Id|]; }
+        ```
+
+    // A marked type that isn't in the set fails, as for a selector.
+    example "a type marked that isn't a member" ```
+        namespace Contoso.Orders { public class [|Shipment|] { } }
+        ```
+
+    nonexample "members and other types in a nonexample" ```
+        public class Uses { Contoso.Orders.Line l; }
+        ```
+
+    // Members aren't checked, so a method with a member's name passes.
+    nonexample ```
+        public class Other { public void Order() { } }
+        ```

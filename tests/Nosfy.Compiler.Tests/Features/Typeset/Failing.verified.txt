@@ -1,0 +1,9 @@
+error NOSFY010 (14,5): Entity example "a member marked": A typeset holds types; mark only type declarations, and property Order.Id at 'Id' (1,60) isn't one
+  14 |     example "a member marked" ```
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY010 (19,5): Entity example "a type marked that isn't a member": expected Entity to match class Shipment at 'Shipment' (1,41), but it doesn't
+  19 |     example "a type marked that isn't a member" ```
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Examples: 2 passed, 2 failed.

@@ -273,7 +273,7 @@ namespace Nosfy.Compiler.Binding
 
         /// <summary>
         /// A name alone as a filter, as in `where Infrastructure`: a declared selector. Any other
-        /// name is an error that asks for `is=`.
+        /// name, a typeset's included, is an error that asks for `is=`.
         /// </summary>
         private Bound<BoundPredicate> BindSelectorFilter(NosfyGrammar.NameTestSyntax name)
         {
@@ -283,7 +283,15 @@ namespace Nosfy.Compiler.Binding
             {
                 if (Session.Facts.Selectors.ByName.ContainsKey(single.Text) && !Session.Facts.Aliases.Targets.ContainsKey(single.Text))
                 {
-                    return BindSingleName(single, part);
+                    return BindSingleName(single, part, ValuePlace.Symbol("is="));
+                }
+
+                // A typeset is a value, so a bare name after 'where' stays a selector's. This one
+                // check decides it: to read 'where Entity' as 'where is=Entity', bind the name here
+                // as the selector above does.
+                if (Session.Facts.Selectors.IsTypeset(single.Text, Session.Facts.Aliases))
+                {
+                    return Fail<BoundPredicate>(Error(single.Span, $"'{single.Text}' is a typeset, a set of types; write 'where is={single.Text}'"));
                 }
 
                 if (Session.Facts.Aliases.Targets.ContainsKey(single.Text) || ReferenceBinder.CSharpTypeNames.ContainsKey(single.Text))
@@ -319,7 +327,7 @@ namespace Nosfy.Compiler.Binding
                 case NosfyGrammar.NotSymbolSymbolAltSyntax { SymbolTest: { } operand }:
                     return BindSymbolTest(operand, place).Select(Not);
                 case NosfyGrammar.DeclaredInSymbolSymbolAltSyntax { SymbolTest: { } operand }:
-                    return CheckNegated(operand, "declared_in(", "not(declared_in(") ?? BindSymbolTest(operand, ValuePlace.Symbol("declared_in()"))
+                    return CheckNegated(operand, "declared_in(", "not(declared_in(") ?? BindSymbolTest(operand, ValuePlace.Symbol("declared_in()") with { InTypeset = place.InTypeset })
                         .Select(bound => (BoundPredicate)new BoundDeclaredInPredicate(bound));
                 case NosfyGrammar.VariableSymbolSymbolAltSyntax variable:
                     return Fail<BoundPredicate>(Error(span, $"A type variable such as '{EffectBinder.Written(variable.Node)}' stands for a type argument, as in 'IHandler<{EffectBinder.Written(variable.Node)}>'"));
@@ -327,25 +335,34 @@ namespace Nosfy.Compiler.Binding
                     return Fail<BoundPredicate>(Error(span, "'expression' is a place an occurrence can be written in, so it goes after a clause word: 'inside expression' or 'not inside expression'"));
                 case NosfyGrammar.SymbolKind:
                     var kind = alt.Node.Words();
+                    if (place.InTypeset && NotTypeKind(kind) is { } notType)
+                    {
+                        return Fail<BoundPredicate>(Error(span, $"A typeset holds types, and '{kind}' is {notType}{(notType == MemberKind ? "; for members, declare a selector" : "")}"));
+                    }
+
                     return (place.TestsType || place.TestsAttribute) && NotTypeKind(kind) is { } what
                         ? Fail<BoundPredicate>(Error(span, $"'{place.Key}' tests a type, and '{kind}' is {what}"))
                         : Of(new BoundKeywordPredicate(kind));
                 case NosfyGrammar.NameTestSyntax { Pattern: { } pattern } name:
-                    if ((place.TestsType || place.TestsAttribute) && name.Parameters is { } list)
+                    if ((place.TestsType || place.TestsAttribute || place.InTypeset) && name.Parameters is { } list)
                     {
-                        return Fail<BoundPredicate>(Error(list.Node.Span, $"A parameter list goes after a member's name, and '{place.Key}' tests a type"));
+                        return Fail<BoundPredicate>(Error(list.Node.Span, place.InTypeset
+                            ? "A parameter list goes after a member's name, and a typeset holds types"
+                            : $"A parameter list goes after a member's name, and '{place.Key}' tests a type"));
                     }
 
-                    return place.TestsAttribute ? BindAttributeName(pattern) : BindNameRef(pattern, name.Parameters);
+                    return place.TestsAttribute ? BindAttributeName(pattern, place) : BindNameRef(pattern, name.Parameters, place);
                 default:
                     return Bound<BoundPredicate>.Failed;
             }
         }
 
+        private const string MemberKind = "a kind of member";
+
         /// <summary>What a kind that isn't a kind of type is, as in "a kind of member"; null for a kind of type.</summary>
         internal static string? NotTypeKind(string kind) => kind switch
         {
-            "member" or "method" or "constructor" or "property" or "field" or "event" => "a kind of member",
+            "member" or "method" or "constructor" or "property" or "field" or "event" => MemberKind,
             "namespace" or "parameter" or "local" or "local_function" => "not a kind of type",
             _ => null,
         };
@@ -462,13 +479,13 @@ namespace Nosfy.Compiler.Binding
         /// selector, an alias, or a C# type keyword. A parameter list after it tests the member's
         /// parameters too.
         /// </summary>
-        private Bound<BoundPredicate> BindNameRef(NosfyGrammar.PatternSyntax pattern, NosfyGrammar.ParametersSyntax? parameters)
+        private Bound<BoundPredicate> BindNameRef(NosfyGrammar.PatternSyntax pattern, NosfyGrammar.ParametersSyntax? parameters, ValuePlace place)
         {
-            var name = BindName(pattern);
+            var name = BindName(pattern, place);
             return parameters == null ? name : name.Zip(BindParameters(parameters), (symbol, list) => All(ImmutableArray.Create(symbol, list)));
         }
 
-        private Bound<BoundPredicate> BindName(NosfyGrammar.PatternSyntax pattern)
+        private Bound<BoundPredicate> BindName(NosfyGrammar.PatternSyntax pattern, ValuePlace place)
         {
             var parts = pattern.PatternParts;
             if (parts.Count == 1)
@@ -482,7 +499,7 @@ namespace Nosfy.Compiler.Binding
                         // `_` is any type in a type argument or a parameter list only.
                         return Fail<BoundPredicate>(Error(any.Span, "'_' stands for any type in a type argument or a parameter list; for every symbol, write 'any'"));
                     case NosfyGrammar.NamePartSyntax { Identifier: { } single, GenericSuffix: null } part:
-                        return BindSingleName(single, part);
+                        return BindSingleName(single, part, place);
                     case NosfyGrammar.NamePartSyntax { Identifier: { } single } when !Session.Facts.Aliases.Targets.ContainsKey(single.Text):
                         return Fail<BoundPredicate>(Error(single.Span, $"'{single.Text}' is not qualified; write its full name, as in 'System.Collections.Generic.{pattern}', or shorten it with an alias"));
                 }
@@ -496,19 +513,34 @@ namespace Nosfy.Compiler.Binding
             return References.BindSymbol(parts.Select(p => p.Choice?.Value).OfType<NosfyGrammar.NamePartSyntax>().ToList(), pattern.Node.Span);
         }
 
-        /// <summary>A single name: a C# type keyword names that type, an alias the name it stands for, and any other name is a selector.</summary>
-        private Bound<BoundPredicate> BindSingleName(NosfyGrammar.IdentifierToken reference, NosfyGrammar.NamePartSyntax part)
+        /// <summary>
+        /// A single name: a C# type keyword names that type, an alias the name it stands for, and
+        /// any other name is a selector or a typeset. A typeset's value holds no selector, and
+        /// `via`, which names a method, takes no typeset.
+        /// </summary>
+        private Bound<BoundPredicate> BindSingleName(NosfyGrammar.IdentifierToken reference, NosfyGrammar.NamePartSyntax part, ValuePlace place)
         {
             if (ReferenceBinder.CSharpTypeNames.TryGetValue(reference.Text, out var metadataName))
             {
                 return Of(new BoundSymbolPredicate(metadataName, reference.Span, ImmutableArray<BoundName>.Empty));
             }
 
+            var aliased = Session.Facts.Aliases.Targets.ContainsKey(reference.Text);
+            if (!aliased && place.InTypeset && Session.Facts.Selectors.ByName.ContainsKey(reference.Text))
+            {
+                return Fail<BoundPredicate>(Error(reference.Span, $"'{reference.Text}' is a selector, which tests filters; a typeset holds type tests only. Write its type test here, or use 'is={reference.Text}' after 'where'"));
+            }
+
+            if (place.Key is "via" or "not via" && Session.Facts.Selectors.IsTypeset(reference.Text, Session.Facts.Aliases))
+            {
+                return Fail<BoundPredicate>(Error(reference.Span, $"'via' names a method; '{reference.Text}' is a set of types"));
+            }
+
             return Selectors.Refer(reference) switch
             {
-                (false, _) when Session.Facts.Aliases.Targets.ContainsKey(reference.Text) =>
+                (false, _) when aliased =>
                     References.BindSymbol(new[] { part }, reference.Span),
-                (false, _) => Fail<BoundPredicate>(Error(reference.Span, $"No selector or alias is named '{reference.Text}'; write a symbol's full name, as in 'Contoso.Orders.{reference.Text}', or declare a selector, as in 'selector {reference.Text} = is=class'")),
+                (false, _) => Fail<BoundPredicate>(Error(reference.Span, $"No selector, typeset or alias is named '{reference.Text}'; write a symbol's full name, as in 'Contoso.Orders.{reference.Text}', or declare a selector, as in 'selector {reference.Text} = is=class'")),
                 (true, { } loop) => Of(new BoundSelectorPredicate(reference.Text, reference.Span)).With(loop),
                 (true, null) => Of(new BoundSelectorPredicate(reference.Text, reference.Span)),
             };
@@ -518,18 +550,18 @@ namespace Nosfy.Compiler.Binding
         /// A name in `attribute=`: an attribute type, with the "Attribute" suffix optional, a
         /// pattern with wildcards over the attribute types' names, or a selector over them.
         /// </summary>
-        private Bound<BoundPredicate> BindAttributeName(NosfyGrammar.PatternSyntax pattern)
+        private Bound<BoundPredicate> BindAttributeName(NosfyGrammar.PatternSyntax pattern, ValuePlace place)
         {
             var parts = pattern.PatternParts;
             if (parts.Count == 1 && parts[0].Choice is NosfyGrammar.NamePartSyntax { Identifier: { } single, GenericSuffix: null }
                 && !Session.Facts.Aliases.Targets.ContainsKey(single.Text) && single.Text != "_")
             {
-                return BindName(pattern);
+                return BindName(pattern, place);
             }
 
             if (pattern.HasWildcards || parts.Count == 1 && parts[0].Choice is NosfyGrammar.NamePartSyntax { Identifier.Text: "_" })
             {
-                return BindName(pattern);
+                return BindName(pattern, place);
             }
 
             return References.BindAttributeType(pattern).Select(type => (BoundPredicate)new BoundAttributeTypePredicate(type));
@@ -639,8 +671,12 @@ namespace Nosfy.Compiler.Binding
     /// <param name="Key">The key or function before it, for errors, as in "return=".</param>
     /// <param name="TestsType">Whether it tests a type, so a member kind or a parameter list is an error.</param>
     /// <param name="TestsAttribute">Whether it tests an attribute's type, so a name may leave out the "Attribute" suffix.</param>
-    internal readonly record struct ValuePlace(string Key, bool TestsType, bool TestsAttribute)
+    /// <param name="InTypeset">Whether it is in a typeset's value, which holds no selector and no kind of member.</param>
+    internal readonly record struct ValuePlace(string Key, bool TestsType, bool TestsAttribute, bool InTypeset = false)
     {
+        /// <summary>A typeset's value, after its '='.</summary>
+        public static ValuePlace Typeset => new ValuePlace("typeset", true, false, true);
+
         public static ValuePlace Symbol(string key) => new ValuePlace(key, false, false);
 
         public static ValuePlace Type(string key) => new ValuePlace(key, true, false);

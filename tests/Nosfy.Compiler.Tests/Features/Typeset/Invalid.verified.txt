@@ -1,0 +1,37 @@
+error NOSFY003 (6,19): A typeset holds types, and 'method' is a kind of member; for members, declare a selector
+   6 | typeset Members = method
+     |                   ^^^^^^
+
+error NOSFY003 (7,18): A typeset holds types, and 'namespace' is not a kind of type
+   7 | typeset Spaces = namespace
+     |                  ^^^^^^^^^
+
+error NOSFY003 (8,35): A parameter list goes after a member's name, and a typeset holds types
+   8 | typeset Calls = System.String.Join(string)
+     |                                   ^^^^^^^^
+
+error NOSFY003 (9,23): 'Controller' is a selector, which tests filters; a typeset holds type tests only. Write its type test here, or use 'is=Controller' after 'where'
+   9 | typeset Controllers = Controller|Contoso.Orders.Order
+     |                       ^^^^^^^^^^
+
+error NOSFY003 (16,15): 'Entity' is a typeset, a set of types; write 'where is=Entity'
+  16 |         where Entity
+     |               ^^^^^^
+
+error NOSFY003 (21,13): 'via' names a method; 'Entity' is a set of types
+  21 |         via Entity
+     |             ^^^^^^
+
+error NOSFY003 (25,5): 'on' lines belong to a scan, whose value is '$T' alone
+  25 |     on property
+     |     ^^
+
+error NOSFY003 (26,5): A typeset's types are on its line, after '=', and only its examples go under it
+  26 |     inside class
+     |     ^^^^^^
+
+error NOSFY003 (32,54): Typeset 'Everything' can't stand in a type argument here, since its value can't: a type argument writes any type as '_'; 'any' alone stands for every symbol, after 'is=' or on an occurrence's or clause's line
+  32 |     forbid reference System.Collections.Generic.List<Everything>
+     |                                                      ^^^^^^^^^^
+
+No analyzer generated.

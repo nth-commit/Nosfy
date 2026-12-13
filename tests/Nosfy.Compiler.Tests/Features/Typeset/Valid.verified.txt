@@ -1,0 +1,53 @@
+reported TS001 (warning) (49,36): A typeset after 'reference'
+  49 |         class C { Contoso.Orders.[|Order|] M() => null; }
+     |                                    ^^^^^
+
+reported TS002 (warning) (60,36): A typeset in a type argument
+  60 |         class C : Contoso.Orders.[|IHandler<Contoso.Orders.Note>|] { }
+     |                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+reported TS003 (warning) (71,36): A typeset in 'not()' in a type argument
+  71 |         class C : Contoso.Orders.[|IHandler<string>|] { }
+     |                                    ^^^^^^^^^^^^^^^^
+
+reported TS004 (warning) (87,27): A typeset in a parameter list
+  87 |             void M() => [|Take|](1, null);
+     |                           ^^^^
+
+reported TS005 (warning) (105,42): A typeset after 'type=' and 'return='
+ 105 |         class C { Contoso.Orders.Order [|o|]; }
+     |                                          ^
+
+reported TS006 (warning) (118,59): A typeset after 'return='
+ 118 |         class C { System.Threading.Tasks.ValueTask<int> [|Get|]() => default; }
+     |                                                           ^^^
+
+reported TS007 (warning) (133,27): A typeset after 'attribute='
+ 133 |             void M() => [|Old|]();
+     |                           ^^^
+
+reported TS008 (warning) (142,57): A typeset after 'base=' and 'declared_in='
+ 142 |         class C { void M(Contoso.Orders.Order o) => o.[|Ship|](); }
+     |                                                         ^^^^
+
+reported TS009 (warning) (150,85): A typeset on a clause line
+ 150 |         namespace Contoso.Orders { public partial class Line { void M() => System.[|Console|].WriteLine(); } }
+     |                                                                                     ^^^^^^^
+
+reported TS010 (warning) (161,57): A typeset on a side of a conversion
+ 161 |         class C { object M(Contoso.Orders.Order o) => [|o|]; }
+     |                                                         ^
+
+reported TS011 (warning) (168,36): A selector that uses a typeset
+ 168 |         class C { Contoso.Orders.[|Order|] M() => null; }
+     |                                    ^^^^^
+
+matched Entity (25,46): class Order
+  25 |         public class Uses { Contoso.Orders.[|Order|] o; Contoso.Orders.[|Line|] l; }
+     |                                              ^^^^^
+
+matched Entity (25,74): class Line
+  25 |         public class Uses { Contoso.Orders.[|Order|] o; Contoso.Orders.[|Line|] l; }
+     |                                                                          ^^^^
+
+Examples: 20 passed, 0 failed.

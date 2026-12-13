@@ -9,7 +9,7 @@ assembly "Contoso.Orders"
 selector Legacy = is=Contoso.Orders.LegacyOrder|Orders.OldOrder
 
 // 'IHandler<..>' above covers IHandler at every arity.
-selector Handlers = is=Contoso.IHandler<_>|Contoso.IHandler<_, _>
+typeset Handlers = Contoso.IHandler<_>|Contoso.IHandler<_, _>
 
 rule ASM001 "No legacy orders"
     forbid reference type

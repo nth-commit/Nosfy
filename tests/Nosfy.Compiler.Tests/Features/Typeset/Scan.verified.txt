@@ -1,0 +1,17 @@
+error NOSFY002 (4,18): A typeset that scans, as in 'typeset Entity = $T' with 'on' lines under it, is not supported by this version of the rules compiler; list the types, as in 'typeset Entity = Contoso.Order|Contoso.Line'
+   4 | typeset Entity = $T
+     |                  ^^
+
+error NOSFY003 (9,17): A scan's value is '$T' alone; combine sets in another typeset, as 'typeset Stored = Entity|OwnedType'
+   9 | typeset Mixed = $T|Contoso.Orders.Order
+     |                 ^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (13,5): 'on' lines belong to a scan, whose value is '$T' alone
+  13 |     on property
+     |     ^^
+
+error NOSFY002 (16,50): A type variable in a typeset is not supported by this version of the rules compiler
+  16 | typeset Nested = System.Collections.Generic.List<$T>
+     |                                                  ^^
+
+No analyzer generated.

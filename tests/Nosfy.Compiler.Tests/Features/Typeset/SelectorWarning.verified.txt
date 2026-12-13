@@ -1,0 +1,21 @@
+warning NOSFY007 (14,10): 'DataAccess' only lists types; declare it as 'typeset DataAccess = any(System.Data.IDbConnection)|any(System.IO.Stream)'
+  14 | selector DataAccess = is=any(System.Data.IDbConnection)|any(System.IO.Stream)
+     |          ^^^^^^^^^^
+
+warning NOSFY007 (15,10): 'Handlers' only lists types; declare it as 'typeset Handlers = Contoso.Orders.IHandler<_>'
+  15 | selector Handlers
+     |          ^^^^^^^^
+
+warning NOSFY007 (17,10): 'Texts' only lists types; declare it as 'typeset Texts = string|char'
+  17 | selector Texts = is=string|char
+     |          ^^^^^
+
+warning NOSFY007 (18,10): 'Entities' only lists types; declare it as 'typeset Entities = Entity|base(Entity)'
+  18 | selector Entities = is=Entity|base(Entity)
+     |          ^^^^^^^^
+
+reported TSW001 (warning) (30,36): Uses the selectors
+  30 |         class C { Contoso.Orders.[|Order|] M() => null; }
+     |                                    ^^^^^
+
+Examples: 1 passed, 0 failed.

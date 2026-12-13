@@ -1,0 +1,16 @@
+target "net8.0"
+
+// The scan form, a type variable alone with 'on' lines under it, is reserved for a later version.
+typeset Entity = $T
+    on property
+        where type=Microsoft.EntityFrameworkCore.DbSet<$T>
+
+// A scan's value is '$T' alone.
+typeset Mixed = $T|Contoso.Orders.Order
+
+// 'on' lines belong to a scan.
+typeset Listed = Contoso.Orders.Order
+    on property
+
+// A type variable can't stand inside a typeset's value.
+typeset Nested = System.Collections.Generic.List<$T>

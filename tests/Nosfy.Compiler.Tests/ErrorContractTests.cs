@@ -132,7 +132,7 @@ namespace Nosfy.Compiler.Tests
 
             var result = Parser.Parse(text);
 
-            Assert.Equal(new[] { "NOSFY001 1:1 'ruleset' Expected 'namespace', 'alias', 'rule', 'selector', 'prelude', 'target', 'package' or 'assembly', found identifier 'ruleset'" }, Describe(text, result));
+            Assert.Equal(new[] { "NOSFY001 1:1 'ruleset' Expected 'namespace', 'alias', 'rule', 'selector', 'typeset', 'prelude', 'target', 'package' or 'assembly', found identifier 'ruleset'" }, Describe(text, result));
             Assert.Equal("BAD1", Assert.Single(result.File.Rules).Identifier!.Text);
         }
 
@@ -162,7 +162,7 @@ namespace Nosfy.Compiler.Tests
             "NOSFY001 2:5 '' Expected '=' and a filter, as in 'selector Handler = is=class', or lines of filters indented under the selector")]
         [InlineData(
             "rule BAD1 \"Title\"\n    forbid reference System.Console\nnamespace Contoso\n",
-            "NOSFY001 3:1 'namespace' Expected 'alias', 'rule', 'selector', 'prelude', 'target', 'package' or 'assembly', found 'namespace'")]
+            "NOSFY001 3:1 'namespace' Expected 'alias', 'rule', 'selector', 'typeset', 'prelude', 'target', 'package' or 'assembly', found 'namespace'")]
         public void A_selectors_or_files_line_out_of_place_is_one_error(string text, string expected)
         {
             Assert.Equal(new[] { expected }, Describe(text, ParserTests.SyntaxErrors(text)));
