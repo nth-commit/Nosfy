@@ -10,7 +10,7 @@ namespace Nosfy.Compiler.Binding
 {
     /// <summary>
     /// Type variables, as in <c>IHandler&lt;$T&gt;</c>: where a file writes them, and where they
-    /// may stand. A `require base=X` binds them in the `base=` filters of the `where` lines of its
+    /// may stand. A `require base X` binds them in the `base=` filters of the `where` lines of its
     /// `on`, and X uses them. They stand nowhere else yet.
     /// </summary>
     internal static class TypeVariables

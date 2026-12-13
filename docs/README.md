@@ -5,7 +5,7 @@
 | [Files and layout](files.md) | The header, aliases, target, packages, assemblies, preludes, indentation, lexical elements and the grammar notation |
 | [Rules](rules.md) | Rule IDs, settings, message placeholders, effects, occurrences, `forbid`, `require`, type variables, references, conversions, diagnostic locations and cases |
 | [Conditions](conditions.md) | Filters and `where` lines, values, symbol tests (`any()`, `base()`, `not()`, `declared_in()`), symbol names, type arguments, name resolution, patterns, parameter lists, kinds, modifiers, attributes, `base=`, `declared_in=`, `return=`, clauses (`on`, `inside`, `not inside`, `via`, `where`) and selectors |
-| [Names and files](names-and-files.md) | Name facets (`prefix=`, `suffix=`, `word=`, `capitalization=`), `{expected}`, and `file=` |
+| [Names and files](names-and-files.md) | Name facets (`name_prefix=`, `name_suffix=`, `name_word=`, `name_case=`), `{expected}`, and `file=` |
 | [Fixes](fixes.md) | Derived fixes, fix actions, templates, TODO markers and fix-all |
 | [Examples](examples.md) | Rule, fix and selector examples, and when they run |
 | [Custom code](custom.md) | `custom=` filters and `custom` fixes written in C# |

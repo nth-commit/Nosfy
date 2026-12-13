@@ -210,7 +210,7 @@ namespace Nosfy.Engine
 
     /// <summary>
     /// Removes attributes, and their brackets when no other attribute is left in them. The fix
-    /// derived from `forbid attribute=A` removes the flagged attribute; `remove attribute=A`
+    /// derived from `forbid attribute A` removes the flagged attribute; `remove attribute=A`
     /// removes each A on a declaration, and `remove attribute=any(A)` each attribute derived from it too.
     /// </summary>
     public sealed class RemoveAttributeFix : FixAction

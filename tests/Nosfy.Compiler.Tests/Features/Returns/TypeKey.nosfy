@@ -7,7 +7,7 @@ target "net8.0"
 // only for the kinds it tests.
 
 rule TYK001 "Boolean properties read as questions"
-    require prefix="Is"
+    require name_prefix "Is"
         on property
         where type=bool
 
@@ -20,7 +20,7 @@ rule TYK001 "Boolean properties read as questions"
         ```
 
 rule TYK002 "On members, 'return=' tests the methods alone"
-    require prefix="Is"
+    require name_prefix "Is"
         on member
         where return=bool
 
@@ -45,12 +45,12 @@ rule TYK003 "Events of a handler type"
         ```
 
 rule TYK004 "'return=' on properties"
-    require prefix="Is"
+    require name_prefix "Is"
         on property
         where return=bool
 
 rule TYK005 "'type=' on methods"
-    require suffix="Async"
+    require name_suffix "Async"
         on method
         where type=System.Threading.Tasks.Task
 

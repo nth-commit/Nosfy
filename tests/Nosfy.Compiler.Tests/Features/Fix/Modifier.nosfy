@@ -6,7 +6,7 @@
 // Where a rule flags references, it is the member around the reference, or its type with `to type` or `from type`.
 
 rule MOD001 "Public classes are sealed"
-    require modifier=sealed
+    require modifier sealed
         on class
             where access=public
 
@@ -42,9 +42,9 @@ rule MOD002 "No Console in static code"
             ```
 
 rule MOD003 "Nested helpers are private protected"
-    require access=private_protected
+    require access private_protected
         on class
-            where is=nested suffix="Helper"
+            where is=nested name_suffix="Helper"
 
     fix "Make {declaration} private protected"
         add access=private_protected
@@ -63,9 +63,9 @@ rule MOD003 "Nested helpers are private protected"
             ```
 
 rule MOD004 "Nested caches are private"
-    require access=private
+    require access private
         on class
-            where suffix="Cache"
+            where name_suffix="Cache"
 
     fix "Make {declaration} private"
         remove access=private_protected

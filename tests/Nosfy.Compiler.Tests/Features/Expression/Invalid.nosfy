@@ -8,7 +8,7 @@ rule BAD001 "Expression among the reference's tests"
         expression
 
 rule BAD002 "Expression with an attribute occurrence"
-    forbid attribute=System.ObsoleteAttribute
+    forbid attribute System.ObsoleteAttribute
         on method
         inside expression
 

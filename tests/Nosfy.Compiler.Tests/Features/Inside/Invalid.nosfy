@@ -21,7 +21,7 @@ rule INS007 "A clause outside an effect"
     forbid reference System.Console
     inside method
 
-selector Controller = is=class suffix="Controller"
+selector Controller = is=class name_suffix="Controller"
 
 rule INS009 "A filter on inside's line"
     forbid reference System.Console

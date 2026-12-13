@@ -24,7 +24,7 @@ selector ConcretePublic = is=class not modifier=abstract access=public
         internal class Helper { }
         ```
 
-selector InterfaceNamed = prefix="I" capitalization=pascal_case
+selector InterfaceNamed = name_prefix="I" name_case=pascal_case
 
 selector NotInterfaceNamed = is=type not InterfaceNamed
 
@@ -161,8 +161,8 @@ selector NotAPredicate
 // Negated name tests each hold: a name that matches neither.
 selector NeitherName
     is=class
-    not prefix="I"
-    not suffix="Impl"
+    not name_prefix="I"
+    not name_suffix="Impl"
 
     example ```
         public class [|Orders|] { }

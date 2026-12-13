@@ -67,9 +67,9 @@ namespace Nosfy.Compiler.Language
         ///     inside class
         ///         where is=Controller
         ///
-        /// require base=System.IDisposable
+        /// require base System.IDisposable
         ///     on class
-        ///     where suffix="Connection"
+        ///     where name_suffix="Connection"
         /// </code>
         /// </para>
         /// <para>
@@ -129,7 +129,7 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// The declaration's name, by its facets: <c>prefix="I" capitalization=pascal_case</c>.
+        /// The declaration's name, by its facets: <c>name_prefix="I" name_case=pascal_case</c>.
         /// A <c>require</c> reports a name that fails them, and <c>{expected}</c>
         /// prints a name that would pass. A <c>forbid</c> reports a name that
         /// passes them. Names the code's author doesn't choose are skipped.
@@ -139,7 +139,7 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// The keyword as the declaration writes it. <c>require modifier=K</c>
+        /// The keyword as the declaration writes it. <c>require modifier K</c>
         /// tests only declarations where C# allows K and doesn't imply it. As
         /// an occurrence it takes one keyword.
         /// </remarks>
@@ -149,7 +149,7 @@ namespace Nosfy.Compiler.Language
 
         /// <remarks>
         /// Each attribute of the class on a declaration:
-        /// <c>forbid attribute=System.Obsolete</c>. <c>attribute=any(A)</c> counts
+        /// <c>forbid attribute System.Obsolete</c>. <c>attribute=any(A)</c> counts
         /// the attributes deriving from A too. One attribute. As in C#, the name
         /// may leave out the "Attribute" suffix.
         /// </remarks>
@@ -159,7 +159,7 @@ namespace Nosfy.Compiler.Language
 
         /// <remarks>
         /// The document a top-level type is declared in, by a glob over its
-        /// name without directories: <c>require file="{name}.cs"</c>. <c>{name}</c>
+        /// name without directories: <c>require file "{name}.cs"</c>. <c>{name}</c>
         /// is the type's simple name without arity. One glob.
         /// </remarks>
         public sealed partial class FilePartPartSyntax
@@ -342,16 +342,16 @@ namespace Nosfy.Compiler.Language
 
         /// <remarks>
         /// <code>
-        /// prefix="P"                 the name starts with P
-        /// suffix="S"                 the name ends with S
-        /// word="W"                   the name has W as a whole word
-        /// capitalization=pascal_case the name, without its prefix and
+        /// name_prefix="P"                 the name starts with P
+        /// name_suffix="S"                 the name ends with S
+        /// name_word="W"                   the name has W as a whole word
+        /// name_case=pascal_case the name, without its prefix and
         ///                            suffix, has that style
         /// </code>
         /// Each facet takes alternatives separated by <c>|</c>:
-        /// <c>prefix="Is"|"Has"|"Can"</c>. A name has each facet once. Prefix
+        /// <c>name_prefix="Is"|"Has"|"Can"</c>. A name has each facet once. Prefix
         /// and suffix come off before capitalization is checked, so
-        /// <c>prefix="I" capitalization=pascal_case</c> accepts IRepository and
+        /// <c>name_prefix="I" name_case=pascal_case</c> accepts IRepository and
         /// rejects Item. See docs/names-and-files.md.
         /// </remarks>
         public sealed partial class FacetSyntax
@@ -407,15 +407,15 @@ namespace Nosfy.Compiler.Language
         /// <code>
         /// require [A]           -&gt;  add the attribute A
         /// forbid [A]            -&gt;  remove [A]
-        /// require modifier=K    -&gt;  add K
-        /// require access=A      -&gt;  replace the access keywords with A
-        /// forbid modifier=K     -&gt;  remove K
+        /// require modifier K    -&gt;  add K
+        /// require access A      -&gt;  replace the access keywords with A
+        /// forbid modifier K     -&gt;  remove K
         /// require &lt;facets&gt;     -&gt;  rename to {expected}; one code action
         ///                           per alternative when a facet has
         ///                           several
-        /// forbid prefix=P       -&gt;  rename without the prefix
-        /// forbid suffix=S       -&gt;  rename without the suffix
-        /// require file=F        -&gt;  rename the document to {expected}
+        /// forbid name_prefix P       -&gt;  rename without the prefix
+        /// forbid name_suffix S       -&gt;  rename without the suffix
+        /// require file F        -&gt;  rename the document to {expected}
         /// </code>
         /// Other effects have no derived fix and need a FixAction.
         /// </para>
@@ -502,7 +502,7 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// A type variable, as in IHandler&lt;$T&gt;. A <c>require base=</c> binds
+        /// A type variable, as in IHandler&lt;$T&gt;. A <c>require base </c> binds
         /// it in the <c>base=</c> filters that test its declaration, and the
         /// occurrence and <c>{$T}</c> use the bound type. Anywhere else it is
         /// not supported yet (NOSFY002).

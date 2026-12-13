@@ -95,8 +95,8 @@ namespace Nosfy.Compiler.Binding
         /// <summary>
         /// The {expected} placeholder is what a `require` asks for: the name or file that would
         /// pass, the keyword, the attribute or the base type. Only such an effect's message and
-        /// fix titles may hold it, and the title of a fix derived from a `forbid prefix=` or
-        /// `forbid suffix=`, which gives the new name.
+        /// fix titles may hold it, and the title of a fix derived from a `forbid name_prefix` or
+        /// `forbid name_suffix`, which gives the new name.
         /// </summary>
         /// <param name="text">The message or fix title; null for none.</param>
         /// <param name="effect">The effect it reports for.</param>
@@ -109,7 +109,7 @@ namespace Nosfy.Compiler.Binding
                 return null;
             }
 
-            var forbid = what == "fix title" ? ", or the new name of a fix derived from 'forbid prefix=' or 'forbid suffix='" : "";
+            var forbid = what == "fix title" ? ", or the new name of a fix derived from 'forbid name_prefix=' or 'forbid name_suffix='" : "";
             return Error(text.Value.Span, $"The '{{expected}}' placeholder is what a 'require' asks for{forbid}, and this {what} is for a {owner} that flags {EffectBinder.Flags(effect)}");
         }
 

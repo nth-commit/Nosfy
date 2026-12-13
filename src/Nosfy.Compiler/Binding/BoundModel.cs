@@ -227,7 +227,7 @@ namespace Nosfy.Compiler.Binding
     public sealed record BoundForbidConversion(BoundPredicate Source, BoundPredicate Target, BoundPredicate Occurrence);
 
     /// <summary>
-    /// `forbid attribute=T`, where the occurrence is the attribute. <paramref name="Declaration"/>
+    /// `forbid attribute T`, where the occurrence is the attribute. <paramref name="Declaration"/>
     /// tests the declaration the attribute is attached to, and its `inside` starts at that declaration.
     /// </summary>
     public sealed record BoundForbidAttribute(BoundAttributeType Attribute, BoundPredicate Declaration);
@@ -241,11 +241,11 @@ namespace Nosfy.Compiler.Binding
     /// <summary>`require modifier M`: each declaration that matches, and could spell the keyword, spells it.</summary>
     public sealed record BoundRequireModifier(string Keyword, BoundPredicate Declaration);
 
-    /// <summary>`require attribute=T`: each declaration that matches, and could carry the attribute, has it.</summary>
+    /// <summary>`require attribute T`: each declaration that matches, and could carry the attribute, has it.</summary>
     public sealed record BoundRequireAttribute(BoundAttributeType Attribute, BoundPredicate Declaration);
 
     /// <summary>
-    /// `require base=X`: each declaration that matches, and could have a base class or interface,
+    /// `require base X`: each declaration that matches, and could have a base class or interface,
     /// has one, at any depth, that matches <paramref name="Type"/>.
     /// </summary>
     /// <param name="Type">X: tests each base type on its own.</param>
@@ -279,13 +279,13 @@ namespace Nosfy.Compiler.Binding
     public sealed record BoundRequireName(BoundNameShape Name, BoundPredicate Declaration);
 
     /// <summary>
-    /// `forbid file="G"`: each declaration of a top-level type that matches, in a document whose
+    /// `forbid file "G"`: each declaration of a top-level type that matches, in a document whose
     /// name matches the glob.
     /// </summary>
     public sealed record BoundForbidFile(string Glob, BoundPredicate Declaration);
 
     /// <summary>
-    /// `require file="G"`: each top-level type that matches has a declaration in a document whose
+    /// `require file "G"`: each top-level type that matches has a declaration in a document whose
     /// name matches the glob, which has no wildcards.
     /// </summary>
     public sealed record BoundRequireFile(string Glob, BoundPredicate Declaration);
@@ -295,7 +295,7 @@ namespace Nosfy.Compiler.Binding
     /// <param name="Suffixes">The suffix's alternatives; empty for no `suffix`.</param>
     /// <param name="Cases">The capitalization's alternatives, each a Nosfy.Engine.NameCase member name; empty for no `capitalization`.</param>
     /// <param name="Words">The word's alternatives; empty for no `word`.</param>
-    public sealed record BoundNameShape(ImmutableArray<string> Prefixes, ImmutableArray<string> Suffixes, ImmutableArray<string> Cases, ImmutableArray<string> Words);
+    public sealed record BoundNameShape(ImmutableArray<string> Prefixes, ImmutableArray<string> Suffixes, ImmutableArray<string> Cases, ImmutableArray<string> Words, ImmutableArray<string> Names);
 
     /// <summary>An attribute type's name, which may leave out the "Attribute" suffix.</summary>
     /// <param name="Reference">As for <see cref="BoundSymbolPredicate.Reference"/>.</param>

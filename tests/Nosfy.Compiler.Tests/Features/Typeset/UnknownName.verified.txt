@@ -7,7 +7,7 @@ error NOSFY003 (10,22): No typeset, selector or alias is named 'UnknownReturn'; 
      |                      ^^^^^^^^^^^^^
 
 error NOSFY003 (13,18): No typeset, selector or alias is named 'UnknownBase'; write a type's full name, as in 'Contoso.Orders.UnknownBase', or declare a typeset, as in 'typeset UnknownBase = Contoso.Orders.A|Contoso.Orders.B'
-  13 |     require base=UnknownBase
+  13 |     require base UnknownBase
      |                  ^^^^^^^^^^^
 
 error NOSFY003 (18,25): No typeset, selector or alias is named 'UnknownAttribute'; write a type's full name, as in 'Contoso.Orders.UnknownAttribute', or declare a typeset, as in 'typeset UnknownAttribute = Contoso.Orders.A|Contoso.Orders.B'

@@ -36,7 +36,7 @@ selector SpelledSealed = modifier=sealed
 rule MOD001 "Sealed as written"
     message "{declaration} spells '{modifier}'"
 
-    forbid modifier=sealed
+    forbid modifier sealed
 
     example "the occurrence is the keyword" ```
         public [|sealed|] class Order { }
@@ -59,7 +59,7 @@ rule MOD001 "Sealed as written"
         ```
 
 rule MOD002 "Partial types outside generated code"
-    forbid modifier=partial
+    forbid modifier partial
         on type
         not inside Contoso.Generated
 
@@ -88,7 +88,7 @@ rule MOD002 "Partial types outside generated code"
         ```
 
 rule MOD003 "Static fields"
-    forbid modifier=static
+    forbid modifier static
         on field
 
     example "a field's variables share its modifiers, and the keyword is reported once" ```

@@ -169,7 +169,7 @@ rule ARCH002 "Request handlers must be sealed"
     severity warning
     message "{declaration} handles requests and must be sealed"
 
-    require modifier=sealed
+    require modifier sealed
         on Handler
 
     example "an unsealed handler" ```
@@ -190,7 +190,7 @@ rule ARCH002 "Request handlers must be sealed"
 rule ARCH003 "[ApiController] belongs on controllers only"
     severity error
 
-    forbid attribute=any(Mvc.ApiController)
+    forbid attribute any(Mvc.ApiController)
         not inside Controller
 
     example "on a plain class" ```

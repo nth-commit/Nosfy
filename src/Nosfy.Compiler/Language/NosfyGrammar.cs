@@ -52,8 +52,8 @@ namespace Nosfy.Compiler.Language
             Kind.Filters or Kind.FilterChain or Kind.Filter or Kind.FilterLine or Kind.SelectorItem => AFilter,
             Kind.Subjects => "a kind or a name, such as 'class' or 'Contoso.Domain.*'",
             Kind.SymbolTest or Kind.SymbolAlt => "a value, such as a kind, a name or 'any(System.Exception)'",
-            Kind.Occurrence => "what the effect flags: 'reference', 'conversion', 'attribute=', 'modifier=', a name test such as 'suffix=\"Async\"', 'file=' or 'base='",
-            Kind.Part => "a part of a declaration: 'attribute=', 'modifier=', a name test such as 'suffix=\"Async\"', 'file=' or 'base='",
+            Kind.Occurrence => "what the effect flags: 'reference', 'conversion', 'attribute=', 'modifier=', a name test such as 'name_suffix=\"Async\"', 'file=' or 'base='",
+            Kind.Part => "a part of a declaration: 'attribute=', 'modifier=', a name test such as 'name_suffix=\"Async\"', 'file=' or 'base='",
             Kind.EffectBlock => "the clauses, one per line, indented on the lines below",
             Kind.Clause or Kind.ClauseWord => "a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where'",
             Kind.File => "'namespace', 'alias', 'rule', 'selector', 'typeset', 'prelude', 'target', 'package' or 'assembly'",
@@ -65,7 +65,7 @@ namespace Nosfy.Compiler.Language
             Kind.Template => "a new name in quotes, C# between backticks, or a code block",
             Kind.Modifier => "'modifier=' or 'access='",
             Kind.Capitalization => "pascal_case, camel_case, all_upper, all_lower or first_word_upper",
-            Kind.Facet => "'prefix=', 'suffix=', 'word=' or 'capitalization='",
+            Kind.Facet => "'name_prefix=', 'name_suffix=', 'name_word=' or 'name_case='",
             Kind.Literals => "a string, as in \"Async\"",
             Kind.PatternPart => "a name",
 
@@ -177,8 +177,7 @@ namespace Nosfy.Compiler.Language
             {
                 report = report.With(report.Span, $"{report.Message}; a type variable such as '$T' stands for a type argument, as in 'IHandler<$T>'");
             }
-            else if (error.At is Position.Facet_Prefix_Equals or Position.Facet_Suffix_Equals or Position.Facet_Word_Equals or Position.Facet_Capitalization_Equals
-                    or Position.Part_File_Equals or Position.Part_Modifier_Equals or Position.Part_Access_Equals or Position.Part_Attribute_Equals or Position.Part_Base_Equals
+            else if (error.At is Position.Facet_Name_Equals or Position.Facet_NamePrefix_Equals or Position.Facet_NameSuffix_Equals or Position.Facet_NameWord_Equals or Position.Facet_NameCase_Equals
                     or Position.Filter_Modifier_Equals or Position.Filter_Access_Equals or Position.Filter_File_Equals or Position.Filter_Is_Equals or Position.Filter_Attribute_Equals
                     or Position.Filter_Return_Equals or Position.Filter_Type_Equals or Position.Filter_Base_Equals or Position.Filter_DeclaredIn_Equals or Position.Filter_Parameters_Equals or Position.Filter_Custom_Equals
                     or Position.FileName_Equals or Position.Package_Equals or Position.PreludeAssembly_Equals
@@ -186,7 +185,7 @@ namespace Nosfy.Compiler.Language
             {
                 var value = key.Text switch
                 {
-                    "capitalization" => "pascal_case",
+                    "name_case" => "pascal_case",
                     "file" => "\"{name}.cs\"",
                     "version" => "\"8.0.0\"",
                     "assembly" => "\"Contoso.Clocks\"",
@@ -215,7 +214,7 @@ namespace Nosfy.Compiler.Language
                 && error.Path.LastOrDefault(n => n.Kind == Kind.Effect) is { } effect && TreeReading.FirstLeaf(effect)?.Token.Text is { } verb)
             {
                 report = report.With(report.Span, verb == "require"
-                    ? "A 'require' needs the part each declaration must have on its line, as in 'require modifier=sealed', with 'on class' under it"
+                    ? "A 'require' needs the part each declaration must have on its line, as in 'require modifier sealed', with 'on class' under it"
                     : "A 'forbid' needs what it forbids on its line, as in 'forbid reference System.Console'; to forbid every reference in a place, write 'forbid reference any' with 'inside Contoso.Domain' under it");
             }
             else if (word is "reference" or "conversion" && error.Path.Any(n => n.Kind == Kind.EffectBlock))
@@ -356,11 +355,11 @@ namespace Nosfy.Compiler.Language
             {
                 "attribute" or "modifier" or "access" or "file" => $"'{key}=' on the verb's line takes one value; for several, use a 'case' for each",
                 "base" => "a part's alternatives are joined with '|', as in 'base=System.IDisposable|System.IAsyncDisposable'",
-                _ => "a part's alternatives are joined with '|', as in 'suffix=\"Async\"|\"Task\"'",
+                _ => "a part's alternatives are joined with '|', as in 'name_suffix=\"Async\"|\"Task\"'",
             };
         }
 
-        /// <summary>Whether a parser's error follows a part of a declaration on the verb's line, as in 'forbid modifier=static class'.</summary>
+        /// <summary>Whether a parser's error follows a part of a declaration on the verb's line, as in 'forbid modifier static class'.</summary>
         private static bool AfterPart(Diagnostic error) =>
             error.Node.Kind == Kind.Error && error.Path.Count > 0
             && error.Path[error.Path.Count - 1] is { Kind: Kind.Effect } effect

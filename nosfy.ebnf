@@ -78,14 +78,17 @@ EffectBlock     ::= INDENT Clause ( NEWLINE Clause )* DEDENT
 
 Occurrence      ::= 'reference' Subjects /*= ReferenceOccurrence */
                   | 'conversion' Subjects 'to' Subjects /*= ConversionOccurrence */
+                  | 'value' Subjects /*= ValueOccurrence */
                   | Part
 
-Part            ::= Facet+ /*= NamePart */
-                  | 'modifier' '=' Modifiers /*= ModifierPart */
-                  | 'access' '=' Accesses /*= AccessPart */
-                  | 'attribute' '=' SymbolTest /*= AttributePart */
-                  | 'file' '=' Literals /*= FilePart */
-                  | 'base' '=' SymbolTest /*= BasePart */
+Part            ::= NameSubject+ /*= NamePart */
+                  | 'modifier' Modifiers /*= ModifierPart */
+                  | 'access' Accesses /*= AccessPart */
+                  | 'attribute' SymbolTest /*= AttributePart */
+                  | 'file' Literals /*= FilePart */
+                  | 'base' SymbolTest /*= BasePart */
+                  | 'type' SymbolTest /*= TypePart */
+                  | 'return' SymbolTest /*= ReturnPart */
 
 Clause          ::= 'not'? ClauseWord Subjects WhereBlock? /*= PlaceClause */
                   | Where
@@ -174,10 +177,19 @@ Parameter       ::= '..' /*= AnyParameters */
 /* Names                                                               */
 /* ------------------------------------------------------------------ */
 
-Facet           ::= 'prefix' '=' Literals
-                  | 'suffix' '=' Literals
-                  | 'word' '=' Literals
-                  | 'capitalization' '=' '|'? Capitalization ( '|' Capitalization )*
+Facet           ::= 'name' '=' Literals
+                  | 'name_prefix' '=' Literals
+                  | 'name_suffix' '=' Literals
+                  | 'name_word' '=' Literals
+                  | 'name_case' '=' Capitalizations
+
+NameSubject     ::= 'name' Literals
+                  | 'name_prefix' Literals
+                  | 'name_suffix' Literals
+                  | 'name_word' Literals
+                  | 'name_case' Capitalizations
+
+Capitalizations ::= '|'? Capitalization ( '|' Capitalization )*
 
 Literals        ::= '|'? String ( '|' String )*
 

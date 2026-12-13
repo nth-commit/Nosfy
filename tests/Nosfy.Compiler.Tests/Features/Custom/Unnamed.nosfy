@@ -66,7 +66,7 @@ rule UNN008 "Under 'not inside', its occurrence names the symbols"
             where custom=IsObsolete
 
 rule UNN009 "On declarations, it doesn't"
-    forbid attribute=System.ObsoleteAttribute
+    forbid attribute System.ObsoleteAttribute
         on class
             where custom=IsObsolete
 

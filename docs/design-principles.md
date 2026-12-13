@@ -25,7 +25,7 @@ The verb line holds `forbid` or `require` and the occurrence, and nothing else: 
 forbid reference Contoso.Orders.OrderRepository
     inside class
 
-forbid suffix="Repository"
+forbid name_suffix "Repository"
     on class
 ```
 
@@ -61,12 +61,12 @@ Every filter is `key=value`, or a declared selector's name alone, so every filte
 
 - Filters that share a line each hold. `where access=private not modifier=static|const`.
 - `not` takes the filter after it. `not where` negates the whole line.
-- `|` joins alternatives of one key's value: `is=method|property`. `or` joins filters: `where prefix="Legacy" or suffix="Old"`. A line with `or` holds nothing else, since `where is=method or is=property access=public` would read two ways.
+- `|` joins alternatives of one key's value: `is=method|property`. `or` joins filters: `where name_prefix="Legacy" or name_suffix="Old"`. A line with `or` holds nothing else, since `where is=method or is=property access=public` would read two ways.
 - A value has no spaces outside brackets, so where a value ends is plain. A long value continues on lines that start with `|`, indented deeper, and a key's `=` may end its line to start the value on the next.
 - `on` lines are alternatives. Every other repeated line, a clause or a filter, holds as well.
 
 ```text
-require capitalization=camel_case
+require name_case camel_case
     on parameter
     on local
         where not modifier=const
@@ -84,9 +84,9 @@ Reasoning: a word with two meanings forces the reader to know which applies, and
 
 ### 2.5 Every filter is `key=value`
 
-A filter is written `key=value`, or as a declared selector's name alone: `prefix="I"`, `capitalization=pascal_case`, `modifier=static`, `access=internal`, `file="{name}.cs"`, `is=class`, `return=bool`, `type=bool`, `base=System.Exception`, `attribute=Xunit.Fact`, `custom=IsLedger`, `Controller`. Alternatives of one value are joined with `|`: `prefix="Is"|"Has"|"Can"`, `is=method|property`. A value that tests a symbol or a type has one grammar everywhere: in `is=`, `return=`, `base=`, `attribute=` and `declared_in=`, in type arguments, in parameter lists and on clause lines.
+A filter is written `key=value`, or as a declared selector's name alone: `name_prefix="I"`, `name_case=pascal_case`, `modifier=static`, `access=internal`, `file="{name}.cs"`, `is=class`, `return=bool`, `type=bool`, `base=System.Exception`, `attribute=Xunit.Fact`, `custom=IsLedger`, `Controller`. Alternatives of one value are joined with `|`: `name_prefix="Is"|"Has"|"Can"`, `is=method|property`. A value that tests a symbol or a type has one grammar everywhere: in `is=`, `return=`, `base=`, `attribute=` and `declared_in=`, in type arguments, in parameter lists and on clause lines.
 
-Reasoning: one shape for every filter means a reader never has to know which shape a test takes, or how each shape shares a line. A selector's name is the one exception: it names a set of filters, so it is read as one, and `where Infrastructure` reads as plainly as the filters it stands for. A name that no selector has stays an error, so a symbol's name still needs `is=`. A key says what is tested and the value says what it must be. `|` binds inside one value, so `prefix="Is"|"Has"` needs no parentheses, while `or` stays a join between filters. Bare keywords for modifiers (`static class`) looked like C# but read as C#'s meaning, which the language doesn't use (2.7), and bare kinds and names on lines needed rules of their own for sharing a line.
+Reasoning: one shape for every filter means a reader never has to know which shape a test takes, or how each shape shares a line. A selector's name is the one exception: it names a set of filters, so it is read as one, and `where Infrastructure` reads as plainly as the filters it stands for. A name that no selector has stays an error, so a symbol's name still needs `is=`. A key says what is tested and the value says what it must be. `|` binds inside one value, so `name_prefix="Is"|"Has"` needs no parentheses, while `or` stays a join between filters. Bare keywords for modifiers (`static class`) looked like C# but read as C#'s meaning, which the language doesn't use (2.7), and bare kinds and names on lines needed rules of their own for sharing a line.
 
 ### 2.6 Exact by default
 
@@ -107,7 +107,7 @@ Reasoning: a name that includes subtypes in some positions and not others makes 
 
 `modifier=K` matches the keywords a declaration writes, not what C# implies. `modifier=static` doesn't hold for a const, though C# makes a const static. A symbol from a referenced assembly has no text, so it writes what the compiler records, less what C# implies. A member the compiler generates in source, such as a default constructor, has no text either, and no code a reader could check, so no `modifier=` value holds for it.
 
-Reasoning: the reader of a rule checks it against the code in front of them, and the code shows modifiers, which are almost always written when they apply. Written keywords also make fixes exact: `require modifier=sealed` reports a class that leaves the keyword out, and its derived fix writes `sealed`, which is the one change that satisfies the rule.
+Reasoning: the reader of a rule checks it against the code in front of them, and the code shows modifiers, which are almost always written when they apply. Written keywords also make fixes exact: `require modifier sealed` reports a class that leaves the keyword out, and its derived fix writes `sealed`, which is the one change that satisfies the rule.
 
 Accessibility is the exception. `access=A` is the accessibility C# works out, defaults included, so `access=private` holds for a field without a keyword (5.14).
 
@@ -165,8 +165,8 @@ Reasoning: an example is the cheapest check that the text means what its author 
 
 | Choice | Source | Why |
 | --- | --- | --- |
-| `capitalization=pascal_case`, `camel_case`, `all_upper`, `all_lower`, `first_word_upper` | `.editorconfig` naming styles, `dotnet_naming_style.<name>.capitalization = pascal_case` | The same key and values, for the same C# names. A team that has an `.editorconfig` already knows them. |
-| `prefix=`, `suffix=` | `.editorconfig` `required_prefix` and `required_suffix` | The same concept, shortened since the context is a name test. |
+| `name_case=pascal_case`, `camel_case`, `all_upper`, `all_lower`, `first_word_upper` | `.editorconfig` naming styles, `dotnet_naming_style.<name>.capitalization = pascal_case` | The same key and values, for the same C# names. A team that has an `.editorconfig` already knows them. |
+| `name_prefix=`, `name_suffix=` | `.editorconfig` `required_prefix` and `required_suffix` | The same concept, shortened since the context is a name test. |
 | `type_parameter`, `local_function`, `local`, `parameter`, `namespace` | `.editorconfig` `applicable_kinds` | The kind names C# tooling already uses, spelled with `_`. |
 | `modifier=static`, `access=private_protected` | `.editorconfig` `required_modifiers` and `applicable_accessibilities` | A key with a value from a fixed set, and the same value names. `access=` is the computed accessibility, as in `.editorconfig`. |
 | `attribute=`, `return=`, `type=`, `base=` | `.editorconfig`'s `key = value`, and the filter keys of the rest of the language | One shape for every filter (2.5). |
@@ -207,7 +207,7 @@ Each decision below was made by applying the principles to concrete alternatives
 
 ### 5.1 `reference`, not `use`
 
-The occurrence word for references had to exist (2.1): `forbid System.Console` without it would look like `forbid prefix="I"` while flagging a different kind of thing. The candidates were `use`, `use of`, `reference` and `references`.
+The occurrence word for references had to exist (2.1): `forbid System.Console` without it would look like `forbid name_prefix "I"` while flagging a different kind of thing. The candidates were `use`, `use of`, `reference` and `references`.
 
 - `reference` is a noun, like `conversion`, the other occurrence word that names something in code. `use` is mainly read as a verb, so `forbid use System.Console` reads as two verbs.
 - Roslyn calls these references, and a `custom` method in `where` already takes a `Reference` (2.9). The occurrence word and the C# type then name the same thing.
@@ -252,15 +252,15 @@ A sigil such as `@Controller` would mark every use of a declared name, as `$T` m
 
 `$T` keeps its sigil because a type variable behaves differently from every other name: it binds. That difference needs to be visible at each use.
 
-### 5.5 `capitalization=`
+### 5.5 `name_case=`
 
-The capitalization test needed a key and values. The key `case` was rejected because `case` already starts a rule case (2.4). Other candidates were `casing pascal`, `style pascal` and `capitalization=pascal_case`.
+The capitalization test needed a key and values. The key `case` was rejected because `case` already starts a rule case (2.4). Other candidates were `casing pascal`, `style pascal` and `name_case=pascal_case`.
 
 - `.editorconfig` naming styles use exactly `capitalization = pascal_case`, with the values `pascal_case`, `camel_case`, `all_upper`, `all_lower` and `first_word_upper` (2.9). Many C# teams already have these lines in their `.editorconfig`.
 - The value is a literal from a fixed set, so it uses `key=value` (2.5) and alternatives join with `|`.
 - The values are snake_case, which also matches the language's own keyword style (2.10).
 
-`prefix=` and `suffix=` follow `.editorconfig`'s `required_prefix` and `required_suffix` in the same way.
+`name_prefix=` and `name_suffix=` follow `.editorconfig`'s `required_prefix` and `required_suffix` in the same way.
 
 ### 5.6 `declared in` and `inside`
 
@@ -319,7 +319,7 @@ Now any test without an operand may share a line, with `not` before any of them:
 - An explicit `and`: explicit, but longer than the shape it replaces, and the tests it would join can't bind any other way.
 - `or` sides of several tests: `method or property not modifier=static` would read two ways, so a side is a single test and `either` takes alternatives of several tests.
 
-A name's facets are one test, since the capitalization is checked after the prefix comes off. A `not` before several of them takes them in parentheses, because `type not prefix="I" capitalization=pascal_case` looked like `class not modifier=abstract access=public` and meant something else. The alternatives were an `except` block, which needs a line of its own, and a `name(…)` group, which would give the parentheses a keyword. The bare group after `not` is the smallest form that shows the grouping (2.11).
+A name's facets are one test, since the capitalization is checked after the prefix comes off. A `not` before several of them takes them in parentheses, because `type not name_prefix="I" name_case=pascal_case` looked like `class not modifier=abstract access=public` and meant something else. The alternatives were an `except` block, which needs a line of its own, and a `name(…)` group, which would give the parentheses a keyword. The bare group after `not` is the smallest form that shows the grouping (2.11).
 
 L45 replaced this design: every filter is `key=value` and shares a line, and `not where` negates a line of facets (5.16).
 
@@ -327,7 +327,7 @@ L45 replaced this design: every filter is `key=value` and shares a line, and `no
 
 Bare modifier words read as C# and were first given C#'s meaning: `static` held for a const. They became `modifier=K` (2.5), and `modifier=K` was defined as the keyword written (2.7), because a reader compares a rule with the keywords on the page and a derived fix has to add exactly what is missing. The alternatives were:
 
-- `modifier=` semantic as well, with a `written=` facet for the text. It is closer to what some rules mean, but a fix derived from `require modifier=static` would add `static` to a const, which doesn't compile.
+- `modifier=` semantic as well, with a `written=` facet for the text. It is closer to what some rules mean, but a fix derived from `require modifier static` would add `static` to a const, which doesn't compile.
 - Renaming `modifier=` to `keyword=` to show the difference. It names the difference but keeps it.
 
 `access=A` first kept the computed meaning, since a default accessibility has no keyword to read. Then `access=private` held for a field with no keyword while `modifier=static` didn't hold for a const, two tests of the same shape following opposite rules, so `access=` was made to test the keywords written too, with `access=none` for none (L41).
@@ -368,7 +368,7 @@ The alternatives were to let selectors stand in type arguments, which gives a pr
 
 ## 6. Trade-offs accepted on purpose
 
-- **Longer verb lines.** `forbid reference System.Console` is one word longer than a form that infers the occurrence. The word buys 2.1. A default to references when the word is missing would make `forbid Repository` and `forbid prefix="I"` look alike again.
+- **Longer verb lines.** `forbid reference System.Console` is one word longer than a form that infers the occurrence. The word buys 2.1. A default to references when the word is missing would make `forbid Repository` and `forbid name_prefix "I"` look alike again.
 - **A clause and its filters take two lines.** `on property` and `where type=bool` are two lines, since a clause line names a declaration and `where` filters it. Filters share a line, so `where access=private not modifier=static|const` is one.
 - **Indentation can still pick a subject.** A filter meant for the main subject and indented under a clause tests the clause's declaration instead, and compiles. Ordering catches the opposite slip (2.2); examples catch this one.
 - **`where not` and `not where`.** The two differ in word order and mean different things for a line of several filters. Both are valid, so examples are the check.

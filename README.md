@@ -73,7 +73,7 @@ A selector names a set of symbols. Rules use selectors, and selectors use other 
 | Return type of a method, type of a property, field, parameter or local | `return=any(System.Threading.Tasks.Task)`, `type=bool` |
 | Parameters | `is=System.Console.WriteLine(string)`, `parameters=(.., Newtonsoft.Json.JsonSerializerSettings, ..)` |
 | Attribute | `attribute=Xunit.Fact`, `attribute=any(NUnit.Framework.TestAttribute)` |
-| Name shape | `prefix="I" capitalization=pascal_case`, `suffix="Async"`, `word="Manager"` |
+| Name shape | `name_prefix="I" name_case=pascal_case`, `name_suffix="Async"`, `name_word="Manager"` |
 | Document | `file="Legacy*.cs"` |
 | Containing declaration | `declared_in=Contoso.**.Infrastructure`, `declared_in=Controller` |
 | Another selector | `Controller`, `not Controller`, `is=Controller\|**.Main` |
@@ -131,7 +131,7 @@ typeset Entity = $T
 | and | The default. Filters on a line, the lines of a selector and several `where` lines all hold. There is no `and` keyword | <pre>is=class modifier=static</pre> |
 | `not` | Negates the one filter after it | <pre>where not is=nested</pre> |
 | `not where` | Negates the whole line | <pre>not where is=TestMethod\|\*\*.Main</pre> |
-| `or` | One of the filters holds. Only between single filters | <pre>where prefix="Legacy" or suffix="Old"</pre> |
+| `or` | One of the filters holds. Only between single filters | <pre>where name_prefix="Legacy" or name_suffix="Old"</pre> |
 | `\|` | One of the alternatives of a value holds | <pre>is=any(Microsoft.EntityFrameworkCore.DbContext)\|any(System.Data.IDbConnection)</pre> |
 | Repeated `on` | Each `on` line is an alternative | <pre>on field<br>on local</pre> |
 
@@ -182,7 +182,7 @@ rule MIN001 "Read the time through TimeProvider"
     forbid reference System.DateTime.Now|System.DateTime.UtcNow
 
 rule ARCH002 "Request handlers must be sealed"
-    require modifier=sealed
+    require modifier sealed
         on Handler
 
 rule ARCH004 "Infrastructure is used only by infrastructure and composition code"
@@ -195,7 +195,7 @@ rule EF001 "Don't enumerate a query synchronously"
         not via System.Linq.Queryable.*
 
 rule STYLE003 "Awaitable methods end with Async"
-    require suffix="Async"
+    require name_suffix "Async"
         on Awaitable
         not where is=TestMethod|**.Main
 ```
@@ -357,13 +357,13 @@ Fixes have their own tests, which show the code a fix writes. See [Fixes](#fixes
 
 ### Fixes
 
-A `fix` is a code fix in the IDE's light bulb. A fix without actions is derived from the effect: `require modifier=sealed` adds `sealed`, and `require suffix="Async"` renames across the solution.
+A `fix` is a code fix in the IDE's light bulb. A fix without actions is derived from the effect: `require modifier sealed` adds `sealed`, and `require name_suffix "Async"` renames across the solution.
 
 A fix holds its own examples. Each starts from code the rule reports, given inline or as `example N` for the rule's Nth example, and has a `becomes` block with the code the fix must produce:
 
 ````text
 rule ARCH002 "Request handlers must be sealed"
-    require modifier=sealed
+    require modifier sealed
         on Handler
 
     example "an unsealed handler" ```
@@ -504,7 +504,7 @@ dotnet_diagnostic.ARCH001.severity = warning
 | [Files and layout](docs/files.md) | Header, aliases, target, packages, assemblies, preludes, indentation |
 | [Rules](docs/rules.md) | Settings, placeholders, effects, occurrences, cases |
 | [Conditions](docs/conditions.md) | Symbol names, patterns, kinds, modifiers, clauses, selectors |
-| [Names and files](docs/names-and-files.md) | `prefix=`, `suffix=`, `capitalization=`, `word=`, `file=` |
+| [Names and files](docs/names-and-files.md) | `name_prefix=`, `name_suffix=`, `name_case=`, `name_word=`, `file=` |
 | [Fixes](docs/fixes.md) | Derived fixes, actions, templates, TODO markers |
 | [Examples](docs/examples.md) | Rule, fix and selector examples |
 | [Custom code](docs/custom.md) | `custom` conditions and fixes in C# |

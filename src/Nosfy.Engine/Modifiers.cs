@@ -100,7 +100,7 @@ namespace Nosfy.Engine
         };
 
         /// <summary>
-        /// Whether a declaration has what `require modifier=K` or `require access=A` asks for: the
+        /// Whether a declaration has what `require modifier K` or `require access A` asks for: the
         /// modifier keyword written, or the accessibility C# works out, defaults included.
         /// </summary>
         public static bool Has(ISymbol symbol, string keyword) => AccessibilityOf(keyword) is { } accessibility

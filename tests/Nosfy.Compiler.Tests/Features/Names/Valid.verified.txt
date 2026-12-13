@@ -138,8 +138,20 @@ reported NAM016 (warning) (373,24): Negated name tests are each excluded
  373 |         public class [|orders|] { }
      |                        ^^^^^^
 
+reported NAM101 (warning) (386,24): Manager is a vague name
+ 386 |         public class [|Manager|] { }
+     |                        ^^^^^^^
+
+reported NAM101 (warning) (388,24): Helper is a vague name
+ 388 |         public class [|Helper|] { }
+     |                        ^^^^^^
+
+reported NAM102 (warning) (404,24): A class named Program is static
+ 404 |         public class [|Program|] { }
+     |                        ^^^^^^^
+
 matched Repository (291,24): class OrderRepository
  291 |         public class [|OrderRepository|] { }
      |                        ^^^^^^^^^^^^^^^
 
-Examples: 31 passed, 0 failed.
+Examples: 35 passed, 0 failed.

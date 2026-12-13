@@ -1,29 +1,29 @@
 error NOSFY001 (4,39): Expected the end of the line, found 'or'; a part's alternatives are joined with '|', as in 'base=System.IDisposable|System.IAsyncDisposable'
-   4 |     require base=Requests.IHandler<_> or base=Requests.IHandler<_, _>
+   4 |     require base Requests.IHandler<_> or base=Requests.IHandler<_, _>
      |                                       ^^
 
-error NOSFY003 (8,5): A 'require' needs 'on' to say which declarations must have 'base=System.IDisposable', as in 'require base=System.IDisposable' with 'on class' under it
-   8 |     require base=System.IDisposable
+error NOSFY003 (8,5): A 'require' needs 'on' to say which declarations must have 'base System.IDisposable', as in 'require base System.IDisposable' with 'on class' under it
+   8 |     require base System.IDisposable
      |     ^^^^^^^
 
-error NOSFY003 (11,13): This rule's declarations are enums and delegates, which can't have a base class or interface, so it would never report; 'require base=' goes on classes, structs and interfaces
-  11 |     require base=System.IDisposable
+error NOSFY003 (11,13): This rule's declarations are enums and delegates, which can't have a base class or interface, so it would never report; 'require base' goes on classes, structs and interfaces
+  11 |     require base System.IDisposable
      |             ^^^^
 
-error NOSFY003 (16,13): This rule's declarations are delegates, which can't have a base class or interface, so it would never report; 'require base=' goes on classes, structs and interfaces
-  16 |     require base=System.IDisposable
+error NOSFY003 (16,13): This rule's declarations are delegates, which can't have a base class or interface, so it would never report; 'require base' goes on classes, structs and interfaces
+  16 |     require base System.IDisposable
      |             ^^^^
 
-error NOSFY003 (24,9): A 'require base=' rule has no fix of its own; write the fix's actions on lines under 'fix'
+error NOSFY003 (24,9): A 'require base' rule has no fix of its own; write the fix's actions on lines under 'fix'
   24 |     fix "Implement IDisposable"
      |         ^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY001 (27,13): Expected what the effect flags: 'reference', 'conversion', 'attribute=', 'modifier=', a name test such as 'suffix="Async"', 'file=' or 'base=', found 'not'
+error NOSFY001 (27,13): Expected what the effect flags: 'reference', 'conversion', 'attribute=', 'modifier=', a name test such as 'name_suffix="Async"', 'file=' or 'base=', found 'not'
   27 |     require not base=System.IDisposable
      |             ^^^
 
-error NOSFY002 (31,12): 'forbid base=' is not supported by this version of the rules compiler; to flag where a type is used as a base, write 'forbid reference' with the type, or filter 'where base=' under 'on'
-  31 |     forbid base=System.IDisposable
+error NOSFY002 (31,12): 'forbid base' is not supported by this version of the rules compiler; to flag where a type is used as a base, write 'forbid reference' with the type, or filter 'where base=' under 'on'
+  31 |     forbid base System.IDisposable
      |            ^^^^
 
 No analyzer generated.

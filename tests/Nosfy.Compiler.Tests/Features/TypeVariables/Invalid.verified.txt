@@ -1,9 +1,9 @@
 error NOSFY003 (6,35): Nothing binds '$T'; bind it in a 'base=' filter of the declaration, as in 'on class' with 'where base=IValidator<$T>' under it, or write '_' for any type
-   6 |     require base=Contoso.IHandler<$T>
+   6 |     require base Contoso.IHandler<$T>
      |                                   ^^
 
 error NOSFY003 (10,35): Nothing binds '$T'; bind it in a 'base=' filter of the declaration, as in 'on class' with 'where base=IValidator<$T>' under it, or write '_' for any type
-  10 |     require base=Contoso.IHandler<$T>
+  10 |     require base Contoso.IHandler<$T>
      |                                   ^^
 
 error NOSFY002 (12,43): A type variable in a filter other than a 'base=' that tests the declaration is not supported by this version of the rules compiler
@@ -47,7 +47,7 @@ error NOSFY002 (51,43): A type variable in a 'require' whose occurrence isn't 'b
      |                                           ^^
 
 error NOSFY002 (54,67): A type variable inside another type argument, as in 'IHandler<List<$T>>', is not supported by this version of the rules compiler
-  54 |     require base=Contoso.IHandler<System.Collections.Generic.List<$T>>
+  54 |     require base Contoso.IHandler<System.Collections.Generic.List<$T>>
      |                                                                   ^^
 
 error NOSFY002 (56,75): A type variable inside another type argument, as in 'IHandler<List<$T>>', is not supported by this version of the rules compiler
@@ -71,15 +71,15 @@ error NOSFY003 (79,9): Unknown placeholder '{$U}' in fix title; this rule's effe
      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error NOSFY003 (83,18): A type variable such as '$T' stands for a type argument, as in 'IHandler<$T>'
-  83 |     require base=$T
+  83 |     require base $T
      |                  ^^
 
 error NOSFY001 (88,35): '$' starts a type variable, and its name follows with nothing between, as in 'IHandler<$T>'
-  88 |     require base=Contoso.IHandler<$ T>
+  88 |     require base Contoso.IHandler<$ T>
      |                                   ^
 
 error NOSFY003 (93,35): Nothing binds '$T'; bind it in a 'base=' filter of the declaration, as in 'on class' with 'where base=IValidator<$T>' under it, or write '_' for any type
-  93 |     require base=Contoso.IHandler<$T>
+  93 |     require base Contoso.IHandler<$T>
      |                                   ^^
 
 error NOSFY002 (95,43): A type variable in a filter other than a 'base=' that tests the declaration is not supported by this version of the rules compiler

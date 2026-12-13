@@ -23,7 +23,7 @@ namespace Nosfy.Compiler.Tests
             const string rules = @"namespace Contoso.Checks
 
 rule TST001 ""Flags read as questions""
-    require prefix=""Is""|""Has""|""Can"" capitalization=pascal_case
+    require name_prefix ""Is""|""Has""|""Can"" name_case pascal_case
         on property
             where type=bool
 
@@ -42,7 +42,7 @@ rule TST001 ""Flags read as questions""
             const string rules = @"namespace Contoso.Checks
 
 rule TST002 ""One type per file""
-    require file=""{name}.cs""
+    require file ""{name}.cs""
         on type
             where not is=nested
 
@@ -58,13 +58,13 @@ rule TST002 ""One type per file""
             const string rules = @"namespace Contoso.Checks
 
 rule TST003 ""No I on classes""
-    forbid prefix=""I""
+    forbid name_prefix ""I""
         on class
 
     fix ""Rename to {expected}""
 
 rule TST004 ""No virtual members""
-    forbid modifier=virtual
+    forbid modifier virtual
 
     fix ""Remove 'virtual'""
 ";

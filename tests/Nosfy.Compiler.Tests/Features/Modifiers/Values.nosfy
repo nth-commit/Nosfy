@@ -53,11 +53,11 @@ rule VAL001 "Static methods of the framework"
         }
         ```
 
-// 'require access=' asks for the accessibility C# works out, so a class without
+// 'require access' asks for the accessibility C# works out, so a class without
 // a keyword is internal already. The fix writes the keyword in place of the one
 // written.
 rule VAL002 "Classes are internal"
-    require access=internal
+    require access internal
         on class
 
     example ```

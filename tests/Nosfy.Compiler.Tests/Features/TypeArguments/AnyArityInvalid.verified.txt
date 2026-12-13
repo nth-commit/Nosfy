@@ -7,7 +7,7 @@ error NOSFY002 (15,38): A type argument in a pattern with wildcards is not suppo
      |                                      ^^^^
 
 error NOSFY002 (18,22): A type argument on an attribute type is not supported by this version of the rules compiler
-  18 |     forbid attribute=Contoso.Tag<..>
+  18 |     forbid attribute Contoso.Tag<..>
      |                      ^^^^^^^^^^^^^^^
 
 No analyzer generated.

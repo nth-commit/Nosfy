@@ -32,7 +32,7 @@ prelude ```
 rule ATT001 "Every place an attribute goes"
     message "[{attribute}] on {declaration}"
 
-    forbid attribute=any(Annotations.Audit)
+    forbid attribute any(Annotations.Audit)
 
     example "a field's attribute belongs to its first variable, an accessor's to its property, a lambda's to the declaration around it" ```
         using System;
@@ -95,7 +95,7 @@ rule ATT001 "Every place an attribute goes"
         ```
 
 rule ATT002 "With the suffix written"
-    forbid attribute=Annotations.AuditAttribute
+    forbid attribute Annotations.AuditAttribute
 
     example "the occurrence is the whole attribute, arguments included" ```
         using Contoso.Annotations;
@@ -115,7 +115,7 @@ rule ATT002 "With the suffix written"
         ```
 
 rule ATT003 "An attribute class without the suffix"
-    forbid attribute=Annotations.Generated
+    forbid attribute Annotations.Generated
 
     example ```
         using Contoso.Annotations;
@@ -130,7 +130,7 @@ rule ATT003 "An attribute class without the suffix"
 rule ATT004 "Audited methods need a review"
     message "{declaration} is audited but not reviewed"
 
-    forbid attribute=any(Annotations.Audit)
+    forbid attribute any(Annotations.Audit)
         on method
         where not attribute=Annotations.Reviewed
 
@@ -152,7 +152,7 @@ rule ATT004 "Audited methods need a review"
         ```
 
 rule ATT005 "Audits inside classes"
-    forbid attribute=any(Annotations.Audit)
+    forbid attribute any(Annotations.Audit)
         inside class
 
     example "the declaration itself, and every one around it" ```
@@ -176,7 +176,7 @@ rule ATT005 "Audits inside classes"
 selector Service = base=Contoso.Services.ServiceBase
 
 rule ATT006 "Audits belong on services"
-    forbid attribute=any(Annotations.Audit)
+    forbid attribute any(Annotations.Audit)
         not inside class
             where Service
 
@@ -262,7 +262,7 @@ rule ATT008 "Console inside audited code"
         ```
 
 rule ATT009 "A plain attribute name is exact"
-    forbid attribute=Annotations.Audit
+    forbid attribute Annotations.Audit
 
     example ```
         using Contoso.Annotations;

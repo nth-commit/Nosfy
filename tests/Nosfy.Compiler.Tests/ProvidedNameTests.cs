@@ -27,7 +27,7 @@ rule ASM001 ""Bans""
         where is=Contoso.Orders.Order.Total|Cached
 
 rule ASM002 ""Attributes""
-    forbid attribute=Contoso.Orders.Audit
+    forbid attribute Contoso.Orders.Audit
 ";
 
         private const string Orders = @"namespace Contoso.Orders

@@ -1,5 +1,5 @@
 rule FIX001 "No Obsolete"
-    forbid attribute=System.Obsolete
+    forbid attribute System.Obsolete
 
     fix "Remove [Obsolete]"
         example "the becomes block differs" ```
@@ -22,7 +22,7 @@ rule FIX001 "No Obsolete"
 // When the example a fix refers to fails, its failure stands for the fix's
 // example too.
 rule FIX002 "No Serializable"
-    forbid attribute=System.Serializable
+    forbid attribute System.Serializable
 
     example "marked in the wrong place" ```
         [System.Serializable]
@@ -37,7 +37,7 @@ rule FIX002 "No Serializable"
 
 // A failure names the example a fix refers to by its place and its label.
 rule FIX003 "No NonSerialized"
-    forbid attribute=System.NonSerialized
+    forbid attribute System.NonSerialized
 
     example "on a field" ```
         public class Order
@@ -58,7 +58,7 @@ rule FIX003 "No NonSerialized"
 
 // A fix that renames the document needs 'becomes file=' with the new name.
 rule FIX004 "One type per file"
-    require file="{name}.cs"
+    require file "{name}.cs"
         on type
 
     fix "Rename file to {expected}"

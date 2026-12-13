@@ -5,10 +5,10 @@ target "net8.0"
 // off before the capitalization is checked.
 
 rule SPL001 "Static classes named as interfaces"
-    forbid modifier=static
+    forbid modifier static
         on class
-        where prefix="I"
-        where capitalization=pascal_case
+        where name_prefix="I"
+        where name_case=pascal_case
 
     example ```
         public [|static|] class IRepositories { }
@@ -20,10 +20,10 @@ rule SPL001 "Static classes named as interfaces"
 
 // The unindented 'where' lines join the lines under the only 'on'.
 rule SPL002 "Static classes named as interfaces, split under and after 'on'"
-    forbid modifier=static
+    forbid modifier static
         on class
-            where prefix="I"
-        where capitalization=pascal_case
+            where name_prefix="I"
+        where name_case=pascal_case
 
     example ```
         public [|static|] class IRepositories { }
@@ -35,7 +35,7 @@ rule SPL002 "Static classes named as interfaces, split under and after 'on'"
 
 // A 'not where' line is a test of its own.
 rule SPL003 "Classes named as interfaces, unless they are static"
-    forbid prefix="I" capitalization=pascal_case
+    forbid name_prefix "I" name_case pascal_case
         on class
         not where modifier=static
 

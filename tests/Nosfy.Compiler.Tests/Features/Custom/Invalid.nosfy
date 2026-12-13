@@ -29,12 +29,12 @@ rule CST006 "A reference test under 'inside'"
             where custom=InAsync
 
 rule CST007 "A reference test of an attribute occurrence"
-    forbid attribute=System.ObsoleteAttribute
+    forbid attribute System.ObsoleteAttribute
         on method
         where custom=InAsync
 
 rule CST008 "A symbol test is fine in all of those places"
-    forbid attribute=System.ObsoleteAttribute
+    forbid attribute System.ObsoleteAttribute
         inside class
             where custom=IsDomain
         on method

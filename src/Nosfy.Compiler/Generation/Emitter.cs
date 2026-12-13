@@ -178,7 +178,7 @@ namespace Nosfy.Compiler.Generation
             + ")";
 
         private static string Shape(BoundNameShape shape) =>
-            $"new {Engine}.NameShape({Strings(shape.Prefixes)}, {Strings(shape.Suffixes)}, new {Engine}.NameCase[] {{ {string.Join(", ", shape.Cases.Select(c => $"{Engine}.NameCase.{c}"))} }}, {Strings(shape.Words)})";
+            $"new {Engine}.NameShape({Strings(shape.Prefixes)}, {Strings(shape.Suffixes)}, new {Engine}.NameCase[] {{ {string.Join(", ", shape.Cases.Select(c => $"{Engine}.NameCase.{c}"))} }}, {Strings(shape.Words)}, {Strings(shape.Names)})";
 
         private static string Strings(System.Collections.Immutable.ImmutableArray<string> values) =>
             $"new string[] {{ {string.Join(", ", values.Select(Literal))} }}";

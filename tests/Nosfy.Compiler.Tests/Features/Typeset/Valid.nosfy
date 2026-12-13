@@ -97,7 +97,7 @@ rule TS004 "A typeset in a parameter list"
         ```
 
 rule TS005 "A typeset after 'type=' and 'return='"
-    require modifier=readonly
+    require modifier readonly
         on field
             where type=Entity
 
@@ -110,7 +110,7 @@ rule TS005 "A typeset after 'type=' and 'return='"
         ```
 
 rule TS006 "A typeset after 'return='"
-    require suffix="Async"
+    require name_suffix "Async"
         on method
             where return=Awaitable
 

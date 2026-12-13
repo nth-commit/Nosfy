@@ -20,7 +20,7 @@ A filter is `key=value`, or a declared [selector](#selectors)'s name alone, as i
 | `attribute=` | Carries an attribute matching the value | A type test. See [Attributes](#attributes) |
 | `modifier=` | Writes the keyword | Keywords. See [Modifiers and accessibility](#modifiers-and-accessibility) |
 | `access=` | Has the accessibility | Keywords. See [Modifiers and accessibility](#modifiers-and-accessibility) |
-| `prefix=`, `suffix=`, `word=`, `capitalization=` | Has a name that matches | Strings, keywords. See [Names](names-and-files.md) |
+| `name_prefix=`, `name_suffix=`, `name_word=`, `name_case=` | Has a name that matches | Strings, keywords. See [Names](names-and-files.md) |
 | `file=` | Is declared in a document whose name matches | Globs. See [Files](names-and-files.md#files) |
 | `return=` | Is a method, local function or delegate whose return type matches | A type test. See [`return=` and `type=`](#return-and-type) |
 | `type=` | Is a property, field, parameter, local or event whose type matches | A type test. See [`return=` and `type=`](#return-and-type) |
@@ -45,7 +45,7 @@ where custom=InAsyncCode
 - A key tests the subject. A function tests a symbol or type inside a value: `where base=System.Exception` tests the declaration, and `where return=base(System.Exception)` tests its return type.
 - `not` before a filter negates that filter: `where not is=nested`, `where access=private not modifier=static|const`.
 - Two filters with one key each hold: `attribute=A attribute=B` requires both, as two `modifier=` filters do.
-- The facets of a name on a line, on the lines of a selector, or on the `where` lines that test one subject, are one test of the name, since the prefix comes off before the capitalization is checked: `prefix="I" capitalization=pascal_case`. So `where prefix="I"` and `where capitalization=pascal_case` on two lines under `on class` reject `Item`, as on one line. The `where` lines under one clause test one subject, and so do the unindented ones. A `not where` line stands alone. A `not` before a facet negates that facet alone, so `where not prefix="Legacy" not suffix="Old"` excludes names with either.
+- The facets of a name on a line, on the lines of a selector, or on the `where` lines that test one subject, are one test of the name, since the prefix comes off before the capitalization is checked: `name_prefix="I" name_case=pascal_case`. So `where name_prefix="I"` and `where name_case=pascal_case` on two lines under `on class` reject `Item`, as on one line. The `where` lines under one clause test one subject, and so do the unindented ones. A `not where` line stands alone. A `not` before a facet negates that facet alone, so `where not name_prefix="Legacy" not name_suffix="Old"` excludes names with either.
 - A name alone is a declared selector's: `where Controller` means `where is=Controller`. A [typeset](#typesets)'s name alone is an error that suggests `is=`: `where is=Entity`. Any other bare word is an error that suggests the key it needs: `where class` suggests `is=class`, `where static` suggests `modifier=static`, and `where System.Exception` suggests `is=System.Exception`. A name that no selector has is an error that says so.
 - A `custom=` filter runs after the filters beside it, whatever order they are written in, so it sees only symbols they accept. Two `custom=` filters keep their written order.
 
@@ -71,7 +71,7 @@ A `where` line, and a selector's line of filters, have no lines indented under t
 With one filter on the line, the two mean the same: `not where is=nested` and `where not is=nested`. The docs write `where not` for a single filter. Several `not where` lines each hold, so each excludes what it matches:
 
 ```text
-require suffix="Async"
+require name_suffix "Async"
     on Awaitable
     not where is=TestMethod|**.Main
 ```
@@ -180,9 +180,9 @@ A generic name writes a type argument for each of its type parameters. Each one 
 - A single identifier in a type argument is a C# type keyword, a typeset, an alias or a type outside any namespace. Selectors don't apply there. A typeset stands for its value: `IHandler<Entity>` is `IHandler<Contoso.Order|Contoso.Line>` for `typeset Entity = Contoso.Order|Contoso.Line`.
 - A generic method's name takes its type arguments the same way: `System.Linq.Enumerable.Cast<int>` matches a call of `Cast<int>`, and `Cast<_>` the overloads with one type parameter. `Cast` alone is every overload, so `Cast<..>` is an error (NOSFY011) that asks to leave out `<..>`. `..` beside other type arguments stays: `Cast<.., int>`.
 - Only a name's last part may have type arguments other than `_`: `Task<_>.Result` names the property on every construction, and `Task<int>.Result` is not supported yet (NOSFY002). Nor are type arguments other than `_` on an attribute type or in a pattern with wildcards.
-- `..` matches any run of type arguments, as it matches parameters in a parameter list, so `X<..>` matches X with no type arguments too. It works on a name's last part only, and not on an attribute type or in a pattern with wildcards (NOSFY002). A type variable may stand beside it: `require base=Contoso.IHandler<$T, ..>` is `IHandler<$T>`, `IHandler<$T, _>` and every longer arity.
+- `..` matches any run of type arguments, as it matches parameters in a parameter list, so `X<..>` matches X with no type arguments too. It works on a name's last part only, and not on an attribute type or in a pattern with wildcards (NOSFY002). A type variable may stand beside it: `require base Contoso.IHandler<$T, ..>` is `IHandler<$T>`, `IHandler<$T, _>` and every longer arity.
 - The empty form, as in `IHandler<,>`, is an error that suggests `IHandler<_, _>`.
-- A type variable, as in `$T`, is a whole type argument. It binds in a `base=` filter in a `where` of the `on` of a `require base=`, and the occurrence uses it. See [Type variables](rules.md#type-variables). Anywhere else it is not supported yet (NOSFY002).
+- A type variable, as in `$T`, is a whole type argument. It binds in a `base=` filter in a `where` of the `on` of a `require base`, and the occurrence uses it. See [Type variables](rules.md#type-variables). Anywhere else it is not supported yet (NOSFY002).
 - The [example runner](examples.md#when-examples-run) checks that each type argument names a type.
 
 ### Name resolution
@@ -326,7 +326,7 @@ When the subject can only be of kinds the key doesn't test, the key is an error 
 `attribute=`, `modifier=`, `access=`, name facets, `file=` and `base=` describe a declaration. On the line of `forbid` or `require` they are the [occurrence](rules.md#occurrences): what the rule flags, alone on that line. After `where` and in a selector, they test a declaration:
 
 ```text
-forbid attribute=Contoso.Audit
+forbid attribute Contoso.Audit
     on method
         where not attribute=Contoso.Reviewed
 ```
@@ -363,7 +363,7 @@ Clauses go on lines of their own under the verb, at the occurrence's indentation
 | `not via M` | It isn't |
 
 ```text
-require modifier=sealed
+require modifier sealed
     on class
         where not modifier=abstract
     inside Contoso.Orders
@@ -395,7 +395,7 @@ A `where` indented under a clause filters that clause's subject. A `where` at th
 - `not where` follows the same placement rules as `where`.
 
 ```text
-require capitalization=pascal_case
+require name_case pascal_case
     on field
     on local
     where modifier=const

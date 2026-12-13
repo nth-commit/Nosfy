@@ -91,7 +91,7 @@ namespace Nosfy.Compiler.Binding
                 return broken || Failed(effect.Node)
                     ? Fail<BoundEffect>(problems)
                     : Fail<BoundEffect>(SyntaxError(verbToken.Span, require
-                        ? "A 'require' needs the part each declaration must have, as in 'require modifier=sealed', with 'on class' under it"
+                        ? "A 'require' needs the part each declaration must have, as in 'require modifier sealed', with 'on class' under it"
                         : "A 'forbid' needs what it forbids, as in 'forbid reference System.Console'; to forbid every reference in a place, write 'forbid reference any' with 'inside Contoso.Domain' under it"));
             }
 
@@ -122,6 +122,7 @@ namespace Nosfy.Compiler.Binding
                 NosfyGrammar.ReferenceOccurrenceOccurrenceSyntax reference => BindReference(verbToken, require, reference, clauses, problems),
                 NosfyGrammar.ConversionOccurrenceOccurrenceSyntax conversion => BindConversion(verbToken, require, conversion, clauses, problems),
                 NosfyGrammar.PartSyntax part => BindPart(occurrence, verbToken, require, part, clauses, problems),
+                NosfyGrammar.ValueOccurrenceOccurrenceSyntax => Fail<BoundEffect>(problems.Append(NotSupported(FirstToken(occurrence.Node).Span, "'value'"))),
                 _ => Fail<BoundEffect>(problems),
             };
         }
@@ -374,7 +375,9 @@ namespace Nosfy.Compiler.Binding
                 problems.Add(Error(verb.Span, $"A 'require' needs 'on' to say which declarations must have '{must}', as in 'require {must}' with 'on class' under it"));
             }
 
-            if (part.Choice?.Value is not NosfyGrammar.NamePartPartSyntax && ConditionBinder.CheckSpacing(part.Node) is { } spaced)
+            // The value after the key is one value, as a filter's is; the key's space doesn't count.
+            if (part.Choice?.Value is not NosfyGrammar.NamePartPartSyntax && part.Node.Children.OfType<NosfyGrammar.Node>().LastOrDefault() is { } value
+                && ConditionBinder.CheckSpacing(value) is { } spaced)
             {
                 problems.Add(spaced);
             }
@@ -401,14 +404,19 @@ namespace Nosfy.Compiler.Binding
             {
                 case NosfyGrammar.NamePartPartSyntax name:
                 {
-                    if (require && name.Facets.FirstOrDefault(f => NameBinder.FacetKey(f).Text == "word") is { } word)
+                    var facets = name.NameSubjects.Select(NameBinder.Of).ToList();
+                    if (require && facets.FirstOrDefault(f => f.Name == "name_word") is { } word)
                     {
-                        return Fail<BoundEffect>(problems.Append(Error(word.Node.Span, "A 'require' with 'word=' can't say which name would satisfy it; require a 'prefix=' or 'suffix=', or use 'word=' in a 'forbid'")));
+                        return Fail<BoundEffect>(problems.Append(Error(word.Node.Span, "A 'require' with 'name_word' can't say which name would satisfy it; require a 'name_prefix' or 'name_suffix', or use 'name_word' in a 'forbid'")));
                     }
 
-                    var shape = NameBinder.BindNameShape(name.Facets);
+                    if (require && facets.FirstOrDefault(f => f.Name == "name") is { } whole)
+                    {
+                        return Fail<BoundEffect>(problems.Append(Error(whole.Node.Span, "A 'require name' would give every declaration 'on' matches one name; use 'name' in a 'forbid', or require a 'name_prefix', 'name_suffix' or 'name_case'")));
+                    }
+
+                    var shape = NameBinder.BindNameShape(facets);
                     problems.AddRange(shape.Problems);
-                    problems.AddRange(name.Facets.Select(f => ConditionBinder.CheckSpacing(f.Node)).OfType<Problem>());
                     CheckVariables(verb.Text, part.Node, clauses, null, problems);
                     return !shape.HasValue || problems.HasErrors() ? Fail<BoundEffect>(problems)
                         : Bound<BoundEffect>.Of(require ? new BoundRequireName(shape.Value, declared) : new BoundForbidName(shape.Value, declared)).With(problems);
@@ -420,14 +428,14 @@ namespace Nosfy.Compiler.Binding
                     if (keywords.Count != 1)
                     {
                         return Fail<BoundEffect>(problems.Append(Error(modifiers.Node.Span, require
-                            ? "A 'require modifier=' gives the one keyword each declaration must write"
-                            : "A 'forbid modifier=' takes one keyword; for several, use a 'case' for each")));
+                            ? "A 'require modifier' gives the one keyword each declaration must write"
+                            : "A 'forbid modifier' takes one keyword; for several, use a 'case' for each")));
                     }
 
                     var keyword = keywords[0];
                     if (require && keyword == "const")
                     {
-                        problems.Add(Error(partSpan, "A const needs a constant value, so adding the keyword can't meet 'require modifier=const'; use 'forbid' for the declarations that must not be const"));
+                        problems.Add(Error(partSpan, "A const needs a constant value, so adding the keyword can't meet 'require modifier const'; use 'forbid' for the declarations that must not be const"));
                     }
 
                     if (CheckCanCarry(declared, keyword, partSpan) is { } cannot)
@@ -444,13 +452,13 @@ namespace Nosfy.Compiler.Binding
                 {
                     if (!require)
                     {
-                        return Fail<BoundEffect>(problems.Append(NotSupported(partSpan, "'forbid access='", "filter 'where access=' under 'on', or write 'require access=' with the accessibility each declaration must have")));
+                        return Fail<BoundEffect>(problems.Append(NotSupported(partSpan, "'forbid access'", "filter 'where access=' under 'on', or write 'require access=' with the accessibility each declaration must have")));
                     }
 
                     var keywords = ConditionBinder.KeyValuesOf(accesses.Node, NosfyGrammar.Kind.Access).ToList();
                     if (keywords.Count != 1)
                     {
-                        return Fail<BoundEffect>(problems.Append(Error(accesses.Node.Span, "A 'require access=' gives the one accessibility each declaration must have")));
+                        return Fail<BoundEffect>(problems.Append(Error(accesses.Node.Span, "A 'require access' gives the one accessibility each declaration must have")));
                     }
 
                     CheckVariables(verb.Text, part.Node, clauses, null, problems);
@@ -472,15 +480,15 @@ namespace Nosfy.Compiler.Binding
                     if (literals.Strings.Count > 1)
                     {
                         return Fail<BoundEffect>(problems.Append(Error(literals.Node.Span, require
-                            ? "A 'require file=' gives the one file name each type must be declared in"
-                            : "A 'forbid file=' takes one glob; for several, use a 'case' for each")));
+                            ? "A 'require file' gives the one file name each type must be declared in"
+                            : "A 'forbid file' takes one glob; for several, use a 'case' for each")));
                     }
 
                     var glob = NameBinder.BindFileGlob(literals.Strings[0]);
                     problems.AddRange(glob.Problems);
                     if (require && glob.TryGet(out var requiredGlob) && requiredGlob.IndexOfAny(new[] { '*', '?' }) >= 0)
                     {
-                        problems.Add(Error(literals.Strings[0].Token.Span, "A 'require file=' with a wildcard can't say which file name would satisfy it; give the whole name, as in 'file=\"{name}.cs\"'"));
+                        problems.Add(Error(literals.Strings[0].Token.Span, "A 'require file' with a wildcard can't say which file name would satisfy it; give the whole name, as in 'file=\"{name}.cs\"'"));
                     }
 
                     if (CheckCanCarry(declared, null, partSpan) is { } cannot)
@@ -494,7 +502,7 @@ namespace Nosfy.Compiler.Binding
                 }
 
                 case NosfyGrammar.BasePartPartSyntax when !require:
-                    return Fail<BoundEffect>(problems.Append(NotSupported(FirstToken(part.Node).Span, "'forbid base='", "to flag where a type is used as a base, write 'forbid reference' with the type, or filter 'where base=' under 'on'")));
+                    return Fail<BoundEffect>(problems.Append(NotSupported(FirstToken(part.Node).Span, "'forbid base'", "to flag where a type is used as a base, write 'forbid reference' with the type, or filter 'where base=' under 'on'")));
 
                 case NosfyGrammar.BasePartPartSyntax { SymbolTest: { } baseTest }:
                 {
@@ -519,6 +527,9 @@ namespace Nosfy.Compiler.Binding
                     return Bound<BoundEffect>.Of(new BoundRequireRelation(type.Value, target, declared, variables.Names, variables.Bindings)).With(problems);
                 }
 
+                case NosfyGrammar.TypePartPartSyntax or NosfyGrammar.ReturnPartPartSyntax:
+                    return Fail<BoundEffect>(problems.Append(NotSupported(FirstToken(part.Node).Span, $"'{verb.Text} {FirstToken(part.Node).Text}'")));
+
                 default:
                     return Fail<BoundEffect>(problems);
             }
@@ -527,7 +538,7 @@ namespace Nosfy.Compiler.Binding
         private static string Capitalized(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text.Substring(1);
 
         /// <summary>
-        /// The effect's type variables. A `require base=X` binds them in the `base=N` filters of
+        /// The effect's type variables. A `require base X` binds them in the `base=N` filters of
         /// the `where` lines that test its owner, under an `on` or unindented, where N is one name,
         /// and X uses them; X may use only variables such a filter binds. A filter binds when it
         /// stands on its own on a `where` line or a line under it, not after `not` or beside `or`,
@@ -626,7 +637,7 @@ namespace Nosfy.Compiler.Binding
 
         /// <summary>
         /// A modifier occurrence whose declarations can't spell the keyword, as far as their
-        /// kinds tell: `require modifier=sealed` on namespaces could never report.
+        /// kinds tell: `require modifier sealed` on namespaces could never report.
         /// </summary>
         /// <param name="keyword">The modifier; null for a `file` occurrence, which only types carry.</param>
         private Problem? CheckCanCarry(BoundPredicate declaration, string? keyword, TextSpan span)
@@ -654,7 +665,7 @@ namespace Nosfy.Compiler.Binding
             var kinds = DeclarationKindsOf.Of(declaration, name => Selectors.ConditionOf(name));
             var related = DeclarationKinds.Class | DeclarationKinds.Struct | DeclarationKinds.Interface;
             return (kinds & related) == 0
-                ? Error(keyword.Span, $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, which can't have a base class or interface, so it would never report; 'require base=' goes on {DeclarationKindsOf.Describe(related)}")
+                ? Error(keyword.Span, $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, which can't have a base class or interface, so it would never report; 'require base' goes on {DeclarationKindsOf.Describe(related)}")
                 : null;
         }
 

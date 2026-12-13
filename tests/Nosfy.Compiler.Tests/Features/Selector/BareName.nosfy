@@ -11,9 +11,9 @@ prelude ```
     }
     ```
 
-selector Controller = suffix="Controller"
-selector Handler = suffix="Handler"
-selector Health = prefix="Health"
+selector Controller = name_suffix="Controller"
+selector Handler = name_suffix="Handler"
+selector Health = name_prefix="Health"
 
 selector ApiType
     is=class

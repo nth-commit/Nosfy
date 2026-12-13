@@ -1,24 +1,24 @@
-error NOSFY003 (2,18): A 'require file=' with a wildcard can't say which file name would satisfy it; give the whole name, as in 'file="{name}.cs"'
-   2 |     require file="*.cs"
+error NOSFY003 (2,18): A 'require file' with a wildcard can't say which file name would satisfy it; give the whole name, as in 'file="{name}.cs"'
+   2 |     require file "*.cs"
      |                  ^^^^^^
 
 error NOSFY003 (6,17): A file glob matches a document's file name, and directories aren't compared; leave out the directories
-   6 |     forbid file="Orders/*.cs"
+   6 |     forbid file "Orders/*.cs"
      |                 ^^^^^^^^^^^^^
 
 error NOSFY003 (10,17): Unknown placeholder '{type}' in a file glob; use {name}, the type's simple name
-  10 |     forbid file="{type}.cs"
+  10 |     forbid file "{type}.cs"
      |                 ^^^^^^^^^^^
 
 error NOSFY003 (14,13): This rule's declarations are methods, and 'file=' checks the documents that top-level types are declared in, so it would never report
-  14 |     require file="{name}.cs"
+  14 |     require file "{name}.cs"
      |             ^^^^^^^^^^^^^^^^
 
-error NOSFY003 (18,5): A 'require' needs 'on' to say which declarations must have 'file="{name}.cs"', as in 'require file="{name}.cs"' with 'on class' under it
-  18 |     require file="{name}.cs"
+error NOSFY003 (18,5): A 'require' needs 'on' to say which declarations must have 'file "{name}.cs"', as in 'require file "{name}.cs"' with 'on class' under it
+  18 |     require file "{name}.cs"
      |     ^^^^^^^
 
-error NOSFY003 (24,9): A 'forbid file=' rule has no fix of its own; write the fix's actions on lines under 'fix'
+error NOSFY003 (24,9): A 'forbid file' rule has no fix of its own; write the fix's actions on lines under 'fix'
   24 |     fix "Rename"
      |         ^^^^^^^^
 
@@ -27,15 +27,15 @@ error NOSFY003 (27,13): The '{expected}' placeholder is what a 'require' asks fo
      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error NOSFY001 (32,26): Expected the end of the line, found 'modifier'; the part an effect flags stands alone on the verb's line, so test its declaration on a line under it, as in 'on class'
-  32 |     forbid file="*.g.cs" modifier=partial
+  32 |     forbid file "*.g.cs" modifier=partial
      |                          ^^^^^^^^
 
 error NOSFY003 (36,17): A file glob needs a file name to match, as in "{name}.cs"
-  36 |     forbid file=""
+  36 |     forbid file ""
      |                 ^^
 
-error NOSFY003 (40,18): A 'require file=' gives the one file name each type must be declared in
-  40 |     require file="{name}.cs"|"{name}.g.cs"
+error NOSFY003 (40,18): A 'require file' gives the one file name each type must be declared in
+  40 |     require file "{name}.cs"|"{name}.g.cs"
      |                  ^^^^^^^^^^^^^^^^^^^^^^^^^
 
 No analyzer generated.

@@ -9,7 +9,7 @@
 // A fix's actions apply in order, as one code action.
 
 rule ADD001 "DTOs are serializable"
-    require attribute=System.Serializable
+    require attribute System.Serializable
         inside Contoso.Dtos.**
         on class
 
@@ -149,7 +149,7 @@ rule ADD005 "Console only in code the debugger skips, said in brackets"
             ```
 
 rule ADD006 "Types say what they are"
-    require attribute=System.ComponentModel.Description
+    require attribute System.ComponentModel.Description
         on class
 
     fix "Describe {declaration}"

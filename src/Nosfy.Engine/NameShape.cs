@@ -4,10 +4,10 @@ using System.Text;
 
 namespace Nosfy.Engine
 {
-    /// <summary>A style a `capitalization=` name test checks.</summary>
+    /// <summary>A style a `name_case=` name test checks.</summary>
     public enum NameCase
     {
-        /// <summary>No `capitalization=` test.</summary>
+        /// <summary>No `name_case=` test.</summary>
         None,
 
         /// <summary>`pascal_case`: OrderService.</summary>
@@ -27,18 +27,20 @@ namespace Nosfy.Engine
     }
 
     /// <summary>
-    /// A declaration's name tests, joined: `prefix=`, `suffix=`, `capitalization=` and `word=`,
-    /// each at most once. The prefix and suffix are removed before the capitalization is checked,
-    /// so `prefix="I" capitalization=pascal_case` accepts IRepository and rejects Item.
+    /// A declaration's name tests, joined: `name=`, `name_prefix=`, `name_suffix=`, `name_case=`
+    /// and `name_word=`, each at most once. The prefix and suffix are removed before the case is
+    /// checked, so `name_prefix="I" name_case=pascal_case` accepts IRepository and rejects Item.
     /// </summary>
     public sealed class NameShape
     {
         /// <param name="prefixes">The prefix's alternatives; empty for no `prefix` test.</param>
         /// <param name="suffixes">The suffix's alternatives; empty for no `suffix` test.</param>
-        /// <param name="cases">The capitalization's alternatives; empty for no `capitalization=` test.</param>
+        /// <param name="cases">The capitalization's alternatives; empty for no `name_case=` test.</param>
         /// <param name="words">The word's alternatives; empty for no `word` test.</param>
-        public NameShape(string[] prefixes, string[] suffixes, NameCase[] cases, string[] words)
+        /// <param name="names">The whole name's alternatives; empty for no `name` test.</param>
+        public NameShape(string[] prefixes, string[] suffixes, NameCase[] cases, string[] words, string[]? names = null)
         {
+            Names = names ?? new string[0];
             Prefixes = prefixes;
             Suffixes = suffixes;
             Cases = cases;
@@ -56,9 +58,17 @@ namespace Nosfy.Engine
 
         public string[] Words { get; }
 
+        /// <summary>The whole name's alternatives, compared ordinally; empty for no `name` test.</summary>
+        public string[] Names { get; }
+
         /// <summary>Whether <paramref name="name"/> passes every test.</summary>
         public bool Matches(string name)
         {
+            if (Names.Length > 0 && System.Array.IndexOf(Names, name) < 0)
+            {
+                return false;
+            }
+
             if (Words.Length > 0 && !Split(name).Any(word => Words.Contains(word.Text)))
             {
                 return false;

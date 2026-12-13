@@ -1,6 +1,6 @@
 target "net8.0"
 
-selector Controller = is=class suffix="Controller"
+selector Controller = is=class name_suffix="Controller"
 
 // A typeset holds types: no kind of member, no member's parameter list and no selector.
 typeset Members = method

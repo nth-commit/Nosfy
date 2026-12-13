@@ -15,4 +15,4 @@ rule ARX004 "'..' in a pattern with wildcards"
     forbid reference Contoso.**.Outer<..>
 
 rule ARX005 "'..' on an attribute"
-    forbid attribute=Contoso.Tag<..>
+    forbid attribute Contoso.Tag<..>

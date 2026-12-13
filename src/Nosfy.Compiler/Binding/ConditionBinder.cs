@@ -135,7 +135,7 @@ namespace Nosfy.Compiler.Binding
         public Bound<BoundPredicate> BindFilterLines(IReadOnlyList<FilterLine?> lines, CustomPlace place)
         {
             var conjuncts = new List<Func<Bound<BoundPredicate>>>();
-            var facets = new List<NosfyGrammar.FacetSyntax>();
+            var facets = new List<NameBinder.Facet>();
             var problems = new List<Problem>();
             Gather(lines, place, conjuncts, facets, problems);
             if (problems.Count > 0)
@@ -145,7 +145,7 @@ namespace Nosfy.Compiler.Binding
 
             return Bound.All(conjuncts, bind => bind()).Select(bound => All(bound.ToImmutableArray()));
 
-            void Gather(IReadOnlyList<FilterLine?> under, CustomPlace at, List<Func<Bound<BoundPredicate>>> into, List<NosfyGrammar.FacetSyntax> named, List<Problem> found)
+            void Gather(IReadOnlyList<FilterLine?> under, CustomPlace at, List<Func<Bound<BoundPredicate>>> into, List<NameBinder.Facet> named, List<Problem> found)
             {
                 foreach (var line in under)
                 {
@@ -183,7 +183,7 @@ namespace Nosfy.Compiler.Binding
                                 found.Add(spaced);
                             }
 
-                            named.Add(facet);
+                            named.Add(NameBinder.Of(facet));
                             continue;
                         }
 
@@ -267,7 +267,7 @@ namespace Nosfy.Compiler.Binding
                 NosfyGrammar.ModifierFilterFilterSyntax { Modifiers: { } modifiers } => Of(AnyOf(KeyValuesOf(modifiers.Node, NosfyGrammar.Kind.ModifierKeyword).Select(m => (BoundPredicate)new BoundModifierPredicate(m)))),
                 NosfyGrammar.AccessFilterFilterSyntax { Accesses: { } accesses } => Of(AnyOf(KeyValuesOf(accesses.Node, NosfyGrammar.Kind.Access).Select(a => (BoundPredicate)new BoundKeywordPredicate(a)))),
                 NosfyGrammar.FileFilterFilterSyntax { Literals: { } literals } => BindFiles(literals),
-                NosfyGrammar.FacetSyntax facet => NameBinder.BindNameShape(new[] { facet }).Select(shape => (BoundPredicate)new BoundNamePredicate(shape)),
+                NosfyGrammar.FacetSyntax facet => NameBinder.BindNameShape(new[] { NameBinder.Of(facet) }).Select(shape => (BoundPredicate)new BoundNamePredicate(shape)),
                 NosfyGrammar.NameTestSyntax name => BindSelectorFilter(name),
                 _ => Bound<BoundPredicate>.Failed,
             };

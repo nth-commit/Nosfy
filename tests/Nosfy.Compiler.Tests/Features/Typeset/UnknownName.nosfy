@@ -10,7 +10,7 @@ rule TYP002 "return="
         where return=UnknownReturn
 
 rule TYP003 "base="
-    require base=UnknownBase
+    require base UnknownBase
         on class
 
 rule TYP004 "attribute="

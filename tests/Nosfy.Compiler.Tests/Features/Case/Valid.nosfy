@@ -97,7 +97,7 @@ rule CAS002 "Files stay in infrastructure"
 rule CAS003 "No Obsolete without a replacement"
     case
         message "{declaration} is an obsolete type; delete it instead"
-        forbid attribute=System.Obsolete
+        forbid attribute System.Obsolete
             on class
 
         example ```
@@ -107,7 +107,7 @@ rule CAS003 "No Obsolete without a replacement"
 
     case
         message "{declaration} is obsolete; say what replaces it"
-        forbid attribute=System.Obsolete
+        forbid attribute System.Obsolete
 
         example ```
             public class Order
@@ -176,7 +176,7 @@ rule CAS004 "Queries run asynchronously"
 rule CAS005 "No Obsolete"
     case
         message "{declaration} is marked obsolete"
-        forbid attribute=System.Obsolete
+        forbid attribute System.Obsolete
 
         example ```
             [[|System.Obsolete|]]

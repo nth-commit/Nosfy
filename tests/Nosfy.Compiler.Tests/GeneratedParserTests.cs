@@ -192,7 +192,7 @@ namespace Nosfy.Compiler.Tests
                 "\n" +
                 "rule TST001 \"Title\"\n" +
                 "    severity info\n" +
-                "    require access=public\n" +
+                "    require access public\n" +
                 "        on class\n" +
                 "        where declared_in=System.*.Console.**\n" +
                 "        where is=M(.., int)\n" +

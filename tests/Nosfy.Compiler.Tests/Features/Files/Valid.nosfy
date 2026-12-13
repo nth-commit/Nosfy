@@ -7,7 +7,7 @@
 rule FIL001 "Top-level types live in a file named after them"
     message "{declaration} is in {file}; declare it in {expected}"
 
-    require file="{name}.cs"
+    require file "{name}.cs"
         on type
 
     example "directories aren't compared" file="Orders/Service.cs" ```
@@ -38,7 +38,7 @@ rule FIL001 "Top-level types live in a file named after them"
 rule FIL002 "No grab-bag files"
     message "{declaration} is declared in {file}"
 
-    forbid file="*Utils.cs"
+    forbid file "*Utils.cs"
         on class
 
     example file="StringUtils.cs" ```
@@ -50,7 +50,7 @@ rule FIL002 "No grab-bag files"
         ```
 
 rule FIL003 "Wrong case"
-    require file="{name}.cs"
+    require file "{name}.cs"
         on class
 
     example "file names compare with their case" file="ledger.cs" ```

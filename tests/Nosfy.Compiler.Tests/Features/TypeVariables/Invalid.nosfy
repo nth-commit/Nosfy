@@ -1,39 +1,39 @@
-// A `require base=X` binds type variables in the 'base=' filters of the 'where'
+// A `require base X` binds type variables in the 'base=' filters of the 'where'
 // lines that test the declaration, and X uses them. A variable that nothing binds is NOSFY003. A variable anywhere else
 // is NOSFY002, for now.
 
 rule VAR001 "A variable only in the occurrence"
-    require base=Contoso.IHandler<$T>
+    require base Contoso.IHandler<$T>
         on class
 
 rule VAR002 "A variable in 'or'"
-    require base=Contoso.IHandler<$T>
+    require base Contoso.IHandler<$T>
         on class
             where base=Contoso.IValidator<$T>|Contoso.ICommandValidator<$T>
 
 rule VAR003 "A variable under 'not'"
-    require base=Contoso.IHandler<_>
+    require base Contoso.IHandler<_>
         on class
             not where base=Contoso.IValidator<$T>
 
 rule VAR004 "A line indented under a 'where' line"
-    require base=Contoso.IHandler<$T>
+    require base Contoso.IHandler<$T>
         on class
             where base=Contoso.IValidator<$T>
                 base=Contoso.ICommandValidator<$T>
 
 rule VAR005 "A variable in 'any()'"
-    require base=Contoso.IHandler<_>
+    require base Contoso.IHandler<_>
         on class
             where base=any(Contoso.IValidator<$T>)
 
 rule VAR006 "A variable in a filter other than 'base='"
-    require base=Contoso.IHandler<_>
+    require base Contoso.IHandler<_>
         on class
             where declared_in=Contoso.IValidator<$T>
 
 rule VAR007 "A variable under 'inside'"
-    require base=Contoso.IHandler<_>
+    require base Contoso.IHandler<_>
         on class
         inside class
             where base=Contoso.IValidator<$T>
@@ -46,12 +46,12 @@ rule VAR009 "A variable in a 'forbid' with 'not inside'"
         not inside Contoso.**
 
 rule VAR010 "A variable in a 'require' whose occurrence isn't a base type"
-    require modifier=sealed
+    require modifier sealed
         on class
             where base=Contoso.IValidator<$T>
 
 rule VAR011 "A variable inside another type argument"
-    require base=Contoso.IHandler<System.Collections.Generic.List<$T>>
+    require base Contoso.IHandler<System.Collections.Generic.List<$T>>
         on class
             where base=Contoso.IValidator<System.Collections.Generic.List<$T>>
 
@@ -60,18 +60,18 @@ selector Validator = base=Contoso.IValidator<$T>
 rule VAR012 "A placeholder for a variable the effect doesn't bind"
     message "{declaration} validates {$U}"
 
-    require base=Contoso.IHandler<$T>
+    require base Contoso.IHandler<$T>
         on class
             where base=Contoso.IValidator<$T>
 
 rule VAR013 "A placeholder for a variable in a rule without them"
     message "{declaration} lacks {$T}"
 
-    require base=Contoso.IHandler<_>
+    require base Contoso.IHandler<_>
         on class
 
 rule VAR014 "A placeholder for a variable in a fix title"
-    require base=Contoso.IHandler<$T>
+    require base Contoso.IHandler<$T>
         on class
             where base=Contoso.IValidator<$T>
             where not attribute=System.Obsolete
@@ -80,26 +80,26 @@ rule VAR014 "A placeholder for a variable in a fix title"
         add `[global::System.Obsolete]`
 
 rule VAR015 "A variable outside a type argument"
-    require base=$T
+    require base $T
         on class
             where base=Contoso.IValidator<$T>
 
 rule VAR016 "A '$' without its name"
-    require base=Contoso.IHandler<$ T>
+    require base Contoso.IHandler<$ T>
         on class
             where base=Contoso.IValidator<$T>
 
 rule VAR017 "A variable in 'or'"
-    require base=Contoso.IHandler<$T>
+    require base Contoso.IHandler<$T>
         on class
             where base=Contoso.IValidator<$T> or base=Contoso.ICommandValidator<$T>
 
 rule VAR018 "A variable in 'where not'"
-    require base=Contoso.IHandler<_>
+    require base Contoso.IHandler<_>
         on class
             where not base=Contoso.IValidator<$T>
 
 rule VAR019 "A variable in an unindented 'where' binds too"
-    require base=Contoso.IHandler<$T>
+    require base Contoso.IHandler<$T>
         on class
         where base=Contoso.IValidator<$T>

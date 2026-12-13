@@ -6,13 +6,13 @@ selector Awaitable
 
 rule DEMO001 "Awaitable methods end with Async"
     severity warnin
-    require suffix="Async"
+    require name_suffix "Async"
         on method
         where Awaitable
 
 rule DEMO002 "Async methods are awaitable"
     severity error
-    forbid modifier=async
+    forbid modifier async
         on method
             where not is=Awaitabl
 

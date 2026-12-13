@@ -1,22 +1,22 @@
 rule ATT001 "Two attributes in one occurrence"
-    forbid attribute=Audit attribute=Reviewed
+    forbid attribute Audit attribute=Reviewed
 
 rule ATT002 "Closed generic attribute names"
-    forbid attribute=Contoso.Tag<int>
+    forbid attribute Contoso.Tag<int>
 
 rule ATT004 "An attribute on a reference"
-    forbid attribute=System.Obsolete
+    forbid attribute System.Obsolete
         via System.Console
 
 rule ATT005 "Brackets around an attribute"
     forbid [System.Obsolete]
 
 rule ATT006 "Two attributes on the verb's line"
-    forbid attribute=System.Obsolete|System.SerializableAttribute
+    forbid attribute System.Obsolete|System.SerializableAttribute
 
 rule ATT007 "Brackets in a filter"
     forbid reference method
         where [System.Obsolete]
 
 rule ATT008 "'or' between attributes on the verb's line"
-    forbid attribute=System.Obsolete or System.SerializableAttribute
+    forbid attribute System.Obsolete or System.SerializableAttribute

@@ -15,7 +15,7 @@ rule EFF002 "The occurrence under the verb"
         inside Contoso.Api
 
 rule EFF004 "A kind under a part"
-    forbid attribute=System.Obsolete
+    forbid attribute System.Obsolete
         method
 
 rule EFF005 "Nothing to forbid"
@@ -29,7 +29,7 @@ rule EFF007 "A clause in the middle of a line"
     forbid reference System.Console inside Contoso.Api
 
 rule EFF008 "A clause among another clause's tests"
-    forbid attribute=System.Obsolete
+    forbid attribute System.Obsolete
         on method
             inside Contoso.Api
 
@@ -38,20 +38,20 @@ rule EFF009 "'on' on a reference"
         on method
 
 rule EFF010 "An unindented 'where' of a part beside 'inside'"
-    forbid attribute=System.Obsolete
+    forbid attribute System.Obsolete
         on method
         inside Contoso.Api
         where is=method
 
 rule EFF011 "'via' on a part"
-    forbid modifier=static
+    forbid modifier static
         via System.Console
 
 rule EFF012 "'require' with a reference"
     require reference System.Console
 
 rule EFF013 "'not on'"
-    forbid attribute=System.Obsolete
+    forbid attribute System.Obsolete
         not on method
 
 rule EFF014 "'inside not'"
@@ -64,7 +64,7 @@ rule EFF015 "An unindented 'where' before a clause"
         inside Contoso.Api
 
 rule EFF016 "A filter on a clause line"
-    forbid attribute=System.Obsolete
+    forbid attribute System.Obsolete
         on method access=public
 
 rule EFF018 "A name after 'where' that no selector has"
@@ -76,7 +76,7 @@ rule EFF020 "'or' between alternatives on the occurrence's line"
     forbid reference System.Console or System.Diagnostics.Debug
 
 rule EFF021 "'or' between alternatives on a clause's line"
-    forbid attribute=System.Obsolete
+    forbid attribute System.Obsolete
         on field or method
 
 rule EFF022 "'or' between alternatives on a side of a conversion"
@@ -87,6 +87,6 @@ rule EFF019 "'outside'"
         outside Contoso.Api
 
 rule EFF023 "An unindented 'where' after 'not inside' with no 'on'"
-    forbid modifier=static
+    forbid modifier static
         not inside Contoso.Legacy
         where is=class

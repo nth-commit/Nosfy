@@ -24,7 +24,7 @@ prelude ```
 rule RUN001 "Implement a validator on its request's handler"
     message "{member} validates {$T} but doesn't handle it"
 
-    require base=Contoso.IHandler<$T, ..>
+    require base Contoso.IHandler<$T, ..>
         on class
             where base=Contoso.IValidator<$T>
 
@@ -48,7 +48,7 @@ rule RUN001 "Implement a validator on its request's handler"
 rule RUN002 "Validate what a converter produces"
     message "{member} converts to {$T} without validating it"
 
-    require base=Contoso.IValidator<$T>
+    require base Contoso.IValidator<$T>
         on class
             where base=Contoso.IConverter<.., $T>
 
@@ -68,7 +68,7 @@ rule RUN002 "Validate what a converter produces"
 rule RUN003 "Validate both sides of a converter"
     message "{member} converts {$T} without validating it"
 
-    require base=Contoso.IValidator<$T>
+    require base Contoso.IValidator<$T>
         on class
             where base=Contoso.IConverter<.., $T, ..>
 
@@ -88,7 +88,7 @@ rule RUN003 "Validate both sides of a converter"
 rule RUN004 "A pair of one type"
     message "{member} pairs {$T} with itself"
 
-    require base=Contoso.IValidator<$T>
+    require base Contoso.IValidator<$T>
         on class
             where base=Contoso.IPair<$T, .., $T>
 

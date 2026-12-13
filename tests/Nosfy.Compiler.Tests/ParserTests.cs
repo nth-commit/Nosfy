@@ -59,12 +59,12 @@ namespace Nosfy.Compiler.Tests
         [InlineData("forbid reference System.Console\n        inside method\n            where not modifier=static", "reference(System.Console); inside(method) [where(not(modifier=static))]")]
         [InlineData("forbid reference System.Console\n        not inside Contoso.Cli or Contoso.Tools", "reference(System.Console); not inside(or(Contoso.Cli, Contoso.Tools))")]
         [InlineData("forbid reference type\n        where is=System.IO.*\n        not where is=System.IO.Path\n        inside method", "reference(type); where(is=System.IO.*); not where(is=System.IO.Path); inside(method)")]
-        [InlineData("forbid attribute=System.Obsolete\n        on method\n        inside Contoso.**", "attribute=System.Obsolete; on(method); inside(Contoso.**)")]
-        [InlineData("forbid attribute=any(System.Obsolete)\n        on method", "attribute=any(System.Obsolete); on(method)")]
-        [InlineData("require modifier=sealed\n        on class\n        where access=public modifier=static", "modifier=sealed; on(class); where(access=public modifier=static)")]
-        [InlineData("require prefix=\"I\"|\"T\" capitalization=pascal_case\n        on interface", "name(prefix=I|T capitalization=pascal_case); on(interface)")]
-        [InlineData("require file=\"{name}.cs\"\n        on type", "file={name}.cs; on(type)")]
-        [InlineData("require base=Contoso.IHandler<$T>|Contoso.IHandler<$T, _>\n        on class\n        where base=Contoso.IValidator<$T>", "base=Contoso.IHandler<$T>|Contoso.IHandler<$T, _>; on(class); where(base=Contoso.IValidator<$T>)")]
+        [InlineData("forbid attribute System.Obsolete\n        on method\n        inside Contoso.**", "attribute System.Obsolete; on(method); inside(Contoso.**)")]
+        [InlineData("forbid attribute any(System.Obsolete)\n        on method", "attribute any(System.Obsolete); on(method)")]
+        [InlineData("require modifier sealed\n        on class\n        where access=public modifier=static", "modifier sealed; on(class); where(access=public modifier=static)")]
+        [InlineData("require name_prefix \"I\"|\"T\" name_case pascal_case\n        on interface", "name(name_prefix I|T name_case pascal_case); on(interface)")]
+        [InlineData("require file \"{name}.cs\"\n        on type", "file {name}.cs; on(type)")]
+        [InlineData("require base Contoso.IHandler<$T>|Contoso.IHandler<$T, _>\n        on class\n        where base=Contoso.IValidator<$T>", "base Contoso.IHandler<$T>|Contoso.IHandler<$T, _>; on(class); where(base=Contoso.IValidator<$T>)")]
         [InlineData("forbid conversion any(System.Linq.IQueryable) to any(System.Collections.IEnumerable)\n        not inside expression\n        not via System.Linq.Queryable.*", "conversion(any(System.Linq.IQueryable), any(System.Collections.IEnumerable)); not inside(expression); not via(System.Linq.Queryable.*)")]
         [InlineData("forbid reference System.Threading.Tasks.Task.Wait\n        where custom=InAsyncCode", "reference(System.Threading.Tasks.Task.Wait); where(custom=InAsyncCode)")]
         [InlineData("forbid reference property\n        where return=any(System.Threading.Tasks.Task)", "reference(property); where(return=any(System.Threading.Tasks.Task))")]
@@ -76,7 +76,7 @@ namespace Nosfy.Compiler.Tests
         [InlineData("forbid reference method\n        where is=method or is=property", "reference(method); where(or(is=method, is=property))")]
         [InlineData("forbid reference method\n        where parameters=(.., string|char, ..)", "reference(method); where(parameters=(.., string|char, ..))")]
         [InlineData("forbid reference method\n        where attribute=Xunit.Fact access=public not modifier=async", "reference(method); where(attribute=Xunit.Fact access=public not(modifier=async))")]
-        [InlineData("forbid reference class\n        where not prefix=\"I\" file=\"*.g.cs\"", "reference(class); where(not(prefix=I) file=*.g.cs)")]
+        [InlineData("forbid reference class\n        where not name_prefix=\"I\" file=\"*.g.cs\"", "reference(class); where(not(name_prefix=I) file=*.g.cs)")]
         [InlineData("forbid reference method\n        where is=method\n        where access=public", "reference(method); where(is=method); where(access=public)")]
         [InlineData("forbid reference method\n        where Awaitable", "reference(method); where(Awaitable)")]
         [InlineData("forbid reference method\n        where is=\n            |System.Console.WriteLine\n            |System.Console.ReadLine|System.Console.Read", "reference(method); where(is=System.Console.WriteLine|System.Console.ReadLine|System.Console.Read)")]
@@ -138,14 +138,14 @@ namespace Nosfy.Compiler.Tests
         [InlineData("forbid reference method\n        where return=method", "'return=' tests a type, and 'method' is a kind of member")]
         [InlineData("forbid reference type\n        where is=System.Console | System.IO.File", "A value has no spaces outside brackets")]
         [InlineData("forbid reference type\n        where is= System.Console", "A value has no spaces outside brackets; write 'is=System.Console'")]
-        [InlineData("forbid attribute=System.Obsolete|System.ObsoleteAttribute\n        on method", "'attribute=' on the verb's line takes one attribute; for several, use a 'case' for each")]
+        [InlineData("forbid attribute System.Obsolete|System.ObsoleteAttribute\n        on method", "'attribute=' on the verb's line takes one attribute; for several, use a 'case' for each")]
         [InlineData("forbid reference System.Console\n        inside not method", "'inside not' holds almost everywhere; for \"not inside a D\", write 'not inside D'")]
         [InlineData("forbid reference System.Console\n        outside method", "Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found identifier 'outside'")]
-        [InlineData("require modifier=sealed\n        not on class", "'on' lines are alternatives, so 'not' can't go before one; write 'not where is=class'")]
-        [InlineData("require modifier=sealed\n        where is=class\n        on class", "An unindented 'where' comes after the clauses; to filter one clause, indent it under that clause")]
-        [InlineData("require modifier=sealed\n        on class\n        inside Contoso.Domain\n        where is=class", "This 'where' could filter the 'on' or the 'inside'; indent it under the clause it filters")]
+        [InlineData("require modifier sealed\n        not on class", "'on' lines are alternatives, so 'not' can't go before one; write 'not where is=class'")]
+        [InlineData("require modifier sealed\n        where is=class\n        on class", "An unindented 'where' comes after the clauses; to filter one clause, indent it under that clause")]
+        [InlineData("require modifier sealed\n        on class\n        inside Contoso.Domain\n        where is=class", "This 'where' could filter the 'on' or the 'inside'; indent it under the clause it filters")]
         [InlineData("forbid reference System.Console\n        inside method returns bool", "'inside' takes a kind or a name; filters go after 'where'")]
-        [InlineData("forbid attribute=System.Obsolete\n        on method", "")]
+        [InlineData("forbid attribute System.Obsolete\n        on method", "")]
         public void Reports_test_errors(string effect, string message)
         {
             var diagnostics = NosfyGenerator.Compile("Test.nosfy", $"namespace Contoso\n\nselector Controller = is=class\n\nrule TEST1 \"Title\"\n    {effect}\n").Diagnostics.Where(d => d.IsError);
@@ -273,7 +273,7 @@ namespace Nosfy.Compiler.Tests
         public void Reads_fixes_with_examples_and_fixes_derived_from_the_effect()
         {
             var result = Parser.Parse(
-                "rule FIX1 \"Title\"\n    require modifier=sealed\n        on class\n" +
+                "rule FIX1 \"Title\"\n    require modifier sealed\n        on class\n" +
                 "    example \"open\" ```\n        class [|C|] { }\n        ```\n" +
                 "    fix \"Seal it\"\n" +
                 "        example \"open\" file=\"C.cs\" ```\n            class C { }\n            ```\n" +
@@ -316,7 +316,7 @@ namespace Nosfy.Compiler.Tests
             "example", "A rule's examples come before its fixes")]
         public void Reports_misplaced_fix_examples(string body, string at, string message)
         {
-            var text = "rule FIX1 \"Title\"\n    forbid attribute=System.Obsolete\n" + body;
+            var text = "rule FIX1 \"Title\"\n    forbid attribute System.Obsolete\n" + body;
 
             var diagnostic = Assert.Single(SyntaxErrors(text));
 
@@ -426,16 +426,17 @@ namespace Nosfy.Compiler.Tests
         {
             NosfyGrammar.ReferenceOccurrenceOccurrenceSyntax reference => $"reference({Show(reference.Subjects!)})",
             NosfyGrammar.ConversionOccurrenceOccurrenceSyntax conversion => $"conversion({string.Join(", ", conversion.Subjectses.Select(Show))})",
+            NosfyGrammar.ValueOccurrenceOccurrenceSyntax value => $"value({Show(value.Subjects!)})",
             NosfyGrammar.PartSyntax part => Show(part),
             _ => "error",
         };
 
         private static string Show(NosfyGrammar.PartSyntax part) => part.Choice?.Value switch
         {
-            NosfyGrammar.NamePartPartSyntax name => $"name({string.Join(" ", name.Facets.Select(f => f.Node.Words().Replace(" ", "")))})",
-            NosfyGrammar.AttributePartPartSyntax attribute => $"attribute={Show(attribute.SymbolTest!)}",
-            NosfyGrammar.BasePartPartSyntax bases => $"base={Show(bases.SymbolTest!)}",
-            _ => part.Node.Words().Replace(" ", ""),
+            NosfyGrammar.NamePartPartSyntax name => $"name({string.Join(" ", name.NameSubjects.Select(f => f.Node.Words().Replace(" | ", "|")))})",
+            NosfyGrammar.AttributePartPartSyntax attribute => $"attribute {Show(attribute.SymbolTest!)}",
+            NosfyGrammar.BasePartPartSyntax bases => $"base {Show(bases.SymbolTest!)}",
+            _ => part.Node.Words(),
         };
 
         private static string Show(NosfyGrammar.ClauseSyntax clause) => clause.Choice?.Value switch

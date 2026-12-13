@@ -13,16 +13,37 @@ namespace Nosfy.Compiler.Binding
     /// </summary>
     internal static class NameBinder
     {
-        /// <summary>A facet's key: prefix, suffix, word or capitalization.</summary>
-        public static Token FacetKey(NosfyGrammar.FacetSyntax facet) => FirstToken(facet.Node);
-
-        /// <summary>The strings of a prefix, suffix or word facet; empty for a capitalization.</summary>
-        private static List<Token> Values(NosfyGrammar.FacetSyntax facet) => facet.Choice?.Value switch
+        /// <summary>
+        /// A facet of a name, from a filter, as in <c>name_suffix="Async"</c>, or from the verb's
+        /// line, as in <c>name_suffix "Async"</c>.
+        /// </summary>
+        /// <param name="Key">The key's token: name, name_prefix, name_suffix, name_word or name_case.</param>
+        /// <param name="Strings">The strings of every key but name_case.</param>
+        /// <param name="Styles">The styles of name_case.</param>
+        /// <param name="Filter">Whether it is a filter, written with '='.</param>
+        public sealed record Facet(Token Key, NosfyGrammar.Node Node, IReadOnlyList<Token> Strings, IReadOnlyList<NosfyGrammar.Capitalization> Styles, bool Filter)
         {
-            NosfyGrammar.PrefixFacetSyntax prefix => Strings(prefix.Literals),
-            NosfyGrammar.SuffixFacetSyntax suffix => Strings(suffix.Literals),
-            NosfyGrammar.WordFacetSyntax word => Strings(word.Literals),
-            _ => new List<Token>(),
+            public string Name => Key.Text;
+        }
+
+        public static Facet Of(NosfyGrammar.FacetSyntax facet) => facet.Choice?.Value switch
+        {
+            NosfyGrammar.NameCaseFacetSyntax styles => new Facet(FirstToken(facet.Node), facet.Node, new List<Token>(), styles.Capitalizations?.Capitalizations ?? new List<NosfyGrammar.Capitalization>(), true),
+            NosfyGrammar.NameFacetSyntax name => new Facet(FirstToken(facet.Node), facet.Node, Strings(name.Literals), new List<NosfyGrammar.Capitalization>(), true),
+            NosfyGrammar.NamePrefixFacetSyntax prefix => new Facet(FirstToken(facet.Node), facet.Node, Strings(prefix.Literals), new List<NosfyGrammar.Capitalization>(), true),
+            NosfyGrammar.NameSuffixFacetSyntax suffix => new Facet(FirstToken(facet.Node), facet.Node, Strings(suffix.Literals), new List<NosfyGrammar.Capitalization>(), true),
+            NosfyGrammar.NameWordFacetSyntax word => new Facet(FirstToken(facet.Node), facet.Node, Strings(word.Literals), new List<NosfyGrammar.Capitalization>(), true),
+            _ => new Facet(FirstToken(facet.Node), facet.Node, new List<Token>(), new List<NosfyGrammar.Capitalization>(), true),
+        };
+
+        public static Facet Of(NosfyGrammar.NameSubjectSyntax subject) => subject.Choice?.Value switch
+        {
+            NosfyGrammar.NameCaseNameSubjectSyntax styles => new Facet(FirstToken(subject.Node), subject.Node, new List<Token>(), styles.Capitalizations?.Capitalizations ?? new List<NosfyGrammar.Capitalization>(), false),
+            NosfyGrammar.NameNameSubjectSyntax name => new Facet(FirstToken(subject.Node), subject.Node, Strings(name.Literals), new List<NosfyGrammar.Capitalization>(), false),
+            NosfyGrammar.NamePrefixNameSubjectSyntax prefix => new Facet(FirstToken(subject.Node), subject.Node, Strings(prefix.Literals), new List<NosfyGrammar.Capitalization>(), false),
+            NosfyGrammar.NameSuffixNameSubjectSyntax suffix => new Facet(FirstToken(subject.Node), subject.Node, Strings(suffix.Literals), new List<NosfyGrammar.Capitalization>(), false),
+            NosfyGrammar.NameWordNameSubjectSyntax word => new Facet(FirstToken(subject.Node), subject.Node, Strings(word.Literals), new List<NosfyGrammar.Capitalization>(), false),
+            _ => new Facet(FirstToken(subject.Node), subject.Node, new List<Token>(), new List<NosfyGrammar.Capitalization>(), false),
         };
 
         private static List<Token> Strings(NosfyGrammar.LiteralsSyntax? literals) =>
@@ -38,39 +59,43 @@ namespace Nosfy.Compiler.Binding
             _ => "FirstWordUpper",
         };
 
-        /// <summary>A name's facets, as one test: a prefix, a suffix, a capitalization and a word, each at most once.</summary>
-        public static Bound<BoundNameShape> BindNameShape(IReadOnlyList<NosfyGrammar.FacetSyntax> facets)
+        /// <summary>A name's facets, as one test: a whole name, a prefix, a suffix, a case and a word, each at most once.</summary>
+        public static Bound<BoundNameShape> BindNameShape(IReadOnlyList<Facet> facets)
         {
             // Each key counts once: the first of a key is the name's, and each facet reports what is wrong with it.
-            var firsts = facets.GroupBy(facet => FacetKey(facet).Text).ToDictionary(key => key.Key, key => key.First());
-            var problems = facets.Select(facet => FacetProblem(facet, firsts[FacetKey(facet).Text] != facet)).OfType<Problem>().ToList();
+            var firsts = facets.GroupBy(facet => facet.Name).ToDictionary(key => key.Key, key => key.First());
+            var problems = facets.Select(facet => FacetProblem(facet, firsts[facet.Name] != facet)).OfType<Problem>().ToList();
             if (problems.Count > 0)
             {
                 return Fail<BoundNameShape>(problems);
             }
 
             ImmutableArray<string> Of(string key) =>
-                firsts.TryGetValue(key, out var facet) ? Values(facet).Select(v => v.Text).ToImmutableArray() : ImmutableArray<string>.Empty;
+                firsts.TryGetValue(key, out var facet) ? facet.Strings.Select(v => v.Text).ToImmutableArray() : ImmutableArray<string>.Empty;
 
-            var cases = firsts.TryGetValue("capitalization", out var capitalization) && capitalization.Choice?.Value is NosfyGrammar.CapitalizationFacetSyntax styles
-                ? styles.Capitalizations.Select(CaseName).Distinct().ToImmutableArray()
+            var cases = firsts.TryGetValue("name_case", out var styles)
+                ? styles.Styles.Select(CaseName).Distinct().ToImmutableArray()
                 : ImmutableArray<string>.Empty;
-            return Bound<BoundNameShape>.Of(new BoundNameShape(Of("prefix"), Of("suffix"), cases, Of("word")));
+            return Bound<BoundNameShape>.Of(new BoundNameShape(Of("name_prefix"), Of("name_suffix"), cases, Of("name_word"), Of("name")));
         }
 
         /// <summary>What is wrong with a facet: a second facet of its key, or an empty string.</summary>
-        private static Problem? FacetProblem(NosfyGrammar.FacetSyntax facet, bool again)
+        private static Problem? FacetProblem(Facet facet, bool again)
         {
-            var key = FacetKey(facet).Text;
+            var key = facet.Name;
             if (again)
             {
-                return Error(facet.Node.Span, $"A name has one '{key}=', and this is its second; give the alternatives in one, separated by '|', as in '{key}={(key == "capitalization" ? "pascal_case|camel_case" : "\"A\"|\"B\"")}'");
+                var between = facet.Filter ? "=" : " ";
+                return Error(facet.Node.Span, $"A name has one '{key}', and this is its second; give the alternatives in one, separated by '|', as in '{key}{between}{(key == "name_case" ? "pascal_case|camel_case" : "\"A\"|\"B\"")}'");
             }
 
-            return Values(facet).Where(v => v.Text.Length == 0).Select(v => (Token?)v).FirstOrDefault() is { } empty
-                ? Error(empty.Span, key == "word"
-                    ? "A word has at least one letter or digit; give the word to look for"
-                    : $"An empty {key} holds for every name; give the text it must have")
+            return facet.Strings.Where(v => v.Text.Length == 0).Select(v => (Token?)v).FirstOrDefault() is { } empty
+                ? Error(empty.Span, key switch
+                {
+                    "name_word" => "A word has at least one letter or digit; give the word to look for",
+                    "name" => "A name has at least one character; give the name to look for",
+                    _ => $"An empty {key.Substring("name_".Length)} holds for every name; give the text it must have",
+                })
                 : null;
         }
 
@@ -90,18 +115,15 @@ namespace Nosfy.Compiler.Binding
                 : Bound<string>.Of(glob);
         }
 
-        /// <summary>A name's facets as written, as in `prefix="Is"|"Has" capitalization=pascal_case`, for messages.</summary>
-        public static string Describe(IEnumerable<NosfyGrammar.FacetSyntax> facets) => string.Join(" ", facets.Select(Describe));
+        /// <summary>A name's facets as written, as in `name_prefix="Is"|"Has" name_case=pascal_case`, for messages.</summary>
+        public static string Describe(IEnumerable<Facet> facets) => string.Join(" ", facets.Select(Describe));
 
-        private static string Describe(NosfyGrammar.FacetSyntax facet)
+        private static string Describe(Facet facet)
         {
-            var key = FacetKey(facet).Text;
-            if (facet.Choice?.Value is NosfyGrammar.CapitalizationFacetSyntax styles)
-            {
-                return $"{key}={string.Join("|", styles.Capitalizations.Select(Style))}";
-            }
-
-            return $"{key}={string.Join("|", Values(facet).Select(v => $"\"{v.Text}\""))}";
+            var between = facet.Filter ? "=" : " ";
+            return facet.Name == "name_case"
+                ? $"{facet.Name}{between}{string.Join("|", facet.Styles.Select(Style))}"
+                : $"{facet.Name}{between}{string.Join("|", facet.Strings.Select(v => $"\"{v.Text}\""))}";
         }
 
         private static string Style(NosfyGrammar.Capitalization style) => style switch

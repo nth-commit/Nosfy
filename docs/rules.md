@@ -48,7 +48,7 @@ Every rule is enabled by default. `.editorconfig` changes its severity like any 
 | `{from}`, `{to}` | Conversions: the value's type, and the type it converts to |
 | `{expected}` | What a `require` asks for: the name or file name that would pass (see [Names](names-and-files.md#expected)), the keyword, the attribute, or the base type, in C# form when it is one name, as in `Contoso.IHandler<Contoso.Command, _>`, and otherwise its alternatives as written, joined by "or", as in `Contoso.IHandler<_> or Contoso.IHandler<_, _>` |
 | `{name}` | The simple name of `{declaration}` or `{symbol}`. Not for conversions |
-| `{$T}` | For `require base=` with a [type variable](#type-variables) `$T`: the type `$T` is bound to, in full |
+| `{$T}` | For `require base` with a [type variable](#type-variables) `$T`: the type `$T` is bound to, in full |
 
 `{symbol}`, `{declaration}`, `{member}`, `{from}` and `{to}` write a symbol in full, as the C# compiler's own error messages do: `Contoso.App.Checkout.Total(Contoso.Infra.Store)`. A parameter, local or type parameter is written by its name alone.
 
@@ -81,10 +81,10 @@ forbid reference System.Console
 forbid reference DataAccess
     inside Controller
 
-require modifier=sealed
+require modifier sealed
     on Handler
 
-require suffix="Async"
+require name_suffix "Async"
     on Awaitable
     not where TestMethod
 
@@ -126,7 +126,7 @@ The occurrence describes what the rule reports. It is one of these:
 | An attribute | `attribute=A`, one type test, as in `attribute=System.Obsolete` | `forbid`, `require` |
 | A modifier | `modifier=K`, one keyword | `forbid`, `require` |
 | An accessibility | `access=A`, one value | `require` |
-| A name | `prefix=`, `suffix=`, `word=`, `capitalization=`, side by side on one line. See [Names](names-and-files.md) | `forbid`, `require` |
+| A name | `name_prefix=`, `name_suffix=`, `name_word=`, `name_case=`, side by side on one line. See [Names](names-and-files.md) | `forbid`, `require` |
 | A file | `file="G"`, one glob. See [Files](names-and-files.md#files) | `forbid`, `require` |
 | A base type | `base=X`, or `base=X\|Y`. See [require](#require) | `require` |
 
@@ -135,13 +135,13 @@ A reference's symbol test goes after `reference`, and an unindented `where` filt
 An attribute, modifier, name, file or base type is a part of a declaration, and `on` tests the declaration that owns it. An `attribute=`, `modifier=`, `access=`, name test or `file=` after `where`, or in a selector, is a filter of a declaration. See [Conditions](conditions.md#declarations).
 
 ```text
-forbid attribute=System.ObsoleteAttribute
+forbid attribute System.ObsoleteAttribute
     on method
     inside Contoso.Api.**
 ```
 
-- An `attribute=` occurrence is exact: `forbid attribute=Contoso.Audit` doesn't flag an attribute deriving from `Audit`. `forbid attribute=any(Contoso.Audit)` does.
-- An `attribute=` occurrence takes one attribute. `forbid attribute=A|B` is an error that suggests a `case` for each.
+- An `attribute=` occurrence is exact: `forbid attribute Contoso.Audit` doesn't flag an attribute deriving from `Audit`. `forbid attribute any(Contoso.Audit)` does.
+- An `attribute=` occurrence takes one attribute. `forbid attribute A|B` is an error that suggests a `case` for each.
 
 An attribute is attached to the declaration whose attribute list holds it: a field declaration's first variable, a property or event for an accessor's attributes, the method for `[return: ...]`, the assembly for `[assembly: ...]`. A lambda is not a declaration, so a lambda's attributes belong to the declaration around it.
 
@@ -150,7 +150,7 @@ An attribute is attached to the declaration whose attribute list holds it: a fie
 Reports each occurrence that matches. `on` is optional: without it, a part is flagged on any declaration that can have it.
 
 ```text
-forbid attribute=Contoso.Audit
+forbid attribute Contoso.Audit
     on method
         where not attribute=Contoso.Reviewed
 ```
@@ -164,17 +164,17 @@ There is no `restrict`. To allow an occurrence only in some places, forbid it ev
 Reports each declaration that `on` and the other clauses match and that lacks the part: an attribute, a modifier, a name shape, a file name, or a base class or interface.
 
 ```text
-require suffix="Async"
+require name_suffix "Async"
     on Awaitable
     not where is=TestMethod|**.Main
 
-require base=Contoso.IHandler<_>|Contoso.IHandler<_, _>
+require base Contoso.IHandler<_>|Contoso.IHandler<_, _>
     on class
     where base=Contoso.IValidator<_>
 ```
 
 - The occurrence must be a part. A `require` of a reference or a conversion is an error.
-- `require base=X` reports a declaration with no base class or interface matching X, however far up: directly, through a base class or through another interface. X is a type test, so selectors, `_`, `any()` and closed type arguments work. `base=X|Y` requires either. To narrow the required base type, put a selector in the value: `require base=AbstractException`, with `selector AbstractException = is=class is=any(System.Exception) modifier=abstract`.
+- `require base X` reports a declaration with no base class or interface matching X, however far up: directly, through a base class or through another interface. X is a type test, so selectors, `_`, `any()` and closed type arguments work. `base=X|Y` requires either. To narrow the required base type, put a selector in the value: `require base AbstractException`, with `selector AbstractException = is=class is=any(System.Exception) modifier=abstract`.
 - The `base=` on the `require` line is the occurrence, and a `base=` filter in a `where` tests the declaration. Above, the class must implement a handler because it implements a validator.
 - It needs `on` to name the declarations it checks, as in `on class`.
 - It tests only declarations that can carry the part:
@@ -182,16 +182,16 @@ require base=Contoso.IHandler<_>|Contoso.IHandler<_, _>
   | Part | Tested declarations |
   |---|---|
   | Modifier | Where C# allows the keyword and doesn't imply it: not a struct for `sealed`, not a static or abstract class, not a record's positional property, not a member the compiler generates |
-  | Accessibility | Where C# allows an access keyword: not an override, an explicit interface implementation, a static constructor, an operator, a local function, a record's positional property or a member the compiler generates. An interface member can write one, so `require access=public` reports interface members that don't. `protected` and its compounds don't go on a member of a struct or static class |
+  | Accessibility | Where C# allows an access keyword: not an override, an explicit interface implementation, a static constructor, an operator, a local function, a record's positional property or a member the compiler generates. An interface member can write one, so `require access public` reports interface members that don't. `protected` and its compounds don't go on a member of a struct or static class |
   | Attribute | Where the attribute's `AttributeUsage` allows it |
   | Name | A name the author chooses. See [Names](names-and-files.md#which-names-are-tested) |
   | File | A top-level type |
   | `base=` | A class, struct, record or interface, other than a static class |
 
-- `require modifier=const` is an error, since adding the keyword can't make a const. `forbid access=` is not supported (NOSFY002): test `access=` in a `where`, or `require` the accessibility each declaration must have. `require access=A` reports a declaration whose accessibility isn't `A`, and its fix writes `A` in place of the accessibility keywords written. A class without a keyword is internal, so `require access=internal` doesn't report it. `require word=` is an error, since no name follows from it; require a `prefix=` or `suffix=` instead. `require file=` with a wildcard is an error for the same reason.
-- When the kinds and names on `on` lines, with the `is=`, `base=` and `parameters=` filters and selectors in its `where` lines, show that none of the declarations can write the modifier, the rule is an error, as in `require modifier=sealed` with `on namespace`. The same holds for `forbid modifier=`, for a `file=` occurrence on declarations that include no type, and for `require base=` on declarations that include no class, struct or interface.
+- `require modifier const` is an error, since adding the keyword can't make a const. `forbid access` is not supported (NOSFY002): test `access=` in a `where`, or `require` the accessibility each declaration must have. `require access A` reports a declaration whose accessibility isn't `A`, and its fix writes `A` in place of the accessibility keywords written. A class without a keyword is internal, so `require access internal` doesn't report it. `require name_word` is an error, since no name follows from it; require a `name_prefix=` or `name_suffix=` instead. `require file` with a wildcard is an error for the same reason.
+- When the kinds and names on `on` lines, with the `is=`, `base=` and `parameters=` filters and selectors in its `where` lines, show that none of the declarations can write the modifier, the rule is an error, as in `require modifier sealed` with `on namespace`. The same holds for `forbid modifier`, for a `file=` occurrence on declarations that include no type, and for `require base` on declarations that include no class, struct or interface.
 - A `base=` part has no derived fix. `custom` fixes work.
-- `forbid base=` is not supported yet (NOSFY002). To flag where a type is used as a base, write `forbid reference` with the type, or test `base=` in a `where`.
+- `forbid base` is not supported yet (NOSFY002). To flag where a type is used as a base, write `forbid reference` with the type, or test `base=` in a `where`.
 - A required type that the project can't have, as one from a library it doesn't reference, leaves the rule nothing to report, as an attribute type does.
 
 #### Type variables
@@ -202,7 +202,7 @@ A type variable, as in `$T`, stands for a type argument that the declaration's o
 rule MIN010 "Implement a validator on its request's handler"
     message "{declaration} validates {$T} but doesn't handle it"
 
-    require base=Contoso.IHandler<$T>|Contoso.IHandler<$T, _>
+    require base Contoso.IHandler<$T>|Contoso.IHandler<$T, _>
         on class
             where base=Contoso.IValidator<$T>
 ```

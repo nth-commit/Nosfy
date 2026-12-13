@@ -27,7 +27,7 @@ error NOSFY001 (21,9): Expected a clause: 'on', 'inside', 'not inside', 'via', '
      |         ^^^^^^
 
 error NOSFY001 (24,28): Expected the end of the line, found 'class'; the part an effect flags stands alone on the verb's line, so test its declaration on a line under it, as in 'on class'
-  24 |     forbid modifier=static class
+  24 |     forbid modifier static class
      |                            ^^^^^
 
 error NOSFY003 (28,28): 'base(not(System.Exception))' would hold for almost every symbol, since 'object' is a base that isn't it; write 'not(base(System.Exception))'

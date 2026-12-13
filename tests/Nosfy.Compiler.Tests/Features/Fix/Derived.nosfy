@@ -4,12 +4,12 @@
 // An access keyword replaces the declaration's own.
 // `require [A]` adds the attribute in brackets of its own.
 // A rename covers the whole solution.
-// `require` with `prefix=` or `suffix=` renames to {expected}.
-// `forbid prefix=` and `forbid suffix=` rename to the name without them.
-// `require file=` renames the document.
+// `require` with `name_prefix=` or `name_suffix=` renames to {expected}.
+// `forbid name_prefix` and `forbid name_suffix` rename to the name without them.
+// `require file` renames the document.
 
 rule DER001 "No virtual members"
-    forbid modifier=virtual
+    forbid modifier virtual
 
     fix "Remove 'virtual' from {declaration}"
         example ```
@@ -30,7 +30,7 @@ rule DER001 "No virtual members"
             ```
 
 rule DER002 "Classes are sealed"
-    require modifier=sealed
+    require modifier sealed
         on class
 
     fix "Seal {declaration}"
@@ -56,7 +56,7 @@ rule DER002 "Classes are sealed"
             ```
 
 rule DER003 "Services are public"
-    require access=public
+    require access public
         inside Contoso.Services.**
         on class
 
@@ -77,7 +77,7 @@ rule DER003 "Services are public"
             ```
 
 rule DER004 "DTOs are serializable"
-    require attribute=System.Serializable
+    require attribute System.Serializable
         inside Contoso.Dtos.**
         on class
 
@@ -120,7 +120,7 @@ rule DER004 "DTOs are serializable"
             ```
 
 rule DER005 "Interfaces start with I"
-    require prefix="I" capitalization=pascal_case
+    require name_prefix "I" name_case pascal_case
         on interface
 
     fix "Rename to {expected}"
@@ -142,7 +142,7 @@ rule DER005 "Interfaces start with I"
             ```
 
 rule DER006 "Flags read as questions"
-    require prefix="Is"|"Has"|"Can" capitalization=pascal_case
+    require name_prefix "Is"|"Has"|"Can" name_case pascal_case
         on property
             where type=bool
 
@@ -161,7 +161,7 @@ rule DER006 "Flags read as questions"
             ```
 
 rule DER007 "No I on classes"
-    forbid prefix="I"
+    forbid name_prefix "I"
         on class
 
     fix "Rename to {expected}"
@@ -183,7 +183,7 @@ rule DER007 "No I on classes"
             ```
 
 rule DER008 "No Impl"
-    forbid suffix="Impl"
+    forbid name_suffix "Impl"
         on class
 
     fix "Rename to {expected}"
@@ -195,7 +195,7 @@ rule DER008 "No Impl"
             ```
 
 rule DER009 "One type per file"
-    require file="{name}.cs"
+    require file "{name}.cs"
         on type
 
     fix "Rename file to {expected}"

@@ -1,7 +1,7 @@
 target "net8.0"
 
-// A name test checks the name a declaration writes: 'prefix=', 'suffix=',
-// 'word=' and 'capitalization='. As an effect's occurrence it flags the name, and
+// A name test checks the name a declaration writes: 'name=', 'name_prefix=', 'name_suffix=',
+// 'name_word=' and 'name_case='. As an effect's subject, as in 'name_suffix "Async"', it flags the name, and
 // 'on' tests the declaration. A `require` reports a name that fails the tests;
 // {expected} is the name that would pass them. A `forbid` reports a name that
 // passes them. Names the code's author doesn't choose are skipped.
@@ -19,7 +19,7 @@ prelude ```
 rule NAM001 "Interfaces start with I"
     message "{declaration} should be named {expected}"
 
-    require prefix="I" capitalization=pascal_case
+    require name_prefix "I" name_case pascal_case
         on interface
 
     example "a missing prefix is added" ```
@@ -38,7 +38,7 @@ rule NAM001 "Interfaces start with I"
 rule NAM002 "Type parameters start with T"
     message "{declaration} should be named {expected}"
 
-    require prefix="T" capitalization=pascal_case
+    require name_prefix "T" name_case pascal_case
         on type_parameter
 
     example ```
@@ -53,7 +53,7 @@ rule NAM002 "Type parameters start with T"
 rule NAM003 "Awaitable methods end with Async"
     message "{declaration} returns a task; name it {expected}"
 
-    require suffix="Async"
+    require name_suffix "Async"
         on method
             where return=any(System.Threading.Tasks.Task)
 
@@ -92,7 +92,7 @@ rule NAM003 "Awaitable methods end with Async"
 rule NAM004 "Private instance fields are _camelCase"
     message "Field {declaration} should be named {expected}"
 
-    require prefix="_" capitalization=camel_case
+    require name_prefix "_" name_case camel_case
         on field
             where access=private not modifier=static|const
 
@@ -108,7 +108,7 @@ rule NAM004 "Private instance fields are _camelCase"
 rule NAM005 "Constants are PascalCase"
     message "Constant {declaration} should be named {expected}"
 
-    require capitalization=pascal_case
+    require name_case pascal_case
         on field
         on local
         where modifier=const
@@ -137,7 +137,7 @@ rule NAM005 "Constants are PascalCase"
 rule NAM006 "Parameters and locals are camelCase"
     message "{declaration} should be named {expected}"
 
-    require capitalization=camel_case
+    require name_case camel_case
         on parameter
         on local
 
@@ -192,7 +192,7 @@ rule NAM006 "Parameters and locals are camelCase"
 rule NAM007 "Boolean properties read as questions"
     message "{declaration} is a bool; consider {expected}"
 
-    require prefix="Is"|"Has"|"Can" capitalization=pascal_case
+    require name_prefix "Is"|"Has"|"Can" name_case pascal_case
         on property
             where type=bool
 
@@ -216,7 +216,7 @@ rule NAM007 "Boolean properties read as questions"
 rule NAM008 "Type names avoid vague words"
     message "{declaration} contains a vague word"
 
-    forbid word="Manager"|"Helper"|"Util"|"Utils"
+    forbid name_word "Manager"|"Helper"|"Util"|"Utils"
         on type
 
     example ```
@@ -231,7 +231,7 @@ rule NAM008 "Type names avoid vague words"
         ```
 
 rule NAM009 "Classes don't look like interfaces"
-    forbid prefix="I" capitalization=pascal_case
+    forbid name_prefix "I" name_case pascal_case
         on class
 
     example ```
@@ -246,7 +246,7 @@ rule NAM009 "Classes don't look like interfaces"
 rule NAM010 "Namespaces are PascalCase"
     message "Namespace {declaration} should be named {expected}"
 
-    require capitalization=pascal_case
+    require name_case pascal_case
         on namespace
 
     example "each part of a dotted name" ```
@@ -259,7 +259,7 @@ rule NAM010 "Namespaces are PascalCase"
 rule NAM011 "Methods are PascalCase"
     message "{declaration} should be named {expected}"
 
-    require capitalization=pascal_case
+    require name_case pascal_case
         on method
 
     example "a partial type's or partial method's name counts once" ```
@@ -285,7 +285,7 @@ rule NAM011 "Methods are PascalCase"
         ```
 
 selector Repository
-    suffix="Repository" capitalization=pascal_case
+    name_suffix="Repository" name_case=pascal_case
 
     example ```
         public class [|OrderRepository|] { }
@@ -311,7 +311,7 @@ rule NAM012 "Names in a selector"
 rule NAM013 "Cases"
     case
         message "{declaration} isn't PascalCase; name it {expected}"
-        require capitalization=pascal_case
+        require name_case pascal_case
             on class
 
         example ```
@@ -319,7 +319,7 @@ rule NAM013 "Cases"
             ```
     case
         message "{declaration} contains a vague word"
-        forbid word="Manager"
+        forbid name_word "Manager"
             on class
 
         example ```
@@ -328,7 +328,7 @@ rule NAM013 "Cases"
 
 rule NAM014 "Name tests joined by 'or' are alternatives"
     forbid reference type
-        where prefix="Legacy" or suffix="Old"
+        where name_prefix="Legacy" or name_suffix="Old"
 
     example "either name is flagged" ```
         public class LegacyOrders { }
@@ -348,11 +348,11 @@ rule NAM014 "Name tests joined by 'or' are alternatives"
         }
         ```
 
-selector OldNamed = suffix="Old"
+selector OldNamed = name_suffix="Old"
 
 rule NAM015 "A name test and a selector joined by 'or'"
     forbid reference type
-        where prefix="Legacy" or OldNamed
+        where name_prefix="Legacy" or OldNamed
 
     example "either name is flagged" ```
         public class LegacyOrders { }
@@ -365,12 +365,47 @@ rule NAM015 "A name test and a selector joined by 'or'"
         ```
 
 rule NAM016 "Negated name tests are each excluded"
-    require capitalization=pascal_case
+    require name_case pascal_case
         on class
-            where not prefix="Legacy" not suffix="Old"
+            where not name_prefix="Legacy" not name_suffix="Old"
 
     example "a name with neither is checked" ```
         public class [|orders|] { }
         public class Legacyorders { }
         public class ordersOld { }
+        ```
+
+// 'name "N"' is the whole name, compared as written; '|' gives alternatives.
+rule NAM101 "No managers or helpers"
+    message "{declaration} is a vague name"
+
+    forbid name "Manager"|"Helper"
+        on class
+
+    example ```
+        public class [|Manager|] { }
+
+        public class [|Helper|] { }
+        ```
+
+    nonexample "a longer name, and another case" ```
+        public class OrderManager { }
+
+        public class helper { }
+        ```
+
+// 'name=' is the filter: it tests the whole name of the declaration 'on' matches.
+rule NAM102 "A class named Program is static"
+    require modifier static
+        on class
+            where name="Program"
+
+    example ```
+        public class [|Program|] { }
+        ```
+
+    nonexample ```
+        public static class Program { }
+
+        public class Programs { }
         ```

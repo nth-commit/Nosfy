@@ -2,7 +2,7 @@
 
 alias Api = Contoso.Api
 
-selector Controller = suffix="Controller"
+selector Controller = name_suffix="Controller"
 
 rule SEL201 "A name no selector has"
     forbid reference type

@@ -13,18 +13,18 @@ prelude ```
     ```
 
 rule ATT001 "Unknown"
-    forbid attribute=Annotations.Missing
+    forbid attribute Annotations.Missing
 
 rule ATT002 "Not an attribute type"
-    forbid attribute=Annotations.Plain
+    forbid attribute Annotations.Plain
 
 rule ATT003 "Ambiguous with and without the suffix"
-    forbid attribute=Annotations.Flag
+    forbid attribute Annotations.Flag
 
 selector Marked = attribute=System.Nope
 
 rule ATT004 "Resolves"
-    forbid attribute=System.Obsolete
+    forbid attribute System.Obsolete
 
     example ```
         [[|System.Obsolete|]]

@@ -15,7 +15,7 @@ rule AAU003 "'_' after 'is='"
         where is=_
 
 rule AAU004 "'_' on a clause's line"
-    forbid attribute=System.Obsolete
+    forbid attribute System.Obsolete
         on _
 
 rule AAU005 "'_' on the occurrence's line"

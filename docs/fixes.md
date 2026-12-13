@@ -6,7 +6,7 @@ A `fix` becomes a code fix in the IDE's light bulb. A rule can have several, aft
 alias Mvc = Microsoft.AspNetCore.Mvc
 
 rule ARCH003 "[ApiController] belongs on controllers only"
-    forbid attribute=any(Mvc.ApiController)
+    forbid attribute any(Mvc.ApiController)
         not inside Controller
 
     example "on a plain class" ```
@@ -49,22 +49,22 @@ A fix without actions is derived from the effect:
 
 | Effect | Fix |
 |---|---|
-| `require attribute=A` | Add `[A]` |
-| `forbid attribute=A` | Remove the attribute |
-| `require modifier=K` | Add `K` |
-| `require access=A` | Write `A` in place of the declaration's access keywords, or add it where it has none |
-| `forbid modifier=K` | Remove `K` |
+| `require attribute A` | Add `[A]` |
+| `forbid attribute A` | Remove the attribute |
+| `require modifier K` | Add `K` |
+| `require access A` | Write `A` in place of the declaration's access keywords, or add it where it has none |
+| `forbid modifier K` | Remove `K` |
 | `require` with name tests | Rename to `{expected}`. One code action per alternative when a facet has several |
-| `forbid prefix="P"` | Rename without the prefix |
-| `forbid suffix="S"` | Rename without the suffix |
-| `require file="F"` | Rename the document to `{expected}` |
+| `forbid name_prefix "P"` | Rename without the prefix |
+| `forbid name_suffix "S"` | Rename without the suffix |
+| `require file "F"` | Rename the document to `{expected}` |
 
-Other effects have no derived fix and need actions: `forbid reference`, `forbid conversion`, `require base=`, `forbid file=`, and `forbid capitalization=` or `forbid word=`.
+Other effects have no derived fix and need actions: `forbid reference`, `forbid conversion`, `require base`, `forbid file`, and `forbid name_case` or `forbid name_word`.
 
-- `require modifier=K` adds `K` in the usual order of C# modifiers: access, `static`, `extern`, `new`, `virtual`, `abstract`, `sealed`, `override`, `readonly`, `unsafe`, `required`, `volatile`, `async`, `ref`, `partial`. `require access=A` replaces the declaration's access keywords, so `internal` becomes `public`; `private_protected` writes `private protected`.
-- `forbid modifier=K` removes the keyword and the space after it. The result may not compile, as when `abstract` comes off a member without a body.
-- `require attribute=A` adds `[A]` after the declaration's other attributes, on a line of its own when the declaration starts its line. It writes the short name when the document's usings reach the type, and the full name otherwise, without `Attribute` either way. It adds no using.
-- `forbid prefix="P"` and `forbid suffix="S"` rename to the name without the prefix and suffix it holds. `{expected}` in the fix's title is that name. When the result still matches, or isn't an identifier, the fix isn't offered.
+- `require modifier K` adds `K` in the usual order of C# modifiers: access, `static`, `extern`, `new`, `virtual`, `abstract`, `sealed`, `override`, `readonly`, `unsafe`, `required`, `volatile`, `async`, `ref`, `partial`. `require access A` replaces the declaration's access keywords, so `internal` becomes `public`; `private_protected` writes `private protected`.
+- `forbid modifier K` removes the keyword and the space after it. The result may not compile, as when `abstract` comes off a member without a body.
+- `require attribute A` adds `[A]` after the declaration's other attributes, on a line of its own when the declaration starts its line. It writes the short name when the document's usings reach the type, and the full name otherwise, without `Attribute` either way. It adds no using.
+- `forbid name_prefix "P"` and `forbid name_suffix "S"` rename to the name without the prefix and suffix it holds. `{expected}` in the fix's title is that name. When the result still matches, or isn't an identifier, the fix isn't offered.
 - A rename whose new name isn't an identifier, or is a keyword, isn't offered.
 - The document rename is offered only when the document declares no other top-level type.
 

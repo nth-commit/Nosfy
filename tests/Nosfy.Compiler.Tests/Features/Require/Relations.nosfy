@@ -3,7 +3,7 @@ alias Domain = Contoso.Domain
 
 target "net8.0"
 
-// `require base=X` reports each class, struct or interface that `on` matches
+// `require base X` reports each class, struct or interface that `on` matches
 // and has no base class or interface matching X, however far up. It doesn't
 // test a static class, an enum or a delegate. X is a type test, as the value of
 // `base=` is anywhere. `base=X|Y` asks for either one. The diagnostic goes on
@@ -42,7 +42,7 @@ prelude ```
 rule REL001 "Validators have a handler"
     message "{declaration} must implement {expected}"
 
-    require base=Requests.IHandler<_>|Requests.IHandler<_, _>
+    require base Requests.IHandler<_>|Requests.IHandler<_, _>
         on class
             where base=Requests.IValidator<_>
 
@@ -76,7 +76,7 @@ rule REL001 "Validators have a handler"
 rule REL002 "Command handlers handle commands"
     message "{declaration} must implement {expected}"
 
-    require base=Requests.IHandler<Requests.Command>
+    require base Requests.IHandler<Requests.Command>
         on class
             where base=Requests.IHandler<_> not modifier=abstract
 
@@ -93,9 +93,9 @@ rule REL002 "Command handlers handle commands"
 rule REL003 "Connections are disposable"
     message "{declaration} must implement {expected}"
 
-    require base=System.IDisposable
+    require base System.IDisposable
         on any
-            where suffix="Connection"
+            where name_suffix="Connection"
 
     example "classes, records, structs and interfaces are tested" ```
         public class [|SqlConnection|] { }
@@ -134,9 +134,9 @@ rule REL003 "Connections are disposable"
 rule REL004 "Aggregates derive from AggregateRoot"
     message "{declaration} must derive from {expected}"
 
-    require base=Domain.AggregateRoot
+    require base Domain.AggregateRoot
         on class
-            where suffix="Aggregate"
+            where name_suffix="Aggregate"
 
     example "the diagnostic is on the first declaration of a partial class, once" ```
         using Contoso.Domain;
@@ -163,7 +163,7 @@ rule REL004 "Aggregates derive from AggregateRoot"
 rule REL005 "Records are events"
     message "{declaration} must derive from {expected}"
 
-    require base=Domain.Event
+    require base Domain.Event
         on record
             where not is=struct
 
@@ -180,7 +180,7 @@ rule REL005 "Records are events"
 rule REL006 "In a namespace"
     message "{declaration} must implement {expected}"
 
-    require base=System.IDisposable
+    require base System.IDisposable
         on class
         inside Contoso.Data
 
@@ -199,7 +199,7 @@ rule REL006 "In a namespace"
 rule REL007 "Selectors as the required type"
     message "{declaration} must implement {expected}"
 
-    require base=Handler
+    require base Handler
         on class
             where base=Requests.IValidator<_>
 
@@ -215,7 +215,7 @@ rule REL008 "Cases"
     case
         message "{declaration} must implement {expected}"
 
-        require base=System.IDisposable
+        require base System.IDisposable
             on class
             inside Contoso.Data
 
@@ -229,7 +229,7 @@ rule REL008 "Cases"
     case
         message "{declaration} must be '{expected}'"
 
-        require modifier=sealed
+        require modifier sealed
             on class
             inside Contoso.Data
 

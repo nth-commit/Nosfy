@@ -17,11 +17,11 @@ rule SHI003 "A filter line after a clause, without 'where'"
         not modifier=static
 
 rule SHI001 "A kind under a part"
-    forbid modifier=static
+    forbid modifier static
         method
 
 rule SHI002 "The occurrence stands alone on the verb's line"
-    forbid modifier=static class
+    forbid modifier static class
         on type
 
 // A 'not' inside 'base()', 'any()' or 'declared_in()' would hold almost always.

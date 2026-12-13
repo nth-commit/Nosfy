@@ -1,5 +1,5 @@
-error NOSFY002 (4,12): 'forbid base=' is not supported by this version of the rules compiler; to flag where a type is used as a base, write 'forbid reference' with the type, or filter 'where base=' under 'on'
-   4 |     forbid base=System.Exception
+error NOSFY002 (4,12): 'forbid base' is not supported by this version of the rules compiler; to flag where a type is used as a base, write 'forbid reference' with the type, or filter 'where base=' under 'on'
+   4 |     forbid base System.Exception
      |            ^^^^
 
 No analyzer generated.

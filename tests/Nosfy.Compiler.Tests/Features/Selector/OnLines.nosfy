@@ -5,8 +5,8 @@ target "net8.0"
 // among a value's alternatives.
 
 selector DataAccess = is=any(System.Data.IDbConnection) access=public
-selector Controller = is=class suffix="Controller"
-selector Handler = is=class suffix="Handler"
+selector Controller = is=class name_suffix="Controller"
+selector Handler = is=class name_suffix="Handler"
 selector Texts = is=string access=public
 
 rule SOL001 "A selector after 'reference' and 'inside'"
@@ -22,7 +22,7 @@ rule SOL001 "A selector after 'reference' and 'inside'"
         ```
 
 rule SOL002 "A selector after 'on'"
-    require modifier=sealed
+    require modifier sealed
         on Handler
 
     example ```

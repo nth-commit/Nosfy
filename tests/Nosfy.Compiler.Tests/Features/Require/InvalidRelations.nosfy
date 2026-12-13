@@ -1,24 +1,24 @@
 alias Requests = Contoso.Requests
 
 rule REL001 "'base=' takes one value, with '|' between alternatives"
-    require base=Requests.IHandler<_> or base=Requests.IHandler<_, _>
+    require base Requests.IHandler<_> or base=Requests.IHandler<_, _>
         on class
 
 rule REL003 "Which declarations"
-    require base=System.IDisposable
+    require base System.IDisposable
 
 rule REL004 "Kinds that can't have a base type"
-    require base=System.IDisposable
+    require base System.IDisposable
         on enum
         on delegate
 
 rule REL005 "A selector's kinds"
-    require base=System.IDisposable
+    require base System.IDisposable
         on type
         where Delegates
 
 rule REL007 "No derived fix"
-    require base=System.IDisposable
+    require base System.IDisposable
         on class
 
     fix "Implement IDisposable"
@@ -28,7 +28,7 @@ rule REL008 "Nothing to require after 'not'"
         on class
 
 rule REL009 "Forbidding a base type"
-    forbid base=System.IDisposable
+    forbid base System.IDisposable
         on class
 
 selector Delegates = is=delegate

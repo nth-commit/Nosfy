@@ -6,7 +6,7 @@
 // `from type` removes it from the member's type instead.
 
 rule RAT001 "Nothing is obsolete"
-    forbid attribute=System.Obsolete
+    forbid attribute System.Obsolete
 
     fix "Remove [Obsolete]"
         remove attribute=System.Obsolete

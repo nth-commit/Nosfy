@@ -47,7 +47,7 @@ rule GEN003 "Virtual methods, as written"
         ```
 
 rule GEN004 "Members are public"
-    require access=public
+    require access public
         on property|method
 
     example "positional properties and explicit implementations can't say it, and an interface member is public" ```

@@ -11,7 +11,7 @@ rule OUT005 "outside, for not inside"
         outside Contoso.Cli
 
 rule OUT006 "not inside expression with an attribute occurrence"
-    forbid attribute=System.ObsoleteAttribute
+    forbid attribute System.ObsoleteAttribute
         on method
         not inside expression
 

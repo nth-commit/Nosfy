@@ -4,7 +4,7 @@
 // A rename changes other documents, so fix-all leaves it out.
 
 rule REN001 "Awaitable methods end with Async"
-    require suffix="Async"
+    require name_suffix "Async"
         on method
             where return=any(System.Threading.Tasks.Task)
 
@@ -32,10 +32,10 @@ rule REN001 "Awaitable methods end with Async"
 
 selector Handler
     is=class
-    suffix="Handler"
+    name_suffix="Handler"
 
 rule REN002 "Request handlers are sealed"
-    require modifier=sealed
+    require modifier sealed
         on class
             where Handler
 
