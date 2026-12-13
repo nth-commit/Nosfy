@@ -15,6 +15,9 @@ typeset Listed = Contoso.Orders.Order
 // A type variable can't stand inside a list typeset's value.
 typeset Nested = System.Collections.Generic.List<$T>
 
+// It is reported once per typeset, however many times the value uses it.
+typeset Handlers = Contoso.IHandler<$T>|Contoso.IHandler<$T, _>
+
 // Each 'on' line binds the variable in 'type=', 'return=' or 'base='.
 typeset Unbound = $T
     on property

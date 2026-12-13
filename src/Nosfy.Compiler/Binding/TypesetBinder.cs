@@ -53,8 +53,9 @@ namespace Nosfy.Compiler.Binding
                 return Fail<BoundPredicate>(problems);
             }
 
+            // One report per typeset: a value that repeats '$T' over alternatives has one mistake.
             return Conditions.BindSymbolTest(value, ValuePlace.Typeset)
-                .Unless(TypeVariables.NotHere(TypeVariables.In(value.Node), "A type variable in a typeset").ToList());
+                .Unless(TypeVariables.NotHere(TypeVariables.In(value.Node), "A type variable in a typeset").Take(1).ToList());
         }
 
         /// <summary>Whether a typeset is of the scan form: its value is a type variable alone.</summary>
