@@ -1272,7 +1272,8 @@ namespace Nosfy.Engine
                 var pattern = _pattern
                     .Select(t => t == AnyParameters ? null : TypeTest.Resolve(binding, t))
                     .ToArray();
-                return (symbol, _, _, _) => Signature(symbol) is { } signature && Matches(signature, 0, pattern, 0, constructible: null);
+                var runs = pattern.Select(t => t == null).ToArray();
+                return (symbol, _, _, _) => Signature(symbol) is { } signature && Runs.Match(runs, signature.Length, new Entries(pattern, signature, null));
             }
 
             /// <summary>
@@ -1294,6 +1295,7 @@ namespace Nosfy.Engine
                 {
                     var entries = list.Select(t => t == AnyParameters ? null : KnownOnlyAtAnalysis(t) ? TypeArguments.Any : t).ToArray();
                     var pattern = entries.Select(t => t == null ? null : TypeTest.Resolve(binding, t)).ToArray();
+                    var runs = pattern.Select(t => t == null).ToArray();
                     var definitions = entries
                         .Select(t => t == null ? new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default) : new HashSet<ITypeSymbol>(
                             TypeTest.Names(t).SelectMany(name => binding.Resolve(name)).OfType<ITypeSymbol>().Select(type => type.OriginalDefinition),
@@ -1307,7 +1309,7 @@ namespace Nosfy.Engine
                         _ => false,
                     };
 
-                    if (!Matches(signature, 0, pattern, 0, Constructible))
+                    if (!Runs.Match(runs, signature.Length, new Entries(pattern, signature, Constructible)))
                     {
                         return false;
                     }
@@ -1352,31 +1354,27 @@ namespace Nosfy.Engine
                 }
             }
 
-            /// <summary>Whether the parameters from <paramref name="at"/> on match the pattern from <paramref name="part"/> on.</summary>
-            /// <param name="constructible">Whether entry N could match a construction of a declared type; null to match types as they are.</param>
-            private static bool Matches((ITypeSymbol Used, ITypeSymbol Declared)[] signature, int at, TypeTest?[] pattern, int part, Func<int, ITypeSymbol, bool>? constructible)
+            /// <summary>
+            /// A signature's parameters against the entries: a parameter matches by its type as
+            /// used or as declared.
+            /// </summary>
+            private readonly struct Entries : IRunEntries
             {
-                if (part == pattern.Length)
+                private readonly TypeTest?[] _tests;
+                private readonly (ITypeSymbol Used, ITypeSymbol Declared)[] _signature;
+                private readonly Func<int, ITypeSymbol, bool>? _constructible;
+
+                /// <param name="constructible">Whether entry N could match a construction of a declared type; null to match types as they are.</param>
+                public Entries(TypeTest?[] tests, (ITypeSymbol Used, ITypeSymbol Declared)[] signature, Func<int, ITypeSymbol, bool>? constructible)
                 {
-                    return at == signature.Length;
+                    _tests = tests;
+                    _signature = signature;
+                    _constructible = constructible;
                 }
 
-                if (pattern[part] is not { } types)
-                {
-                    for (var next = at; next <= signature.Length; next++)
-                    {
-                        if (Matches(signature, next, pattern, part + 1, constructible))
-                        {
-                            return true;
-                        }
-                    }
-
-                    return false;
-                }
-
-                return at < signature.Length
-                    && (types.Matches(signature[at].Used) || types.Matches(signature[at].Declared) || constructible?.Invoke(part, signature[at].Declared) == true)
-                    && Matches(signature, at + 1, pattern, part + 1, constructible);
+                public bool Matches(int part, int at) =>
+                    _tests[part] is { } test
+                    && (test.Matches(_signature[at].Used) || test.Matches(_signature[at].Declared) || _constructible?.Invoke(part, _signature[at].Declared) == true);
             }
         }
 

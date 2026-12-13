@@ -225,11 +225,14 @@ namespace Nosfy.Engine
         /// <summary>Whether each argument is <c>..</c>. The compiler allows no type variable beside one.</summary>
         private readonly bool[] _runs;
 
+        private readonly bool _hasRuns;
+
         private TypeArguments(TypeTest?[] arguments, string?[] variables, bool[] runs)
         {
             _arguments = arguments;
             _variables = variables;
             _runs = runs;
+            _hasRuns = System.Array.IndexOf(runs, true) >= 0;
         }
 
         /// <summary>Whether a reference's argument is a type variable, as in "$T".</summary>
@@ -321,9 +324,9 @@ namespace Nosfy.Engine
         /// <param name="values">The types the variables are bound to; null treats each variable as <c>_</c>.</param>
         public bool Match(ImmutableArray<ITypeSymbol> types, TypeValues? values = null)
         {
-            if (_runs.Contains(true))
+            if (_hasRuns)
             {
-                return MatchRuns(types, 0, 0);
+                return Runs.Match(_runs, types.Length, new Entries(_arguments, types));
             }
 
             if (types.Length != _arguments.Length)
@@ -356,9 +359,9 @@ namespace Nosfy.Engine
         /// <returns>False when the construction doesn't match; <paramref name="values"/> may then hold some of its bindings.</returns>
         public bool Bind(ImmutableArray<ITypeSymbol> types, TypeValues values)
         {
-            if (_runs.Contains(true))
+            if (_hasRuns)
             {
-                return MatchRuns(types, 0, 0);
+                return Runs.Match(_runs, types.Length, new Entries(_arguments, types));
             }
 
             if (types.Length != _arguments.Length)
@@ -382,30 +385,19 @@ namespace Nosfy.Engine
             return true;
         }
 
-        /// <summary>Whether the types from <paramref name="at"/> on match the arguments from <paramref name="part"/> on, where a <c>..</c> takes any run of them.</summary>
-        private bool MatchRuns(ImmutableArray<ITypeSymbol> types, int at, int part)
+        /// <summary>A construction's type arguments against the tests: <c>_</c>, with no test, holds for any.</summary>
+        private readonly struct Entries : IRunEntries
         {
-            if (part == _arguments.Length)
+            private readonly TypeTest?[] _tests;
+            private readonly ImmutableArray<ITypeSymbol> _types;
+
+            public Entries(TypeTest?[] tests, ImmutableArray<ITypeSymbol> types)
             {
-                return at == types.Length;
+                _tests = tests;
+                _types = types;
             }
 
-            if (_runs[part])
-            {
-                for (var next = at; next <= types.Length; next++)
-                {
-                    if (MatchRuns(types, next, part + 1))
-                    {
-                        return true;
-                    }
-                }
-
-                return false;
-            }
-
-            return at < types.Length
-                && (_arguments[part] is not { } test || test.Matches(types[at]))
-                && MatchRuns(types, at + 1, part + 1);
+            public bool Matches(int part, int at) => _tests[part] is not { } test || test.Matches(_types[at]);
         }
     }
 
