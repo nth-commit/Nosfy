@@ -27,8 +27,4 @@ rule REL008 "Nothing to require after 'not'"
     require not base=System.IDisposable
         on class
 
-rule REL009 "Forbidding a base type"
-    forbid base System.IDisposable
-        on class
-
 selector Delegates = is=delegate

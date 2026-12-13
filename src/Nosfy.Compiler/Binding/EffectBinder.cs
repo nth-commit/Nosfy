@@ -26,6 +26,7 @@ namespace Nosfy.Compiler.Binding
             BoundForbidUse => "references",
             BoundForbidConversion => "conversions",
             BoundForbidValue => "values",
+            BoundForbidBase => "the base types declarations have",
             BoundForbidAttribute => "attributes",
             BoundForbidModifier => "modifiers",
             BoundRequireModifier or BoundRequireAttribute or BoundRequireRelation => "declarations that lack something",
@@ -541,15 +542,27 @@ namespace Nosfy.Compiler.Binding
                         : Bound<BoundEffect>.Of(require ? new BoundRequireFile(glob.Value, declared) : new BoundForbidFile(glob.Value, declared)).With(problems);
                 }
 
-                case NosfyGrammar.BasePartPartSyntax when !require:
-                    return Fail<BoundEffect>(problems.Append(NotSupported(FirstToken(part.Node).Span, "'forbid base'", "to flag where a type is used as a base, write 'forbid reference' with the type, or filter 'where base=' under 'on'")));
+                case NosfyGrammar.BasePartPartSyntax { SymbolTest: { } forbiddenTest } when !require:
+                {
+                    // `forbid base X`: a base matching X at any depth; narrowing it goes in the value, as a selector.
+                    var type = Conditions.BindSymbolTest(forbiddenTest, ValuePlace.Type("'base' on the verb's line"));
+                    problems.AddRange(type.Problems);
+                    if (CheckCanRelate(declared, verb, FirstToken(part.Node)) is { } cannot)
+                    {
+                        problems.Add(cannot);
+                    }
+
+                    CheckVariables(verb.Text, part.Node, clauses, null, problems);
+                    return !type.HasValue || problems.HasErrors() ? Fail<BoundEffect>(problems)
+                        : Bound<BoundEffect>.Of(new BoundForbidBase(type.Value, declared)).With(problems);
+                }
 
                 case NosfyGrammar.BasePartPartSyntax { SymbolTest: { } baseTest }:
                 {
                     // `base=X|Y`: a base type matching X or Y. Narrowing it goes in the value, as a selector.
                     var type = Conditions.BindSymbolTest(baseTest, ValuePlace.Type("base="));
                     problems.AddRange(type.Problems);
-                    if (CheckCanRelate(declared, FirstToken(part.Node)) is { } cannot)
+                    if (CheckCanRelate(declared, verb, FirstToken(part.Node)) is { } cannot)
                     {
                         problems.Add(cannot);
                     }
@@ -723,12 +736,12 @@ namespace Nosfy.Compiler.Binding
         /// A `require base` whose declarations, as far as their kinds tell, can't have a base
         /// class or interface, so it could never report.
         /// </summary>
-        private Problem? CheckCanRelate(BoundPredicate declaration, Token keyword)
+        private Problem? CheckCanRelate(BoundPredicate declaration, Token verb, Token keyword)
         {
             var kinds = DeclarationKindsOf.Of(declaration, name => Selectors.ConditionOf(name));
             var related = DeclarationKinds.Class | DeclarationKinds.Struct | DeclarationKinds.Interface;
             return (kinds & related) == 0
-                ? Error(keyword.Span, $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, which can't have a base class or interface, so it would never report; 'require base' goes on {DeclarationKindsOf.Describe(related)}")
+                ? Error(keyword.Span, $"This rule's declarations are {DeclarationKindsOf.Describe(kinds)}, which can't have a base class or interface, so it would never report; '{verb.Text} base' goes on {DeclarationKindsOf.Describe(related)}")
                 : null;
         }
 

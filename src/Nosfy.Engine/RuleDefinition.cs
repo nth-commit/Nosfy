@@ -288,6 +288,25 @@ namespace Nosfy.Engine
     }
 
     /// <summary>
+    /// `forbid base X`: each class, struct or interface written in source with a base class or
+    /// interface, at any depth, that matches <see cref="Type"/>. It reports at the base-list entry
+    /// that brings X in.
+    /// </summary>
+    public sealed class ForbidBase : RuleEffect
+    {
+        /// <param name="type">X: tests each base class and interface on its own.</param>
+        public ForbidBase(SymbolPredicate declaration, SymbolPredicate type)
+        {
+            Declaration = declaration;
+            Type = type;
+        }
+
+        public SymbolPredicate Declaration { get; }
+
+        public SymbolPredicate Type { get; }
+    }
+
+    /// <summary>
     /// `forbid type C` and `require type C`: the type a property, field, parameter, local or event
     /// holds, at the type as written. `return C` is the same for what a method, local function or
     /// delegate returns. A `forbid` reports a declaration whose type matches C; a `require` one

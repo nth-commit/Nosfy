@@ -124,6 +124,7 @@ namespace Nosfy.Engine
             var fileRules = new List<FileRule>();
             var typeRules = new List<DeclaredTypeRule>();
             var valueRules = new List<ValueRule>();
+            var baseRules = new List<BaseRule>();
             foreach (var rule in _rules)
             {
                 // A rule's cases go to the analysis of their kind. Of one kind, the first that matches reports.
@@ -136,6 +137,7 @@ namespace Nosfy.Engine
                 var fileCases = new List<FileRuleCase>();
                 var typeCases = new List<DeclaredTypeCase>();
                 var valueCases = new List<ValueCase>();
+                var baseCases = new List<BaseCase>();
                 for (var i = 0; i < rule.Cases.Length; i++)
                 {
                     var @case = rule.Cases[i];
@@ -222,6 +224,11 @@ namespace Nosfy.Engine
                             fileCases.Add(new FileRuleCase(i + 1, @case.Descriptor, requireFile.Declaration.Bind(binding), requireFile.File, require: true));
                             break;
 
+                        // A type the compilation can't have is no declaration's base.
+                        case ForbidBase forbidBase when !forbidBase.Type.CandidatesIn(binding).IsNone:
+                            baseCases.Add(new BaseCase(i + 1, @case.Descriptor, forbidBase.Declaration.Bind(binding), forbidBase.Type.Bind(binding)));
+                            break;
+
                         // A type the compilation can't have has no values.
                         case ForbidValue forbidValue when !forbidValue.Type.CandidatesIn(binding).IsNone:
                             valueCases.Add(new ValueCase(i + 1, @case.Descriptor, forbidValue.Type.Bind(binding), forbidValue.Occurrence.Bind(binding), forbidValue.Occurrence.UsesScope, forbidValue.Occurrence.UsesReference));
@@ -233,6 +240,11 @@ namespace Nosfy.Engine
                             typeCases.Add(new DeclaredTypeCase(i + 1, @case.Descriptor, declaredType.Declaration.Bind(binding), held.Bind(binding), declaredType.Returns, declaredType.Require, declaredType.Target, declaredType.Declaration.CandidatesIn(binding).Kinds));
                             break;
                     }
+                }
+
+                if (baseCases.Count > 0)
+                {
+                    baseRules.Add(new BaseRule(rule, baseCases.ToArray()));
                 }
 
                 if (valueCases.Count > 0)
@@ -331,6 +343,12 @@ namespace Nosfy.Engine
                 RegisterDeclaredTypes(context, typeRules.ToArray());
             }
 
+            if (baseRules.Count > 0)
+            {
+                var bound = baseRules.ToArray();
+                context.RegisterSymbolAction(c => AnalyzeBases(c, bound), SymbolKind.NamedType);
+            }
+
             if (valueRules.Count > 0)
             {
                 var bound = valueRules.ToArray();
@@ -364,6 +382,7 @@ namespace Nosfy.Engine
             ForbidFile forbidFile => forbidFile.Declaration,
             RequireFile requireFile => requireFile.Declaration,
             DeclaredType declaredType => declaredType.Declaration,
+            ForbidBase forbidBase => forbidBase.Declaration,
             _ => null,
         };
 

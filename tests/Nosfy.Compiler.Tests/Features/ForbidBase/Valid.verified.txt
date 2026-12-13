@@ -1,0 +1,37 @@
+reported BAS001 (warning) (29,33): Orders derives from Contoso.ControllerBase
+  29 |         public class Orders : [|ControllerBase|] { }
+     |                                 ^^^^^^^^^^^^^^
+
+reported BAS001 (warning) (30,42): Middle derives from Contoso.ControllerBase
+  30 |         public abstract class Middle : [|ControllerBase|] { }
+     |                                          ^^^^^^^^^^^^^^
+
+reported BAS001 (warning) (31,32): Lines derives from Contoso.ControllerBase, through Middle
+  31 |         public class Lines : [|Middle|] { }
+     |                                ^^^^^^
+
+reported BAS001 (warning) (33,40): Items derives from Contoso.ControllerBase
+  33 |         public partial class Items : [|ControllerBase|], System.IDisposable { public void Dispose() { } }
+     |                                        ^^^^^^^^^^^^^^
+
+reported BAS002 (warning) (57,41): Contoso.Web.IQuery is a handler: Contoso.IHandler, through Contoso.ICommandHandler
+  57 |             public interface IQuery : [|ICommandHandler|] { }
+     |                                         ^^^^^^^^^^^^^^^
+
+reported BAS002 (warning) (58,67): Contoso.Web.Command is a handler: Contoso.IHandler
+  58 |             public struct Command : System.IEquatable<Command>, [|IHandler|] { public bool Equals(Command other) => true; }
+     |                                                                   ^^^^^^^^
+
+reported BAS002 (warning) (59,35): Contoso.Web.Page is a handler: Contoso.IHandler, through Contoso.Web.Base
+  59 |             public class Page : [|Base|] { }
+     |                                   ^^^^
+
+reported BAS002 (warning) (60,35): Contoso.Web.Base is a handler: Contoso.IHandler
+  60 |             public class Base : [|IHandler|] { }
+     |                                   ^^^^^^^^
+
+reported BAS003 (warning) (77,25): No records
+  77 |         public record [|Order|](int Id);
+     |                         ^^^^^
+
+Examples: 5 passed, 0 failed.

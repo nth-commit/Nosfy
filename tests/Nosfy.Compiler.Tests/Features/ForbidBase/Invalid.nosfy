@@ -1,0 +1,17 @@
+target "net8.0"
+
+rule BSX001 "A method has no base"
+    forbid base System.IDisposable
+        on method
+
+rule BSX002 "No derived fix"
+    forbid base System.IDisposable
+        on class
+
+    fix "Remove it"
+
+rule BSX003 "{expected} is for a 'require'"
+    message "{declaration} should derive from {expected}"
+
+    forbid base System.IDisposable
+        on class

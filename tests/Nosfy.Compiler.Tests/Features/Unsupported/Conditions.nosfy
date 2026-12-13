@@ -1,5 +1,0 @@
-// 'forbid base' isn't built: a base type is a reference to it, so 'forbid
-// reference' with the type flags it, and 'where base=' under 'on' tests a declaration.
-rule UNS004 "A forbidden base type"
-    forbid base System.Exception
-        on class

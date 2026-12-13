@@ -1,0 +1,13 @@
+error NOSFY003 (4,12): This rule's declarations are methods, which can't have a base class or interface, so it would never report; 'forbid base' goes on classes, structs and interfaces
+   4 |     forbid base System.IDisposable
+     |            ^^^^
+
+error NOSFY003 (11,9): A 'forbid base' rule has no fix of its own; write the fix's actions on lines under 'fix'
+  11 |     fix "Remove it"
+     |         ^^^^^^^^^^^
+
+error NOSFY003 (14,13): The '{expected}' placeholder is what a 'require' asks for, and this message is for a rule that flags the base types declarations have
+  14 |     message "{declaration} should derive from {expected}"
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+No analyzer generated.

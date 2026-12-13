@@ -1,0 +1,78 @@
+target "net8.0"
+
+// 'forbid base X' flags a class, struct or interface with a base class or interface, at any
+// depth, that matches X. It reports once, at the base-list entry that brings X in. {base} names
+// X, and the entry when X comes in through it. To allow one subclass of X and what derives from
+// it, exclude both under 'on', as BAS001 does.
+
+prelude ```
+    namespace Contoso
+    {
+        public abstract class ControllerBase { }
+        public abstract class ApiController : ControllerBase { }
+        public interface IHandler { }
+        public interface ICommandHandler : IHandler { }
+    }
+    ```
+
+rule BAS001 "Derive from ApiController"
+    message "{declaration} derives from {base}"
+
+    forbid base Contoso.ControllerBase
+        on class
+            where not is=Contoso.ApiController
+            where not base=Contoso.ApiController
+
+    example "directly, through a base of its own, and in a partial declaration's base list" ```
+        using Contoso;
+
+        public class Orders : [|ControllerBase|] { }
+        public abstract class Middle : [|ControllerBase|] { }
+        public class Lines : [|Middle|] { }
+        public partial class Items { }
+        public partial class Items : [|ControllerBase|], System.IDisposable { public void Dispose() { } }
+        ```
+
+    nonexample "ApiController, what derives from it, and a class that isn't a controller" ```
+        using Contoso;
+
+        public class Orders : ApiController { }
+        public abstract class Middle : ApiController { }
+        public class Lines : Middle { }
+        public class Plain { }
+        ```
+
+rule BAS002 "No handler outside Contoso.Handlers"
+    message "{declaration} is a handler: {base}"
+
+    forbid base Contoso.IHandler
+        on class|struct|interface
+        not inside Contoso.Handlers.**
+
+    example "an interface's own base, a struct and an inherited one" ```
+        using Contoso;
+
+        namespace Contoso.Web
+        {
+            public interface IQuery : [|ICommandHandler|] { }
+            public struct Command : System.IEquatable<Command>, [|IHandler|] { public bool Equals(Command other) => true; }
+            public class Page : [|Base|] { }
+            public class Base : [|IHandler|] { }
+        }
+        ```
+
+    nonexample ```
+        namespace Contoso.Handlers
+        {
+            public class Handler : Contoso.ICommandHandler { }
+        }
+        ```
+
+// A base no entry writes reports at the name.
+rule BAS003 "No records"
+    forbid base System.IEquatable<_>
+        on class
+
+    example ```
+        public record [|Order|](int Id);
+        ```
