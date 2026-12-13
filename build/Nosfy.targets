@@ -95,6 +95,26 @@
   </Target>
 
   <!--
+    The list of .nosfy files, as an input of CoreCompile. A removed file makes no input newer,
+    so without this the compiler doesn't run and the analyzer keeps the removed file's rules.
+    The file changes only when the list does, as the SDK's CoreCompileInputs.cache does for
+    Compile items.
+  -->
+  <Target Name="_NosfyInputsCache" BeforeTargets="CoreCompile">
+    <Hash ItemsToHash="@(AdditionalFiles->WithMetadataValue('Extension', '.nosfy')->'%(FullPath)')" IgnoreCase="false">
+      <Output TaskParameter="HashResult" PropertyName="_NosfyInputsHash" />
+    </Hash>
+    <WriteLinesToFile File="$(IntermediateOutputPath)nosfy.inputs.cache"
+                      Lines="$(_NosfyInputsHash)"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <CustomAdditionalCompileInputs Include="$(IntermediateOutputPath)nosfy.inputs.cache" />
+      <FileWrites Include="$(IntermediateOutputPath)nosfy.inputs.cache" />
+    </ItemGroup>
+  </Target>
+
+  <!--
     The stamp path is spelled out in the target: from a checkout, this file is imported in
     the project body, before the SDK sets IntermediateOutputPath, so a top-level property
     would see it empty. A target's attributes and tasks see final values.
