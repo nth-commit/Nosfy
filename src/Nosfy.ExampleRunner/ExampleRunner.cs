@@ -626,6 +626,15 @@ namespace Nosfy.ExampleRunner
                 var model = compilation.GetSemanticModel(tree);
                 var declarations = Declarations.In(model).Where(d => !typesOnly || IsType(d.Symbol)).ToList();
                 var problems = new List<string>();
+
+                // The first place in the code a problem is about, where the failure is reported.
+                TextSpan? place = null;
+                void Problem(string problem, TextSpan at)
+                {
+                    problems.Add(problem);
+                    place ??= at;
+                }
+
                 var matched = new HashSet<ISymbol>(Declarations.Comparer);
 
                 void Match(ISymbol symbol, TextSpan span)
@@ -641,13 +650,13 @@ namespace Nosfy.ExampleRunner
                     var symbol = Declarations.At(model, declarations, span);
                     if (symbol == null)
                     {
-                        problems.Add($"{Spans(marked.Code, new[] { span })} isn't the name of a declaration or a reference");
+                        Problem($"{Spans(marked.Code, new[] { span })} isn't the name of a declaration or a reference", span);
                         continue;
                     }
 
                     if (typesOnly && !IsType(symbol))
                     {
-                        problems.Add($"A typeset holds types; mark only type declarations, and {Declarations.Describe(symbol)} at {Spans(marked.Code, new[] { span })} isn't one");
+                        Problem($"A typeset holds types; mark only type declarations, and {Declarations.Describe(symbol)} at {Spans(marked.Code, new[] { span })} isn't one", span);
                         continue;
                     }
 
@@ -659,7 +668,7 @@ namespace Nosfy.ExampleRunner
                     }
                     else
                     {
-                        problems.Add($"expected {selectorName} to match {Declarations.Describe(symbol)} at {Spans(marked.Code, new[] { span })}, but it doesn't");
+                        Problem($"expected {selectorName} to match {Declarations.Describe(symbol)} at {Spans(marked.Code, new[] { span })}, but it doesn't", span);
                     }
                 }
 
@@ -684,7 +693,7 @@ namespace Nosfy.ExampleRunner
                 {
                     if (unmarkedMatches.Count > 0)
                     {
-                        problems.Add($"expected {selectorName} to match no declaration, but it matches {Listed(unmarkedMatches)}");
+                        Problem($"expected {selectorName} to match no declaration, but it matches {Listed(unmarkedMatches)}", unmarkedMatches[0].Name);
                     }
                 }
                 else if (marked.Spans.IsEmpty)
@@ -696,12 +705,13 @@ namespace Nosfy.ExampleRunner
                 }
                 else if (unmarkedMatches.Count > 0)
                 {
-                    problems.Add($"{selectorName} also matches {Listed(unmarkedMatches)}, which {(unmarkedMatches.Count == 1 ? "isn't" : "aren't")} marked");
+                    Problem($"{selectorName} also matches {Listed(unmarkedMatches)}, which {(unmarkedMatches.Count == 1 ? "isn't" : "aren't")} marked", unmarkedMatches[0].Name);
                 }
 
                 if (problems.Count > 0)
                 {
-                    Fail(exampleSpan, FailureId, $"{name}: {string.Join("; ", problems)}");
+                    var at = place is { } span ? MapToExample(Location.Create(tree, span), tree, marked, block) : exampleSpan;
+                    Fail(at, FailureId, $"{name}: {string.Join("; ", problems)}");
                 }
 
                 return problems.Count == 0;
@@ -851,10 +861,38 @@ namespace Nosfy.ExampleRunner
                 }
                 if (failure != null)
                 {
-                    Fail(exampleSpan, FailureId, $"{name}: {failure}");
+                    // At the code the failure is about, so an editor marks that line; at the
+                    // example's line when there is none, as when nothing was reported.
+                    var place = FailurePlace(marked, checkedReports, expectViolation) is { } span
+                        ? MapToExample(Location.Create(tree, span), tree, marked, block)
+                        : exampleSpan;
+                    Fail(place, FailureId, $"{name}: {failure}");
                 }
 
                 return failure == null;
+            }
+
+            /// <summary>
+            /// Where in the example's code a failed check is: the first marked span the rule missed,
+            /// or else the first report the example doesn't expect. Null when the failure has no
+            /// place in the code, as when an unmarked example raised nothing.
+            /// </summary>
+            private static TextSpan? FailurePlace(MarkedCode marked, List<Diagnostic> reported, bool expectViolation)
+            {
+                var actual = reported.Select(d => d.Location.SourceSpan).Distinct().ToList();
+                if (!expectViolation || marked.Spans.IsEmpty)
+                {
+                    return actual.Count > 0 && !expectViolation ? actual[0] : null;
+                }
+
+                var missed = marked.Spans.Except(actual).ToList();
+                if (missed.Count > 0)
+                {
+                    return missed[0];
+                }
+
+                var unexpected = actual.Except(marked.Spans).ToList();
+                return unexpected.Count > 0 ? unexpected[0] : null;
             }
 
             /// <summary>

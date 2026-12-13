@@ -15,11 +15,11 @@ namespace Nosfy.Compiler.Tests
         [InlineData(
             "public System.DateTime Read() => System.DateTime.[|Now|];",
             "public System.DateTime Read() => [|System|].DateTime.Now;",
-            "Minimal.nosfy(28,5): error NOSFY010: MIN001 example: expected MIN001 at 'System' (3,38), but it was reported at 'Now' (3,54)")]
+            "Minimal.nosfy(31,48): error NOSFY010: MIN001 example: expected MIN001 at 'System' (3,38), but it was reported at 'Now' (3,54)")]
         [InlineData(
             "public System.DateTime Read() => System.DateTime.[|Now|];",
             "public System.DateTime Read() => [|default|];",
-            "Minimal.nosfy(28,5): error NOSFY010: MIN001 example: expected MIN001 at 'default' (3,38), but it wasn't reported")]
+            "Minimal.nosfy(31,48): error NOSFY010: MIN001 example: expected MIN001 at 'default' (3,38), but it wasn't reported")]
         [InlineData(
             "public System.DateTimeOffset Read(System.TimeProvider time) => time.GetUtcNow();",
             "public System.DateTimeOffset Read(System.TimeProvider time) => [|time|].GetUtcNow();",

@@ -1,6 +1,6 @@
-error NOSFY010 (83,9): FIX003 fix example "the becomes block still raises the rule", its 'becomes' block: expected no FIX003, but it was reported: (3,39) FIX003 A fix that leaves the diagnostic
-  83 |         example "the becomes block still raises the rule" ```
-     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+error NOSFY010 (92,51): FIX003 fix example "the becomes block still raises the rule", its 'becomes' block: expected no FIX003, but it was reported: (3,39) FIX003 A fix that leaves the diagnostic
+  92 |                 public void M() => System.Console.Write("x");
+     |                                                   ^^^^^
 
 reported FIX001 (warning) (20,38): Write to the debugger
   20 |                     System.Console.[|WriteLine|]("x");

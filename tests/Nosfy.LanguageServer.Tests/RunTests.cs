@@ -47,7 +47,7 @@ namespace Nosfy.LanguageServer.Tests
             var result = await RunAsync(Rule.Replace("System.DateTime.UtcNow", "System.DateTime.Now"));
 
             Assert.Equal(
-                "1 passed, 1 failed.\n\nLine 10: NOSFY010: TIME001 nonexample: expected no TIME001, but it was reported: (1,50) TIME001 Use UTC",
+                "1 passed, 1 failed.\n\nLine 11: NOSFY010: TIME001 nonexample: expected no TIME001, but it was reported: (1,50) TIME001 Use UTC",
                 result.Output);
             Assert.False(result.Succeeded);
         }

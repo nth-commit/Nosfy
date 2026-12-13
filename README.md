@@ -345,10 +345,10 @@ selector Handler
 
 #### When the tests run
 
-The tests run every time the analyzers project builds, against the analyzer the build produced. A failing test fails the build with an error at its line in the `.nosfy` file, so it shows in the IDE's error list:
+The tests run every time the analyzers project builds, against the analyzer the build produced. A failing test fails the build with an error in the `.nosfy` file, at the line of the code the test is about, so it shows in the IDE's error list:
 
 ```text
-Minimal.nosfy(35,5): error NOSFY010: MIN001 nonexample "TimeProvider is the replacement": expected no MIN001, but it was reported: (3,54) MIN001 System.DateTime.UtcNow reads the system clock; inject a TimeProvider instead
+Minimal.nosfy(38,62): error NOSFY010: MIN001 nonexample "TimeProvider is the replacement": expected no MIN001, but it was reported: (3,54) MIN001 System.DateTime.UtcNow reads the system clock; inject a TimeProvider instead
 ```
 
 Snippets compile against the reference assemblies of the file's `target`, with the NuGet packages it names (`package "Microsoft.EntityFrameworkCore" version="8.0.0"`) and stub types from its preludes. C# errors in them are reported at their place in the `.nosfy` file under their own `CS` IDs. The names in rules are checked too. See [Name resolution](#name-resolution).

@@ -1,6 +1,6 @@
-error NOSFY010 (259,5): ReturnsAnything example: ReturnsAnything also matches event Order.Shipped at 'Shipped' (9,38), which isn't marked
- 259 |     example ```
-     |     ^^^^^^^^^^^
+error NOSFY010 (268,46): ReturnsAnything example: ReturnsAnything also matches event Order.Shipped at 'Shipped' (9,38), which isn't marked
+ 268 |             public event System.EventHandler Shipped;
+     |                                              ^^^^^^^
 
 matched Ints (16,26): field Order.Count
   16 |             public int [|Count|];

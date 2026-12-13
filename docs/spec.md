@@ -1874,7 +1874,7 @@ Edge cases:
 
 ## 10. Examples
 
-Examples are C# that a rule must or must not report. They run at every build, and a failing one fails the build (NOSFY010).
+Examples are C# that a rule must or must not report. They run at every build, and a failing one fails the build (NOSFY010). The error is at the code the check is about: the first marked span the rule missed, or else the first report the example doesn't expect, or for a selector or typeset the first declaration it got wrong. With no such place, as when an unmarked example raises nothing, it is at the example's line.
 
 ### 10.1 Rule examples
 
