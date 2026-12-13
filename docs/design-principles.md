@@ -364,7 +364,7 @@ A named list of types was a selector with one `is=` filter, as `selector DataAcc
 
 L65 added `typeset`: a named type test, a value. Its name goes wherever a type test goes, inside `<…>` and parameter lists too. Each idea has one home: a selector whose only filter is an `is=` of types is a warning (NOSFY007) that suggests the typeset, and a typeset's name alone after `where` is an error that suggests `is=`, so a name alone after `where` is always a selector's predicate (2.5).
 
-The alternatives were to let selectors stand in type arguments, which gives a predicate over the subject a second reading as a set, and to accept `where Entity` for a typeset as a selector's name is accepted, which is shorter and hides which of the two it is. The second is open (spec section 13). The scan form, a typeset found by scanning declarations, is proposed and not built.
+The alternatives were to let selectors stand in type arguments, which gives a predicate over the subject a second reading as a set, and to accept `where Entity` for a typeset as a selector's name is accepted, which is shorter and hides which of the two it is. The second is open (spec section 13). The scan form (L70), as `typeset Entity = $T` with `on` lines under it, is a typeset found by scanning declarations. In it, `on` switches to the scanned declarations as it does under an effect (2.2), and the use site doesn't switch: `is=Entity` tests the subject. The scan indexes declarations once per compilation, and its pruning of referenced assemblies changes the cost, never the set (2.8).
 
 ## 6. Trade-offs accepted on purpose
 

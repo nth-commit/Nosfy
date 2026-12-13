@@ -29,11 +29,11 @@ These features are NOSFY002 today:
 |---|---|
 | Type arguments other than `_` before a name's last part (`Task<int>.Result`), on an attribute type, and in patterns with wildcards | [Type arguments](conditions.md#type-arguments) |
 | `declared_in()`, and a pattern with wildcards, in a type argument or a parameter list | [Symbol tests](conditions.md#symbol-tests) |
-| Type variables (`$T`) outside a `base=` filter that tests the declaration of a `require base=`: in a `forbid`, in a `require` of another part, in a selector or a typeset, in another filter, and inside another type argument (`IHandler<List<$T>>`) | [Type variables](rules.md#type-variables) |
+| Type variables (`$T`) outside a `base=` filter that tests the declaration of a `require base=`, and outside the `type=`, `return=` and `base=` filters of a typeset's scan: in a `forbid`, in a `require` of another part, in a selector or a typeset's list form, in another filter, under `not` or `or`, and inside another type argument (`IHandler<List<$T>>`) | [Type variables](rules.md#type-variables) |
 | `forbid base=` | [require](rules.md#require) |
 | `forbid access=` | [require](rules.md#require) |
 | `substitute` in a rule that flags conversions | [Conversions](rules.md#conversions) |
-| A typeset that scans declarations for its types, as `typeset Entity = $T` with `on` lines under it | [Typesets](conditions.md#typesets) |
+| A scan of locals, local functions or type parameters, as `on local` under `typeset Entity = $T` | [Scans](conditions.md#scans) |
 
 Each NOSFY002 message says what to write instead where there is a way, as in `'forbid base=' is not supported by this version of the rules compiler; to flag where a type is used as a base, write 'forbid reference' with the type, or filter 'where base=' under 'on'`.
 

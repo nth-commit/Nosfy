@@ -115,6 +115,15 @@ rule ORD001 "Handlers of entities go through the domain"
 
 After `where`, a typeset goes after a key: `where is=Entity`, `where type=Entity`. A selector whose only filter is `is=` of types gets a warning that suggests the typeset.
 
+A typeset can also scan declarations for its types. This one holds for the `T` of each `DbSet<T>` property on a `DbContext`, in the project or one it references:
+
+```text
+typeset Entity = $T
+    on property
+        where type=Microsoft.EntityFrameworkCore.DbSet<$T>
+        where declared_in=any(Microsoft.EntityFrameworkCore.DbContext)
+```
+
 #### Logical operations
 
 | Operation | Meaning | Example |
@@ -503,7 +512,7 @@ dotnet_diagnostic.ARCH001.severity = warning
 | [Integration](docs/integration.md) | Projects, packaging, standard tooling |
 | [Architecture](docs/architecture.md) | Scope, layout, pipeline, decision register |
 
-The syntax is in [nosfy.ebnf](nosfy.ebnf). [samples/Architecture.nosfy](samples/Architecture.nosfy) and [samples/Style.nosfy](samples/Style.nosfy) use most of the language. [samples/EfCore.nosfy](samples/EfCore.nosfy) bans blocking Entity Framework Core queries with `conversion`, `outside expression`, `not via` and a `package`.
+The syntax is in [nosfy.ebnf](nosfy.ebnf). [samples/Architecture.nosfy](samples/Architecture.nosfy) and [samples/Style.nosfy](samples/Style.nosfy) use most of the language. [samples/EfCore.nosfy](samples/EfCore.nosfy) bans blocking Entity Framework Core queries with `conversion`, `outside expression`, `not via` and a `package`, and keeps entities out of the console with a typeset that scans for them.
 
 ## Building
 

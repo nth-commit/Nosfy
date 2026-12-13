@@ -492,10 +492,40 @@ rule ARCH001 "Controllers must not use data access directly"
 | A selector's `is=` | `selector EntityClass = is=Entity modifier=sealed` |
 
 - A typeset's name alone after `where` is an error that suggests `is=`: a name alone after `where` stays a selector's.
-- Inside `<…>` and in a parameter list, a typeset stands for its value, as if written there. A value that can't stand there, as one with `declared_in()`, is an error at the typeset's name.
+- Inside `<…>` and in a parameter list, a typeset stands for its value, as if written there. A value that can't stand there, as one with `declared_in()`, is an error at the typeset's name. A scan stands there by its name.
 - A kind of member, as `method`, a member's parameter list, or a selector's name in a typeset's value is an error. For members, declare a selector.
 - After `via`, which names a method, a typeset is an error.
 - A typeset that refers to itself, directly or through others, is an error at the use that closes the loop.
 - Selectors, typesets and aliases share one set of names. A typeset can't have the name of a type or namespace the examples see (NOSFY011).
 - A typeset's examples mark the types that are members. See [Typeset examples](examples.md#typeset-examples).
-- A typeset that scans declarations for its types, as `typeset Entity = $T` with `on` lines under it, is not supported yet (NOSFY002).
+
+### Scans
+
+A typeset whose value is a type variable alone is a scan: it holds for each type the variable binds to in the declarations its `on` lines name.
+
+````text
+// An entity is the T of a DbSet<T> property on a DbContext, in this project or one it references.
+typeset Entity = $T
+    on property
+        where type=Microsoft.EntityFrameworkCore.DbSet<$T>
+        where declared_in=any(Microsoft.EntityFrameworkCore.DbContext)
+
+// Job requests: the T of each IJob<T> a class implements.
+typeset JobRequest = $T
+    on class
+        where base=Contoso.Jobs.IJob<$T>
+
+rule LOG001 "Keep entities out of the console"
+    forbid conversion Entity to object
+        via System.Console.WriteLine
+````
+
+- The `on` lines, with `where` lines under each, are as under an effect's `on`. They are alternatives: the set is the union of what each binds.
+- The variable binds in a `type=`, `return=` or `base=` filter that stands on its own on a `where` line, where it is a whole type argument. Each construction the filter matches binds it once. Every `on` line needs one.
+- The set holds each bound type's definition, so `DbSet<Order>` adds `Order`. A type parameter binds nothing: a `DbSet<TEntity>` on a generic context adds no entity.
+- The scan reads the compilation and each referenced assembly, as far as the compilation sees it: public and protected declarations, and internal ones when the assembly gives the compilation access. It reads types, their members, and the parameters of methods, constructors and indexers.
+- It skips a referenced assembly that doesn't reach, through its references, the assembly of a type that the filters must find, as EF Core above. That changes the cost, never the set.
+- The set is built the first time a rule asks, once per compilation. What it finds in a referenced assembly is kept with the assembly, so the IDE's next compilation reuses it, unless the lines use `custom=` or another scan.
+- The variable under `not`, `not where` or `or`, in another filter, or inside another type argument, is NOSFY002. So is `on local`, `on local_function` and `on type_parameter`. `inside`, `via`, `not on` and an unindented `where` under a scan are errors.
+- A scan's name goes where a typeset's goes, `<…>` and parameter lists included. To combine a scan with other types, declare another typeset: `typeset Stored = Entity|OwnedType`.
+- A scan's examples mark its members. A mark on a reference to a type a named prelude declares checks it as a member from a referenced assembly. See [Typeset examples](examples.md#typeset-examples).

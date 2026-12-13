@@ -107,6 +107,7 @@ typeset Entity = Contoso.Orders.Order|Contoso.Orders.Line
 - Only type declarations count. Members, namespaces, parameters and type parameters aren't checked, so a typeset never "also matches" one.
 - A span on a reference checks the type it refers to, as for a selector.
 - A marked name that isn't a type's fails the example: `A typeset holds types; mark only type declarations`.
+- A [scan](conditions.md#scans)'s members may come from referenced assemblies, and a named prelude (`prelude assembly="Shop.Data"`) is one. A span on a reference to a type it declares, as `Shop.Data.[|Customer|] c;`, checks that type as a member from a referenced assembly. Types that preludes declare aren't checked otherwise.
 
 ## When examples run
 

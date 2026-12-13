@@ -523,10 +523,49 @@ Edge cases:
 - A typeset's name alone after `where` is an error that suggests `is=`: `'Entity' is a typeset, a set of types; write 'where is=Entity'`. A name alone after `where` stays a selector's.
 - After `via`, which names a method, a typeset is an error.
 - A typeset that refers to itself, directly or through other typesets, is an error at the use that closes the loop: `'Stored' refers to itself through 'Entity'; a typeset can't contain itself`.
-- Inside `<…>` and in a parameter list, a typeset stands for its value, as if written there. A value that can't stand there, as one with `declared_in()` or `any` alone, is an error at the typeset's name.
-- Only examples go under a typeset. An `on` line is an error that names the scan form, and any other clause is an error.
+- Inside `<…>` and in a parameter list, a typeset stands for its value, as if written there. A value that can't stand there, as one with `declared_in()` or `any` alone, is an error at the typeset's name. A scan stands there by its name, and analysis finds its members (section 3.9.1).
+- Only examples go under a typeset of this form. An `on` line is an error that names the scan form, and any other clause is an error.
 - A typeset can't have the name of a type or namespace that the examples see (NOSFY011), as for a selector.
-- The scan form, a type variable alone as the value with `on` lines under it, as in `typeset Entity = $T`, is NOSFY002. A type variable among other alternatives is an error, and a type variable inside the value is NOSFY002.
+- A type variable among other alternatives is an error: `A scan's value is '$T' alone; combine sets in another typeset, as 'typeset Stored = Entity|OwnedType'`. A type variable inside the value, as in `List<$T>`, is NOSFY002.
+
+#### 3.9.1 The scan form
+
+````text
+// An entity is the T of a DbSet<T> property on a DbContext, in this project or one it references.
+typeset Entity = $T
+    on property
+        where type=Microsoft.EntityFrameworkCore.DbSet<$T>
+        where declared_in=any(Microsoft.EntityFrameworkCore.DbContext)
+
+    example "the T of a DbSet property" ```
+        public class [|Order|] { public int Id { get; set; } }
+        public class Note { public int Id { get; set; } }
+
+        public class Shop : Microsoft.EntityFrameworkCore.DbContext
+        {
+            public Microsoft.EntityFrameworkCore.DbSet<Order> Orders => Set<Order>();
+        }
+        ```
+````
+
+A typeset whose value is a type variable alone is a scan. The `on` lines under it name the declarations to read, with `where` lines under each, as under an effect's `on` (section 5.4.1). `on` lines are alternatives, so the set is the union of what each binds. Examples come after the `on` lines.
+
+The variable binds in a `type=`, `return=` or `base=` filter of those `where` lines, where it is a whole type argument, as it binds in `base=` under `require base=` (section 5.7). Each declaration the lines hold for binds it once for each construction the filter matches: `type=` and `return=` test the type the declaration holds or returns, and `base=` each of its base classes and interfaces. The set holds the bound types, compared by their definition, so `DbSet<Order>` adds `Order`, and `DbSet<Line<int>>` adds `Line<TKey>`, which then holds for `Line<string>` too.
+
+The scan reads the declarations of the compilation, and those of each referenced assembly that the compilation sees: public and protected ones, and internal ones when the assembly gives the compilation access. It reads types, their members, and the parameters of methods, constructors and indexers. It builds the set the first time a rule asks, once per compilation, and rules then test one type at a time.
+
+Edge cases:
+
+- A type parameter binds nothing: a `DbSet<TEntity>` on a generic context adds no entity, and neither does the `DbSet<TItem>` of `class Store<TItem> : DbContext`.
+- A variable bound by two filters of one line is one type, as in an effect. A second variable, as `$U` in `base=IPair<$T, $U>`, binds the same way and adds nothing to the set.
+- An `on` line where nothing binds the variable is an error: `Nothing binds '$T'; bind it in 'type=', 'return=' or 'base=', as 'where type=Contoso.DbSet<$T>'`.
+- The variable in any other place is NOSFY002: under `not` or `not where`, beside `or`, in a filter of another key, and inside another type argument, as in `DbSet<List<$T>>`.
+- A scan without `on` lines is an error: `'typeset Entity = $T' scans the declarations its 'on' lines name; add one, as 'on property'`. `not on`, `inside`, `via` and an unindented `where` under a scan are errors, and so is an `on` line after the examples.
+- `on local`, `on local_function` and `on type_parameter` are NOSFY002: a referenced assembly doesn't carry those declarations.
+- The scan skips a referenced assembly that can't declare a match: one that doesn't reach, through its references at any depth, the assembly of a type that a line's filters name and that must hold. Those names are the values of `type=`, `return=` and `base=`, and the names under `any()` and `base()` in `is=` and `declared_in=`, in a filter that stands on its own on a `where` line. Above, an assembly that doesn't reference EF Core. The skip changes the cost, never the set.
+- A scan's name goes wherever a type test goes. Inside `<…>` and in a parameter list it stands as itself, since its members are known only at analysis.
+- The two forms don't mix: `typeset Stored = Entity|OwnedType`, with each defined on its own, combines a scan with other sets.
+- A scan's variable is its own, and no message can print it.
 
 ### 3.10 `rule`
 
@@ -1108,7 +1147,7 @@ rule MIN010 "Implement a validator on its request's handler"
             where base=Contoso.IValidator<$T>
 ```
 
-A type variable binds in a `base=` filter of a `where` line that tests the declaration of a `require base=` effect, under `on` or unindented, where the variable is a whole type argument. The occurrence uses the binding.
+A type variable binds in a `base=` filter of a `where` line that tests the declaration of a `require base=` effect, under `on` or unindented, where the variable is a whole type argument. The occurrence uses the binding. A typeset's scan binds its variable in `type=`, `return=` and `base=` too (section 3.9.1).
 
 - Each construction a `base=` filter matches is a binding. `class Handler : IValidator<Command>` binds `$T` to `Command`, and must then have a base `IHandler<Command>` or `IHandler<Command, _>`.
 - A declaration with several bindings is checked once for each, and each binding that fails reports.
@@ -1120,7 +1159,7 @@ A type variable binds in a `base=` filter of a `where` line that tests the decla
 Edge cases:
 
 - A variable that the occurrence uses and nothing binds is an error. Bind it, or write `_`.
-- A variable anywhere else is NOSFY002: in a `forbid`, in a `require` of another part, in a selector, under `inside` or `via`, under `not` or `or`, in a filter other than `base=`, and inside another type argument, as in `IHandler<List<$T>>`.
+- A variable anywhere else is NOSFY002: in a `forbid`, in a `require` of another part, in a selector, in a typeset's list form, under `inside` or `via`, under `not` or `or`, in a filter other than `base=`, and inside another type argument, as in `IHandler<List<$T>>`.
 - A `{$U}` placeholder for a variable the effect doesn't bind is an error.
 
 ## 6. Conditions
@@ -1164,7 +1203,7 @@ One grammar tests a symbol or a type wherever a value holds one:
 | `declared_in(P)` | Is declared in a namespace or type matching P (section 6.6) |
 | `any` | Is anything. In a type argument or a parameter list, `_` is written instead, and `any` there is an error that suggests `_` |
 | `_` | Is any type, in a type argument or a parameter list. Elsewhere it is an error that suggests `any` |
-| `$T` | Binds a type variable, where one may bind (section 5.7) |
+| `$T` | Binds a type variable, where one may bind (sections 3.9.1 and 5.7) |
 | `class`, `method`, `nested`, … | Is of that kind (section 6.8) |
 | A selector name | Matches the selector (section 6.15). Only as a whole value or one alternative of it, not inside `<…>` |
 | A typeset name | Is a type in the typeset (section 3.9). Anywhere a type test goes, inside `<…>` and parameter lists too |
@@ -1931,6 +1970,8 @@ Edge cases:
 
 A typeset's examples work the same way, over types only: the types marked are members, and no other type declared in the example is. Members, namespaces and type parameters aren't checked. A marked name that isn't a type's fails the example: `A typeset holds types; mark only type declarations`.
 
+A scan's members may come from referenced assemblies, and a named prelude is one (section 3.7). A span on a reference to a type that a named prelude declares checks that type as a member from a referenced assembly, as `Shop.Data.[|Customer|] c;` does when `prelude assembly="Shop.Data"` declares `Customer` and a context with a `DbSet<Customer>`. Types that preludes declare aren't checked otherwise.
+
 ### 10.4 When examples run
 
 After the rule set builds, the example runner checks each file the compiler accepted, in stages, each only when the one before it passed:
@@ -2255,6 +2296,9 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | A typeset inside `<…>` or a parameter list whose value can't stand there | NOSFY003 or NOSFY002, as for the value | `Typeset 'Everything' can't stand in a type argument here, since its value can't: a type argument writes any type as '_'; …` |
 | A clause line under a typeset | NOSFY003 | `'on' lines belong to a scan, whose value is '$T' alone`; `A typeset's types are on its line, after '=', and only its examples go under it` |
 | A type variable among a typeset's alternatives | NOSFY003 | `A scan's value is '$T' alone; combine sets in another typeset, as 'typeset Stored = Entity\|OwnedType'` |
+| A scan with no `on` lines | NOSFY003 | `'typeset Entity = $T' scans the declarations its 'on' lines name; add one, as 'on property'` |
+| An `on` line of a scan where nothing binds its variable | NOSFY003 | `Nothing binds '$T'; bind it in 'type=', 'return=' or 'base=', as 'where type=Contoso.DbSet<$T>'` |
+| Another clause under a scan | NOSFY003 | `A scan names the declarations it reads with 'on' lines; 'inside' and 'via' test where an occurrence is written, and a scan has no occurrence`; `In a scan, a 'where' filters the 'on' line it is indented under; indent it under one`; `'on' lines are alternatives, so 'not' can't go before one; write 'not where is=property' under the 'on' line`; `A scan's 'on' lines come before its examples` |
 | A C# type keyword as an alias | NOSFY003 | `'bool' is a C# type keyword, so it can't be an alias` |
 | An alias without `=` | NOSFY001 | `Expected '=', as in 'alias Mvc = Microsoft.AspNetCore.Mvc', found identifier 'System'` |
 | A `provides` line with a glob other than `N.**`, or with type arguments | NOSFY003 | `'provides' takes an exact name, or one followed by '.**' for everything under it, as in 'Contoso.Orders.**'` |
@@ -2325,8 +2369,9 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | `substitute` on a conversion rule | `'substitute' for a rule that flags conversions is not supported by this version of the rules compiler; write the change in C#, as a 'custom' fix` |
 | Type arguments other than `_` before a name's last segment, on an attribute type, or in a glob | `A type argument in a pattern with wildcards is not supported by this version of the rules compiler`, and likewise |
 | `declared_in()`, or a glob, in a type argument or a parameter list | `'declared_in()' in a type argument or a parameter list is not supported by this version of the rules compiler`, and likewise |
-| A type variable outside a `base=` filter that tests the declaration of a `require base=` | `A type variable in a 'forbid' is not supported by this version of the rules compiler`, and likewise for a selector, a typeset, a `require` of another part, a filter other than a `base=` that tests the declaration, and a variable inside another type argument |
-| A typeset's scan form, `typeset Entity = $T` | `A typeset that scans, as in 'typeset Entity = $T' with 'on' lines under it, is not supported by this version of the rules compiler; list the types, as in 'typeset Entity = Contoso.Order\|Contoso.Line'` |
+| A type variable outside a `base=` filter that tests the declaration of a `require base=`, and outside a scan's binding filters | `A type variable in a 'forbid' is not supported by this version of the rules compiler`, and likewise for a selector, a typeset of the list form, a `require` of another part, a filter other than a `base=` that tests the declaration, and a variable inside another type argument |
+| A scan's variable under `not`, `not where` or `or`, or in another filter | `A type variable in a scan's filter other than a 'type=', 'return=' or 'base=' that stands on its own is not supported by this version of the rules compiler` |
+| A scan of locals, local functions or type parameters | `A scan of 'local' declarations is not supported by this version of the rules compiler; a scan reads types, their members and the parameters of methods, constructors and indexers` |
 
 ### 12.8 Example runner and generated analyzer
 
@@ -2352,4 +2397,4 @@ These questions are open in this version of the language. The rest of the specif
 4. **`via` on non-values.** For a reference, `via M` tests the value the reference reads. What it tests for a reference that is not an expression with a value, such as a type name or a method group, is not decided.
 5. **Word separators.** Whether a word separator other than `_` can be chosen for `all_upper`, `all_lower` and the recasing of `{expected}`, as `.editorconfig`'s `word_separator` allows.
 6. **A typeset's name alone after `where`.** `where Entity` for a typeset is an error that suggests `is=`, so a name alone after `where` is always a selector's predicate. Whether to accept it as `is=Entity`, as a selector's name alone already means `is=` of the selector, is not decided.
-7. **A typeset's scan form.** `typeset Entity = $T` with `on` lines under it, a set of types found by scanning declarations, is NOSFY002.
+7. **A scan's reach.** A scan reads the compilation and every reference it sees, with no option (section 3.9.1). Whether a key on the `typeset` line, such as `in=source`, should narrow it is not decided.
