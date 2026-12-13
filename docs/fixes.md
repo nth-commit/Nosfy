@@ -7,8 +7,7 @@ alias Mvc = Microsoft.AspNetCore.Mvc
 
 rule ARCH003 "[ApiController] belongs on controllers only"
     forbid attribute=any(Mvc.ApiController)
-        not inside class
-            where Controller
+        not inside Controller
 
     example "on a plain class" ```
         using Microsoft.AspNetCore.Mvc;

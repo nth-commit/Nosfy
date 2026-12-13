@@ -37,8 +37,7 @@ rule ARCH001 "Controllers must not use data access directly"
     message "{member} uses {symbol} directly; inject an application service instead"
 
     forbid reference any(Microsoft.EntityFrameworkCore.DbContext)
-        inside class
-            where Controller
+        inside Controller
 
     example "a controller that takes a DbContext" ```
         public class OrdersController : Microsoft.AspNetCore.Mvc.ControllerBase
@@ -331,8 +330,7 @@ selector EntryPoint = is=class modifier=static
 
 rule MIN003 "Read environment variables at startup"
     forbid reference System.Environment.GetEnvironmentVariable
-        not inside class
-            where EntryPoint
+        not inside EntryPoint
 ```
 
 A file has an optional header line, then items in any order: `target`, `package`, `alias`, `assembly`, `prelude`, `selector` and `rule`.
@@ -732,8 +730,7 @@ Edge cases:
 
 ```text
 forbid attribute=any(Mvc.ApiController)
-    not inside class
-        where Controller
+    not inside Controller
 
 require attribute=System.Serializable
     on class
@@ -993,8 +990,7 @@ forbid reference System.Threading.Tasks.Task<_>.Result|System.Threading.Tasks.Ta
     where custom=InAsyncCode
 
 require suffix="Async"
-    on method
-    where Awaitable
+    on Awaitable
     not where is=TestMethod|**.Main
 ```
 
@@ -1041,9 +1037,8 @@ Edge cases:
 ### 5.6 Expression trees
 
 ```text
-forbid reference method
+forbid reference QueryOperator
     not inside expression
-    where QueryOperator
 ```
 
 `expression` is a place an occurrence can be inside: a lambda that the compiler converts to `Expression<TDelegate>`, `LambdaExpression` or another type deriving from `System.Linq.Expressions.Expression`. A query provider translates such a lambda instead of running it. The lambda may enclose the occurrence at any depth, so a delegate lambda nested in an expression lambda is inside the expression too.
@@ -1523,8 +1518,7 @@ selector TestMethod = is=method attribute=Xunit.Fact
 
 rule STYLE003 "Awaitable methods end with Async"
     require suffix="Async"
-        on method
-        where Awaitable
+        on Awaitable
         not where is=TestMethod|**.Main
 ```
 

@@ -6,10 +6,8 @@ Conditions describe symbols and declarations. A clause line names which declarat
 selector DataAccess = is=any(Microsoft.EntityFrameworkCore.DbContext)|any(System.Data.IDbConnection)
 
 rule ARCH001 "Controllers must not use data access directly"
-    forbid reference type
-        inside class
-            where Controller
-        where DataAccess
+    forbid reference DataAccess
+        inside Controller
 ```
 
 ## Filters
@@ -72,8 +70,7 @@ With one filter on the line, the two mean the same: `not where is=nested` and `w
 
 ```text
 require suffix="Async"
-    on method
-    where Awaitable
+    on Awaitable
     not where is=TestMethod|**.Main
 ```
 
@@ -333,8 +330,7 @@ To flag references to symbols that carry an attribute, test the attribute in a `
 selector Audited = attribute=Contoso.Audit
 
 rule AUD001 "Audited code is called through its facade"
-    forbid reference any
-        where Audited
+    forbid reference Audited
         not inside Contoso.Facade
 ```
 
@@ -397,10 +393,8 @@ require capitalization=pascal_case
     on local
     where modifier=const
 
-forbid reference type
-    inside class
-        where Controller
-    where DataAccess
+forbid reference DataAccess
+    inside Controller
 ```
 
 ### `inside` and `not inside`
@@ -425,9 +419,8 @@ A selector tests a symbol on its own, so a clause in a selector is an error. To 
 `inside expression` holds for an occurrence inside a lambda that the compiler converts to an expression tree: `Expression<TDelegate>`, `LambdaExpression` or another type deriving from `System.Linq.Expressions.Expression`. The lambda may enclose the occurrence at any depth, through other lambdas and query clauses. Code in an expression tree doesn't run as written: a LINQ provider such as Entity Framework Core translates it. `not inside expression` holds everywhere else.
 
 ```text
-forbid reference method
+forbid reference QueryOperator
     not inside expression
-    where QueryOperator
 ```
 
 With `not inside expression`, the rule flags `db.Orders.Count()` and skips the `Count` in `db.Orders.Select(o => db.Lines.Count(l => l.OrderId == o.Id))`, which runs in the database. See [samples/EfCore.nosfy](../samples/EfCore.nosfy).

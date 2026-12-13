@@ -78,23 +78,18 @@ An effect is a verb and an occurrence on one line, then its clauses, one per lin
 ```text
 forbid reference System.Console
 
-forbid reference type
-    inside class
-        where Controller
-    where DataAccess
+forbid reference DataAccess
+    inside Controller
 
 require modifier=sealed
-    on class
-    where Handler
+    on Handler
 
 require suffix="Async"
-    on method
-    where Awaitable
+    on Awaitable
     not where TestMethod
 
-forbid reference any
-    not inside Contoso.**.Composition
-    where Infrastructure
+forbid reference Infrastructure
+    not inside Contoso.**.Composition|Infrastructure
 
 forbid reference type
     inside Contoso.Domain.**
@@ -170,8 +165,7 @@ Reports each declaration that `on` and the other clauses match and that lacks th
 
 ```text
 require suffix="Async"
-    on method
-    where Awaitable
+    on Awaitable
     not where is=TestMethod|**.Main
 
 require base=Contoso.IHandler<_>|Contoso.IHandler<_, _>

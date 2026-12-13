@@ -137,10 +137,8 @@ Indentation is part of the syntax. A block is the lines indented under the line 
 ```text
 rule ARCH001 "Controllers don't touch the database"
     severity error
-    forbid reference type
-        inside class
-            where Controller
-        where DataAccess
+    forbid reference DataAccess
+        inside Controller
 ```
 
 - Indent with spaces. A tab is an error.

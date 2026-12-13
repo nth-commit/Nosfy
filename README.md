@@ -15,10 +15,8 @@ rule ARCH001 "Controllers must not use data access directly"
     severity error
     message "{member} uses {symbol} directly; inject an application service instead"
 
-    forbid reference type
-        inside class
-            where Controller
-        where DataAccess
+    forbid reference DataAccess
+        inside Controller
 
     example ```
         using Microsoft.AspNetCore.Mvc;
@@ -160,15 +158,11 @@ rule MIN001 "Read the time through TimeProvider"
 
 rule ARCH002 "Request handlers must be sealed"
     require modifier=sealed
-        on class
-        where Handler
+        on Handler
 
 rule ARCH004 "Infrastructure is used only by infrastructure and composition code"
-    forbid reference any
-        not inside Contoso.**.Composition
-        not inside any
-            where Infrastructure
-        where Infrastructure
+    forbid reference Infrastructure
+        not inside Contoso.**.Composition|Infrastructure
 
 rule EF001 "Don't enumerate a query synchronously"
     forbid conversion any(System.Linq.IQueryable) to any(System.Collections.IEnumerable)
@@ -177,8 +171,7 @@ rule EF001 "Don't enumerate a query synchronously"
 
 rule STYLE003 "Awaitable methods end with Async"
     require suffix="Async"
-        on method
-        where Awaitable
+        on Awaitable
         not where is=TestMethod|**.Main
 ```
 
@@ -346,8 +339,7 @@ A fix holds its own examples. Each starts from code the rule reports, given inli
 ````text
 rule ARCH002 "Request handlers must be sealed"
     require modifier=sealed
-        on class
-        where Handler
+        on Handler
 
     example "an unsealed handler" ```
         public class [|GetOrderHandler|] : MediatR.IRequestHandler<int, string> { }
