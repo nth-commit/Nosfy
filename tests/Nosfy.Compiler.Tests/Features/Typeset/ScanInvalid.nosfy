@@ -35,7 +35,7 @@ typeset Either = $T
     on property
         where type=System.Collections.Generic.List<$T> or type=string
 
-typeset Attributed = $T
+typeset Tracked = $T
     on class
         where attribute=Contoso.MarkAttribute<$T>
 
@@ -64,3 +64,17 @@ typeset Self = $T
     on property
         where type=System.Collections.Generic.List<$T>
         where declared_in=Self
+
+// The variable binds as a whole type argument, never as a filter's whole value.
+typeset Flagged = $T
+    on type
+        where is=$T attribute=Contoso.Tracked
+
+typeset Containers = $T
+    on property
+        where type=System.Collections.Generic.List<$T>
+        where declared_in=$T
+
+typeset Plain = $T
+    on property
+        where type=$T

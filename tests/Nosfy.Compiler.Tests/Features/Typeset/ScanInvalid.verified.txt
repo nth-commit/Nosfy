@@ -58,4 +58,16 @@ error NOSFY003 (66,27): 'Self' refers to itself; a typeset can't contain itself
   66 |         where declared_in=Self
      |                           ^^^^
 
+error NOSFY003 (71,18): A scan binds '$T' as a whole type argument in a 'type=', 'return=' or 'base=' that stands on its own on a 'where' line, as in 'where type=Contoso.DbSet<$T>' or 'where base=Contoso.IJob<$T>'
+  71 |         where is=$T attribute=Contoso.Tracked
+     |                  ^^
+
+error NOSFY003 (76,27): A scan binds '$T' as a whole type argument in a 'type=', 'return=' or 'base=' that stands on its own on a 'where' line, as in 'where type=Contoso.DbSet<$T>' or 'where base=Contoso.IJob<$T>'
+  76 |         where declared_in=$T
+     |                           ^^
+
+error NOSFY003 (80,20): A scan binds '$T' as a whole type argument in a 'type=', 'return=' or 'base=' that stands on its own on a 'where' line, as in 'where type=Contoso.DbSet<$T>' or 'where base=Contoso.IJob<$T>'
+  80 |         where type=$T
+     |                    ^^
+
 No analyzer generated.

@@ -181,7 +181,7 @@ namespace Nosfy.Compiler.Binding
                 }
             }
 
-            var declaration = Effects.BindClause(on, subjects, CustomPlace.On);
+            var declaration = Effects.BindClause(on, subjects, CustomPlace.ScanOn);
             problems.AddRange(declaration.Problems);
 
             // The filters that stand on their own on a `where` line under the `on`, not after `not` or beside `or`.

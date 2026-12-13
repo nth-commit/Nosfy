@@ -2301,6 +2301,7 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | A type variable among a typeset's alternatives | NOSFY003 | `A scan's value is '$T' alone; combine sets in another typeset, as 'typeset Stored = Entity\|OwnedType'` |
 | A scan with no `on` lines | NOSFY003 | `'typeset Entity = $T' scans the declarations its 'on' lines name; add one, as 'on property'` |
 | An `on` line of a scan where nothing binds its variable | NOSFY003 | `Nothing binds '$T'; bind it in 'type=', 'return=' or 'base=', as 'where type=Contoso.DbSet<$T>'` |
+| A scan's variable as a filter's whole value, as in `is=$T`, `declared_in=$T` or `type=$T` | NOSFY003 | `A scan binds '$T' as a whole type argument in a 'type=', 'return=' or 'base=' that stands on its own on a 'where' line, as in 'where type=Contoso.DbSet<$T>' or 'where base=Contoso.IJob<$T>'` |
 | Another clause under a scan | NOSFY003 | `A scan names the declarations it reads with 'on' lines; 'inside' and 'via' test where an occurrence is written, and a scan has no occurrence`; `In a scan, a 'where' filters the 'on' line it is indented under; indent it under one`; `'on' lines are alternatives, so 'not' can't go before one; write 'not where is=property' under the 'on' line`; `A scan's 'on' lines come before its examples` |
 | A C# type keyword as an alias | NOSFY003 | `'bool' is a C# type keyword, so it can't be an alias` |
 | An alias without `=` | NOSFY001 | `Expected '=', as in 'alias Mvc = Microsoft.AspNetCore.Mvc', found identifier 'System'` |

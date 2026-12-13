@@ -246,20 +246,22 @@ namespace Nosfy.Compiler.Binding
                 return Fail<BoundPredicate>(spaced);
             }
 
+            // Under a scan's 'on', a type variable's error says what binds it.
+            var scan = place == CustomPlace.ScanOn;
             return filter.Choice?.Value switch
             {
-                NosfyGrammar.IsFilterFilterSyntax { SymbolTest: { } test } => BindSymbolTest(test, ValuePlace.Symbol("is=")),
+                NosfyGrammar.IsFilterFilterSyntax { SymbolTest: { } test } => BindSymbolTest(test, ValuePlace.Symbol("is=") with { InScan = scan }),
                 NosfyGrammar.AttributeFilterFilterSyntax { SymbolTest: { } test } => CheckNegated(test, "attribute=", "not attribute=")
-                    ?? BindSymbolTest(test, ValuePlace.Attribute("attribute="))
+                    ?? BindSymbolTest(test, ValuePlace.Attribute("attribute=") with { InScan = scan })
                     .Select(type => (BoundPredicate)new BoundAttributePredicate(type)),
-                NosfyGrammar.ReturnFilterFilterSyntax { SymbolTest: { } test } => BindSymbolTest(test, ValuePlace.Type("return="))
+                NosfyGrammar.ReturnFilterFilterSyntax { SymbolTest: { } test } => BindSymbolTest(test, ValuePlace.Type("return=") with { InScan = scan })
                     .Select(type => (BoundPredicate)new BoundRelationPredicate(BoundRelation.Returns, type, filter.Node.Span, EffectBinder.Written(test.Node))),
-                NosfyGrammar.TypeFilterFilterSyntax { SymbolTest: { } test } => BindSymbolTest(test, ValuePlace.Type("type="))
+                NosfyGrammar.TypeFilterFilterSyntax { SymbolTest: { } test } => BindSymbolTest(test, ValuePlace.Type("type=") with { InScan = scan })
                     .Select(type => (BoundPredicate)new BoundRelationPredicate(BoundRelation.ValueType, type, filter.Node.Span, EffectBinder.Written(test.Node))),
                 NosfyGrammar.BaseFilterFilterSyntax { SymbolTest: { } test } => CheckNegated(test, "base=", "not base=")
-                    ?? BindSymbolTest(test, ValuePlace.Type("base=")).Select(type => (BoundPredicate)new BoundRelationPredicate(BoundRelation.Base, type)),
+                    ?? BindSymbolTest(test, ValuePlace.Type("base=") with { InScan = scan }).Select(type => (BoundPredicate)new BoundRelationPredicate(BoundRelation.Base, type)),
                 NosfyGrammar.DeclaredInFilterFilterSyntax { SymbolTest: { } test } => CheckNegated(test, "declared_in=", "not declared_in=")
-                    ?? BindSymbolTest(test, ValuePlace.Symbol("declared_in=")).Select(container => (BoundPredicate)new BoundDeclaredInPredicate(container)),
+                    ?? BindSymbolTest(test, ValuePlace.Symbol("declared_in=") with { InScan = scan }).Select(container => (BoundPredicate)new BoundDeclaredInPredicate(container)),
                 NosfyGrammar.ParametersFilterFilterSyntax { Parameters: { } parameters } => BindParameters(parameters),
                 NosfyGrammar.CustomFilterFilterSyntax { Identifier: { } method } => BindCustom(method, place, inOr),
                 NosfyGrammar.ModifierFilterFilterSyntax { Modifiers: { } modifiers } => Of(AnyOf(KeyValuesOf(modifiers.Node, NosfyGrammar.Kind.ModifierKeyword).Select(m => (BoundPredicate)new BoundModifierPredicate(m)))),
@@ -327,10 +329,13 @@ namespace Nosfy.Compiler.Binding
                 case NosfyGrammar.NotSymbolSymbolAltSyntax { SymbolTest: { } operand }:
                     return BindSymbolTest(operand, place).Select(Not);
                 case NosfyGrammar.DeclaredInSymbolSymbolAltSyntax { SymbolTest: { } operand }:
-                    return CheckNegated(operand, "declared_in(", "not(declared_in(") ?? BindSymbolTest(operand, ValuePlace.Symbol("declared_in()") with { InTypeset = place.InTypeset })
+                    return CheckNegated(operand, "declared_in(", "not(declared_in(") ?? BindSymbolTest(operand, ValuePlace.Symbol("declared_in()") with { InTypeset = place.InTypeset, InScan = place.InScan })
                         .Select(bound => (BoundPredicate)new BoundDeclaredInPredicate(bound));
                 case NosfyGrammar.VariableSymbolSymbolAltSyntax variable:
-                    return Fail<BoundPredicate>(Error(span, $"A type variable such as '{EffectBinder.Written(variable.Node)}' stands for a type argument, as in 'IHandler<{EffectBinder.Written(variable.Node)}>'"));
+                    var written = EffectBinder.Written(variable.Node);
+                    return Fail<BoundPredicate>(Error(span, place.InScan
+                        ? $"A scan binds '{written}' as a whole type argument in a 'type=', 'return=' or 'base=' that stands on its own on a 'where' line, as in 'where type=Contoso.DbSet<{written}>' or 'where base=Contoso.IJob<{written}>'"
+                        : $"A type variable such as '{written}' stands for a type argument, as in 'IHandler<{written}>'"));
                 case NosfyGrammar.ExpressionSymbolSymbolAltSyntax:
                     return Fail<BoundPredicate>(Error(span, "'expression' is a place an occurrence can be written in, so it goes after a clause word: 'inside expression' or 'not inside expression'"));
                 case NosfyGrammar.SymbolKind:
@@ -684,7 +689,8 @@ namespace Nosfy.Compiler.Binding
     /// <param name="TestsType">Whether it tests a type, so a member kind or a parameter list is an error.</param>
     /// <param name="TestsAttribute">Whether it tests an attribute's type, so a name may leave out the "Attribute" suffix.</param>
     /// <param name="InTypeset">Whether it is in a typeset's value, which holds no selector and no kind of member.</param>
-    internal readonly record struct ValuePlace(string Key, bool TestsType, bool TestsAttribute, bool InTypeset = false)
+    /// <param name="InScan">Whether it is in a filter under a scan's `on`, where a type variable binds as a whole type argument.</param>
+    internal readonly record struct ValuePlace(string Key, bool TestsType, bool TestsAttribute, bool InTypeset = false, bool InScan = false)
     {
         /// <summary>A typeset's value, after its '='.</summary>
         public static ValuePlace Typeset => new ValuePlace("typeset", true, false, true);
@@ -717,6 +723,9 @@ namespace Nosfy.Compiler.Binding
 
         /// <summary>A `where` under `on`.</summary>
         On,
+
+        /// <summary>A `where` under a scan's `on`, which binds the scan's type variable.</summary>
+        ScanOn,
 
         /// <summary>A `where` under `inside`.</summary>
         Inside,
@@ -756,6 +765,7 @@ namespace Nosfy.Compiler.Binding
             CustomPlace.Inside => "under 'inside' it tests each declaration around the occurrence, so it takes an ISymbol",
             CustomPlace.NotInside => "under 'not inside' it tests each declaration around the occurrence, so it takes an ISymbol",
             CustomPlace.On => "under 'on' it tests the declaration that owns the part, so it takes an ISymbol",
+            CustomPlace.ScanOn => "under a scan's 'on' it tests each declaration the scan reads, so it takes an ISymbol",
             CustomPlace.PartOwner => "an unindented 'where' of a part tests the declaration that owns it, so it takes an ISymbol",
             CustomPlace.Via => "under 'via' it tests the member the value is passed to, so it takes an ISymbol",
             CustomPlace.NotVia => "under 'not via' it tests the member the value is passed to, so it takes an ISymbol",
