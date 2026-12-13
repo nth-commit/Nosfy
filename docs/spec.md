@@ -2196,7 +2196,7 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | A selector inside `<…>` or a parameter list | NOSFY003 | `A selector is a whole value, so 'Texts' can't stand in a parameter list; write the types, joined with '\|'` |
 | A second facet of one kind, as in `prefix="I" prefix="T"` | NOSFY003 | `A name has one 'prefix=', and this is its second; give the alternatives in one, separated by '\|', as in 'prefix="A"\|"B"'` |
 | `custom` without `=` | NOSFY001 | `Expected '=', found identifier 'InAsync'; write 'custom=' and the value, with nothing between, as in 'custom=InAsyncCode'` |
-| An undeclared selector or alias | NOSFY003 | `No selector or alias is named 'Unknown'; write a symbol's full name, as in 'Contoso.Orders.Unknown', or declare a selector, as in 'selector Unknown = is=class'` |
+| An undeclared selector or alias | NOSFY003 | `No selector, typeset or alias is named 'Unknown'; write a symbol's full name, as in 'Contoso.Orders.Unknown', or declare a selector, as in 'selector Unknown = is=class'` |
 
 ### 12.3 Effects
 
