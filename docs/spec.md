@@ -563,7 +563,7 @@ Edge cases:
 - A scan without `on` lines is an error: `'typeset Entity = $T' scans the declarations its 'on' lines name; add one, as 'on property'`. `not on`, `inside`, `via` and an unindented `where` under a scan are errors, and so is an `on` line after the examples.
 - `on local`, `on local_function` and `on type_parameter` are NOSFY002: a referenced assembly doesn't carry those declarations.
 - The scan skips a referenced assembly that can't declare a match: one that doesn't reach, through its references at any depth, the assembly of a type that a line's filters name and that must hold. Those names are the values of `type=`, `return=` and `base=`, and the names under `any()` and `base()` in `is=` and `declared_in=`, in a filter that stands on its own on a `where` line. Above, an assembly that doesn't reference EF Core. The skip changes the cost, never the set.
-- A scan's name goes wherever a type test goes. Inside `<…>` and in a parameter list it stands as itself, since its members are known only at analysis.
+- A scan's name goes wherever a type test goes. Inside `<…>` and in a parameter list it stands as itself, since its members are known only at analysis. The generated code holds a marker for it, `@Entity`, which the engine resolves; a rule file writes the name alone, where a leading `@` only escapes a keyword, as in `Contoso.@type` (section 2.4).
 - The two forms don't mix: `typeset Stored = Entity|OwnedType`, with each defined on its own, combines a scan with other sets.
 - A scan's variable is its own, and no message can print it.
 
