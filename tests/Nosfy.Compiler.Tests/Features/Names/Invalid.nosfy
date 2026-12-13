@@ -51,3 +51,7 @@ selector Prefixed
 rule NIN015 "An unknown capitalization"
     require capitalization=snake_case
         on class
+
+rule NIN016 "'or' between suffixes on the verb's line"
+    require suffix="Async" or "Task"
+        on method

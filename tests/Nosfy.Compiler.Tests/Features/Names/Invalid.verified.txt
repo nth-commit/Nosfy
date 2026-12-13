@@ -46,4 +46,8 @@ error NOSFY001 (52,28): Expected pascal_case, camel_case, all_upper, all_lower o
   52 |     require capitalization=snake_case
      |                            ^^^^^^^^^^
 
+error NOSFY001 (56,28): Expected the end of the line, found 'or'; a part's alternatives are joined with '|', as in 'suffix="Async"|"Task"'
+  56 |     require suffix="Async" or "Task"
+     |                            ^^
+
 No analyzer generated.

@@ -22,4 +22,8 @@ error NOSFY001 (19,15): For an attribute, write 'attribute=System.Obsolete'
   19 |         where [System.Obsolete]
      |               ^^^^^^^^^^^^^^^^^
 
+error NOSFY001 (22,38): Expected the end of the line, found 'or'; 'attribute=' on the verb's line takes one value; for several, use a 'case' for each
+  22 |     forbid attribute=System.Obsolete or System.SerializableAttribute
+     |                                      ^^
+
 No analyzer generated.

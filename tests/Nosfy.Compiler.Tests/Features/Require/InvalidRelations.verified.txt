@@ -1,4 +1,4 @@
-error NOSFY001 (4,39): Expected the end of the line, found 'or'; a part's alternatives are joined with '|', as in 'attribute=System.Obsolete|System.Serializable'; for parts that need different tests, use 'case' blocks
+error NOSFY001 (4,39): Expected the end of the line, found 'or'; a part's alternatives are joined with '|', as in 'base=System.IDisposable|System.IAsyncDisposable'
    4 |     require base=Requests.IHandler<_> or base=Requests.IHandler<_, _>
      |                                       ^^
 

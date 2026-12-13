@@ -78,4 +78,8 @@ error NOSFY001 (87,9): Expected a clause: 'on', 'inside', 'not inside', 'via', '
   87 |         outside Contoso.Api
      |         ^^^^^^^
 
+error NOSFY003 (92,9): This 'where' could filter the declaration or the 'not inside'; to filter the declaration, write an 'on' line with its kind, as in 'on class', and indent the 'where' under it or keep it last
+  92 |         where is=class
+     |         ^^^^^
+
 No analyzer generated.

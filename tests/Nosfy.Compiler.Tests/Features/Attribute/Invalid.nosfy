@@ -17,3 +17,6 @@ rule ATT006 "Two attributes on the verb's line"
 rule ATT007 "Brackets in a filter"
     forbid reference method
         where [System.Obsolete]
+
+rule ATT008 "'or' between attributes on the verb's line"
+    forbid attribute=System.Obsolete or System.SerializableAttribute

@@ -225,7 +225,7 @@ namespace Nosfy.Compiler.Language
             }
             else if (word == "or" && AfterPart(error))
             {
-                report = report.With(report.Span, $"{report.Message}; a part's alternatives are joined with '|', as in 'attribute=System.Obsolete|System.Serializable'; for parts that need different tests, use 'case' blocks");
+                report = report.With(report.Span, $"{report.Message}; {OrAfterPart(error)}");
             }
             else if (word != null && report.Found != "the end of the line" && AfterPart(error))
             {
@@ -341,6 +341,21 @@ namespace Nosfy.Compiler.Language
 
             var operand = string.Concat(tokens.TakeWhile((t, i) => i == 0 || t.Span.Start == tokens[i - 1].Span.End).Select(t => t.Text));
             return (function.Span.Start, operand);
+        }
+
+        /// <summary>
+        /// What to write for alternatives of the part on the verb's line, when `or` follows it:
+        /// `|` for a part that takes alternatives, a `case` for each for a part that takes one value.
+        /// </summary>
+        private static string OrAfterPart(Diagnostic error)
+        {
+            var key = error.Path[error.Path.Count - 1].First(Kind.Occurrence) is { } occurrence ? TreeReading.FirstLeaf(occurrence)?.Token.Text : null;
+            return key switch
+            {
+                "attribute" or "modifier" or "access" or "file" => $"'{key}=' on the verb's line takes one value; for several, use a 'case' for each",
+                "base" => "a part's alternatives are joined with '|', as in 'base=System.IDisposable|System.IAsyncDisposable'",
+                _ => "a part's alternatives are joined with '|', as in 'suffix=\"Async\"|\"Task\"'",
+            };
         }
 
         /// <summary>Whether a parser's error follows a part of a declaration on the verb's line, as in 'forbid modifier=static class'.</summary>

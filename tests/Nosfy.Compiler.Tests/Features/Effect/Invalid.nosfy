@@ -85,3 +85,8 @@ rule EFF022 "'or' between alternatives on a side of a conversion"
 rule EFF019 "'outside'"
     forbid reference System.Console
         outside Contoso.Api
+
+rule EFF023 "An unindented 'where' after 'not inside' with no 'on'"
+    forbid modifier=static
+        not inside Contoso.Legacy
+        where is=class
