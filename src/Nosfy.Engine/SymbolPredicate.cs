@@ -88,8 +88,11 @@ namespace Nosfy.Engine
         /// </summary>
         public static SymbolPredicate Base(SymbolPredicate operand) => new RelationPredicate(operand, BasesOf, relatesTypes: true);
 
-        /// <summary>`returns P`: a method whose return type, or a property, field, parameter or local whose type, matches <paramref name="operand"/>.</summary>
+        /// <summary>`return=P`: a method, local function or delegate whose return type matches <paramref name="operand"/>.</summary>
         public static SymbolPredicate Returns(SymbolPredicate operand) => new RelationPredicate(operand, Returned, relatesTypes: false);
+
+        /// <summary>`type=P`: a property, field, parameter, local or event whose type matches <paramref name="operand"/>.</summary>
+        public static SymbolPredicate ValueType(SymbolPredicate operand) => new RelationPredicate(operand, Held, relatesTypes: false);
 
         /// <summary>`inside P`: a declaration around the scope, the scope itself included, matches <paramref name="operand"/>.</summary>
         public static SymbolPredicate In(SymbolPredicate operand) => new InPredicate(operand);
@@ -302,10 +305,22 @@ namespace Nosfy.Engine
             {
                 IMethodSymbol { MethodKind: MethodKind.Constructor or MethodKind.StaticConstructor or MethodKind.Destructor } => null,
                 IMethodSymbol method => method.ReturnType,
+                INamedTypeSymbol { TypeKind: TypeKind.Delegate, DelegateInvokeMethod: { } invoke } => invoke.ReturnType,
+                _ => null,
+            };
+
+            return type == null ? Enumerable.Empty<ITypeSymbol>() : new[] { type };
+        }
+
+        private static IEnumerable<ITypeSymbol> Held(ISymbol symbol)
+        {
+            var type = symbol switch
+            {
                 IPropertySymbol property => property.Type,
                 IFieldSymbol field => field.Type,
                 IParameterSymbol parameter => parameter.Type,
                 ILocalSymbol local => local.Type,
+                IEventSymbol @event => @event.Type,
                 _ => null,
             };
 

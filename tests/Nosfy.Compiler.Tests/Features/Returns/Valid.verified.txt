@@ -1,129 +1,137 @@
-matched Ints (14,26): field Order.Count
-  14 |             public int [|Count|];
+error NOSFY010 (259,5): ReturnsAnything example: ReturnsAnything also matches event Order.Shipped at 'Shipped' (9,38), which isn't marked
+ 259 |     example ```
+     |     ^^^^^^^^^^^
+
+matched Ints (16,26): field Order.Count
+  16 |             public int [|Count|];
      |                          ^^^^^
 
-matched Ints (26,26): method Order.Total(int)
-  26 |             public int [|Total|](int [|tax|])
+matched Ints (28,26): method Order.Total(int)
+  28 |             public int [|Total|](int [|tax|])
      |                          ^^^^^
 
-matched Ints (26,40): parameter tax in Order.Total(int)
-  26 |             public int [|Total|](int [|tax|])
+matched Ints (28,40): parameter tax in Order.Total(int)
+  28 |             public int [|Total|](int [|tax|])
      |                                        ^^^
 
-matched Ints (28,23): local sum in Order.Total(int)
-  28 |                 var [|sum|] = Count + tax;
+matched Ints (30,23): local sum in Order.Total(int)
+  30 |                 var [|sum|] = Count + tax;
      |                       ^^^
 
-matched Void (55,27): method Order.Ship()
-  55 |             public void [|Ship|]() { }
+matched Void (57,27): method Order.Ship()
+  57 |             public void [|Ship|]() { }
      |                           ^^^^
 
-matched Arrays (78,28): field Order.Lines
-  78 |             public int[] [|Lines|];
+matched Arrays (80,28): field Order.Lines
+  80 |             public int[] [|Lines|];
      |                            ^^^^^
 
-matched Sequences (108,29): property Order.Name
- 108 |             public string [|Name|] { get; set; }
+matched Sequences (110,29): property Order.Name
+ 110 |             public string [|Name|] { get; set; }
      |                             ^^^^
 
-matched Sequences (109,28): field Order.Lines
- 109 |             public int[] [|Lines|];
+matched Sequences (111,28): field Order.Lines
+ 111 |             public int[] [|Lines|];
      |                            ^^^^^
 
-matched Sequences (112,59): field Order.Items
- 112 |             public System.Collections.Generic.List<int> [|Items|];
+matched Sequences (114,59): field Order.Items
+ 114 |             public System.Collections.Generic.List<int> [|Items|];
      |                                                           ^^^^^
 
-matched Nullables (140,27): field Order.Discount
- 140 |             public int? [|Discount|];
+matched Nullables (142,27): field Order.Discount
+ 142 |             public int? [|Discount|];
      |                           ^^^^^^^^
 
-matched Generic (185,24): method Order.Echo<T>(T)
- 185 |             public T [|Echo|]<T>(T [|value|]) => value;
+matched Generic (187,24): method Order.Echo<T>(T)
+ 187 |             public T [|Echo|]<T>(T [|value|]) => value;
      |                        ^^^^
 
-matched Generic (185,38): parameter value in Order.Echo<T>(T)
- 185 |             public T [|Echo|]<T>(T [|value|]) => value;
+matched Generic (187,38): parameter value in Order.Echo<T>(T)
+ 187 |             public T [|Echo|]<T>(T [|value|]) => value;
      |                                      ^^^^^
 
-matched Tasks (218,61): method Order.LoadAsync()
- 218 |             public async System.Threading.Tasks.Task<int> [|LoadAsync|]() => await System.Threading.Tasks.Task.FromResult(0);
+matched Tasks (220,61): method Order.LoadAsync()
+ 220 |             public async System.Threading.Tasks.Task<int> [|LoadAsync|]() => await System.Threading.Tasks.Task.FromResult(0);
      |                                                             ^^^^^^^^^
 
-matched ValueTypes (229,26): field Order.Count
- 229 |             public int [|Count|];
+matched ValueTypes (231,26): field Order.Count
+ 231 |             public int [|Count|];
      |                          ^^^^^
 
-matched ValueTypes (232,27): field Order.Discount
- 232 |             public int? [|Discount|];
+matched ValueTypes (234,27): field Order.Discount
+ 234 |             public int? [|Discount|];
      |                           ^^^^^^^^
 
-matched ValueTypes (233,36): field Order.Pair
- 233 |             public (int, string) [|Pair|];
+matched ValueTypes (235,36): field Order.Pair
+ 235 |             public (int, string) [|Pair|];
      |                                    ^^^^
 
-matched ValueTypes (241,26): method Order.Total(int)
- 241 |             public int [|Total|](int [|tax|])
+matched ValueTypes (243,26): method Order.Total(int)
+ 243 |             public int [|Total|](int [|tax|])
      |                          ^^^^^
 
-matched ValueTypes (241,40): parameter tax in Order.Total(int)
- 241 |             public int [|Total|](int [|tax|])
+matched ValueTypes (243,40): parameter tax in Order.Total(int)
+ 243 |             public int [|Total|](int [|tax|])
      |                                        ^^^
 
-matched ValueTypes (243,23): local sum in Order.Total(int)
- 243 |                 var [|sum|] = Count + tax;
+matched ValueTypes (245,23): local sum in Order.Total(int)
+ 245 |                 var [|sum|] = Count + tax;
      |                       ^^^
 
-matched ReturnsAnything (260,26): field Order.Count
- 260 |             public int [|Count|];
+matched ReturnsAnything (262,26): field Order.Count
+ 262 |             public int [|Count|];
      |                          ^^^^^
 
-matched ReturnsAnything (261,29): property Order.Name
- 261 |             public string [|Name|] { get; set; }
+matched ReturnsAnything (263,29): property Order.Name
+ 263 |             public string [|Name|] { get; set; }
      |                             ^^^^
 
-matched ReturnsAnything (262,28): field Order.Lines
- 262 |             public int[] [|Lines|];
+matched ReturnsAnything (264,28): field Order.Lines
+ 264 |             public int[] [|Lines|];
      |                            ^^^^^
 
-matched ReturnsAnything (263,27): field Order.Discount
- 263 |             public int? [|Discount|];
+matched ReturnsAnything (265,27): field Order.Discount
+ 265 |             public int? [|Discount|];
      |                           ^^^^^^^^
 
-matched ReturnsAnything (264,36): field Order.Pair
- 264 |             public (int, string) [|Pair|];
+matched ReturnsAnything (266,36): field Order.Pair
+ 266 |             public (int, string) [|Pair|];
      |                                    ^^^^
 
-matched ReturnsAnything (265,59): field Order.Items
- 265 |             public System.Collections.Generic.List<int> [|Items|];
+matched ReturnsAnything (267,59): field Order.Items
+ 267 |             public System.Collections.Generic.List<int> [|Items|];
      |                                                           ^^^^^
 
-matched ReturnsAnything (270,27): method Order.Ship()
- 270 |             public void [|Ship|]() { }
+matched ReturnsAnything (268,46): event Order.Shipped
+ 268 |             public event System.EventHandler Shipped;
+     |                                              ^^^^^^^
+
+matched ReturnsAnything (272,27): method Order.Ship()
+ 272 |             public void [|Ship|]() { }
      |                           ^^^^
 
-matched ReturnsAnything (272,26): method Order.Total(int)
- 272 |             public int [|Total|](int [|tax|])
+matched ReturnsAnything (274,26): method Order.Total(int)
+ 274 |             public int [|Total|](int [|tax|])
      |                          ^^^^^
 
-matched ReturnsAnything (272,40): parameter tax in Order.Total(int)
- 272 |             public int [|Total|](int [|tax|])
+matched ReturnsAnything (274,40): parameter tax in Order.Total(int)
+ 274 |             public int [|Total|](int [|tax|])
      |                                        ^^^
 
-matched ReturnsAnything (274,23): local sum in Order.Total(int)
- 274 |                 var [|sum|] = Count + tax;
+matched ReturnsAnything (276,23): local sum in Order.Total(int)
+ 276 |                 var [|sum|] = Count + tax;
      |                       ^^^
 
-matched ReturnsAnything (278,24): method Order.Echo<T>(T)
- 278 |             public T [|Echo|]<T>(T [|value|]) => value;
+matched ReturnsAnything (280,24): method Order.Echo<T>(T)
+ 280 |             public T [|Echo|]<T>(T [|value|]) => value;
      |                        ^^^^
 
-matched ReturnsAnything (278,38): parameter value in Order.Echo<T>(T)
- 278 |             public T [|Echo|]<T>(T [|value|]) => value;
+matched ReturnsAnything (280,38): parameter value in Order.Echo<T>(T)
+ 280 |             public T [|Echo|]<T>(T [|value|]) => value;
      |                                      ^^^^^
 
-matched ReturnsAnything (280,61): method Order.LoadAsync()
- 280 |             public async System.Threading.Tasks.Task<int> [|LoadAsync|]() => await System.Threading.Tasks.Task.FromResult(0);
+matched ReturnsAnything (282,61): method Order.LoadAsync()
+ 282 |             public async System.Threading.Tasks.Task<int> [|LoadAsync|]() => await System.Threading.Tasks.Task.FromResult(0);
      |                                                             ^^^^^^^^^
 
-Examples: 9 passed, 0 failed.
+Examples: 8 passed, 1 failed.

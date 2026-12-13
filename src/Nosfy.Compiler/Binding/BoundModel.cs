@@ -355,11 +355,16 @@ namespace Nosfy.Compiler.Binding
         /// <summary>A base class or interface, at any depth, matches the operand.</summary>
         Base,
 
-        /// <summary>The return type, or the type of a property, field, parameter or local, matches the operand.</summary>
+        /// <summary>`return=`: the return type of a method, local function or delegate matches the operand.</summary>
         Returns,
+
+        /// <summary>`type=`: the type of a property, field, parameter, local or event matches the operand.</summary>
+        ValueType,
     }
 
-    public sealed record BoundRelationPredicate(BoundRelation Relation, BoundPredicate Operand);
+    /// <param name="Span">Where the filter is written, for errors; empty for a relation the compiler makes.</param>
+    /// <param name="Value">The filter's value as written, for errors.</param>
+    public sealed record BoundRelationPredicate(BoundRelation Relation, BoundPredicate Operand, TextSpan Span = default, string? Value = null);
 
     /// <summary>`inside P`: a declaration around the occurrence, the one it is in included, matches the operand. `not inside P` is its negation.</summary>
     public sealed record BoundInPredicate(BoundPredicate Operand);

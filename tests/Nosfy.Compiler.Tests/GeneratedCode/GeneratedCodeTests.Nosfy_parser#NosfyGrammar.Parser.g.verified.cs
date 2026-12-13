@@ -397,6 +397,15 @@ namespace Nosfy.Compiler.Language
             /// <summary>Filter ::= ... | 'return' '=' SymbolTest ^ | ...</summary>
             Filter_Equals_SymbolTest3,
 
+            /// <summary>Filter ::= ... | 'type' ^ '=' SymbolTest | ...</summary>
+            Filter_Type,
+
+            /// <summary>Filter ::= ... | 'type' '=' ^ SymbolTest | ...</summary>
+            Filter_Type_Equals,
+
+            /// <summary>Filter ::= ... | 'type' '=' SymbolTest ^ | ...</summary>
+            Filter_Equals_SymbolTest4,
+
             /// <summary>Filter ::= ... | 'base' ^ '=' SymbolTest | ...</summary>
             Filter_Base,
 
@@ -404,7 +413,7 @@ namespace Nosfy.Compiler.Language
             Filter_Base_Equals,
 
             /// <summary>Filter ::= ... | 'base' '=' SymbolTest ^ | ...</summary>
-            Filter_Equals_SymbolTest4,
+            Filter_Equals_SymbolTest5,
 
             /// <summary>Filter ::= ... | 'declared_in' ^ '=' SymbolTest | ...</summary>
             Filter_DeclaredIn,
@@ -413,7 +422,7 @@ namespace Nosfy.Compiler.Language
             Filter_DeclaredIn_Equals,
 
             /// <summary>Filter ::= ... | 'declared_in' '=' SymbolTest ^ | ...</summary>
-            Filter_Equals_SymbolTest5,
+            Filter_Equals_SymbolTest6,
 
             /// <summary>Filter ::= ... | 'parameters' ^ '=' Parameters | ...</summary>
             Filter_Parameters,
@@ -2472,7 +2481,7 @@ namespace Nosfy.Compiler.Language
             public global::Nosfy.Compiler.Language.NosfyGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Nosfy.Compiler.Language.NosfyGrammar.StringToken(leaf) : null;
         }
 
-        /// <summary>A Filter node: <c>'not' Filter | 'is' '=' SymbolTest | 'attribute' '=' SymbolTest | 'return' '=' SymbolTest | 'base' '=' SymbolTest | 'declared_in' '=' SymbolTest | 'parameters' '=' Parameters | 'custom' '=' Identifier | 'modifier' '=' Modifiers | 'access' '=' Accesses | 'file' '=' Literals | Facet | NameTest</c></summary>
+        /// <summary>A Filter node: <c>'not' Filter | 'is' '=' SymbolTest | 'attribute' '=' SymbolTest | 'return' '=' SymbolTest | 'type' '=' SymbolTest | 'base' '=' SymbolTest | 'declared_in' '=' SymbolTest | 'parameters' '=' Parameters | 'custom' '=' Identifier | 'modifier' '=' Modifiers | 'access' '=' Accesses | 'file' '=' Literals | Facet | NameTest</c></summary>
         public sealed partial class FilterSyntax
         {
             /// <summary>A view of <paramref name="node"/>, a Filter node.</summary>
@@ -2507,6 +2516,11 @@ namespace Nosfy.Compiler.Language
                     if (Node.HasLeaf(0, "'return'"))
                     {
                         return new global::Nosfy.Compiler.Language.NosfyGrammar.FilterChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.ReturnFilterFilterSyntax(Node));
+                    }
+
+                    if (Node.HasLeaf(0, "'type'"))
+                    {
+                        return new global::Nosfy.Compiler.Language.NosfyGrammar.FilterChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.TypeFilterFilterSyntax(Node));
                     }
 
                     if (Node.HasLeaf(0, "'base'"))
@@ -2559,8 +2573,8 @@ namespace Nosfy.Compiler.Language
             }
         }
 
-        /// <summary>The option a Filter node holds: <c>'not' Filter | 'is' '=' SymbolTest | 'attribute' '=' SymbolTest | 'return' '=' SymbolTest | 'base' '=' SymbolTest | 'declared_in' '=' SymbolTest | 'parameters' '=' Parameters | 'custom' '=' Identifier | 'modifier' '=' Modifiers | 'access' '=' Accesses | 'file' '=' Literals | Facet | NameTest</c></summary>
-        public union FilterChoice(NotFilterFilterSyntax, IsFilterFilterSyntax, AttributeFilterFilterSyntax, ReturnFilterFilterSyntax, BaseFilterFilterSyntax, DeclaredInFilterFilterSyntax, ParametersFilterFilterSyntax, CustomFilterFilterSyntax, ModifierFilterFilterSyntax, AccessFilterFilterSyntax, FileFilterFilterSyntax, FacetSyntax, NameTestSyntax);
+        /// <summary>The option a Filter node holds: <c>'not' Filter | 'is' '=' SymbolTest | 'attribute' '=' SymbolTest | 'return' '=' SymbolTest | 'type' '=' SymbolTest | 'base' '=' SymbolTest | 'declared_in' '=' SymbolTest | 'parameters' '=' Parameters | 'custom' '=' Identifier | 'modifier' '=' Modifiers | 'access' '=' Accesses | 'file' '=' Literals | Facet | NameTest</c></summary>
+        public union FilterChoice(NotFilterFilterSyntax, IsFilterFilterSyntax, AttributeFilterFilterSyntax, ReturnFilterFilterSyntax, TypeFilterFilterSyntax, BaseFilterFilterSyntax, DeclaredInFilterFilterSyntax, ParametersFilterFilterSyntax, CustomFilterFilterSyntax, ModifierFilterFilterSyntax, AccessFilterFilterSyntax, FileFilterFilterSyntax, FacetSyntax, NameTestSyntax);
 
         /// <summary>A Filter node of the option <c>'not' Filter</c>.</summary>
         public sealed partial class NotFilterFilterSyntax
@@ -2611,6 +2625,19 @@ namespace Nosfy.Compiler.Language
             public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
 
             /// <summary>The SymbolTest at the ^ in <c>Filter ::= ... | 'return' '=' SymbolTest ^ | ...</c>. Null when the parser stopped before it.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.SymbolTestSyntax? SymbolTest => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.SymbolTest) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.SymbolTestSyntax(n) : null;
+        }
+
+        /// <summary>A Filter node of the option <c>'type' '=' SymbolTest</c>.</summary>
+        public sealed partial class TypeFilterFilterSyntax
+        {
+            /// <summary>A view of <paramref name="node"/>, a Filter node.</summary>
+            public TypeFilterFilterSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
+
+            /// <summary>The node the view reads.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
+
+            /// <summary>The SymbolTest at the ^ in <c>Filter ::= ... | 'type' '=' SymbolTest ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.SymbolTestSyntax? SymbolTest => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.SymbolTest) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.SymbolTestSyntax(n) : null;
         }
 
@@ -6369,7 +6396,7 @@ namespace Nosfy.Compiler.Language
                 into.Add(Make(Kind.FileName, children, from));
             }
 
-            // Filter ::= 'not' Filter | 'is' '=' SymbolTest | 'attribute' '=' SymbolTest | 'return' '=' SymbolTest | 'base' '=' SymbolTest | 'declared_in' '=' SymbolTest | 'parameters' '=' Parameters | 'custom' '=' Identifier | 'modifier' '=' Modifiers | 'access' '=' Accesses | 'file' '=' Literals | Facet | NameTest
+            // Filter ::= 'not' Filter | 'is' '=' SymbolTest | 'attribute' '=' SymbolTest | 'return' '=' SymbolTest | 'type' '=' SymbolTest | 'base' '=' SymbolTest | 'declared_in' '=' SymbolTest | 'parameters' '=' Parameters | 'custom' '=' Identifier | 'modifier' '=' Modifiers | 'access' '=' Accesses | 'file' '=' Literals | Facet | NameTest
             private void Parse_Filter(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
@@ -6399,17 +6426,23 @@ namespace Nosfy.Compiler.Language
                         Expect(children, "'='", Position.Filter_Return_Equals);
                         Parse_SymbolTest(children, Position.Filter_Equals_SymbolTest3);
                     }
+                    else if (At(0, "'type'"))
+                    {
+                        Expect(children, "'type'", Position.Filter_Type);
+                        Expect(children, "'='", Position.Filter_Type_Equals);
+                        Parse_SymbolTest(children, Position.Filter_Equals_SymbolTest4);
+                    }
                     else if (At(0, "'base'"))
                     {
                         Expect(children, "'base'", Position.Filter_Base);
                         Expect(children, "'='", Position.Filter_Base_Equals);
-                        Parse_SymbolTest(children, Position.Filter_Equals_SymbolTest4);
+                        Parse_SymbolTest(children, Position.Filter_Equals_SymbolTest5);
                     }
                     else if (At(0, "'declared_in'"))
                     {
                         Expect(children, "'declared_in'", Position.Filter_DeclaredIn);
                         Expect(children, "'='", Position.Filter_DeclaredIn_Equals);
-                        Parse_SymbolTest(children, Position.Filter_Equals_SymbolTest5);
+                        Parse_SymbolTest(children, Position.Filter_Equals_SymbolTest6);
                     }
                     else if (At(0, "'parameters'"))
                     {
@@ -6457,6 +6490,7 @@ namespace Nosfy.Compiler.Language
                             labels.Add(Label(Position.Filter_Is, "'is'"));
                             labels.Add(Label(Position.Filter_Attribute, "'attribute'"));
                             labels.Add(Label(Position.Filter_Return, "'return'"));
+                            labels.Add(Label(Position.Filter_Type, "'type'"));
                             labels.Add(Label(Position.Filter_Base, "'base'"));
                             labels.Add(Label(Position.Filter_DeclaredIn, "'declared_in'"));
                             labels.Add(Label(Position.Filter_Parameters, "'parameters'"));
@@ -6539,7 +6573,7 @@ namespace Nosfy.Compiler.Language
                     while (true)
                     {
                         var before24 = _pos;
-                        if (At(0, "'*'") || At(0, "'**'") || At(0, "'access'") || At(0, "'attribute'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'custom'") || At(0, "'declared_in'") || At(0, "'file'") || At(0, "'is'") || At(0, "'modifier'") || At(0, "'not'") || At(0, "'parameters'") || At(0, "'prefix'") || At(0, "'return'") || At(0, "'suffix'") || At(0, "'word'") || At(0, "Identifier"))
+                        if (At(0, "'*'") || At(0, "'**'") || At(0, "'access'") || At(0, "'attribute'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'custom'") || At(0, "'declared_in'") || At(0, "'file'") || At(0, "'is'") || At(0, "'modifier'") || At(0, "'not'") || At(0, "'parameters'") || At(0, "'prefix'") || At(0, "'return'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'word'") || At(0, "Identifier"))
                         {
                             Parse_FilterChain(children, Position.Filters_FilterChain);
                         }
@@ -8668,7 +8702,7 @@ namespace Nosfy.Compiler.Language
                                     catch (Failure failure)
                                     {
                                         var misplaced75 = Recover(failure, children, from75, mark75, depth75, Kind.SelectorBlock);
-                                        if (!misplaced75 || !At(0, "NEWLINE") || _depth != depth75 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'access'") || At(1, "'attribute'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'custom'") || At(1, "'declared_in'") || At(1, "'example'") || At(1, "'file'") || At(1, "'is'") || At(1, "'modifier'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameters'") || At(1, "'prefix'") || At(1, "'return'") || At(1, "'suffix'") || At(1, "'word'") || At(1, "Identifier"))))
+                                        if (!misplaced75 || !At(0, "NEWLINE") || _depth != depth75 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'access'") || At(1, "'attribute'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'custom'") || At(1, "'declared_in'") || At(1, "'example'") || At(1, "'file'") || At(1, "'is'") || At(1, "'modifier'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameters'") || At(1, "'prefix'") || At(1, "'return'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'word'") || At(1, "Identifier"))))
                                         {
                                             break;
                                         }
@@ -8703,7 +8737,7 @@ namespace Nosfy.Compiler.Language
                                             catch (Failure failure)
                                             {
                                                 var misplaced77 = Recover(failure, children, from77, mark77, depth77, Kind.SelectorBlock);
-                                                if (!misplaced77 || !At(0, "NEWLINE") || _depth != depth77 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'access'") || At(1, "'attribute'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'custom'") || At(1, "'declared_in'") || At(1, "'example'") || At(1, "'file'") || At(1, "'is'") || At(1, "'modifier'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameters'") || At(1, "'prefix'") || At(1, "'return'") || At(1, "'suffix'") || At(1, "'word'") || At(1, "Identifier"))))
+                                                if (!misplaced77 || !At(0, "NEWLINE") || _depth != depth77 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'access'") || At(1, "'attribute'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'custom'") || At(1, "'declared_in'") || At(1, "'example'") || At(1, "'file'") || At(1, "'is'") || At(1, "'modifier'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameters'") || At(1, "'prefix'") || At(1, "'return'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'word'") || At(1, "Identifier"))))
                                                 {
                                                     break;
                                                 }
@@ -8756,7 +8790,7 @@ namespace Nosfy.Compiler.Language
                 var children = new global::System.Collections.Generic.List<Element>();
                 try
                 {
-                    if (At(0, "'*'") || At(0, "'**'") || At(0, "'access'") || At(0, "'attribute'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'custom'") || At(0, "'declared_in'") || At(0, "'file'") || At(0, "'is'") || At(0, "'modifier'") || At(0, "'not'") || At(0, "'parameters'") || At(0, "'prefix'") || At(0, "'return'") || At(0, "'suffix'") || At(0, "'word'") || At(0, "Identifier"))
+                    if (At(0, "'*'") || At(0, "'**'") || At(0, "'access'") || At(0, "'attribute'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'custom'") || At(0, "'declared_in'") || At(0, "'file'") || At(0, "'is'") || At(0, "'modifier'") || At(0, "'not'") || At(0, "'parameters'") || At(0, "'prefix'") || At(0, "'return'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'word'") || At(0, "Identifier"))
                     {
                         {
                             var from78 = _pos;
@@ -8771,7 +8805,7 @@ namespace Nosfy.Compiler.Language
                                 catch (Failure failure)
                                 {
                                     var misplaced78 = Recover(failure, children, from78, mark78, depth78, Kind.SelectorItem);
-                                    if (!misplaced78 || !At(0, "NEWLINE") || _depth != depth78 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'access'") || At(1, "'attribute'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'custom'") || At(1, "'declared_in'") || At(1, "'example'") || At(1, "'file'") || At(1, "'is'") || At(1, "'modifier'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameters'") || At(1, "'prefix'") || At(1, "'return'") || At(1, "'suffix'") || At(1, "'word'") || At(1, "Identifier"))))
+                                    if (!misplaced78 || !At(0, "NEWLINE") || _depth != depth78 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'access'") || At(1, "'attribute'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'custom'") || At(1, "'declared_in'") || At(1, "'example'") || At(1, "'file'") || At(1, "'is'") || At(1, "'modifier'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameters'") || At(1, "'prefix'") || At(1, "'return'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'word'") || At(1, "Identifier"))))
                                     {
                                         break;
                                     }
@@ -8800,7 +8834,7 @@ namespace Nosfy.Compiler.Language
                                 catch (Failure failure)
                                 {
                                     var misplaced79 = Recover(failure, children, from79, mark79, depth79, Kind.SelectorItem);
-                                    if (!misplaced79 || !At(0, "NEWLINE") || _depth != depth79 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'access'") || At(1, "'attribute'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'custom'") || At(1, "'declared_in'") || At(1, "'example'") || At(1, "'file'") || At(1, "'is'") || At(1, "'modifier'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameters'") || At(1, "'prefix'") || At(1, "'return'") || At(1, "'suffix'") || At(1, "'word'") || At(1, "Identifier"))))
+                                    if (!misplaced79 || !At(0, "NEWLINE") || _depth != depth79 || (At(0, "NEWLINE") && (At(1, "'*'") || At(1, "'**'") || At(1, "'access'") || At(1, "'attribute'") || At(1, "'base'") || At(1, "'capitalization'") || At(1, "'custom'") || At(1, "'declared_in'") || At(1, "'example'") || At(1, "'file'") || At(1, "'is'") || At(1, "'modifier'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'parameters'") || At(1, "'prefix'") || At(1, "'return'") || At(1, "'suffix'") || At(1, "'type'") || At(1, "'word'") || At(1, "Identifier"))))
                                     {
                                         break;
                                     }
@@ -9457,7 +9491,7 @@ namespace Nosfy.Compiler.Language
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'*'") || At(0, "'**'") || At(0, "'access'") || At(0, "'attribute'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'custom'") || At(0, "'declared_in'") || At(0, "'file'") || At(0, "'is'") || At(0, "'modifier'") || At(0, "'not'") || At(0, "'parameters'") || At(0, "'prefix'") || At(0, "'return'") || At(0, "'suffix'") || At(0, "'word'") || At(0, "Identifier")) && TryLine(from, depth, children => Parse_FilterLine(children, null)) is { } line4)
+                    if ((At(0, "'*'") || At(0, "'**'") || At(0, "'access'") || At(0, "'attribute'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'custom'") || At(0, "'declared_in'") || At(0, "'file'") || At(0, "'is'") || At(0, "'modifier'") || At(0, "'not'") || At(0, "'parameters'") || At(0, "'prefix'") || At(0, "'return'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'word'") || At(0, "Identifier")) && TryLine(from, depth, children => Parse_FilterLine(children, null)) is { } line4)
                     {
                         return line4;
                     }
@@ -9553,7 +9587,7 @@ namespace Nosfy.Compiler.Language
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'*'") || At(0, "'**'") || At(0, "'access'") || At(0, "'attribute'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'custom'") || At(0, "'declared_in'") || At(0, "'example'") || At(0, "'file'") || At(0, "'is'") || At(0, "'modifier'") || At(0, "'nonexample'") || At(0, "'not'") || At(0, "'parameters'") || At(0, "'prefix'") || At(0, "'return'") || At(0, "'suffix'") || At(0, "'word'") || At(0, "Identifier")) && TryLine(from, depth, children => Parse_SelectorItem(children, null)) is { } line20)
+                    if ((At(0, "'*'") || At(0, "'**'") || At(0, "'access'") || At(0, "'attribute'") || At(0, "'base'") || At(0, "'capitalization'") || At(0, "'custom'") || At(0, "'declared_in'") || At(0, "'example'") || At(0, "'file'") || At(0, "'is'") || At(0, "'modifier'") || At(0, "'nonexample'") || At(0, "'not'") || At(0, "'parameters'") || At(0, "'prefix'") || At(0, "'return'") || At(0, "'suffix'") || At(0, "'type'") || At(0, "'word'") || At(0, "Identifier")) && TryLine(from, depth, children => Parse_SelectorItem(children, null)) is { } line20)
                     {
                         return line20;
                     }
@@ -9901,6 +9935,7 @@ namespace Nosfy.Compiler.Language
                         labels.Add(Label(Position.Filter_Is, "'is'"));
                         labels.Add(Label(Position.Filter_Attribute, "'attribute'"));
                         labels.Add(Label(Position.Filter_Return, "'return'"));
+                        labels.Add(Label(Position.Filter_Type, "'type'"));
                         labels.Add(Label(Position.Filter_Base, "'base'"));
                         labels.Add(Label(Position.Filter_DeclaredIn, "'declared_in'"));
                         labels.Add(Label(Position.Filter_Parameters, "'parameters'"));

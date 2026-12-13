@@ -76,6 +76,11 @@ namespace Nosfy.Compiler.Binding
             var test = selector.OneLine
                 ? selector.Filters is { } filters && !Failed(selector.Node) ? Conditions.BindFilterLines(new FilterLine?[] { new FilterLine(filters) }, CustomPlace.Selector) : Bound<BoundPredicate>.Failed
                 : Conditions.BindFilterLines(selector.FilterLines.Select(l => l is { Filters: { } f } ? new FilterLine(f) : (FilterLine?)null).ToList(), CustomPlace.Selector);
+            if (test.HasValue && Conditions.TypeKeyProblems(test.Value) is { Count: > 0 } typeKeys)
+            {
+                test = Fail<BoundPredicate>(test.Problems.Concat(typeKeys));
+            }
+
             return test
                 .After(CheckSelectorLines(selector))
                 .Unless(TypeVariables.NotHere(TypeVariables.In(selector.Node), "A type variable in a selector").ToList());

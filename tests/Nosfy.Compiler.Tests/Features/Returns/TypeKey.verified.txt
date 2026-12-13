@@ -1,0 +1,13 @@
+error NOSFY003 (50,15): 'return=' tests what a method, local function or delegate returns, and these declarations are properties; for the type a property, field, parameter, local or event holds, write 'type=bool'
+  50 |         where return=bool
+     |               ^^^^^^^^^^^
+
+error NOSFY003 (55,15): 'type=' tests the type a property, field, parameter, local or event holds, and these declarations are methods; for what a method returns, write 'return=System.Threading.Tasks.Task'
+  55 |         where type=System.Threading.Tasks.Task
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (57,32): 'return=' tests what a method, local function or delegate returns, and these declarations are fields; for the type a property, field, parameter, local or event holds, write 'type=bool'
+  57 | selector BoolFields = is=field return=bool
+     |                                ^^^^^^^^^^^
+
+No analyzer generated.

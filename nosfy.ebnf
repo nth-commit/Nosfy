@@ -105,6 +105,7 @@ Filter          ::= 'not' Filter /*= NotFilter */
                   | 'is' '=' SymbolTest /*= IsFilter */
                   | 'attribute' '=' SymbolTest /*= AttributeFilter */
                   | 'return' '=' SymbolTest /*= ReturnFilter */
+                  | 'type' '=' SymbolTest /*= TypeFilter */
                   | 'base' '=' SymbolTest /*= BaseFilter */
                   | 'declared_in' '=' SymbolTest /*= DeclaredInFilter */
                   | 'parameters' '=' Parameters /*= ParametersFilter */

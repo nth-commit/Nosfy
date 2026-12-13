@@ -55,6 +55,12 @@ namespace Nosfy.Compiler.Binding
             (DeclarationKinds.Local, "locals"),
         };
 
+        /// <summary>The kinds `return=` tests: what returns a value.</summary>
+        public const DeclarationKinds Returning = DeclarationKinds.Method | DeclarationKinds.Delegate | DeclarationKinds.LocalFunction;
+
+        /// <summary>The kinds `type=` tests: what holds a value.</summary>
+        public const DeclarationKinds Holding = DeclarationKinds.Property | DeclarationKinds.Field | DeclarationKinds.Event | DeclarationKinds.Parameter | DeclarationKinds.Local;
+
         /// <param name="selector">A selector's condition by name; null when it has errors.</param>
         public static DeclarationKinds Of(BoundPredicate predicate, Func<string, BoundPredicate?> selector) =>
             Of(predicate, selector, new HashSet<string>());
@@ -70,6 +76,8 @@ namespace Nosfy.Compiler.Binding
 
             // Only a type other than an interface has a base class, and only a type implements.
             BoundRelationPredicate { Relation: BoundRelation.Base } => DeclarationKinds.Type | DeclarationKinds.TypeParameter,
+            BoundRelationPredicate { Relation: BoundRelation.Returns } => Returning,
+            BoundRelationPredicate { Relation: BoundRelation.ValueType } => Holding,
             BoundParametersPredicate => DeclarationKinds.Method | DeclarationKinds.Constructor | DeclarationKinds.Property | DeclarationKinds.Delegate | DeclarationKinds.LocalFunction,
             BoundAttributePredicate => DeclarationKinds.All & ~DeclarationKinds.Namespace,
 

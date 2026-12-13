@@ -166,6 +166,7 @@ namespace Nosfy.Compiler.Binding
             }
 
             var predicate = All(new[] { subjects.Value }.Concat(filters.Value).Concat(places.Value).Select(p => (BoundPredicate?)p).ToArray());
+            problems.AddRange(Conditions.TypeKeyProblems(predicate));
             CheckVariables(verb.Text, reference.Node, clauses, null, problems);
             return problems.HasErrors()
                 ? Fail<BoundEffect>(problems)
@@ -204,6 +205,7 @@ namespace Nosfy.Compiler.Binding
             // the clauses test where the conversion is.
             var from = All(new[] { source.Value }.Concat(filters.Value).Select(p => (BoundPredicate?)p).ToArray());
             var occurring = All(new[] { from }.Concat(places.Value).Select(p => (BoundPredicate?)p).ToArray());
+            problems.AddRange(Conditions.TypeKeyProblems(occurring));
             CheckVariables(verb.Text, conversion.Node, clauses, null, problems);
             return problems.HasErrors()
                 ? Fail<BoundEffect>(problems)
@@ -396,6 +398,11 @@ namespace Nosfy.Compiler.Binding
                 _ => new BoundOrPredicate(declaration.Value.ToImmutableArray()),
             };
             var declared = All(new[] { owner }.Concat(filters.Value.Concat(places.Value).Select(p => (BoundPredicate?)p)).ToArray());
+            if (Conditions.TypeKeyProblems(declared) is { Count: > 0 } typeKeys)
+            {
+                return Fail<BoundEffect>(problems.Concat(typeKeys));
+            }
+
             switch (part.Choice?.Value)
             {
                 case NosfyGrammar.NamePartPartSyntax name:

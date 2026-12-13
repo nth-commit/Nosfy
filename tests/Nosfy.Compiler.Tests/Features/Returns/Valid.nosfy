@@ -1,10 +1,12 @@
 target "net8.0"
 
-// `return=`: the return type, or the type of a property, field, parameter or
-// local, matches the value. A type name is exact; `any()` includes its subtypes.
+// `return=`: the return type of a method, local function or delegate matches
+// the value. `type=`: the type of a property, field, parameter, local or event
+// does. A type name is exact; `any()` includes its subtypes. A selector over
+// both kinds joins the two with 'or'.
 
 selector Ints
-    return=int
+    return=int or type=int
 
     // Methods, fields, parameters and locals of exactly int: int? and int[]
     // are other types.
@@ -67,7 +69,7 @@ selector Void
         ```
 
 selector Arrays
-    return=any(System.Array)
+    return=any(System.Array) or type=any(System.Array)
 
     // Array types derive from System.Array.
     example ```
@@ -98,7 +100,7 @@ selector Arrays
         ```
 
 selector Sequences
-    return=any(System.Collections.IEnumerable)
+    return=any(System.Collections.IEnumerable) or type=any(System.Collections.IEnumerable)
 
     // string, arrays and lists all implement IEnumerable.
     example ```
@@ -129,7 +131,7 @@ selector Sequences
         ```
 
 selector Nullables
-    return=System.Nullable<_>
+    return=System.Nullable<_> or type=System.Nullable<_>
 
     example ```
         public class Order
@@ -159,7 +161,7 @@ selector Nullables
         ```
 
 selector Generic
-    return=type_parameter
+    return=type_parameter or type=type_parameter
 
     example ```
         public class Order
@@ -220,7 +222,7 @@ selector Tasks
         ```
 
 selector ValueTypes
-    return=struct
+    return=struct or type=struct
 
     // int, int?, tuples: the value tests the type itself.
     example ```
@@ -251,7 +253,7 @@ selector ValueTypes
         ```
 
 selector ReturnsAnything
-    return=any
+    return=any or type=any
 
     // Events, types and constructors have no type to test.
     example ```

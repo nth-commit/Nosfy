@@ -36,6 +36,73 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>
+        /// An error for each `return=` or `type=` whose subject, as far as the filters beside it
+        /// tell, is never of a kind the key tests: `return=` on properties asks for `type=`, and
+        /// `type=` on methods for `return=`. A subject that may be of either kind, as `member`,
+        /// keeps the filter, which then holds only for the kinds it tests.
+        /// </summary>
+        public IReadOnlyList<Problem> TypeKeyProblems(BoundPredicate predicate)
+        {
+            var problems = new List<Problem>();
+            Walk(predicate, DeclarationKinds.All);
+            return problems;
+
+            void Walk(BoundPredicate test, DeclarationKinds context)
+            {
+                switch (test)
+                {
+                    case BoundAndPredicate and:
+                        for (var i = 0; i < and.Operands.Length; i++)
+                        {
+                            var others = and.Operands.Where((_, j) => j != i).ToImmutableArray();
+                            var kinds = context & (others.IsEmpty ? DeclarationKinds.All : DeclarationKindsOf.Of(new BoundAndPredicate(others), name => Selectors.ConditionOf(name)));
+                            Walk(and.Operands[i], kinds);
+                        }
+
+                        break;
+                    case BoundOrPredicate or:
+                        foreach (var operand in or.Operands)
+                        {
+                            Walk(operand, context);
+                        }
+
+                        break;
+                    case BoundRelationPredicate { Relation: BoundRelation.Returns or BoundRelation.ValueType } relation:
+                        Check(relation, context);
+                        Walk(relation.Operand, DeclarationKinds.All);
+                        break;
+                    case BoundRelationPredicate relation:
+                        Walk(relation.Operand, DeclarationKinds.All);
+                        break;
+                    case BoundNotPredicate not:
+                        Walk(not.Operand, DeclarationKinds.All);
+                        break;
+                    case BoundInPredicate inside:
+                        Walk(inside.Operand, DeclarationKinds.All);
+                        break;
+                    case BoundDeclaredInPredicate declaredIn:
+                        Walk(declaredIn.Operand, DeclarationKinds.All);
+                        break;
+                }
+            }
+
+            void Check(BoundRelationPredicate relation, DeclarationKinds kinds)
+            {
+                var returns = relation.Relation == BoundRelation.Returns;
+                var tested = returns ? DeclarationKindsOf.Returning : DeclarationKindsOf.Holding;
+                if (relation.Span.IsEmpty || kinds == DeclarationKinds.All || kinds == DeclarationKinds.None || (kinds & tested) != 0)
+                {
+                    return;
+                }
+
+                var value = relation.Value;
+                problems.Add(Error(relation.Span, returns
+                    ? $"'return=' tests what a method, local function or delegate returns, and these declarations are {DeclarationKindsOf.Describe(kinds)}; for the type a property, field, parameter, local or event holds, write 'type={value}'"
+                    : $"'type=' tests the type a property, field, parameter, local or event holds, and these declarations are {DeclarationKindsOf.Describe(kinds)}; for what a method returns, write 'return={value}'"));
+            }
+        }
+
+        /// <summary>
         /// The `where` lines that test one subject. Its `where` lines bind as one set of lines,
         /// so the facets of a name on them join into one test of the name, as a selector's lines
         /// do. Each `not where` negates its own line.
@@ -152,6 +219,7 @@ namespace Nosfy.Compiler.Binding
             NosfyGrammar.IsFilterFilterSyntax f => f.SymbolTest,
             NosfyGrammar.AttributeFilterFilterSyntax f => f.SymbolTest,
             NosfyGrammar.ReturnFilterFilterSyntax f => f.SymbolTest,
+            NosfyGrammar.TypeFilterFilterSyntax f => f.SymbolTest,
             NosfyGrammar.BaseFilterFilterSyntax f => f.SymbolTest,
             NosfyGrammar.DeclaredInFilterFilterSyntax f => f.SymbolTest,
             NosfyGrammar.NotFilterFilterSyntax { Filter: { } negated } => ValueOf(negated),
@@ -185,7 +253,9 @@ namespace Nosfy.Compiler.Binding
                     ?? BindSymbolTest(test, ValuePlace.Attribute("attribute="))
                     .Select(type => (BoundPredicate)new BoundAttributePredicate(type)),
                 NosfyGrammar.ReturnFilterFilterSyntax { SymbolTest: { } test } => BindSymbolTest(test, ValuePlace.Type("return="))
-                    .Select(type => (BoundPredicate)new BoundRelationPredicate(BoundRelation.Returns, type)),
+                    .Select(type => (BoundPredicate)new BoundRelationPredicate(BoundRelation.Returns, type, filter.Node.Span, EffectBinder.Written(test.Node))),
+                NosfyGrammar.TypeFilterFilterSyntax { SymbolTest: { } test } => BindSymbolTest(test, ValuePlace.Type("type="))
+                    .Select(type => (BoundPredicate)new BoundRelationPredicate(BoundRelation.ValueType, type, filter.Node.Span, EffectBinder.Written(test.Node))),
                 NosfyGrammar.BaseFilterFilterSyntax { SymbolTest: { } test } => CheckNegated(test, "base=", "not base=")
                     ?? BindSymbolTest(test, ValuePlace.Type("base=")).Select(type => (BoundPredicate)new BoundRelationPredicate(BoundRelation.Base, type)),
                 NosfyGrammar.DeclaredInFilterFilterSyntax { SymbolTest: { } test } => CheckNegated(test, "declared_in=", "not declared_in=")

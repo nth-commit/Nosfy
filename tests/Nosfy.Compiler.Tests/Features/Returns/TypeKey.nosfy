@@ -1,0 +1,57 @@
+target "net8.0"
+
+// `type=` tests the type a property, field, parameter, local or event holds,
+// and `return=` what a method, local function or delegate returns. On a
+// subject that is never of the kinds a key tests, the key is an error that
+// suggests the other. On a subject of both kinds, as `member`, the key holds
+// only for the kinds it tests.
+
+rule TYK001 "Boolean properties read as questions"
+    require prefix="Is"
+        on property
+        where type=bool
+
+    example ```
+        public class Order
+        {
+            public bool [|Paid|] => true;
+            public bool Shipped() => true;
+        }
+        ```
+
+rule TYK002 "On members, 'return=' tests the methods alone"
+    require prefix="Is"
+        on member
+        where return=bool
+
+    example ```
+        public class Order
+        {
+            public bool [|Paid|]() => true;
+            public bool Shipped => true;
+        }
+        ```
+
+rule TYK003 "Events of a handler type"
+    forbid reference any
+        where type=System.EventHandler<..>
+
+    example ```
+        public class Order
+        {
+            public event System.EventHandler<int> Changed;
+            public void Raise() => [|Changed|]?.Invoke(this, 1);
+        }
+        ```
+
+rule TYK004 "'return=' on properties"
+    require prefix="Is"
+        on property
+        where return=bool
+
+rule TYK005 "'type=' on methods"
+    require suffix="Async"
+        on method
+        where type=System.Threading.Tasks.Task
+
+selector BoolFields = is=field return=bool

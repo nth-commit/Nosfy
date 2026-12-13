@@ -25,7 +25,7 @@ namespace Nosfy.Compiler.Tests
 rule TST001 ""Flags read as questions""
     require prefix=""Is""|""Has""|""Can"" capitalization=pascal_case
         on property
-            where return=bool
+            where type=bool
 
     fix ""Rename to {expected}""
 ";

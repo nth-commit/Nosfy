@@ -178,7 +178,7 @@ namespace Nosfy.Compiler.Language
             else if (error.At is Position.Facet_Prefix_Equals or Position.Facet_Suffix_Equals or Position.Facet_Word_Equals or Position.Facet_Capitalization_Equals
                     or Position.Part_File_Equals or Position.Part_Modifier_Equals or Position.Part_Access_Equals or Position.Part_Attribute_Equals or Position.Part_Base_Equals
                     or Position.Filter_Modifier_Equals or Position.Filter_Access_Equals or Position.Filter_File_Equals or Position.Filter_Is_Equals or Position.Filter_Attribute_Equals
-                    or Position.Filter_Return_Equals or Position.Filter_Base_Equals or Position.Filter_DeclaredIn_Equals or Position.Filter_Parameters_Equals or Position.Filter_Custom_Equals
+                    or Position.Filter_Return_Equals or Position.Filter_Type_Equals or Position.Filter_Base_Equals or Position.Filter_DeclaredIn_Equals or Position.Filter_Parameters_Equals or Position.Filter_Custom_Equals
                     or Position.FileName_Equals or Position.Package_Equals or Position.PreludeAssembly_Equals
                 && TokenBefore(error) is { } key)
             {
@@ -193,6 +193,7 @@ namespace Nosfy.Compiler.Language
                     "is" => "class",
                     "attribute" => "System.Obsolete",
                     "return" => "bool",
+                    "type" => "bool",
                     "base" => "System.Exception",
                     "declared_in" => "Contoso.Domain",
                     "parameters" => "(.., string)",
