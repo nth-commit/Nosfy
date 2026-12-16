@@ -1,0 +1,33 @@
+reported NMY001 (warning) (19,40): The whole argument names the symbol
+  19 |         class Uses { string Run() => [|nameof(Contoso.Kinds)|] + nameof(Contoso.Kinds.Card); }
+     |                                        ^^^^^^^^^^^^^^^^^^^^^
+
+reported NMY002 (warning) (33,26): kind
+  33 |                 return [|nameof(kind)|] + [|nameof(T)|] + [|nameof(System.Text)|] + nameof(Run);
+     |                          ^^^^^^^^^^^^
+
+reported NMY002 (warning) (33,45): T
+  33 |                 return [|nameof(kind)|] + [|nameof(T)|] + [|nameof(System.Text)|] + nameof(Run);
+     |                                             ^^^^^^^^^
+
+reported NMY002 (warning) (33,61): System.Text
+  33 |                 return [|nameof(kind)|] + [|nameof(T)|] + [|nameof(System.Text)|] + nameof(Run);
+     |                                                             ^^^^^^^^^^^^^^^^^^^
+
+reported NMY003 (warning) (48,29): An element of a params array goes via nothing
+  48 |                 Log.Write([|nameof(Run)|]);
+     |                             ^^^^^^^^^^^
+
+reported NMY004 (warning) (63,39): A method that takes a Reference
+  63 |             void Run() => Log.Write([|nameof(Run)|]);
+     |                                       ^^^^^^^^^^^
+
+reported NMY005 (warning) (75,31): Attributes added to the member around it
+  75 |             string Run() => [|nameof(Contoso.Kinds)|];
+     |                               ^^^^^^^^^^^^^^^^^^^^^
+
+fixed NMY005 (75,31): Mark it
+  75 |             string Run() => [|nameof(Contoso.Kinds)|];
+     |                               ^^^^^^^^^^^^^^^^^^^^^
+
+Examples: 6 passed, 0 failed.

@@ -39,7 +39,7 @@ Every rule is enabled by default. `.editorconfig` changes its severity like any 
 | Placeholder | Value |
 |---|---|
 | `{rule}` | The rule's ID |
-| `{symbol}` | References: the referenced symbol |
+| `{symbol}` | References: the referenced symbol. `nameof`: the symbol it names. Values: the value's type |
 | `{declaration}` | Attributes, modifiers, names, files and base types: the declaration that owns the flagged part, which `on` tests |
 | `{member}` | The member or type the occurrence is written in. For a part, the declaration that owns it |
 | `{attribute}` | `attribute=` effects: the flagged attribute's class |
@@ -47,7 +47,7 @@ Every rule is enabled by default. `.editorconfig` changes its severity like any 
 | `{file}` | `file=` effects: the document's file name |
 | `{from}`, `{to}` | Conversions: the value's type, and the type it converts to |
 | `{expected}` | What a `require` asks for: the name or file name that would pass (see [Names](names-and-files.md#expected)), the keyword, the attribute, or the base type, in C# form when it is one name, as in `Contoso.IHandler<Contoso.Command, _>`, and otherwise its alternatives as written, joined by "or", as in `Contoso.IHandler<_> or Contoso.IHandler<_, _>` |
-| `{name}` | The simple name of `{declaration}` or `{symbol}`. Not for conversions |
+| `{name}` | The simple name of `{declaration}` or `{symbol}`. Not for conversions or values |
 | `{$T}` | For `require base` with a [type variable](#type-variables) `$T`: the type `$T` is bound to, in full |
 
 `{symbol}`, `{declaration}`, `{member}`, `{from}` and `{to}` write a symbol in full, as the C# compiler's own error messages do: `Contoso.App.Checkout.Total(Contoso.Infra.Store)`. A parameter, local or type parameter is written by its name alone.
@@ -123,6 +123,7 @@ The occurrence describes what the rule reports. It is one of these:
 |---|---|---|
 | A reference | `reference` and a [symbol test](conditions.md#symbol-tests) of the referenced symbol: `reference System.Console`, `reference System.DateTime.Now\|System.DateTime.UtcNow`, `reference type`. `reference any` is every reference. `reference` alone takes its test from an unindented `where` | `forbid` |
 | A conversion | `conversion X to Y`. See [Conversions](#conversions) | `forbid` |
+| A `nameof` | `nameof`, or `nameof` and a symbol test of the symbol it names. See [nameof](#nameof) | `forbid` |
 | An attribute | `attribute=A`, one type test, as in `attribute=System.Obsolete` | `forbid`, `require` |
 | A modifier | `modifier=K`, one keyword | `forbid`, `require` |
 | An accessibility | `access=A`, one value | `require` |
@@ -202,7 +203,7 @@ require base Contoso.IHandler<_>|Contoso.IHandler<_, _>
 - When the kinds and names on `on` lines, with the `is=`, `base=` and `parameters=` filters and selectors in its `where` lines, show that none of the declarations can write the modifier, the rule is an error, as in `require modifier sealed` with `on namespace`. The same holds for `forbid modifier`, for a `file` occurrence on declarations that include no type, for `base` on declarations that include no class, struct or interface, and for `type` or `return` on declarations that hold or return no type.
 - A `base`, `type` or `return` part has no derived fix. `custom` fixes work.
 - `forbid base X` reports a class, struct or interface with a base matching X at any depth, once, at the base-list entry that brings X in. `{base}` names X, and the entry when X comes in through it: `Orders derives from ControllerBase, through Middle`. To allow one subclass of X and what derives from it, write `where not is=Sub` and `where not base=Sub` under `on`.
-- `type C` and `return C` test the type a declaration holds or returns, at the type as written, once per declaration: `int?` is one place, and `var` reports at `var`. `{type}` prints the type. See [spec §5.3.10](spec.md#5310-type-c-and-return-c).
+- `type C` and `return C` test the type a declaration holds or returns, at the type as written, once per declaration: `int?` is one place, and `var` reports at `var`. `{type}` prints the type. See [spec §5.3.11](spec.md#5311-type-c-and-return-c).
 - A required type that the project can't have, as one from a library it doesn't reference, leaves the rule nothing to report, as an attribute type does.
 
 #### Type variables
@@ -267,12 +268,30 @@ forbid conversion any(System.Linq.IQueryable) to any(System.Collections.IEnumera
 - X and Y are type tests: `conversion class|interface to not(object)`. A type name is that type alone, so `any()` includes the types that derive from or implement it.
 - An unindented `where` filters the value's type, as X does. The other clauses test the place of the conversion: `inside`, `not inside`, `inside expression` and `not inside expression` apply where it occurs.
 - `via M` holds when the value is an argument of a method, constructor, indexer or delegate that matches M, tested on its own. An extension method's receiver is its first argument, so `db.Orders.ToList()` goes via `System.Linq.Enumerable.ToList`. A conversion that isn't an argument, as in an assignment, a return, a cast, a `foreach` or a spread, goes via nothing: `via M` doesn't hold for it and `not via M` does. Above, `not via System.Linq.Queryable.*` leaves alone the sequences that `Join`, `Union` and the other Queryable operators take as `IEnumerable<T>` and translate to SQL.
-- `via` belongs to a reference or a conversion. On a part it is an error. For a reference, `via M` holds when the value the reference reads is an argument of M, as `System.DateTime.Now` is in `Log(System.DateTime.Now)`.
+- `via` belongs to a reference, a conversion, a value or a `nameof`. On a part it is an error. For a reference, `via M` holds when the value the reference reads is an argument of M, as `System.DateTime.Now` is in `Log(System.DateTime.Now)`.
 - A conversion is any implicit or explicit conversion the compiler applies to a value whose type differs from its target type: an argument, an extension method's receiver, an assignment, a return, a cast, an initializer, a collection element. A `foreach` converts its collection to the type that declares the `GetEnumerator` it calls, and a spread in a collection expression, as in `[.. query]`, converts its operand the same way.
 - When the compiler stacks conversions on one value, the outermost one counts: its source is the value's own type.
 - A user-defined conversion is also a [reference](#what-counts-as-a-reference) to its operator.
 - `conversion` belongs to `forbid`. In a `require` it is an error. `on` on a conversion is an error.
 - A conversion has no derived fix, and `substitute` isn't supported for one yet (NOSFY002). `custom` fixes work.
+
+## nameof
+
+```text
+forbid nameof
+    via constructor
+        where declared_in=System.Text.Json.Serialization.JsonDerivedTypeAttribute
+```
+
+`forbid nameof` flags each `nameof`, and `forbid nameof X` each one that names a symbol matching X. X is a [symbol test](conditions.md#symbol-tests), as for a reference, and an unindented `where` filters the named symbol. The example above flags `[JsonDerivedType(typeof(Card), nameof(Card))]`, where renaming `Card` would change the JSON. See [samples/Json.nosfy](../samples/Json.nosfy).
+
+- The whole argument names the symbol: `nameof(PaymentKinds.Card)` names `PaymentKinds.Card`, and doesn't name `PaymentKinds`. A method's name matches when any of its overloads does.
+- `inside` and `not inside` test where the `nameof` is written. `via M` holds when the `nameof`, or a larger constant it is part of, is an argument of M: `nameof(Card) + "V1"` counts.
+- `via` doesn't reach a property an attribute sets, as in `[JsonPolymorphic(TypeDiscriminatorPropertyName = nameof(Kind))]`, or an element of a `params` array.
+- A constant set from a `nameof` is not flagged where it is used, as `Kind` is after `const string Kind = nameof(Card)`.
+- A fix with no actions writes the string in place of the `nameof`.
+- `nameof(T)` is also a [reference](#what-counts-as-a-reference) to `T`. It is not a value, so `forbid value string` skips it.
+- `nameof` belongs to `forbid`. In a `require` it is an error. `on` is an error too.
 
 ## Where diagnostics are reported
 
@@ -280,6 +299,7 @@ forbid conversion any(System.Linq.IQueryable) to any(System.Collections.IEnumera
 |---|---|
 | Reference | The name. For a use without a name, the place the table above gives |
 | Conversion | The converted value. For a cast or `as`, its operand, as in `(IEnumerable<Order>)[|db.Orders|]`. For an extension method's receiver, the method's name, as in `db.Orders.[|ToList|]()` |
+| `nameof` | The whole `nameof(…)` |
 | Attribute | The attribute (`forbid`), the declaration's identifier (`require`) |
 | Modifier | The keyword (`forbid`), the declaration's identifier (`require`) |
 | Name, file | The declaration's identifier |

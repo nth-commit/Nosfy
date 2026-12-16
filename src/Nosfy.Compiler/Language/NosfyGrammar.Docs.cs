@@ -83,7 +83,7 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// What the effect flags: a reference, a conversion, or a part of a
+        /// What the effect flags: a reference, a conversion, a value, a <c>nameof</c>, or a part of a
         /// declaration (a name, a modifier, an attribute, a file or a base
         /// type).
         /// </remarks>
@@ -114,6 +114,17 @@ namespace Nosfy.Compiler.Language
         /// docs/rules.md, Conversions.
         /// </remarks>
         public sealed partial class ConversionOccurrenceOccurrenceSyntax
+        {
+        }
+
+        /// <remarks>
+        /// Each <c>nameof</c> that names a symbol the kinds or names on the line match,
+        /// and the unindented <c>where</c> lines under it. <c>nameof</c> alone is every one.
+        /// A method's name matches when any of its overloads does. <c>forbid</c> only.
+        /// <c>{symbol}</c> prints the named symbol. A fix without actions writes the
+        /// string in its place.
+        /// </remarks>
+        public sealed partial class NameofOccurrenceOccurrenceSyntax
         {
         }
 

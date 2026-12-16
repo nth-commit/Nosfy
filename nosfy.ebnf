@@ -79,6 +79,7 @@ EffectBlock     ::= INDENT Clause ( NEWLINE Clause )* DEDENT
 Occurrence      ::= 'reference' Subjects? /*= ReferenceOccurrence */
                   | 'conversion' Subjects 'to' Subjects /*= ConversionOccurrence */
                   | 'value' Subjects? /*= ValueOccurrence */
+                  | 'nameof' Subjects? /*= NameofOccurrence */
                   | Part
 
 Part            ::= NameSubject+ /*= NamePart */

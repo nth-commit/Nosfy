@@ -164,6 +164,7 @@ A rule has one effect: a verb, what it flags (the occurrence), and clauses, one 
 |---|---|
 | `forbid reference X` | Each reference to a symbol matching X |
 | `forbid conversion A to B` | Each value of a type matching A used as a type matching B |
+| `forbid nameof X` | Each `nameof` that names a symbol matching X |
 | `forbid` a part: `attribute=A`, `modifier=K`, a name test, `file="…"` | Each declaration part that matches |
 | `require` a part, with `on D` | Each declaration matching D that lacks the part |
 
@@ -200,7 +201,7 @@ rule STYLE003 "Awaitable methods end with Async"
         not where is=TestMethod|**.Main
 ```
 
-An occurrence is a reference to a symbol, a conversion, a value, or a part of a declaration: an attribute, a modifier, a name, a base type, the type a declaration holds or returns, or a file name. A reference counts with or without a name in source: `var`, `new()`, user-defined operators, indexers, `foreach`, `await`, deconstruction and query clauses count as uses of the symbols behind them. A conversion, `conversion A to B`, is a value of a type matching A used where a type matching B is expected, as when `ToList()` takes an `IQueryable<T>` as an `IEnumerable<T>`. `not inside expression` and `not via` narrow it: `not inside expression` skips code that a LINQ provider translates, and `not via System.Linq.Queryable.*` skips values passed to Queryable's own operators.
+An occurrence is a reference to a symbol, a conversion, a value, a `nameof`, or a part of a declaration: an attribute, a modifier, a name, a base type, the type a declaration holds or returns, or a file name. A reference counts with or without a name in source: `var`, `new()`, user-defined operators, indexers, `foreach`, `await`, deconstruction and query clauses count as uses of the symbols behind them. A conversion, `conversion A to B`, is a value of a type matching A used where a type matching B is expected, as when `ToList()` takes an `IQueryable<T>` as an `IEnumerable<T>`. `not inside expression` and `not via` narrow it: `not inside expression` skips code that a LINQ provider translates, and `not via System.Linq.Queryable.*` skips values passed to Queryable's own operators.
 
 A rule sets its severity, message, category, description and help link. Each rule has its own diagnostic ID. Several checks can share one ID as cases, each with its own message and fixes.
 
@@ -512,7 +513,7 @@ dotnet_diagnostic.ARCH001.severity = warning
 | [Integration](docs/integration.md) | Projects, packaging, standard tooling |
 | [Architecture](docs/architecture.md) | Scope, layout, pipeline, decision register |
 
-The syntax is in [nosfy.ebnf](nosfy.ebnf). [samples/Architecture.nosfy](samples/Architecture.nosfy) and [samples/Style.nosfy](samples/Style.nosfy) use most of the language. [samples/EfCore.nosfy](samples/EfCore.nosfy) bans blocking Entity Framework Core queries with `conversion`, `not inside expression`, `not via` and a `package`, keeps entities out of the console with `value` and a typeset that scans for them, and requires `[MaxLength]` on an entity's strings.
+The syntax is in [nosfy.ebnf](nosfy.ebnf). [samples/Architecture.nosfy](samples/Architecture.nosfy) and [samples/Style.nosfy](samples/Style.nosfy) use most of the language. [samples/EfCore.nosfy](samples/EfCore.nosfy) bans blocking Entity Framework Core queries with `conversion`, `not inside expression`, `not via` and a `package`, keeps entities out of the console with `value` and a typeset that scans for them, and requires `[MaxLength]` on an entity's strings. [samples/Json.nosfy](samples/Json.nosfy) keeps `nameof` out of JSON discriminators.
 
 ## Building
 

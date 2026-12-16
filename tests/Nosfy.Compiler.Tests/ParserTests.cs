@@ -11,6 +11,7 @@ namespace Nosfy.Compiler.Tests
         [InlineData("samples/Architecture.nosfy")]
         [InlineData("samples/Style.nosfy")]
         [InlineData("samples/EfCore.nosfy")]
+        [InlineData("samples/Json.nosfy")]
         [InlineData("samples/Minimal/Rules/Minimal.nosfy")]
         public void Parses_every_sample_without_diagnostics(string path)
         {

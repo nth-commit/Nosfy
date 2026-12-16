@@ -124,6 +124,7 @@ namespace Nosfy.Engine
             var fileRules = new List<FileRule>();
             var typeRules = new List<DeclaredTypeRule>();
             var valueRules = new List<ValueRule>();
+            var nameofRules = new List<UseRule>();
             var baseRules = new List<BaseRule>();
             foreach (var rule in _rules)
             {
@@ -137,6 +138,7 @@ namespace Nosfy.Engine
                 var fileCases = new List<FileRuleCase>();
                 var typeCases = new List<DeclaredTypeCase>();
                 var valueCases = new List<ValueCase>();
+                var nameofCases = new List<UseCase>();
                 var baseCases = new List<BaseCase>();
                 for (var i = 0; i < rule.Cases.Length; i++)
                 {
@@ -229,6 +231,16 @@ namespace Nosfy.Engine
                             baseCases.Add(new BaseCase(i + 1, @case.Descriptor, forbidBase.Declaration.Bind(binding), forbidBase.Type.Bind(binding)));
                             break;
 
+                        // A symbol the compilation can't have is in no nameof.
+                        case ForbidNameof forbidNameof:
+                            var named = forbidNameof.Target.CandidatesIn(binding);
+                            if (!named.IsNone)
+                            {
+                                nameofCases.Add(new UseCase(i + 1, @case.Descriptor, forbidNameof.Target.Bind(binding), forbidNameof.Target.UsesScope, forbidNameof.Target.UsesReference, named));
+                            }
+
+                            break;
+
                         // A type the compilation can't have has no values.
                         case ForbidValue forbidValue when !forbidValue.Type.CandidatesIn(binding).IsNone:
                             valueCases.Add(new ValueCase(i + 1, @case.Descriptor, forbidValue.Type.Bind(binding), forbidValue.Occurrence.Bind(binding), forbidValue.Occurrence.UsesScope, forbidValue.Occurrence.UsesReference));
@@ -245,6 +257,11 @@ namespace Nosfy.Engine
                 if (baseCases.Count > 0)
                 {
                     baseRules.Add(new BaseRule(rule, baseCases.ToArray()));
+                }
+
+                if (nameofCases.Count > 0)
+                {
+                    nameofRules.Add(new UseRule(rule, nameofCases.ToArray()));
                 }
 
                 if (valueCases.Count > 0)
@@ -347,6 +364,12 @@ namespace Nosfy.Engine
             {
                 var bound = baseRules.ToArray();
                 context.RegisterSymbolAction(c => AnalyzeBases(c, bound), SymbolKind.NamedType);
+            }
+
+            if (nameofRules.Count > 0)
+            {
+                var bound = nameofRules.ToArray();
+                context.RegisterSyntaxNodeAction(c => AnalyzeNameof(c, bound), SyntaxKind.InvocationExpression);
             }
 
             if (valueRules.Count > 0)

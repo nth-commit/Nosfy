@@ -1,0 +1,52 @@
+// Sample rule set: a JSON discriminator is written as a string. See docs/README.md for the language.
+//
+// JSON001 flags a nameof in the discriminator of a [JsonDerivedType]. The discriminator is stored in
+// the JSON, so renaming the class would change what the serializer writes and leave the documents
+// already stored unreadable. The rule tests what the nameof is passed to with `via`: a constructor
+// of the attribute. It flags a nameof in a longer constant too. A constant field set from a nameof
+// is not flagged where the attribute uses it. The fix writes the same string, so the JSON stays
+// as it is.
+
+namespace Contoso.Json
+
+target "net8.0"
+
+rule JSON001 "A JSON discriminator is written as a string"
+    message "The discriminator nameof({name}) changes when {name} is renamed"
+    because "Stored JSON holds the discriminator, and must be readable after the class is renamed."
+    forbid nameof
+        via constructor
+            where declared_in=System.Text.Json.Serialization.JsonDerivedTypeAttribute
+
+    example ```
+        using System.Text.Json.Serialization;
+
+        [JsonDerivedType(typeof(Card), [|nameof(Card)|])]
+        [JsonDerivedType(typeof(Cash), [|nameof(Cash)|] + "V2")]
+        public abstract class Payment { }
+        public class Card : Payment { }
+        public class Cash : Payment { }
+        ```
+
+    nonexample ```
+        using System.Text.Json.Serialization;
+
+        [JsonDerivedType(typeof(Card), "card")]
+        public abstract class Payment
+        {
+            public string Kind => nameof(Payment);
+        }
+        public class Card : Payment { }
+        ```
+
+    fix "Write the discriminator as a string"
+        example 1
+        becomes ```
+            using System.Text.Json.Serialization;
+
+            [JsonDerivedType(typeof(Card), "Card")]
+            [JsonDerivedType(typeof(Cash), "Cash" + "V2")]
+            public abstract class Payment { }
+            public class Card : Payment { }
+            public class Cash : Payment { }
+            ```

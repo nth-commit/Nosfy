@@ -1,0 +1,207 @@
+target "net8.0"
+
+prelude ```
+    using System;
+
+    namespace Contoso
+    {
+        public abstract class Payment { }
+        public class Card : Payment
+        {
+            public static string Number = "";
+            public void Pay() { }
+            public void Pay(int amount) { }
+        }
+        public class Cash : Payment { }
+        public class Box<T> { }
+
+        [AttributeUsage(AttributeTargets.All, AllowMultiple = true)]
+        public class DerivedAttribute : Attribute
+        {
+            public DerivedAttribute(Type type, string discriminator) { }
+            public string Name { get; set; } = "";
+        }
+
+        public static class Log
+        {
+            public static void Write(string text) { }
+            public static void Any(object value) { }
+        }
+    }
+    ```
+
+rule NMV001 "Every nameof"
+    message "{member} writes nameof({name}) for {symbol}"
+    forbid nameof
+
+    example ```
+        using Contoso;
+
+        [assembly: System.Reflection.AssemblyMetadata([|nameof(Contoso)|], "x")]
+
+        [System.Obsolete([|nameof(Card)|])]
+        class Uses
+        {
+            const string Kind = [|nameof(Card.Number)|];
+            string Run(int amount, string text = [|nameof(Cash)|]) => [|nameof(amount)|] + [|nameof(Box<int>)|];
+        }
+        ```
+
+    nonexample ```
+        class Uses
+        {
+            static string nameof(object value) => "";
+            string Run() => nameof(1);
+        }
+        ```
+
+rule NMV002 "A kind"
+    forbid nameof parameter
+
+    example ```
+        class Uses { string Run(int amount) => [|nameof(amount)|] + nameof(Contoso.Card); }
+        ```
+
+rule NMV003 "A name, with what the symbol is filtered by"
+    message "Don't name {symbol}"
+    forbid nameof Contoso.**
+        where not is=Contoso.Cash
+
+    example ```
+        class Uses { string Run() => [|nameof(Contoso.Card)|] + nameof(Contoso.Cash) + nameof(System.Console); }
+        ```
+
+rule NMV004 "Any overload of a method"
+    forbid nameof Contoso.Card.Pay(int)
+
+    example ```
+        class Uses { string Run() => [|nameof(Contoso.Card.Pay)|] + nameof(Contoso.Card.Number); }
+        ```
+
+rule NMV005 "The type a generic nameof names"
+    forbid nameof Contoso.Box<int>
+
+    example ```
+        class Uses { string Run() => [|nameof(Contoso.Box<int>)|] + nameof(Contoso.Box<string>); }
+        ```
+
+rule NMV006 "Through an alias, the fix writes the name in the code"
+    message "Write {name}"
+    forbid nameof any(Contoso.Payment)
+
+    example ```
+        using Pay = Contoso.Card;
+        class Uses { string Run() => [|nameof(Pay)|] /* kept */ + [|nameof(Contoso.Cash)|]; }
+        ```
+
+    fix "Write the string"
+        example 1
+        becomes ```
+            using Pay = Contoso.Card;
+            class Uses { string Run() => "Pay" /* kept */ + "Cash"; }
+            ```
+
+rule NMV007 "Where it is"
+    forbid nameof
+        inside Contoso.Payment|any(Contoso.Payment)
+        not inside method
+
+    example ```
+        using Contoso;
+        class Voucher : Payment
+        {
+            string kind = [|nameof(Voucher)|];
+            string Run() => nameof(Voucher);
+        }
+        class Other { string kind = nameof(Other); }
+        ```
+
+rule NMV008 "What it is passed to, alone or in a larger constant"
+    forbid nameof
+        via constructor
+            where declared_in=Contoso.DerivedAttribute
+
+    example ```
+        using Contoso;
+
+        [Derived(typeof(Card), [|nameof(Card)|])]
+        [Derived(typeof(Card), discriminator: ([|nameof(Card)|]))]
+        [Derived(typeof(Card), [|nameof(Card)|] + "V1")]
+        [Derived(typeof(Card), $"{[|nameof(Card)|]}V1")]
+        [Derived(typeof(Card), [|nameof(Card)|] + [|nameof(Cash)|])]
+        class Uses { }
+        ```
+
+    nonexample ```
+        using Contoso;
+
+        [Derived(typeof(Card), "Card")]
+        [Derived(typeof(Card), "Card", Name = nameof(Card))]
+        [Derived(typeof(Card), Uses.Kind)]
+        class Uses
+        {
+            public const string Kind = nameof(Card);
+            void Run() => Log.Write(nameof(Card));
+        }
+        ```
+
+rule NMV009 "Not passed to a method"
+    forbid nameof
+        not via Contoso.Log.*
+
+    example ```
+        using Contoso;
+        class Uses
+        {
+            void Run(string text)
+            {
+                Log.Write(nameof(Run));
+                Log.Any(nameof(Run));
+                Log.Write([|nameof(Run)|] + text);
+                Log.Write([|nameof(Run)|].ToLower());
+            }
+        }
+        ```
+
+rule NMV010 "In an expression tree"
+    forbid nameof
+        inside expression
+
+    example ```
+        using System;
+        using System.Linq.Expressions;
+        class Uses
+        {
+            Expression<Func<string, bool>> tree = s => s == [|nameof(Uses)|];
+            Func<string, bool> code = s => s == nameof(Uses);
+        }
+        ```
+
+rule NMV011 "Replaced by other C#"
+    forbid nameof Contoso.Card
+
+    example ```
+        class Kinds { public const string Card = "card"; }
+        class Uses { int Run() => [|nameof(Contoso.Card)|].Length; }
+        ```
+
+    fix "Use the constant"
+        substitute `Kinds.{name}`
+
+        example 1
+        becomes ```
+            class Kinds { public const string Card = "card"; }
+            class Uses { int Run() => Kinds.Card.Length; }
+            ```
+
+rule NMV012 "References and values are as they were"
+    case
+        forbid reference Contoso.Card
+        example ```
+            class Uses { string Run() => nameof(Contoso.[|Card|]); }
+            ```
+    case
+        forbid value string
+        example ```
+            class Uses { string Run() => nameof(Uses); string Other() => [|"Card"|]; }
+            ```

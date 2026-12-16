@@ -7,8 +7,8 @@ namespace Nosfy.Engine
 {
     /// <summary>
     /// A reference that a `custom` condition tests: a use of <see cref="Symbol"/> in source, with
-    /// or without a name (docs/rules.md, What counts as a reference). A method in the rules
-    /// project takes it as `static bool Name(Reference reference)`.
+    /// or without a name (docs/rules.md, What counts as a reference), or a `nameof` that names
+    /// <see cref="Symbol"/>. A method in the rules project takes it as `static bool Name(Reference reference)`.
     /// </summary>
     public sealed class Reference
     {
@@ -125,14 +125,15 @@ namespace Nosfy.Engine
         /// <summary>
         /// The method, constructor, indexer or delegate invoke method the value of a conversion or
         /// reference is an argument of, as written in source, past the implicit conversions and
-        /// parentheses around it; an extension method's receiver is its first argument. Null for a
-        /// value that isn't an argument.
+        /// parentheses around it; an extension method's receiver is its first argument. For a
+        /// `nameof`, the value is the largest constant around it, as in `nameof(X) + "V1"`. Null for
+        /// a value that isn't an argument.
         /// </summary>
         public ISymbol? Via
         {
             get
             {
-                var value = Operation;
+                var value = Operation is INameOfOperation nameOf && nameOf.Syntax == Syntax ? LargestConstant(nameOf) : Operation;
                 while (value?.Parent is IConversionOperation { IsImplicit: true } or IParenthesizedOperation)
                 {
                     value = value.Parent;
@@ -140,6 +141,20 @@ namespace Nosfy.Engine
 
                 return value?.Parent is IArgumentOperation { Parameter.ContainingSymbol: { } receiver } ? receiver : null;
             }
+        }
+
+        /// <summary>The largest constant expression that <paramref name="constant"/> is part of. An interpolated string's hole has no value of its own.</summary>
+        private static IOperation LargestConstant(IOperation constant)
+        {
+            for (var outer = constant.Parent; outer is { ConstantValue.HasValue: true } or IInterpolationOperation; outer = outer.Parent)
+            {
+                if (outer.ConstantValue.HasValue)
+                {
+                    constant = outer;
+                }
+            }
+
+            return constant;
         }
 
         /// <summary>System.Linq.Expressions.Expression, or a type deriving from it, as Expression&lt;TDelegate&gt;.</summary>

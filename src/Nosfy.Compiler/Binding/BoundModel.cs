@@ -211,7 +211,7 @@ namespace Nosfy.Compiler.Binding
     /// <summary>`custom Name`: a static method on the analyzer's partial class.</summary>
     public sealed record BoundCustomFix(string Method);
 
-    public union BoundEffect(BoundForbidUse, BoundForbidAttribute, BoundForbidModifier, BoundRequireModifier, BoundRequireAttribute, BoundForbidName, BoundRequireName, BoundForbidFile, BoundRequireFile, BoundForbidConversion, BoundRequireRelation, BoundDeclaredType, BoundForbidValue, BoundForbidBase);
+    public union BoundEffect(BoundForbidUse, BoundForbidAttribute, BoundForbidModifier, BoundRequireModifier, BoundRequireAttribute, BoundForbidName, BoundRequireName, BoundForbidFile, BoundRequireFile, BoundForbidConversion, BoundRequireRelation, BoundDeclaredType, BoundForbidValue, BoundForbidNameof, BoundForbidBase);
 
     /// <summary>`forbid reference X`: <paramref name="Target"/> tests the referenced symbol, with the clauses' tests of where the reference is, and the filters of its unindented `where` lines.</summary>
     public sealed record BoundForbidUse(BoundPredicate Target);
@@ -231,6 +231,9 @@ namespace Nosfy.Compiler.Binding
     /// unindented `where` filters, where <paramref name="Occurrence"/>, it and the clauses, holds.
     /// </summary>
     public sealed record BoundForbidValue(BoundPredicate Type, BoundPredicate Occurrence);
+
+    /// <summary>`forbid nameof C`: each `nameof` that names a symbol <paramref name="Target"/> matches: C, the unindented `where` filters and the clauses.</summary>
+    public sealed record BoundForbidNameof(BoundPredicate Target);
 
     /// <summary>
     /// `forbid attribute T`, where the occurrence is the attribute. <paramref name="Declaration"/>

@@ -129,7 +129,7 @@ namespace Nosfy.Compiler.Binding
         /// </summary>
         private static int? Slot(string name, BoundEffect effect, bool derived)
         {
-            var reference = effect is BoundForbidUse;
+            var reference = effect is BoundForbidUse or BoundForbidNameof;
             var conversion = effect is BoundForbidConversion;
             var value = effect is BoundForbidValue;
             var part = !reference && !conversion && !value;

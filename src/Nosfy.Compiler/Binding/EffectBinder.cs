@@ -26,6 +26,7 @@ namespace Nosfy.Compiler.Binding
             BoundForbidUse => "references",
             BoundForbidConversion => "conversions",
             BoundForbidValue => "values",
+            BoundForbidNameof => "nameof expressions",
             BoundForbidBase => "the base types declarations have",
             BoundForbidAttribute => "attributes",
             BoundForbidModifier => "modifiers",
@@ -50,6 +51,7 @@ namespace Nosfy.Compiler.Binding
             NosfyGrammar.PartSyntax { Choice.Value: NosfyGrammar.TypePartPartSyntax } => "a declaration's type",
             NosfyGrammar.PartSyntax { Choice.Value: NosfyGrammar.ReturnPartPartSyntax } => "a return type",
             NosfyGrammar.ValueOccurrenceOccurrenceSyntax => "a value",
+            NosfyGrammar.NameofOccurrenceOccurrenceSyntax => "a nameof",
             _ => "an occurrence",
         };
 
@@ -130,6 +132,7 @@ namespace Nosfy.Compiler.Binding
                 NosfyGrammar.ConversionOccurrenceOccurrenceSyntax conversion => BindConversion(verbToken, require, conversion, clauses, problems),
                 NosfyGrammar.PartSyntax part => BindPart(occurrence, verbToken, require, part, clauses, problems),
                 NosfyGrammar.ValueOccurrenceOccurrenceSyntax value => BindValue(verbToken, require, value, clauses, problems),
+                NosfyGrammar.NameofOccurrenceOccurrenceSyntax nameOf => BindNameof(verbToken, require, nameOf, clauses, problems),
                 _ => Fail<BoundEffect>(problems),
             };
         }
@@ -264,6 +267,34 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>
+        /// `forbid nameof C`: C and the unindented `where` lines test the symbol a `nameof` names,
+        /// and the clauses where the `nameof` is. Without either, every `nameof` is flagged.
+        /// </summary>
+        private Bound<BoundEffect> BindNameof(Token verb, bool require, NosfyGrammar.NameofOccurrenceOccurrenceSyntax nameOf, Clauses clauses, List<Problem> problems)
+        {
+            if (require)
+            {
+                return Fail<BoundEffect>(problems.Append(Error(FirstToken(nameOf.Node).Span, "A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report nameof expressions, write 'forbid nameof …'")));
+            }
+
+            var subjects = Bound.All(Operand(nameOf.Subjects), line => BindSubjects(line, "nameof"));
+            var filters = Conditions.BindWheres(clauses.Wheres, CustomPlace.ReferenceLine);
+            var places = BindPlaces(clauses.Places, "a nameof", allowVia: true, allowExpression: true);
+            problems.AddRange(subjects.Problems.Concat(filters.Problems).Concat(places.Problems));
+            if (!subjects.HasValue || !filters.HasValue || !places.HasValue)
+            {
+                return Fail<BoundEffect>(problems);
+            }
+
+            var predicate = All(subjects.Value.Concat(filters.Value).Concat(places.Value).Select(p => (BoundPredicate?)p).ToArray());
+            problems.AddRange(Conditions.TypeKeyProblems(predicate));
+            CheckVariables(verb.Text, nameOf.Node, clauses, null, problems);
+            return problems.HasErrors()
+                ? Fail<BoundEffect>(problems)
+                : Bound<BoundEffect>.Of(new BoundForbidNameof(predicate)).With(problems);
+        }
+
+        /// <summary>
         /// An error for alternatives joined by `or` on an occurrence's or clause's line, where `|`
         /// joins them and `or` joins filters; null when there is no `or`.
         /// </summary>
@@ -289,7 +320,7 @@ namespace Nosfy.Compiler.Binding
         /// A clause line's or a reference's subjects: kinds, names and selectors, as in `on class`,
         /// `inside Contoso.Domain.*` or `inside Controller`, joined by `|`. Filters go after `where`.
         /// </summary>
-        /// <param name="word">The clause word, or "reference", for errors.</param>
+        /// <param name="word">The clause word, or "reference" or "nameof", for errors.</param>
         private Bound<BoundPredicate> BindSubjects(NosfyGrammar.SubjectsSyntax subjects, string word)
         {
             if (OrBetweenSubjects(subjects) is { } or)
@@ -351,8 +382,8 @@ namespace Nosfy.Compiler.Binding
             switch (clause.ClauseWord)
             {
                 case NosfyGrammar.ClauseWord.On:
-                    return Fail<BoundPredicate>(Error(word, occurrence == "a reference"
-                        ? "'on' tests the declaration that owns a part, such as a modifier; a reference's symbol is tested on its line and by the unindented 'where' lines, and where it is written by 'inside' or 'not inside'"
+                    return Fail<BoundPredicate>(Error(word, occurrence is "a reference" or "a nameof"
+                        ? $"'on' tests the declaration that owns a part, such as a modifier; {occurrence}'s symbol is tested on its line and by the unindented 'where' lines, and where it is written by 'inside' or 'not inside'"
                         : $"'on' tests the declaration that owns a part, such as a modifier; {occurrence}'s types are tested on its line, and where it is written by 'inside' or 'not inside'"));
                 case NosfyGrammar.ClauseWord.Via when !allowVia:
                     return Fail<BoundPredicate>(Error(word, $"'via' tests what a value is passed to, so it goes with 'reference' or 'conversion', and this effect flags {occurrence}"));

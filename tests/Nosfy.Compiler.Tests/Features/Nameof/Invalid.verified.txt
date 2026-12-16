@@ -1,0 +1,21 @@
+error NOSFY003 (4,13): A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report nameof expressions, write 'forbid nameof …'
+   4 |     require nameof System.Console
+     |             ^^^^^^
+
+error NOSFY003 (9,9): 'on' tests the declaration that owns a part, such as a modifier; a nameof's symbol is tested on its line and by the unindented 'where' lines, and where it is written by 'inside' or 'not inside'
+   9 |         on method
+     |         ^^
+
+error NOSFY003 (12,13): '{declaration}' prints the declaration that owns a flagged part, such as a modifier, and this message is for a rule that flags nameof expressions
+  12 |     message "{declaration}"
+     |             ^^^^^^^^^^^^^^^
+
+error NOSFY003 (16,19): No selector, typeset or alias is named 'Unknown'; write a symbol's full name, as in 'Contoso.Orders.Unknown', or declare a selector, as in 'selector Unknown = is=class'
+  16 |     forbid nameof Unknown
+     |                   ^^^^^^^
+
+error NOSFY003 (19,19): 'nameof' takes a kind or a name; filters go after 'where', as in 'where not is=System.Console'
+  19 |     forbid nameof not(System.Console)
+     |                   ^^^^^^^^^^^^^^^^^^^
+
+No analyzer generated.

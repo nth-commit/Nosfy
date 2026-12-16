@@ -14,7 +14,7 @@ error NOSFY001 (11,37): Expected the end of the line, found ','
   11 |     forbid reference System.Console ,
      |                                     ^
 
-error NOSFY001 (14,12): Expected what the effect flags: 'reference', 'conversion', 'value', or a part of a declaration such as 'attribute', 'modifier', 'name_suffix', 'file', 'base', 'type' or 'return', found identifier 'System'; to report where a symbol is used, write 'reference' before it, as in 'forbid reference System.Console'
+error NOSFY001 (14,12): Expected what the effect flags: 'reference', 'conversion', 'value', 'nameof', or a part of a declaration such as 'attribute', 'modifier', 'name_suffix', 'file', 'base', 'type' or 'return', found identifier 'System'; to report where a symbol is used, write 'reference' before it, as in 'forbid reference System.Console'
   14 |     forbid System.Console
      |            ^^^^^^
 

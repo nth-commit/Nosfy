@@ -1,0 +1,29 @@
+error NOSFY001 (2,18): The symbol a 'nameof' names goes after it without parentheses, as in 'forbid nameof Contoso.Order'
+   2 |     forbid nameof(System.Console)
+     |                  ^
+
+error NOSFY001 (5,22): 'nameof' takes the place of 'reference'; write 'forbid nameof', and after it the symbol it names, as in 'forbid nameof Contoso.Order'
+   5 |     forbid reference nameof(System.Console)
+     |                      ^^^^^^
+
+error NOSFY001 (8,18): 'nameof' takes the place of 'value'; write 'forbid nameof', and after it the symbol it names, as in 'forbid nameof Contoso.Order'
+   8 |     forbid value nameof
+     |                  ^^^^^^
+
+error NOSFY001 (11,19): 'inside' starts a clause, so it goes on a line of its own, indented under the verb
+  11 |     forbid nameof inside class
+     |                   ^^^^^^
+
+error NOSFY001 (14,19): Expected a kind or a name after 'nameof', such as 'class' or 'Contoso.Domain.*', or the end of the line, found string "Card"
+  14 |     forbid nameof "Card"
+     |                   ^^^^^^
+
+error NOSFY001 (18,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found 'class'; a kind goes after a clause word, as in 'inside class'
+  18 |         class
+     |         ^^^^^
+
+error NOSFY001 (22,9): An effect has one occurrence, on the verb's line; for several checks under one ID, use 'case' blocks
+  22 |         nameof System.Console
+     |         ^^^^^^
+
+No analyzer generated.

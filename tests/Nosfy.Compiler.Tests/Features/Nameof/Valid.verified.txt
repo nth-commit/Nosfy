@@ -1,0 +1,113 @@
+reported NMV001 (warning) (40,57): <global namespace> writes nameof(Contoso) for Contoso
+  40 |         [assembly: System.Reflection.AssemblyMetadata([|nameof(Contoso)|], "x")]
+     |                                                         ^^^^^^^^^^^^^^^
+
+reported NMV001 (warning) (42,28): Uses writes nameof(Card) for Contoso.Card
+  42 |         [System.Obsolete([|nameof(Card)|])]
+     |                            ^^^^^^^^^^^^
+
+reported NMV001 (warning) (45,35): Uses.Kind writes nameof(Number) for Contoso.Card.Number
+  45 |             const string Kind = [|nameof(Card.Number)|];
+     |                                   ^^^^^^^^^^^^^^^^^^^
+
+reported NMV001 (warning) (46,52): Uses.Run(int, string) writes nameof(Cash) for Contoso.Cash
+  46 |             string Run(int amount, string text = [|nameof(Cash)|]) => [|nameof(amount)|] + [|nameof(Box<int>)|];
+     |                                                    ^^^^^^^^^^^^
+
+reported NMV001 (warning) (46,73): Uses.Run(int, string) writes nameof(amount) for int amount
+  46 |             string Run(int amount, string text = [|nameof(Cash)|]) => [|nameof(amount)|] + [|nameof(Box<int>)|];
+     |                                                                         ^^^^^^^^^^^^^^
+
+reported NMV001 (warning) (46,94): Uses.Run(int, string) writes nameof(Box) for Contoso.Box<int>
+  46 |             string Run(int amount, string text = [|nameof(Cash)|]) => [|nameof(amount)|] + [|nameof(Box<int>)|];
+     |                                                                                              ^^^^^^^^^^^^^^^^
+
+reported NMV002 (warning) (62,50): A kind
+  62 |         class Uses { string Run(int amount) => [|nameof(amount)|] + nameof(Contoso.Card); }
+     |                                                  ^^^^^^^^^^^^^^
+
+reported NMV003 (warning) (71,40): Don't name Contoso.Card
+  71 |         class Uses { string Run() => [|nameof(Contoso.Card)|] + nameof(Contoso.Cash) + nameof(System.Console); }
+     |                                        ^^^^^^^^^^^^^^^^^^^^
+
+reported NMV004 (warning) (78,40): Any overload of a method
+  78 |         class Uses { string Run() => [|nameof(Contoso.Card.Pay)|] + nameof(Contoso.Card.Number); }
+     |                                        ^^^^^^^^^^^^^^^^^^^^^^^^
+
+reported NMV005 (warning) (85,40): The type a generic nameof names
+  85 |         class Uses { string Run() => [|nameof(Contoso.Box<int>)|] + nameof(Contoso.Box<string>); }
+     |                                        ^^^^^^^^^^^^^^^^^^^^^^^^
+
+reported NMV006 (warning) (94,40): Write Card
+  94 |         class Uses { string Run() => [|nameof(Pay)|] /* kept */ + [|nameof(Contoso.Cash)|]; }
+     |                                        ^^^^^^^^^^^
+
+reported NMV006 (warning) (94,69): Write Cash
+  94 |         class Uses { string Run() => [|nameof(Pay)|] /* kept */ + [|nameof(Contoso.Cash)|]; }
+     |                                                                     ^^^^^^^^^^^^^^^^^^^^
+
+reported NMV007 (warning) (113,29): Where it is
+ 113 |             string kind = [|nameof(Voucher)|];
+     |                             ^^^^^^^^^^^^^^^
+
+reported NMV008 (warning) (127,34): What it is passed to, alone or in a larger constant
+ 127 |         [Derived(typeof(Card), [|nameof(Card)|])]
+     |                                  ^^^^^^^^^^^^
+
+reported NMV008 (warning) (128,50): What it is passed to, alone or in a larger constant
+ 128 |         [Derived(typeof(Card), discriminator: ([|nameof(Card)|]))]
+     |                                                  ^^^^^^^^^^^^
+
+reported NMV008 (warning) (129,34): What it is passed to, alone or in a larger constant
+ 129 |         [Derived(typeof(Card), [|nameof(Card)|] + "V1")]
+     |                                  ^^^^^^^^^^^^
+
+reported NMV008 (warning) (130,37): What it is passed to, alone or in a larger constant
+ 130 |         [Derived(typeof(Card), $"{[|nameof(Card)|]}V1")]
+     |                                     ^^^^^^^^^^^^
+
+reported NMV008 (warning) (131,34): What it is passed to, alone or in a larger constant
+ 131 |         [Derived(typeof(Card), [|nameof(Card)|] + [|nameof(Cash)|])]
+     |                                  ^^^^^^^^^^^^
+
+reported NMV008 (warning) (131,53): What it is passed to, alone or in a larger constant
+ 131 |         [Derived(typeof(Card), [|nameof(Card)|] + [|nameof(Cash)|])]
+     |                                                     ^^^^^^^^^^^^
+
+reported NMV009 (warning) (160,29): Not passed to a method
+ 160 |                 Log.Write([|nameof(Run)|] + text);
+     |                             ^^^^^^^^^^^
+
+reported NMV009 (warning) (161,29): Not passed to a method
+ 161 |                 Log.Write([|nameof(Run)|].ToLower());
+     |                             ^^^^^^^^^^^
+
+reported NMV010 (warning) (175,63): In an expression tree
+ 175 |             Expression<Func<string, bool>> tree = s => s == [|nameof(Uses)|];
+     |                                                               ^^^^^^^^^^^^
+
+reported NMV011 (warning) (185,37): Replaced by other C#
+ 185 |         class Uses { int Run() => [|nameof(Contoso.Card)|].Length; }
+     |                                     ^^^^^^^^^^^^^^^^^^^^
+
+reported NMV012 (warning) (201,59): References and values are as they were
+ 201 |             class Uses { string Run() => nameof(Contoso.[|Card|]); }
+     |                                                           ^^^^
+
+reported NMV012 (warning) (206,76): References and values are as they were
+ 206 |             class Uses { string Run() => nameof(Uses); string Other() => [|"Card"|]; }
+     |                                                                            ^^^^^^
+
+fixed NMV006 (94,40): Write the string
+  94 |         class Uses { string Run() => [|nameof(Pay)|] /* kept */ + [|nameof(Contoso.Cash)|]; }
+     |                                        ^^^^^^^^^^^
+
+fixed NMV006 (94,69): Write the string
+  94 |         class Uses { string Run() => [|nameof(Pay)|] /* kept */ + [|nameof(Contoso.Cash)|]; }
+     |                                                                     ^^^^^^^^^^^^^^^^^^^^
+
+fixed NMV011 (185,37): Use the constant
+ 185 |         class Uses { int Run() => [|nameof(Contoso.Card)|].Length; }
+     |                                     ^^^^^^^^^^^^^^^^^^^^
+
+Examples: 17 passed, 0 failed.

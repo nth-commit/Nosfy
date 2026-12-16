@@ -1,0 +1,22 @@
+rule NMS001 "Parentheses, as in C#"
+    forbid nameof(System.Console)
+
+rule NMS002 "A nameof after 'reference'"
+    forbid reference nameof(System.Console)
+
+rule NMS003 "A nameof after 'value'"
+    forbid value nameof
+
+rule NMS004 "A clause on the verb's line"
+    forbid nameof inside class
+
+rule NMS005 "A string"
+    forbid nameof "Card"
+
+rule NMS006 "A kind alone under the verb"
+    forbid nameof
+        class
+
+rule NMS007 "A second occurrence"
+    forbid reference System.Console
+        nameof System.Console

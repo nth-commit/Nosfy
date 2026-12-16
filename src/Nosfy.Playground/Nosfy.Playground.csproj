@@ -26,6 +26,7 @@
     <!-- Architecture's `custom` fix is C# of the rules project's; a run builds it with the file. -->
     <PlaygroundCompanion Include="../../samples/Architecture.cs" Example="Architecture.nosfy" />
     <PlaygroundExample Include="../../samples/EfCore.nosfy" />
+    <PlaygroundExample Include="../../samples/Json.nosfy" />
     <PlaygroundExample Include="../Nosfy.LanguageServer/examples/packages.nosfy" />
     <PlaygroundExample Include="../Nosfy.LanguageServer/examples/broken.nosfy" />
   </ItemGroup>

@@ -1,0 +1,19 @@
+target "net8.0"
+
+rule NMX001 "A 'require nameof'"
+    require nameof System.Console
+        on class
+
+rule NMX002 "'on' with a nameof"
+    forbid nameof
+        on method
+
+rule NMX003 "A placeholder a nameof has nothing for"
+    message "{declaration}"
+    forbid nameof
+
+rule NMX004 "A name that isn't a full name"
+    forbid nameof Unknown
+
+rule NMX005 "'not' on the line"
+    forbid nameof not(System.Console)

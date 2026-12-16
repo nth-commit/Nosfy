@@ -58,6 +58,7 @@ A fix without actions is derived from the effect:
 | `forbid name_prefix "P"` | Rename without the prefix |
 | `forbid name_suffix "S"` | Rename without the suffix |
 | `require file "F"` | Rename the document to `{expected}` |
+| `forbid nameof X` | Write the string in place of the `nameof`: `nameof(Card)` becomes `"Card"` |
 
 Other effects have no derived fix and need actions: `forbid reference`, `forbid conversion`, `require base`, `forbid file`, and `forbid name_case` or `forbid name_word`.
 
@@ -86,9 +87,9 @@ A fix's actions apply in order, as one code action. Each action gets the diagnos
 
 ### substitute
 
-`substitute` replaces what the rule flags, so what it does depends on the effect. A rule that flags references replaces code. A rule that flags declarations by their names, files or base types renames.
+`substitute` replaces what the rule flags, so what it does depends on the effect. A rule that flags references or `nameof` replaces code. A rule that flags declarations by their names, files or base types renames.
 
-On a rule that flags references, `substitute` replaces the code the reference writes: a call with its arguments, a member access with its receiver, and a type name with what qualifies it. It isn't offered in a using directive or after `?.`. The template is C# between backticks, or a code block on the lines under it:
+On a rule that flags references, `substitute` replaces the code the reference writes: a call with its arguments, a member access with its receiver, and a type name with what qualifies it. On a rule that flags `nameof`, it replaces the whole `nameof`. It isn't offered in a using directive or after `?.`. The template is C# between backticks, or a code block on the lines under it:
 
 ````text
 fix "Use JsonSerializer.Serialize"
@@ -131,7 +132,7 @@ add `[global::System.Diagnostics.DebuggerNonUserCode]` to type
 
 ### Where add and remove act
 
-``add `[A]` ``, `remove attribute=A`, `add modifier=` and `remove modifier=`, with `access=` as well, change the flagged declaration. For a rule that flags references or conversions, they change a declaration around the occurrence, named after the action:
+``add `[A]` ``, `remove attribute=A`, `add modifier=` and `remove modifier=`, with `access=` as well, change the flagged declaration. For a rule that flags references, conversions or `nameof`, they change a declaration around the occurrence, named after the action:
 
 | After `add` | After `remove` | Declaration |
 |---|---|---|

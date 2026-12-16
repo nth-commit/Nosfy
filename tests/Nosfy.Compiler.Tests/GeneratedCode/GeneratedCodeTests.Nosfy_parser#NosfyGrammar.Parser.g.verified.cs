@@ -876,6 +876,12 @@ namespace Nosfy.Compiler.Language
             /// <summary>Occurrence ::= ... | 'value' Subjects? ^ | ...</summary>
             Occurrence_Value_Subjects,
 
+            /// <summary>Occurrence ::= ... | 'nameof' ^ Subjects? | ...</summary>
+            Occurrence_Nameof,
+
+            /// <summary>Occurrence ::= ... | 'nameof' Subjects? ^ | ...</summary>
+            Occurrence_Nameof_Subjects,
+
             /// <summary>Occurrence ::= ... | Part ^</summary>
             Occurrence_Part,
 
@@ -3611,7 +3617,7 @@ namespace Nosfy.Compiler.Language
             public global::Nosfy.Compiler.Language.NosfyGrammar.ParametersSyntax? Parameters => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Parameters) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.ParametersSyntax(n) : null;
         }
 
-        /// <summary>A Occurrence node: <c>'reference' Subjects? | 'conversion' Subjects 'to' Subjects | 'value' Subjects? | Part</c></summary>
+        /// <summary>A Occurrence node: <c>'reference' Subjects? | 'conversion' Subjects 'to' Subjects | 'value' Subjects? | 'nameof' Subjects? | Part</c></summary>
         public sealed partial class OccurrenceSyntax
         {
             /// <summary>A view of <paramref name="node"/>, a Occurrence node.</summary>
@@ -3643,6 +3649,11 @@ namespace Nosfy.Compiler.Language
                         return new global::Nosfy.Compiler.Language.NosfyGrammar.OccurrenceChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.ValueOccurrenceOccurrenceSyntax(Node));
                     }
 
+                    if (Node.HasLeaf(0, "'nameof'"))
+                    {
+                        return new global::Nosfy.Compiler.Language.NosfyGrammar.OccurrenceChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.NameofOccurrenceOccurrenceSyntax(Node));
+                    }
+
                     if (Node.HasNode(0, global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Part))
                     {
                         return new global::Nosfy.Compiler.Language.NosfyGrammar.OccurrenceChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.PartSyntax((global::Nosfy.Compiler.Language.NosfyGrammar.Node)Node.Children[0]));
@@ -3653,8 +3664,8 @@ namespace Nosfy.Compiler.Language
             }
         }
 
-        /// <summary>The option a Occurrence node holds: <c>'reference' Subjects? | 'conversion' Subjects 'to' Subjects | 'value' Subjects? | Part</c></summary>
-        public union OccurrenceChoice(ReferenceOccurrenceOccurrenceSyntax, ConversionOccurrenceOccurrenceSyntax, ValueOccurrenceOccurrenceSyntax, PartSyntax);
+        /// <summary>The option a Occurrence node holds: <c>'reference' Subjects? | 'conversion' Subjects 'to' Subjects | 'value' Subjects? | 'nameof' Subjects? | Part</c></summary>
+        public union OccurrenceChoice(ReferenceOccurrenceOccurrenceSyntax, ConversionOccurrenceOccurrenceSyntax, ValueOccurrenceOccurrenceSyntax, NameofOccurrenceOccurrenceSyntax, PartSyntax);
 
         /// <summary>A Occurrence node of the option <c>'reference' Subjects?</c>.</summary>
         public sealed partial class ReferenceOccurrenceOccurrenceSyntax
@@ -3692,6 +3703,19 @@ namespace Nosfy.Compiler.Language
             public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
 
             /// <summary>The Subjects at the ^ in <c>Occurrence ::= ... | 'value' Subjects? ^ | ...</c>. Null when the parser stopped before it.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.SubjectsSyntax? Subjects => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Subjects) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.SubjectsSyntax(n) : null;
+        }
+
+        /// <summary>A Occurrence node of the option <c>'nameof' Subjects?</c>.</summary>
+        public sealed partial class NameofOccurrenceOccurrenceSyntax
+        {
+            /// <summary>A view of <paramref name="node"/>, a Occurrence node.</summary>
+            public NameofOccurrenceOccurrenceSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
+
+            /// <summary>The node the view reads.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
+
+            /// <summary>The Subjects at the ^ in <c>Occurrence ::= ... | 'nameof' Subjects? ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.SubjectsSyntax? Subjects => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Subjects) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.SubjectsSyntax(n) : null;
         }
 
@@ -8195,7 +8219,7 @@ namespace Nosfy.Compiler.Language
                 into.Add(Make(Kind.NameTest, children, from));
             }
 
-            // Occurrence ::= 'reference' Subjects? | 'conversion' Subjects 'to' Subjects | 'value' Subjects? | Part
+            // Occurrence ::= 'reference' Subjects? | 'conversion' Subjects 'to' Subjects | 'value' Subjects? | 'nameof' Subjects? | Part
             private void Parse_Occurrence(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
@@ -8225,6 +8249,14 @@ namespace Nosfy.Compiler.Language
                             Parse_Subjects(children, Position.Occurrence_Value_Subjects);
                         }
                     }
+                    else if (At(0, "'nameof'"))
+                    {
+                        Expect(children, "'nameof'", Position.Occurrence_Nameof);
+                        if (At(0, "'$'") || At(0, "'*'") || At(0, "'**'") || At(0, "'any'") || At(0, "'base'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'declared_in'") || At(0, "'delegate'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'parameter'") || At(0, "'property'") || At(0, "'record'") || At(0, "'struct'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'|'") || At(0, "Identifier"))
+                        {
+                            Parse_Subjects(children, Position.Occurrence_Nameof_Subjects);
+                        }
+                    }
                     else if (At(0, "'access'") || At(0, "'attribute'") || At(0, "'base'") || At(0, "'file'") || At(0, "'modifier'") || At(0, "'name'") || At(0, "'name_case'") || At(0, "'name_prefix'") || At(0, "'name_suffix'") || At(0, "'name_word'") || At(0, "'return'") || At(0, "'type'"))
                     {
                         Parse_Part(children, Position.Occurrence_Part);
@@ -8236,6 +8268,7 @@ namespace Nosfy.Compiler.Language
                             labels.Add(Label(Position.Occurrence_Reference, "'reference'"));
                             labels.Add(Label(Position.Occurrence_Conversion, "'conversion'"));
                             labels.Add(Label(Position.Occurrence_Value, "'value'"));
+                            labels.Add(Label(Position.Occurrence_Nameof, "'nameof'"));
                             Expected_Part(labels, Position.Occurrence_Part);
                         }));
                     }

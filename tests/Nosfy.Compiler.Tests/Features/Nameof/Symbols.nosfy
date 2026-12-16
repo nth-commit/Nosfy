@@ -1,0 +1,91 @@
+target "net8.0"
+
+prelude ```
+    namespace Contoso
+    {
+        public static class Kinds { public const string Card = "card"; }
+        public static class Log
+        {
+            public static void Write(string text) { }
+            public static void All(params string[] texts) { }
+        }
+    }
+    ```
+
+rule NMY001 "The whole argument names the symbol"
+    forbid nameof Contoso.Kinds
+
+    example ```
+        class Uses { string Run() => [|nameof(Contoso.Kinds)|] + nameof(Contoso.Kinds.Card); }
+        ```
+
+rule NMY002 "Kinds"
+    message "{symbol}"
+    forbid nameof
+        where is=namespace|local|type_parameter
+
+    example ```
+        class Uses<T>
+        {
+            string Run()
+            {
+                var kind = "";
+                return [|nameof(kind)|] + [|nameof(T)|] + [|nameof(System.Text)|] + nameof(Run);
+            }
+        }
+        ```
+
+rule NMY003 "An element of a params array goes via nothing"
+    forbid nameof
+        via Contoso.Log.*
+
+    example ```
+        using Contoso;
+        class Uses
+        {
+            void Run()
+            {
+                Log.Write([|nameof(Run)|]);
+                Log.All(nameof(Run), nameof(Uses));
+            }
+        }
+        ```
+
+rule NMY004 "A method that takes a Reference"
+    forbid nameof
+        where custom=InCall
+
+    example ```
+        using Contoso;
+        class Uses
+        {
+            string kind = nameof(Uses);
+            void Run() => Log.Write([|nameof(Run)|]);
+        }
+        ```
+
+rule NMY005 "Attributes added to the member around it"
+    forbid nameof Contoso.Kinds
+        not inside method
+            where attribute=System.ComponentModel.DescriptionAttribute
+
+    example ```
+        class Uses
+        {
+            string Run() => [|nameof(Contoso.Kinds)|];
+        }
+        ```
+
+    fix "Mark it"
+        add `[global::System.ComponentModel.Description("{name}")]`
+
+        example 1
+        becomes ```
+            using System.ComponentModel;
+
+            class Uses
+            {
+                [Description("Kinds")]
+                string Run() => nameof(Contoso.Kinds);
+            }
+            ```

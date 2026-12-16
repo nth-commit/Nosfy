@@ -92,6 +92,23 @@ namespace Nosfy.Engine
         }
     }
 
+    /// <summary>The fix derived from `forbid nameof`: writes the string the `nameof` gives in its place.</summary>
+    public sealed class NameofLiteralFix : FixAction
+    {
+        public override async Task<Document> ApplyAsync(Document document, Diagnostic diagnostic, CancellationToken cancellationToken)
+        {
+            var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+            var model = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+            if (root?.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true) is not InvocationExpressionSyntax nameOf
+                || model?.GetConstantValue(nameOf, cancellationToken).Value is not string name)
+            {
+                return document;
+            }
+
+            return await DeclarationSyntax.ChangeAsync(document, new[] { new TextChange(nameOf.Span, SymbolDisplay.FormatLiteral(name, quote: true)) }, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
     /// <summary>
     /// Removes a keyword and the space after it. The fix derived from `forbid modifier M` removes
     /// the flagged keyword; `remove modifier=M` and `remove access=A` remove M, or each word of
@@ -416,7 +433,9 @@ namespace Nosfy.Engine
             string.Format(
                 System.Globalization.CultureInfo.InvariantCulture,
                 format,
-                NameAt(root, diagnostic.Location.SourceSpan).ValueText,
+                RuleSetAnalyzer.IsNameof(root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true)) && DiagnosticArguments.Value(diagnostic, "name") is { Length: > 0 } named
+                    ? named
+                    : NameAt(root, diagnostic.Location.SourceSpan).ValueText,
                 DiagnosticArguments.Value(diagnostic, "target") ?? "",
                 DiagnosticArguments.Value(diagnostic, "site") ?? "");
 

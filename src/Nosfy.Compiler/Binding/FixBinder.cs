@@ -54,7 +54,7 @@ namespace Nosfy.Compiler.Binding
 
                 switch (bound)
                 {
-                    case BoundForbidAttribute or BoundForbidModifier or BoundRequireModifier or BoundRequireAttribute or BoundRequireName or BoundRequireFile:
+                    case BoundForbidAttribute or BoundForbidModifier or BoundRequireModifier or BoundRequireAttribute or BoundRequireName or BoundRequireFile or BoundForbidNameof:
                     case BoundForbidName { Name: var shape } when !shape.Prefixes.IsEmpty || !shape.Suffixes.IsEmpty:
                         return Bound<BoundFixAction>.Of(new BoundDerivedFix(bound));
                     case BoundForbidFile:
@@ -220,8 +220,8 @@ namespace Nosfy.Compiler.Binding
                 return Bound<string>.Failed;
             }
 
-            // A conversion, like a reference, is in a member's code.
-            var references = bound.Value is BoundForbidUse or BoundForbidConversion;
+            // A conversion and a nameof, like a reference, are in a member's code.
+            var references = bound.Value is BoundForbidUse or BoundForbidConversion or BoundForbidNameof;
             var words = target?.Node.Words();
             var type = words != null && words.EndsWith("type", StringComparison.Ordinal);
             return (target, references) switch
@@ -238,7 +238,7 @@ namespace Nosfy.Compiler.Binding
         /// <summary>
         /// `substitute T` does what fits the rule. On a rule that flags references it replaces the
         /// flagged reference with the template's C#: a call with its arguments, a member access with
-        /// its receiver, or a name. Each `$todo` becomes a TODO marker comment. On a rule that flags
+        /// its receiver, or a name; on a rule that flags `nameof`, the whole `nameof`. Each `$todo` becomes a TODO marker comment. On a rule that flags
         /// declarations by name, file or relation it renames the declaration.
         /// </summary>
         /// <param name="span">The action's line, for errors about the action as a whole.</param>
@@ -252,7 +252,7 @@ namespace Nosfy.Compiler.Binding
                         return Fail<BoundFixAction>(Error(span, $"'substitute' replaces a flagged reference or renames a flagged declaration, and this rule flags {EffectBinder.Flags(flagged)}"));
                     case BoundForbidConversion:
                         return Fail<BoundFixAction>(NotSupported(span, "'substitute' for a rule that flags conversions", "write the change in C#, as a 'custom' fix"));
-                    case var bound when bound.Value is not BoundForbidUse:
+                    case var bound when bound.Value is not (BoundForbidUse or BoundForbidNameof):
                         return BindRename(template, effect);
                 }
             }

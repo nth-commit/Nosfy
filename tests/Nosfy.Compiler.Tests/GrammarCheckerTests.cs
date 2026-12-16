@@ -13,6 +13,7 @@ namespace Nosfy.Compiler.Tests
             "samples/Architecture.nosfy",
             "samples/Style.nosfy",
             "samples/EfCore.nosfy",
+            "samples/Json.nosfy",
             "samples/Minimal/Rules/Minimal.nosfy",
         };
 

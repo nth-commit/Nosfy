@@ -54,8 +54,8 @@ A setup method runs once per compilation, for work such as looking up a type, an
 
 | Member | Value |
 |---|---|
-| `Symbol` | The referenced symbol |
-| `Syntax` | The name, or for a use without a name, the node that causes it, such as a `foreach` statement or the C# binary expression around an operator |
+| `Symbol` | The referenced symbol, or the one a `nameof` names |
+| `Syntax` | The name, or for a use without a name, the node that causes it, such as a `foreach` statement or the C# binary expression around an operator. For a `nameof`, the whole `nameof(…)` |
 | `SemanticModel` | The semantic model of the reference's document |
 | `Operation` | The innermost operation around `Syntax`: for `task.Result`, the property reference. Null in a declaration's signature |
 | `Site` | The declaration the reference is written in or attached to, where `inside` starts. Lambdas are not declarations |
@@ -65,7 +65,7 @@ A setup method runs once per compilation, for work such as looking up a type, an
 
 | Position | Accepts |
 |---|---|
-| The line of `forbid reference` and an unindented `where` under it | `ISymbol`, `Reference` |
+| The line of `forbid reference` or `forbid nameof` and an unindented `where` under it | `ISymbol`, `Reference` |
 | The line of `forbid conversion` and an unindented `where` under it | `ISymbol` |
 | A `where` under `on`, `inside`, `not inside`, `via`, `not via` | `ISymbol` |
 | An unindented `where` of a declaration part | `ISymbol` |

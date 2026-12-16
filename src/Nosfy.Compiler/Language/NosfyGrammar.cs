@@ -52,7 +52,7 @@ namespace Nosfy.Compiler.Language
             Kind.Filters or Kind.FilterChain or Kind.Filter or Kind.FilterLine or Kind.SelectorItem => AFilter,
             Kind.Subjects => "a kind or a name, such as 'class' or 'Contoso.Domain.*'",
             Kind.SymbolTest or Kind.SymbolAlt => "a value, such as a kind, a name or 'any(System.Exception)'",
-            Kind.Occurrence => "what the effect flags: 'reference', 'conversion', 'value', or a part of a declaration such as 'attribute', 'modifier', 'name_suffix', 'file', 'base', 'type' or 'return'",
+            Kind.Occurrence => "what the effect flags: 'reference', 'conversion', 'value', 'nameof', or a part of a declaration such as 'attribute', 'modifier', 'name_suffix', 'file', 'base', 'type' or 'return'",
             Kind.Part => "a part of a declaration: 'attribute', 'modifier', 'access', a name test such as 'name_suffix \"Async\"', 'file', 'base', 'type' or 'return'",
             Kind.EffectBlock => "the clauses, one per line, indented on the lines below",
             Kind.Clause or Kind.ClauseWord => "a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where'",
@@ -222,12 +222,14 @@ namespace Nosfy.Compiler.Language
                 // The operand may be left out, so the parser expects the end of the line.
                 report = report.With(report.Span, word switch
                 {
+                    "nameof" => $"'nameof' takes the place of '{bareOccurrence}'; write 'forbid nameof', and after it the symbol it names, as in 'forbid nameof Contoso.Order'",
+                    _ when bareOccurrence == "nameof" && report.Found == "'('" => "The symbol a 'nameof' names goes after it without parentheses, as in 'forbid nameof Contoso.Order'",
                     "where" => "'where' starts a line of its own, indented under the verb to filter the occurrence",
                     "on" or "inside" or "via" => $"'{word}' starts a clause, so it goes on a line of its own, indented under the verb",
                     _ => $"Expected a kind or a name after '{bareOccurrence}', such as 'class' or 'Contoso.Domain.*', or the end of the line, found {report.Found}",
                 });
             }
-            else if (word is "reference" or "conversion" or "value" && error.Path.Any(n => n.Kind == Kind.EffectBlock))
+            else if (word is "reference" or "conversion" or "value" or "nameof" && error.Path.Any(n => n.Kind == Kind.EffectBlock))
             {
                 // Under a verb alone on its line, the verb's error says where the occurrence goes.
                 report = error.Path.LastOrDefault(n => n.Kind == Kind.Effect)?.First(Kind.Occurrence) is { } occurrence && !Broken(occurrence)
@@ -252,7 +254,7 @@ namespace Nosfy.Compiler.Language
             else if (word != null && Kinds.Contains(word) && report.Message.StartsWith("Expected a clause", System.StringComparison.Ordinal)
                 && error.Path.LastOrDefault(n => n.Kind == Kind.Effect)?.First(Kind.Occurrence) is { } flagged)
             {
-                var clause = TreeReading.FirstLeaf(flagged)?.Token.Text is "reference" or "conversion" or "value" ? "inside" : "on";
+                var clause = TreeReading.FirstLeaf(flagged)?.Token.Text is "reference" or "conversion" or "value" or "nameof" ? "inside" : "on";
                 report = report.With(report.Span, $"{report.Message}; a kind goes after a clause word, as in '{clause} {word}'");
             }
             else if (word is "on" or "inside" or "via" or "where" && InTests(error))
@@ -375,10 +377,10 @@ namespace Nosfy.Compiler.Language
             && error.Path[error.Path.Count - 1] is { Kind: Kind.Effect } effect
             && effect.First(Kind.Occurrence) is { } occurrence
             && occurrence.Span.End <= error.Span.Start
-            && TreeReading.FirstLeaf(occurrence)?.Token is not { Kind: TokenKind.Keyword, Text: "reference" or "conversion" or "value" };
+            && TreeReading.FirstLeaf(occurrence)?.Token is not { Kind: TokenKind.Keyword, Text: "reference" or "conversion" or "value" or "nameof" };
 
         /// <summary>
-        /// The 'reference' or 'value' a parser's error comes right after on the verb's line, where
+        /// The 'reference', 'value' or 'nameof' a parser's error comes right after on the verb's line, where
         /// its operand goes, as in 'forbid reference inside class'; null in any other place.
         /// </summary>
         private static string? AfterBareOccurrence(Diagnostic error) =>
@@ -387,7 +389,7 @@ namespace Nosfy.Compiler.Language
             && effect.First(Kind.Occurrence) is { } occurrence
             && occurrence.Span.End <= error.Span.Start
             && TreeReading.Leaves(occurrence).Select(l => l.Token).ToList() is { Count: 1 } tokens
-            && tokens[0] is { Kind: TokenKind.Keyword, Text: "reference" or "value" } word
+            && tokens[0] is { Kind: TokenKind.Keyword, Text: "reference" or "value" or "nameof" } word
                 ? word.Text
                 : null;
 

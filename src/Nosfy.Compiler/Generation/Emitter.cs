@@ -137,6 +137,7 @@ namespace Nosfy.Compiler.Generation
                 BoundRequireName require => $"new {Engine}.RenameToExpectedFix({Shape(require.Name)})",
                 BoundForbidName forbid => $"new {Engine}.RemoveAffixFix({Shape(forbid.Name)})",
                 BoundRequireFile => $"new {Engine}.RenameDocumentFix()",
+                BoundForbidNameof => $"new {Engine}.NameofLiteralFix()",
                 _ => throw new System.InvalidOperationException("The binder derives no fix from this effect."),
             },
             BoundSubstituteFix substitute => $"new {Engine}.SubstituteFix({Literal(substitute.Code)})",
@@ -152,6 +153,7 @@ namespace Nosfy.Compiler.Generation
         private static string Effect(BoundEffect effect) => effect switch
         {
             BoundForbidUse forbid => $"new {Engine}.ForbidUse({Predicate(forbid.Target)})",
+            BoundForbidNameof forbid => $"new {Engine}.ForbidNameof({Predicate(forbid.Target)})",
             BoundForbidBase forbid => $"new {Engine}.ForbidBase({Predicate(forbid.Declaration)}, {Predicate(forbid.Type)})",
             BoundForbidValue forbid => $"new {Engine}.ForbidValue({Predicate(forbid.Type)}, {Predicate(forbid.Occurrence)})",
             BoundForbidConversion forbid => $"new {Engine}.ForbidConversion({Predicate(forbid.Source)}, {Predicate(forbid.Target)}, {Predicate(forbid.Occurrence)})",

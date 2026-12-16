@@ -57,6 +57,17 @@ namespace Nosfy.Engine
     }
 
     /// <summary>
+    /// `forbid nameof C`: each `nameof` that names a symbol <see cref="Target"/> matches. A method's
+    /// name matches when any of its overloads does.
+    /// </summary>
+    public sealed class ForbidNameof : RuleEffect
+    {
+        public ForbidNameof(SymbolPredicate target) => Target = target;
+
+        public SymbolPredicate Target { get; }
+    }
+
+    /// <summary>
     /// `forbid value C`: each value written in source whose own type, before any conversion,
     /// matches <see cref="Type"/>, where <see cref="Occurrence"/> holds. Of nested values, only
     /// the outermost that matches reports.
