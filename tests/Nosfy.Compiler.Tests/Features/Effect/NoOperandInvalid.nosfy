@@ -1,0 +1,35 @@
+target "net8.0"
+
+// Without an operand or an unindented 'where', nothing says which references or values a rule
+// flags. A clause only says where they are.
+
+rule NOX001 "A reference alone"
+    forbid reference
+
+rule NOX002 "A clause says where, not which"
+    forbid reference
+        inside Contoso.Domain.**
+
+rule NOX003 "An indented 'where' filters its clause"
+    forbid reference
+        inside class
+            where name_suffix="Page"
+
+rule NOX004 "A value alone"
+    forbid value
+
+rule NOX005 "A value with a clause"
+    forbid value
+        via System.Console.WriteLine
+
+rule NOX006 "In a case"
+    case
+        forbid reference System.Console
+
+    case
+        forbid reference
+            not inside class
+
+rule NOX007 "'require' has its own error"
+    require reference
+        on class

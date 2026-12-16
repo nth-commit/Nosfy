@@ -121,7 +121,7 @@ The occurrence describes what the rule reports. It is one of these:
 
 | Occurrence | Written | Verbs |
 |---|---|---|
-| A reference | `reference` and a [symbol test](conditions.md#symbol-tests) of the referenced symbol: `reference System.Console`, `reference System.DateTime.Now\|System.DateTime.UtcNow`, `reference type`. `reference any` is every reference | `forbid` |
+| A reference | `reference` and a [symbol test](conditions.md#symbol-tests) of the referenced symbol: `reference System.Console`, `reference System.DateTime.Now\|System.DateTime.UtcNow`, `reference type`. `reference any` is every reference. `reference` alone takes its test from an unindented `where` | `forbid` |
 | A conversion | `conversion X to Y`. See [Conversions](#conversions) | `forbid` |
 | An attribute | `attribute=A`, one type test, as in `attribute=System.Obsolete` | `forbid`, `require` |
 | A modifier | `modifier=K`, one keyword | `forbid`, `require` |
@@ -155,9 +155,17 @@ forbid attribute Contoso.Audit
     where not attribute=Contoso.Reviewed
 ```
 
-A `forbid` needs an occurrence. To forbid every reference in some declarations, write `forbid reference any` with `inside` under it.
+A `forbid` needs an occurrence. `reference` and `value` may stand alone on the verb's line when an unindented `where` says which ones to flag:
 
-There is no `restrict`. To allow an occurrence only in some places, forbid it everywhere else: `forbid reference any` with `not inside Contoso.**.Composition` and `where Infrastructure`. `not inside` makes no allowance for code that matches the occurrence's own tests, so where infrastructure may use infrastructure, write it: a second line, `not inside any` with `where Infrastructure` under it.
+```text
+forbid reference
+    inside Contoso.Domain.**
+    where Infrastructure
+```
+
+Without that `where`, `forbid reference` is an error, since nothing says which references. To forbid every reference in some declarations, write `forbid reference any` with `inside` under it.
+
+There is no `restrict`. To allow an occurrence only in some places, forbid it everywhere else: `forbid reference` with `not inside Contoso.**.Composition` and `where Infrastructure`. `not inside` makes no allowance for code that matches the occurrence's own tests, so where infrastructure may use infrastructure, write it: a second line, `not inside any` with `where Infrastructure` under it.
 
 ### require
 

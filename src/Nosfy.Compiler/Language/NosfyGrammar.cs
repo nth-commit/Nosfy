@@ -217,7 +217,17 @@ namespace Nosfy.Compiler.Language
                     ? "A 'require' needs the part each declaration must have on its line, as in 'require modifier sealed', with 'on class' under it"
                     : "A 'forbid' needs what it forbids on its line, as in 'forbid reference System.Console'; to forbid every reference in a place, write 'forbid reference any' with 'inside Contoso.Domain' under it");
             }
-            else if (word is "reference" or "conversion" && error.Path.Any(n => n.Kind == Kind.EffectBlock))
+            else if (AfterBareOccurrence(error) is { } bareOccurrence && report.Found != "the end of the line")
+            {
+                // The operand may be left out, so the parser expects the end of the line.
+                report = report.With(report.Span, word switch
+                {
+                    "where" => "'where' starts a line of its own, indented under the verb to filter the occurrence",
+                    "on" or "inside" or "via" => $"'{word}' starts a clause, so it goes on a line of its own, indented under the verb",
+                    _ => $"Expected a kind or a name after '{bareOccurrence}', such as 'class' or 'Contoso.Domain.*', or the end of the line, found {report.Found}",
+                });
+            }
+            else if (word is "reference" or "conversion" or "value" && error.Path.Any(n => n.Kind == Kind.EffectBlock))
             {
                 // Under a verb alone on its line, the verb's error says where the occurrence goes.
                 report = error.Path.LastOrDefault(n => n.Kind == Kind.Effect)?.First(Kind.Occurrence) is { } occurrence && !Broken(occurrence)
@@ -242,7 +252,7 @@ namespace Nosfy.Compiler.Language
             else if (word != null && Kinds.Contains(word) && report.Message.StartsWith("Expected a clause", System.StringComparison.Ordinal)
                 && error.Path.LastOrDefault(n => n.Kind == Kind.Effect)?.First(Kind.Occurrence) is { } flagged)
             {
-                var clause = TreeReading.FirstLeaf(flagged)?.Token.Text is "reference" or "conversion" ? "inside" : "on";
+                var clause = TreeReading.FirstLeaf(flagged)?.Token.Text is "reference" or "conversion" or "value" ? "inside" : "on";
                 report = report.With(report.Span, $"{report.Message}; a kind goes after a clause word, as in '{clause} {word}'");
             }
             else if (word is "on" or "inside" or "via" or "where" && InTests(error))
@@ -365,7 +375,21 @@ namespace Nosfy.Compiler.Language
             && error.Path[error.Path.Count - 1] is { Kind: Kind.Effect } effect
             && effect.First(Kind.Occurrence) is { } occurrence
             && occurrence.Span.End <= error.Span.Start
-            && TreeReading.FirstLeaf(occurrence)?.Token is not { Kind: TokenKind.Keyword, Text: "reference" or "conversion" };
+            && TreeReading.FirstLeaf(occurrence)?.Token is not { Kind: TokenKind.Keyword, Text: "reference" or "conversion" or "value" };
+
+        /// <summary>
+        /// The 'reference' or 'value' a parser's error comes right after on the verb's line, where
+        /// its operand goes, as in 'forbid reference inside class'; null in any other place.
+        /// </summary>
+        private static string? AfterBareOccurrence(Diagnostic error) =>
+            error.Node.Kind == Kind.Error && error.Path.Count > 0
+            && error.Path[error.Path.Count - 1] is { Kind: Kind.Effect } effect
+            && effect.First(Kind.Occurrence) is { } occurrence
+            && occurrence.Span.End <= error.Span.Start
+            && TreeReading.Leaves(occurrence).Select(l => l.Token).ToList() is { Count: 1 } tokens
+            && tokens[0] is { Kind: TokenKind.Keyword, Text: "reference" or "value" } word
+                ? word.Text
+                : null;
 
         /// <summary>Whether the parser stopped partway through a node.</summary>
         private static bool Broken(Node node) => node.ErrorAtEnd() != null || node.Kind == Kind.Error || node.Children.OfType<Node>().Any(c => c.Kind == Kind.Error);

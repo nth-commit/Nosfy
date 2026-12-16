@@ -1,0 +1,43 @@
+target "net8.0"
+
+// What follows 'reference' or 'value' on the line, where an operand may be left out.
+
+rule NOS001 "A string"
+    forbid reference "Console"
+
+rule NOS002 "A clause on the verb's line"
+    forbid reference inside class
+
+rule NOS003 "A filter on the verb's line"
+    forbid reference where is=System.Console
+
+rule NOS004 "A key"
+    forbid reference is=System.Console
+
+rule NOS005 "A value and a clause"
+    forbid value via System.Console.WriteLine
+
+rule NOS006 "A value and a modifier"
+    forbid value static
+
+rule NOS007 "A conversion needs both sides"
+    forbid conversion
+        where is=string
+
+rule NOS008 "A name on the line below"
+    forbid reference
+        System.Console
+
+rule NOS009 "'not' and a clause"
+    forbid reference not inside class
+
+rule NOS010 "A kind under a value suggests 'inside'"
+    forbid value
+        class
+
+rule NOS011 "More after a value's operand"
+    forbid value System.DateTime static
+
+rule NOS012 "A second occurrence under the verb"
+    forbid reference
+        value System.DateTime

@@ -1,0 +1,29 @@
+error NOSFY003 (7,12): 'forbid reference' doesn't say which references; name a symbol, as in 'forbid reference System.Console', filter the symbol with an unindented 'where', or write 'any' for every reference
+   7 |     forbid reference
+     |            ^^^^^^^^^
+
+error NOSFY003 (10,12): 'forbid reference' doesn't say which references; name a symbol, as in 'forbid reference System.Console', filter the symbol with an unindented 'where', or write 'any' for every reference
+  10 |     forbid reference
+     |            ^^^^^^^^^
+
+error NOSFY003 (14,12): 'forbid reference' doesn't say which references; name a symbol, as in 'forbid reference System.Console', filter the symbol with an unindented 'where', or write 'any' for every reference
+  14 |     forbid reference
+     |            ^^^^^^^^^
+
+error NOSFY003 (19,12): 'forbid value' doesn't say which values; name their type, as in 'forbid value System.DateTime', filter the type with an unindented 'where', or write 'any' for every value
+  19 |     forbid value
+     |            ^^^^^
+
+error NOSFY003 (22,12): 'forbid value' doesn't say which values; name their type, as in 'forbid value System.DateTime', filter the type with an unindented 'where', or write 'any' for every value
+  22 |     forbid value
+     |            ^^^^^
+
+error NOSFY003 (30,16): 'forbid reference' doesn't say which references; name a symbol, as in 'forbid reference System.Console', filter the symbol with an unindented 'where', or write 'any' for every reference
+  30 |         forbid reference
+     |                ^^^^^^^^^
+
+error NOSFY003 (34,13): A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report references, write 'forbid reference …'
+  34 |     require reference
+     |             ^^^^^^^^^
+
+No analyzer generated.

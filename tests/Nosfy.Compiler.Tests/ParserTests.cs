@@ -424,9 +424,9 @@ namespace Nosfy.Compiler.Tests
 
         private static string Show(NosfyGrammar.OccurrenceSyntax occurrence) => occurrence.Choice?.Value switch
         {
-            NosfyGrammar.ReferenceOccurrenceOccurrenceSyntax reference => $"reference({Show(reference.Subjects!)})",
+            NosfyGrammar.ReferenceOccurrenceOccurrenceSyntax reference => $"reference({(reference.Subjects is { } subjects ? Show(subjects) : "")})",
             NosfyGrammar.ConversionOccurrenceOccurrenceSyntax conversion => $"conversion({string.Join(", ", conversion.Subjectses.Select(Show))})",
-            NosfyGrammar.ValueOccurrenceOccurrenceSyntax value => $"value({Show(value.Subjects!)})",
+            NosfyGrammar.ValueOccurrenceOccurrenceSyntax value => $"value({(value.Subjects is { } subjects ? Show(subjects) : "")})",
             NosfyGrammar.PartSyntax part => Show(part),
             _ => "error",
         };

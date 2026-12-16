@@ -694,7 +694,8 @@ forbid modifier static
 
 Edge cases:
 
-- A verb with no occurrence on its line is an error. For every reference, write `reference any`.
+- A verb with no occurrence on its line is an error.
+- `reference` and `value` may leave out their operand when an unindented `where` says which ones to flag, as in `forbid reference` with `where modifier=static`. With neither an operand nor an unindented `where`, the effect is an error, whatever clauses it has: a clause says where, not which. For every one, write `reference any` or `value any`.
 - A verb followed directly by a name, a selector or a kind, as in `forbid System.Console`, is an error that suggests `forbid reference System.Console`.
 - One effect has one occurrence. A second occurrence under the verb is an error that suggests `case` blocks.
 - A line of filters under the verb without `where` is an error that suggests `where`.
@@ -778,7 +779,18 @@ A reference is a use of a symbol in source, with or without a name:
 | `new C { a, b }` | Each collection initializer element's `Add` |
 | Query clauses | The method each clause calls, at the clause's keyword |
 
-`reference any` flags every reference.
+C may be left out when an unindented `where` says which references. These two effects are the same rule:
+
+```text
+forbid reference Infrastructure
+    inside Contoso.Domain.**
+
+forbid reference
+    inside Contoso.Domain.**
+    where Infrastructure
+```
+
+`reference any` flags every reference. `reference` with no C and no unindented `where` is an error.
 
 Edge cases:
 
@@ -967,6 +979,7 @@ Reports each value written in source whose own type, before any conversion, matc
 - Of nested values whose types match C, only the outermost reports, within one expression. A call is around its arguments, so with `Order Find(Order order)`, `Find(order)` reports and `order` inside it doesn't. In `order.Id`, `order` reports, since `order.Id` is an `int`.
 - `{symbol}` prints the value's type.
 - `via M` holds when the value is an argument of M, past implicit conversions and parentheses. `inside` and `not inside` test where the value is written, as for a conversion. An unindented `where` under the verb narrows C.
+- C may be left out when an unindented `where` says which values, as in `forbid value` with `where not is=string`. `value any` flags every value. `value` with no C and no unindented `where` is an error.
 - `on` is an error, since a value is not a declaration. `require value` is an error.
 - A `value` occurrence has no derived fix.
 
@@ -1520,7 +1533,7 @@ Edge cases:
 
 - On the verb's line, `attribute=A` is the occurrence and flags the attribute itself (section 5.3.3). After `where` and in a selector it tests the declaration that carries it.
 - `attribute=A attribute=B` requires both, as two `modifier=` filters do.
-- To flag references to symbols that carry an attribute, filter the reference: `selector Audited = attribute=Contoso.Audit`, then `forbid reference any` with `where Audited`.
+- To flag references to symbols that carry an attribute, filter the reference: `selector Audited = attribute=Contoso.Audit`, then `forbid reference` with `where Audited`.
 - `[A]`, the form of earlier versions, is an error that suggests `attribute=A`.
 
 ### 6.12 Name facets
@@ -2097,9 +2110,9 @@ Severity        ::= 'error' | 'warning' | 'info' | 'hidden'
 /* Effects */
 Effect          ::= ( 'forbid' | 'require' ) Occurrence EffectBlock?
 EffectBlock     ::= INDENT Clause ( NEWLINE Clause )* DEDENT
-Occurrence      ::= 'reference' Subjects
+Occurrence      ::= 'reference' Subjects?
                   | 'conversion' Subjects 'to' Subjects
-                  | 'value' Subjects
+                  | 'value' Subjects?
                   | Part
 Part            ::= NameSubject+
                   | 'modifier' Modifiers
@@ -2320,11 +2333,15 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | Mistake | ID | Message |
 | --- | --- | --- |
 | A verb with no occurrence | NOSFY001 | `A 'forbid' needs what it forbids on its line, as in 'forbid reference System.Console'; to forbid every reference in a place, write 'forbid reference any' with 'inside Contoso.Domain' under it` |
+| `forbid reference` with no operand and no unindented `where` | NOSFY003 | `'forbid reference' doesn't say which references; name a symbol, as in 'forbid reference System.Console', filter the symbol with an unindented 'where', or write 'any' for every reference` |
+| `forbid value` with no operand and no unindented `where` | NOSFY003 | `'forbid value' doesn't say which values; name their type, as in 'forbid value System.DateTime', filter the type with an unindented 'where', or write 'any' for every value` |
+| A clause word right after `reference` or `value`, as in `forbid reference inside class` | NOSFY001 | `'inside' starts a clause, so it goes on a line of its own, indented under the verb`; for `where`, `'where' starts a line of its own, indented under the verb to filter the occurrence` |
+| Anything else that isn't an operand after `reference` or `value`, as in `forbid reference "Console"` | NOSFY001 | `Expected a kind or a name after 'reference', such as 'class' or 'Contoso.Domain.*', or the end of the line, found string "Console"` |
 | A verb followed by a name, as in `forbid System.Console` | NOSFY001 | `Expected what the effect flags: 'reference', 'conversion', 'attribute=', 'modifier=', a name test such as 'name_suffix="Async"', 'file=' or 'base=', found identifier 'System'; to report where a symbol is used, write 'reference' before it, as in 'forbid reference System.Console'` |
 | A second occurrence under the verb | NOSFY001 | `An effect has one occurrence, on the verb's line; for several checks under one ID, use 'case' blocks` |
 | More after a part on the verb's line, as in `forbid modifier static class` | NOSFY001 | `Expected the end of the line, found 'class'; the part an effect flags stands alone on the verb's line, so test its declaration on a line under it, as in 'on class'` |
 | `or` after a part on the verb's line, as in `require name_suffix "Async" or "Task"` | NOSFY001 | `Expected the end of the line, found 'or'; a part's alternatives are joined with '\|', as in 'name_suffix "Async"\|"Task"'`; after `base`, `type` or `return`, the example is `'base System.IDisposable\|System.IAsyncDisposable'`; after `attribute`, `modifier`, `access` or `file`, which take one value there, `'attribute' on the verb's line takes one value; for several, use a 'case' for each` |
-| A kind alone on a line under the verb, as in `method` | NOSFY001 | `Expected a clause: …, found 'method'; a kind goes after a clause word, as in 'on method'`; under `reference` or `conversion`, `as in 'inside method'` || A line under the verb that isn't a clause | NOSFY001 | `Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found 'method'` |
+| A kind alone on a line under the verb, as in `method` | NOSFY001 | `Expected a clause: …, found 'method'; a kind goes after a clause word, as in 'on method'`; under `reference`, `conversion` or `value`, `as in 'inside method'` || A line under the verb that isn't a clause | NOSFY001 | `Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found 'method'` |
 | A `not` before a filter under the verb | NOSFY001 | `…; 'not' goes before 'inside', 'via' or 'where'; to negate a filter, write it after 'where', as in 'where not modifier=static'` |
 | A filter on a clause line, as in `on property returns bool` | NOSFY001 | `Expected the end of the line, found identifier 'returns'; 'on' takes a kind or a name; filters go after 'where', on a line of their own indented under it` |
 | `or` between alternatives on an occurrence's or a clause's line, as in `not inside A or B` | NOSFY003 | `On this line, alternatives are joined with '\|', and 'or' joins filters after 'where'; write 'A\|B'` |

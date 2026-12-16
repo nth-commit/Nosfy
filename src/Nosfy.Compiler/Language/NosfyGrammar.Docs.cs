@@ -95,8 +95,9 @@ namespace Nosfy.Compiler.Language
         /// Each reference to a symbol the kinds or names on the line match, joined
         /// by <c>|</c> or <c>or</c>, and the unindented <c>where</c> lines under it.
         /// A member name matches its overrides and, for an interface member, its
-        /// implementations. <c>reference any</c> is every reference. <c>forbid</c>
-        /// only. <c>{symbol}</c> prints the referenced symbol.
+        /// implementations. The kinds or names may be left out when an unindented
+        /// <c>where</c> says which references. <c>reference any</c> is every reference.
+        /// <c>forbid</c> only. <c>{symbol}</c> prints the referenced symbol.
         /// </remarks>
         public sealed partial class ReferenceOccurrenceOccurrenceSyntax
         {

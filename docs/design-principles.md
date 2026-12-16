@@ -19,7 +19,7 @@ Four facts follow from that:
 
 ### 2.1 The verb line names the occurrence
 
-The verb line holds `forbid` or `require` and the occurrence, and nothing else: `reference`, `conversion`, `value`, or a declaration part, written as its key and value with a space (`attribute A`, `modifier K`, `access A`, a name facet, `file "G"`, `base C`, `type C`, `return C`). An effect has one occurrence, always on that line.
+The verb line holds `forbid` or `require` and the occurrence, and nothing else: `reference`, `conversion`, `value`, or a declaration part, written as its key and value with a space (`attribute A`, `modifier K`, `access A`, a name facet, `file "G"`, `base C`, `type C`, `return C`). An effect has one occurrence, always on that line. The operand of `reference` and `value` may be left out when an unindented `where` says which ones to flag. The word still names the kind of occurrence.
 
 ```text
 forbid reference Contoso.Orders.OrderRepository
@@ -147,6 +147,7 @@ When a likely misreading has a recognizable shape, the compiler rejects it and n
 - `inside not X` holds almost everywhere, so it is an error that suggests `not inside X`.
 - `inside` in a selector suggests `declared_in=`.
 - `forbid System.Console` suggests `forbid reference System.Console`.
+- `forbid reference` with nothing that says which references is an error, so a forgotten name can't turn into a ban on every reference. `any` says every one on purpose.
 - An unindented `where` before a clause asks for it to be indented under the clause it filters.
 - `base(not(X))` holds for almost every type, so it suggests `not(base(X))`.
 - A bare word after `where` that no selector has suggests the key it needs, and `[A]` suggests `attribute=A`.

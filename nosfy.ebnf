@@ -76,9 +76,9 @@ Effect          ::= ( 'forbid' | 'require' ) Occurrence EffectBlock?
 
 EffectBlock     ::= INDENT Clause ( NEWLINE Clause )* DEDENT
 
-Occurrence      ::= 'reference' Subjects /*= ReferenceOccurrence */
+Occurrence      ::= 'reference' Subjects? /*= ReferenceOccurrence */
                   | 'conversion' Subjects 'to' Subjects /*= ConversionOccurrence */
-                  | 'value' Subjects /*= ValueOccurrence */
+                  | 'value' Subjects? /*= ValueOccurrence */
                   | Part
 
 Part            ::= NameSubject+ /*= NamePart */

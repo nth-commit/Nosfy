@@ -1,0 +1,136 @@
+target "net8.0"
+
+// 'reference' and 'value' may stand alone on the verb's line when an unindented 'where' says
+// which ones to flag. The clauses say where, and 'any' is written to flag every one.
+
+prelude ```
+    namespace Contoso.Infrastructure
+    {
+        public class Store
+        {
+            public static readonly Store Shared = new Store();
+            public void Save() { }
+        }
+    }
+    ```
+
+selector Infrastructure = is=Contoso.Infrastructure.*
+
+rule NOP001 "'where' names the symbols"
+    message "{member} uses {symbol}"
+
+    forbid reference
+        inside Contoso.Domain.**
+        where Infrastructure
+
+    example ```
+        using Contoso.Infrastructure;
+
+        namespace Contoso.Domain
+        {
+            public class Order
+            {
+                public void Submit([|Store|] store) => store.Save();
+            }
+        }
+
+        namespace Contoso.Api
+        {
+            public class Page
+            {
+                public void Open(Store store) => store.Save();
+            }
+        }
+        ```
+
+rule NOP002 "A filter without a name"
+    forbid reference
+        where attribute=System.ObsoleteAttribute
+
+    example ```
+        public class C
+        {
+            [System.Obsolete]
+            public void Old() { }
+
+            public void New() { }
+
+            public void M()
+            {
+                [|Old|]();
+                New();
+            }
+        }
+        ```
+
+rule NOP003 "'not where' says which too"
+    forbid reference
+        inside Contoso.Domain.**
+        not where is=System.**|Contoso.Domain.**
+
+    example ```
+        namespace Contoso.Domain
+        {
+            public class Order
+            {
+                public string Name;
+                private Contoso.Infrastructure.[|Store|] _store;
+            }
+        }
+        ```
+
+rule NOP004 "A value's type, after 'where'"
+    message "{symbol} is written to the console"
+
+    forbid value
+        via System.Console.WriteLine
+        where not is=string|int
+
+    example ```
+        public class C
+        {
+            public void M(System.DateTime at, string name)
+            {
+                System.Console.WriteLine(name);
+                System.Console.WriteLine(name.Length);
+                System.Console.WriteLine([|at|]);
+            }
+        }
+        ```
+
+rule NOP005 "'any' flags every one"
+    forbid reference any
+        inside Contoso.Empty.**
+
+    example ```
+        namespace Contoso.Empty
+        {
+            public class C
+            {
+                public [|string|] Name;
+            }
+        }
+        ```
+
+rule NOP006 "In a case"
+    case
+        forbid reference
+            where is=System.Console.Write
+
+        example ```
+            public class C
+            {
+                public void M() => System.Console.[|Write|]("");
+            }
+            ```
+
+    case
+        forbid value
+            where is=System.DateTime
+
+        example ```
+            public class C
+            {
+                public string M(System.DateTime at) => [|at|].ToString();
+            }
+            ```

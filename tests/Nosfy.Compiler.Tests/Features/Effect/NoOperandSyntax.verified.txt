@@ -1,0 +1,49 @@
+error NOSFY001 (6,22): Expected a kind or a name after 'reference', such as 'class' or 'Contoso.Domain.*', or the end of the line, found string "Console"
+   6 |     forbid reference "Console"
+     |                      ^^^^^^^^^
+
+error NOSFY001 (9,22): 'inside' starts a clause, so it goes on a line of its own, indented under the verb
+   9 |     forbid reference inside class
+     |                      ^^^^^^
+
+error NOSFY001 (12,22): 'where' starts a line of its own, indented under the verb to filter the occurrence
+  12 |     forbid reference where is=System.Console
+     |                      ^^^^^
+
+error NOSFY001 (15,22): Expected a kind or a name after 'reference', such as 'class' or 'Contoso.Domain.*', or the end of the line, found 'is'
+  15 |     forbid reference is=System.Console
+     |                      ^^
+
+error NOSFY001 (18,18): 'via' starts a clause, so it goes on a line of its own, indented under the verb
+  18 |     forbid value via System.Console.WriteLine
+     |                  ^^^
+
+error NOSFY001 (21,18): Expected a kind or a name after 'value', such as 'class' or 'Contoso.Domain.*', or the end of the line, found 'static'
+  21 |     forbid value static
+     |                  ^^^^^^
+
+error NOSFY001 (24,22): Expected a kind or a name, such as 'class' or 'Contoso.Domain.*', found the end of the line
+  24 |     forbid conversion
+     |                      ^
+
+error NOSFY001 (29,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found identifier 'System'
+  29 |         System.Console
+     |         ^^^^^^
+
+error NOSFY001 (32,26): 'inside' is a clause, so it goes on a line of its own, indented under the verb; to test the declarations around a symbol, write 'declared_in='
+  32 |     forbid reference not inside class
+     |                          ^^^^^^
+
+error NOSFY001 (36,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found 'class'; a kind goes after a clause word, as in 'inside class'
+  36 |         class
+     |         ^^^^^
+
+error NOSFY001 (39,34): Expected the end of the line, found 'static'
+  39 |     forbid value System.DateTime static
+     |                                  ^^^^^^
+
+error NOSFY001 (43,9): An effect has one occurrence, on the verb's line; for several checks under one ID, use 'case' blocks
+  43 |         value System.DateTime
+     |         ^^^^^
+
+No analyzer generated.

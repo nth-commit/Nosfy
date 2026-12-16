@@ -156,7 +156,10 @@ namespace Nosfy.Compiler.Binding
                 _ => "via",
             };
 
-        /// <summary>`forbid reference C`: the reference's tests, its unindented `where` lines, and its clauses.</summary>
+        /// <summary>
+        /// `forbid reference C`: the reference's tests, its unindented `where` lines, and its
+        /// clauses. Without C, the `where` lines alone say which references.
+        /// </summary>
         private Bound<BoundEffect> BindReference(Token verb, bool require, NosfyGrammar.ReferenceOccurrenceOccurrenceSyntax reference, Clauses clauses, List<Problem> problems)
         {
             if (require)
@@ -164,7 +167,12 @@ namespace Nosfy.Compiler.Binding
                 return Fail<BoundEffect>(problems.Append(Error(FirstToken(reference.Node).Span, "A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report references, write 'forbid reference …'")));
             }
 
-            var subjects = reference.Subjects is { } line ? BindSubjects(line, "reference") : Bound<BoundPredicate>.Failed;
+            if (reference.Subjects == null && clauses.Wheres.Count == 0)
+            {
+                problems.Add(Error(FirstToken(reference.Node).Span, "'forbid reference' doesn't say which references; name a symbol, as in 'forbid reference System.Console', filter the symbol with an unindented 'where', or write 'any' for every reference"));
+            }
+
+            var subjects = Bound.All(Operand(reference.Subjects), line => BindSubjects(line, "reference"));
             var filters = Conditions.BindWheres(clauses.Wheres, CustomPlace.ReferenceLine);
             var places = BindPlaces(clauses.Places, "a reference", allowVia: true, allowExpression: true);
             problems.AddRange(subjects.Problems.Concat(filters.Problems).Concat(places.Problems));
@@ -173,7 +181,7 @@ namespace Nosfy.Compiler.Binding
                 return Fail<BoundEffect>(problems);
             }
 
-            var predicate = All(new[] { subjects.Value }.Concat(filters.Value).Concat(places.Value).Select(p => (BoundPredicate?)p).ToArray());
+            var predicate = All(subjects.Value.Concat(filters.Value).Concat(places.Value).Select(p => (BoundPredicate?)p).ToArray());
             problems.AddRange(Conditions.TypeKeyProblems(predicate));
             CheckVariables(verb.Text, reference.Node, clauses, null, problems);
             return problems.HasErrors()
@@ -221,8 +229,9 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>
-        /// `forbid value C`: C is a type test, narrowed by the unindented `where` lines. The
-        /// clauses test where the value is, as they do for a conversion, so `on` is an error.
+        /// `forbid value C`: C is a type test, narrowed by the unindented `where` lines. Without C,
+        /// those lines alone say which values. The clauses test where the value is, as they do for
+        /// a conversion, so `on` is an error.
         /// </summary>
         private Bound<BoundEffect> BindValue(Token verb, bool require, NosfyGrammar.ValueOccurrenceOccurrenceSyntax value, Clauses clauses, List<Problem> problems)
         {
@@ -231,12 +240,12 @@ namespace Nosfy.Compiler.Binding
                 return Fail<BoundEffect>(problems.Append(Error(FirstToken(value.Node).Span, "A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report values, write 'forbid value …'")));
             }
 
-            if (value.Subjects is not { } subjects)
+            if (value.Subjects == null && clauses.Wheres.Count == 0)
             {
-                return Fail<BoundEffect>(problems);
+                problems.Add(Error(FirstToken(value.Node).Span, "'forbid value' doesn't say which values; name their type, as in 'forbid value System.DateTime', filter the type with an unindented 'where', or write 'any' for every value"));
             }
 
-            var type = BindTypes(subjects, "value");
+            var type = Bound.All(Operand(value.Subjects), line => BindTypes(line, "value"));
             var filters = Conditions.BindWheres(clauses.Wheres, CustomPlace.ConversionLine);
             var places = BindPlaces(clauses.Places, "a value", allowVia: true, allowExpression: true);
             problems.AddRange(type.Problems.Concat(filters.Problems).Concat(places.Problems));
@@ -245,7 +254,7 @@ namespace Nosfy.Compiler.Binding
                 return Fail<BoundEffect>(problems);
             }
 
-            var of = All(new[] { type.Value }.Concat(filters.Value).Select(p => (BoundPredicate?)p).ToArray());
+            var of = All(type.Value.Concat(filters.Value).Select(p => (BoundPredicate?)p).ToArray());
             var occurring = All(new[] { of }.Concat(places.Value).Select(p => (BoundPredicate?)p).ToArray());
             problems.AddRange(Conditions.TypeKeyProblems(occurring));
             CheckVariables(verb.Text, value.Node, clauses, null, problems);
@@ -263,6 +272,10 @@ namespace Nosfy.Compiler.Binding
                 ? Error(TextSpan.FromBounds(subjects.SymbolTests[0].Node.Span.Start, subjects.SymbolTests[subjects.SymbolTests.Count - 1].Node.Span.End),
                     $"On this line, alternatives are joined with '|', and 'or' joins filters after 'where'; write '{string.Join("|", subjects.SymbolTests.Select(t => Written(t.Node)))}'")
                 : null;
+
+        /// <summary>The operand on an occurrence's line, or none where the line leaves it out.</summary>
+        private static IReadOnlyList<NosfyGrammar.SubjectsSyntax> Operand(NosfyGrammar.SubjectsSyntax? subjects) =>
+            subjects == null ? Array.Empty<NosfyGrammar.SubjectsSyntax>() : new[] { subjects };
 
         /// <summary>A side of a conversion, or a value's type: a type test.</summary>
         private Bound<BoundPredicate> BindTypes(NosfyGrammar.SubjectsSyntax side, string place = "conversion") =>
