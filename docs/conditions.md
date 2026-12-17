@@ -136,6 +136,7 @@ A type test is a symbol test in a position that tests a type: `attribute=`, `ret
 - A typeset name goes wherever a type test goes, inside `<…>` and parameter lists too: `Contoso.IHandler<Entity>`, `parameters=(.., Entity, ..)`, `forbid reference DataAccess`, `inside Entity`. After `where`, write it after `is=`: `where is=Entity`.
 - `not(T)` inside a value negates that alternative: `IHandler<not(string)>`. Before a whole filter, the docs write `not` before the filter: `where not is=class`.
 - `base(not(T))`, `any(not(T))` and `declared_in(not(T))` are errors. `base(not(X))` would hold for almost every type, since `object` is a base that isn't X, and `declared_in(not(X))` for almost every symbol, since a namespace around it doesn't match. Write `not(base(X))`, `not(any(X))` or `not(declared_in(X))`. For the same reason, `base=not(X)` and `declared_in=not(X)` are errors that suggest `not base=X` and `not declared_in=X`. `attribute=not(X)` is an error too: it would hold for a symbol that carries any other attribute, so it suggests `not attribute=X`. `return=` tests one type, so `return=not(bool)` is allowed.
+- `any(any(T))` is an error that suggests `any(T)`, which takes the same types. The same goes for an `any()` among alternatives: for `any(A|any(B))`, write `any(A|B)`.
 - `declared_in()` inside a type argument or a parameter list is not supported yet (NOSFY002).
 
 ### Symbol names

@@ -1322,6 +1322,7 @@ Edge cases:
 
 - `not(T)` inside a value negates that alternative: `IHandler<not(string)>`. Before a whole filter, the docs write `not` before the filter: `where not is=class`.
 - `base(not(X))`, `any(not(X))` and `declared_in(not(X))` are errors that suggest `not(base(X))`, `not(any(X))` and `not(declared_in(X))`. `base(not(X))` would hold for almost every type, since `object` is a base that isn't X; `declared_in(not(X))` would hold for almost every symbol, since a namespace around it doesn't match. For the same reason, `base=not(X)` and `declared_in=not(X)` are errors that suggest `not base=X` and `not declared_in=X`. `attribute=not(X)` is an error too: it would hold for a symbol that carries any other attribute, so it suggests `not attribute=X`. `return=` tests one type, so `return=not(bool)` is allowed.
+- `any(any(X))` is an error that suggests `any(X)`, which takes the same types. `any(A|any(B))` suggests `any(A|B)`.
 - `declared_in()` inside a type argument or a parameter list is NOSFY002.
 - A space outside brackets is an error (section 2.10).
 - `array(T)` is not part of the language.
@@ -2349,6 +2350,7 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | `any` and a name with a space between, as in `return=any System.Exception` | NOSFY003 | `A value has no spaces; for a type or its subtypes, write 'any(System.Exception)'` |
 | A line with `or` and other filters, as in `where is=method or is=property access=public` | NOSFY003 | `Each side of 'or' is one filter, and this line has others beside it, so it would read two ways; for alternatives of several filters each, declare a selector for each alternative and join them with '\|', as in 'where is=A\|B'` |
 | `base(not(X))`, `any(not(X))`, `declared_in(not(X))` | NOSFY003 | `'base(not(System.Exception))' would hold for almost every symbol, since 'object' is a base that isn't it; write 'not(base(System.Exception))'` |
+| `any(any(X))`, `any(A\|any(B))` | NOSFY003 | `'any()' takes derived types already, so an 'any()' inside it says no more; write 'any(System.Exception)'` |
 | `base=not(X)`, `declared_in=not(X)` | NOSFY003 | `'declared_in=not(Contoso.**.Orders)' would hold for almost every symbol, since a namespace around it doesn't match; write 'not declared_in=Contoso.**.Orders'` |
 | `attribute=not(X)` | NOSFY003 | `'attribute=not(System.ObsoleteAttribute)' holds for a symbol that carries any attribute other than 'System.ObsoleteAttribute'; for a symbol without it, write 'not attribute=System.ObsoleteAttribute'` |
 | A member kind in a type test, as `return=method` | NOSFY003 | `'return=' tests a type, and 'method' is a kind of member`; in a parameter list, `A parameter list tests a type, and 'method' is a kind of member` |

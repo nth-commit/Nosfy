@@ -42,24 +42,36 @@ error NOSFY003 (32,41): 'declared_in(not(Contoso.**.Orders))' would hold for alm
   32 | selector DeclaredInNot = is=declared_in(not(Contoso.**.Orders))
      |                                         ^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (35,29): 'base=not(System.Exception)' would hold for almost every symbol, since 'object' is a base that isn't it; write 'not base=System.Exception'
-  35 | selector NegatedBase = base=not(System.Exception)
+error NOSFY003 (35,28): 'any()' takes derived types already, so an 'any()' inside it says no more; write 'any(System.Exception)'
+  35 | selector AnyInAny = is=any(any(any(System.Exception)))
+     |                            ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (37,57): 'any()' takes derived types already, so an 'any()' inside it says no more; write 'any(System.Exception|System.Attribute|System.EventArgs)'
+  37 | selector AnyAmongAlternatives = is=any(System.Exception|any(System.Attribute|System.EventArgs))
+     |                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (39,73): 'any()' takes derived types already, so an 'any()' inside it says no more; write 'any(System.Exception)'
+  39 | selector AnyInTypeArgument = return=System.Collections.Generic.List<any(any(System.Exception))>
+     |                                                                         ^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (42,29): 'base=not(System.Exception)' would hold for almost every symbol, since 'object' is a base that isn't it; write 'not base=System.Exception'
+  42 | selector NegatedBase = base=not(System.Exception)
      |                             ^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (37,42): 'declared_in=not(Contoso.**.Orders)' would hold for almost every symbol, since a namespace around it doesn't match; write 'not declared_in=Contoso.**.Orders'
-  37 | selector NegatedDeclaredIn = declared_in=not(Contoso.**.Orders)
+error NOSFY003 (44,42): 'declared_in=not(Contoso.**.Orders)' would hold for almost every symbol, since a namespace around it doesn't match; write 'not declared_in=Contoso.**.Orders'
+  44 | selector NegatedDeclaredIn = declared_in=not(Contoso.**.Orders)
      |                                          ^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY001 (41,24): A value that ends its line with '|' continues on the next line, indented one level deeper than the line it starts on; here its last alternative is missing
-  41 |     is=System.Exception|
+error NOSFY001 (48,24): A value that ends its line with '|' continues on the next line, indented one level deeper than the line it starts on; here its last alternative is missing
+  48 |     is=System.Exception|
      |                        ^
 
-error NOSFY003 (42,5): A name alone as a filter is a selector's, and 'System.Attribute' names a symbol; write 'is=System.Attribute'
-  42 |     System.Attribute
+error NOSFY003 (49,5): A name alone as a filter is a selector's, and 'System.Attribute' names a symbol; write 'is=System.Attribute'
+  49 |     System.Attribute
      |     ^^^^^^^^^^^^^^^^
 
-error NOSFY001 (46,9): A selector's line of filters has no lines under it; put these filters on this line, or on a line of their own at its indentation
-  46 |         System.Attribute
+error NOSFY001 (53,9): A selector's line of filters has no lines under it; put these filters on this line, or on a line of their own at its indentation
+  53 |         System.Attribute
      |         ^^^^^^
 
 No analyzer generated.

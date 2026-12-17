@@ -274,7 +274,9 @@ namespace Nosfy.Compiler.Binding
                     // `_` is any type in a type argument or a parameter list; `any` alone is every symbol, a subject.
                     return Fail<BoundReference>(Error(span, $"{place} writes any type as '_'; 'any' alone stands for every symbol, after 'is=' or on an occurrence's or clause's line"));
                 case NosfyGrammar.AnySymbolSymbolAltSyntax { SymbolTest: { } operand }:
-                    return Wrap(AnyPrefix, operand, "any");
+                    return ConditionBinder.CheckNestedAny(operand) is { } nested
+                        ? Fail<BoundReference>(nested)
+                        : Wrap(AnyPrefix, operand, "any");
                 case NosfyGrammar.BaseSymbolSymbolAltSyntax { SymbolTest: { } operand }:
                     return Wrap("^", operand, "base");
                 case NosfyGrammar.NotSymbolSymbolAltSyntax { SymbolTest: { } operand }:

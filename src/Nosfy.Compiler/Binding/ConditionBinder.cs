@@ -321,6 +321,11 @@ namespace Nosfy.Compiler.Binding
                 case NosfyGrammar.AnySymbolSymbolAltSyntax { SymbolTest: null }:
                     return Of(new BoundKeywordPredicate("any"));
                 case NosfyGrammar.AnySymbolSymbolAltSyntax { SymbolTest: { } operand }:
+                    if (CheckNestedAny(operand) is { } nested)
+                    {
+                        return Fail<BoundPredicate>(nested);
+                    }
+
                     return CheckNegated(operand, "any(", "not(any(") ?? BindSymbolTest(operand, place)
                         .Select(bound => (BoundPredicate)new BoundOrPredicate(ImmutableArray.Create(bound, (BoundPredicate)new BoundRelationPredicate(BoundRelation.Base, bound))));
                 case NosfyGrammar.BaseSymbolSymbolAltSyntax { SymbolTest: { } operand }:
@@ -401,6 +406,27 @@ namespace Nosfy.Compiler.Binding
                 _ => "since a namespace around it doesn't match",
             };
             return Fail<BoundPredicate>(Error(negated.Node.Span, $"'{written}not({inner}){close}' would hold for almost every symbol, {why}; write '{fix}'"));
+        }
+
+        /// <summary>
+        /// An error for `any(…)` among the alternatives inside another `any(…)`, which takes the
+        /// same types without it; null when there is none.
+        /// </summary>
+        internal static Problem? CheckNestedAny(NosfyGrammar.SymbolTestSyntax operand)
+        {
+            if (operand.SymbolAlts.FirstOrDefault(alt => Inner(alt) != null) is not { } nested)
+            {
+                return null;
+            }
+
+            var types = string.Join("|", Flat(operand).Select(alt => EffectBinder.Written(alt.Node)));
+            return Error(nested.Node.Span, $"'any()' takes derived types already, so an 'any()' inside it says no more; write 'any({types})'");
+
+            static NosfyGrammar.SymbolTestSyntax? Inner(NosfyGrammar.SymbolAltSyntax alt) =>
+                alt.Choice?.Value is NosfyGrammar.AnySymbolSymbolAltSyntax { SymbolTest: { } inner } ? inner : null;
+
+            static IEnumerable<NosfyGrammar.SymbolAltSyntax> Flat(NosfyGrammar.SymbolTestSyntax test) =>
+                test.SymbolAlts.SelectMany(alt => Inner(alt) is { } inner ? Flat(inner) : new[] { alt });
         }
 
         /// <summary>The values after a key, as in `modifier=static|const`, as written.</summary>

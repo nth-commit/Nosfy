@@ -31,6 +31,13 @@ selector AnyNot = is=any(not(System.Exception))
 
 selector DeclaredInNot = is=declared_in(not(Contoso.**.Orders))
 
+// An 'any()' inside another says no more, in a value and in a type argument.
+selector AnyInAny = is=any(any(any(System.Exception)))
+
+selector AnyAmongAlternatives = is=any(System.Exception|any(System.Attribute|System.EventArgs))
+
+selector AnyInTypeArgument = return=System.Collections.Generic.List<any(any(System.Exception))>
+
 // A negated 'base=' or 'declared_in=' value would hold almost always too.
 selector NegatedBase = base=not(System.Exception)
 
