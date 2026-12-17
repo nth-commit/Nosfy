@@ -1324,6 +1324,7 @@ Edge cases:
 - `base(not(X))`, `any(not(X))` and `declared_in(not(X))` are errors that suggest `not(base(X))`, `not(any(X))` and `not(declared_in(X))`. `base(not(X))` would hold for almost every type, since `object` is a base that isn't X; `declared_in(not(X))` would hold for almost every symbol, since a namespace around it doesn't match. For the same reason, `base=not(X)` and `declared_in=not(X)` are errors that suggest `not base=X` and `not declared_in=X`. `attribute=not(X)` is an error too: it would hold for a symbol that carries any other attribute, so it suggests `not attribute=X`. `return=` tests one type, so `return=not(bool)` is allowed.
 - `any(any(X))` is an error that suggests `any(X)`, which takes the same types. `any(A|any(B))` suggests `any(A|B)`.
 - `declared_in()` inside a type argument or a parameter list is NOSFY002.
+- Tests nest at most 16 levels deep, and a deeper one is NOSFY001 at the first token too deep. `not` before a filter, a function, a type argument and a parameter list each count as one level.
 - A space outside brackets is an error (section 2.10).
 - `array(T)` is not part of the language.
 
@@ -2346,6 +2347,7 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | A line indented under a selector's line of filters | NOSFY001 | `A selector's line of filters has no lines under it; put these filters on this line, or on a line of their own at its indentation` |
 | An attribute in brackets, as in `forbid [System.Obsolete]` | NOSFY001 | `For an attribute, write 'attribute=System.Obsolete'` |
 | Something other than a filter on a filter line | NOSFY001 | `Expected a filter, such as 'is=class' or 'modifier=static', found identifier 'System'` |
+| A test nested more than 16 levels deep | NOSFY001 | `Nested more than 16 deep` |
 | A space between `=` and its value | NOSFY003 | `A value has no spaces outside brackets; write 'is=class'` |
 | `any` and a name with a space between, as in `return=any System.Exception` | NOSFY003 | `A value has no spaces; for a type or its subtypes, write 'any(System.Exception)'` |
 | A line with `or` and other filters, as in `where is=method or is=property access=public` | NOSFY003 | `Each side of 'or' is one filter, and this line has others beside it, so it would read two ways; for alternatives of several filters each, declare a selector for each alternative and join them with '\|', as in 'where is=A\|B'` |

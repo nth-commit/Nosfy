@@ -22,6 +22,21 @@ namespace Nosfy.Compiler.Tests
             Assert.NotEmpty(result.File!.Rules);
         }
 
+        /// <summary>A test nests up to MaxDepth levels; a deeper one is one syntax error at the first token too deep.</summary>
+        [Theory]
+        [InlineData("base(", ")")]
+        [InlineData("A.B<", ">")]
+        [InlineData("A.B.M(", ")")]
+        public void A_test_nested_too_deep_is_one_error(string open, string close)
+        {
+            string Nested(int depth) => "selector S = is=" + string.Concat(Enumerable.Repeat(open, depth)) + "$T" + string.Concat(Enumerable.Repeat(close, depth)) + "\n";
+
+            Assert.Empty(Parser.Parse(Nested(16)).Diagnostics);
+            var error = Assert.Single(Parser.Parse(Nested(17)).Diagnostics);
+            Assert.Equal("Nested more than 16 deep", error.Message);
+            Assert.Equal(Nested(17).IndexOf('$'), error.Span.Start);
+        }
+
         [Fact]
         public void Reads_rule_settings_effect_and_examples()
         {

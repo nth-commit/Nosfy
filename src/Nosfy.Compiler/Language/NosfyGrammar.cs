@@ -10,7 +10,7 @@ namespace Nosfy.Compiler.Language
     /// the hooks that put its errors in the language's words. <see cref="NosfyCompiler"/> binds
     /// the trees it makes.
     /// </summary>
-    [GeneratedParser(typeof(NosfyLexer))]
+    [GeneratedParser(typeof(NosfyLexer), MaxDepth = 16)]
     public static partial class NosfyGrammar
     {
         /// <summary>
@@ -139,7 +139,8 @@ namespace Nosfy.Compiler.Language
         /// </summary>
         static partial void Reword(Diagnostic error, ref Diagnostic? report)
         {
-            if (error.Path.Count == 0)
+            // A test nested too deep has no hint: the word it stopped at isn't the mistake.
+            if (error.Path.Count == 0 || error.TooDeep)
             {
                 return;
             }

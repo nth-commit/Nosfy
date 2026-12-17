@@ -43,7 +43,7 @@ namespace Nosfy.Compiler.Language
             /// <summary>What the tree bound to; null when there are errors.</summary>
             public TResult? Value { get; }
 
-            /// <summary>One error per line at most, in the order of their position.</summary>
+            /// <summary>In the order of their position. A line with an error from one stage has none from the stages after it.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyLexer.Problem> Problems { get; }
 
             public bool HasErrors => global::System.Linq.Enumerable.Any(Problems, p => p.IsError);
@@ -71,15 +71,15 @@ namespace Nosfy.Compiler.Language
             var syntax = new global::Nosfy.Compiler.Language.NosfyGrammar.FileSyntax(parse.Root);
             problems.Stage = global::Nosfy.Compiler.Language.NosfyLexer.Stage.Semantic;
             var value = bind(syntax, problems);
-            var kept = OnePerLine(text, problems.Reported);
+            var kept = FirstStageOfEachLine(text, problems.Reported);
             return new Compilation<TResult>(syntax, global::System.Linq.Enumerable.Any(kept, p => p.IsError) ? default : value, kept, references);
         }
 
         /// <summary>
-        /// The problems that are first on their line: a line with an error from one stage gets
-        /// none from the stages after it. Sorted by position, in the order reported where two start together.
+        /// The problems of the first stage that has an error on each line, and of the stages before it:
+        /// a line with an error from one stage gets none from the stages after it. Sorted by position, in the order reported where two start together.
         /// </summary>
-        private static global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyLexer.Problem> OnePerLine(string text, global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyLexer.Problem> problems)
+        private static global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyLexer.Problem> FirstStageOfEachLine(string text, global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyLexer.Problem> problems)
         {
             var keep = new bool[problems.Count];
             var broken = new global::System.Collections.Generic.HashSet<int>();

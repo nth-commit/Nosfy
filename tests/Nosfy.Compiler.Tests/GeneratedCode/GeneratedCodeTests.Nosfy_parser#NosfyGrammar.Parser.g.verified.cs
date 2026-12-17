@@ -988,10 +988,10 @@ namespace Nosfy.Compiler.Language
             PatternPart_NamePart,
 
             /// <summary>PatternPart ::= ... | '*' ^ | ...</summary>
-            PatternPart_Star,
+            PatternPart_Asterisk,
 
             /// <summary>PatternPart ::= ... | '**' ^</summary>
-            PatternPart_StarStar,
+            PatternPart_AsteriskAsterisk,
 
             /// <summary>Prelude ::= 'prelude' ^ PreludeAssembly? CodeBlock</summary>
             Prelude_Prelude,
@@ -1638,7 +1638,7 @@ namespace Nosfy.Compiler.Language
         /// <summary>A syntax error: "Expected ..., found ...", at a span of the text.</summary>
         public sealed class Diagnostic
         {
-            public Diagnostic(global::Nosfy.Compiler.Language.NosfyLexer.Span span, string message, Node node, int token, Position? at, string expected, string found, Diagnostic? inner = null)
+            public Diagnostic(global::Nosfy.Compiler.Language.NosfyLexer.Span span, string message, Node node, int token, Position? at, string expected, string found, Diagnostic? inner = null, bool tooDeep = false)
             {
                 Span = span;
                 Message = message;
@@ -1648,6 +1648,7 @@ namespace Nosfy.Compiler.Language
                 Expected = expected;
                 Found = found;
                 Inner = inner;
+                TooDeep = tooDeep;
             }
 
             /// <summary>Where the error is in the input.</summary>
@@ -1679,13 +1680,19 @@ namespace Nosfy.Compiler.Language
             /// </summary>
             public Diagnostic? Inner { get; }
 
+            /// <summary>
+            /// Whether the text nests deeper than the attribute's MaxDepth here: then nothing
+            /// was expected, and <see cref="Expected"/> is empty.
+            /// </summary>
+            public bool TooDeep { get; }
+
             /// <summary>The error with what it expected in other words, and what it found.</summary>
             public Diagnostic Expecting(string expected) =>
-                new Diagnostic(Span, $"Expected {expected}, found {Found}", Node, Token, At, expected, Found, Inner) { Path = Path };
+                new Diagnostic(Span, $"Expected {expected}, found {Found}", Node, Token, At, expected, Found, Inner, TooDeep) { Path = Path };
 
             /// <summary>The error with another message, at <paramref name="span"/>.</summary>
             public Diagnostic With(global::Nosfy.Compiler.Language.NosfyLexer.Span span, string message) =>
-                new Diagnostic(span, message, Node, Token, At, Expected, Found, Inner) { Path = Path };
+                new Diagnostic(span, message, Node, Token, At, Expected, Found, Inner, TooDeep) { Path = Path };
 
             public override string ToString() => $"{Span}: {Message}";
         }
@@ -2224,7 +2231,7 @@ namespace Nosfy.Compiler.Language
             /// <summary>The Subjects at the ^ in <c>Clause ::= 'not'? ClauseWord Subjects ^ WhereBlock? | ...</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.SubjectsSyntax? Subjects => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Subjects) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.SubjectsSyntax(n) : null;
 
-            /// <summary>The WhereBlock at the ^ in <c>Clause ::= 'not'? ClauseWord Subjects WhereBlock? ^ | ...</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The WhereBlock at the ^ in <c>Clause ::= 'not'? ClauseWord Subjects WhereBlock? ^ | ...</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.WhereBlockSyntax? WhereBlock => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.WhereBlock) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.WhereBlockSyntax(n) : null;
 
             /// <summary>Whether the node holds 'not'.</summary>
@@ -2285,7 +2292,7 @@ namespace Nosfy.Compiler.Language
             /// <summary>The Occurrence at the ^ in <c>Effect ::= ( 'forbid' | 'require' ) Occurrence ^ EffectBlock?</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.OccurrenceSyntax? Occurrence => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Occurrence) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.OccurrenceSyntax(n) : null;
 
-            /// <summary>The EffectBlock at the ^ in <c>Effect ::= ( 'forbid' | 'require' ) Occurrence EffectBlock? ^</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The EffectBlock at the ^ in <c>Effect ::= ( 'forbid' | 'require' ) Occurrence EffectBlock? ^</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.EffectBlockSyntax? EffectBlock => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.EffectBlock) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.EffectBlockSyntax(n) : null;
 
             /// <summary>The keyword of the choice in the node.</summary>
@@ -2362,10 +2369,10 @@ namespace Nosfy.Compiler.Language
             /// <summary>The view of <paramref name="element"/> when it is a Example node; otherwise null.</summary>
             public static ExampleSyntax? From(global::Nosfy.Compiler.Language.NosfyGrammar.Element? element) => element is global::Nosfy.Compiler.Language.NosfyGrammar.Node { Kind: global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Example } node ? new ExampleSyntax(node) : null;
 
-            /// <summary>The String at the ^ in <c>Example ::= 'example' String? ^ FileName? CodeBlock | 'nonexample' String? ^ FileName? CodeBlock</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The String at the ^ in <c>Example ::= 'example' String? ^ FileName? CodeBlock | 'nonexample' String? ^ FileName? CodeBlock</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Nosfy.Compiler.Language.NosfyGrammar.StringToken(leaf) : null;
 
-            /// <summary>The FileName at the ^ in <c>Example ::= 'example' String? FileName? ^ CodeBlock | 'nonexample' String? FileName? ^ CodeBlock</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The FileName at the ^ in <c>Example ::= 'example' String? FileName? ^ CodeBlock | 'nonexample' String? FileName? ^ CodeBlock</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.FileNameSyntax? FileName => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.FileName) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.FileNameSyntax(n) : null;
 
             /// <summary>The CodeBlock at the ^ in <c>Example ::= 'example' String? FileName? CodeBlock ^ | 'nonexample' String? FileName? CodeBlock ^</c>. Null when the parser stopped before it.</summary>
@@ -2514,10 +2521,10 @@ namespace Nosfy.Compiler.Language
             /// <summary>The view of <paramref name="element"/> when it is a File node; otherwise null.</summary>
             public static FileSyntax? From(global::Nosfy.Compiler.Language.NosfyGrammar.Element? element) => element is global::Nosfy.Compiler.Language.NosfyGrammar.Node { Kind: global::Nosfy.Compiler.Language.NosfyGrammar.Kind.File } node ? new FileSyntax(node) : null;
 
-            /// <summary>The Header at the ^ in <c>File ::= ( Header ^ ( NEWLINE FileBody )? | FileBody )?</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The Header at the ^ in <c>File ::= ( Header ^ ( NEWLINE FileBody )? | FileBody )?</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.HeaderSyntax? Header => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Header) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.HeaderSyntax(n) : null;
 
-            /// <summary>The FileBody at the ^ in <c>File ::= ( Header ( NEWLINE FileBody ^ )? | FileBody ^ )?</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The FileBody at the ^ in <c>File ::= ( Header ( NEWLINE FileBody ^ )? | FileBody ^ )?</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.FileBodySyntax? FileBody => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.FileBody) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.FileBodySyntax(n) : null;
 
             /// <summary>The node's lines in order: Header, FileBody, and the Error and Misplaced nodes the parser put in place of a line.</summary>
@@ -2930,7 +2937,7 @@ namespace Nosfy.Compiler.Language
             /// <summary>The String at the ^ in <c>Fix ::= 'fix' String ^ FixBody?</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Nosfy.Compiler.Language.NosfyGrammar.StringToken(leaf) : null;
 
-            /// <summary>The FixBody at the ^ in <c>Fix ::= 'fix' String FixBody? ^</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The FixBody at the ^ in <c>Fix ::= 'fix' String FixBody? ^</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.FixBodySyntax? FixBody => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.FixBody) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.FixBodySyntax(n) : null;
         }
 
@@ -3014,7 +3021,7 @@ namespace Nosfy.Compiler.Language
             /// <summary>The Template at the ^ in <c>FixAction ::= ... | 'add' Template ^ FixPlace? | ...</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.TemplateSyntax? Template => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Template) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.TemplateSyntax(n) : null;
 
-            /// <summary>The FixPlace at the ^ in <c>FixAction ::= ... | 'add' Template FixPlace? ^ | ...</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The FixPlace at the ^ in <c>FixAction ::= ... | 'add' Template FixPlace? ^ | ...</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.FixPlaceSyntax? FixPlace => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.FixPlace) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.FixPlaceSyntax(n) : null;
         }
 
@@ -3030,7 +3037,7 @@ namespace Nosfy.Compiler.Language
             /// <summary>The Modifier at the ^ in <c>FixAction ::= ... | 'add' Modifier ^ FixPlace? | ...</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.ModifierSyntax? Modifier => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Modifier) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.ModifierSyntax(n) : null;
 
-            /// <summary>The FixPlace at the ^ in <c>FixAction ::= ... | 'add' Modifier FixPlace? ^ | ...</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The FixPlace at the ^ in <c>FixAction ::= ... | 'add' Modifier FixPlace? ^ | ...</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.FixPlaceSyntax? FixPlace => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.FixPlace) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.FixPlaceSyntax(n) : null;
         }
 
@@ -3046,7 +3053,7 @@ namespace Nosfy.Compiler.Language
             /// <summary>The SymbolTest at the ^ in <c>FixAction ::= ... | 'remove' 'attribute' '=' SymbolTest ^ FixPlace? | ...</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.SymbolTestSyntax? SymbolTest => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.SymbolTest) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.SymbolTestSyntax(n) : null;
 
-            /// <summary>The FixPlace at the ^ in <c>FixAction ::= ... | 'remove' 'attribute' '=' SymbolTest FixPlace? ^ | ...</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The FixPlace at the ^ in <c>FixAction ::= ... | 'remove' 'attribute' '=' SymbolTest FixPlace? ^ | ...</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.FixPlaceSyntax? FixPlace => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.FixPlace) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.FixPlaceSyntax(n) : null;
         }
 
@@ -3062,7 +3069,7 @@ namespace Nosfy.Compiler.Language
             /// <summary>The Modifier at the ^ in <c>FixAction ::= ... | 'remove' Modifier ^ FixPlace? | ...</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.ModifierSyntax? Modifier => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Modifier) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.ModifierSyntax(n) : null;
 
-            /// <summary>The FixPlace at the ^ in <c>FixAction ::= ... | 'remove' Modifier FixPlace? ^ | ...</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The FixPlace at the ^ in <c>FixAction ::= ... | 'remove' Modifier FixPlace? ^ | ...</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.FixPlaceSyntax? FixPlace => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.FixPlace) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.FixPlaceSyntax(n) : null;
         }
 
@@ -3143,7 +3150,7 @@ namespace Nosfy.Compiler.Language
             /// <summary>The view of <paramref name="element"/> when it is a FixExample node; otherwise null.</summary>
             public static FixExampleSyntax? From(global::Nosfy.Compiler.Language.NosfyGrammar.Element? element) => element is global::Nosfy.Compiler.Language.NosfyGrammar.Node { Kind: global::Nosfy.Compiler.Language.NosfyGrammar.Kind.FixExample } node ? new FixExampleSyntax(node) : null;
 
-            /// <summary>The String at the ^ in <c>FixExample ::= 'example' ( String? ^ FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The String at the ^ in <c>FixExample ::= 'example' ( String? ^ FileName? CodeBlock | Integer ) NEWLINE 'becomes' FileName? CodeBlock</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Nosfy.Compiler.Language.NosfyGrammar.StringToken(leaf) : null;
 
             /// <summary>Each FileName at a ^ in <c>FixExample ::= 'example' ( String? FileName? ^ CodeBlock | Integer ) NEWLINE 'becomes' FileName? ^ CodeBlock</c>, in order.</summary>
@@ -3152,7 +3159,7 @@ namespace Nosfy.Compiler.Language
             /// <summary>Each CodeBlock at a ^ in <c>FixExample ::= 'example' ( String? FileName? CodeBlock ^ | Integer ) NEWLINE 'becomes' FileName? CodeBlock ^</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyGrammar.CodeBlockToken> CodeBlocks => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.FindAll("CodeBlock"), leaf => new global::Nosfy.Compiler.Language.NosfyGrammar.CodeBlockToken(leaf)));
 
-            /// <summary>The Integer at the ^ in <c>FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ^ ) NEWLINE 'becomes' FileName? CodeBlock</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The Integer at the ^ in <c>FixExample ::= 'example' ( String? FileName? CodeBlock | Integer ^ ) NEWLINE 'becomes' FileName? CodeBlock</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.IntegerToken? Integer => Node.Find("Integer") is { } leaf ? new global::Nosfy.Compiler.Language.NosfyGrammar.IntegerToken(leaf) : null;
         }
 
@@ -3232,7 +3239,7 @@ namespace Nosfy.Compiler.Language
             /// <summary>The QualifiedName at the ^ in <c>Header ::= 'namespace' QualifiedName ^ ( 'version' Integer )? | ...</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.QualifiedNameSyntax? QualifiedName => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.QualifiedName) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.QualifiedNameSyntax(n) : null;
 
-            /// <summary>The Integer at the ^ in <c>Header ::= 'namespace' QualifiedName ( 'version' Integer ^ )? | ...</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The Integer at the ^ in <c>Header ::= 'namespace' QualifiedName ( 'version' Integer ^ )? | ...</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.IntegerToken? Integer => Node.Find("Integer") is { } leaf ? new global::Nosfy.Compiler.Language.NosfyGrammar.IntegerToken(leaf) : null;
         }
 
@@ -3479,7 +3486,7 @@ namespace Nosfy.Compiler.Language
             /// <summary>The Identifier at the ^ in <c>NamePart ::= Identifier ^ GenericSuffix?</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.IdentifierToken? Identifier => Node.Find("Identifier") is { } leaf ? new global::Nosfy.Compiler.Language.NosfyGrammar.IdentifierToken(leaf) : null;
 
-            /// <summary>The GenericSuffix at the ^ in <c>NamePart ::= Identifier GenericSuffix? ^</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The GenericSuffix at the ^ in <c>NamePart ::= Identifier GenericSuffix? ^</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.GenericSuffixSyntax? GenericSuffix => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.GenericSuffix) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.GenericSuffixSyntax(n) : null;
         }
 
@@ -3613,7 +3620,7 @@ namespace Nosfy.Compiler.Language
             /// <summary>The Pattern at the ^ in <c>NameTest ::= Pattern ^ Parameters?</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.PatternSyntax? Pattern => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Pattern) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.PatternSyntax(n) : null;
 
-            /// <summary>The Parameters at the ^ in <c>NameTest ::= Pattern Parameters? ^</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The Parameters at the ^ in <c>NameTest ::= Pattern Parameters? ^</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.ParametersSyntax? Parameters => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Parameters) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.ParametersSyntax(n) : null;
         }
 
@@ -3676,7 +3683,7 @@ namespace Nosfy.Compiler.Language
             /// <summary>The node the view reads.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
 
-            /// <summary>The Subjects at the ^ in <c>Occurrence ::= 'reference' Subjects? ^ | ...</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The Subjects at the ^ in <c>Occurrence ::= 'reference' Subjects? ^ | ...</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.SubjectsSyntax? Subjects => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Subjects) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.SubjectsSyntax(n) : null;
         }
 
@@ -3702,7 +3709,7 @@ namespace Nosfy.Compiler.Language
             /// <summary>The node the view reads.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
 
-            /// <summary>The Subjects at the ^ in <c>Occurrence ::= ... | 'value' Subjects? ^ | ...</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The Subjects at the ^ in <c>Occurrence ::= ... | 'value' Subjects? ^ | ...</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.SubjectsSyntax? Subjects => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Subjects) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.SubjectsSyntax(n) : null;
         }
 
@@ -3715,7 +3722,7 @@ namespace Nosfy.Compiler.Language
             /// <summary>The node the view reads.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
 
-            /// <summary>The Subjects at the ^ in <c>Occurrence ::= ... | 'nameof' Subjects? ^ | ...</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The Subjects at the ^ in <c>Occurrence ::= ... | 'nameof' Subjects? ^ | ...</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.SubjectsSyntax? Subjects => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Subjects) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.SubjectsSyntax(n) : null;
         }
 
@@ -4053,7 +4060,7 @@ namespace Nosfy.Compiler.Language
             /// <summary>The view of <paramref name="element"/> when it is a Prelude node; otherwise null.</summary>
             public static PreludeSyntax? From(global::Nosfy.Compiler.Language.NosfyGrammar.Element? element) => element is global::Nosfy.Compiler.Language.NosfyGrammar.Node { Kind: global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Prelude } node ? new PreludeSyntax(node) : null;
 
-            /// <summary>The PreludeAssembly at the ^ in <c>Prelude ::= 'prelude' PreludeAssembly? ^ CodeBlock</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The PreludeAssembly at the ^ in <c>Prelude ::= 'prelude' PreludeAssembly? ^ CodeBlock</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.PreludeAssemblySyntax? PreludeAssembly => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.PreludeAssembly) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.PreludeAssemblySyntax(n) : null;
 
             /// <summary>The CodeBlock at the ^ in <c>Prelude ::= 'prelude' PreludeAssembly? CodeBlock ^</c>. Null when the parser stopped before it.</summary>
@@ -4129,7 +4136,7 @@ namespace Nosfy.Compiler.Language
             /// <summary>Each Setting at a ^ in <c>Rule ::= 'rule' Identifier String INDENT ( Setting ^ NEWLINE )* ( RuleBody | RuleCase ( NEWLINE RuleCase )+ ) DEDENT</c>, in order.</summary>
             public global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyGrammar.SettingSyntax> Settings => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Setting), n => new global::Nosfy.Compiler.Language.NosfyGrammar.SettingSyntax(n)));
 
-            /// <summary>The RuleBody at the ^ in <c>Rule ::= 'rule' Identifier String INDENT ( Setting NEWLINE )* ( RuleBody ^ | RuleCase ( NEWLINE RuleCase )+ ) DEDENT</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The RuleBody at the ^ in <c>Rule ::= 'rule' Identifier String INDENT ( Setting NEWLINE )* ( RuleBody ^ | RuleCase ( NEWLINE RuleCase )+ ) DEDENT</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.RuleBodySyntax? RuleBody => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.RuleBody) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.RuleBodySyntax(n) : null;
 
             /// <summary>Each RuleCase at a ^ in <c>Rule ::= 'rule' Identifier String INDENT ( Setting NEWLINE )* ( RuleBody | RuleCase ^ ( NEWLINE RuleCase ^ )+ ) DEDENT</c>, in order.</summary>
@@ -4242,7 +4249,7 @@ namespace Nosfy.Compiler.Language
             /// <summary>The view of <paramref name="element"/> when it is a RuleCase node; otherwise null.</summary>
             public static RuleCaseSyntax? From(global::Nosfy.Compiler.Language.NosfyGrammar.Element? element) => element is global::Nosfy.Compiler.Language.NosfyGrammar.Node { Kind: global::Nosfy.Compiler.Language.NosfyGrammar.Kind.RuleCase } node ? new RuleCaseSyntax(node) : null;
 
-            /// <summary>The String at the ^ in <c>RuleCase ::= 'case' INDENT ( 'message' String ^ NEWLINE )? RuleBody DEDENT</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The String at the ^ in <c>RuleCase ::= 'case' INDENT ( 'message' String ^ NEWLINE )? RuleBody DEDENT</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.StringToken? String => Node.Find("String") is { } leaf ? new global::Nosfy.Compiler.Language.NosfyGrammar.StringToken(leaf) : null;
 
             /// <summary>The RuleBody at the ^ in <c>RuleCase ::= 'case' INDENT ( 'message' String NEWLINE )? RuleBody ^ DEDENT</c>. Null when the parser stopped before it.</summary>
@@ -4294,10 +4301,10 @@ namespace Nosfy.Compiler.Language
             /// <summary>The Identifier at the ^ in <c>Selector ::= 'selector' Identifier ^ ( '=' Filters SelectorBlock? | SelectorBlock )</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.IdentifierToken? Identifier => Node.Find("Identifier") is { } leaf ? new global::Nosfy.Compiler.Language.NosfyGrammar.IdentifierToken(leaf) : null;
 
-            /// <summary>The Filters at the ^ in <c>Selector ::= 'selector' Identifier ( '=' Filters ^ SelectorBlock? | SelectorBlock )</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The Filters at the ^ in <c>Selector ::= 'selector' Identifier ( '=' Filters ^ SelectorBlock? | SelectorBlock )</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.FiltersSyntax? Filters => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Filters) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.FiltersSyntax(n) : null;
 
-            /// <summary>The SelectorBlock at the ^ in <c>Selector ::= 'selector' Identifier ( '=' Filters SelectorBlock? ^ | SelectorBlock ^ )</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The SelectorBlock at the ^ in <c>Selector ::= 'selector' Identifier ( '=' Filters SelectorBlock? ^ | SelectorBlock ^ )</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.SelectorBlockSyntax? SelectorBlock => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.SelectorBlock) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.SelectorBlockSyntax(n) : null;
         }
 
@@ -4629,7 +4636,7 @@ namespace Nosfy.Compiler.Language
             /// <summary>The node the view reads.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
 
-            /// <summary>The SymbolTest at the ^ in <c>SymbolAlt ::= 'any' ( '(' SymbolTest ^ ')' )? | ...</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The SymbolTest at the ^ in <c>SymbolAlt ::= 'any' ( '(' SymbolTest ^ ')' )? | ...</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.SymbolTestSyntax? SymbolTest => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.SymbolTest) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.SymbolTestSyntax(n) : null;
         }
 
@@ -4917,7 +4924,7 @@ namespace Nosfy.Compiler.Language
             /// <summary>The SymbolTest at the ^ in <c>Typeset ::= 'typeset' Identifier '=' SymbolTest ^ TypesetBlock?</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.SymbolTestSyntax? SymbolTest => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.SymbolTest) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.SymbolTestSyntax(n) : null;
 
-            /// <summary>The TypesetBlock at the ^ in <c>Typeset ::= 'typeset' Identifier '=' SymbolTest TypesetBlock? ^</c>. Null when the parser stopped before it.</summary>
+            /// <summary>The TypesetBlock at the ^ in <c>Typeset ::= 'typeset' Identifier '=' SymbolTest TypesetBlock? ^</c>. Null when the text leaves it out, or the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.TypesetBlockSyntax? TypesetBlock => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.TypesetBlock) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.TypesetBlockSyntax(n) : null;
         }
 
@@ -5201,6 +5208,9 @@ namespace Nosfy.Compiler.Language
             /// <summary>What was expected, in the words of the error's message.</summary>
             public string Expected { get; set; }
 
+            /// <summary>Whether the text nests too deep here, so nothing was expected.</summary>
+            public bool TooDeep { get; set; }
+
             /// <summary>
             /// The productions the failure abandons, innermost first, as it passes out of them:
             /// what each had read, which recovery keeps.
@@ -5441,18 +5451,19 @@ namespace Nosfy.Compiler.Language
             /// <summary>A node of the tokens from <paramref name="from"/> on; its span leaves out layout.</summary>
             private Node Make(Kind kind, global::System.Collections.Generic.List<Element> children, int from)
             {
-                int? start = null;
-                var end = 0;
-                for (var i = from; i < _pos; i++)
+                var first = from;
+                while (first < _pos && IsLayout(_tokens[first]))
                 {
-                    if (!IsLayout(_tokens[i]))
-                    {
-                        start ??= _tokens[i].Span.Start;
-                        end = _tokens[i].Span.End;
-                    }
+                    first++;
                 }
 
-                return new Node(kind, children, start is { } s ? global::Nosfy.Compiler.Language.NosfyLexer.Span.FromBounds(s, end) : new global::Nosfy.Compiler.Language.NosfyLexer.Span(EndOfPrevious(from), 0));
+                var last = _pos - 1;
+                while (last > first && IsLayout(_tokens[last]))
+                {
+                    last--;
+                }
+
+                return new Node(kind, children, first < _pos ? global::Nosfy.Compiler.Language.NosfyLexer.Span.FromBounds(_tokens[first].Span.Start, _tokens[last].Span.End) : new global::Nosfy.Compiler.Language.NosfyLexer.Span(EndOfPrevious(from), 0));
             }
 
             /// <summary>
@@ -5529,7 +5540,7 @@ namespace Nosfy.Compiler.Language
                 }
 
                 _attempt = null;
-                var node = Misplaced(from, depth < 0 ? 0 : depth);
+                var node = failure.TooDeep ? null : Misplaced(from, depth < 0 ? 0 : depth);
                 var misplaced = node != null;
                 var attempt = _attempt;
                 if (node == null)
@@ -5718,7 +5729,7 @@ namespace Nosfy.Compiler.Language
                     (span, found) = (token.Span, Describe(token));
                 }
 
-                return new Diagnostic(span, $"Expected {failure.Expected}, found {found}", node, failure.Index, failure.At, failure.Expected, found, inner);
+                return new Diagnostic(span, failure.TooDeep ? "Nested more than 16 deep" : $"Expected {failure.Expected}, found {found}", node, failure.Index, failure.At, failure.Expected, found, inner, failure.TooDeep);
             }
 
             /// <summary>
@@ -5829,6 +5840,20 @@ namespace Nosfy.Compiler.Language
                     case "end of file": return ExpectedLabel(global::Nosfy.Compiler.Language.NosfyLexer.TokenKind.EndOfFile) ?? "the end of the file";
                     default: return terminal;
                 }
+            }
+
+            /// <summary>How many levels deep the parser is.</summary>
+            private int _nesting;
+
+            /// <summary>Goes a level deeper, at <paramref name="at"/>, or fails when the text nests too deep.</summary>
+            private void Nest(Position at)
+            {
+                if (_nesting >= 16)
+                {
+                    throw new Failure(_pos, at, "") { TooDeep = true };
+                }
+
+                _nesting++;
             }
 
             // Access ::= Accessibility | 'private_protected' | 'protected_internal'
@@ -6865,7 +6890,15 @@ namespace Nosfy.Compiler.Language
                     if (At(0, "'not'"))
                     {
                         Expect(children, "'not'", Position.Filter_Not);
-                        Parse_Filter(children, Position.Filter_Filter);
+                        Nest(Position.Filter_Filter);
+                        try
+                        {
+                            Parse_Filter(children, Position.Filter_Filter);
+                        }
+                        finally
+                        {
+                            _nesting--;
+                        }
                     }
                     else if (At(0, "'is'"))
                     {
@@ -8315,7 +8348,15 @@ namespace Nosfy.Compiler.Language
                     }
                     else if (At(0, "'$'") || At(0, "'*'") || At(0, "'**'") || At(0, "'any'") || At(0, "'base'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'declared_in'") || At(0, "'delegate'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'parameter'") || At(0, "'property'") || At(0, "'record'") || At(0, "'struct'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'|'") || At(0, "Identifier"))
                     {
-                        Parse_SymbolTest(children, Position.Parameter_SymbolTest);
+                        Nest(Position.Parameter_SymbolTest);
+                        try
+                        {
+                            Parse_SymbolTest(children, Position.Parameter_SymbolTest);
+                        }
+                        finally
+                        {
+                            _nesting--;
+                        }
                     }
                     else
                     {
@@ -8505,19 +8546,19 @@ namespace Nosfy.Compiler.Language
                     }
                     else if (At(0, "'*'"))
                     {
-                        Expect(children, "'*'", Position.PatternPart_Star);
+                        Expect(children, "'*'", Position.PatternPart_Asterisk);
                     }
                     else if (At(0, "'**'"))
                     {
-                        Expect(children, "'**'", Position.PatternPart_StarStar);
+                        Expect(children, "'**'", Position.PatternPart_AsteriskAsterisk);
                     }
                     else
                     {
                         throw new Failure(_pos, Position.PatternPart_Choice, ExpectedLabel(Position.PatternPart_Choice) ?? Join(static labels =>
                         {
                             Expected_NamePart(labels, Position.PatternPart_NamePart);
-                            labels.Add(Label(Position.PatternPart_Star, "'*'"));
-                            labels.Add(Label(Position.PatternPart_StarStar, "'**'"));
+                            labels.Add(Label(Position.PatternPart_Asterisk, "'*'"));
+                            labels.Add(Label(Position.PatternPart_AsteriskAsterisk, "'**'"));
                         }));
                     }
                 }
@@ -9575,7 +9616,15 @@ namespace Nosfy.Compiler.Language
                         if (At(0, "'('"))
                         {
                             Expect(children, "'('", Position.SymbolAlt_Any_OpenParen);
-                            Parse_SymbolTest(children, Position.SymbolAlt_OpenParen_SymbolTest);
+                            Nest(Position.SymbolAlt_OpenParen_SymbolTest);
+                            try
+                            {
+                                Parse_SymbolTest(children, Position.SymbolAlt_OpenParen_SymbolTest);
+                            }
+                            finally
+                            {
+                                _nesting--;
+                            }
                             Expect(children, "')'", Position.SymbolAlt_CloseParen);
                         }
                     }
@@ -9583,21 +9632,45 @@ namespace Nosfy.Compiler.Language
                     {
                         Expect(children, "'base'", Position.SymbolAlt_Base);
                         Expect(children, "'('", Position.SymbolAlt_Base_OpenParen);
-                        Parse_SymbolTest(children, Position.SymbolAlt_OpenParen_SymbolTest2);
+                        Nest(Position.SymbolAlt_OpenParen_SymbolTest2);
+                        try
+                        {
+                            Parse_SymbolTest(children, Position.SymbolAlt_OpenParen_SymbolTest2);
+                        }
+                        finally
+                        {
+                            _nesting--;
+                        }
                         Expect(children, "')'", Position.SymbolAlt_CloseParen2);
                     }
                     else if (At(0, "'not'"))
                     {
                         Expect(children, "'not'", Position.SymbolAlt_Not);
                         Expect(children, "'('", Position.SymbolAlt_Not_OpenParen);
-                        Parse_SymbolTest(children, Position.SymbolAlt_OpenParen_SymbolTest3);
+                        Nest(Position.SymbolAlt_OpenParen_SymbolTest3);
+                        try
+                        {
+                            Parse_SymbolTest(children, Position.SymbolAlt_OpenParen_SymbolTest3);
+                        }
+                        finally
+                        {
+                            _nesting--;
+                        }
                         Expect(children, "')'", Position.SymbolAlt_CloseParen3);
                     }
                     else if (At(0, "'declared_in'"))
                     {
                         Expect(children, "'declared_in'", Position.SymbolAlt_DeclaredIn);
                         Expect(children, "'('", Position.SymbolAlt_DeclaredIn_OpenParen);
-                        Parse_SymbolTest(children, Position.SymbolAlt_OpenParen_SymbolTest4);
+                        Nest(Position.SymbolAlt_OpenParen_SymbolTest4);
+                        try
+                        {
+                            Parse_SymbolTest(children, Position.SymbolAlt_OpenParen_SymbolTest4);
+                        }
+                        finally
+                        {
+                            _nesting--;
+                        }
                         Expect(children, "')'", Position.SymbolAlt_CloseParen4);
                     }
                     else if (At(0, "'$'"))
@@ -9863,7 +9936,15 @@ namespace Nosfy.Compiler.Language
                     }
                     else if (At(0, "'$'") || At(0, "'*'") || At(0, "'**'") || At(0, "'any'") || At(0, "'base'") || At(0, "'class'") || At(0, "'constructor'") || At(0, "'declared_in'") || At(0, "'delegate'") || At(0, "'enum'") || At(0, "'event'") || At(0, "'expression'") || At(0, "'field'") || At(0, "'interface'") || At(0, "'local'") || At(0, "'local_function'") || At(0, "'member'") || At(0, "'method'") || At(0, "'namespace'") || At(0, "'nested'") || At(0, "'not'") || At(0, "'parameter'") || At(0, "'property'") || At(0, "'record'") || At(0, "'struct'") || At(0, "'type'") || At(0, "'type_parameter'") || At(0, "'|'") || At(0, "Identifier"))
                     {
-                        Parse_SymbolTest(children, Position.TypeArgument_SymbolTest);
+                        Nest(Position.TypeArgument_SymbolTest);
+                        try
+                        {
+                            Parse_SymbolTest(children, Position.TypeArgument_SymbolTest);
+                        }
+                        finally
+                        {
+                            _nesting--;
+                        }
                     }
                     else
                     {
@@ -11052,8 +11133,8 @@ namespace Nosfy.Compiler.Language
                     else
                     {
                         Expected_NamePart(labels, Position.PatternPart_NamePart);
-                        labels.Add(Label(Position.PatternPart_Star, "'*'"));
-                        labels.Add(Label(Position.PatternPart_StarStar, "'**'"));
+                        labels.Add(Label(Position.PatternPart_Asterisk, "'*'"));
+                        labels.Add(Label(Position.PatternPart_AsteriskAsterisk, "'**'"));
                     }
                 }
             }

@@ -153,20 +153,39 @@ namespace Nosfy.LanguageServer
             : id.StartsWith("NU") || id == "NOSFY012" ? "Restore"
             : "Examples";
 
-        private static TokenClass? Classify(SyntaxToken token, ImmutableArray<SyntaxNode> path)
+        internal static TokenClass? Classify(SyntaxToken token, ImmutableArray<SyntaxNode> path) => token.Kind switch
         {
-            if (token.Kind != "Identifier")
-            {
-                return null;
-            }
+            "Keyword" => ClassifyKeyword(token, path[^1]),
+            "Identifier" => ClassifyName(token, path),
+            _ => null,
+        };
 
+        /// <summary>
+        /// A keyword by what it is in the node around it, since one word has several places: 'base'
+        /// is a key in `base=A`, a function in `base(A)` and a part in `forbid base A`.
+        /// </summary>
+        private static TokenClass? ClassifyKeyword(SyntaxToken token, SyntaxNode within) => Next(within, token) switch
+        {
+            "=" => (TokenClass)SemanticTokenType.Property,
+            "(" => (TokenClass)SemanticTokenType.Function,
+            _ => within.Kind switch
+            {
+                "SymbolKind" => (TokenClass)SemanticTokenType.Type,
+                "ModifierKeyword" or "Access" or "Accessibility" => SemanticTokenType.Modifier,
+                "Severity" or "Capitalization" => SemanticTokenType.EnumMember,
+                _ => null,
+            },
+        };
+
+        private static TokenClass? ClassifyName(SyntaxToken token, ImmutableArray<SyntaxNode> path)
+        {
             var within = path[^1].Kind;
             return within switch
             {
                 "Selector" => ((TokenClass)SemanticTokenType.Function).With(SemanticTokenModifier.Declaration),
                 "Typeset" => ((TokenClass)SemanticTokenType.Type).With(SemanticTokenModifier.Declaration),
                 "Rule" => ((TokenClass)SemanticTokenType.EnumMember).With(SemanticTokenModifier.Declaration),
-                "Test" or "FixAction" when Previous(path[^1], token) == "custom" => SemanticTokenType.Method,
+                "Filter" or "FixAction" => SemanticTokenType.Method,
                 "NamePart" when IsSelectorName(path) => SemanticTokenType.Function,
                 "QualifiedName" or "Alias" => SemanticTokenType.Namespace,
                 "NamePart" => SemanticTokenType.Type,
@@ -185,9 +204,9 @@ namespace Nosfy.LanguageServer
             && path[^3] is { Kind: "Pattern" } pattern
             && pattern.Children.Count() == 1;
 
-        /// <summary>The text of the token before <paramref name="token"/> in <paramref name="node"/>.</summary>
-        private static string? Previous(SyntaxNode node, SyntaxToken token) =>
-            node.Tokens().TakeWhile(t => t != token).LastOrDefault()?.Text;
+        /// <summary>The text of the token after <paramref name="token"/> in <paramref name="node"/>.</summary>
+        private static string? Next(SyntaxNode node, SyntaxToken token) =>
+            node.Tokens().SkipWhile(t => t != token).Skip(1).FirstOrDefault()?.Text;
 
         /// <summary>The file's selectors and typesets, which a name in a condition can refer to.</summary>
         private static IEnumerable<CompletionItem> Selectors(DocumentAnalysis analysis) =>
