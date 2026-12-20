@@ -179,6 +179,12 @@ namespace Nosfy.Engine
         /// <summary>`custom Name`, for `static Func&lt;Reference, bool&gt; Name(Compilation compilation)`.</summary>
         public static SymbolPredicate CustomReferenceSetup(Func<Compilation, Func<Reference, bool>> setup) => new CustomReferencePredicate(setup);
 
+        /// <summary>`custom Name`, for `static bool Name(StringContent content)`: a test of a line of a string's contents.</summary>
+        public static SymbolPredicate CustomStringContent(Func<StringContent, bool> test) => new CustomStringContentPredicate(_ => test);
+
+        /// <summary>`custom Name`, for `static Func&lt;StringContent, bool&gt; Name(Compilation compilation)`.</summary>
+        public static SymbolPredicate CustomStringContentSetup(Func<Compilation, Func<StringContent, bool>> setup) => new CustomStringContentPredicate(setup);
+
         /// <summary>
         /// `expression`: the reference or conversion is inside a lambda that C# converts to an
         /// expression tree, or inside a lambda nested in one. A symbol on its own has no place, so
@@ -610,6 +616,27 @@ namespace Nosfy.Engine
             {
                 var test = _setup(binding.Compilation);
                 return (symbol, _, reference, _) => reference != null && test(new Reference(symbol, reference));
+            }
+        }
+
+        /// <summary>
+        /// A test of a line of string content. Anywhere else there is no line, so the test fails;
+        /// the rules compiler allows it only under `forbid string_content`.
+        /// </summary>
+        private sealed class CustomStringContentPredicate : SymbolPredicate
+        {
+            private readonly Func<Compilation, Func<StringContent, bool>> _setup;
+
+            public CustomStringContentPredicate(Func<Compilation, Func<StringContent, bool>> setup) => _setup = setup;
+
+            internal override bool CallsCustom => true;
+
+            public override bool UsesReference => true;
+
+            internal override SymbolTest Bind(Binding binding)
+            {
+                var test = _setup(binding.Compilation);
+                return (_, _, reference, _) => reference?.Content is { } content && test(content);
             }
         }
 

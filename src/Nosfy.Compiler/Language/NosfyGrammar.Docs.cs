@@ -83,7 +83,7 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
-        /// What the effect flags: a reference, a conversion, a value, a <c>nameof</c>, or a part of a
+        /// What the effect flags: a reference, a conversion, a value, a <c>nameof</c>, a line of a string, or a part of a
         /// declaration (a name, a modifier, an attribute, a file or a base
         /// type).
         /// </remarks>
@@ -125,6 +125,18 @@ namespace Nosfy.Compiler.Language
         /// string in its place.
         /// </remarks>
         public sealed partial class NameofOccurrenceOccurrenceSyntax
+        {
+        }
+
+        /// <remarks>
+        /// Each line of a string's contents that a glob matches: <c>*</c> any run of
+        /// characters, <c>?</c> one. Literals and interpolated strings joined by <c>+</c>
+        /// are one string; each hole is one character that only <c>*</c> and <c>?</c>
+        /// match. A line is tested without the whitespace at its ends. An unindented
+        /// <c>where</c> takes only <c>custom=</c>, with a StringContent. <c>forbid</c>
+        /// only. <c>{content}</c> prints the line. See docs/rules.md, String content.
+        /// </remarks>
+        public sealed partial class StringContentOccurrenceOccurrenceSyntax
         {
         }
 

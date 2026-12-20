@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 
@@ -65,6 +66,24 @@ namespace Nosfy.Engine
         public ForbidNameof(SymbolPredicate target) => Target = target;
 
         public SymbolPredicate Target { get; }
+    }
+
+    /// <summary>
+    /// `forbid string_content "G"`: each line of a string's contents that one of <see cref="Globs"/>
+    /// matches, where <see cref="Occurrence"/> holds. The occurrence is tested with System.String as
+    /// its symbol, which only the clauses' and `custom=` tests read past.
+    /// </summary>
+    public sealed class ForbidStringContent : RuleEffect
+    {
+        public ForbidStringContent(string[] globs, SymbolPredicate occurrence)
+        {
+            Globs = globs.Select(glob => new ContentGlob(glob)).ToImmutableArray();
+            Occurrence = occurrence;
+        }
+
+        public ImmutableArray<ContentGlob> Globs { get; }
+
+        public SymbolPredicate Occurrence { get; }
     }
 
     /// <summary>

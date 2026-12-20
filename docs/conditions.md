@@ -361,7 +361,7 @@ Clauses go on lines of their own under the verb, at the occurrence's indentation
 | `on D` | The declaration that owns the flagged part matches `D`. Only for an attribute, modifier, name, file or base type occurrence. A `require` needs it. Without it, a `forbid` flags the part on any declaration that can have it |
 | `inside D` | A declaration around the occurrence matches `D`, at any depth |
 | `not inside D` | No declaration around the occurrence matches `D` |
-| `via M` | The value is an argument of a method, constructor, indexer or delegate matching `M`. Only for a reference, a conversion, a value or a `nameof` |
+| `via M` | The value is an argument of a method, constructor, indexer or delegate matching `M`. Only for a reference, a conversion, a value, a `nameof` or a line of string content |
 | `not via M` | It isn't |
 
 ```text
@@ -391,10 +391,11 @@ A `where` indented under a clause filters that clause's subject. A `where` at th
 | `forbid reference` | The referenced symbol |
 | `forbid conversion` | The value's type |
 | `forbid nameof` | The named symbol |
+| `forbid string_content` | The line, through `custom=` only |
 
 - An unindented `where` comes after every clause. A `where` between two clauses at their indentation is an error that asks to indent it under the clause it filters, or move it last.
 - For a declaration part, an unindented `where` is allowed only when `on` is the only clause word. With `inside` or `via` beside it, it is an error that asks to indent it under the clause it filters.
-- For `reference`, `conversion`, `value` and `nameof`, the main subject has no clause of its own, so an unindented `where` is allowed with any clauses.
+- For `reference`, `conversion`, `value`, `nameof` and `string_content`, the main subject has no clause of its own, so an unindented `where` is allowed with any clauses.
 - `not where` follows the same placement rules as `where`.
 
 ```text

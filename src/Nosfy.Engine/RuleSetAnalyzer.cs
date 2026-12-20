@@ -125,6 +125,7 @@ namespace Nosfy.Engine
             var typeRules = new List<DeclaredTypeRule>();
             var valueRules = new List<ValueRule>();
             var nameofRules = new List<UseRule>();
+            var stringContentRules = new List<StringContentRule>();
             var baseRules = new List<BaseRule>();
             foreach (var rule in _rules)
             {
@@ -139,6 +140,7 @@ namespace Nosfy.Engine
                 var typeCases = new List<DeclaredTypeCase>();
                 var valueCases = new List<ValueCase>();
                 var nameofCases = new List<UseCase>();
+                var stringContentCases = new List<StringContentCase>();
                 var baseCases = new List<BaseCase>();
                 for (var i = 0; i < rule.Cases.Length; i++)
                 {
@@ -241,6 +243,10 @@ namespace Nosfy.Engine
 
                             break;
 
+                        case ForbidStringContent forbidStringContent:
+                            stringContentCases.Add(new StringContentCase(i + 1, @case.Descriptor, forbidStringContent.Globs, forbidStringContent.Occurrence.Bind(binding), forbidStringContent.Occurrence.UsesScope, forbidStringContent.Occurrence.UsesReference));
+                            break;
+
                         // A type the compilation can't have has no values.
                         case ForbidValue forbidValue when !forbidValue.Type.CandidatesIn(binding).IsNone:
                             valueCases.Add(new ValueCase(i + 1, @case.Descriptor, forbidValue.Type.Bind(binding), forbidValue.Occurrence.Bind(binding), forbidValue.Occurrence.UsesScope, forbidValue.Occurrence.UsesReference));
@@ -262,6 +268,11 @@ namespace Nosfy.Engine
                 if (nameofCases.Count > 0)
                 {
                     nameofRules.Add(new UseRule(rule, nameofCases.ToArray()));
+                }
+
+                if (stringContentCases.Count > 0)
+                {
+                    stringContentRules.Add(new StringContentRule(rule, stringContentCases.ToArray()));
                 }
 
                 if (valueCases.Count > 0)
@@ -370,6 +381,12 @@ namespace Nosfy.Engine
             {
                 var bound = nameofRules.ToArray();
                 context.RegisterSyntaxNodeAction(c => AnalyzeNameof(c, bound), SyntaxKind.InvocationExpression);
+            }
+
+            if (stringContentRules.Count > 0)
+            {
+                var bound = stringContentRules.ToArray();
+                context.RegisterSyntaxNodeAction(c => AnalyzeStringContent(c, bound), StringKinds);
             }
 
             if (valueRules.Count > 0)

@@ -19,7 +19,7 @@ Four facts follow from that:
 
 ### 2.1 The verb line names the occurrence
 
-The verb line holds `forbid` or `require` and the occurrence, and nothing else: `reference`, `conversion`, `value`, `nameof`, or a declaration part, written as its key and value with a space (`attribute A`, `modifier K`, `access A`, a name facet, `file "G"`, `base C`, `type C`, `return C`). An effect has one occurrence, always on that line. The operand of `reference` and `value` may be left out when an unindented `where` says which ones to flag. The word still names the kind of occurrence. `nameof` needs no operand, since a ban on every `nameof` is a rule someone writes on purpose.
+The verb line holds `forbid` or `require` and the occurrence, and nothing else: `reference`, `conversion`, `value`, `nameof`, `string_content "G"`, or a declaration part, written as its key and value with a space (`attribute A`, `modifier K`, `access A`, a name facet, `file "G"`, `base C`, `type C`, `return C`). An effect has one occurrence, always on that line. The operand of `reference` and `value` may be left out when an unindented `where` says which ones to flag. The word still names the kind of occurrence. `nameof` needs no operand, since a ban on every `nameof` is a rule someone writes on purpose.
 
 ```text
 forbid reference Contoso.Orders.OrderRepository

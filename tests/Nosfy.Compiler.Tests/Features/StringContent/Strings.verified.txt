@@ -1,0 +1,69 @@
+reported STS001 (warning) (26,32): '| a |'
+  26 |             string Regular = [|"| a |"|];
+     |                                ^^^^^^^
+
+reported STS001 (warning) (27,33): '| a |'
+  27 |             string Verbatim = [|@"| a |"|];
+     |                                 ^^^^^^^^
+
+reported STS001 (warning) (28,28): '| a |'
+  28 |             string Raw = [|"""| a |"""|];
+     |                            ^^^^^^^^^^^
+
+reported STS001 (warning) (29,44): '| a |'
+  29 |             ReadOnlySpan<byte> Utf8() => [|"| a |"u8|];
+     |                                            ^^^^^^^^^
+
+reported STS001 (warning) (30,48): '| {…} |'
+  30 |             string Interpolated(int a) => $@"[|| |]{a} |";
+     |                                                ^^
+
+reported STS001 (warning) (31,52): '| {…} |'
+  31 |             string RawInterpolated(int a) => $"""[|| |]{a} |""";
+     |                                                    ^^
+
+reported STS002 (warning) (42,41): '{x}'
+  42 |             string Braces(int a) => $"[|{{x}}\n|]{a}";
+     |                                         ^^^^^^^
+
+reported STS002 (warning) (43,32): '{x}'
+  43 |             string Escaped = [|"one\n{x}\ntwo"|];
+     |                                ^^^^^^^^^^^^^^^
+
+reported STS002 (warning) (44,28): 'tab	end'
+  44 |             string Tab = [|"tab\tend"|];
+     |                            ^^^^^^^^^^
+
+reported STS003 (warning) (63,31): 'begin middle end'
+  63 |             string Joined = [|"begin "|] + ("middle " + "end");
+     |                               ^^^^^^^^
+
+reported STS003 (warning) (64,38): 'begin {…} end'
+  64 |             string Mixed(int a) => [|"begin "|] + $"{a} end";
+     |                                      ^^^^^^^^
+
+reported STS004 (warning) (82,33): 'x'
+  82 |             string Lines() => [|"  x  \n\n   \n"|];
+     |                                 ^^^^^^^^^^^^^^^^
+
+reported STS005 (warning) (93,28): 'row 1'
+  93 |             string Two = [|"row 1\nrow 2"|];
+     |                            ^^^^^^^^^^^^^^
+
+reported STS005 (warning) (94,40): 'row {…}'
+  94 |             string Parts(int a) => $"[|row |]{a}[|\nrow |]{a}";
+     |                                        ^^^^
+
+reported STS005 (warning) (94,51): 'row {…}'
+  94 |             string Parts(int a) => $"[|row |]{a}[|\nrow |]{a}";
+     |                                                   ^^^^^^
+
+reported STS006 (warning) (104,39): A constant is flagged where its literal is written
+ 104 |             const string Constant = [|"a secret"|];
+     |                                       ^^^^^^^^^^
+
+reported STS007 (warning) (119,65): Inside an expression tree
+ 119 |             void Run() => Query.Where(name => name.StartsWith([|"a%"|]));
+     |                                                                 ^^^^
+
+Examples: 9 passed, 0 failed.

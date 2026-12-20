@@ -61,11 +61,32 @@ A setup method runs once per compilation, for work such as looking up a type, an
 | `Site` | The declaration the reference is written in or attached to, where `inside` starts. Lambdas are not declarations |
 | `CancellationToken` | The analysis's cancellation token |
 
+### StringContent
+
+`Nosfy.Engine.StringContent` describes one line of a string that [`forbid string_content`](rules.md#string-content) tests. A method takes it as `static bool Name(StringContent content)`, or as a setup method that returns a `Func<StringContent, bool>`:
+
+| Member | Value |
+|---|---|
+| `Line` | The line, escapes applied, without the whitespace at its ends. Each hole is one `StringContent.Hole` character |
+| `Holes` | The line's holes, as `InterpolationSyntax`, in order |
+| `Syntax` | The whole string: a literal, an interpolated string, or such joined by `+` |
+| `Operation` | The string's operation. Null where it has none |
+| `Location` | Where the rule reports: the literal, or the text part, that the line starts in |
+| `SemanticModel` | The semantic model of the string's document |
+| `CancellationToken` | The analysis's cancellation token |
+
+```csharp
+// A GFM delimiter row, such as --|:-:, which a glob can't say exactly.
+private static bool DelimiterRow(StringContent content) =>
+    content.Line.Contains('-') && content.Line.All(c => c is '|' or '-' or ':' or ' ');
+```
+
 `custom=Name` is a [filter](conditions.md#filters), and picks its subject from the method's parameter type. Each position accepts a set of types:
 
 | Position | Accepts |
 |---|---|
 | The line of `forbid reference` or `forbid nameof` and an unindented `where` under it | `ISymbol`, `Reference` |
+| An unindented `where` under `forbid string_content` | `StringContent` |
 | The line of `forbid conversion` and an unindented `where` under it | `ISymbol` |
 | A `where` under `on`, `inside`, `not inside`, `via`, `not via` | `ISymbol` |
 | An unindented `where` of a declaration part | `ISymbol` |

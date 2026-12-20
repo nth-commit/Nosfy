@@ -24,6 +24,12 @@ namespace Nosfy.Compiler.Binding
         /// <summary>`static Func&lt;Reference, bool&gt; Name(Compilation compilation)`.</summary>
         ReferenceSetup,
 
+        /// <summary>`static bool Name(StringContent content)`.</summary>
+        StringContent,
+
+        /// <summary>`static Func&lt;StringContent, bool&gt; Name(Compilation compilation)`.</summary>
+        StringContentSetup,
+
         /// <summary>
         /// A fix action: `static Task&lt;Document&gt; Name(Document document, Diagnostic diagnostic,
         /// CancellationToken cancellationToken)`. Never a condition.
@@ -45,6 +51,7 @@ namespace Nosfy.Compiler.Binding
     {
         private const string ISymbolType = "global::Microsoft.CodeAnalysis.ISymbol";
         private const string ReferenceType = "global::Nosfy.Engine.Reference";
+        private const string StringContentType = "global::Nosfy.Engine.StringContent";
         private const string CompilationType = "global::Microsoft.CodeAnalysis.Compilation";
         private const string DocumentTaskType = "global::System.Threading.Tasks.Task<global::Microsoft.CodeAnalysis.Document>";
         private static readonly string[] FixParameterTypes =
@@ -132,6 +139,7 @@ namespace Nosfy.Compiler.Binding
                 {
                     ISymbolType => CustomForm.Symbol,
                     ReferenceType => CustomForm.Reference,
+                    StringContentType => CustomForm.StringContent,
                     _ => null,
                 };
             }
@@ -145,6 +153,7 @@ namespace Nosfy.Compiler.Binding
             {
                 "global::System.Func<" + ISymbolType + ", bool>" => CustomForm.SymbolSetup,
                 "global::System.Func<" + ReferenceType + ", bool>" => CustomForm.ReferenceSetup,
+                "global::System.Func<" + StringContentType + ", bool>" => CustomForm.StringContentSetup,
                 _ => null,
             };
         }

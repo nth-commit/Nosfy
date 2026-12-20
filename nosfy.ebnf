@@ -80,6 +80,7 @@ Occurrence      ::= 'reference' Subjects? /*= ReferenceOccurrence */
                   | 'conversion' Subjects 'to' Subjects /*= ConversionOccurrence */
                   | 'value' Subjects? /*= ValueOccurrence */
                   | 'nameof' Subjects? /*= NameofOccurrence */
+                  | 'string_content' Literals? /*= StringContentOccurrence */
                   | Part
 
 Part            ::= NameSubject+ /*= NamePart */

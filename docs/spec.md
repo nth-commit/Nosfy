@@ -672,7 +672,7 @@ Edge cases:
 
 ### 5.1 Shape
 
-An effect is a verb, a subject word and its operand on one line, then its clauses, one per line, indented under the verb. The subject word says what the rule flags: `reference`, `conversion`, `value` or `nameof` for a place in code, or the key of a declaration part.
+An effect is a verb, a subject word and its operand on one line, then its clauses, one per line, indented under the verb. The subject word says what the rule flags: `reference`, `conversion`, `value`, `nameof` or `string_content` for a place in code, or the key of a declaration part.
 
 ```text
 forbid reference type
@@ -695,7 +695,7 @@ forbid modifier static
 Edge cases:
 
 - A verb with no occurrence on its line is an error.
-- `reference` and `value` may leave out their operand when an unindented `where` says which ones to flag, as in `forbid reference` with `where modifier=static`. With neither an operand nor an unindented `where`, the effect is an error, whatever clauses it has: a clause says where, not which. For every one, write `reference any` or `value any`. `nameof` alone is valid, and flags every `nameof`.
+- `reference` and `value` may leave out their operand when an unindented `where` says which ones to flag, as in `forbid reference` with `where modifier=static`. With neither an operand nor an unindented `where`, the effect is an error, whatever clauses it has: a clause says where, not which. For every one, write `reference any` or `value any`. `nameof` alone is valid, and flags every `nameof`. `string_content` may leave out its glob when an unindented `where` says which lines to flag, as in `forbid string_content` with `where custom=DelimiterRow`; it then tests every line, as `"*"` does.
 - A verb followed directly by a name, a selector or a kind, as in `forbid System.Console`, is an error that suggests `forbid reference System.Console`.
 - One effect has one occurrence. A second occurrence under the verb is an error that suggests `case` blocks.
 - A line of filters under the verb without `where` is an error that suggests `where`.
@@ -722,7 +722,7 @@ require modifier sealed
 
 Edge cases:
 
-- `require` takes only a declaration part: `attribute A`, `modifier K`, `access A`, name facets, `file`, `base`, `type` or `return`. `require reference`, `require conversion`, `require value` and `require nameof` are errors.
+- `require` takes only a declaration part: `attribute A`, `modifier K`, `access A`, name facets, `file`, `base`, `type` or `return`. `require reference`, `require conversion`, `require value`, `require nameof` and `require string_content` are errors.
 - `require` needs an `on` clause. Without one it is an error.
 - `forbid access` is not supported (NOSFY002).
 - `require not …` is an error: the occurrence is a part, and `not` is not one.
@@ -737,6 +737,7 @@ The word after the verb names what the rule flags. A selector or a bare name nev
 | `conversion C1 to C2` | Each value whose type matches C1, used as a type matching C2 that doesn't match C1 | `forbid` |
 | `value C` | Each value whose type matches C, before any conversion | `forbid` |
 | `nameof C` | Each `nameof` that names a symbol matching C | `forbid` |
+| `string_content "G"` | Each line of a string's contents that the glob G matches | `forbid` |
 | `attribute A` | Each attribute A on a declaration, and with `any(A)` each one deriving from A | `forbid`, `require` |
 | `modifier K` | Each keyword K a declaration writes. One keyword | `forbid`, `require` |
 | `access A` | A declaration's accessibility. One value | `require` |
@@ -1008,7 +1009,32 @@ Reports each `nameof` that names a symbol matching C, at the whole `nameof(…)`
 - A method named `nameof` is called as any method is, so a call of it is not flagged.
 - `on` is an error, since a `nameof` is not a declaration. `require nameof` is an error.
 
-#### 5.3.11 `type C` and `return C`
+#### 5.3.11 `string_content "G"`
+
+```text
+rule MD001 "Write markdown tables with Markdown.Table"
+    message "{member} writes the table row '{content}'; build it with Markdown.Table"
+
+    forbid string_content "|*|"
+        via Contoso.Markdown.Of
+```
+
+Reports each line of a string's contents that the glob G matches. The rule above flags `Markdown.Of($"| {a} | {b} |")`, whose pipes are written in the template, and not `Markdown.Of($"Pick a | b for {a}.")`.
+
+- The text is what a string literal of any form writes: regular, verbatim, raw, UTF-8, and the text parts of an interpolated string. Comments, documentation, `nameof` and `char` literals are not text.
+- A string is the largest expression of literals and interpolated strings joined by `+`, in parentheses or not, and its value is read as one. In `"begin " + middle + " end"`, where `middle` is a variable, `"begin "` and `" end"` are strings of their own.
+- Escapes are applied: `\n` ends a line, and `{{` is `{`. A raw string's indentation is removed. The value is split into lines at each line break, and each line is tested without the whitespace at its ends. A blank line is never flagged.
+- Each hole, as in `{name}`, is one character that `*` and `?` match and no other character of G does. So `"|*|"` matches `| {a} | {b} |`, and a line that starts with a hole matches no G that starts with a character other than `*` or `?`.
+- G is a glob (section 2.6): `*` matches any run of characters, `?` one, and case counts. Globs joined by `|`, as in `"http://*"|"https://*"`, are alternatives. G holds no line break, and is not empty.
+- A `const string` is text where its literal is written. Where the constant is used, as in `$"{Row}"`, it is a hole.
+- `inside` and `not inside` test where the string is written, `expression` included. `via M` holds when the string is an argument of M, past implicit conversions, parentheses and the conversion to an interpolated string handler.
+- An unindented `where` holds only `custom=` filters, whose method takes a `StringContent` (section 6.14). Any other filter is an error, since a line has no symbol.
+- It reports at the literal, or at the interpolated string's text part, that the line starts in, once for each place and rule: two lines that match in one literal give one diagnostic. A line made only of holes reports at its first hole.
+- `{content}` prints the line, each hole as `{…}`. `{symbol}` and `{name}` are errors.
+- A `string_content` occurrence has no derived fix, and `substitute` isn't supported for one (NOSFY002). `custom` fixes work.
+- `forbid string_content` with neither a glob nor an unindented `where` is an error. With a `where` and no glob, every line is tested, as with `"*"`. `on` is an error, since a string is not a declaration. `require string_content` is an error.
+
+#### 5.3.12 `type C` and `return C`
 
 ```text
 typeset UniqueKeyType = string|enum
@@ -1030,7 +1056,7 @@ rule KEY001 "A unique key is a string or an enum"
 - `require type` and `require return` need `on`.
 - A `type` or `return` occurrence has no derived fix.
 
-#### 5.3.12 Which declarations can have a part
+#### 5.3.13 Which declarations can have a part
 
 `forbid` with no `on` flags the part on any declaration that can have it. `require` tests only the declarations that can have it:
 
@@ -1047,7 +1073,7 @@ rule KEY001 "A unique key is a string or an enum"
 
 An effect whose `on` lines, with the `is=`, `base=` and `parameters=` filters and selectors of its `where` lines, show that no declaration can have the part is an error, as in `require modifier sealed` with `on namespace`. The same holds for `forbid modifier`, for a `file` occurrence, for `base` on enums, delegates or members, and for `type` and `return`.
 
-#### 5.3.13 Where diagnostics are reported
+#### 5.3.14 Where diagnostics are reported
 
 | Occurrence | `forbid` | `require` |
 | --- | --- | --- |
@@ -1055,6 +1081,7 @@ An effect whose `on` lines, with the `is=`, `base=` and `parameters=` filters an
 | `conversion` | The converted value. For a cast or `as`, its operand. For an extension method's receiver, the method's name. | |
 | `value` | The value | |
 | `nameof` | The whole `nameof(…)` | |
+| `string_content` | The literal, or the interpolated string's text part, that the line starts in | |
 | `attribute A` | The attribute | The declaration's identifier |
 | `modifier K` | The keyword | The declaration's identifier |
 | `access A` | | The declaration's identifier |
@@ -1072,7 +1099,7 @@ Clause words say where the occurrence is. Each clause is a line under the verb. 
 | `on D` | The owning declaration matches D | Alternatives (OR) | The owning declaration | Declaration parts. Required in `require` |
 | `inside D` | A declaration around the occurrence matches D | Each holds (AND), each for its own declaration | Each declaration around the occurrence, one at a time | All |
 | `not inside D` | No declaration around the occurrence matches D | Each holds: none of them is around | Each declaration around the occurrence, one at a time | All |
-| `via M`, `not via M` | The value is (or isn't) passed to a member matching M | Each holds | The method, constructor, indexer or delegate | `reference`, `conversion`, `value`, `nameof` |
+| `via M`, `not via M` | The value is (or isn't) passed to a member matching M | Each holds | The method, constructor, indexer or delegate | `reference`, `conversion`, `value`, `nameof`, `string_content` |
 | `where F` | The subject passes F | Each holds (AND) | (none: `where` doesn't switch the subject) | All |
 | `not where F` | The subject fails F | Each holds: the subject matches none of the lines | (none) | All |
 
@@ -1161,13 +1188,13 @@ forbid conversion any(System.Linq.IQueryable) to any(System.Collections.IEnumera
     not via System.Linq.Queryable.*
 ```
 
-`via M` holds when the value is an argument of a method, constructor, indexer or delegate that matches M. An extension method's receiver is its first argument, so `db.Orders.ToList()` goes via `System.Linq.Enumerable.ToList`. For a reference, the value is the one the reference reads, as `System.DateTime.Now` is an argument in `Log(System.DateTime.Now)`. For a `nameof`, it is the largest constant expression around it (section 5.3.10). `not via M` holds when `via M` doesn't.
+`via M` holds when the value is an argument of a method, constructor, indexer or delegate that matches M. An extension method's receiver is its first argument, so `db.Orders.ToList()` goes via `System.Linq.Enumerable.ToList`. For a reference, the value is the one the reference reads, as `System.DateTime.Now` is an argument in `Log(System.DateTime.Now)`. For a `nameof`, it is the largest constant expression around it (section 5.3.10). For a line of string content, it is the whole string (section 5.3.11). `not via M` holds when `via M` doesn't.
 
 Edge cases:
 
 - A value that isn't an argument, as in an assignment, a return, a cast, a `foreach` or a spread, goes via nothing: `via M` doesn't hold and `not via M` does.
 - An attribute's constructor arguments count. A property an attribute sets, as in `[Derived(Name = "Card")]`, and an element of a `params` array go via nothing.
-- `via` and `not via` apply to `reference`, `conversion`, `value` and `nameof` only. With a declaration part they are an error.
+- `via` and `not via` apply to `reference`, `conversion`, `value`, `nameof` and `string_content` only. With a declaration part they are an error.
 - M is a symbol test, as in `via System.String.Join|constructor`, and the `where` lines under it filter the member.
 
 #### 5.4.4 `where`
@@ -1190,6 +1217,7 @@ A `where` line holds filters (section 7), and all of them hold for its subject. 
 | `forbid conversion` | The value's type |
 | `forbid value` | The value's type |
 | `forbid nameof` | The named symbol |
+| `forbid string_content` | The line, with `custom=` only |
 
 `not where F` holds when the subject fails the line F as a whole (section 7.3).
 
@@ -1197,11 +1225,11 @@ Edge cases:
 
 - An unindented `where` comes after every clause. A `where` between two clauses at their indentation is an error that asks to indent it under the clause it filters, or move it last.
 - For a declaration part, an unindented `where` is allowed only when `on` is the only clause word. With `inside` or `via` beside it, it is an error that asks to indent it under the clause it filters.
-- For `reference`, `conversion`, `value` and `nameof`, the main subject has no clause of its own, so an unindented `where` is allowed with any clauses.
+- For `reference`, `conversion`, `value`, `nameof` and `string_content`, the main subject has no clause of its own, so an unindented `where` is allowed with any clauses.
 - `not where` follows the same placement rules as `where`.
 - A `where` line has no lines indented under it. More filters go on the same line or on a second `where` line, which also holds.
 - A name alone after `where` is a declared selector's (section 6.15). Any other bare word is an error: a kind suggests `is=`, a keyword such as `static` or `public` suggests `modifier=` or `access=`, and a name that no selector has says so.
-- A `custom=` that takes a `Reference` goes only in an unindented `where` of a reference or a `nameof` (section 6.14).
+- A `custom=` that takes a `Reference` goes only in an unindented `where` of a reference or a `nameof`, and one that takes a `StringContent` only in an unindented `where` of `string_content` (section 6.14).
 
 ### 5.5 Subjects at a glance
 
@@ -1209,6 +1237,7 @@ Edge cases:
 | --- | --- |
 | `reference C`, and an unindented `where` | The referenced symbol |
 | `nameof C`, and an unindented `where` | The named symbol |
+| `string_content "G"`, and an unindented `where` | The line |
 | `conversion C1 to C2` | C1, and an unindented `where`: the value's type. C2: the type it converts to |
 | `require base C` | Each base type of the declaration |
 | `on D`, a `where` under it, and an unindented `where` of a part | The owning declaration |
@@ -1689,6 +1718,8 @@ forbid reference System.Threading.Tasks.Task<_>.Result|System.Threading.Tasks.Ta
 | `static Func<ISymbol, bool> M(Compilation compilation)` | A symbol, with setup once per compilation |
 | `static bool M(Reference reference)` | An occurrence |
 | `static Func<Reference, bool> M(Compilation compilation)` | An occurrence, with setup |
+| `static bool M(StringContent content)` | A line of string content |
+| `static Func<StringContent, bool> M(Compilation compilation)` | A line of string content, with setup |
 
 `custom=M` picks its subject from M's parameter type. Each position accepts a set of types:
 
@@ -1699,12 +1730,15 @@ forbid reference System.Threading.Tasks.Task<_>.Result|System.Threading.Tasks.Ta
 | A `where` under `on`, `inside`, `not inside`, `via`, `not via` | `ISymbol` |
 | An unindented `where` of a declaration part | `ISymbol` |
 | A selector | `ISymbol` |
+| An unindented `where` of `forbid string_content` | `StringContent` |
 
 `Nosfy.Engine.Reference` has `Symbol`, `Syntax`, `SemanticModel`, `Operation`, `Site` (the declaration the reference is written in or attached to) and `CancellationToken`.
 
+`Nosfy.Engine.StringContent` has `Line` (the line without the whitespace at its ends, each hole as `StringContent.Hole`), `Holes` (the line's holes, in order), `Syntax` (the whole string), `Operation`, `Location` (where the rule reports), `SemanticModel` and `CancellationToken`.
+
 Edge cases:
 
-- No method of that name, or no overload with one of the four signatures, is an error.
+- No method of that name, or no overload with one of the six signatures, is an error.
 - `custom=M` resolves to exactly one overload among the types its position accepts. Overloads for both `ISymbol` and `Reference`, where the position accepts both, are an error: `'custom=M' has overloads for ISymbol and Reference, and here it could call either; keep one, or give them different names`.
 - A method that takes a `Reference` in a position that accepts only `ISymbol` is an error that says what the position tests, as in `'custom=InAsync' takes a Reference; a selector tests a symbol, so it takes an ISymbol`.
 - A `custom=` that takes a `Reference` can't be a side of `or`, since it would stop the analyzer narrowing by name. It may follow `not`.
@@ -1836,7 +1870,8 @@ A message is a string with placeholders. Each placeholder has one meaning:
 | `{file}` | The document's file name | `file=` |
 | `{from}`, `{to}` | A conversion's source and target types | `conversion` |
 | `{expected}` | What a `require` asks for: the name or file name that would pass, the keyword, the attribute, or the base type (in C# form when it is one name, as in `Contoso.IHandler<Contoso.Command, _>`, and otherwise its alternatives as written, joined by "or") | `require`, and the title of a fix derived from `forbid name_prefix` or `forbid name_suffix` |
-| `{name}` | The simple name of `{declaration}` or `{symbol}` | Every rule but `conversion` and `value` |
+| `{name}` | The simple name of `{declaration}` or `{symbol}` | Every rule but `conversion`, `value` and `string_content` |
+| `{content}` | The flagged line, each hole as `{…}` | `string_content` |
 | `{$T}` | The type `$T` is bound to | Effects that bind `$T` |
 
 `{symbol}`, `{declaration}`, `{member}`, `{from}`, `{to}` and `{$T}` write a symbol in full, as the C# compiler's messages do: `Contoso.App.Checkout.Total(Contoso.Infra.Store)`. A parameter, local or type parameter is written by its name.
@@ -2146,6 +2181,7 @@ Occurrence      ::= 'reference' Subjects?
                   | 'conversion' Subjects 'to' Subjects
                   | 'value' Subjects?
                   | 'nameof' Subjects?
+                  | 'string_content' Literals?
                   | Part
 Part            ::= NameSubject+
                   | 'modifier' Modifiers
@@ -2392,7 +2428,11 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | A clause in the middle of a line, or under another clause's line | NOSFY001 | `'inside' is a clause, so it goes on a line of its own, indented under the verb`; for `where`, `'where' starts a line of its own, indented under the clause it filters, or under the verb to filter the occurrence` |
 | A clause outside an effect | NOSFY001 | `'inside' is a clause of an effect, so it goes under 'forbid' or 'require', indented` |
 | `outside D` | NOSFY001 | `Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found identifier 'outside'` |
-| `require reference`, `require conversion`, `require value` or `require nameof` | NOSFY003 | `A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report references, write 'forbid reference …'`; for `require value`, `to report values, write 'forbid value …'`; for `require nameof`, `to report nameof expressions, write 'forbid nameof …'` |
+| `require reference`, `require conversion`, `require value`, `require nameof` or `require string_content` | NOSFY003 | `A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report references, write 'forbid reference …'`; for `require value`, `to report values, write 'forbid value …'`; for `require nameof`, `to report nameof expressions, write 'forbid nameof …'`; for `require string_content`, `to report lines of strings, write 'forbid string_content "G"'` |
+| `forbid string_content` with neither a glob nor an unindented `where` | NOSFY003 | `'forbid string_content' doesn't say which lines; give a glob that a line matches, as in 'forbid string_content "\|*\|"', test each line with an unindented 'where custom=', or write "*" for every line` |
+| An empty `string_content` glob, or one with a line break | NOSFY003 | `A 'string_content' glob needs text to match, as in "\|*\|"; an empty line is never flagged`; with a line break, `A 'string_content' glob matches one line, so it holds no line break; for each line, use a 'case'` |
+| A filter other than `custom=` in an unindented `where` of `string_content` | NOSFY003 | `A line of string content has no symbol, so its unindented 'where' takes only 'custom=', whose method takes a StringContent` |
+| `on` with `string_content` | NOSFY003 | `'on' tests the declaration that owns a part, such as a modifier; a line of string content is tested by its glob, and where the string is written by 'inside', 'not inside' or 'via'` |
 | `require` without `on` | NOSFY003 | `A 'require' needs 'on' to say which declarations must have 'modifier=sealed', as in 'require modifier sealed' with 'on class' under it` |
 | `on` with `reference`, `conversion` or `nameof` | NOSFY003 | `'on' tests the declaration that owns a part, such as a modifier; a reference's symbol is tested on its line and by the unindented 'where' lines, and where it is written by 'inside' or 'not inside'` |
 | `not on D` | NOSFY003 | `'on' lines are alternatives, so 'not' can't go before one; write 'not where is=method'` |

@@ -1,0 +1,13 @@
+reported STC001 (warning) (21,30): '--|:-:'
+  21 |             string Table = [|"a | b\n--|:-:"|];
+     |                              ^^^^^^^^^^^^^^^
+
+reported STC002 (warning) (35,66): '{…} {…}'
+  35 |             string Both(string first, string last) => $"{first}[| |]{last}";
+     |                                                                  ^
+
+reported STC003 (warning) (47,30): 'not', and a custom beside a clause
+  47 |             string Short = [|"short"|];
+     |                              ^^^^^^^
+
+Examples: 3 passed, 0 failed.

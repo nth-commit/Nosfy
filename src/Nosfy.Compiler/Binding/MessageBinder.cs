@@ -21,7 +21,7 @@ namespace Nosfy.Compiler.Binding
         };
 
         /// <summary>The placeholders whose meaning depends on the effect; <see cref="ResolveVariables"/> numbers them.</summary>
-        private static readonly string[] Named = { "symbol", "declaration", "attribute", "modifier", "file", "type", "base", "from", "to", "expected", "name" };
+        private static readonly string[] Named = { "symbol", "declaration", "attribute", "modifier", "file", "type", "base", "from", "to", "expected", "name", "content" };
 
         /// <summary>
         /// Turns a message with {name} placeholders into a string.Format pattern, doubling every
@@ -132,7 +132,8 @@ namespace Nosfy.Compiler.Binding
             var reference = effect is BoundForbidUse or BoundForbidNameof;
             var conversion = effect is BoundForbidConversion;
             var value = effect is BoundForbidValue;
-            var part = !reference && !conversion && !value;
+            var content = effect is BoundForbidStringContent;
+            var part = !reference && !conversion && !value && !content;
             return name switch
             {
                 "symbol" when reference || value => 0,
@@ -144,7 +145,8 @@ namespace Nosfy.Compiler.Binding
                 "file" when effect is BoundForbidFile or BoundRequireFile => 1,
                 "type" when effect is BoundDeclaredType => 1,
                 "base" when effect is BoundForbidBase => 1,
-                "name" when !conversion && !value => 5,
+                "content" when content => 1,
+                "name" when !conversion && !value && !content => 5,
                 "expected" => ExpectedSlot(effect, derived) ?? 4,
                 _ => null,
             };
@@ -161,6 +163,7 @@ namespace Nosfy.Compiler.Binding
             "file" => "the document a 'file' effect checks",
             "type" => "the type a 'type' or 'return' effect checks",
             "base" => "the base type a 'forbid base' flags",
+            "content" => "the line a 'string_content' effect flags",
             _ => "the simple name of the flagged symbol or declaration",
         };
 

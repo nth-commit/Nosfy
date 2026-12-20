@@ -63,6 +63,8 @@ namespace Nosfy.Compiler.Binding
                         return Fail<BoundFixAction>(Error(title.Span, "A 'forbid base' rule has no fix of its own; write the fix's actions on lines under 'fix'"));
                     case BoundForbidValue:
                         return Fail<BoundFixAction>(Error(title.Span, "A 'forbid value' rule has no fix of its own; write the fix's actions on lines under 'fix'"));
+                    case BoundForbidStringContent:
+                        return Fail<BoundFixAction>(Error(title.Span, "A 'forbid string_content' rule has no fix of its own; write the fix's actions on lines under 'fix'"));
                     case BoundForbidConversion:
                         return Fail<BoundFixAction>(Error(title.Span, "A 'forbid conversion' rule has no fix of its own; write the fix's actions on lines under 'fix'"));
                     case BoundDeclaredType { Returns: var returns, Require: var required }:
@@ -252,6 +254,8 @@ namespace Nosfy.Compiler.Binding
                         return Fail<BoundFixAction>(Error(span, $"'substitute' replaces a flagged reference or renames a flagged declaration, and this rule flags {EffectBinder.Flags(flagged)}"));
                     case BoundForbidConversion:
                         return Fail<BoundFixAction>(NotSupported(span, "'substitute' for a rule that flags conversions", "write the change in C#, as a 'custom' fix"));
+                    case BoundForbidStringContent:
+                        return Fail<BoundFixAction>(NotSupported(span, "'substitute' for a rule that flags lines of string content", "write the change in C#, as a 'custom' fix"));
                     case var bound when bound.Value is not (BoundForbidUse or BoundForbidNameof):
                         return BindRename(template, effect);
                 }

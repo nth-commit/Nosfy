@@ -1,0 +1,37 @@
+error NOSFY003 (4,13): A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report lines of strings, write 'forbid string_content "G"'
+   4 |     require string_content "x"
+     |             ^^^^^^^^^^^^^^
+
+error NOSFY003 (8,12): 'forbid string_content' doesn't say which lines; give a glob that a line matches, as in 'forbid string_content "|*|"', test each line with an unindented 'where custom=', or write "*" for every line
+   8 |     forbid string_content
+     |            ^^^^^^^^^^^^^^
+
+error NOSFY003 (11,27): A 'string_content' glob needs text to match, as in "|*|"; an empty line is never flagged
+  11 |     forbid string_content " "
+     |                           ^^^
+
+error NOSFY003 (15,9): 'on' tests the declaration that owns a part, such as a modifier; a line of string content is tested by its glob, and where the string is written by 'inside', 'not inside' or 'via'
+  15 |         on method
+     |         ^^
+
+error NOSFY003 (19,9): A line of string content has no symbol, so its unindented 'where' takes only 'custom=', whose method takes a StringContent
+  19 |         where is=class
+     |         ^^^^^
+
+error NOSFY003 (22,13): '{symbol}' prints the symbol a 'reference' refers to, and this message is for a rule that flags lines of string content
+  22 |     message "{symbol} {name}"
+     |             ^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (22,13): '{name}' prints the simple name of the flagged symbol or declaration, and this message is for a rule that flags lines of string content
+  22 |     message "{symbol} {name}"
+     |             ^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (28,9): A 'forbid string_content' rule has no fix of its own; write the fix's actions on lines under 'fix'
+  28 |     fix "Remove it"
+     |         ^^^^^^^^^^^
+
+error NOSFY003 (31,27): A 'string_content' glob matches one line, so it holds no line break; for each line, use a 'case'
+  31 |     forbid string_content "a\nb"
+     |                           ^^^^^^
+
+No analyzer generated.

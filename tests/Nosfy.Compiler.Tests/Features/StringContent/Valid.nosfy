@@ -1,0 +1,127 @@
+target "net8.0"
+
+prelude ```
+    using System.Runtime.CompilerServices;
+    using System.Text;
+
+    namespace Contoso
+    {
+        public readonly struct Markdown
+        {
+            public static Markdown Of(Handler text) => default;
+            public static Markdown Table(string[] columns, string[][] rows) => default;
+            public static Markdown Plain(string text) => default;
+
+            [InterpolatedStringHandler]
+            public ref struct Handler
+            {
+                private readonly StringBuilder _text;
+                public Handler(int literalLength, int formattedCount) => _text = new StringBuilder();
+                public void AppendLiteral(string text) => _text.Append(text);
+                public void AppendFormatted<T>(T value) => _text.Append(value);
+            }
+        }
+
+        public static class Log
+        {
+            public static void Write(string text) { }
+        }
+
+        public partial class Settings { }
+    }
+    ```
+
+rule STV001 "Every line that holds a word"
+    message "{member} writes '{content}'"
+    forbid string_content "*TODO*"
+
+    example ```
+        class Uses
+        {
+            const string Note = [|"TODO: name"|];
+            string Run(int count) => $"[|TODO |]{count}" + " done";
+            char Letter() => 'T';
+        }
+        ```
+
+    nonexample ```
+        class Uses
+        {
+            // TODO: a comment is no string
+            string Run() => nameof(Run) + "todo";
+        }
+        ```
+
+rule STV002 "Table rows through Markdown.Of"
+    message "{member} writes a table row '{content}'; build it with Markdown.Table"
+    forbid string_content "|*|"
+        via Contoso.Markdown.Of
+
+    example ```
+        using Contoso;
+
+        class Uses
+        {
+            Markdown Plan(string a, string b) => Markdown.Of($"Saves {a}[|.\n| Name | Qty |\n|---|---|\n| |]{a} | {b} |");
+            Markdown Row(string a, string b) => Markdown.Of($"[|| |]{a} | {b} |");
+        }
+        ```
+
+    nonexample ```
+        using Contoso;
+
+        class Uses
+        {
+            const string Row = "| x | y |";
+            Markdown Prose(string a) => Markdown.Of($"Pick a | b for {a}.");
+            Markdown Table(string[] c, string[][] r) => Markdown.Of($"Rows:\n{Markdown.Table(c, r)}");
+            Markdown Value(string row) => Markdown.Of($"Row: {row}");
+            Markdown Const() => Markdown.Of($"{Row}");
+            string Plain() => "| x | y |";
+            void Write() => Log.Write("| x | y |");
+        }
+        ```
+
+rule STV003 "Glob alternatives, and holes matched by '*' and '?'"
+    message "'{content}'"
+    forbid string_content "http://*"|"?=?"
+
+    example ```
+        class Uses
+        {
+            string Url(string host) => $"[|http://|]{host}/";
+            string Pair(int a, int b) => $"{a}[|=|]{b}";
+        }
+        ```
+
+    nonexample ```
+        class Uses
+        {
+            string Url() => "https://contoso.com";
+            string Pair(int a) => $"{a} = 1";
+        }
+        ```
+
+rule STV004 "Inside a declaration"
+    forbid string_content "*secret*"
+        inside Contoso.Settings
+
+    example ```
+        namespace Contoso
+        {
+            partial class Settings { string Key = [|"the secret"|]; }
+            class Other { string Key = "the secret"; }
+        }
+        ```
+
+rule STV005 "Not via a member"
+    forbid string_content "SELECT *"
+        not via Contoso.Log.Write
+
+    example ```
+        class Uses
+        {
+            string Query = [|"SELECT * FROM Orders"|];
+            void Run() => Contoso.Log.Write("SELECT * FROM Orders");
+        }
+        ```

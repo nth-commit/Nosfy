@@ -1,0 +1,31 @@
+target "net8.0"
+
+rule STX001 "A 'require string_content'"
+    require string_content "x"
+        on class
+
+rule STX002 "No glob, and no where"
+    forbid string_content
+
+rule STX003 "An empty glob"
+    forbid string_content " "
+
+rule STX004 "'on' with a line of string content"
+    forbid string_content "x"
+        on method
+
+rule STX005 "A filter other than 'custom='"
+    forbid string_content "x"
+        where is=class
+
+rule STX006 "A placeholder a line has nothing for"
+    message "{symbol} {name}"
+    forbid string_content "x"
+
+rule STX007 "A derived fix"
+    forbid string_content "x"
+
+    fix "Remove it"
+
+rule STX008 "A glob with a line break"
+    forbid string_content "a\nb"

@@ -27,6 +27,7 @@ namespace Nosfy.Compiler.Binding
             BoundForbidConversion => "conversions",
             BoundForbidValue => "values",
             BoundForbidNameof => "nameof expressions",
+            BoundForbidStringContent => "lines of string content",
             BoundForbidBase => "the base types declarations have",
             BoundForbidAttribute => "attributes",
             BoundForbidModifier => "modifiers",
@@ -52,6 +53,7 @@ namespace Nosfy.Compiler.Binding
             NosfyGrammar.PartSyntax { Choice.Value: NosfyGrammar.ReturnPartPartSyntax } => "a return type",
             NosfyGrammar.ValueOccurrenceOccurrenceSyntax => "a value",
             NosfyGrammar.NameofOccurrenceOccurrenceSyntax => "a nameof",
+            NosfyGrammar.StringContentOccurrenceOccurrenceSyntax => "a line of string content",
             _ => "an occurrence",
         };
 
@@ -133,6 +135,7 @@ namespace Nosfy.Compiler.Binding
                 NosfyGrammar.PartSyntax part => BindPart(occurrence, verbToken, require, part, clauses, problems),
                 NosfyGrammar.ValueOccurrenceOccurrenceSyntax value => BindValue(verbToken, require, value, clauses, problems),
                 NosfyGrammar.NameofOccurrenceOccurrenceSyntax nameOf => BindNameof(verbToken, require, nameOf, clauses, problems),
+                NosfyGrammar.StringContentOccurrenceOccurrenceSyntax content => BindStringContent(verbToken, require, content, clauses, problems),
                 _ => Fail<BoundEffect>(problems),
             };
         }
@@ -295,6 +298,87 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>
+        /// `forbid string_content "G"`: the globs test each line of a string's contents, and the
+        /// clauses where the string is. The unindented `where` lines hold only `custom=` filters,
+        /// which take a StringContent.
+        /// </summary>
+        private Bound<BoundEffect> BindStringContent(Token verb, bool require, NosfyGrammar.StringContentOccurrenceOccurrenceSyntax content, Clauses clauses, List<Problem> problems)
+        {
+            var word = FirstToken(content.Node).Span;
+            if (require)
+            {
+                return Fail<BoundEffect>(problems.Append(Error(word, "A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report lines of strings, write 'forbid string_content \"G\"'")));
+            }
+
+            if (content.Literals == null && clauses.Wheres.Count == 0)
+            {
+                return Fail<BoundEffect>(problems.Append(Error(word, "'forbid string_content' doesn't say which lines; give a glob that a line matches, as in 'forbid string_content \"|*|\"', test each line with an unindented 'where custom=', or write \"*\" for every line")));
+            }
+
+            // Without a glob, the unindented 'where' lines alone say which lines, as for 'forbid reference'.
+            var globs = new List<string>();
+            if (content.Literals == null)
+            {
+                globs.Add("*");
+            }
+
+            foreach (var token in content.Literals?.Strings ?? [])
+            {
+                var glob = token.Text;
+                if (glob.Trim().Length == 0)
+                {
+                    problems.Add(Error(token.Span, "A 'string_content' glob needs text to match, as in \"|*|\"; an empty line is never flagged"));
+                }
+                else if (glob.IndexOf('\n') >= 0)
+                {
+                    problems.Add(Error(token.Span, "A 'string_content' glob matches one line, so it holds no line break; for each line, use a 'case'"));
+                }
+                else
+                {
+                    globs.Add(glob.Trim());
+                }
+            }
+
+            foreach (var where in clauses.Wheres)
+            {
+                if (!OnlyCustom(where.Filters))
+                {
+                    problems.Add(Error(Head(where.Node), "A line of string content has no symbol, so its unindented 'where' takes only 'custom=', whose method takes a StringContent"));
+                }
+            }
+
+            var places = BindPlaces(clauses.Places, "a line of string content", allowVia: true, allowExpression: true);
+            problems.AddRange(places.Problems);
+            if (problems.HasErrors() || !places.HasValue)
+            {
+                return Fail<BoundEffect>(problems);
+            }
+
+            var filters = Conditions.BindWheres(clauses.Wheres, CustomPlace.StringContentLine);
+            problems.AddRange(filters.Problems);
+            if (!filters.HasValue)
+            {
+                return Fail<BoundEffect>(problems);
+            }
+
+            var predicate = All(filters.Value.Concat(places.Value).Select(p => (BoundPredicate?)p).ToArray());
+            CheckVariables(verb.Text, content.Node, clauses, null, problems);
+            return problems.HasErrors()
+                ? Fail<BoundEffect>(problems)
+                : Bound<BoundEffect>.Of(new BoundForbidStringContent(globs.ToImmutableArray(), predicate)).With(problems);
+
+            static bool OnlyCustom(NosfyGrammar.FiltersSyntax? filters) =>
+                filters != null && filters.FilterChains.All(chain => chain.Filters.All(IsCustom));
+
+            static bool IsCustom(NosfyGrammar.FilterSyntax filter) => filter.Choice?.Value switch
+            {
+                NosfyGrammar.CustomFilterFilterSyntax => true,
+                NosfyGrammar.NotFilterFilterSyntax { Filter: { } inner } => IsCustom(inner),
+                _ => false,
+            };
+        }
+
+        /// <summary>
         /// An error for alternatives joined by `or` on an occurrence's or clause's line, where `|`
         /// joins them and `or` joins filters; null when there is no `or`.
         /// </summary>
@@ -382,6 +466,11 @@ namespace Nosfy.Compiler.Binding
             switch (clause.ClauseWord)
             {
                 case NosfyGrammar.ClauseWord.On:
+                    if (occurrence == "a line of string content")
+                    {
+                        return Fail<BoundPredicate>(Error(word, "'on' tests the declaration that owns a part, such as a modifier; a line of string content is tested by its glob, and where the string is written by 'inside', 'not inside' or 'via'"));
+                    }
+
                     return Fail<BoundPredicate>(Error(word, occurrence is "a reference" or "a nameof"
                         ? $"'on' tests the declaration that owns a part, such as a modifier; {occurrence}'s symbol is tested on its line and by the unindented 'where' lines, and where it is written by 'inside' or 'not inside'"
                         : $"'on' tests the declaration that owns a part, such as a modifier; {occurrence}'s types are tested on its line, and where it is written by 'inside' or 'not inside'"));

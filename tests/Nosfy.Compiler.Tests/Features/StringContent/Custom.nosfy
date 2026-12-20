@@ -1,0 +1,51 @@
+target "net8.0"
+
+prelude ```
+    namespace Contoso
+    {
+        public static class Log
+        {
+            public static void Write(string text) { }
+        }
+    }
+    ```
+
+rule STC001 "A delimiter row without outer pipes, with no glob"
+    message "'{content}'"
+    forbid string_content
+        where custom=DelimiterRow
+
+    example ```
+        class Uses
+        {
+            string Table = [|"a | b\n--|:-:"|];
+            string Prose = "a well-known word";
+        }
+        ```
+
+rule STC002 "A custom that sets up once, and reads the holes"
+    message "'{content}'"
+    forbid string_content "*"
+        where custom=StringHoles
+
+    example ```
+        class Uses
+        {
+            string Name(string first, int age) => $"{age}: {first}";
+            string Both(string first, string last) => $"{first}[| |]{last}";
+        }
+        ```
+
+rule STC003 "'not', and a custom beside a clause"
+    forbid string_content "*"
+        not via Contoso.Log.Write
+        not where custom=Long
+
+    example ```
+        class Uses
+        {
+            string Short = [|"short"|];
+            string Longer = "a line longer than twenty";
+            void Run() => Contoso.Log.Write("short");
+        }
+        ```

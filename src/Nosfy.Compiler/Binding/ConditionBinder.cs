@@ -648,7 +648,7 @@ namespace Nosfy.Compiler.Binding
             var accepts = CustomPlaces.Accepts(place);
             if (Session.Customs == null)
             {
-                return Of(new BoundCustomPredicate(name, CustomForm.Symbol, method.Span));
+                return Of(new BoundCustomPredicate(name, place == CustomPlace.StringContentLine ? CustomForm.StringContent : CustomForm.Symbol, method.Span));
             }
 
             var overloads = Session.Customs.Find(Session.AnalyzerType, name);
@@ -673,7 +673,7 @@ namespace Nosfy.Compiler.Binding
 
             if (fitting.Select(o => CustomPlaces.SubjectOf(o.Form!.Value)).Distinct().Count() > 1)
             {
-                return Fail<BoundPredicate>(Error(method.Span, $"'custom={name}' has overloads for ISymbol and Reference, and here it could call either; keep one, or give them different names"));
+                return Fail<BoundPredicate>(Error(method.Span, $"'custom={name}' has overloads for {string.Join(" and ", fitting.Select(o => CustomPlaces.TypeName(CustomPlaces.SubjectOf(o.Form!.Value))).Distinct())}, and here it could call either; keep one, or give them different names"));
             }
 
             if (fitting.Count > 1)
@@ -736,6 +736,9 @@ namespace Nosfy.Compiler.Binding
 
         /// <summary>A Reference: the occurrence itself.</summary>
         Reference,
+
+        /// <summary>A StringContent: a line of a string's contents.</summary>
+        StringContent,
     }
 
     /// <summary>Where a filter stands, which decides what a `custom=` there may take.</summary>
@@ -770,6 +773,9 @@ namespace Nosfy.Compiler.Binding
 
         /// <summary>A selector.</summary>
         Selector,
+
+        /// <summary>An unindented `where` under `forbid string_content`.</summary>
+        StringContentLine,
     }
 
     /// <summary>
@@ -782,7 +788,14 @@ namespace Nosfy.Compiler.Binding
 
         private static readonly ImmutableArray<CustomSubject> SymbolOrReference = ImmutableArray.Create(CustomSubject.Symbol, CustomSubject.Reference);
 
-        public static ImmutableArray<CustomSubject> Accepts(CustomPlace place) => place == CustomPlace.ReferenceLine ? SymbolOrReference : SymbolOnly;
+        private static readonly ImmutableArray<CustomSubject> StringContentOnly = ImmutableArray.Create(CustomSubject.StringContent);
+
+        public static ImmutableArray<CustomSubject> Accepts(CustomPlace place) => place switch
+        {
+            CustomPlace.ReferenceLine => SymbolOrReference,
+            CustomPlace.StringContentLine => StringContentOnly,
+            _ => SymbolOnly,
+        };
 
         /// <summary>Why a place takes what it does, for the error when a method takes something else.</summary>
         public static string Why(CustomPlace place) => place switch
@@ -796,14 +809,36 @@ namespace Nosfy.Compiler.Binding
             CustomPlace.Via => "under 'via' it tests the member the value is passed to, so it takes an ISymbol",
             CustomPlace.NotVia => "under 'not via' it tests the member the value is passed to, so it takes an ISymbol",
             CustomPlace.ConversionLine => "the lines of a 'conversion' test the value's type, so it takes an ISymbol",
+            CustomPlace.StringContentLine => "an unindented 'where' of 'string_content' tests the line, so it takes a StringContent",
             _ => "here it takes an ISymbol or a Reference",
         };
 
-        public static CustomSubject SubjectOf(CustomForm form) =>
-            form is CustomForm.Reference or CustomForm.ReferenceSetup ? CustomSubject.Reference : CustomSubject.Symbol;
+        public static CustomSubject SubjectOf(CustomForm form) => form switch
+        {
+            CustomForm.Reference or CustomForm.ReferenceSetup => CustomSubject.Reference,
+            CustomForm.StringContent or CustomForm.StringContentSetup => CustomSubject.StringContent,
+            _ => CustomSubject.Symbol,
+        };
 
-        public static string Parameter(CustomSubject subject) => subject == CustomSubject.Reference ? "Reference reference" : "ISymbol symbol";
+        public static string Parameter(CustomSubject subject) => subject switch
+        {
+            CustomSubject.Reference => "Reference reference",
+            CustomSubject.StringContent => "StringContent content",
+            _ => "ISymbol symbol",
+        };
 
-        public static string Article(CustomSubject subject) => subject == CustomSubject.Reference ? "a Reference" : "an ISymbol";
+        public static string TypeName(CustomSubject subject) => subject switch
+        {
+            CustomSubject.Reference => "Reference",
+            CustomSubject.StringContent => "StringContent",
+            _ => "ISymbol",
+        };
+
+        public static string Article(CustomSubject subject) => subject switch
+        {
+            CustomSubject.Reference => "a Reference",
+            CustomSubject.StringContent => "a StringContent",
+            _ => "an ISymbol",
+        };
     }
 }

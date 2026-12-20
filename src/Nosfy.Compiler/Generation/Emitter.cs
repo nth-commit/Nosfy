@@ -154,6 +154,7 @@ namespace Nosfy.Compiler.Generation
         {
             BoundForbidUse forbid => $"new {Engine}.ForbidUse({Predicate(forbid.Target)})",
             BoundForbidNameof forbid => $"new {Engine}.ForbidNameof({Predicate(forbid.Target)})",
+            BoundForbidStringContent forbid => $"new {Engine}.ForbidStringContent(new[] {{ {string.Join(", ", forbid.Globs.Select(g => Literal(g)))} }}, {Predicate(forbid.Occurrence)})",
             BoundForbidBase forbid => $"new {Engine}.ForbidBase({Predicate(forbid.Declaration)}, {Predicate(forbid.Type)})",
             BoundForbidValue forbid => $"new {Engine}.ForbidValue({Predicate(forbid.Type)}, {Predicate(forbid.Occurrence)})",
             BoundForbidConversion forbid => $"new {Engine}.ForbidConversion({Predicate(forbid.Source)}, {Predicate(forbid.Target)}, {Predicate(forbid.Occurrence)})",
@@ -218,6 +219,8 @@ namespace Nosfy.Compiler.Generation
             CustomForm.Symbol => "Custom",
             CustomForm.SymbolSetup => "CustomSetup",
             CustomForm.Reference => "CustomReference",
+            CustomForm.StringContent => "CustomStringContent",
+            CustomForm.StringContentSetup => "CustomStringContentSetup",
             _ => "CustomReferenceSetup",
         };
 

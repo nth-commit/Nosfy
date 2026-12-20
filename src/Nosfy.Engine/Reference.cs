@@ -76,6 +76,9 @@ namespace Nosfy.Engine
 
         public SyntaxNode Syntax { get; }
 
+        /// <summary>The line of string content under test, for `forbid string_content`; null at a reference or conversion.</summary>
+        public StringContent? Content { get; set; }
+
         public SemanticModel SemanticModel { get; }
 
         public CancellationToken CancellationToken { get; }
@@ -126,7 +129,8 @@ namespace Nosfy.Engine
         /// The method, constructor, indexer or delegate invoke method the value of a conversion or
         /// reference is an argument of, as written in source, past the implicit conversions and
         /// parentheses around it; an extension method's receiver is its first argument. For a
-        /// `nameof`, the value is the largest constant around it, as in `nameof(X) + "V1"`. Null for
+        /// `nameof`, the value is the largest constant around it, as in `nameof(X) + "V1"`. An
+        /// interpolated string passed to a handler parameter is that argument's value. Null for
         /// a value that isn't an argument.
         /// </summary>
         public ISymbol? Via
@@ -134,7 +138,7 @@ namespace Nosfy.Engine
             get
             {
                 var value = Operation is INameOfOperation nameOf && nameOf.Syntax == Syntax ? LargestConstant(nameOf) : Operation;
-                while (value?.Parent is IConversionOperation { IsImplicit: true } or IParenthesizedOperation)
+                while (value?.Parent is IConversionOperation { IsImplicit: true } or IParenthesizedOperation or IInterpolatedStringHandlerCreationOperation)
                 {
                     value = value.Parent;
                 }

@@ -47,7 +47,8 @@ Every rule is enabled by default. `.editorconfig` changes its severity like any 
 | `{file}` | `file=` effects: the document's file name |
 | `{from}`, `{to}` | Conversions: the value's type, and the type it converts to |
 | `{expected}` | What a `require` asks for: the name or file name that would pass (see [Names](names-and-files.md#expected)), the keyword, the attribute, or the base type, in C# form when it is one name, as in `Contoso.IHandler<Contoso.Command, _>`, and otherwise its alternatives as written, joined by "or", as in `Contoso.IHandler<_> or Contoso.IHandler<_, _>` |
-| `{name}` | The simple name of `{declaration}` or `{symbol}`. Not for conversions or values |
+| `{name}` | The simple name of `{declaration}` or `{symbol}`. Not for conversions, values or lines of string content |
+| `{content}` | `string_content`: the flagged line, each hole as `{…}` |
 | `{$T}` | For `require base` with a [type variable](#type-variables) `$T`: the type `$T` is bound to, in full |
 
 `{symbol}`, `{declaration}`, `{member}`, `{from}` and `{to}` write a symbol in full, as the C# compiler's own error messages do: `Contoso.App.Checkout.Total(Contoso.Infra.Store)`. A parameter, local or type parameter is written by its name alone.
@@ -124,6 +125,7 @@ The occurrence describes what the rule reports. It is one of these:
 | A reference | `reference` and a [symbol test](conditions.md#symbol-tests) of the referenced symbol: `reference System.Console`, `reference System.DateTime.Now\|System.DateTime.UtcNow`, `reference type`. `reference any` is every reference. `reference` alone takes its test from an unindented `where` | `forbid` |
 | A conversion | `conversion X to Y`. See [Conversions](#conversions) | `forbid` |
 | A `nameof` | `nameof`, or `nameof` and a symbol test of the symbol it names. See [nameof](#nameof) | `forbid` |
+| A line of a string | `string_content "G"`, a glob over one line of a string's contents. See [String content](#string-content) | `forbid` |
 | An attribute | `attribute=A`, one type test, as in `attribute=System.Obsolete` | `forbid`, `require` |
 | A modifier | `modifier=K`, one keyword | `forbid`, `require` |
 | An accessibility | `access=A`, one value | `require` |
@@ -203,7 +205,7 @@ require base Contoso.IHandler<_>|Contoso.IHandler<_, _>
 - When the kinds and names on `on` lines, with the `is=`, `base=` and `parameters=` filters and selectors in its `where` lines, show that none of the declarations can write the modifier, the rule is an error, as in `require modifier sealed` with `on namespace`. The same holds for `forbid modifier`, for a `file` occurrence on declarations that include no type, for `base` on declarations that include no class, struct or interface, and for `type` or `return` on declarations that hold or return no type.
 - A `base`, `type` or `return` part has no derived fix. `custom` fixes work.
 - `forbid base X` reports a class, struct or interface with a base matching X at any depth, once, at the base-list entry that brings X in. `{base}` names X, and the entry when X comes in through it: `Orders derives from ControllerBase, through Middle`. To allow one subclass of X and what derives from it, write `where not is=Sub` and `where not base=Sub` under `on`.
-- `type C` and `return C` test the type a declaration holds or returns, at the type as written, once per declaration: `int?` is one place, and `var` reports at `var`. `{type}` prints the type. See [spec §5.3.11](spec.md#5311-type-c-and-return-c).
+- `type C` and `return C` test the type a declaration holds or returns, at the type as written, once per declaration: `int?` is one place, and `var` reports at `var`. `{type}` prints the type. See [spec §5.3.12](spec.md#5312-type-c-and-return-c).
 - A required type that the project can't have, as one from a library it doesn't reference, leaves the rule nothing to report, as an attribute type does.
 
 #### Type variables
@@ -268,7 +270,7 @@ forbid conversion any(System.Linq.IQueryable) to any(System.Collections.IEnumera
 - X and Y are type tests: `conversion class|interface to not(object)`. A type name is that type alone, so `any()` includes the types that derive from or implement it.
 - An unindented `where` filters the value's type, as X does. The other clauses test the place of the conversion: `inside`, `not inside`, `inside expression` and `not inside expression` apply where it occurs.
 - `via M` holds when the value is an argument of a method, constructor, indexer or delegate that matches M, tested on its own. An extension method's receiver is its first argument, so `db.Orders.ToList()` goes via `System.Linq.Enumerable.ToList`. A conversion that isn't an argument, as in an assignment, a return, a cast, a `foreach` or a spread, goes via nothing: `via M` doesn't hold for it and `not via M` does. Above, `not via System.Linq.Queryable.*` leaves alone the sequences that `Join`, `Union` and the other Queryable operators take as `IEnumerable<T>` and translate to SQL.
-- `via` belongs to a reference, a conversion, a value or a `nameof`. On a part it is an error. For a reference, `via M` holds when the value the reference reads is an argument of M, as `System.DateTime.Now` is in `Log(System.DateTime.Now)`.
+- `via` belongs to a reference, a conversion, a value, a `nameof` or a line of string content. On a part it is an error. For a reference, `via M` holds when the value the reference reads is an argument of M, as `System.DateTime.Now` is in `Log(System.DateTime.Now)`.
 - A conversion is any implicit or explicit conversion the compiler applies to a value whose type differs from its target type: an argument, an extension method's receiver, an assignment, a return, a cast, an initializer, a collection element. A `foreach` converts its collection to the type that declares the `GetEnumerator` it calls, and a spread in a collection expression, as in `[.. query]`, converts its operand the same way.
 - When the compiler stacks conversions on one value, the outermost one counts: its source is the value's own type.
 - A user-defined conversion is also a [reference](#what-counts-as-a-reference) to its operator.
@@ -293,6 +295,28 @@ forbid nameof
 - `nameof(T)` is also a [reference](#what-counts-as-a-reference) to `T`. It is not a value, so `forbid value string` skips it.
 - `nameof` belongs to `forbid`. In a `require` it is an error. `on` is an error too.
 
+## String content
+
+```text
+rule MD001 "Write markdown tables with Markdown.Table"
+    message "{member} writes the table row '{content}'; build it with Markdown.Table"
+
+    forbid string_content "|*|"
+        via Contoso.Markdown.Of
+```
+
+`forbid string_content "G"` flags each line of a string's contents that the glob G matches. The rule above flags `Markdown.Of($"| {a} | {b} |")`, where the pipes are written in the template, and leaves `Markdown.Of($"Pick a | b for {a}.")` alone.
+
+- Every form of string literal counts: regular, verbatim, raw, UTF-8, and the text parts of an interpolated string. Comments, `nameof` and `char` literals don't.
+- Literals and interpolated strings joined by `+` are one string. Escapes are applied, so `\n` ends a line and `{{` is `{`. Each line is tested without the whitespace at its ends, and a blank line is never flagged.
+- A hole, as in `{name}`, is one character that only `*` and `?` match. `"|*|"` matches `| {a} | {b} |`.
+- G is a glob: `*` matches any run of characters and `?` one. Alternatives go with `|`, as in `"http://*"|"https://*"`. Case counts.
+- A constant is text where its literal is written. Where it is used, as in `$"{Row}"`, it is a hole.
+- `inside` and `not inside` test where the string is written. `via M` holds when the string is an argument of M, through the conversion to an interpolated string handler too.
+- An unindented `where` takes only `custom=`, with a method that takes a [`StringContent`](custom.md#stringcontent). A glob can't say "only pipes, dashes and colons", so a GFM delimiter row without outer pipes, such as `--|:-:`, needs one. With a `where`, the glob may be left out: `forbid string_content` with `where custom=DelimiterRow` tests every line.
+- The rule reports at the literal, or at the text part of an interpolated string, that the line starts in. Two lines that match in one literal give one diagnostic.
+- `string_content` belongs to `forbid`. `require` and `on` are errors. It has no derived fix.
+
 ## Where diagnostics are reported
 
 | Occurrence | Location |
@@ -300,6 +324,7 @@ forbid nameof
 | Reference | The name. For a use without a name, the place the table above gives |
 | Conversion | The converted value. For a cast or `as`, its operand, as in `(IEnumerable<Order>)[|db.Orders|]`. For an extension method's receiver, the method's name, as in `db.Orders.[|ToList|]()` |
 | `nameof` | The whole `nameof(…)` |
+| Line of string content | The literal, or the interpolated string's text part, that the line starts in |
 | Attribute | The attribute (`forbid`), the declaration's identifier (`require`) |
 | Modifier | The keyword (`forbid`), the declaration's identifier (`require`) |
 | Name, file | The declaration's identifier |

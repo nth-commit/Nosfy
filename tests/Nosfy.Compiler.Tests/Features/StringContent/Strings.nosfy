@@ -1,0 +1,123 @@
+target "net8.0"
+
+prelude ```
+    using System;
+    using System.Linq;
+    using System.Linq.Expressions;
+
+    namespace Contoso
+    {
+        public static class Query
+        {
+            public static void Where(Expression<Func<string, bool>> test) { }
+        }
+    }
+    ```
+
+rule STS001 "Every form of string"
+    message "'{content}'"
+    forbid string_content "|*|"
+
+    example ```
+        using System;
+
+        class Uses
+        {
+            string Regular = [|"| a |"|];
+            string Verbatim = [|@"| a |"|];
+            string Raw = [|"""| a |"""|];
+            ReadOnlySpan<byte> Utf8() => [|"| a |"u8|];
+            string Interpolated(int a) => $@"[|| |]{a} |";
+            string RawInterpolated(int a) => $"""[|| |]{a} |""";
+        }
+        ```
+
+rule STS002 "Escapes are applied, and lines split at a line break"
+    message "'{content}'"
+    forbid string_content "{x}"|"tab*end"
+
+    example ```
+        class Uses
+        {
+            string Braces(int a) => $"[|{{x}}\n|]{a}";
+            string Escaped = [|"one\n{x}\ntwo"|];
+            string Tab = [|"tab\tend"|];
+        }
+        ```
+
+    nonexample ```
+        class Uses
+        {
+            string Braces(int a) => $"{{{a}}}";
+            string Unsplit = @"one\n{x}";
+        }
+        ```
+
+rule STS003 "Strings joined by '+' are one string, read as one value"
+    message "'{content}'"
+    forbid string_content "begin*end"
+
+    example ```
+        class Uses
+        {
+            string Joined = [|"begin "|] + ("middle " + "end");
+            string Mixed(int a) => [|"begin "|] + $"{a} end";
+        }
+        ```
+
+    nonexample ```
+        class Uses
+        {
+            string Split(string middle) => "begin " + middle + " end";
+        }
+        ```
+
+rule STS004 "A line without the whitespace at its ends; a blank line is never flagged"
+    message "'{content}'"
+    forbid string_content "x"|"*"
+
+    example ```
+        class Uses
+        {
+            string Lines() => [|"  x  \n\n   \n"|];
+        }
+        ```
+
+rule STS005 "Once per literal or text part, for the first line that matches"
+    message "'{content}'"
+    forbid string_content "row*"
+
+    example ```
+        class Uses
+        {
+            string Two = [|"row 1\nrow 2"|];
+            string Parts(int a) => $"[|row |]{a}[|\nrow |]{a}";
+        }
+        ```
+
+rule STS006 "A constant is flagged where its literal is written"
+    forbid string_content "*secret*"
+
+    example ```
+        class Uses
+        {
+            const string Constant = [|"a secret"|];
+            string Run() => Constant + " and more";
+            string Hole() => $"{Constant}";
+        }
+        ```
+
+rule STS007 "Inside an expression tree"
+    forbid string_content "*%*"
+        inside expression
+
+    example ```
+        using Contoso;
+
+        class Uses
+        {
+            void Run() => Query.Where(name => name.StartsWith([|"a%"|]));
+            bool Plain(string name) => name.StartsWith("a%");
+        }
+        ```
+
