@@ -71,7 +71,7 @@ A `where` line, and a selector's line of filters, have no lines indented under t
 With one filter on the line, the two mean the same: `not where is=nested` and `where not is=nested`. The docs write `where not` for a single filter. Several `not where` lines each hold, so each excludes what it matches:
 
 ```text
-require name_suffix "Async"
+require name_suffix="Async"
     on Awaitable
     not where is=TestMethod|**.Main
 ```
@@ -401,7 +401,7 @@ A `where` indented under a clause filters that clause's subject. A `where` at th
 - `not where` follows the same placement rules as `where`.
 
 ```text
-require name_case pascal_case
+require name_case=pascal_case
     on field
     on local
     where modifier=const

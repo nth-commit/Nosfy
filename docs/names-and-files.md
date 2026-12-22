@@ -4,16 +4,16 @@
 
 ```text
 rule NAM001 "Interfaces start with I"
-    require name_prefix "I" name_case pascal_case
+    require name_prefix="I" name_case=pascal_case
         on interface
 
 rule NAM002 "Boolean properties read as questions"
-    require name_prefix "Is"|"Has"|"Can" name_case pascal_case
+    require name_prefix="Is"|"Has"|"Can" name_case=pascal_case
         on property
         where type=bool
 
 rule NAM003 "No vague type names"
-    forbid name_word "Manager"|"Helper"|"Util"|"Utils"
+    forbid name_word="Manager"|"Helper"|"Util"|"Utils"
         on type
 ```
 
@@ -46,7 +46,7 @@ A name splits into words at underscores and other characters that are not letter
 
 `name_word=` compares words ordinally.
 
-`name_prefix=` and `name_suffix=` compare the text as written, so `forbid name_prefix "I"` holds for `Item`. Add a capitalization to compare words: `forbid name_prefix "I" name_case pascal_case` holds for `IOrder` and not for `Item`.
+`name_prefix=` and `name_suffix=` compare the text as written, so `forbid name_prefix="I"` holds for `Item`. Add a capitalization to compare words: `forbid name_prefix="I" name_case=pascal_case` holds for `IOrder` and not for `Item`.
 
 ### Capitalization
 
@@ -79,7 +79,7 @@ For `require` with name tests, `{expected}` is the name that would satisfy the r
 - A two-letter word in capitals stays so in `pascal_case` and `camel_case` when the name has small letters (`IOStream`), and not otherwise (`ORDER_ID` gives `OrderId`).
 - A name holds a prefix of its own when the prefix ends in a character that isn't a letter or digit, or a word of the name starts right after it. `Item` holds no prefix `"I"`, so it gives `IItem`. Likewise for a suffix.
 - With alternatives, `{expected}` takes the alternative the name holds, or else the first. A derived fix offers one code action per alternative.
-- `{expected}` in any other effect's message or fix title is an error, except in the title of a fix derived from `forbid name_prefix` or `forbid name_suffix`, where it is the name without the prefix or suffix. A `forbid name_case` or `forbid name_word` has no derived fix.
+- `{expected}` in any other effect's message or fix title is an error, except in the title of a fix derived from `forbid name_prefix=` or `forbid name_suffix=`, where it is the name without the prefix or suffix. A `forbid name_case` or `forbid name_word=` has no derived fix.
 
 ### Which names are tested
 

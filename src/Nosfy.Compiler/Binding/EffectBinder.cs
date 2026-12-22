@@ -711,15 +711,15 @@ namespace Nosfy.Compiler.Binding
             {
                 case NosfyGrammar.NamePartPartSyntax name:
                 {
-                    var facets = name.NameSubjects.Select(NameBinder.Of).ToList();
+                    var facets = name.Facets.Select(NameBinder.Of).ToList();
                     if (require && facets.FirstOrDefault(f => f.Name == "name_word") is { } word)
                     {
-                        return Fail<BoundEffect>(problems.Append(Error(word.Node.Span, "A 'require' with 'name_word' can't say which name would satisfy it; require a 'name_prefix' or 'name_suffix', or use 'name_word' in a 'forbid'")));
+                        return Fail<BoundEffect>(problems.Append(Error(word.Node.Span, "A 'require' with 'name_word=' can't say which name would satisfy it; require a 'name_prefix=' or 'name_suffix=', or use 'name_word=' in a 'forbid'")));
                     }
 
                     if (require && facets.FirstOrDefault(f => f.Name == "name") is { } whole)
                     {
-                        return Fail<BoundEffect>(problems.Append(Error(whole.Node.Span, "A 'require name' would give every declaration 'on' matches one name; use 'name' in a 'forbid', or require a 'name_prefix', 'name_suffix' or 'name_case'")));
+                        return Fail<BoundEffect>(problems.Append(Error(whole.Node.Span, "A 'require name=' would give every declaration 'on' matches one name; use 'name=' in a 'forbid', or require a 'name_prefix=', 'name_suffix=' or 'name_case='")));
                     }
 
                     var shape = NameBinder.BindNameShape(facets);

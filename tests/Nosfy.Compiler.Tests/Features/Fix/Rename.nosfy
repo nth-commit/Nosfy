@@ -4,7 +4,7 @@
 // A rename changes other documents, so fix-all leaves it out.
 
 rule REN001 "Awaitable methods end with Async"
-    require name_suffix "Async"
+    require name_suffix="Async"
         on method
         where return=any(System.Threading.Tasks.Task)
 

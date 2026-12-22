@@ -197,7 +197,7 @@ rule EF001 "Don't enumerate a query synchronously"
         not via System.Linq.Queryable.*
 
 rule STYLE003 "Awaitable methods end with Async"
-    require name_suffix "Async"
+    require name_suffix="Async"
         on Awaitable
         not where is=TestMethod|**.Main
 ```
@@ -359,7 +359,7 @@ Fixes have their own tests, which show the code a fix writes. See [Fixes](#fixes
 
 ### Fixes
 
-A `fix` is a code fix in the IDE's light bulb. A fix without actions is derived from the effect: `require modifier sealed` adds `sealed`, and `require name_suffix "Async"` renames across the solution.
+A `fix` is a code fix in the IDE's light bulb. A fix without actions is derived from the effect: `require modifier sealed` adds `sealed`, and `require name_suffix="Async"` renames across the solution.
 
 A fix holds its own examples. Each starts from code the rule reports, given inline or as `example N` for the rule's Nth example, and has a `becomes` block with the code the fix must produce:
 

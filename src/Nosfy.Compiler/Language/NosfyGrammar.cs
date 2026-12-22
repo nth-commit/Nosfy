@@ -52,7 +52,7 @@ namespace Nosfy.Compiler.Language
             Kind.Filters or Kind.FilterChain or Kind.Filter or Kind.FilterLine or Kind.SelectorItem => AFilter,
             Kind.Subjects => "a kind or a name, such as 'class' or 'Contoso.Domain.*'",
             Kind.SymbolTest or Kind.SymbolAlt => "a value, such as a kind, a name or 'any(System.Exception)'",
-            Kind.Occurrence => "what the effect flags: 'reference', 'conversion', 'value', 'nameof', 'string_content', 'counterpart', or a part of a declaration such as 'attribute', 'modifier', 'name_suffix', 'file', 'base', 'type' or 'return'",
+            Kind.Occurrence => "what the effect flags: 'reference', 'conversion', 'value', 'nameof', 'string_content', 'counterpart', or a part of a declaration such as 'attribute', 'modifier', 'name_suffix=', 'file', 'base', 'type' or 'return'",
             Kind.Part => "a part of a declaration: 'attribute', 'modifier', 'access', a name test such as 'name_suffix \"Async\"', 'file', 'base', 'type' or 'return'",
             Kind.EffectBlock => "the clauses, one per line, indented on the lines below",
             Kind.Clause or Kind.ClauseWord => "a clause: 'on', 'inside', 'not inside', 'via', 'not via', 'of' or 'where'",
@@ -378,7 +378,7 @@ namespace Nosfy.Compiler.Language
             {
                 "attribute" or "modifier" or "access" or "file" => $"'{key}' on the verb's line takes one value; for several, use a 'case' for each",
                 "base" or "type" or "return" => $"a part's alternatives are joined with '|', as in '{key} System.IDisposable|System.IAsyncDisposable'",
-                _ => "a part's alternatives are joined with '|', as in 'name_suffix \"Async\"|\"Task\"'",
+                _ => "a part's alternatives are joined with '|', as in 'name_suffix=\"Async\"|\"Task\"'",
             };
         }
 

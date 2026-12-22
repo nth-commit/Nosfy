@@ -93,7 +93,7 @@ rule EFF004 "An unindented 'where' narrows the occurrence, after the clauses"
         ```
 
 rule EFF005 "A kind on the clause's line, and filters under it"
-    require name_suffix "Async"
+    require name_suffix="Async"
         on method
             where return=any(System.Threading.Tasks.Task) not modifier=override
 

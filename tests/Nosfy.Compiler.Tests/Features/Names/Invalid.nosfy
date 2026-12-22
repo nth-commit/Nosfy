@@ -1,26 +1,26 @@
 rule NIN001 "Require a word"
-    require name_word "Order"
+    require name_word="Order"
         on class
 
 rule NIN002 "Two prefixes"
-    require name_prefix "I" name_prefix "T"
+    require name_prefix="I" name_prefix="T"
         on interface
 
 rule NIN003 "Two cases"
-    forbid name_case pascal_case name_case camel_case
+    forbid name_case=pascal_case name_case=camel_case
         on class
 
 rule NIN004 "An empty prefix"
-    require name_prefix ""
+    require name_prefix=""
         on interface
 
 rule NIN005 "An empty word"
-    forbid name_word "Manager"|""
+    forbid name_word="Manager"|""
         on class
 
 rule NIN006 "Expected in a forbid of a name"
     message "{declaration} should be {expected}"
-    forbid name_word "Manager"
+    forbid name_word="Manager"
         on class
 
 rule NIN007 "Expected in a forbid of a modifier"
@@ -29,14 +29,14 @@ rule NIN007 "Expected in a forbid of a modifier"
         on class
 
 rule NIN008 "A name and a modifier"
-    require name_prefix "I" modifier=sealed
+    require name_prefix="I" modifier=sealed
         on class
 
 rule NIN009 "Which declarations"
-    require name_prefix "I"
+    require name_prefix="I"
 
 rule NIN010 "No fix to derive"
-    forbid name_word "Manager"
+    forbid name_word="Manager"
         on class
 
     fix "Rename"
@@ -49,17 +49,17 @@ selector Prefixed
     name_prefix="I" name_prefix="T"
 
 rule NIN015 "An unknown capitalization"
-    require name_case snake_case
+    require name_case=snake_case
         on class
 
 rule NIN016 "'or' between suffixes on the verb's line"
-    require name_suffix "Async" or "Task"
+    require name_suffix="Async" or "Task"
         on method
 
 rule NAMX101 "A required whole name"
-    require name "Program"
+    require name="Program"
         on class
 
 rule NAMX102 "An empty name"
-    forbid name ""
+    forbid name=""
         on class

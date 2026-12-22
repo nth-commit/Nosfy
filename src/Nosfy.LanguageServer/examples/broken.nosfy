@@ -6,7 +6,7 @@ selector Awaitable
 
 rule DEMO001 "Awaitable methods end with Async"
     severity warnin
-    require name_suffix "Async"
+    require name_suffix="Async"
         on method
         where Awaitable
 

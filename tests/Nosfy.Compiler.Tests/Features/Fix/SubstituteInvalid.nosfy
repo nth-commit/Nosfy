@@ -69,7 +69,7 @@ rule SIN011 "A global:: name in an interpolation hole"
         substitute `$"{{global::System.DateTime.UtcNow}}"`
 
 rule SIN012 "A rename with a todo"
-    require name_suffix "Async"
+    require name_suffix="Async"
         on method
         where return=System.Threading.Tasks.Task
 
@@ -77,7 +77,7 @@ rule SIN012 "A rename with a todo"
         substitute "{name}$todo(\"Pick a suffix\")"
 
 rule SIN013 "A rename that isn't a name"
-    require name_suffix "Async"
+    require name_suffix="Async"
         on method
         where return=System.Threading.Tasks.Task
 

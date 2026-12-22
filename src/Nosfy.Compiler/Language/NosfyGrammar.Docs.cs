@@ -455,8 +455,8 @@ namespace Nosfy.Compiler.Language
         /// require &lt;facets&gt;     -&gt;  rename to {expected}; one code action
         ///                           per alternative when a facet has
         ///                           several
-        /// forbid name_prefix P       -&gt;  rename without the prefix
-        /// forbid name_suffix S       -&gt;  rename without the suffix
+        /// forbid name_prefix="P" -&gt;  rename without the prefix
+        /// forbid name_suffix="S" -&gt;  rename without the suffix
         /// require file F        -&gt;  rename the document to {expected}
         /// </code>
         /// Other effects have no derived fix and need a FixAction.

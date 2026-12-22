@@ -35,7 +35,7 @@ rule SPL002 "Static classes named as interfaces, split under and after 'on'"
 
 // A 'not where' line is a test of its own.
 rule SPL003 "Classes named as interfaces, unless they are static"
-    forbid name_prefix "I" name_case pascal_case
+    forbid name_prefix="I" name_case=pascal_case
         on class
         not where modifier=static
 

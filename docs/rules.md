@@ -87,7 +87,7 @@ forbid reference DataAccess
 require modifier sealed
     on Handler
 
-require name_suffix "Async"
+require name_suffix="Async"
     on Awaitable
     not where TestMethod
 
@@ -179,7 +179,7 @@ There is no `restrict`. To allow an occurrence only in some places, forbid it ev
 Reports each declaration that `on` and the other clauses match and that lacks the part: an attribute, a modifier, a name shape, a file name, or a base class or interface.
 
 ```text
-require name_suffix "Async"
+require name_suffix="Async"
     on Awaitable
     not where is=TestMethod|**.Main
 

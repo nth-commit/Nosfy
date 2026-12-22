@@ -119,7 +119,7 @@ namespace Nosfy.LanguageServer.Tests
                 "rule STYLE001 \"Interfaces start with I\"\n" +
                 "    message \"Interface {declaration} should be named {expected}\"\n" +
                 "\n" +
-                "    require name_prefix \"I\" name_case pascal_case\n" +
+                "    require name_prefix=\"I\" name_case=pascal_case\n" +
                 "        on interface\n" +
                 "\n" +
                 "    fix \"Rename to {expected}\"\n" +

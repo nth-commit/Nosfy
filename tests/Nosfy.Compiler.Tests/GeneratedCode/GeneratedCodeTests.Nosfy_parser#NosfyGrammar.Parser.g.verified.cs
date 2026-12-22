@@ -70,7 +70,6 @@ namespace Nosfy.Compiler.Language
             ModifierKeyword,
             Modifiers,
             NamePart,
-            NameSubject,
             NameTest,
             Occurrence,
             Package,
@@ -813,39 +812,6 @@ namespace Nosfy.Compiler.Language
             /// <summary>NamePart ::= Identifier GenericSuffix? ^</summary>
             NamePart_GenericSuffix,
 
-            /// <summary>Where NameSubject chooses one of its options.</summary>
-            NameSubject_Choice,
-
-            /// <summary>NameSubject ::= 'name' ^ Literals | ...</summary>
-            NameSubject_Name,
-
-            /// <summary>NameSubject ::= 'name' Literals ^ | ...</summary>
-            NameSubject_Name_Literals,
-
-            /// <summary>NameSubject ::= ... | 'name_prefix' ^ Literals | ...</summary>
-            NameSubject_NamePrefix,
-
-            /// <summary>NameSubject ::= ... | 'name_prefix' Literals ^ | ...</summary>
-            NameSubject_NamePrefix_Literals,
-
-            /// <summary>NameSubject ::= ... | 'name_suffix' ^ Literals | ...</summary>
-            NameSubject_NameSuffix,
-
-            /// <summary>NameSubject ::= ... | 'name_suffix' Literals ^ | ...</summary>
-            NameSubject_NameSuffix_Literals,
-
-            /// <summary>NameSubject ::= ... | 'name_word' ^ Literals | ...</summary>
-            NameSubject_NameWord,
-
-            /// <summary>NameSubject ::= ... | 'name_word' Literals ^ | ...</summary>
-            NameSubject_NameWord_Literals,
-
-            /// <summary>NameSubject ::= ... | 'name_case' ^ Capitalizations</summary>
-            NameSubject_NameCase,
-
-            /// <summary>NameSubject ::= ... | 'name_case' Capitalizations ^</summary>
-            NameSubject_Capitalizations,
-
             /// <summary>NameTest ::= Pattern ^ Parameters?</summary>
             NameTest_Pattern,
 
@@ -942,8 +908,8 @@ namespace Nosfy.Compiler.Language
             /// <summary>Where Part chooses one of its options.</summary>
             Part_Choice,
 
-            /// <summary>Part ::= NameSubject+ ^ | ...</summary>
-            Part_NameSubject,
+            /// <summary>Part ::= Facet+ ^ | ...</summary>
+            Part_Facet,
 
             /// <summary>Part ::= ... | 'modifier' ^ Modifiers | ...</summary>
             Part_Modifier,
@@ -3508,121 +3474,6 @@ namespace Nosfy.Compiler.Language
             public global::Nosfy.Compiler.Language.NosfyGrammar.GenericSuffixSyntax? GenericSuffix => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.GenericSuffix) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.GenericSuffixSyntax(n) : null;
         }
 
-        /// <summary>A NameSubject node: <c>'name' Literals | 'name_prefix' Literals | 'name_suffix' Literals | 'name_word' Literals | 'name_case' Capitalizations</c></summary>
-        public sealed partial class NameSubjectSyntax
-        {
-            /// <summary>A view of <paramref name="node"/>, a NameSubject node.</summary>
-            public NameSubjectSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
-
-            /// <summary>The node the view reads.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
-
-            /// <summary>The view of <paramref name="element"/> when it is a NameSubject node; otherwise null.</summary>
-            public static NameSubjectSyntax? From(global::Nosfy.Compiler.Language.NosfyGrammar.Element? element) => element is global::Nosfy.Compiler.Language.NosfyGrammar.Node { Kind: global::Nosfy.Compiler.Language.NosfyGrammar.Kind.NameSubject } node ? new NameSubjectSyntax(node) : null;
-
-            /// <summary>The option this node holds. Null when the parser put an Error or Misplaced node in its place.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.NameSubjectChoice? Choice
-            {
-                get
-                {
-                    if (Node.HasLeaf(0, "'name'"))
-                    {
-                        return new global::Nosfy.Compiler.Language.NosfyGrammar.NameSubjectChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.NameNameSubjectSyntax(Node));
-                    }
-
-                    if (Node.HasLeaf(0, "'name_prefix'"))
-                    {
-                        return new global::Nosfy.Compiler.Language.NosfyGrammar.NameSubjectChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.NamePrefixNameSubjectSyntax(Node));
-                    }
-
-                    if (Node.HasLeaf(0, "'name_suffix'"))
-                    {
-                        return new global::Nosfy.Compiler.Language.NosfyGrammar.NameSubjectChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.NameSuffixNameSubjectSyntax(Node));
-                    }
-
-                    if (Node.HasLeaf(0, "'name_word'"))
-                    {
-                        return new global::Nosfy.Compiler.Language.NosfyGrammar.NameSubjectChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.NameWordNameSubjectSyntax(Node));
-                    }
-
-                    if (Node.HasLeaf(0, "'name_case'"))
-                    {
-                        return new global::Nosfy.Compiler.Language.NosfyGrammar.NameSubjectChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.NameCaseNameSubjectSyntax(Node));
-                    }
-
-                    return null;
-                }
-            }
-        }
-
-        /// <summary>The option a NameSubject node holds: <c>'name' Literals | 'name_prefix' Literals | 'name_suffix' Literals | 'name_word' Literals | 'name_case' Capitalizations</c></summary>
-        public union NameSubjectChoice(NameNameSubjectSyntax, NamePrefixNameSubjectSyntax, NameSuffixNameSubjectSyntax, NameWordNameSubjectSyntax, NameCaseNameSubjectSyntax);
-
-        /// <summary>A NameSubject node of the option <c>'name' Literals</c>.</summary>
-        public sealed partial class NameNameSubjectSyntax
-        {
-            /// <summary>A view of <paramref name="node"/>, a NameSubject node.</summary>
-            public NameNameSubjectSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
-
-            /// <summary>The node the view reads.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
-
-            /// <summary>The Literals at the ^ in <c>NameSubject ::= 'name' Literals ^ | ...</c>. Null when the parser stopped before it.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.LiteralsSyntax? Literals => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Literals) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.LiteralsSyntax(n) : null;
-        }
-
-        /// <summary>A NameSubject node of the option <c>'name_prefix' Literals</c>.</summary>
-        public sealed partial class NamePrefixNameSubjectSyntax
-        {
-            /// <summary>A view of <paramref name="node"/>, a NameSubject node.</summary>
-            public NamePrefixNameSubjectSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
-
-            /// <summary>The node the view reads.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
-
-            /// <summary>The Literals at the ^ in <c>NameSubject ::= ... | 'name_prefix' Literals ^ | ...</c>. Null when the parser stopped before it.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.LiteralsSyntax? Literals => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Literals) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.LiteralsSyntax(n) : null;
-        }
-
-        /// <summary>A NameSubject node of the option <c>'name_suffix' Literals</c>.</summary>
-        public sealed partial class NameSuffixNameSubjectSyntax
-        {
-            /// <summary>A view of <paramref name="node"/>, a NameSubject node.</summary>
-            public NameSuffixNameSubjectSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
-
-            /// <summary>The node the view reads.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
-
-            /// <summary>The Literals at the ^ in <c>NameSubject ::= ... | 'name_suffix' Literals ^ | ...</c>. Null when the parser stopped before it.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.LiteralsSyntax? Literals => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Literals) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.LiteralsSyntax(n) : null;
-        }
-
-        /// <summary>A NameSubject node of the option <c>'name_word' Literals</c>.</summary>
-        public sealed partial class NameWordNameSubjectSyntax
-        {
-            /// <summary>A view of <paramref name="node"/>, a NameSubject node.</summary>
-            public NameWordNameSubjectSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
-
-            /// <summary>The node the view reads.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
-
-            /// <summary>The Literals at the ^ in <c>NameSubject ::= ... | 'name_word' Literals ^ | ...</c>. Null when the parser stopped before it.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.LiteralsSyntax? Literals => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Literals) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.LiteralsSyntax(n) : null;
-        }
-
-        /// <summary>A NameSubject node of the option <c>'name_case' Capitalizations</c>.</summary>
-        public sealed partial class NameCaseNameSubjectSyntax
-        {
-            /// <summary>A view of <paramref name="node"/>, a NameSubject node.</summary>
-            public NameCaseNameSubjectSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
-
-            /// <summary>The node the view reads.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
-
-            /// <summary>The Capitalizations at the ^ in <c>NameSubject ::= ... | 'name_case' Capitalizations ^</c>. Null when the parser stopped before it.</summary>
-            public global::Nosfy.Compiler.Language.NosfyGrammar.CapitalizationsSyntax? Capitalizations => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Capitalizations) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.CapitalizationsSyntax(n) : null;
-        }
-
         /// <summary>A NameTest node: <c>Pattern Parameters?</c></summary>
         public sealed partial class NameTestSyntax
         {
@@ -3857,7 +3708,7 @@ namespace Nosfy.Compiler.Language
             public global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyGrammar.ParameterSyntax> Parameters => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Parameter), n => new global::Nosfy.Compiler.Language.NosfyGrammar.ParameterSyntax(n)));
         }
 
-        /// <summary>A Part node: <c>NameSubject+ | 'modifier' Modifiers | 'access' Accesses | 'attribute' SymbolTest | 'file' Literals | 'base' SymbolTest | 'type' SymbolTest | 'return' SymbolTest</c></summary>
+        /// <summary>A Part node: <c>Facet+ | 'modifier' Modifiers | 'access' Accesses | 'attribute' SymbolTest | 'file' Literals | 'base' SymbolTest | 'type' SymbolTest | 'return' SymbolTest</c></summary>
         public sealed partial class PartSyntax
         {
             /// <summary>A view of <paramref name="node"/>, a Part node.</summary>
@@ -3919,10 +3770,10 @@ namespace Nosfy.Compiler.Language
             }
         }
 
-        /// <summary>The option a Part node holds: <c>NameSubject+ | 'modifier' Modifiers | 'access' Accesses | 'attribute' SymbolTest | 'file' Literals | 'base' SymbolTest | 'type' SymbolTest | 'return' SymbolTest</c></summary>
+        /// <summary>The option a Part node holds: <c>Facet+ | 'modifier' Modifiers | 'access' Accesses | 'attribute' SymbolTest | 'file' Literals | 'base' SymbolTest | 'type' SymbolTest | 'return' SymbolTest</c></summary>
         public union PartChoice(NamePartPartSyntax, ModifierPartPartSyntax, AccessPartPartSyntax, AttributePartPartSyntax, FilePartPartSyntax, BasePartPartSyntax, TypePartPartSyntax, ReturnPartPartSyntax);
 
-        /// <summary>A Part node of the option <c>NameSubject+</c>.</summary>
+        /// <summary>A Part node of the option <c>Facet+</c>.</summary>
         public sealed partial class NamePartPartSyntax
         {
             /// <summary>A view of <paramref name="node"/>, a Part node.</summary>
@@ -3931,8 +3782,8 @@ namespace Nosfy.Compiler.Language
             /// <summary>The node the view reads.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
 
-            /// <summary>Each NameSubject at a ^ in <c>Part ::= NameSubject+ ^ | ...</c>, in order.</summary>
-            public global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyGrammar.NameSubjectSyntax> NameSubjects => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.NameSubject), n => new global::Nosfy.Compiler.Language.NosfyGrammar.NameSubjectSyntax(n)));
+            /// <summary>Each Facet at a ^ in <c>Part ::= Facet+ ^ | ...</c>, in order.</summary>
+            public global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyGrammar.FacetSyntax> Facets => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Facet), n => new global::Nosfy.Compiler.Language.NosfyGrammar.FacetSyntax(n)));
         }
 
         /// <summary>A Part node of the option <c>'modifier' Modifiers</c>.</summary>
@@ -5164,7 +5015,7 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <summary>The view of any node: one per production, and Error and Misplaced.</summary>
-        public union Syntax(ErrorSyntax, MisplacedSyntax, AccessSyntax, AccessesSyntax, AccessibilitySyntax, AliasSyntax, AssemblySyntax, CapitalizationSyntax, CapitalizationsSyntax, ClauseSyntax, ClauseWordSyntax, EffectSyntax, EffectBlockSyntax, ExampleSyntax, FacetSyntax, FileSyntax, FileBodySyntax, FileNameSyntax, FilterSyntax, FilterChainSyntax, FilterLineSyntax, FiltersSyntax, FixSyntax, FixActionSyntax, FixBodySyntax, FixExampleSyntax, FixPlaceSyntax, GenericSuffixSyntax, HeaderSyntax, ItemSyntax, LiteralsSyntax, ModifierSyntax, ModifierKeywordSyntax, ModifiersSyntax, NamePartSyntax, NameSubjectSyntax, NameTestSyntax, OccurrenceSyntax, PackageSyntax, ParameterSyntax, ParametersSyntax, PartSyntax, PatternSyntax, PatternPartSyntax, PreludeSyntax, PreludeAssemblySyntax, ProvidesSyntax, QualifiedNameSyntax, RuleSyntax, RuleBodySyntax, RuleCaseSyntax, SelectorSyntax, SelectorBlockSyntax, SelectorItemSyntax, SettingSyntax, SeveritySyntax, SubjectsSyntax, SymbolAltSyntax, SymbolKindSyntax, SymbolTestSyntax, TargetSyntax, TemplateSyntax, TypeArgumentSyntax, TypesetSyntax, TypesetBlockSyntax, TypesetItemSyntax, WhereSyntax, WhereBlockSyntax)
+        public union Syntax(ErrorSyntax, MisplacedSyntax, AccessSyntax, AccessesSyntax, AccessibilitySyntax, AliasSyntax, AssemblySyntax, CapitalizationSyntax, CapitalizationsSyntax, ClauseSyntax, ClauseWordSyntax, EffectSyntax, EffectBlockSyntax, ExampleSyntax, FacetSyntax, FileSyntax, FileBodySyntax, FileNameSyntax, FilterSyntax, FilterChainSyntax, FilterLineSyntax, FiltersSyntax, FixSyntax, FixActionSyntax, FixBodySyntax, FixExampleSyntax, FixPlaceSyntax, GenericSuffixSyntax, HeaderSyntax, ItemSyntax, LiteralsSyntax, ModifierSyntax, ModifierKeywordSyntax, ModifiersSyntax, NamePartSyntax, NameTestSyntax, OccurrenceSyntax, PackageSyntax, ParameterSyntax, ParametersSyntax, PartSyntax, PatternSyntax, PatternPartSyntax, PreludeSyntax, PreludeAssemblySyntax, ProvidesSyntax, QualifiedNameSyntax, RuleSyntax, RuleBodySyntax, RuleCaseSyntax, SelectorSyntax, SelectorBlockSyntax, SelectorItemSyntax, SettingSyntax, SeveritySyntax, SubjectsSyntax, SymbolAltSyntax, SymbolKindSyntax, SymbolTestSyntax, TargetSyntax, TemplateSyntax, TypeArgumentSyntax, TypesetSyntax, TypesetBlockSyntax, TypesetItemSyntax, WhereSyntax, WhereBlockSyntax)
         {
             /// <summary>The view of <paramref name="node"/>, by its kind.</summary>
             public static Syntax From(Node node)
@@ -5206,7 +5057,6 @@ namespace Nosfy.Compiler.Language
                     case Kind.ModifierKeyword: return new Syntax(new ModifierKeywordSyntax(node));
                     case Kind.Modifiers: return new Syntax(new ModifiersSyntax(node));
                     case Kind.NamePart: return new Syntax(new NamePartSyntax(node));
-                    case Kind.NameSubject: return new Syntax(new NameSubjectSyntax(node));
                     case Kind.NameTest: return new Syntax(new NameTestSyntax(node));
                     case Kind.Occurrence: return new Syntax(new OccurrenceSyntax(node));
                     case Kind.Package: return new Syntax(new PackageSyntax(node));
@@ -8238,58 +8088,6 @@ namespace Nosfy.Compiler.Language
                 into.Add(Make(Kind.NamePart, children, from));
             }
 
-            // NameSubject ::= 'name' Literals | 'name_prefix' Literals | 'name_suffix' Literals | 'name_word' Literals | 'name_case' Capitalizations
-            private void Parse_NameSubject(global::System.Collections.Generic.List<Element> into, Position? at)
-            {
-                var from = _pos;
-                var children = new global::System.Collections.Generic.List<Element>();
-                try
-                {
-                    if (At(0, "'name'"))
-                    {
-                        Expect(children, "'name'", Position.NameSubject_Name);
-                        Parse_Literals(children, Position.NameSubject_Name_Literals);
-                    }
-                    else if (At(0, "'name_prefix'"))
-                    {
-                        Expect(children, "'name_prefix'", Position.NameSubject_NamePrefix);
-                        Parse_Literals(children, Position.NameSubject_NamePrefix_Literals);
-                    }
-                    else if (At(0, "'name_suffix'"))
-                    {
-                        Expect(children, "'name_suffix'", Position.NameSubject_NameSuffix);
-                        Parse_Literals(children, Position.NameSubject_NameSuffix_Literals);
-                    }
-                    else if (At(0, "'name_word'"))
-                    {
-                        Expect(children, "'name_word'", Position.NameSubject_NameWord);
-                        Parse_Literals(children, Position.NameSubject_NameWord_Literals);
-                    }
-                    else if (At(0, "'name_case'"))
-                    {
-                        Expect(children, "'name_case'", Position.NameSubject_NameCase);
-                        Parse_Capitalizations(children, Position.NameSubject_Capitalizations);
-                    }
-                    else
-                    {
-                        throw new Failure(_pos, Position.NameSubject_Choice, ExpectedLabel(Position.NameSubject_Choice) ?? Join(static labels =>
-                        {
-                            labels.Add(Label(Position.NameSubject_Name, "'name'"));
-                            labels.Add(Label(Position.NameSubject_NamePrefix, "'name_prefix'"));
-                            labels.Add(Label(Position.NameSubject_NameSuffix, "'name_suffix'"));
-                            labels.Add(Label(Position.NameSubject_NameWord, "'name_word'"));
-                            labels.Add(Label(Position.NameSubject_NameCase, "'name_case'"));
-                        }));
-                    }
-                }
-                catch (Failure failure) when (Unwind(failure, from, Kind.NameSubject, at, children))
-                {
-                    throw;
-                }
-
-                into.Add(Make(Kind.NameSubject, children, from));
-            }
-
             // NameTest ::= Pattern Parameters?
             private void Parse_NameTest(global::System.Collections.Generic.List<Element> into, Position? at)
             {
@@ -8488,7 +8286,7 @@ namespace Nosfy.Compiler.Language
                 into.Add(Make(Kind.Parameters, children, from));
             }
 
-            // Part ::= NameSubject+ | 'modifier' Modifiers | 'access' Accesses | 'attribute' SymbolTest | 'file' Literals | 'base' SymbolTest | 'type' SymbolTest | 'return' SymbolTest
+            // Part ::= Facet+ | 'modifier' Modifiers | 'access' Accesses | 'attribute' SymbolTest | 'file' Literals | 'base' SymbolTest | 'type' SymbolTest | 'return' SymbolTest
             private void Parse_Part(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
@@ -8497,13 +8295,13 @@ namespace Nosfy.Compiler.Language
                 {
                     if (At(0, "'name'") || At(0, "'name_case'") || At(0, "'name_prefix'") || At(0, "'name_suffix'") || At(0, "'name_word'"))
                     {
-                        Parse_NameSubject(children, Position.Part_NameSubject);
+                        Parse_Facet(children, Position.Part_Facet);
                         while (true)
                         {
                             var before49 = _pos;
                             if (At(0, "'name'") || At(0, "'name_case'") || At(0, "'name_prefix'") || At(0, "'name_suffix'") || At(0, "'name_word'"))
                             {
-                                Parse_NameSubject(children, Position.Part_NameSubject);
+                                Parse_Facet(children, Position.Part_Facet);
                             }
                             else
                             {
@@ -8554,7 +8352,7 @@ namespace Nosfy.Compiler.Language
                     {
                         throw new Failure(_pos, Position.Part_Choice, ExpectedLabel(Position.Part_Choice) ?? Join(static labels =>
                         {
-                            Expected_NameSubject(labels, Position.Part_NameSubject);
+                            Expected_Facet(labels, Position.Part_Facet);
                             labels.Add(Label(Position.Part_Modifier, "'modifier'"));
                             labels.Add(Label(Position.Part_Access, "'access'"));
                             labels.Add(Label(Position.Part_Attribute, "'attribute'"));
@@ -11078,34 +10876,6 @@ namespace Nosfy.Compiler.Language
                 }
             }
 
-            /// <summary>What a syntax error says was expected where NameSubject starts, at <paramref name="at"/>.</summary>
-            private static void Expected_NameSubject(global::System.Collections.Generic.List<string> labels, Position? at)
-            {
-                if (at is { } place && ExpectedLabel(place) is { } label)
-                {
-                    labels.Add(label);
-                }
-                else if (ExpectedLabel(Kind.NameSubject) is { } production)
-                {
-                    labels.Add(production);
-                }
-                else
-                {
-                    if (ExpectedLabel(Position.NameSubject_Choice) is { } label105)
-                    {
-                        labels.Add(label105);
-                    }
-                    else
-                    {
-                        labels.Add(Label(Position.NameSubject_Name, "'name'"));
-                        labels.Add(Label(Position.NameSubject_NamePrefix, "'name_prefix'"));
-                        labels.Add(Label(Position.NameSubject_NameSuffix, "'name_suffix'"));
-                        labels.Add(Label(Position.NameSubject_NameWord, "'name_word'"));
-                        labels.Add(Label(Position.NameSubject_NameCase, "'name_case'"));
-                    }
-                }
-            }
-
             /// <summary>What a syntax error says was expected where NameTest starts, at <paramref name="at"/>.</summary>
             private static void Expected_NameTest(global::System.Collections.Generic.List<string> labels, Position? at)
             {
@@ -11153,13 +10923,13 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.Part_Choice) is { } label106)
+                    if (ExpectedLabel(Position.Part_Choice) is { } label105)
                     {
-                        labels.Add(label106);
+                        labels.Add(label105);
                     }
                     else
                     {
-                        Expected_NameSubject(labels, Position.Part_NameSubject);
+                        Expected_Facet(labels, Position.Part_Facet);
                         labels.Add(Label(Position.Part_Modifier, "'modifier'"));
                         labels.Add(Label(Position.Part_Access, "'access'"));
                         labels.Add(Label(Position.Part_Attribute, "'attribute'"));
@@ -11201,9 +10971,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.PatternPart_Choice) is { } label107)
+                    if (ExpectedLabel(Position.PatternPart_Choice) is { } label106)
                     {
-                        labels.Add(label107);
+                        labels.Add(label106);
                     }
                     else
                     {
@@ -11295,9 +11065,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.Effect_Choice) is { } label108)
+                    if (ExpectedLabel(Position.Effect_Choice) is { } label107)
                     {
-                        labels.Add(label108);
+                        labels.Add(label107);
                     }
                     else
                     {
@@ -11371,9 +11141,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.SelectorItem_Choice) is { } label109)
+                    if (ExpectedLabel(Position.SelectorItem_Choice) is { } label108)
                     {
-                        labels.Add(label109);
+                        labels.Add(label108);
                     }
                     else
                     {
@@ -11396,9 +11166,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.Setting_Choice) is { } label110)
+                    if (ExpectedLabel(Position.Setting_Choice) is { } label109)
                     {
-                        labels.Add(label110);
+                        labels.Add(label109);
                     }
                     else
                     {
@@ -11424,9 +11194,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.SymbolKind_Choice) is { } label111)
+                    if (ExpectedLabel(Position.SymbolKind_Choice) is { } label110)
                     {
-                        labels.Add(label111);
+                        labels.Add(label110);
                     }
                     else
                     {
@@ -11484,9 +11254,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.SymbolAlt_Choice) is { } label112)
+                    if (ExpectedLabel(Position.SymbolAlt_Choice) is { } label111)
                     {
-                        labels.Add(label112);
+                        labels.Add(label111);
                     }
                     else
                     {
@@ -11532,9 +11302,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.Template_Choice) is { } label113)
+                    if (ExpectedLabel(Position.Template_Choice) is { } label112)
                     {
-                        labels.Add(label113);
+                        labels.Add(label112);
                     }
                     else
                     {
@@ -11558,9 +11328,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.TypeArgument_Choice) is { } label114)
+                    if (ExpectedLabel(Position.TypeArgument_Choice) is { } label113)
                     {
-                        labels.Add(label114);
+                        labels.Add(label113);
                     }
                     else
                     {
@@ -11600,9 +11370,9 @@ namespace Nosfy.Compiler.Language
                 }
                 else
                 {
-                    if (ExpectedLabel(Position.TypesetItem_Choice) is { } label115)
+                    if (ExpectedLabel(Position.TypesetItem_Choice) is { } label114)
                     {
-                        labels.Add(label115);
+                        labels.Add(label114);
                     }
                     else
                     {

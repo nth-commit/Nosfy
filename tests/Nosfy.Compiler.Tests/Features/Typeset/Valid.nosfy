@@ -110,7 +110,7 @@ rule TS005 "A typeset after 'type=' and 'return='"
         ```
 
 rule TS006 "A typeset after 'return='"
-    require name_suffix "Async"
+    require name_suffix="Async"
         on method
         where return=Awaitable
 

@@ -25,7 +25,7 @@ The verb line holds `forbid` or `require` and the occurrence, and nothing else: 
 forbid reference Contoso.Orders.OrderRepository
     inside class
 
-forbid name_suffix "Repository"
+forbid name_suffix="Repository"
     on class
 ```
 
@@ -66,7 +66,7 @@ Every filter is `key=value`, or a declared selector's name alone, so every filte
 - `on` lines are alternatives. Every other repeated line, a clause or a filter, holds as well.
 
 ```text
-require name_case camel_case
+require name_case=camel_case
     on parameter
     on local
         where not modifier=const
@@ -208,7 +208,7 @@ Each decision below was made by applying the principles to concrete alternatives
 
 ### 5.1 `reference`, not `use`
 
-The occurrence word for references had to exist (2.1): `forbid System.Console` without it would look like `forbid name_prefix "I"` while flagging a different kind of thing. The candidates were `use`, `use of`, `reference` and `references`.
+The occurrence word for references had to exist (2.1): `forbid System.Console` without it would look like `forbid name_prefix="I"` while flagging a different kind of thing. The candidates were `use`, `use of`, `reference` and `references`.
 
 - `reference` is a noun, like `conversion`, the other occurrence word that names something in code. `use` is mainly read as a verb, so `forbid use System.Console` reads as two verbs.
 - Roslyn calls these references, and a `custom` method in `where` already takes a `Reference` (2.9). The occurrence word and the C# type then name the same thing.
@@ -377,7 +377,7 @@ The alternatives were `require counterpart` with `from` and `to` arms, which rea
 
 ## 6. Trade-offs accepted on purpose
 
-- **Longer verb lines.** `forbid reference System.Console` is one word longer than a form that infers the occurrence. The word buys 2.1. A default to references when the word is missing would make `forbid Repository` and `forbid name_prefix "I"` look alike again.
+- **Longer verb lines.** `forbid reference System.Console` is one word longer than a form that infers the occurrence. The word buys 2.1. A default to references when the word is missing would make `forbid Repository` and `forbid name_prefix="I"` look alike again.
 - **A clause and its filters take two lines.** `on property` and `where type=bool` are two lines, since a clause line names a declaration and `where` filters it. Filters share a line, so `where access=private not modifier=static|const` is one.
 - **Indentation can still pick a subject.** A filter meant for the main subject and indented under a clause tests the clause's declaration instead, and compiles. Ordering catches the opposite slip (2.2); examples catch this one.
 - **`where not` and `not where`.** The two differ in word order and mean different things for a line of several filters. Both are valid, so examples are the check.

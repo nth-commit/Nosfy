@@ -1,21 +1,21 @@
-error NOSFY003 (2,13): A 'require' with 'name_word' can't say which name would satisfy it; require a 'name_prefix' or 'name_suffix', or use 'name_word' in a 'forbid'
-   2 |     require name_word "Order"
+error NOSFY003 (2,13): A 'require' with 'name_word=' can't say which name would satisfy it; require a 'name_prefix=' or 'name_suffix=', or use 'name_word=' in a 'forbid'
+   2 |     require name_word="Order"
      |             ^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (6,29): A name has one 'name_prefix', and this is its second; give the alternatives in one, separated by '|', as in 'name_prefix "A"|"B"'
-   6 |     require name_prefix "I" name_prefix "T"
+error NOSFY003 (6,29): A name has one 'name_prefix=', and this is its second; give the alternatives in one, separated by '|', as in 'name_prefix="A"|"B"'
+   6 |     require name_prefix="I" name_prefix="T"
      |                             ^^^^^^^^^^^^^^^
 
-error NOSFY003 (10,34): A name has one 'name_case', and this is its second; give the alternatives in one, separated by '|', as in 'name_case pascal_case|camel_case'
-  10 |     forbid name_case pascal_case name_case camel_case
+error NOSFY003 (10,34): A name has one 'name_case=', and this is its second; give the alternatives in one, separated by '|', as in 'name_case=pascal_case|camel_case'
+  10 |     forbid name_case=pascal_case name_case=camel_case
      |                                  ^^^^^^^^^^^^^^^^^^^^
 
 error NOSFY003 (14,25): An empty prefix holds for every name; give the text it must have
-  14 |     require name_prefix ""
+  14 |     require name_prefix=""
      |                         ^^
 
 error NOSFY003 (18,32): A word has at least one letter or digit; give the word to look for
-  18 |     forbid name_word "Manager"|""
+  18 |     forbid name_word="Manager"|""
      |                                ^^
 
 error NOSFY003 (22,13): The '{expected}' placeholder is what a 'require' asks for, and this message is for a rule that flags names
@@ -27,35 +27,35 @@ error NOSFY003 (27,13): The '{expected}' placeholder is what a 'require' asks fo
      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error NOSFY001 (32,29): Expected the end of the line, found 'modifier'; the part an effect flags stands alone on the verb's line, so test its declaration on a line under it, as in 'on class'
-  32 |     require name_prefix "I" modifier=sealed
+  32 |     require name_prefix="I" modifier=sealed
      |                             ^^^^^^^^
 
-error NOSFY003 (36,5): A 'require' needs 'on' to say which declarations must have 'name_prefix "I"', as in 'require name_prefix "I"' with 'on class' under it
-  36 |     require name_prefix "I"
+error NOSFY003 (36,5): A 'require' needs 'on' to say which declarations must have 'name_prefix="I"', as in 'require name_prefix="I"' with 'on class' under it
+  36 |     require name_prefix="I"
      |     ^^^^^^^
 
-error NOSFY003 (42,9): A 'forbid name', 'forbid name_case' or 'forbid name_word' rule has no fix of its own; write the fix's actions on lines under 'fix'
+error NOSFY003 (42,9): A 'forbid name=', 'forbid name_case=' or 'forbid name_word=' rule has no fix of its own; write the fix's actions on lines under 'fix'
   42 |     fix "Rename"
      |         ^^^^^^^^
 
-error NOSFY003 (49,21): A name has one 'name_prefix', and this is its second; give the alternatives in one, separated by '|', as in 'name_prefix="A"|"B"'
+error NOSFY003 (49,21): A name has one 'name_prefix=', and this is its second; give the alternatives in one, separated by '|', as in 'name_prefix="A"|"B"'
   49 |     name_prefix="I" name_prefix="T"
      |                     ^^^^^^^^^^^^^^^
 
 error NOSFY001 (52,23): Expected pascal_case, camel_case, all_upper, all_lower or first_word_upper, found identifier 'snake_case'
-  52 |     require name_case snake_case
+  52 |     require name_case=snake_case
      |                       ^^^^^^^^^^
 
-error NOSFY001 (56,33): Expected the end of the line, found 'or'; a part's alternatives are joined with '|', as in 'name_suffix "Async"|"Task"'
-  56 |     require name_suffix "Async" or "Task"
+error NOSFY001 (56,33): Expected the end of the line, found 'or'; a part's alternatives are joined with '|', as in 'name_suffix="Async"|"Task"'
+  56 |     require name_suffix="Async" or "Task"
      |                                 ^^
 
-error NOSFY003 (60,13): A 'require name' would give every declaration 'on' matches one name; use 'name' in a 'forbid', or require a 'name_prefix', 'name_suffix' or 'name_case'
-  60 |     require name "Program"
+error NOSFY003 (60,13): A 'require name=' would give every declaration 'on' matches one name; use 'name=' in a 'forbid', or require a 'name_prefix=', 'name_suffix=' or 'name_case='
+  60 |     require name="Program"
      |             ^^^^^^^^^^^^^^
 
 error NOSFY003 (64,17): A name has at least one character; give the name to look for
-  64 |     forbid name ""
+  64 |     forbid name=""
      |                 ^^
 
 No analyzer generated.

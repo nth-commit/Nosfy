@@ -84,7 +84,7 @@ Occurrence      ::= 'reference' Subjects? /*= ReferenceOccurrence */
                   | 'counterpart' SymbolTest /*= CounterpartOccurrence */
                   | Part
 
-Part            ::= NameSubject+ /*= NamePart */
+Part            ::= Facet+ /*= NamePart */
                   | 'modifier' Modifiers /*= ModifierPart */
                   | 'access' Accesses /*= AccessPart */
                   | 'attribute' SymbolTest /*= AttributePart */
@@ -185,12 +185,6 @@ Facet           ::= 'name' '=' Literals
                   | 'name_suffix' '=' Literals
                   | 'name_word' '=' Literals
                   | 'name_case' '=' Capitalizations
-
-NameSubject     ::= 'name' Literals
-                  | 'name_prefix' Literals
-                  | 'name_suffix' Literals
-                  | 'name_word' Literals
-                  | 'name_case' Capitalizations
 
 Capitalizations ::= '|'? Capitalization ( '|' Capitalization )*
 

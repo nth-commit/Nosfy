@@ -78,7 +78,7 @@ namespace Nosfy.Compiler.Tests
         [InlineData("forbid attribute System.Obsolete\n        on method\n        inside Contoso.**", "attribute System.Obsolete; on(method); inside(Contoso.**)")]
         [InlineData("forbid attribute any(System.Obsolete)\n        on method", "attribute any(System.Obsolete); on(method)")]
         [InlineData("require modifier sealed\n        on class\n        where access=public modifier=static", "modifier sealed; on(class); where(access=public modifier=static)")]
-        [InlineData("require name_prefix \"I\"|\"T\" name_case pascal_case\n        on interface", "name(name_prefix I|T name_case pascal_case); on(interface)")]
+        [InlineData("require name_prefix=\"I\"|\"T\" name_case=pascal_case\n        on interface", "name(name_prefix=I|T name_case=pascal_case); on(interface)")]
         [InlineData("require file \"{name}.cs\"\n        on type", "file {name}.cs; on(type)")]
         [InlineData("require base Contoso.IHandler<$T>|Contoso.IHandler<$T, _>\n        on class\n        where base=Contoso.IValidator<$T>", "base Contoso.IHandler<$T>|Contoso.IHandler<$T, _>; on(class); where(base=Contoso.IValidator<$T>)")]
         [InlineData("forbid conversion any(System.Linq.IQueryable) to any(System.Collections.IEnumerable)\n        not inside expression\n        not via System.Linq.Queryable.*", "conversion(any(System.Linq.IQueryable), any(System.Collections.IEnumerable)); not inside(expression); not via(System.Linq.Queryable.*)")]
@@ -449,7 +449,7 @@ namespace Nosfy.Compiler.Tests
 
         private static string Show(NosfyGrammar.PartSyntax part) => part.Choice?.Value switch
         {
-            NosfyGrammar.NamePartPartSyntax name => $"name({string.Join(" ", name.NameSubjects.Select(f => f.Node.Words().Replace(" | ", "|")))})",
+            NosfyGrammar.NamePartPartSyntax name => $"name({string.Join(" ", name.Facets.Select(f => f.Node.Words().Replace(" | ", "|").Replace(" = ", "=")))})",
             NosfyGrammar.AttributePartPartSyntax attribute => $"attribute {Show(attribute.SymbolTest!)}",
             NosfyGrammar.BasePartPartSyntax bases => $"base {Show(bases.SymbolTest!)}",
             _ => part.Node.Words(),

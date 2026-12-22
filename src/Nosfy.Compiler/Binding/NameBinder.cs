@@ -14,37 +14,26 @@ namespace Nosfy.Compiler.Binding
     internal static class NameBinder
     {
         /// <summary>
-        /// A facet of a name, from a filter, as in <c>name_suffix="Async"</c>, or from the verb's
-        /// line, as in <c>name_suffix "Async"</c>.
+        /// A facet of a name, as in <c>name_suffix="Async"</c>, on the verb's line or in a filter.
         /// </summary>
         /// <param name="Key">The key's token: name, name_prefix, name_suffix, name_word or name_case.</param>
         /// <param name="Strings">The strings of every key but name_case.</param>
         /// <param name="Styles">The styles of name_case.</param>
-        /// <param name="Filter">Whether it is a filter, written with '='.</param>
-        public sealed record Facet(Token Key, NosfyGrammar.Node Node, IReadOnlyList<Token> Strings, IReadOnlyList<NosfyGrammar.Capitalization> Styles, bool Filter)
+        public sealed record Facet(Token Key, NosfyGrammar.Node Node, IReadOnlyList<Token> Strings, IReadOnlyList<NosfyGrammar.Capitalization> Styles)
         {
             public string Name => Key.Text;
         }
 
         public static Facet Of(NosfyGrammar.FacetSyntax facet) => facet.Choice?.Value switch
         {
-            NosfyGrammar.NameCaseFacetSyntax styles => new Facet(FirstToken(facet.Node), facet.Node, new List<Token>(), styles.Capitalizations?.Capitalizations ?? new List<NosfyGrammar.Capitalization>(), true),
-            NosfyGrammar.NameFacetSyntax name => new Facet(FirstToken(facet.Node), facet.Node, Strings(name.Literals), new List<NosfyGrammar.Capitalization>(), true),
-            NosfyGrammar.NamePrefixFacetSyntax prefix => new Facet(FirstToken(facet.Node), facet.Node, Strings(prefix.Literals), new List<NosfyGrammar.Capitalization>(), true),
-            NosfyGrammar.NameSuffixFacetSyntax suffix => new Facet(FirstToken(facet.Node), facet.Node, Strings(suffix.Literals), new List<NosfyGrammar.Capitalization>(), true),
-            NosfyGrammar.NameWordFacetSyntax word => new Facet(FirstToken(facet.Node), facet.Node, Strings(word.Literals), new List<NosfyGrammar.Capitalization>(), true),
-            _ => new Facet(FirstToken(facet.Node), facet.Node, new List<Token>(), new List<NosfyGrammar.Capitalization>(), true),
+            NosfyGrammar.NameCaseFacetSyntax styles => new Facet(FirstToken(facet.Node), facet.Node, new List<Token>(), styles.Capitalizations?.Capitalizations ?? new List<NosfyGrammar.Capitalization>()),
+            NosfyGrammar.NameFacetSyntax name => new Facet(FirstToken(facet.Node), facet.Node, Strings(name.Literals), new List<NosfyGrammar.Capitalization>()),
+            NosfyGrammar.NamePrefixFacetSyntax prefix => new Facet(FirstToken(facet.Node), facet.Node, Strings(prefix.Literals), new List<NosfyGrammar.Capitalization>()),
+            NosfyGrammar.NameSuffixFacetSyntax suffix => new Facet(FirstToken(facet.Node), facet.Node, Strings(suffix.Literals), new List<NosfyGrammar.Capitalization>()),
+            NosfyGrammar.NameWordFacetSyntax word => new Facet(FirstToken(facet.Node), facet.Node, Strings(word.Literals), new List<NosfyGrammar.Capitalization>()),
+            _ => new Facet(FirstToken(facet.Node), facet.Node, new List<Token>(), new List<NosfyGrammar.Capitalization>()),
         };
 
-        public static Facet Of(NosfyGrammar.NameSubjectSyntax subject) => subject.Choice?.Value switch
-        {
-            NosfyGrammar.NameCaseNameSubjectSyntax styles => new Facet(FirstToken(subject.Node), subject.Node, new List<Token>(), styles.Capitalizations?.Capitalizations ?? new List<NosfyGrammar.Capitalization>(), false),
-            NosfyGrammar.NameNameSubjectSyntax name => new Facet(FirstToken(subject.Node), subject.Node, Strings(name.Literals), new List<NosfyGrammar.Capitalization>(), false),
-            NosfyGrammar.NamePrefixNameSubjectSyntax prefix => new Facet(FirstToken(subject.Node), subject.Node, Strings(prefix.Literals), new List<NosfyGrammar.Capitalization>(), false),
-            NosfyGrammar.NameSuffixNameSubjectSyntax suffix => new Facet(FirstToken(subject.Node), subject.Node, Strings(suffix.Literals), new List<NosfyGrammar.Capitalization>(), false),
-            NosfyGrammar.NameWordNameSubjectSyntax word => new Facet(FirstToken(subject.Node), subject.Node, Strings(word.Literals), new List<NosfyGrammar.Capitalization>(), false),
-            _ => new Facet(FirstToken(subject.Node), subject.Node, new List<Token>(), new List<NosfyGrammar.Capitalization>(), false),
-        };
 
         private static List<Token> Strings(NosfyGrammar.LiteralsSyntax? literals) =>
             literals?.Strings.Select(s => s.Token).ToList() ?? new List<Token>();
@@ -85,8 +74,7 @@ namespace Nosfy.Compiler.Binding
             var key = facet.Name;
             if (again)
             {
-                var between = facet.Filter ? "=" : " ";
-                return Error(facet.Node.Span, $"A name has one '{key}', and this is its second; give the alternatives in one, separated by '|', as in '{key}{between}{(key == "name_case" ? "pascal_case|camel_case" : "\"A\"|\"B\"")}'");
+                return Error(facet.Node.Span, $"A name has one '{key}=', and this is its second; give the alternatives in one, separated by '|', as in '{key}={(key == "name_case" ? "pascal_case|camel_case" : "\"A\"|\"B\"")}'");
             }
 
             return facet.Strings.Where(v => v.Text.Length == 0).Select(v => (Token?)v).FirstOrDefault() is { } empty
@@ -120,10 +108,9 @@ namespace Nosfy.Compiler.Binding
 
         private static string Describe(Facet facet)
         {
-            var between = facet.Filter ? "=" : " ";
             return facet.Name == "name_case"
-                ? $"{facet.Name}{between}{string.Join("|", facet.Styles.Select(Style))}"
-                : $"{facet.Name}{between}{string.Join("|", facet.Strings.Select(v => $"\"{v.Text}\""))}";
+                ? $"{facet.Name}={string.Join("|", facet.Styles.Select(Style))}"
+                : $"{facet.Name}={string.Join("|", facet.Strings.Select(v => $"\"{v.Text}\""))}";
         }
 
         private static string Style(NosfyGrammar.Capitalization style) => style switch
