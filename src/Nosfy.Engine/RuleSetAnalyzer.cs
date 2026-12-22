@@ -129,6 +129,7 @@ namespace Nosfy.Engine
             var baseRules = new List<BaseRule>();
             var counterpartRules = new List<CounterpartRule>();
             var multipleRules = new List<MultipleRule>();
+            SemanticModels? models = null;
 
             // Effects that need every source type report at the compilation's end, unless the
             // project opts in to live mode, which reports them while typing.
@@ -248,7 +249,7 @@ namespace Nosfy.Engine
 
                         // A type the compilation can't have is no declaration's key.
                         case ForbidMultiple multiple when multiple.KeyType == null || !multiple.KeyType.CandidatesIn(binding).IsNone:
-                            if (MultipleCase.Create(i + 1, live && @case.LiveDescriptor is { } liveMultiple ? liveMultiple : @case.Descriptor, multiple, binding) is { } multipleCase)
+                            if (MultipleCase.Create(i + 1, live && @case.LiveDescriptor is { } liveMultiple ? liveMultiple : @case.Descriptor, multiple, binding, models ??= new SemanticModels(binding.Compilation)) is { } multipleCase)
                             {
                                 multipleCases.Add(multipleCase);
                             }

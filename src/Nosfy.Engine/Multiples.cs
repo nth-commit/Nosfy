@@ -13,7 +13,15 @@ namespace Nosfy.Engine
 {
     public abstract partial class RuleSetAnalyzer
     {
-        private static readonly SymbolKind[] MultipleKinds = { SymbolKind.NamedType, SymbolKind.Method, SymbolKind.Property, SymbolKind.Field, SymbolKind.Event };
+        /// <summary>The symbol kinds a `forbid multiple` can count, with the kinds of declaration each stands for.</summary>
+        private static readonly (SymbolKind Kind, SymbolKinds Kinds)[] MultipleKinds =
+        {
+            (SymbolKind.NamedType, SymbolKinds.NamedTypes | SymbolKinds.Other),
+            (SymbolKind.Method, SymbolKinds.Method | SymbolKinds.Constructor),
+            (SymbolKind.Property, SymbolKinds.Property),
+            (SymbolKind.Field, SymbolKinds.Fields),
+            (SymbolKind.Event, SymbolKinds.Event),
+        };
 
         /// <summary>
         /// Registers the `forbid multiple` rules. In build mode, the symbol actions put each
@@ -23,7 +31,15 @@ namespace Nosfy.Engine
         /// </summary>
         private static void RegisterMultiples(CompilationStartAnalysisContext context, MultipleRule[] rules, bool live)
         {
-            context.RegisterSymbolAction(c => AnalyzeMultiple(c, rules, live), MultipleKinds);
+            // Only the kinds some case's operand can match: UPS0104's `class|struct|record` never
+            // visits a member.
+            var kinds = rules.SelectMany(rule => rule.Cases).Aggregate(SymbolKinds.None, (all, c) => all | c.Kinds);
+            var symbolKinds = MultipleKinds.Where(k => (k.Kinds & kinds) != 0).Select(k => k.Kind).ToArray();
+            if (symbolKinds.Length > 0)
+            {
+                context.RegisterSymbolAction(c => AnalyzeMultiple(c, rules, live), symbolKinds);
+            }
+
             if (!live)
             {
                 context.RegisterCompilationEndAction(c => ReportMultiples(c, rules));
@@ -43,11 +59,18 @@ namespace Nosfy.Engine
                 return;
             }
 
+            var kind = SymbolKindsOf.Symbol(symbol);
+            var place = Place.Of(symbol.Locations[0].SourceTree);
             foreach (var rule in rules)
             {
                 foreach (var @case in rule.Cases)
                 {
-                    var keys = @case.KeysOf(symbol, context.Compilation, context.CancellationToken);
+                    if ((@case.Kinds & kind) == 0)
+                    {
+                        continue;
+                    }
+
+                    var keys = @case.KeysOf(symbol, place, context.Compilation, context.CancellationToken);
                     if (keys.Count == 0)
                     {
                         continue;
@@ -122,6 +145,21 @@ namespace Nosfy.Engine
             public Location Location { get; }
         }
 
+        /// <summary>
+        /// One semantic model per syntax tree for every `forbid multiple` case of a compilation, so
+        /// cases that read the same property, as `by Config.WorkflowKey` and `by Config.Type`, bind
+        /// its expression once.
+        /// </summary>
+        private sealed class SemanticModels
+        {
+            private readonly Compilation _compilation;
+            private readonly ConcurrentDictionary<SyntaxTree, SemanticModel> _models = new ConcurrentDictionary<SyntaxTree, SemanticModel>();
+
+            public SemanticModels(Compilation compilation) => _compilation = compilation;
+
+            public SemanticModel For(SyntaxTree tree) => _models.GetOrAdd(tree, t => _compilation.GetSemanticModel(t));
+        }
+
         private sealed class MultipleRule
         {
             public MultipleRule(RuleDefinition rule, MultipleCase[] cases)
@@ -146,8 +184,12 @@ namespace Nosfy.Engine
             private readonly string? _member;
             private MultipleTable? _live;
 
-            private MultipleCase(int number, DiagnosticDescriptor descriptor, SymbolTest declaration, ForbidMultiple effect, ImmutableArray<INamedTypeSymbol> targets, TypeArguments? arguments)
+            private readonly SemanticModels _models;
+
+            private MultipleCase(int number, DiagnosticDescriptor descriptor, SymbolTest declaration, SymbolKinds kinds, ForbidMultiple effect, ImmutableArray<INamedTypeSymbol> targets, TypeArguments? arguments, SemanticModels models)
             {
+                Kinds = kinds;
+                _models = models;
                 Number = number;
                 Descriptor = descriptor;
                 Declaration = declaration;
@@ -165,6 +207,9 @@ namespace Nosfy.Engine
 
             public DiagnosticDescriptor Descriptor { get; }
 
+            /// <summary>The kinds of declaration the operand and filters can match; a key needs a type.</summary>
+            public SymbolKinds Kinds { get; }
+
             /// <summary>The operand and the unindented `where` lines.</summary>
             public SymbolTest Declaration { get; }
 
@@ -172,7 +217,7 @@ namespace Nosfy.Engine
             public MultipleTable Table { get; } = new MultipleTable();
 
             /// <returns>Null when C names no type the compilation has, so no declaration has a key.</returns>
-            public static MultipleCase? Create(int number, DiagnosticDescriptor descriptor, ForbidMultiple effect, SymbolPredicate.Binding binding)
+            public static MultipleCase? Create(int number, DiagnosticDescriptor descriptor, ForbidMultiple effect, SymbolPredicate.Binding binding, SemanticModels models)
             {
                 var targets = ImmutableArray<INamedTypeSymbol>.Empty;
                 TypeArguments? arguments = null;
@@ -186,7 +231,13 @@ namespace Nosfy.Engine
                     }
                 }
 
-                return new MultipleCase(number, descriptor, effect.Declaration.Bind(binding), effect, targets, arguments);
+                var kinds = effect.Declaration.CandidatesIn(binding).Kinds;
+                if (effect.KeyReference != null || effect.Property != null)
+                {
+                    kinds &= SymbolKinds.NamedTypes | SymbolKinds.Other;
+                }
+
+                return new MultipleCase(number, descriptor, effect.Declaration.Bind(binding), kinds, effect, targets, arguments, models);
             }
 
             /// <summary>Live mode: a table of every declaration of the compilation's source, built the first time a declaration asks.</summary>
@@ -202,7 +253,10 @@ namespace Nosfy.Engine
                 {
                     foreach (var symbol in new ISymbol[] { type }.Concat(type.GetMembers().Where(m => m is not INamedTypeSymbol && IsWrittenDeclaration(m) && !m.Locations.IsEmpty && m.Locations[0].IsInSource)))
                     {
-                        table.Add(symbol, KeysOf(symbol, compilation, cancellationToken));
+                        if ((Kinds & SymbolKindsOf.Symbol(symbol)) != 0)
+                        {
+                            table.Add(symbol, KeysOf(symbol, Place.Of(symbol.Locations[0].SourceTree), compilation, cancellationToken));
+                        }
                     }
                 }
 
@@ -210,10 +264,10 @@ namespace Nosfy.Engine
             }
 
             /// <summary>The groups a declaration joins; none when the declaration test fails or the key has no value on it.</summary>
-            public List<MultipleKey> KeysOf(ISymbol symbol, Compilation compilation, CancellationToken cancellationToken)
+            public List<MultipleKey> KeysOf(ISymbol symbol, Place? place, Compilation compilation, CancellationToken cancellationToken)
             {
                 var keys = new List<MultipleKey>();
-                if (!Declaration(symbol, symbol, null, Place.Of(symbol.Locations[0].SourceTree)))
+                if (!Declaration(symbol, symbol, null, place))
                 {
                     return keys;
                 }
@@ -278,7 +332,7 @@ namespace Nosfy.Engine
             {
                 for (var property = FindProperty(type, _property!); property != null; property = property.OverriddenProperty)
                 {
-                    if (ConstantOf(property, _member, compilation, cancellationToken) is { } value)
+                    if (ConstantOf(property, _member, _models, cancellationToken) is { } value)
                     {
                         return new MultipleKey(value.Id, new[] { value.Shown }, type.Locations[0]);
                     }
@@ -327,7 +381,7 @@ namespace Nosfy.Engine
             /// assigns to the member. Values compare by their string form, and an enum's by its
             /// value; {key} prints an enum member by its name and a string in quotes.
             /// </summary>
-            private static (string Id, string Shown)? ConstantOf(IPropertySymbol property, string? member, Compilation compilation, CancellationToken cancellationToken)
+            private static (string Id, string Shown)? ConstantOf(IPropertySymbol property, string? member, SemanticModels models, CancellationToken cancellationToken)
             {
                 foreach (var reference in property.DeclaringSyntaxReferences)
                 {
@@ -355,7 +409,7 @@ namespace Nosfy.Engine
                         }
                     }
 
-                    var model = compilation.GetSemanticModel(expression.SyntaxTree);
+                    var model = models.For(expression.SyntaxTree);
                     var constant = model.GetConstantValue(expression, cancellationToken);
                     if (!constant.HasValue || constant.Value is not { } value)
                     {

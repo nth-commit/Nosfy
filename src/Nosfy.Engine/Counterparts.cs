@@ -45,10 +45,25 @@ namespace Nosfy.Engine
             {
                 if (!live && rule.Collects)
                 {
-                    rule.Seen.Add(symbol);
-                    foreach (var @case in rule.Cases.Where(c => c.Require))
+                    // The `of` tests run here, in parallel, so the end only looks up what matched.
+                    List<CounterpartCase>? owned = null;
+                    foreach (var @case in rule.Cases)
                     {
+                        if (!@case.Require)
+                        {
+                            continue;
+                        }
+
                         @case.Table.Add(symbol);
+                        if (@case.Owner(symbol, symbol, null, place))
+                        {
+                            (owned ??= new List<CounterpartCase>()).Add(@case);
+                        }
+                    }
+
+                    if (owned != null)
+                    {
+                        rule.Owners.Add((symbol, owned));
                     }
                 }
 
@@ -69,13 +84,19 @@ namespace Nosfy.Engine
         {
             foreach (var rule in rules.Where(r => r.Collects))
             {
-                foreach (var symbol in rule.Seen.Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default))
+                var reported = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
+                foreach (var (symbol, owned) in rule.Owners)
                 {
-                    var place = Place.Of(symbol.Locations[0].SourceTree);
-                    foreach (var @case in rule.Cases.Where(c => c.Require))
+                    if (!reported.Add(symbol))
                     {
-                        if (Required(context.ReportDiagnostic, symbol, place, @case, @case.Table))
+                        continue;
+                    }
+
+                    foreach (var @case in owned)
+                    {
+                        if (!@case.Table.Has(symbol))
                         {
+                            Report(context.ReportDiagnostic, symbol, @case);
                             break;
                         }
                     }
@@ -91,6 +112,12 @@ namespace Nosfy.Engine
                 return false;
             }
 
+            Report(report, symbol, @case);
+            return true;
+        }
+
+        private static void Report(Action<Diagnostic> report, INamedTypeSymbol symbol, CounterpartCase @case)
+        {
             var display = Display(symbol);
             report(DiagnosticArguments.Create(
                 @case.Descriptor,
@@ -102,7 +129,6 @@ namespace Nosfy.Engine
                 @case.Expected,
                 DiagnosticArguments.NameOf(symbol),
                 new[] { display }));
-            return true;
         }
 
         /// <summary>A `forbid counterpart`: reports a counterpart once for each declaration `of` matches that it belongs to.</summary>
@@ -161,8 +187,9 @@ namespace Nosfy.Engine
             /// <summary>Whether a case is a `require`, whose declarations build mode checks at the end.</summary>
             public bool Collects { get; }
 
-            /// <summary>Build mode: the source types seen, which the end checks as declarations `of` may match.</summary>
-            public System.Collections.Concurrent.ConcurrentBag<INamedTypeSymbol> Seen { get; } = new System.Collections.Concurrent.ConcurrentBag<INamedTypeSymbol>();
+            /// <summary>Build mode: each source type a `require` case's `of` matches, with those cases in order.</summary>
+            public System.Collections.Concurrent.ConcurrentBag<(INamedTypeSymbol Symbol, List<CounterpartCase> Cases)> Owners { get; } =
+                new System.Collections.Concurrent.ConcurrentBag<(INamedTypeSymbol, List<CounterpartCase>)>();
         }
 
         /// <summary>
