@@ -1,10 +1,6 @@
-reported CPT001 (warning) (65,36): Table needs one view, and has none
+reported CPT001 (warning) (65,36): Table has no view
   65 |             public sealed record [|Table|] : AgentSessionOutput;
      |                                    ^^^^^
-
-reported CPT001 (warning) (72,36): QueryResult needs one view, and has QueryResultGrid, QueryResultView
-  72 |             public sealed record [|QueryResult|] : AgentSessionOutput;
-     |                                    ^^^^^^^^^^^
 
 reported CPT002 (warning) (121,53): QueryResultView views QueryResult, which is marked [NoSessionOutputView]: SessionOutputView<QueryResult>
  121 |             public sealed class QueryResultView : [|SessionOutputView<QueryResult>|] { }
@@ -18,13 +14,9 @@ reported CPT002 (warning) (123,53): QueryResultGrid views QueryResult, which is 
  123 |             public sealed class QueryResultGrid : [|QueryResultBase|] { }
      |                                                     ^^^^^^^^^^^^^^^
 
-reported CPT003 (warning) (146,35): GetOrder needs one handler, and has none
+reported CPT003 (warning) (146,35): GetOrder has no handler
  146 |             public sealed class [|GetOrder|] : MediatR.IRequest<int> { }
      |                                   ^^^^^^^^
-
-reported CPT003 (warning) (147,35): PlaceOrder needs one handler, and has PlaceOrderAudit, PlaceOrderHandler
- 147 |             public sealed class [|PlaceOrder|] : MediatR.IRequest<int> { }
-     |                                   ^^^^^^^^^^
 
 reported CPT004 (warning) (172,47): ArchiveViewer views Archive
  172 |         public sealed class ArchiveViewer : [|Contoso.Kinds.Viewer<Contoso.Kinds.Archive>|] { }

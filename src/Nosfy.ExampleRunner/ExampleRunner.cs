@@ -880,6 +880,23 @@ namespace Nosfy.ExampleRunner
                         diagnostic.GetMessage()));
                 }
 
+                // A rule that needs every source type reports at the compilation's end in build mode,
+                // and at once in live mode; both must report the same.
+                if (analyzers.Any(a => a.SupportedDiagnostics.Any(d => d.Id == id && d.CustomTags.Contains(WellKnownDiagnosticTags.CompilationEnd))))
+                {
+                    var live = (await compilation.WithAnalyzers(analyzers, new AnalyzerOptions(ImmutableArray<AdditionalText>.Empty, LiveOptions.Instance)).GetAnalyzerDiagnosticsAsync())
+                        .Where(d => d.Id == id && d.Location.SourceTree == tree)
+                        .Where(d => !(allowTodoErrors && DiagnosticArguments.IsMarker(d)))
+                        .ToList();
+                    static string Shown(IEnumerable<Diagnostic> found) =>
+                        string.Join("; ", found.Select(d => $"{d.Location.SourceSpan.Start}: {d.GetMessage()}").OrderBy(text => text, StringComparer.Ordinal));
+                    if (Shown(live) != Shown(reported))
+                    {
+                        Fail(exampleSpan, FailureId, $"{name}: live mode reports {live.Count} where build mode reports {reported.Count}, so the two modes disagree");
+                        return false;
+                    }
+                }
+
                 var checkedReports = caseNumber is { } number
                     ? reported.Where(d => d.Descriptor.CustomTags.Contains(CaseTags.For(number))).ToList()
                     : reported;
@@ -1276,6 +1293,31 @@ namespace Nosfy.ExampleRunner
         {
             var line = SourceText.From(code).Lines.GetLinePosition(position);
             return $"{line.Line + 1},{line.Character + 1}";
+        }
+    }
+
+    /// <summary>The global options of a project that sets NosfyLiveAnalysis, so cross-type rules report in live mode.</summary>
+    internal sealed class LiveOptions : AnalyzerConfigOptionsProvider
+    {
+        public static readonly LiveOptions Instance = new LiveOptions();
+
+        private static readonly Options Global = new Options(new Dictionary<string, string> { ["build_property.NosfyLiveAnalysis"] = "true" });
+
+        private static readonly Options Empty = new Options(new Dictionary<string, string>());
+
+        public override AnalyzerConfigOptions GlobalOptions => Global;
+
+        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => Empty;
+
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => Empty;
+
+        private sealed class Options : AnalyzerConfigOptions
+        {
+            private readonly Dictionary<string, string> _values;
+
+            public Options(Dictionary<string, string> values) => _values = values;
+
+            public override bool TryGetValue(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? value) => _values.TryGetValue(key, out value);
         }
     }
 }

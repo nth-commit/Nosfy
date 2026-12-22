@@ -359,11 +359,11 @@ rule ARCH005 "Serialize with System.Text.Json"
                 ```
 
 // A counterpart is a type that goes with another declaration. 'of $T' names the
-// declaration, and 'require' asks for exactly one counterpart of each.
+// declaration, and 'require' asks for at least one counterpart of each.
 
-rule ARCH006 "Each request has one handler"
+rule ARCH006 "Each request has a handler"
     severity warning
-    message "{$T} needs one handler, and has {counterparts}"
+    message "{$T} has no handler"
 
     require counterpart MediatR.IRequestHandler<$T, _>
         of $T
@@ -372,14 +372,6 @@ rule ARCH006 "Each request has one handler"
 
     example "no handler" ```
         public sealed record [|GetOrder|](int Id) : MediatR.IRequest<string>;
-        ```
-
-    example "two handlers" ```
-        public sealed record [|GetOrder|](int Id) : MediatR.IRequest<string>;
-
-        public sealed class GetOrderHandler : MediatR.IRequestHandler<GetOrder, string> { }
-
-        public sealed class CachedGetOrderHandler : MediatR.IRequestHandler<GetOrder, string> { }
         ```
 
     nonexample ```

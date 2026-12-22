@@ -369,7 +369,7 @@ The alternatives were to let selectors stand in type arguments, which gives a pr
 
 ### 5.18 Counterparts as a `require`
 
-"Each session output kind has one view" and "each request has one handler" were first drafted as scans: a typeset of the kinds that have a view, and a `require` that each kind is in it. The rule then reads backwards, from the views to the kinds, and a scan can't say "at most one". L86 made `counterpart C` an occurrence, so the rule states its requirement of the declaration and `require` asks for exactly one.
+"Each session output kind has one view" and "each request has one handler" were first drafted as scans: a typeset of the kinds that have a view, and a `require` that each kind is in it. The rule then reads backwards, from the views to the kinds, and a scan can't say "at most one". L86 made `counterpart C` an occurrence, so the rule states its requirement of the declaration. L90 made `require` ask for at least one.
 
 C is read exactly, as after `base` (2.1): the occurrence word fixes what its operand tests, so no `any()` goes around it. The type variable in C is declared once, on the verb's line, and `of $T` switches to the declaration it binds to (2.2). An unindented `where` keeps one subject, the counterpart, and `on` keeps its meaning of a part's owner. A variable in a `where` line, which would let a filter declare a name another line uses, is NOSFY002 until a rule needs it.
 
@@ -392,7 +392,8 @@ The alternatives were `require counterpart` with `from` and `to` arms, which rea
 - **No per-alternative locations.** Different locations for different references in one rule take separate cases.
 - **Significant indentation.** Tabs are errors and a misaligned line is an error. In return, the language needs no braces or `end` lines, and parentheses keep a narrow role.
 - **A minimal grammar with checks after parsing.** The grammar accepts some text that no author means, such as `inside not X` or an unindented `where` before a clause. Specific errors catch those instead of a larger grammar.
-- **`require counterpart` asks for exactly one.** "At most one" and "at least one" have no spelling yet. An opt-out attribute filtered under `of` covers a declaration that needs none.
+- **`require counterpart` asks for at least one.** "At most one" has no spelling yet. An opt-out attribute filtered under `of` covers a declaration that needs none.
+- **Cross-type rules report at the end by default.** `require counterpart` doesn't show while typing unless a project opts in to live mode (A21).
 - **Spelled-out wildcards.** A lone `*` is an error. `any` says "everything" in words.
 
 ## 7. Extending the language

@@ -48,7 +48,7 @@ namespace Nosfy.Engine
             _rules = rules;
             _selectors = selectors;
             _markers = rules.ToImmutableDictionary(r => r.Cases[0].Descriptor.Id, MarkerDescriptor);
-            SupportedDiagnostics = rules.SelectMany(r => r.Cases).Select(c => c.Descriptor).Concat(_markers.Values)
+            SupportedDiagnostics = rules.SelectMany(r => r.Cases).SelectMany(c => c.LiveDescriptor is { } live ? new[] { c.Descriptor, live } : new[] { c.Descriptor }).Concat(_markers.Values)
                 .Concat(provided.IsEmpty ? Enumerable.Empty<DiagnosticDescriptor>() : new[] { ProvidedName.Undeclared })
                 .ToImmutableArray();
         }
@@ -128,6 +128,11 @@ namespace Nosfy.Engine
             var stringContentRules = new List<StringContentRule>();
             var baseRules = new List<BaseRule>();
             var counterpartRules = new List<CounterpartRule>();
+
+            // Effects that need every source type report at the compilation's end, unless the
+            // project opts in to live mode, which reports them while typing.
+            var live = context.Options.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue("build_property.NosfyLiveAnalysis", out var liveValue)
+                && string.Equals(liveValue?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
             foreach (var rule in _rules)
             {
                 // A rule's cases go to the analysis of their kind. Of one kind, the first that matches reports.
@@ -232,7 +237,7 @@ namespace Nosfy.Engine
 
                         // A type the compilation can't have is no counterpart's base.
                         case Counterpart counterpart when !counterpart.Type.CandidatesIn(binding).IsNone:
-                            if (CounterpartCase.Create(i + 1, @case.Descriptor, counterpart, binding) is { } counterpartCase)
+                            if (CounterpartCase.Create(i + 1, live && @case.LiveDescriptor is { } liveCounterpart ? liveCounterpart : @case.Descriptor, counterpart, binding) is { } counterpartCase)
                             {
                                 counterpartCases.Add(counterpartCase);
                             }
@@ -395,9 +400,9 @@ namespace Nosfy.Engine
 
             if (counterpartRules.Count > 0)
             {
-                var bound = counterpartRules.ToArray();
-                context.RegisterSymbolAction(c => AnalyzeCounterparts(c, bound), SymbolKind.NamedType);
+                RegisterCounterparts(context, counterpartRules.ToArray(), live);
             }
+
 
             if (nameofRules.Count > 0)
             {

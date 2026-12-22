@@ -33,13 +33,20 @@ namespace Nosfy.Engine
     public sealed class RuleCase
     {
         /// <param name="descriptor">The rule's ID, with this case's message.</param>
-        public RuleCase(DiagnosticDescriptor descriptor, RuleEffect effect)
+        /// <param name="liveDescriptor">
+        /// For an effect that needs every source type, the same descriptor without the
+        /// CompilationEnd tag, which live mode reports with; null for other effects.
+        /// </param>
+        public RuleCase(DiagnosticDescriptor descriptor, RuleEffect effect, DiagnosticDescriptor? liveDescriptor = null)
         {
             Descriptor = descriptor;
             Effect = effect;
+            LiveDescriptor = liveDescriptor;
         }
 
         public DiagnosticDescriptor Descriptor { get; }
+
+        public DiagnosticDescriptor? LiveDescriptor { get; }
 
         public RuleEffect Effect { get; }
     }
@@ -340,8 +347,8 @@ namespace Nosfy.Engine
     /// `require counterpart C` and `forbid counterpart C`, with `of $T`: a counterpart is a type
     /// with a base class or interface, at any depth, that is a construction of C, and it belongs to
     /// the declaration of the type C's variable binds to there. A `require` reports each source
-    /// declaration <see cref="Owner"/> matches without exactly one counterpart; a `forbid` reports
-    /// each counterpart of a declaration <see cref="Owner"/> matches.
+    /// declaration <see cref="Owner"/> matches without a counterpart; a `forbid` reports each
+    /// counterpart of a declaration <see cref="Owner"/> matches.
     /// </summary>
     public sealed class Counterpart : RuleEffect
     {

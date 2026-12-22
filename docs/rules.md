@@ -50,7 +50,6 @@ Every rule is enabled by default. `.editorconfig` changes its severity like any 
 | `{name}` | The simple name of `{declaration}` or `{symbol}`. Not for conversions, values or lines of string content |
 | `{content}` | `string_content`: the flagged line, each hole as `{…}` |
 | `{base}` | `forbid base` and `forbid counterpart`: the flagged base type, and the base-list entry when the type comes in through it |
-| `{counterparts}` | `require counterpart`: the counterparts found, joined by ", ", or "none" |
 | `{$T}` | For `require base` with a [type variable](#type-variables) `$T`: the type `$T` is bound to. For a [counterpart](#counterparts): the declaration it belongs to |
 
 Placeholders write a symbol without its namespace, with its containing types, as in `Checkout.Total(Store)` and `AgentSessionOutput.Table`. A namespace is written in full, and a parameter, local or type parameter by its name alone.
@@ -74,7 +73,7 @@ require <part>
 | Verb | Reports |
 |---|---|
 | `forbid` | Each occurrence that matches |
-| `require` | Each declaration that `on` matches and that lacks the part. With `counterpart`, each declaration `of` matches without exactly one counterpart |
+| `require` | Each declaration that `on` matches and that lacks the part. With `counterpart`, each declaration `of` matches without a counterpart |
 
 An effect is a verb and an occurrence on one line, then its clauses, one per line, indented under the verb. A clause line names which declarations, with `on`, `inside`, `not inside`, `via` or `not via` and a symbol test: a kind, a name, a selector or a function such as `any(X)`. A `where` line holds filters. Indented under a clause, it filters that clause's subject. At the clauses' indentation, after them, it filters the effect's main subject: the declaration that owns a part, the referenced symbol, or a conversion's value type. An effect with no clauses is one line. One effect has one occurrence; for several checks under one ID, use [`case`](#cases).
 
@@ -324,8 +323,8 @@ rule MD001 "Write markdown tables with Markdown.Table"
 ## Counterparts
 
 ```text
-rule UPS0701 "Give each session output kind one view, or say why it has none"
-    message "{$T} needs one view, and has {counterparts}"
+rule UPS0701 "Give each session output kind a view, or say why it has none"
+    message "{$T} has no view"
 
     require counterpart Sessions.SessionOutputView<$T>
         of $T
@@ -335,11 +334,11 @@ rule UPS0701 "Give each session output kind one view, or say why it has none"
         where is=class not modifier=abstract
 ```
 
-A counterpart is a type that goes with another declaration: a view for each kind, a handler for each request. `counterpart X<$T>` names a type with a base class or interface, at any depth, that is a construction of `X<$T>`, and it belongs to the declaration of the type `$T` binds to there. `of $T` names that declaration, and the `where` lines under it filter it. An unindented `where` filters the counterpart. The rule above reports each session output kind, except `V1` and those that opt out, with no view or with two.
+A counterpart is a type that goes with another declaration: a view for each kind, a handler for each request. `counterpart X<$T>` names a type with a base class or interface, at any depth, that is a construction of `X<$T>`, and it belongs to the declaration of the type `$T` binds to there. `of $T` names that declaration, and the `where` lines under it filter it. An unindented `where` filters the counterpart. The rule above reports each session output kind, except `V1` and those that opt out, with no view.
 
 | Verb | Reports |
 |---|---|
-| `require counterpart` | Each declaration `of` matches without exactly one counterpart, at its identifier. Each counterpart found is an additional location |
+| `require counterpart` | Each declaration `of` matches without a counterpart, at its identifier |
 | `forbid counterpart` | Each counterpart of a declaration `of` matches, at the base-list entry that brings `X<$T>` in |
 
 ```text
@@ -353,11 +352,11 @@ rule UPS0702 "Don't view a session output kind that says it has no view"
 
 - `X<$T>` is one type, by its name, read exactly: the occurrence counts the types deriving from it, so no `any()` goes around it. `$T` is a whole type argument, and `_` stands for the others, as in `counterpart MediatR.IRequestHandler<$T, _>`.
 - `$T` is declared on the verb's line only. No `where` line may use it (NOSFY002).
-- Counterparts are the types of the compilation's source: a referenced project can't use the compilation's types. One in a project that references this one is out of sight, so the declaration reports "none". For the use case above, a `private protected` constructor on `SessionOutputView<TKind>` keeps views in the kinds' project.
+- Counterparts are the types of the compilation's source: a referenced project can't use the compilation's types. One in a project that references this one is out of sight, so the declaration is reported. For the use case above, a `private protected` constructor on `SessionOutputView<TKind>` keeps views in the kinds' project.
 - An abstract class between `X<$T>` and the view counts as a counterpart unless a `where` leaves it out, as `not modifier=abstract` does. A partial type is one counterpart. A handler of two requests is a counterpart of each.
-- `{$T}` prints the declaration the counterpart belongs to. `{counterparts}` lists those found, for `require`. `{declaration}` and `{base}` print the counterpart and its base type, for `forbid`.
+- `{$T}` prints the declaration the counterpart belongs to. `{declaration}` and `{base}` print the counterpart and its base type, for `forbid`.
 - Neither verb has a derived fix. A fix's actions act on the reported declaration, so a `require` can offer its opt-out attribute with `add`.
-- The counterparts are found once per compilation, the first time a rule asks, by a walk of the source's types. In the IDE a declaration's file shows the old result until it is analysed again after a counterpart changes in another file.
+- `require counterpart` needs every source type, so by default it reports at the end of a compilation: in a build, and in an IDE with full solution analysis, but not while typing. [Live analysis](integration.md#live-analysis) reports it while typing.
 - See [spec section 5.3.15](spec.md#5315-counterpart-c).
 
 ## Where diagnostics are reported

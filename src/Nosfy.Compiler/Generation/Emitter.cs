@@ -37,23 +37,19 @@ namespace Nosfy.Compiler.Generation
             }
 
             // A descriptor per case: the cases share the rule's ID and settings, and each has its own
-            // message. A tag tells the example runner which case reported.
+            // message. A tag tells the example runner which case reported. A case that needs every
+            // source type reports at the compilation's end, so its descriptor says so, and it has a
+            // second descriptor, without that tag, for live mode.
             foreach (var rule in ruleSet.Rules)
             {
                 for (var i = 0; i < rule.Cases.Length; i++)
                 {
-                    source.AppendLine($"        public static readonly {Roslyn}.DiagnosticDescriptor {FieldName(rule, i)} = new {Roslyn}.DiagnosticDescriptor(");
-                    source.AppendLine($"            id: {Literal(rule.Id)},");
-                    source.AppendLine($"            title: {Literal(rule.Title)},");
-                    source.AppendLine($"            messageFormat: {Literal(rule.Cases[i].MessageFormat)},");
-                    source.AppendLine($"            category: {Literal(rule.Category)},");
-                    source.AppendLine($"            defaultSeverity: {Roslyn}.DiagnosticSeverity.{rule.Severity},");
-                    source.AppendLine("            isEnabledByDefault: true,");
-                    source.AppendLine($"            description: {Literal(rule.Description)},");
-                    source.AppendLine(rule.HasCases
-                        ? $"            helpLinkUri: {Literal(rule.HelpLink)},\n            customTags: new string[] {{ {Literal(CaseTags.For(i + 1))} }});"
-                        : $"            helpLinkUri: {Literal(rule.HelpLink)});");
-                    source.AppendLine();
+                    var crossType = IsCrossType(rule.Cases[i].Effect);
+                    Descriptor(source, rule, i, FieldName(rule, i), crossType);
+                    if (crossType)
+                    {
+                        Descriptor(source, rule, i, LiveFieldName(rule, i), false);
+                    }
                 }
             }
 
@@ -63,8 +59,8 @@ namespace Nosfy.Compiler.Generation
             {
                 var rule = ruleSet.Rules[i];
                 var separator = i < ruleSet.Rules.Length - 1 ? "," : "";
-                var definition = rule.HasCases
-                    ? $"new {Engine}.RuleDefinition({Literal(rule.Title)}, {string.Join(", ", rule.Cases.Select((c, j) => $"new {Engine}.RuleCase({FieldName(rule, j)}, {Effect(c.Effect)})"))})"
+                var definition = rule.HasCases || IsCrossType(rule.Cases[0].Effect)
+                    ? $"new {Engine}.RuleDefinition({Literal(rule.Title)}, {string.Join(", ", rule.Cases.Select((c, j) => $"new {Engine}.RuleCase({FieldName(rule, j)}, {Effect(c.Effect)}{(IsCrossType(c.Effect) ? ", " + LiveFieldName(rule, j) : "")})"))})"
                     : $"new {Engine}.RuleDefinition({FieldName(rule, 0)}, {Literal(rule.Title)}, {Effect(rule.Cases[0].Effect)})";
                 source.AppendLine($"                {definition}{separator}");
             }
@@ -237,6 +233,38 @@ namespace Nosfy.Compiler.Generation
         /// identifier.
         /// </summary>
         private static string FieldName(BoundRule rule, int index) => Identifier(rule.HasCases ? $"{rule.Id}_{index + 1}" : rule.Id);
+
+        private static string LiveFieldName(BoundRule rule, int index) => (rule.HasCases ? $"{rule.Id}_{index + 1}" : rule.Id) + "_Live";
+
+        /// <summary>Whether an effect needs every source type before it can report: `require counterpart`.</summary>
+        private static bool IsCrossType(BoundEffect effect) => effect is BoundCounterpart { Require: true };
+
+        private static void Descriptor(StringBuilder source, BoundRule rule, int i, string field, bool compilationEnd)
+        {
+            var tags = new System.Collections.Generic.List<string>();
+            if (rule.HasCases)
+            {
+                tags.Add(Literal(CaseTags.For(i + 1)));
+            }
+
+            if (compilationEnd)
+            {
+                tags.Add($"{Roslyn}.WellKnownDiagnosticTags.CompilationEnd");
+            }
+
+            source.AppendLine($"        public static readonly {Roslyn}.DiagnosticDescriptor {field} = new {Roslyn}.DiagnosticDescriptor(");
+            source.AppendLine($"            id: {Literal(rule.Id)},");
+            source.AppendLine($"            title: {Literal(rule.Title)},");
+            source.AppendLine($"            messageFormat: {Literal(rule.Cases[i].MessageFormat)},");
+            source.AppendLine($"            category: {Literal(rule.Category)},");
+            source.AppendLine($"            defaultSeverity: {Roslyn}.DiagnosticSeverity.{rule.Severity},");
+            source.AppendLine("            isEnabledByDefault: true,");
+            source.AppendLine($"            description: {Literal(rule.Description)},");
+            source.AppendLine(tags.Count > 0
+                ? $"            helpLinkUri: {Literal(rule.HelpLink)},\n            customTags: new string[] {{ {string.Join(", ", tags)} }});"
+                : $"            helpLinkUri: {Literal(rule.HelpLink)});");
+            source.AppendLine();
+        }
 
         private static string Identifier(string name) =>
             SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None || SyntaxFacts.GetContextualKeywordKind(name) != SyntaxKind.None

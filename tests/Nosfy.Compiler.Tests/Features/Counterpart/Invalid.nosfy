@@ -67,7 +67,7 @@ rule CPI013 "No derived fix"
 
     fix "Add a view"
 
-rule CPI014 "{counterparts} is for a 'require'"
+rule CPI014 "{counterparts} is gone"
     message "{declaration} has {counterparts}"
 
     forbid counterpart Contoso.View<$T>

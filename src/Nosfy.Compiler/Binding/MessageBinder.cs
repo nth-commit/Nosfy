@@ -21,7 +21,7 @@ namespace Nosfy.Compiler.Binding
         };
 
         /// <summary>The placeholders whose meaning depends on the effect; <see cref="ResolveVariables"/> numbers them.</summary>
-        private static readonly string[] Named = { "symbol", "declaration", "attribute", "modifier", "file", "type", "base", "counterparts", "from", "to", "expected", "name", "content" };
+        private static readonly string[] Named = { "symbol", "declaration", "attribute", "modifier", "file", "type", "base", "from", "to", "expected", "name", "content" };
 
         /// <summary>
         /// Turns a message with {name} placeholders into a string.Format pattern, doubling every
@@ -65,7 +65,7 @@ namespace Nosfy.Compiler.Binding
 
                     if (name.Length > 0 && name.All(ch => char.IsLetter(ch) || ch == '_'))
                     {
-                        problems.Add(Error(message.Span, $"Unknown placeholder '{{{name}}}' in {what}; use {{rule}}, {{symbol}}, {{declaration}}, {{member}}, {{attribute}}, {{modifier}}, {{file}}, {{type}}, {{base}}, {{counterparts}}, {{from}}, {{to}}, {{expected}} or {{name}}"));
+                        problems.Add(Error(message.Span, $"Unknown placeholder '{{{name}}}' in {what}; use {{rule}}, {{symbol}}, {{declaration}}, {{member}}, {{attribute}}, {{modifier}}, {{file}}, {{type}}, {{base}}, {{from}}, {{to}}, {{expected}} or {{name}}"));
                         i = close;
                         continue;
                     }
@@ -146,7 +146,6 @@ namespace Nosfy.Compiler.Binding
                 "file" when effect is BoundForbidFile or BoundRequireFile => 1,
                 "type" when effect is BoundDeclaredType => 1,
                 "base" when effect is BoundForbidBase or BoundCounterpart { Require: false } => 1,
-                "counterparts" when effect is BoundCounterpart { Require: true } => 1,
                 "content" when content => 1,
                 "name" when !conversion && !value && !content => 5,
                 "expected" => ExpectedSlot(effect, derived) ?? 4,
@@ -165,7 +164,6 @@ namespace Nosfy.Compiler.Binding
             "file" => "the document a 'file' effect checks",
             "type" => "the type a 'type' or 'return' effect checks",
             "base" => "the base type a 'forbid base' or 'forbid counterpart' flags",
-            "counterparts" => "the counterparts a 'require counterpart' found",
             "content" => "the line a 'string_content' effect flags",
             _ => "the simple name of the flagged symbol or declaration",
         };

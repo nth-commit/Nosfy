@@ -29,7 +29,7 @@ namespace Nosfy.Compiler.Binding
             BoundForbidNameof => "nameof expressions",
             BoundForbidStringContent => "lines of string content",
             BoundForbidBase => "the base types declarations have",
-            BoundCounterpart { Require: true } => "declarations without exactly one counterpart",
+            BoundCounterpart { Require: true } => "declarations without a counterpart",
             BoundCounterpart => "counterparts",
             BoundForbidAttribute => "attributes",
             BoundForbidModifier => "modifiers",

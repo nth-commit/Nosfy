@@ -709,7 +709,7 @@ Edge cases:
 | Verb | Reports |
 | --- | --- |
 | `forbid` | Each occurrence that matches the occurrence and all clauses |
-| `require` | Each declaration that matches `on` and the other clauses and lacks the part. With `counterpart`, each declaration `of` matches without exactly one counterpart |
+| `require` | Each declaration that matches `on` and the other clauses and lacks the part. With `counterpart`, each declaration `of` matches without a counterpart |
 
 ```text
 forbid modifier partial
@@ -746,7 +746,7 @@ The word after the verb names what the rule flags. A selector or a bare name nev
 | `base C` | A declaration's base types, at any depth | `forbid`, `require` |
 | `type C` | The type a property, field, parameter, local or event holds | `forbid`, `require` |
 | `return C` | The type a method, local function or delegate returns | `forbid`, `require` |
-| `counterpart C` | A type with a base matching C, at any depth, that belongs to the declaration C's type variable binds to. `require` asks for exactly one | `forbid`, `require` |
+| `counterpart C` | A type with a base matching C, at any depth, that belongs to the declaration C's type variable binds to. `require` asks for at least one | `forbid`, `require` |
 
 #### 5.3.1 `reference`
 
@@ -1090,13 +1090,13 @@ An effect whose `on` lines, with the `is=`, `base=` and `parameters=` filters an
 | `file` | The type's identifier in that document | The identifier at the type's first declaration |
 | `type`, `return` | The type as written | The type as written |
 | `base` | The base-list entry that brings C in, or the identifier when no entry does | The identifier, at the first declaration of a partial type. With type variables, the base-list entry that bound them, in whichever partial declaration lists it, or the identifier when a base type brought the binding in |
-| `counterpart` | The counterpart's base-list entry that brings C in, or its identifier when no entry does | The identifier of the declaration `of` names, at the first declaration of a partial type. Each counterpart found is an additional location |
+| `counterpart` | The counterpart's base-list entry that brings C in, or its identifier when no entry does | The identifier of the declaration `of` names, at the first declaration of a partial type |
 
 #### 5.3.15 `counterpart C`
 
 ```text
-rule UPS0701 "Give each session output kind one view, or say why it has none"
-    message "{$T} needs one view, and has {counterparts}"
+rule UPS0701 "Give each session output kind a view, or say why it has none"
+    message "{$T} has no view"
 
     require counterpart Sessions.SessionOutputView<$T>
         of $T
@@ -1108,18 +1108,19 @@ rule UPS0701 "Give each session output kind one view, or say why it has none"
 
 A counterpart is a type, other than the one it belongs to, with a base class or interface, at any depth, that is a construction of C. C is one type, by its name, that holds one type variable as a whole type argument. Each construction of C among a type's base types binds the variable, and the type is a counterpart of the declaration of the type it binds to. `of $T` names that declaration, and the `where` lines under it filter it (section 5.4.5). An unindented `where` filters the counterpart. C is read exactly: it names the base type, as after `base`, and the occurrence counts the types deriving from it.
 
-`require counterpart` reports each type in the compilation's source that `of` matches and that has no counterpart, or more than one. `forbid counterpart` reports each counterpart whose declaration `of` matches. The rule above reports `QueryResult` when no class derives from `SessionOutputView<QueryResult>`, and when two do.
+`require counterpart` reports each type in the compilation's source that `of` matches and that has no counterpart. `forbid counterpart` reports each counterpart whose declaration `of` matches. The rule above reports `QueryResult` when no class derives from `SessionOutputView<QueryResult>`.
 
-- Counterparts are the types of the compilation's source. A referenced assembly can't use the compilation's types, so it holds no counterpart of a declaration `require` checks. A counterpart in a project that references this one is out of sight, and the declaration reports "none".
+- Counterparts are the types of the compilation's source. A referenced assembly can't use the compilation's types, so it holds no counterpart of a declaration `require` checks. A counterpart in a project that references this one is out of sight, and the declaration is reported.
 - A `forbid` checks each counterpart in source, and its declaration may come from a referenced assembly.
 - A partial type is one counterpart. A type whose base types bind the variable twice to one type counts once. A type is not its own counterpart.
 - An abstract class between C and the counterpart is a counterpart too, unless a `where` leaves it out, as `not modifier=abstract` does above.
 - A type that binds the variable to several types, as a handler of two requests, is a counterpart of each.
-- `{$T}` prints the declaration `of` names. In a `require`, `{counterparts}` prints the counterparts found, joined by ", ", or "none", and `{expected}` prints C as written. In a `forbid`, `{declaration}` prints the counterpart and `{base}` the base type, as for `forbid base`.
+- `{$T}` prints the declaration `of` names. In a `require`, `{expected}` prints C as written. In a `forbid`, `{declaration}` prints the counterpart and `{base}` the base type, as for `forbid base`.
 - Neither verb has a derived fix. A fix's actions act on the reported declaration: under `require`, the declaration `of` names, so `add` can write an opt-out attribute.
 - C written as a kind, as alternatives joined by `|`, inside `any()` or another function, or without a type variable, is an error. A second variable, or one inside another type argument, is NOSFY002.
 - An effect without `of`, with two `of` lines, with `not of`, or with `on`, `inside` or `via`, is an error. `of` takes the variable C holds, and nothing else.
 - A type variable in any `where` line of a counterpart effect is NOSFY002.
+- `require counterpart` needs every source type, so it reports at the compilation's end (section 5.8).
 
 ### 5.4 Clauses
 
@@ -1346,6 +1347,22 @@ Edge cases:
 - A variable that the occurrence uses and nothing binds is an error. Bind it, or write `_`.
 - A variable anywhere else is NOSFY002: in a `forbid` other than `forbid counterpart`, in a `require` of another part, in a `where` line of a counterpart effect, in a selector, in a typeset's list form, under `inside` or `via`, under `not` or `or`, in a filter other than `base=`, and inside another type argument, as in `IHandler<List<$T>>`.
 - A `{$U}` placeholder for a variable the effect doesn't bind is an error.
+
+### 5.8 Effects that need every source type
+
+`require counterpart` can't report a declaration until it has seen every type in the compilation's source. It runs in one of two modes.
+
+| | Build mode (default) | Live mode |
+| --- | --- | --- |
+| How it reports | Symbol actions collect; a compilation end action reports | Each declaration's symbol action asks a table built from every source type, and reports at once |
+| `dotnet build`, CI, an agent running the build | Reported | Reported |
+| IDE, while typing | Not reported | Reported |
+| IDE with full solution analysis | Reported | Reported |
+| Cost per edit in the IDE | None | One walk over the source types |
+
+- A consumer project opts in with the MSBuild property `NosfyLiveAnalysis` set to `true`, made visible to analyzers with `<CompilerVisibleProperty Include="NosfyLiveAnalysis" />` ([integration](integration.md#live-analysis)). Any other value, or none, is build mode.
+- Each case of such a rule has two descriptors with the rule's ID: one tagged `CompilationEnd`, for build mode, and one without the tag, for live mode. Severity, suppression and `.editorconfig` settings apply to both.
+- The example runner runs these rules' examples in both modes, and fails an example where the two report differently.
 
 ## 6. Conditions
 
@@ -1924,10 +1941,9 @@ A message is a string with placeholders. Each placeholder has one meaning:
 | `{name}` | The simple name of `{declaration}` or `{symbol}` | Every rule but `conversion`, `value` and `string_content` |
 | `{content}` | The flagged line, each hole as `{…}` | `string_content` |
 | `{base}` | The flagged base type, and the base-list entry when the type comes in through it | `forbid base`, `forbid counterpart` |
-| `{counterparts}` | The counterparts found, joined by ", ", or "none" | `require counterpart` |
 | `{$T}` | The type `$T` is bound to; for a counterpart, the declaration it belongs to | Effects that bind `$T` |
 
-`{symbol}`, `{declaration}`, `{member}`, `{attribute}`, `{from}`, `{to}`, `{base}`, `{counterparts}`, `{$T}` and an `{expected}` the engine finds write a symbol in the C# compiler's short form: a type or member with its containing types and no namespace, as in `Checkout.Total(Store)` and `AgentSessionOutput.Table`. A namespace is written in full, an assembly by its name, and a parameter, local or type parameter by its name.
+`{symbol}`, `{declaration}`, `{member}`, `{attribute}`, `{from}`, `{to}`, `{base}`, `{$T}` and an `{expected}` the engine finds write a symbol in the C# compiler's short form: a type or member with its containing types and no namespace, as in `Checkout.Total(Store)` and `AgentSessionOutput.Table`. A namespace is written in full, an assembly by its name, and a parameter, local or type parameter by its name.
 
 Edge cases:
 

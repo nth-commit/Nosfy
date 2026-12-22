@@ -4,7 +4,7 @@ target "net8.0"
 // construction of C. C holds a type variable, and the counterpart belongs to the declaration of
 // the type the variable binds to, which 'of $T' names and the 'where' lines under it filter. An
 // unindented 'where' filters the counterpart. 'require' reports each declaration 'of' matches
-// without exactly one counterpart, at its identifier; 'forbid' reports each counterpart of one, at
+// without a counterpart, at its identifier; 'forbid' reports each counterpart of one, at
 // the base-list entry that brings C in.
 
 alias Sessions = Contoso.Sessions
@@ -49,8 +49,8 @@ prelude ```
     }
     ```
 
-rule CPT001 "Give each session output kind one view, or say why it has none"
-    message "{$T} needs one view, and has {counterparts}"
+rule CPT001 "Give each session output kind a view, or say why it has none"
+    message "{$T} has no view"
 
     require counterpart Sessions.SessionOutputView<$T>
         of $T
@@ -66,10 +66,10 @@ rule CPT001 "Give each session output kind one view, or say why it has none"
         }
         ```
 
-    example "a kind with two views" ```
+    nonexample "two views are at least one" ```
         namespace Contoso.Sessions
         {
-            public sealed record [|QueryResult|] : AgentSessionOutput;
+            public sealed record QueryResult : AgentSessionOutput;
 
             public sealed class QueryResultView : SessionOutputView<QueryResult> { }
             public sealed class QueryResultGrid : SessionOutputView<QueryResult> { }
@@ -133,18 +133,18 @@ rule CPT002 "Don't view a kind that says it has no view"
         }
         ```
 
-rule CPT003 "Give each request one handler"
-    message "{$T} needs one handler, and has {counterparts}"
+rule CPT003 "Give each request a handler"
+    message "{$T} has no handler"
 
     require counterpart MediatR.IRequestHandler<$T, _>
         of $T
             where is=class base=MediatR.IRequest<_> not modifier=abstract
 
-    example "none, and two" ```
+    example "none; two are at least one" ```
         namespace Contoso
         {
             public sealed class [|GetOrder|] : MediatR.IRequest<int> { }
-            public sealed class [|PlaceOrder|] : MediatR.IRequest<int> { }
+            public sealed class PlaceOrder : MediatR.IRequest<int> { }
 
             public sealed class PlaceOrderHandler : MediatR.IRequestHandler<PlaceOrder, int> { }
             public sealed class PlaceOrderAudit : MediatR.IRequestHandler<PlaceOrder, int> { }

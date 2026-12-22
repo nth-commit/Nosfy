@@ -2,7 +2,7 @@ error NOSFY003 (4,9): A 'forbid reference' rule has no fix of its own; write the
    4 |     fix "Remove the call"
      |         ^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (9,9): Unknown placeholder '{nope}' in fix title; use {rule}, {symbol}, {declaration}, {member}, {attribute}, {modifier}, {file}, {type}, {base}, {counterparts}, {from}, {to}, {expected} or {name}
+error NOSFY003 (9,9): Unknown placeholder '{nope}' in fix title; use {rule}, {symbol}, {declaration}, {member}, {attribute}, {modifier}, {file}, {type}, {base}, {from}, {to}, {expected} or {name}
    9 |     fix "Remove [Obsolete] from {nope}"
      |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

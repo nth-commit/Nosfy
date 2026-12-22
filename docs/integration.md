@@ -90,6 +90,22 @@ To apply it to every project in a repository, put the reference in `Directory.Bu
 
 [samples/Minimal](../samples/Minimal) has an analyzers project and an app that uses it.
 
+### Live analysis
+
+`require counterpart` needs every type in the project, so by default it reports at the end of a compilation: in `dotnet build`, in CI, and in an IDE with full solution analysis, but not while typing. To report them while typing, set `NosfyLiveAnalysis` in the projects the analyzer checks and make it visible to analyzers. Each edit then costs one walk over the project's types.
+
+```xml
+<!-- Directory.Build.props -->
+<PropertyGroup>
+  <NosfyLiveAnalysis Condition="'$(BuildingInsideVisualStudio)' == 'true' or '$(DesignTimeBuild)' == 'true'">true</NosfyLiveAnalysis>
+</PropertyGroup>
+<ItemGroup>
+  <CompilerVisibleProperty Include="NosfyLiveAnalysis" />
+</ItemGroup>
+```
+
+The condition limits live mode to the IDE, since an analyzer has no reliable signal of its own that it runs there. See [Effects that need every source type](spec.md#58-effects-that-need-every-source-type).
+
 ## In a library, as a NuGet package
 
 Pack the analyzers project's assembly into `analyzers/dotnet/cs`, with no dependencies:

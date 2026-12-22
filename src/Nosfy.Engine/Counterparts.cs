@@ -11,13 +11,28 @@ namespace Nosfy.Engine
     public abstract partial class RuleSetAnalyzer
     {
         /// <summary>
-        /// Checks a type written in source against each counterpart case. As a declaration that
-        /// `of` matches, a `require` reports it without exactly one counterpart, at its identifier,
-        /// with each counterpart found as an additional location. As a counterpart, a `forbid`
-        /// reports it for each declaration `of` matches that it belongs to, at the base-list entry
-        /// that brings C in. Of a rule's cases, the first that reports does.
+        /// Registers the counterpart rules. A `forbid` reports a counterpart from its own symbol
+        /// action. A `require` needs every source type: in build mode, the symbol actions fill each
+        /// case's table and a compilation end action reports; in live mode, each declaration asks a
+        /// table built the first time one does, and reports at once.
         /// </summary>
-        private static void AnalyzeCounterparts(SymbolAnalysisContext context, CounterpartRule[] rules)
+        private static void RegisterCounterparts(CompilationStartAnalysisContext context, CounterpartRule[] rules, bool live)
+        {
+            context.RegisterSymbolAction(c => AnalyzeCounterparts(c, rules, live), SymbolKind.NamedType);
+            if (!live && rules.Any(rule => rule.Cases.Any(c => c.Require)))
+            {
+                context.RegisterCompilationEndAction(c => ReportRequired(c, rules));
+            }
+        }
+
+        /// <summary>
+        /// Checks a type written in source against each counterpart case. As a counterpart, a
+        /// `forbid` reports it for each declaration `of` matches that it belongs to, at the
+        /// base-list entry that brings C in. As a declaration `of` matches, a `require` reports it
+        /// without a counterpart, at its identifier: in live mode here, in build mode at the end.
+        /// Of a rule's cases, the first that reports does.
+        /// </summary>
+        private static void AnalyzeCounterparts(SymbolAnalysisContext context, CounterpartRule[] rules, bool live)
         {
             var symbol = (INamedTypeSymbol)context.Symbol;
             if (!IsWrittenDeclaration(symbol) || symbol.Locations.IsEmpty)
@@ -28,9 +43,20 @@ namespace Nosfy.Engine
             var place = Place.Of(symbol.Locations[0].SourceTree);
             foreach (var rule in rules)
             {
+                if (!live && rule.Collects)
+                {
+                    rule.Seen.Add(symbol);
+                    foreach (var @case in rule.Cases.Where(c => c.Require))
+                    {
+                        @case.Table.Add(symbol);
+                    }
+                }
+
                 foreach (var @case in rule.Cases)
                 {
-                    if (@case.Require ? Required(context, symbol, place, @case) : Forbidden(context, symbol, place, @case))
+                    if (@case.Require
+                        ? live && Required(context.ReportDiagnostic, symbol, place, @case, @case.LiveTable)
+                        : Forbidden(context, symbol, place, @case))
                     {
                         break;
                     }
@@ -38,34 +64,44 @@ namespace Nosfy.Engine
             }
         }
 
-        /// <summary>A `require counterpart`: reports a declaration `of` matches without exactly one counterpart.</summary>
-        private static bool Required(SymbolAnalysisContext context, INamedTypeSymbol symbol, Place? place, CounterpartCase @case)
+        /// <summary>Build mode: reports each declaration a `require` case's `of` matches that no source type is a counterpart of.</summary>
+        private static void ReportRequired(CompilationAnalysisContext context, CounterpartRule[] rules)
         {
-            if (!@case.Owner(symbol, symbol, null, place))
+            foreach (var rule in rules.Where(r => r.Collects))
+            {
+                foreach (var symbol in rule.Seen.Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default))
+                {
+                    var place = Place.Of(symbol.Locations[0].SourceTree);
+                    foreach (var @case in rule.Cases.Where(c => c.Require))
+                    {
+                        if (Required(context.ReportDiagnostic, symbol, place, @case, @case.Table))
+                        {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        /// <summary>A `require counterpart`: reports a declaration `of` matches that has no counterpart.</summary>
+        private static bool Required(Action<Diagnostic> report, INamedTypeSymbol symbol, Place? place, CounterpartCase @case, CounterpartTable table)
+        {
+            if (!@case.Owner(symbol, symbol, null, place) || table.Has(symbol))
             {
                 return false;
             }
 
-            var found = @case.CounterpartsOf(symbol);
-            if (found.Length == 1)
-            {
-                return false;
-            }
-
-            var shown = found.Select(Display).ToList();
-            var additional = found.Select(t => t.Locations.FirstOrDefault(l => l.IsInSource)).OfType<Location>();
             var display = Display(symbol);
-            context.ReportDiagnostic(DiagnosticArguments.Create(
+            report(DiagnosticArguments.Create(
                 @case.Descriptor,
                 symbol.Locations[0],
                 @case.Number,
                 display,
-                shown.Count == 0 ? "none" : string.Join(", ", shown),
+                "",
                 DescribeSite(symbol),
                 @case.Expected,
                 DiagnosticArguments.NameOf(symbol),
-                new[] { display },
-                additional));
+                new[] { display }));
             return true;
         }
 
@@ -115,26 +151,33 @@ namespace Nosfy.Engine
             {
                 Rule = rule;
                 Cases = cases;
+                Collects = cases.Any(c => c.Require);
             }
 
             public RuleDefinition Rule { get; }
 
             public CounterpartCase[] Cases { get; }
+
+            /// <summary>Whether a case is a `require`, whose declarations build mode checks at the end.</summary>
+            public bool Collects { get; }
+
+            /// <summary>Build mode: the source types seen, which the end checks as declarations `of` may match.</summary>
+            public System.Collections.Concurrent.ConcurrentBag<INamedTypeSymbol> Seen { get; } = new System.Collections.Concurrent.ConcurrentBag<INamedTypeSymbol>();
         }
 
         /// <summary>
-        /// A counterpart case bound to a compilation. For a `require`, the counterparts are
-        /// indexed the first time a declaration asks, once per compilation: each type of the
-        /// compilation's source is a counterpart of each type its constructions of C bind the
-        /// variable to. A referenced assembly can't use the compilation's types, so it holds no
-        /// counterpart of a declaration a `require` checks.
+        /// A counterpart case bound to a compilation. For a `require`, a table records each
+        /// declaration a source type is a counterpart of: build mode fills it from the symbol
+        /// actions, and live mode from one walk of the source types, the first time a declaration
+        /// asks. A referenced assembly can't use the compilation's types, so it holds no counterpart
+        /// of a declaration a `require` checks.
         /// </summary>
         private sealed class CounterpartCase
         {
             private readonly string _variable;
             private readonly ImmutableArray<INamedTypeSymbol> _targets;
             private readonly TypeArguments _arguments;
-            private readonly Lazy<Dictionary<ISymbol, List<INamedTypeSymbol>>>? _index;
+            private readonly Lazy<CounterpartTable>? _live;
 
             private CounterpartCase(int number, DiagnosticDescriptor descriptor, Counterpart effect, SymbolTest counterpart, SymbolTest owner, ImmutableArray<INamedTypeSymbol> targets, TypeArguments arguments, Compilation compilation)
             {
@@ -147,9 +190,10 @@ namespace Nosfy.Engine
                 _variable = effect.Variable;
                 _targets = targets;
                 _arguments = arguments;
+                Table = new CounterpartTable(this);
                 if (Require)
                 {
-                    _index = new Lazy<Dictionary<ISymbol, List<INamedTypeSymbol>>>(() => Index(compilation), LazyThreadSafetyMode.ExecutionAndPublication);
+                    _live = new Lazy<CounterpartTable>(() => CounterpartTable.Walk(this, compilation.Assembly), LazyThreadSafetyMode.ExecutionAndPublication);
                 }
             }
 
@@ -167,7 +211,14 @@ namespace Nosfy.Engine
             /// <summary>Tests the declaration a counterpart belongs to: the `where` lines under `of`.</summary>
             public SymbolTest Owner { get; }
 
+            /// <summary>Build mode: the table the symbol actions fill.</summary>
+            public CounterpartTable Table { get; }
+
+            /// <summary>Live mode: the table one walk of the source types fills.</summary>
+            public CounterpartTable LiveTable => _live!.Value;
+
             /// <returns>Null when C names no type the compilation has, so nothing can be a counterpart.</returns>
+            /// <param name="descriptor">The descriptor the case reports with, for the mode it runs in.</param>
             public static CounterpartCase? Create(int number, DiagnosticDescriptor descriptor, Counterpart effect, SymbolPredicate.Binding binding)
             {
                 var definition = TypeArguments.Split(effect.Reference, out var references);
@@ -179,12 +230,6 @@ namespace Nosfy.Engine
 
                 return new CounterpartCase(number, descriptor, effect, effect.Declaration.Bind(binding), effect.Owner.Bind(binding), targets, arguments, binding.Compilation);
             }
-
-            /// <summary>The counterparts of a declaration, other than itself, in the order of their names.</summary>
-            public ImmutableArray<INamedTypeSymbol> CounterpartsOf(INamedTypeSymbol declaration) =>
-                _index!.Value.TryGetValue(declaration.OriginalDefinition, out var found)
-                    ? found.Where(t => !SymbolEqualityComparer.Default.Equals(t, declaration.OriginalDefinition)).OrderBy(Display, StringComparer.Ordinal).ToImmutableArray()
-                    : ImmutableArray<INamedTypeSymbol>.Empty;
 
             /// <summary>
             /// The types a counterpart belongs to, each with the construction of C that binds it,
@@ -226,68 +271,87 @@ namespace Nosfy.Engine
 
                 return false;
             }
+        }
 
-            /// <summary>A type the variable may stand for: a type parameter, or a type the compilation can't resolve, has no counterparts.</summary>
-            private static bool Bindable(ITypeSymbol type) => type.TypeKind is not (TypeKind.TypeParameter or TypeKind.Error);
+        /// <summary>
+        /// The declarations source types are counterparts of, for one `require` case. Both modes
+        /// fill it the same way, a type at a time.
+        /// </summary>
+        private sealed class CounterpartTable
+        {
+            private readonly CounterpartCase _case;
+            private readonly System.Collections.Concurrent.ConcurrentDictionary<ISymbol, byte> _owners =
+                new System.Collections.Concurrent.ConcurrentDictionary<ISymbol, byte>(SymbolEqualityComparer.Default);
 
-            private Dictionary<ISymbol, List<INamedTypeSymbol>> Index(Compilation compilation)
+            public CounterpartTable(CounterpartCase @case) => _case = @case;
+
+            /// <summary>Live mode: a table of every type of the compilation's source, nested ones included.</summary>
+            public static CounterpartTable Walk(CounterpartCase @case, IAssemblySymbol assembly)
             {
-                var index = new Dictionary<ISymbol, List<INamedTypeSymbol>>(SymbolEqualityComparer.Default);
+                var table = new CounterpartTable(@case);
+                foreach (var type in SourceTypes(assembly))
+                {
+                    table.Add(type);
+                }
 
-                // A referenced assembly can't use the compilation's types, so only its source can hold their counterparts.
-                Walk(compilation.Assembly, index);
-                return index;
+                return table;
             }
 
-            /// <summary>The types of the compilation's source, nested ones included.</summary>
-            private void Walk(IAssemblySymbol assembly, Dictionary<ISymbol, List<INamedTypeSymbol>> index)
+            /// <summary>Records the declarations <paramref name="type"/> is a counterpart of, when it is one.</summary>
+            public void Add(INamedTypeSymbol type)
             {
-                var pending = new Stack<INamespaceOrTypeSymbol>();
-                pending.Push(assembly.GlobalNamespace);
-                while (pending.Count > 0)
+                if (type.TypeKind is not (TypeKind.Class or TypeKind.Struct or TypeKind.Interface))
                 {
-                    var container = pending.Pop();
-                    foreach (var member in container.GetMembers())
-                    {
-                        if (member is INamespaceSymbol ns)
-                        {
-                            pending.Push(ns);
-                            continue;
-                        }
+                    return;
+                }
 
-                        if (member is not INamedTypeSymbol type || type.IsImplicitlyDeclared)
-                        {
-                            continue;
-                        }
+                var owners = _case.OwnersOf(type);
+                if (owners.Count == 0 || !_case.Counterpart(type, type, null, Place.Of(type.Locations.FirstOrDefault(l => l.IsInSource)?.SourceTree)))
+                {
+                    return;
+                }
 
-                        pending.Push(type);
-                        if (type.TypeKind is not (TypeKind.Class or TypeKind.Struct or TypeKind.Interface))
-                        {
-                            continue;
-                        }
-
-                        var owners = OwnersOf(type);
-                        if (owners.Count == 0 || !Counterpart(type, type, null, Place.Of(type.Locations.FirstOrDefault(l => l.IsInSource)?.SourceTree)))
-                        {
-                            continue;
-                        }
-
-                        foreach (var (owner, _) in owners)
-                        {
-                            if (!index.TryGetValue(owner.OriginalDefinition, out var list))
-                            {
-                                list = index[owner.OriginalDefinition] = new List<INamedTypeSymbol>();
-                            }
-
-                            if (!list.Contains(type, SymbolEqualityComparer.Default))
-                            {
-                                list.Add(type);
-                            }
-                        }
-                    }
+                foreach (var (owner, _) in owners)
+                {
+                    _owners.TryAdd(owner.OriginalDefinition, 0);
                 }
             }
 
+            /// <summary>Whether a source type is a counterpart of <paramref name="declaration"/>.</summary>
+            public bool Has(INamedTypeSymbol declaration) => _owners.ContainsKey(declaration.OriginalDefinition);
+        }
+
+        /// <summary>A type the variable may stand for: a type parameter, or a type the compilation can't resolve, has no counterparts.</summary>
+        private static bool Bindable(ITypeSymbol type) => type.TypeKind is not (TypeKind.TypeParameter or TypeKind.Error);
+
+        /// <summary>The types of an assembly's source, nested ones included, as the analyzer driver visits them.</summary>
+        private static IEnumerable<INamedTypeSymbol> SourceTypes(IAssemblySymbol assembly)
+        {
+            var pending = new Stack<INamespaceOrTypeSymbol>();
+            pending.Push(assembly.GlobalNamespace);
+            while (pending.Count > 0)
+            {
+                var container = pending.Pop();
+                foreach (var member in container.GetMembers())
+                {
+                    if (member is INamespaceSymbol ns)
+                    {
+                        pending.Push(ns);
+                        continue;
+                    }
+
+                    if (member is not INamedTypeSymbol type || type.IsImplicitlyDeclared)
+                    {
+                        continue;
+                    }
+
+                    pending.Push(type);
+                    if (IsWrittenDeclaration(type) && !type.Locations.IsEmpty)
+                    {
+                        yield return type;
+                    }
+                }
+            }
         }
     }
 }
