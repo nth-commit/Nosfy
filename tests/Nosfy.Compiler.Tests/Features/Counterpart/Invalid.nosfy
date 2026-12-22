@@ -1,0 +1,86 @@
+target "net8.0"
+
+prelude ```
+    namespace Contoso
+    {
+        public abstract class View<TKind> { }
+        public interface IHandler<TRequest, TResponse> { }
+        public sealed class KindAttribute : System.Attribute { }
+    }
+    ```
+
+rule CPI001 "No variable"
+    require counterpart Contoso.View<_>
+        of $T
+
+rule CPI002 "No 'of' line"
+    require counterpart Contoso.View<$T>
+
+rule CPI003 "'of' takes the variable"
+    require counterpart Contoso.View<$T>
+        of record
+
+rule CPI004 "A variable in a 'where'"
+    require counterpart Contoso.View<$T>
+        of $T
+            where attribute=Contoso.Kind
+        where base=Contoso.View<$T>
+
+rule CPI005 "'on' and 'inside' have no place"
+    require counterpart Contoso.View<$T>
+        on class
+        inside Contoso.**
+        of $T
+
+rule CPI006 "A kind isn't a type"
+    require counterpart class
+        of $T
+
+rule CPI007 "Alternatives"
+    require counterpart Contoso.View<$T>|Contoso.IHandler<$T, _>
+        of $T
+
+rule CPI008 "Two variables"
+    require counterpart Contoso.IHandler<$T, $U>
+        of $T
+
+rule CPI009 "A nested variable"
+    require counterpart Contoso.View<System.Collections.Generic.List<$T>>
+        of $T
+
+rule CPI010 "Two 'of' lines, and 'not of'"
+    require counterpart Contoso.View<$T>
+        of $T
+        not of $T
+
+rule CPI011 "'of' under another effect"
+    forbid reference Contoso.View
+        of $T
+
+rule CPI012 "'any()' around the type"
+    require counterpart any(Contoso.View<$T>)
+        of $T
+
+rule CPI013 "No derived fix"
+    require counterpart Contoso.View<$T>
+        of $T
+
+    fix "Add a view"
+
+rule CPI014 "{counterparts} is for a 'require'"
+    message "{declaration} has {counterparts}"
+
+    forbid counterpart Contoso.View<$T>
+        of $T
+
+rule CPI015 "'of' on the verb's line"
+    require counterpart Contoso.View<$T> of $T
+
+rule CPI016 "{base} is for a 'forbid'"
+    message "{$T} has {base}"
+
+    require counterpart Contoso.View<$T>
+        of $T
+
+typeset Kinds = $T
+    of $T

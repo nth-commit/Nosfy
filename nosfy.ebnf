@@ -81,6 +81,7 @@ Occurrence      ::= 'reference' Subjects? /*= ReferenceOccurrence */
                   | 'value' Subjects? /*= ValueOccurrence */
                   | 'nameof' Subjects? /*= NameofOccurrence */
                   | 'string_content' Literals? /*= StringContentOccurrence */
+                  | 'counterpart' SymbolTest /*= CounterpartOccurrence */
                   | Part
 
 Part            ::= NameSubject+ /*= NamePart */
@@ -95,7 +96,7 @@ Part            ::= NameSubject+ /*= NamePart */
 Clause          ::= 'not'? ClauseWord Subjects WhereBlock? /*= PlaceClause */
                   | Where
 
-ClauseWord      ::= 'on' | 'inside' | 'via'
+ClauseWord      ::= 'on' | 'inside' | 'via' | 'of'
 
 Subjects        ::= SymbolTest ( 'or' SymbolTest )*
 

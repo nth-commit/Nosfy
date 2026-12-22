@@ -68,6 +68,7 @@ namespace Nosfy.Compiler.Binding
             BoundForbidNameof forbid => forbid.Target,
             BoundForbidStringContent forbid => forbid.Occurrence,
             BoundForbidBase forbid => new BoundAndPredicate(ImmutableArray.Create<BoundPredicate>(new BoundRelationPredicate(BoundRelation.Base, forbid.Type), forbid.Declaration)),
+            BoundCounterpart counterpart => new BoundAndPredicate(ImmutableArray.Create<BoundPredicate>(new BoundRelationPredicate(BoundRelation.Base, counterpart.Type), counterpart.Counterpart, counterpart.Owner)),
             BoundDeclaredType declared => new BoundAndPredicate(ImmutableArray.Create<BoundPredicate>(new BoundRelationPredicate(declared.Returns ? BoundRelation.Returns : BoundRelation.ValueType, declared.Type), declared.Declaration)),
         };
 

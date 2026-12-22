@@ -18,11 +18,11 @@ error NOSFY003 (12,21): Each side of 'or' is one filter, and this line has other
   12 | selector OrShared = is=method or is=property not modifier=static
      |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY001 (17,13): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found 'modifier'; 'not' goes before 'inside', 'via' or 'where'; to negate a filter, write it after 'where', as in 'where not modifier=static'
+error NOSFY001 (17,13): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via', 'of' or 'where', found 'modifier'; 'not' goes before 'inside', 'via' or 'where'; to negate a filter, write it after 'where', as in 'where not modifier=static'
   17 |         not modifier=static
      |             ^^^^^^^^
 
-error NOSFY001 (21,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found 'method'; a kind goes after a clause word, as in 'on method'
+error NOSFY001 (21,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via', 'of' or 'where', found 'method'; a kind goes after a clause word, as in 'on method'
   21 |         method
      |         ^^^^^^
 

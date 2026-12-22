@@ -29,6 +29,8 @@ namespace Nosfy.Compiler.Binding
             BoundForbidNameof => "nameof expressions",
             BoundForbidStringContent => "lines of string content",
             BoundForbidBase => "the base types declarations have",
+            BoundCounterpart { Require: true } => "declarations without exactly one counterpart",
+            BoundCounterpart => "counterparts",
             BoundForbidAttribute => "attributes",
             BoundForbidModifier => "modifiers",
             BoundRequireModifier or BoundRequireAttribute or BoundRequireRelation => "declarations that lack something",
@@ -54,6 +56,7 @@ namespace Nosfy.Compiler.Binding
             NosfyGrammar.ValueOccurrenceOccurrenceSyntax => "a value",
             NosfyGrammar.NameofOccurrenceOccurrenceSyntax => "a nameof",
             NosfyGrammar.StringContentOccurrenceOccurrenceSyntax => "a line of string content",
+            NosfyGrammar.CounterpartOccurrenceOccurrenceSyntax => "a counterpart",
             _ => "an occurrence",
         };
 
@@ -136,6 +139,7 @@ namespace Nosfy.Compiler.Binding
                 NosfyGrammar.ValueOccurrenceOccurrenceSyntax value => BindValue(verbToken, require, value, clauses, problems),
                 NosfyGrammar.NameofOccurrenceOccurrenceSyntax nameOf => BindNameof(verbToken, require, nameOf, clauses, problems),
                 NosfyGrammar.StringContentOccurrenceOccurrenceSyntax content => BindStringContent(verbToken, require, content, clauses, problems),
+                NosfyGrammar.CounterpartOccurrenceOccurrenceSyntax counterpart => BindCounterpart(verbToken, require, counterpart, clauses, problems),
                 _ => Fail<BoundEffect>(problems),
             };
         }
@@ -150,7 +154,7 @@ namespace Nosfy.Compiler.Binding
         internal static TextSpan Head(NosfyGrammar.Node node)
         {
             var leaves = Leaves(node).Select(l => l.Token).Where(t => t.Span.Length > 0).ToList();
-            var word = leaves.Where(t => t.Kind == TokenKind.Keyword && t.Text is "on" or "inside" or "via" or "where").DefaultIfEmpty(leaves[0]).First();
+            var word = leaves.Where(t => t.Kind == TokenKind.Keyword && t.Text is "on" or "inside" or "via" or "of" or "where").DefaultIfEmpty(leaves[0]).First();
             return TextSpan.FromBounds(leaves[0].Span.Start, word.Span.End);
         }
 
@@ -159,6 +163,7 @@ namespace Nosfy.Compiler.Binding
             {
                 NosfyGrammar.ClauseWord.On => "on",
                 NosfyGrammar.ClauseWord.Inside => "inside",
+                NosfyGrammar.ClauseWord.Of => "of",
                 _ => "via",
             };
 
@@ -379,6 +384,132 @@ namespace Nosfy.Compiler.Binding
         }
 
         /// <summary>
+        /// `require counterpart C` and `forbid counterpart C`: C is one type, holding one type
+        /// variable as a whole type argument, which a counterpart has among its base types. The
+        /// `of` line names the variable, and the `where` lines under it test the declaration of
+        /// the type it binds to. The unindented `where` lines test the counterpart. No `where`
+        /// line may use the variable.
+        /// </summary>
+        private Bound<BoundEffect> BindCounterpart(Token verb, bool require, NosfyGrammar.CounterpartOccurrenceOccurrenceSyntax counterpart, Clauses clauses, List<Problem> problems)
+        {
+            var word = FirstToken(counterpart.Node);
+            if (counterpart.SymbolTest is not { } test)
+            {
+                return Fail<BoundEffect>(problems);
+            }
+
+            if (ConditionBinder.CheckSpacing(test.Node) is { } spaced)
+            {
+                problems.Add(spaced);
+            }
+
+            // C is one name, with the variable among its type arguments.
+            string? variable = null;
+            var uses = TypeVariables.In(test.Node);
+            if (test.SymbolAlts.Count > 1)
+            {
+                problems.Add(Error(test.Node.Span, "'counterpart' takes one type a counterpart derives from or implements; for several, use a 'case' for each"));
+            }
+            else if (test.SymbolAlts[0].Choice?.Value is NosfyGrammar.SymbolKind)
+            {
+                problems.Add(Error(test.Node.Span, $"'counterpart' takes the type a counterpart derives from or implements, as in 'counterpart Contoso.View<$T>'; for its kind, write 'where is={Written(test.Node)}' unindented under the verb"));
+            }
+            else if (test.SymbolAlts[0].Choice?.Value is not NosfyGrammar.NameTestSyntax { Parameters: null, Pattern: { HasWildcards: false } })
+            {
+                problems.Add(Error(test.Node.Span, "'counterpart' takes the type a counterpart derives from or implements, by its name, as in 'counterpart Contoso.View<$T>'; it already counts the types derived from it"));
+            }
+            else if (uses.Count == 0)
+            {
+                problems.Add(Error(test.Node.Span, $"A counterpart belongs to a declaration through a type variable; write it as the type argument that names the declaration, as in 'Contoso.View<$T>', and add 'of $T' under the verb"));
+            }
+            else
+            {
+                foreach (var use in uses.Where(use => !use.ReportedElsewhere))
+                {
+                    if (TypeVariables.Nested(use) is { } nested)
+                    {
+                        problems.Add(nested);
+                    }
+                    else if (variable == null)
+                    {
+                        variable = use.Name;
+                    }
+                    else if (use.Name != variable)
+                    {
+                        problems.Add(NotSupported(use.Span, "A second type variable in a counterpart's type"));
+                    }
+                }
+            }
+
+            var type = Conditions.BindSymbolTest(test, ValuePlace.Type("'counterpart'"));
+            problems.AddRange(type.Problems);
+
+            // One `of` line names the variable; the clauses of other effects have no place here.
+            NosfyGrammar.PlaceClauseClauseSyntax? of = null;
+            foreach (var clause in clauses.Places)
+            {
+                var head = Head(clause.Node);
+                switch (clause.ClauseWord)
+                {
+                    case NosfyGrammar.ClauseWord.Of when clause.Not:
+                        problems.Add(Error(head, "'of' names the declaration a counterpart belongs to, so 'not' can't go before it; to leave declarations out, write 'not where' under it"));
+                        break;
+                    case NosfyGrammar.ClauseWord.Of when of != null:
+                        problems.Add(Error(head, "A counterpart belongs to one declaration, so it has one 'of' line; put its filters in the 'where' lines under it"));
+                        break;
+                    case NosfyGrammar.ClauseWord.Of:
+                        of = clause;
+                        break;
+                    case NosfyGrammar.ClauseWord.On:
+                        problems.Add(Error(head, "'on' names the declaration that owns a part, such as a modifier; a counterpart's declaration is named with 'of $T', and the counterpart is filtered by an unindented 'where'"));
+                        break;
+                    default:
+                        problems.Add(Error(head, $"'{WordOf(clause)}' tests where an occurrence is written, and a counterpart is a declaration; filter it with an unindented 'where', and the declaration it belongs to with the 'where' lines under 'of $T'"));
+                        break;
+                }
+            }
+
+            if (of == null && clauses.Places.All(c => c.ClauseWord != NosfyGrammar.ClauseWord.Of))
+            {
+                problems.Add(Error(verb.Span, $"A counterpart is of a declaration; add 'of {variable ?? "$T"}' under the verb to say which, with 'where' lines under it that filter the declaration"));
+            }
+            else if (of?.Subjects is { } subjects
+                && !(subjects.SymbolTests is { Count: 1 } single && single[0].SymbolAlts is { Count: 1 } alts && alts[0].Choice?.Value is NosfyGrammar.VariableSymbolSymbolAltSyntax { Identifier: { } name } && (variable == null || "$" + name.Text == variable)))
+            {
+                problems.Add(Error(subjects.Node.Span, $"'of' takes the type variable the counterpart's type holds, as in 'of {variable ?? "$T"}'; filter the declaration with 'where' lines under it, as in 'where is={Written(subjects.Node).Replace(" or ", "|")}'"));
+            }
+
+            // No `where` line may use the variable yet.
+            var filterLines = clauses.Wheres.Select(w => w.Node)
+                .Concat((of?.WhereBlock?.Lines ?? Array.Empty<NosfyGrammar.WhereBlockLine>()).Select(line => line.Value).OfType<NosfyGrammar.WhereSyntax>().Select(w => w.Node));
+            problems.AddRange(TypeVariables.NotHere(TypeVariables.In(filterLines), "A type variable in a counterpart's 'where'"));
+
+            var lines = of?.WhereBlock?.Lines ?? Array.Empty<NosfyGrammar.WhereBlockLine>();
+            var owner = lines.Any(line => line.Value is not NosfyGrammar.WhereSyntax)
+                ? Bound<ImmutableArray<BoundPredicate>>.Failed
+                : Conditions.BindWheres(lines.Select(line => ((NosfyGrammar.WhereSyntax)line.Value!, CustomPlace.On)));
+            var filters = Conditions.BindWheres(clauses.Wheres, CustomPlace.PartOwner);
+            problems.AddRange(owner.Problems.Concat(filters.Problems));
+            if (!type.HasValue || !owner.HasValue || !filters.HasValue || variable == null || problems.HasErrors())
+            {
+                return Fail<BoundEffect>(problems);
+            }
+
+            if (type.Value is not BoundSymbolPredicate symbol)
+            {
+                return Fail<BoundEffect>(problems.Append(Error(test.Node.Span, "'counterpart' takes one type, by its name, as in 'counterpart Contoso.View<$T>'")));
+            }
+
+            var counterparts = All(filters.Value.Select(p => (BoundPredicate?)p).ToArray());
+            var declarations = All(owner.Value.Select(p => (BoundPredicate?)p).ToArray());
+            problems.AddRange(Conditions.TypeKeyProblems(counterparts));
+            problems.AddRange(Conditions.TypeKeyProblems(declarations));
+            return problems.HasErrors()
+                ? Fail<BoundEffect>(problems)
+                : Bound<BoundEffect>.Of(new BoundCounterpart(require, variable, symbol.Reference, Written(test.Node), type.Value, counterparts, declarations)).With(problems);
+        }
+
+        /// <summary>
         /// An error for alternatives joined by `or` on an occurrence's or clause's line, where `|`
         /// joins them and `or` joins filters; null when there is no `or`.
         /// </summary>
@@ -496,6 +627,8 @@ namespace Nosfy.Compiler.Binding
                     }
 
                     return clause.Not ? around.Select(a => (BoundPredicate)new BoundNotPredicate(a)) : around;
+                case NosfyGrammar.ClauseWord.Of:
+                    return Fail<BoundPredicate>(Error(word, "'of' names the declaration a counterpart belongs to, so it goes under 'require counterpart' or 'forbid counterpart'"));
                 default:
                     return Bound<BoundPredicate>.Failed;
             }

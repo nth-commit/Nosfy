@@ -156,6 +156,7 @@ namespace Nosfy.Compiler.Generation
             BoundForbidNameof forbid => $"new {Engine}.ForbidNameof({Predicate(forbid.Target)})",
             BoundForbidStringContent forbid => $"new {Engine}.ForbidStringContent(new[] {{ {string.Join(", ", forbid.Globs.Select(g => Literal(g)))} }}, {Predicate(forbid.Occurrence)})",
             BoundForbidBase forbid => $"new {Engine}.ForbidBase({Predicate(forbid.Declaration)}, {Predicate(forbid.Type)})",
+            BoundCounterpart counterpart => $"new {Engine}.Counterpart({(counterpart.Require ? "true" : "false")}, {Literal(counterpart.Variable)}, {Literal(counterpart.Reference)}, {Literal(counterpart.Expected)}, {Predicate(counterpart.Type)}, {Predicate(counterpart.Counterpart)}, {Predicate(counterpart.Owner)})",
             BoundForbidValue forbid => $"new {Engine}.ForbidValue({Predicate(forbid.Type)}, {Predicate(forbid.Occurrence)})",
             BoundForbidConversion forbid => $"new {Engine}.ForbidConversion({Predicate(forbid.Source)}, {Predicate(forbid.Target)}, {Predicate(forbid.Occurrence)})",
             BoundForbidAttribute forbid => $"new {Engine}.ForbidAttribute({Predicate(forbid.Declaration)}, {Literal(forbid.Attribute.Encoded)})",

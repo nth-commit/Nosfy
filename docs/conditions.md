@@ -353,6 +353,7 @@ Clauses go on lines of their own under the verb, at the occurrence's indentation
 | `inside D` | A symbol test | Each holds (AND), each for its own declaration | Each declaration around the occurrence |
 | `not inside D` | A symbol test | Each holds: none of them is around | Each declaration around the occurrence |
 | `via M`, `not via M` | A name | Each holds | The member the value is passed to |
+| `of $T` | The counterpart's type variable | One line | The declaration the counterpart belongs to |
 | `where F` | Filters | Each holds (AND) | (none: `where` doesn't switch the subject) |
 | `not where F` | Filters | Each holds: the subject matches none of the lines | (none) |
 
@@ -363,6 +364,7 @@ Clauses go on lines of their own under the verb, at the occurrence's indentation
 | `not inside D` | No declaration around the occurrence matches `D` |
 | `via M` | The value is an argument of a method, constructor, indexer or delegate matching `M`. Only for a reference, a conversion, a value, a `nameof` or a line of string content |
 | `not via M` | It isn't |
+| `of $T` | Always: it names the declaration of the type a [counterpart](rules.md#counterparts)'s `$T` binds to, which the `where` lines under it filter. Only under `counterpart`, which needs it |
 
 ```text
 require modifier sealed

@@ -337,6 +337,48 @@ namespace Nosfy.Engine
     }
 
     /// <summary>
+    /// `require counterpart C` and `forbid counterpart C`, with `of $T`: a counterpart is a type
+    /// with a base class or interface, at any depth, that is a construction of C, and it belongs to
+    /// the declaration of the type C's variable binds to there. A `require` reports each source
+    /// declaration <see cref="Owner"/> matches without exactly one counterpart; a `forbid` reports
+    /// each counterpart of a declaration <see cref="Owner"/> matches.
+    /// </summary>
+    public sealed class Counterpart : RuleEffect
+    {
+        /// <param name="variable">C's type variable, as in "$T".</param>
+        /// <param name="reference">C's reference, with the variable among its type arguments, as in "Contoso.View`1[$T]".</param>
+        /// <param name="expected">C as written, for {expected}.</param>
+        /// <param name="type">C as a test, for the names it needs.</param>
+        /// <param name="counterpart">Tests the counterpart.</param>
+        /// <param name="owner">Tests the declaration a counterpart belongs to.</param>
+        public Counterpart(bool require, string variable, string reference, string expected, SymbolPredicate type, SymbolPredicate counterpart, SymbolPredicate owner)
+        {
+            Require = require;
+            Variable = variable;
+            Reference = reference;
+            Expected = expected;
+            Type = type;
+            Declaration = counterpart;
+            Owner = owner;
+        }
+
+        public bool Require { get; }
+
+        public string Variable { get; }
+
+        public string Reference { get; }
+
+        public string Expected { get; }
+
+        public SymbolPredicate Type { get; }
+
+        /// <summary>Tests the counterpart.</summary>
+        public SymbolPredicate Declaration { get; }
+
+        public SymbolPredicate Owner { get; }
+    }
+
+    /// <summary>
     /// `forbid type C` and `require type C`: the type a property, field, parameter, local or event
     /// holds, at the type as written. `return C` is the same for what a method, local function or
     /// delegate returns. A `forbid` reports a declaration whose type matches C; a `require` one

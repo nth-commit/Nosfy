@@ -52,10 +52,10 @@ namespace Nosfy.Compiler.Language
             Kind.Filters or Kind.FilterChain or Kind.Filter or Kind.FilterLine or Kind.SelectorItem => AFilter,
             Kind.Subjects => "a kind or a name, such as 'class' or 'Contoso.Domain.*'",
             Kind.SymbolTest or Kind.SymbolAlt => "a value, such as a kind, a name or 'any(System.Exception)'",
-            Kind.Occurrence => "what the effect flags: 'reference', 'conversion', 'value', 'nameof', 'string_content', or a part of a declaration such as 'attribute', 'modifier', 'name_suffix', 'file', 'base', 'type' or 'return'",
+            Kind.Occurrence => "what the effect flags: 'reference', 'conversion', 'value', 'nameof', 'string_content', 'counterpart', or a part of a declaration such as 'attribute', 'modifier', 'name_suffix', 'file', 'base', 'type' or 'return'",
             Kind.Part => "a part of a declaration: 'attribute', 'modifier', 'access', a name test such as 'name_suffix \"Async\"', 'file', 'base', 'type' or 'return'",
             Kind.EffectBlock => "the clauses, one per line, indented on the lines below",
-            Kind.Clause or Kind.ClauseWord => "a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where'",
+            Kind.Clause or Kind.ClauseWord => "a clause: 'on', 'inside', 'not inside', 'via', 'not via', 'of' or 'where'",
             Kind.File => "'namespace', 'alias', 'rule', 'selector', 'typeset', 'prelude', 'target', 'package' or 'assembly'",
             Kind.Item => "'alias', 'rule', 'selector', 'typeset', 'prelude', 'target', 'package' or 'assembly'",
             Kind.Setting => "a setting",
@@ -226,7 +226,7 @@ namespace Nosfy.Compiler.Language
                     "nameof" => $"'nameof' takes the place of '{bareOccurrence}'; write 'forbid nameof', and after it the symbol it names, as in 'forbid nameof Contoso.Order'",
                     _ when bareOccurrence == "nameof" && report.Found == "'('" => "The symbol a 'nameof' names goes after it without parentheses, as in 'forbid nameof Contoso.Order'",
                     "where" => "'where' starts a line of its own, indented under the verb to filter the occurrence",
-                    "on" or "inside" or "via" => $"'{word}' starts a clause, so it goes on a line of its own, indented under the verb",
+                    "on" or "inside" or "via" or "of" => $"'{word}' starts a clause, so it goes on a line of its own, indented under the verb",
                     _ => $"Expected a kind or a name after '{bareOccurrence}', such as 'class' or 'Contoso.Domain.*', or the end of the line, found {report.Found}",
                 });
             }
@@ -241,11 +241,21 @@ namespace Nosfy.Compiler.Language
             {
                 report = report.With(report.Span, $"{report.Message}; {OrAfterPart(error)}");
             }
+            else if (word is "on" or "inside" or "via" or "of" or "where" && AfterPart(error) && OccurrenceWord(error) == "counterpart")
+            {
+                report = report.With(report.Span, word == "where"
+                    ? "'where' starts a line of its own, indented under the verb to filter the counterpart"
+                    : $"'{word}' starts a clause, so it goes on a line of its own, indented under the verb");
+            }
+            else if (word != null && report.Found != "the end of the line" && AfterPart(error) && OccurrenceWord(error) == "counterpart")
+            {
+                report = report.With(report.Span, $"{report.Message}; a counterpart's type stands alone on the verb's line, and 'of $T' goes on a line under it");
+            }
             else if (word != null && report.Found != "the end of the line" && AfterPart(error))
             {
                 report = report.With(report.Span, $"{report.Message}; the part an effect flags stands alone on the verb's line, so test its declaration on a line under it, as in 'on class'");
             }
-            else if (word is "on" or "inside" or "via" or "where" && report.Found != "the end of the line" && !InTests(error) && error.Path.Any(n => n.Kind == Kind.Clause))
+            else if (word is "on" or "inside" or "via" or "of" or "where" && report.Found != "the end of the line" && !InTests(error) && error.Path.Any(n => n.Kind == Kind.Clause))
             {
                 // A clause word after a clause's subjects, or on a line under a clause: each clause is a line of its own under the verb.
                 report = report.With(report.Span, word == "where"
@@ -372,6 +382,10 @@ namespace Nosfy.Compiler.Language
             };
         }
 
+        /// <summary>The first word of the occurrence of the effect a parser's error stands in; null outside one.</summary>
+        private static string? OccurrenceWord(Diagnostic error) =>
+            error.Path.LastOrDefault(n => n.Kind == Kind.Effect)?.First(Kind.Occurrence) is { } occurrence ? TreeReading.FirstLeaf(occurrence)?.Token.Text : null;
+
         /// <summary>Whether a parser's error follows a part of a declaration on the verb's line, as in 'forbid modifier static class'.</summary>
         private static bool AfterPart(Diagnostic error) =>
             error.Node.Kind == Kind.Error && error.Path.Count > 0
@@ -452,7 +466,7 @@ namespace Nosfy.Compiler.Language
             && TreeReading.Leaves(clause)
                 .Select(leaf => leaf.Token)
                 .Where(token => token.Kind is not (TokenKind.Newline or TokenKind.Indent or TokenKind.Dedent) && token.Span.End <= error.Span.Start)
-                .LastOrDefault() is { Text: "on" or "inside" or "via" };
+                .LastOrDefault() is { Text: "on" or "inside" or "via" or "of" };
 
         /// <summary>The keyword the node a parser's error stands in starts with; null when it starts with something else.</summary>
         private static string? FirstKeyword(Diagnostic error) =>
@@ -539,7 +553,7 @@ namespace Nosfy.Compiler.Language
                 return error.With(becomes.Span, BecomesOutsideFix);
             }
 
-            if (first is { Kind: TokenKind.Keyword, Text: "on" or "inside" or "via" or "where" } clause)
+            if (first is { Kind: TokenKind.Keyword, Text: "on" or "inside" or "via" or "of" or "where" } clause)
             {
                 return error.With(clause.Span, $"'{clause.Text}' is a clause of an effect, so it goes under 'forbid' or 'require', indented");
             }

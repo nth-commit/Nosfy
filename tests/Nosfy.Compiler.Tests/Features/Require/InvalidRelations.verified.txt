@@ -18,7 +18,7 @@ error NOSFY003 (24,9): A 'require base' rule has no fix of its own; write the fi
   24 |     fix "Implement IDisposable"
      |         ^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY001 (27,13): Expected what the effect flags: 'reference', 'conversion', 'value', 'nameof', 'string_content', or a part of a declaration such as 'attribute', 'modifier', 'name_suffix', 'file', 'base', 'type' or 'return', found 'not'
+error NOSFY001 (27,13): Expected what the effect flags: 'reference', 'conversion', 'value', 'nameof', 'string_content', 'counterpart', or a part of a declaration such as 'attribute', 'modifier', 'name_suffix', 'file', 'base', 'type' or 'return', found 'not'
   27 |     require not base=System.IDisposable
      |             ^^^
 

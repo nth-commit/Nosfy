@@ -29,6 +29,7 @@ prelude ```
 
     namespace MediatR
     {
+        public interface IRequest<TResponse> { }
         public interface IRequestHandler<TRequest, TResponse> { }
     }
 
@@ -356,3 +357,35 @@ rule ARCH005 "Serialize with System.Text.Json"
                     public string Export(object order) => JsonSerializer.Serialize(/* TODO(ARCH005): Pass the value, and translate the JsonSerializerSettings to JsonSerializerOptions */);
                 }
                 ```
+
+// A counterpart is a type that goes with another declaration. 'of $T' names the
+// declaration, and 'require' asks for exactly one counterpart of each.
+
+rule ARCH006 "Each request has one handler"
+    severity warning
+    message "{$T} needs one handler, and has {counterparts}"
+
+    require counterpart MediatR.IRequestHandler<$T, _>
+        of $T
+            where base=MediatR.IRequest<_>
+        where not modifier=abstract
+
+    example "no handler" ```
+        public sealed record [|GetOrder|](int Id) : MediatR.IRequest<string>;
+        ```
+
+    example "two handlers" ```
+        public sealed record [|GetOrder|](int Id) : MediatR.IRequest<string>;
+
+        public sealed class GetOrderHandler : MediatR.IRequestHandler<GetOrder, string> { }
+
+        public sealed class CachedGetOrderHandler : MediatR.IRequestHandler<GetOrder, string> { }
+        ```
+
+    nonexample ```
+        public sealed record GetOrder(int Id) : MediatR.IRequest<string>;
+
+        public abstract class HandlerBase<TRequest> : MediatR.IRequestHandler<TRequest, string> { }
+
+        public sealed class GetOrderHandler : HandlerBase<GetOrder> { }
+        ```

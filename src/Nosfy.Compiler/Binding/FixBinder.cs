@@ -61,6 +61,8 @@ namespace Nosfy.Compiler.Binding
                         return Fail<BoundFixAction>(Error(title.Span, "A 'forbid file' rule has no fix of its own; write the fix's actions on lines under 'fix'"));
                     case BoundForbidBase:
                         return Fail<BoundFixAction>(Error(title.Span, "A 'forbid base' rule has no fix of its own; write the fix's actions on lines under 'fix'"));
+                    case BoundCounterpart { Require: var required }:
+                        return Fail<BoundFixAction>(Error(title.Span, $"A '{(required ? "require" : "forbid")} counterpart' rule has no fix of its own; write the fix's actions on lines under 'fix'"));
                     case BoundForbidValue:
                         return Fail<BoundFixAction>(Error(title.Span, "A 'forbid value' rule has no fix of its own; write the fix's actions on lines under 'fix'"));
                     case BoundForbidStringContent:

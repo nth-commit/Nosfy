@@ -211,7 +211,7 @@ namespace Nosfy.Compiler.Binding
     /// <summary>`custom Name`: a static method on the analyzer's partial class.</summary>
     public sealed record BoundCustomFix(string Method);
 
-    public union BoundEffect(BoundForbidUse, BoundForbidAttribute, BoundForbidModifier, BoundRequireModifier, BoundRequireAttribute, BoundForbidName, BoundRequireName, BoundForbidFile, BoundRequireFile, BoundForbidConversion, BoundRequireRelation, BoundDeclaredType, BoundForbidValue, BoundForbidNameof, BoundForbidStringContent, BoundForbidBase);
+    public union BoundEffect(BoundForbidUse, BoundForbidAttribute, BoundForbidModifier, BoundRequireModifier, BoundRequireAttribute, BoundForbidName, BoundRequireName, BoundForbidFile, BoundRequireFile, BoundForbidConversion, BoundRequireRelation, BoundDeclaredType, BoundForbidValue, BoundForbidNameof, BoundForbidStringContent, BoundForbidBase, BoundCounterpart);
 
     /// <summary>`forbid reference X`: <paramref name="Target"/> tests the referenced symbol, with the clauses' tests of where the reference is, and the filters of its unindented `where` lines.</summary>
     public sealed record BoundForbidUse(BoundPredicate Target);
@@ -272,6 +272,17 @@ namespace Nosfy.Compiler.Binding
     /// <param name="Bindings">The tests that bind <paramref name="Variables"/>, in order; empty for none.</param>
     /// <summary>`forbid base X`: a declaration with a base class or interface, at any depth, that matches <paramref name="Type"/>.</summary>
     public sealed record BoundForbidBase(BoundPredicate Type, BoundPredicate Declaration);
+
+    /// <summary>
+    /// `require counterpart C` and `forbid counterpart C`, with `of $T`: a counterpart is a type
+    /// with a base class or interface matching <paramref name="Type"/>, at any depth, which binds
+    /// <paramref name="Variable"/>; it belongs to the declaration of the type the variable binds to.
+    /// </summary>
+    /// <param name="Reference">C's reference, as for <see cref="BoundSymbolPredicate.Reference"/>, with the variable as written.</param>
+    /// <param name="Expected">C as written, which {expected} prints.</param>
+    /// <param name="Counterpart">The unindented `where` lines, which test the counterpart.</param>
+    /// <param name="Owner">The `where` lines under `of`, which test the declaration it belongs to.</param>
+    public sealed record BoundCounterpart(bool Require, string Variable, string Reference, string Expected, BoundPredicate Type, BoundPredicate Counterpart, BoundPredicate Owner);
 
     public sealed record BoundRequireRelation(BoundPredicate Type, string Target, BoundPredicate Declaration, ImmutableArray<string> Variables, ImmutableArray<BoundTypeBinding> Bindings);
 

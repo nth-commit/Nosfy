@@ -26,7 +26,7 @@ error NOSFY001 (24,22): Expected a kind or a name, such as 'class' or 'Contoso.D
   24 |     forbid conversion
      |                      ^
 
-error NOSFY001 (29,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found identifier 'System'
+error NOSFY001 (29,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via', 'of' or 'where', found identifier 'System'
   29 |         System.Console
      |         ^^^^^^
 
@@ -34,7 +34,7 @@ error NOSFY001 (32,26): 'inside' is a clause, so it goes on a line of its own, i
   32 |     forbid reference not inside class
      |                          ^^^^^^
 
-error NOSFY001 (36,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found 'class'; a kind goes after a clause word, as in 'inside class'
+error NOSFY001 (36,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via', 'of' or 'where', found 'class'; a kind goes after a clause word, as in 'inside class'
   36 |         class
      |         ^^^^^
 

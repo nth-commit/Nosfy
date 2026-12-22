@@ -141,6 +141,22 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
+        /// A counterpart: a type, other than the one it belongs to, with a base
+        /// class or interface matching the type on the line, at any depth. The
+        /// type holds one type variable as a whole type argument, as in
+        /// <c>Contoso.View&lt;$T&gt;</c>, and <c>of $T</c> names the declaration
+        /// it binds to. An unindented <c>where</c> filters the counterpart.
+        /// <c>require</c> reports each declaration <c>of</c> matches without
+        /// exactly one counterpart, at its identifier, and <c>{counterparts}</c>
+        /// prints those found. <c>forbid</c> reports each counterpart of a
+        /// declaration <c>of</c> matches, at its base-list entry. See
+        /// docs/rules.md, Counterparts.
+        /// </remarks>
+        public sealed partial class CounterpartOccurrenceOccurrenceSyntax
+        {
+        }
+
+        /// <remarks>
         /// A part a declaration has or lacks. With <c>forbid</c>, each part
         /// that matches is flagged; <c>on</c>, when given, tests the
         /// declaration that owns it, and so does an unindented <c>where</c> when
@@ -213,6 +229,8 @@ namespace Nosfy.Compiler.Language
         /// via M          the value is passed to M: a method, constructor,
         ///                indexer or delegate; references and conversions
         /// not via M      it isn't
+        /// of $T          the declaration a counterpart belongs to: the type
+        ///                $T binds to; counterparts only
         /// where F        filters: indented under a clause, they test its
         ///                subject; unindented, the effect's main subject
         /// not where F    the subject doesn't match the line

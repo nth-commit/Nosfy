@@ -53,7 +53,8 @@ namespace Nosfy.Engine
         /// A rule's diagnostic, with the message's arguments in the slots the rules compiler numbers
         /// them by, and the same values in its properties. {rule} is the descriptor's ID.
         /// </summary>
-        public static Diagnostic Create(DiagnosticDescriptor descriptor, Location location, int caseNumber, string symbol, string target, string site, string expected = "", string name = "", string[]? variables = null)
+        /// <param name="additionalLocations">Other places the diagnostic is about, such as the counterparts a `require counterpart` found; null for none.</param>
+        public static Diagnostic Create(DiagnosticDescriptor descriptor, Location location, int caseNumber, string symbol, string target, string site, string expected = "", string name = "", string[]? variables = null, System.Collections.Generic.IEnumerable<Location>? additionalLocations = null)
         {
             var arguments = new object[FirstVariableSlot + (variables?.Length ?? 0)];
             arguments[0] = symbol;
@@ -67,7 +68,7 @@ namespace Nosfy.Engine
                 System.Array.Copy(variables, 0, arguments, FirstVariableSlot, variables.Length);
             }
 
-            return Diagnostic.Create(descriptor, location, Properties(caseNumber, symbol, target, site, descriptor.Id, expected, name, variables), arguments);
+            return Diagnostic.Create(descriptor, location, additionalLocations, Properties(caseNumber, symbol, target, site, descriptor.Id, expected, name, variables), arguments);
         }
 
         /// <summary>A symbol's simple name, as {name} prints it: a constructor's is its type's, and a name has no arity.</summary>

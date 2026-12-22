@@ -121,6 +121,9 @@ namespace Nosfy.Compiler.Binding
                         }
 
                         break;
+                    case NosfyGrammar.TypesetItemSyntax { Choice: NosfyGrammar.ClauseSyntax { Choice.Value: NosfyGrammar.PlaceClauseClauseSyntax { ClauseWord: NosfyGrammar.ClauseWord.Of } of } }:
+                        problems.Add(Error(EffectBinder.Head(of.Node), "A scan names the declarations it reads with 'on' lines; 'of' names the declaration a counterpart belongs to, under 'require counterpart' or 'forbid counterpart'"));
+                        break;
                     case NosfyGrammar.TypesetItemSyntax { Choice: NosfyGrammar.ClauseSyntax { Choice.Value: NosfyGrammar.PlaceClauseClauseSyntax place } }:
                         problems.Add(Error(EffectBinder.Head(place.Node), "A scan names the declarations it reads with 'on' lines; 'inside' and 'via' test where an occurrence is written, and a scan has no occurrence"));
                         break;

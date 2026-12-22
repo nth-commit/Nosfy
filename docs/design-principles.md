@@ -367,6 +367,14 @@ L65 added `typeset`: a named type test, a value. Its name goes wherever a type t
 
 The alternatives were to let selectors stand in type arguments, which gives a predicate over the subject a second reading as a set, and to accept `where Entity` for a typeset as a selector's name is accepted, which is shorter and hides which of the two it is. The second is open (spec section 13). The scan form (L70), as `typeset Entity = $T` with `on` lines under it, is a typeset found by scanning declarations. In it, `on` switches to the scanned declarations as it does under an effect (2.2), and the use site doesn't switch: `is=Entity` tests the subject. The scan indexes declarations once per compilation, and its pruning of referenced assemblies changes the cost, never the set (2.8).
 
+### 5.18 Counterparts as a `require`
+
+"Each session output kind has one view" and "each request has one handler" were first drafted as scans: a typeset of the kinds that have a view, and a `require` that each kind is in it. The rule then reads backwards, from the views to the kinds, and a scan can't say "at most one". L86 made `counterpart C` an occurrence, so the rule states its requirement of the declaration and `require` asks for exactly one.
+
+C is read exactly, as after `base` (2.1): the occurrence word fixes what its operand tests, so no `any()` goes around it. The type variable in C is declared once, on the verb's line, and `of $T` switches to the declaration it binds to (2.2). An unindented `where` keeps one subject, the counterpart, and `on` keeps its meaning of a part's owner. A variable in a `where` line, which would let a filter declare a name another line uses, is NOSFY002 until a rule needs it.
+
+The alternatives were `require counterpart` with `from` and `to` arms, which read as a relation with two subjects on one level; `base(X)` in the occurrence, which reads as "what X is based on"; and `any(C)`, a wrapper every counterpart rule would carry.
+
 ## 6. Trade-offs accepted on purpose
 
 - **Longer verb lines.** `forbid reference System.Console` is one word longer than a form that infers the occurrence. The word buys 2.1. A default to references when the word is missing would make `forbid Repository` and `forbid name_prefix "I"` look alike again.
@@ -384,6 +392,7 @@ The alternatives were to let selectors stand in type arguments, which gives a pr
 - **No per-alternative locations.** Different locations for different references in one rule take separate cases.
 - **Significant indentation.** Tabs are errors and a misaligned line is an error. In return, the language needs no braces or `end` lines, and parentheses keep a narrow role.
 - **A minimal grammar with checks after parsing.** The grammar accepts some text that no author means, such as `inside not X` or an unindented `where` before a clause. Specific errors catch those instead of a larger grammar.
+- **`require counterpart` asks for exactly one.** "At most one" and "at least one" have no spelling yet. An opt-out attribute filtered under `of` covers a declaration that needs none.
 - **Spelled-out wildcards.** A lone `*` is an error. `any` says "everything" in words.
 
 ## 7. Extending the language

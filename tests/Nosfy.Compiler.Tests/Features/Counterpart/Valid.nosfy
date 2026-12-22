@@ -1,0 +1,173 @@
+target "net8.0"
+
+// 'counterpart C' names a type with a base class or interface, at any depth, that is a
+// construction of C. C holds a type variable, and the counterpart belongs to the declaration of
+// the type the variable binds to, which 'of $T' names and the 'where' lines under it filter. An
+// unindented 'where' filters the counterpart. 'require' reports each declaration 'of' matches
+// without exactly one counterpart, at its identifier; 'forbid' reports each counterpart of one, at
+// the base-list entry that brings C in.
+
+alias Sessions = Contoso.Sessions
+
+// A referenced project can't use the compilation's types, so a counterpart of a declaration in
+// source is in source too. A counterpart in source may belong to a referenced declaration.
+prelude assembly="Contoso.Kinds" ```
+    namespace Contoso.Kinds
+    {
+        public sealed class RetiredAttribute : System.Attribute { }
+
+        public abstract class Viewer<TKind> { }
+
+        [Retired]
+        public sealed class Archive { }
+    }
+    ```
+
+prelude ```
+    namespace Contoso.Sessions
+    {
+        public abstract partial record AgentSessionOutput
+        {
+            public sealed record V1 : AgentSessionOutput;
+        }
+
+        public abstract class SessionOutputView<TKind> where TKind : AgentSessionOutput { }
+
+        [System.AttributeUsage(System.AttributeTargets.Class)]
+        public sealed class NoSessionOutputViewAttribute : System.Attribute
+        {
+            public NoSessionOutputViewAttribute(string reason) { }
+        }
+    }
+    ```
+
+prelude ```
+    namespace MediatR
+    {
+        public interface IRequest<TResponse> { }
+        public interface IRequestHandler<TRequest, TResponse> where TRequest : IRequest<TResponse> { }
+    }
+    ```
+
+rule CPT001 "Give each session output kind one view, or say why it has none"
+    message "{$T} needs one view, and has {counterparts}"
+
+    require counterpart Sessions.SessionOutputView<$T>
+        of $T
+            where is=record base=Sessions.AgentSessionOutput
+            where not is=Sessions.AgentSessionOutput.V1
+            where not attribute=Sessions.NoSessionOutputView
+        where is=class not modifier=abstract
+
+    example "a kind without a view" ```
+        namespace Contoso.Sessions
+        {
+            public sealed record [|Table|] : AgentSessionOutput;
+        }
+        ```
+
+    example "a kind with two views" ```
+        namespace Contoso.Sessions
+        {
+            public sealed record [|QueryResult|] : AgentSessionOutput;
+
+            public sealed class QueryResultView : SessionOutputView<QueryResult> { }
+            public sealed class QueryResultGrid : SessionOutputView<QueryResult> { }
+        }
+        ```
+
+    nonexample "one view; an abstract base isn't one; a partial view is one; the opt-out; V1" ```
+        namespace Contoso.Sessions
+        {
+            public sealed record QueryResult : AgentSessionOutput;
+            public sealed record Table : AgentSessionOutput;
+
+            [NoSessionOutputView("Only tests read it")]
+            public sealed record TestingResult : AgentSessionOutput;
+
+            public sealed class QueryResultView : SessionOutputView<QueryResult> { }
+
+            public abstract class TableViewBase : SessionOutputView<Table> { }
+            public sealed partial class TableView : TableViewBase { }
+            public sealed partial class TableView { }
+        }
+        ```
+
+    fix "Mark {$T} as having no view"
+        add `[global::Contoso.Sessions.NoSessionOutputView($todo("Say why it has no view", ""))]`
+
+        example 1
+        becomes ```
+            namespace Contoso.Sessions
+            {
+                [NoSessionOutputView(/* TODO(CPT001): Say why it has no view */ "")]
+                public sealed record Table : AgentSessionOutput;
+            }
+            ```
+
+rule CPT002 "Don't view a kind that says it has no view"
+    message "{declaration} views {$T}, which is marked [NoSessionOutputView]: {base}"
+
+    forbid counterpart Sessions.SessionOutputView<$T>
+        of $T
+            where attribute=Sessions.NoSessionOutputView
+
+    example "directly, and through a base of its own" ```
+        namespace Contoso.Sessions
+        {
+            [NoSessionOutputView("Old")]
+            public sealed record QueryResult : AgentSessionOutput;
+
+            public sealed class QueryResultView : [|SessionOutputView<QueryResult>|] { }
+            public abstract class QueryResultBase : [|SessionOutputView<QueryResult>|] { }
+            public sealed class QueryResultGrid : [|QueryResultBase|] { }
+        }
+        ```
+
+    nonexample "a view of a kind without the attribute" ```
+        namespace Contoso.Sessions
+        {
+            public sealed record QueryResult : AgentSessionOutput;
+
+            public sealed class QueryResultView : SessionOutputView<QueryResult> { }
+        }
+        ```
+
+rule CPT003 "Give each request one handler"
+    message "{$T} needs one handler, and has {counterparts}"
+
+    require counterpart MediatR.IRequestHandler<$T, _>
+        of $T
+            where is=class base=MediatR.IRequest<_> not modifier=abstract
+
+    example "none, and two" ```
+        namespace Contoso
+        {
+            public sealed class [|GetOrder|] : MediatR.IRequest<int> { }
+            public sealed class [|PlaceOrder|] : MediatR.IRequest<int> { }
+
+            public sealed class PlaceOrderHandler : MediatR.IRequestHandler<PlaceOrder, int> { }
+            public sealed class PlaceOrderAudit : MediatR.IRequestHandler<PlaceOrder, int> { }
+        }
+        ```
+
+    nonexample "one handler, which handles two requests" ```
+        namespace Contoso
+        {
+            public sealed class GetOrder : MediatR.IRequest<int> { }
+            public sealed class GetLine : MediatR.IRequest<int> { }
+
+            public sealed class Handlers : MediatR.IRequestHandler<GetOrder, int>, MediatR.IRequestHandler<GetLine, int> { }
+        }
+        ```
+
+rule CPT004 "Don't view a retired kind"
+    message "{declaration} views {$T}"
+
+    forbid counterpart Contoso.Kinds.Viewer<$T>
+        of $T
+            where attribute=Contoso.Kinds.Retired
+
+    example "a kind from a referenced project" ```
+        public sealed class ArchiveViewer : [|Contoso.Kinds.Viewer<Contoso.Kinds.Archive>|] { }
+        ```

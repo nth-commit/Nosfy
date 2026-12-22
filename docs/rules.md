@@ -40,7 +40,7 @@ Every rule is enabled by default. `.editorconfig` changes its severity like any 
 |---|---|
 | `{rule}` | The rule's ID |
 | `{symbol}` | References: the referenced symbol. `nameof`: the symbol it names. Values: the value's type |
-| `{declaration}` | Attributes, modifiers, names, files and base types: the declaration that owns the flagged part, which `on` tests |
+| `{declaration}` | Attributes, modifiers, names, files and base types: the declaration that owns the flagged part, which `on` tests. Counterparts: the flagged counterpart (`forbid`), or the declaration without one (`require`) |
 | `{member}` | The member or type the occurrence is written in. For a part, the declaration that owns it |
 | `{attribute}` | `attribute=` effects: the flagged attribute's class |
 | `{modifier}` | `modifier=K` and `access=A` effects: the keyword |
@@ -49,7 +49,9 @@ Every rule is enabled by default. `.editorconfig` changes its severity like any 
 | `{expected}` | What a `require` asks for: the name or file name that would pass (see [Names](names-and-files.md#expected)), the keyword, the attribute, or the base type, in C# form when it is one name, as in `Contoso.IHandler<Contoso.Command, _>`, and otherwise its alternatives as written, joined by "or", as in `Contoso.IHandler<_> or Contoso.IHandler<_, _>` |
 | `{name}` | The simple name of `{declaration}` or `{symbol}`. Not for conversions, values or lines of string content |
 | `{content}` | `string_content`: the flagged line, each hole as `{…}` |
-| `{$T}` | For `require base` with a [type variable](#type-variables) `$T`: the type `$T` is bound to, in full |
+| `{base}` | `forbid base` and `forbid counterpart`: the flagged base type, and the base-list entry when the type comes in through it |
+| `{counterparts}` | `require counterpart`: the counterparts found, joined by ", ", or "none" |
+| `{$T}` | For `require base` with a [type variable](#type-variables) `$T`: the type `$T` is bound to, in full. For a [counterpart](#counterparts): the declaration it belongs to |
 
 `{symbol}`, `{declaration}`, `{member}`, `{from}` and `{to}` write a symbol in full, as the C# compiler's own error messages do: `Contoso.App.Checkout.Total(Contoso.Infra.Store)`. A parameter, local or type parameter is written by its name alone.
 
@@ -72,7 +74,7 @@ require <part>
 | Verb | Reports |
 |---|---|
 | `forbid` | Each occurrence that matches |
-| `require` | Each declaration that `on` matches and that lacks the part |
+| `require` | Each declaration that `on` matches and that lacks the part. With `counterpart`, each declaration `of` matches without exactly one counterpart |
 
 An effect is a verb and an occurrence on one line, then its clauses, one per line, indented under the verb. A clause line names which declarations, with `on`, `inside`, `not inside`, `via` or `not via` and a symbol test: a kind, a name, a selector or a function such as `any(X)`. A `where` line holds filters. Indented under a clause, it filters that clause's subject. At the clauses' indentation, after them, it filters the effect's main subject: the declaration that owns a part, the referenced symbol, or a conversion's value type. An effect with no clauses is one line. One effect has one occurrence; for several checks under one ID, use [`case`](#cases).
 
@@ -108,6 +110,7 @@ Each clause takes a kind, a name, a selector or a [typeset](conditions.md#typese
 | `via M`, `not via M` | The value is, or isn't, passed to M. For references and conversions. See [Conversions](#conversions) |
 | `where F`, `not where F` | The subject passes the filters, or fails them |
 | `inside expression`, `not inside expression` | The occurrence is, or isn't, in a lambda converted to an expression tree. For references and conversions |
+| `of $T` | The counterpart belongs to the declaration of the type `$T` binds to. For [counterparts](#counterparts) only, and required there |
 
 See [Clauses](conditions.md#clauses) for what each one tests, and [`where`](conditions.md#where) for where a `where` may stand:
 
@@ -132,6 +135,7 @@ The occurrence describes what the rule reports. It is one of these:
 | A name | `name_prefix=`, `name_suffix=`, `name_word=`, `name_case=`, side by side on one line. See [Names](names-and-files.md) | `forbid`, `require` |
 | A file | `file="G"`, one glob. See [Files](names-and-files.md#files) | `forbid`, `require` |
 | A base type | `base=X`, or `base=X\|Y`. See [require](#require) | `require` |
+| A counterpart | `counterpart X<$T>`, a type deriving from or implementing `X<$T>`. See [Counterparts](#counterparts) | `forbid`, `require` |
 
 A reference's symbol test goes after `reference`, and an unindented `where` filters the referenced symbol further: `forbid reference type` with `where Handler`. A reference matches its symbol by name: a type name is that type alone, and a member name is that member, its overrides and, for an interface member, its implementations. `any(X)` includes the types that derive from or implement X. A selector's or typeset's name and a function such as `any(X)` or `declared_in(N)` also go after `reference`: `forbid reference DataAccess`, `forbid reference any(System.Exception)`. A conversion's tests test the two types, and an unindented `where` filters the value's type.
 
@@ -317,6 +321,45 @@ rule MD001 "Write markdown tables with Markdown.Table"
 - The rule reports at the literal, or at the text part of an interpolated string, that the line starts in. Two lines that match in one literal give one diagnostic.
 - `string_content` belongs to `forbid`. `require` and `on` are errors. It has no derived fix.
 
+## Counterparts
+
+```text
+rule UPS0701 "Give each session output kind one view, or say why it has none"
+    message "{$T} needs one view, and has {counterparts}"
+
+    require counterpart Sessions.SessionOutputView<$T>
+        of $T
+            where is=record base=Sessions.AgentSessionOutput
+            where not is=Sessions.AgentSessionOutput.V1
+            where not attribute=Sessions.NoSessionOutputView
+        where is=class not modifier=abstract
+```
+
+A counterpart is a type that goes with another declaration: a view for each kind, a handler for each request. `counterpart X<$T>` names a type with a base class or interface, at any depth, that is a construction of `X<$T>`, and it belongs to the declaration of the type `$T` binds to there. `of $T` names that declaration, and the `where` lines under it filter it. An unindented `where` filters the counterpart. The rule above reports each session output kind, except `V1` and those that opt out, with no view or with two.
+
+| Verb | Reports |
+|---|---|
+| `require counterpart` | Each declaration `of` matches without exactly one counterpart, at its identifier. Each counterpart found is an additional location |
+| `forbid counterpart` | Each counterpart of a declaration `of` matches, at the base-list entry that brings `X<$T>` in |
+
+```text
+rule UPS0702 "Don't view a session output kind that says it has no view"
+    message "{declaration} views {$T}, which is marked [NoSessionOutputView]"
+
+    forbid counterpart Sessions.SessionOutputView<$T>
+        of $T
+            where attribute=Sessions.NoSessionOutputView
+```
+
+- `X<$T>` is one type, by its name, read exactly: the occurrence counts the types deriving from it, so no `any()` goes around it. `$T` is a whole type argument, and `_` stands for the others, as in `counterpart MediatR.IRequestHandler<$T, _>`.
+- `$T` is declared on the verb's line only. No `where` line may use it (NOSFY002).
+- Counterparts are the types of the compilation's source: a referenced project can't use the compilation's types. One in a project that references this one is out of sight, so the declaration reports "none". For the use case above, a `private protected` constructor on `SessionOutputView<TKind>` keeps views in the kinds' project.
+- An abstract class between `X<$T>` and the view counts as a counterpart unless a `where` leaves it out, as `not modifier=abstract` does. A partial type is one counterpart. A handler of two requests is a counterpart of each.
+- `{$T}` prints the declaration the counterpart belongs to. `{counterparts}` lists those found, for `require`. `{declaration}` and `{base}` print the counterpart and its base type, for `forbid`.
+- Neither verb has a derived fix. A fix's actions act on the reported declaration, so a `require` can offer its opt-out attribute with `add`.
+- The counterparts are found once per compilation, the first time a rule asks, by a walk of the source's types. In the IDE a declaration's file shows the old result until it is analysed again after a counterpart changes in another file.
+- See [spec section 5.3.15](spec.md#5315-counterpart-c).
+
 ## Where diagnostics are reported
 
 | Occurrence | Location |
@@ -328,6 +371,7 @@ rule MD001 "Write markdown tables with Markdown.Table"
 | Attribute | The attribute (`forbid`), the declaration's identifier (`require`) |
 | Modifier | The keyword (`forbid`), the declaration's identifier (`require`) |
 | Name, file | The declaration's identifier |
+| Counterpart | The counterpart's base-list entry (`forbid`), the identifier of the declaration `of` names (`require`), with each counterpart as an additional location |
 | Base type | The declaration's identifier, at its first declaration for a partial type. With [type variables](#type-variables), the base-list entry that bound them, in whichever partial declaration lists it, or the identifier when a base type brought the binding in |
 
 ## Cases

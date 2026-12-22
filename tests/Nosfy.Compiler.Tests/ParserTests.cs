@@ -156,7 +156,7 @@ namespace Nosfy.Compiler.Tests
         [InlineData("forbid reference type\n        where is= System.Console", "A value has no spaces outside brackets; write 'is=System.Console'")]
         [InlineData("forbid attribute System.Obsolete|System.ObsoleteAttribute\n        on method", "'attribute' on the verb's line takes one attribute; for several, use a 'case' for each")]
         [InlineData("forbid reference System.Console\n        inside not method", "'inside not' holds almost everywhere; for \"not inside a D\", write 'not inside D'")]
-        [InlineData("forbid reference System.Console\n        outside method", "Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found identifier 'outside'")]
+        [InlineData("forbid reference System.Console\n        outside method", "Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via', 'of' or 'where', found identifier 'outside'")]
         [InlineData("require modifier sealed\n        not on class", "'on' lines are alternatives, so 'not' can't go before one; write 'not where is=class'")]
         [InlineData("require modifier sealed\n        where is=class\n        on class", "An unindented 'where' comes after the clauses; to filter one clause, indent it under that clause")]
         [InlineData("require modifier sealed\n        on class\n        inside Contoso.Domain\n        where is=class", "This 'where' could filter the 'on' or the 'inside'; indent it under the clause it filters")]

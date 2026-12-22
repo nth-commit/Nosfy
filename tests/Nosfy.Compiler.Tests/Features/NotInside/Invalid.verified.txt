@@ -6,7 +6,7 @@ error NOSFY001 (7,32): Expected the end of the line, found identifier 'Contoso';
    7 |         not inside Contoso.Cli Contoso.Web
      |                                ^^^^^^^
 
-error NOSFY001 (11,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found identifier 'outside'
+error NOSFY001 (11,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via', 'of' or 'where', found identifier 'outside'
   11 |         outside Contoso.Cli
      |         ^^^^^^^
 

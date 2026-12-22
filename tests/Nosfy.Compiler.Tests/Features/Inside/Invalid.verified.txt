@@ -10,7 +10,7 @@ error NOSFY001 (11,9): 'inside not' holds almost everywhere; for "not inside a D
   11 |         inside not Contoso.Cli
      |         ^^^^^^^^^^
 
-error NOSFY001 (15,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found identifier 'outside'
+error NOSFY001 (15,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via', 'of' or 'where', found identifier 'outside'
   15 |         outside Contoso.Cli
      |         ^^^^^^^
 

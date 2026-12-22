@@ -6,7 +6,7 @@ error NOSFY001 (13,11): A 'forbid' needs what it forbids on its line, as in 'for
   13 |     forbid
      |           ^
 
-error NOSFY001 (19,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found 'method'; a kind goes after a clause word, as in 'on method'
+error NOSFY001 (19,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via', 'of' or 'where', found 'method'; a kind goes after a clause word, as in 'on method'
   19 |         method
      |         ^^^^^^
 
@@ -74,7 +74,7 @@ error NOSFY003 (83,23): On this line, alternatives are joined with '|', and 'or'
   83 |     forbid conversion string or char to object
      |                       ^^^^^^^^^^^^^^
 
-error NOSFY001 (87,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found identifier 'outside'
+error NOSFY001 (87,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via', 'of' or 'where', found identifier 'outside'
   87 |         outside Contoso.Api
      |         ^^^^^^^
 

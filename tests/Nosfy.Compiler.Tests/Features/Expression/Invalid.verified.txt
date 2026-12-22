@@ -2,7 +2,7 @@ error NOSFY001 (4,23): Expected a filter, such as 'is=class' or 'modifier=static
    4 | selector Translated = expression
      |                       ^^^^^^^^^^
 
-error NOSFY001 (8,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found 'expression'
+error NOSFY001 (8,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via', 'of' or 'where', found 'expression'
    8 |         expression
      |         ^^^^^^^^^^
 

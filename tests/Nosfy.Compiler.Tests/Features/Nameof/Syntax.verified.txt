@@ -18,7 +18,7 @@ error NOSFY001 (14,19): Expected a kind or a name after 'nameof', such as 'class
   14 |     forbid nameof "Card"
      |                   ^^^^^^
 
-error NOSFY001 (18,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found 'class'; a kind goes after a clause word, as in 'inside class'
+error NOSFY001 (18,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via', 'of' or 'where', found 'class'; a kind goes after a clause word, as in 'inside class'
   18 |         class
      |         ^^^^^
 

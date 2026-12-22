@@ -672,7 +672,7 @@ Edge cases:
 
 ### 5.1 Shape
 
-An effect is a verb, a subject word and its operand on one line, then its clauses, one per line, indented under the verb. The subject word says what the rule flags: `reference`, `conversion`, `value`, `nameof` or `string_content` for a place in code, or the key of a declaration part.
+An effect is a verb, a subject word and its operand on one line, then its clauses, one per line, indented under the verb. The subject word says what the rule flags: `reference`, `conversion`, `value`, `nameof` or `string_content` for a place in code, the key of a declaration part, or `counterpart` for a type that goes with another declaration.
 
 ```text
 forbid reference type
@@ -709,7 +709,7 @@ Edge cases:
 | Verb | Reports |
 | --- | --- |
 | `forbid` | Each occurrence that matches the occurrence and all clauses |
-| `require` | Each declaration that matches `on` and the other clauses and lacks the part |
+| `require` | Each declaration that matches `on` and the other clauses and lacks the part. With `counterpart`, each declaration `of` matches without exactly one counterpart |
 
 ```text
 forbid modifier partial
@@ -722,8 +722,8 @@ require modifier sealed
 
 Edge cases:
 
-- `require` takes only a declaration part: `attribute A`, `modifier K`, `access A`, name facets, `file`, `base`, `type` or `return`. `require reference`, `require conversion`, `require value`, `require nameof` and `require string_content` are errors.
-- `require` needs an `on` clause. Without one it is an error.
+- `require` takes a declaration part, `attribute A`, `modifier K`, `access A`, name facets, `file`, `base`, `type` or `return`, or `counterpart C`. `require reference`, `require conversion`, `require value`, `require nameof` and `require string_content` are errors.
+- `require` needs an `on` clause, or with `counterpart` an `of` clause. Without one it is an error.
 - `forbid access` is not supported (NOSFY002).
 - `require not …` is an error: the occurrence is a part, and `not` is not one.
 
@@ -746,6 +746,7 @@ The word after the verb names what the rule flags. A selector or a bare name nev
 | `base C` | A declaration's base types, at any depth | `forbid`, `require` |
 | `type C` | The type a property, field, parameter, local or event holds | `forbid`, `require` |
 | `return C` | The type a method, local function or delegate returns | `forbid`, `require` |
+| `counterpart C` | A type with a base matching C, at any depth, that belongs to the declaration C's type variable binds to. `require` asks for exactly one | `forbid`, `require` |
 
 #### 5.3.1 `reference`
 
@@ -1089,6 +1090,36 @@ An effect whose `on` lines, with the `is=`, `base=` and `parameters=` filters an
 | `file` | The type's identifier in that document | The identifier at the type's first declaration |
 | `type`, `return` | The type as written | The type as written |
 | `base` | The base-list entry that brings C in, or the identifier when no entry does | The identifier, at the first declaration of a partial type. With type variables, the base-list entry that bound them, in whichever partial declaration lists it, or the identifier when a base type brought the binding in |
+| `counterpart` | The counterpart's base-list entry that brings C in, or its identifier when no entry does | The identifier of the declaration `of` names, at the first declaration of a partial type. Each counterpart found is an additional location |
+
+#### 5.3.15 `counterpart C`
+
+```text
+rule UPS0701 "Give each session output kind one view, or say why it has none"
+    message "{$T} needs one view, and has {counterparts}"
+
+    require counterpart Sessions.SessionOutputView<$T>
+        of $T
+            where is=record base=Sessions.AgentSessionOutput
+            where not is=Sessions.AgentSessionOutput.V1
+            where not attribute=Sessions.NoSessionOutputView
+        where is=class not modifier=abstract
+```
+
+A counterpart is a type, other than the one it belongs to, with a base class or interface, at any depth, that is a construction of C. C is one type, by its name, that holds one type variable as a whole type argument. Each construction of C among a type's base types binds the variable, and the type is a counterpart of the declaration of the type it binds to. `of $T` names that declaration, and the `where` lines under it filter it (section 5.4.5). An unindented `where` filters the counterpart. C is read exactly: it names the base type, as after `base`, and the occurrence counts the types deriving from it.
+
+`require counterpart` reports each type in the compilation's source that `of` matches and that has no counterpart, or more than one. `forbid counterpart` reports each counterpart whose declaration `of` matches. The rule above reports `QueryResult` when no class derives from `SessionOutputView<QueryResult>`, and when two do.
+
+- Counterparts are the types of the compilation's source. A referenced assembly can't use the compilation's types, so it holds no counterpart of a declaration `require` checks. A counterpart in a project that references this one is out of sight, and the declaration reports "none".
+- A `forbid` checks each counterpart in source, and its declaration may come from a referenced assembly.
+- A partial type is one counterpart. A type whose base types bind the variable twice to one type counts once. A type is not its own counterpart.
+- An abstract class between C and the counterpart is a counterpart too, unless a `where` leaves it out, as `not modifier=abstract` does above.
+- A type that binds the variable to several types, as a handler of two requests, is a counterpart of each.
+- `{$T}` prints the declaration `of` names. In a `require`, `{counterparts}` prints the counterparts found, joined by ", ", or "none", and `{expected}` prints C as written. In a `forbid`, `{declaration}` prints the counterpart and `{base}` the base type, as for `forbid base`.
+- Neither verb has a derived fix. A fix's actions act on the reported declaration: under `require`, the declaration `of` names, so `add` can write an opt-out attribute.
+- C written as a kind, as alternatives joined by `|`, inside `any()` or another function, or without a type variable, is an error. A second variable, or one inside another type argument, is NOSFY002.
+- An effect without `of`, with two `of` lines, with `not of`, or with `on`, `inside` or `via`, is an error. `of` takes the variable C holds, and nothing else.
+- A type variable in any `where` line of a counterpart effect is NOSFY002.
 
 ### 5.4 Clauses
 
@@ -1100,6 +1131,7 @@ Clause words say where the occurrence is. Each clause is a line under the verb. 
 | `inside D` | A declaration around the occurrence matches D | Each holds (AND), each for its own declaration | Each declaration around the occurrence, one at a time | All |
 | `not inside D` | No declaration around the occurrence matches D | Each holds: none of them is around | Each declaration around the occurrence, one at a time | All |
 | `via M`, `not via M` | The value is (or isn't) passed to a member matching M | Each holds | The method, constructor, indexer or delegate | `reference`, `conversion`, `value`, `nameof`, `string_content` |
+| `of $T` | The counterpart belongs to the declaration of the type `$T` binds to | One line | That declaration | `counterpart`, which requires it |
 | `where F` | The subject passes F | Each holds (AND) | (none: `where` doesn't switch the subject) | All |
 | `not where F` | The subject fails F | Each holds: the subject matches none of the lines | (none) | All |
 
@@ -1116,6 +1148,7 @@ Edge cases:
 - `not` goes before `inside`, `via` and `where`, and negates the whole clause. `not on D` is an error that suggests `not where is=D`, since `on` lines are alternatives.
 - `inside not D` is an error that suggests `not inside D`.
 - `outside`, a clause word of earlier versions, is not a word of the language, and gets the parser's usual error.
+- `of` goes only under `counterpart`, and `on`, `inside` and `via` don't go there (section 5.4.5).
 
 #### 5.4.1 `on`
 
@@ -1231,6 +1264,22 @@ Edge cases:
 - A name alone after `where` is a declared selector's (section 6.15). Any other bare word is an error: a kind suggests `is=`, a keyword such as `static` or `public` suggests `modifier=` or `access=`, and a name that no selector has says so.
 - A `custom=` that takes a `Reference` goes only in an unindented `where` of a reference or a `nameof`, and one that takes a `StringContent` only in an unindented `where` of `string_content` (section 6.14).
 
+#### 5.4.5 `of`
+
+```text
+forbid counterpart Sessions.SessionOutputView<$T>
+    of $T
+        where attribute=Sessions.NoSessionOutputView
+```
+
+`of $T` is the clause of a counterpart effect. Its operand is the type variable the counterpart's type holds, and it names the declaration of the type the variable binds to: the declaration the counterpart belongs to. The `where` lines under it filter that declaration. A counterpart effect has exactly one `of` line, and no `on`, `inside` or `via`.
+
+Edge cases:
+
+- `of` with anything but the variable, as in `of record`, is an error that suggests `where is=record` under it.
+- `not of` is an error that suggests `not where` under it.
+- `of` under any other effect, or under a typeset's scan, is an error.
+
 ### 5.5 Subjects at a glance
 
 | Position | Subject |
@@ -1240,6 +1289,8 @@ Edge cases:
 | `string_content "G"`, and an unindented `where` | The line |
 | `conversion C1 to C2` | C1, and an unindented `where`: the value's type. C2: the type it converts to |
 | `require base C` | Each base type of the declaration |
+| `counterpart C`, and an unindented `where` | The counterpart |
+| `of $T`, and a `where` under it | The declaration the counterpart belongs to |
 | `on D`, a `where` under it, and an unindented `where` of a part | The owning declaration |
 | `inside D`, `not inside D`, and a `where` under them | Each declaration around the occurrence |
 | `via M`, and a `where` under it | The member the value is passed to |
@@ -1280,7 +1331,7 @@ rule MIN010 "Implement a validator on its request's handler"
         where base=Contoso.IValidator<$T>
 ```
 
-A type variable binds in a `base=` filter of a `where` line that tests the declaration of a `require base` effect, under `on` or unindented, where the variable is a whole type argument. The occurrence uses the binding. A typeset's scan binds its variable in `type=`, `return=` and `base=` too (section 3.9.1).
+A type variable binds in a `base=` filter of a `where` line that tests the declaration of a `require base` effect, under `on` or unindented, where the variable is a whole type argument. The occurrence uses the binding. A typeset's scan binds its variable in `type=`, `return=` and `base=` too (section 3.9.1). A counterpart's type binds its own variable, which its `of` line names (section 5.3.15).
 
 - Each construction a `base=` filter matches is a binding. `class Handler : IValidator<Command>` binds `$T` to `Command`, and must then have a base `IHandler<Command>` or `IHandler<Command, _>`.
 - A declaration with several bindings is checked once for each, and each binding that fails reports.
@@ -1293,7 +1344,7 @@ A type variable binds in a `base=` filter of a `where` line that tests the decla
 Edge cases:
 
 - A variable that the occurrence uses and nothing binds is an error. Bind it, or write `_`.
-- A variable anywhere else is NOSFY002: in a `forbid`, in a `require` of another part, in a selector, in a typeset's list form, under `inside` or `via`, under `not` or `or`, in a filter other than `base=`, and inside another type argument, as in `IHandler<List<$T>>`.
+- A variable anywhere else is NOSFY002: in a `forbid` other than `forbid counterpart`, in a `require` of another part, in a `where` line of a counterpart effect, in a selector, in a typeset's list form, under `inside` or `via`, under `not` or `or`, in a filter other than `base=`, and inside another type argument, as in `IHandler<List<$T>>`.
 - A `{$U}` placeholder for a variable the effect doesn't bind is an error.
 
 ## 6. Conditions
@@ -1863,7 +1914,7 @@ A message is a string with placeholders. Each placeholder has one meaning:
 | --- | --- | --- |
 | `{rule}` | The rule ID | Every rule |
 | `{symbol}` | The symbol a `reference` refers to or a `nameof` names, or a `value`'s type | `reference`, `value`, `nameof` |
-| `{declaration}` | The owning declaration of a flagged part | Declaration parts |
+| `{declaration}` | The owning declaration of a flagged part, the counterpart a `forbid counterpart` flags, or the declaration a `require counterpart` reports | Declaration parts, `counterpart` |
 | `{member}` | The member or type the occurrence is written in. For a declaration part, the owning declaration | Every rule |
 | `{attribute}` | The flagged or required attribute's class | `attribute=A` |
 | `{modifier}` | The flagged or required keyword | `modifier=K`, `access=A` |
@@ -1872,7 +1923,9 @@ A message is a string with placeholders. Each placeholder has one meaning:
 | `{expected}` | What a `require` asks for: the name or file name that would pass, the keyword, the attribute, or the base type (in C# form when it is one name, as in `Contoso.IHandler<Contoso.Command, _>`, and otherwise its alternatives as written, joined by "or") | `require`, and the title of a fix derived from `forbid name_prefix` or `forbid name_suffix` |
 | `{name}` | The simple name of `{declaration}` or `{symbol}` | Every rule but `conversion`, `value` and `string_content` |
 | `{content}` | The flagged line, each hole as `{…}` | `string_content` |
-| `{$T}` | The type `$T` is bound to | Effects that bind `$T` |
+| `{base}` | The flagged base type, and the base-list entry when the type comes in through it | `forbid base`, `forbid counterpart` |
+| `{counterparts}` | The counterparts found, joined by ", ", or "none" | `require counterpart` |
+| `{$T}` | The type `$T` is bound to; for a counterpart, the declaration it belongs to | Effects that bind `$T` |
 
 `{symbol}`, `{declaration}`, `{member}`, `{from}`, `{to}` and `{$T}` write a symbol in full, as the C# compiler's messages do: `Contoso.App.Checkout.Total(Contoso.Infra.Store)`. A parameter, local or type parameter is written by its name.
 
@@ -1911,7 +1964,7 @@ A fix with no actions is derived from the effect:
 | `require file` | Renames the document to `{expected}` |
 | `forbid nameof C` | Writes the string in place of the `nameof` |
 
-Any other effect has no derived fix: `forbid reference`, `forbid conversion`, `require base`, `forbid file`, `forbid name_case` and `forbid name_word`. A fix with no actions on one of them is an error.
+Any other effect has no derived fix: `forbid reference`, `forbid conversion`, `require base`, `forbid file`, `forbid name_case`, `forbid name_word` and `counterpart`. A fix with no actions on one of them is an error.
 
 Edge cases:
 
@@ -2427,7 +2480,7 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | An unindented `where` of a part with `inside` or `via` | NOSFY003 | `This 'where' could filter the 'on' or the 'inside'; indent it under the clause it filters`; with no `on`, `This 'where' could filter the declaration or the 'not inside'; to filter the declaration, write an 'on' line with its kind, as in 'on class', and indent the 'where' under it or keep it last` |
 | A clause in the middle of a line, or under another clause's line | NOSFY001 | `'inside' is a clause, so it goes on a line of its own, indented under the verb`; for `where`, `'where' starts a line of its own, indented under the clause it filters, or under the verb to filter the occurrence` |
 | A clause outside an effect | NOSFY001 | `'inside' is a clause of an effect, so it goes under 'forbid' or 'require', indented` |
-| `outside D` | NOSFY001 | `Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via' or 'where', found identifier 'outside'` |
+| `outside D` | NOSFY001 | `Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via', 'of' or 'where', found identifier 'outside'` |
 | `require reference`, `require conversion`, `require value`, `require nameof` or `require string_content` | NOSFY003 | `A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report references, write 'forbid reference …'`; for `require value`, `to report values, write 'forbid value …'`; for `require nameof`, `to report nameof expressions, write 'forbid nameof …'`; for `require string_content`, `to report lines of strings, write 'forbid string_content "G"'` |
 | `forbid string_content` with neither a glob nor an unindented `where` | NOSFY003 | `'forbid string_content' doesn't say which lines; give a glob that a line matches, as in 'forbid string_content "\|*\|"', test each line with an unindented 'where custom=', or write "*" for every line` |
 | An empty `string_content` glob, or one with a line break | NOSFY003 | `A 'string_content' glob needs text to match, as in "\|*\|"; an empty line is never flagged`; with a line break, `A 'string_content' glob matches one line, so it holds no line break; for each line, use a 'case'` |
@@ -2450,6 +2503,15 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | `on` under `forbid value` | NOSFY003 | `'on' tests the declaration that owns a part, such as a modifier; a value's types are tested on its line, and where it is written by 'inside' or 'not inside'` |
 | `require name_word` | NOSFY003 | `A 'require' with 'name_word=' can't say which name would satisfy it; require a 'name_prefix=' or 'name_suffix=', or use 'name_word=' in a 'forbid'` |
 | `require file` with `*` or `?` | NOSFY003 | `A 'require file' with a wildcard can't say which file name would satisfy it; give the whole name, as in 'file="{name}.cs"'` |
+| A counterpart's type without a type variable, as in `require counterpart Contoso.View<_>` | NOSFY003 | `A counterpart belongs to a declaration through a type variable; write it as the type argument that names the declaration, as in 'Contoso.View<$T>', and add 'of $T' under the verb` |
+| A counterpart's type that is a kind, as in `require counterpart class` | NOSFY003 | `'counterpart' takes the type a counterpart derives from or implements, as in 'counterpart Contoso.View<$T>'; for its kind, write 'where is=class' unindented under the verb` |
+| A counterpart's type with alternatives, or inside a function such as `any()` | NOSFY003 | `'counterpart' takes one type a counterpart derives from or implements; for several, use a 'case' for each`; for a function, `'counterpart' takes the type a counterpart derives from or implements, by its name, as in 'counterpart Contoso.View<$T>'; it already counts the types derived from it` |
+| A counterpart effect without `of` | NOSFY003 | `A counterpart is of a declaration; add 'of $T' under the verb to say which, with 'where' lines under it that filter the declaration` |
+| `of` with anything but the variable, as in `of record` | NOSFY003 | `'of' takes the type variable the counterpart's type holds, as in 'of $T'; filter the declaration with 'where' lines under it, as in 'where is=record'` |
+| `not of`, or a second `of` | NOSFY003 | `'of' names the declaration a counterpart belongs to, so 'not' can't go before it; to leave declarations out, write 'not where' under it`; for a second, `A counterpart belongs to one declaration, so it has one 'of' line; put its filters in the 'where' lines under it` |
+| `on`, `inside` or `via` under `counterpart` | NOSFY003 | `'on' names the declaration that owns a part, such as a modifier; a counterpart's declaration is named with 'of $T', and the counterpart is filtered by an unindented 'where'`; for `inside` and `via`, `'inside' tests where an occurrence is written, and a counterpart is a declaration; filter it with an unindented 'where', and the declaration it belongs to with the 'where' lines under 'of $T'` |
+| `of` under another effect | NOSFY003 | `'of' names the declaration a counterpart belongs to, so it goes under 'require counterpart' or 'forbid counterpart'` |
+| `of` on the verb's line, as in `require counterpart Contoso.View<$T> of $T` | NOSFY001 | `'of' starts a clause, so it goes on a line of its own, indented under the verb` |
 | A type variable that the occurrence uses and nothing binds | NOSFY003 | `Nothing binds '$T'; bind it in a 'base=' filter of the declaration, as in 'on class' with 'where base=IValidator<$T>' under it, or write '_' for any type` |
 
 ### 12.4 Selectors, typesets, names and declarations
@@ -2545,6 +2607,7 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | Type arguments other than `_` before a name's last segment, on an attribute type, or in a glob | `A type argument in a pattern with wildcards is not supported by this version of the rules compiler`, and likewise |
 | `declared_in()`, or a glob, in a type argument or a parameter list | `'declared_in()' in a type argument or a parameter list is not supported by this version of the rules compiler`, and likewise |
 | A type variable outside a `base=` filter that tests the declaration of a `require base`, and outside a scan's binding filters | `A type variable in a 'forbid' is not supported by this version of the rules compiler`, and likewise for a selector, a typeset of the list form, a `require` of another part, a filter other than a `base=` that tests the declaration, and a variable inside another type argument |
+| A counterpart's second type variable, or a variable in a `where` line of a counterpart effect | `A second type variable in a counterpart's type is not supported by this version of the rules compiler`; `A type variable in a counterpart's 'where' is not supported by this version of the rules compiler` |
 | A scan's variable under `not`, `not where` or `or`, or in another filter | `A type variable in a scan's filter other than a 'type=', 'return=' or 'base=' that stands on its own is not supported by this version of the rules compiler` |
 | A scan of locals, local functions or type parameters | `A scan of 'local' declarations is not supported by this version of the rules compiler; a scan reads types, their members and the parameters of methods, constructors and indexers` |
 
