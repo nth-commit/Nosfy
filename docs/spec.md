@@ -22,13 +22,10 @@ Terms used throughout:
 namespace Contoso
 
 target "net8.0"
+framework "Microsoft.AspNetCore.App"
 package "Microsoft.EntityFrameworkCore" version="8.0.0"
 
 alias Mvc = Microsoft.AspNetCore.Mvc
-
-prelude ```
-    namespace Microsoft.AspNetCore.Mvc { public abstract class ControllerBase { } }
-    ```
 
 selector Controller = base=Mvc.ControllerBase
 
@@ -47,7 +44,7 @@ rule ARCH001 "Controllers must not use data access directly"
         ```
 ````
 
-The file declares the analyzer's namespace, the framework its examples compile against, a NuGet package they reference, an alias, a prelude, and a selector. ASP.NET Core ships as a shared framework, which no package carries, so the prelude declares a stub of `ControllerBase`. The rule forbids references to `DbContext` or any type derived from it, written inside a type whose base types include `ControllerBase`. The example must raise the rule at the marked span and nowhere else.
+The file declares the analyzer's namespace, the target its examples compile against, the shared framework and the NuGet package they also reference, an alias, and a selector. The rule forbids references to `DbContext` or any type derived from it, written inside a type whose base types include `ControllerBase`. The example must raise the rule at the marked span and nowhere else.
 
 ## 2. Lexical structure
 
@@ -336,7 +333,7 @@ rule MIN003 "Read environment variables at startup"
         not inside EntryPoint
 ```
 
-A file has an optional header line, then items in any order: `target`, `package`, `alias`, `assembly`, `prelude`, `selector`, `typeset` and `rule`.
+A file has an optional header line, then items in any order: `target`, `framework`, `package`, `alias`, `assembly`, `prelude`, `selector`, `typeset` and `rule`.
 
 Edge cases:
 
@@ -363,18 +360,26 @@ Edge cases:
 - The file name must be a C# identifier that isn't a C# keyword.
 - A version other than 1 is an error.
 
-### 3.3 `target`
+### 3.3 `target` and `framework`
 
 ```text
 target "net8.0"
+framework "Microsoft.AspNetCore.App"
 ```
 
-The framework whose reference assemblies the preludes and examples compile against. It doesn't change the analyzer, which always targets `netstandard2.0`.
+`target` names the framework whose reference assemblies the preludes and examples compile against. `framework` adds a shared framework's reference assemblies to the target's. Neither changes the analyzer, which always targets `netstandard2.0`.
+
+A shared framework ships with .NET, and no NuGet package carries it, so a `package` can't bring it in. ASP.NET Core is one: on .NET, `Microsoft.AspNetCore.Mvc.ControllerBase` needs `framework "Microsoft.AspNetCore.App"`.
 
 Edge cases:
 
-- One of `netstandard2.0` (the default), `netstandard2.1`, `net472`, `net8.0`, `net9.0`, `net10.0` and `net11.0`. Any other value is an error.
+- The target is one of `netstandard2.0` (the default), `netstandard2.1`, `net472`, `net8.0`, `net9.0`, `net10.0` and `net11.0`. Any other value is an error.
 - At most one `target` line per file.
+- The framework is `Microsoft.AspNetCore.App`. Any other value is an error. `Microsoft.NETCore.App` is an error too, since the target brings it in.
+- A framework needs a .NET target: `net8.0`, `net9.0`, `net10.0` or `net11.0`. The framework's version is the target's, as `Microsoft.AspNetCore.App` 8.0 on `net8.0`.
+- Each framework appears once per file. The name is written as .NET writes it.
+- A `framework` line may come before the `target` line.
+- A package assembly with the name of one of the framework's is left out, as with the target's.
 
 ### 3.4 `package`
 
@@ -2172,7 +2177,7 @@ The description is optional and is shown when the example fails. `file="path"` i
 Edge cases:
 
 - Examples come after the effect and before the fixes.
-- Each example compiles with the file's preludes and packages, against its target, and is checked against this rule (or case) only. Compiler errors fail the example. Diagnostics of other rules are ignored.
+- Each example compiles with the file's preludes and packages, against its target and frameworks, and is checked against this rule (or case) only. Compiler errors fail the example. Diagnostics of other rules are ignored.
 - An example also fails when the analyzer throws on its code.
 - A nonexample with `[| |]` spans fails.
 - Removing every span from an example changes what it checks: it then passes when the rule reports anywhere in its code. To see an example fail, as when checking that a rule catches a mistake, change its code or move a span.
@@ -2266,6 +2271,7 @@ Item            ::= Alias
                   | Typeset
                   | Prelude
                   | Target
+                  | Framework
                   | Package
                   | Assembly
                   | Rule
@@ -2281,6 +2287,7 @@ TypesetItem     ::= Example
 Prelude         ::= 'prelude' PreludeAssembly? CODE_BLOCK
 PreludeAssembly ::= 'assembly' '=' STRING
 Target          ::= 'target' STRING
+Framework       ::= 'framework' STRING
 Package         ::= 'package' STRING 'version' '=' STRING
 Assembly        ::= 'assembly' STRING INDENT Provides ( NEWLINE Provides )* DEDENT
 Provides        ::= 'provides' PatternPart ( '.' PatternPart )*
@@ -2614,6 +2621,8 @@ The compiler generates no analyzer for a file with errors. A line reports at mos
 | A package ID or version that isn't valid, a range, or a floating version | NOSFY003 | `A package's version is one exact version, as in '8.0.0', so every build compiles the examples against the same assemblies; '1.*' floats` |
 | A package given twice | NOSFY003 | `The package 'contoso.clocks' is already referenced` |
 | A named prelude given twice | NOSFY003 | `A prelude named 'Contoso.Stubs' is already defined` |
+| An unknown framework, the target's own, or one given twice | NOSFY003 | `Unknown framework 'Microsoft.EntityFrameworkCore'; use Microsoft.AspNetCore.App. A library that ships on NuGet goes in a 'package' instead`; `'Microsoft.NETCore.App' is the target's own framework, which 'target' brings in by itself; remove this line`; `The framework 'Microsoft.AspNetCore.App' is already referenced` |
+| A framework on a target without shared frameworks | NOSFY003 | `'Microsoft.AspNetCore.App' needs a .NET target, one of net8.0, net9.0, net10.0, net11.0; 'netstandard2.0' has no shared frameworks` |
 | An unknown target, or a second one | NOSFY003 | `Unknown target 'net7.0'; use one of netstandard2.0, netstandard2.1, net472, net8.0, net9.0, net10.0, net11.0`; `A file has at most one 'target'` |
 | A file name that isn't a C# identifier | NOSFY003 | `A rules file's name is its analyzer's class name, so 'class' must be a C# identifier that isn't a keyword; rename the file, as in 'Class.nosfy'` |
 | An unknown language version | NOSFY003 | `Unknown language version 2; this compiler understands version 1` |

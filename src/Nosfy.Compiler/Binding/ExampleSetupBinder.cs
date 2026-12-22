@@ -11,8 +11,8 @@ using Node = Nosfy.Compiler.Language.NosfyGrammar.Node;
 namespace Nosfy.Compiler.Binding
 {
     /// <summary>
-    /// Binds the items that set up how a file's examples compile: its preludes, its target and
-    /// its packages.
+    /// Binds the items that set up how a file's examples compile: its preludes, its target, its
+    /// shared frameworks and its packages.
     /// </summary>
     internal static class ExampleSetupBinder
     {
@@ -24,19 +24,57 @@ namespace Nosfy.Compiler.Binding
             @"^\d+(\.\d+){1,3}(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$",
             RegexOptions.CultureInvariant);
 
-        /// <summary>The setup the file's items give its examples: each prelude, target and package, in file order.</summary>
+        /// <summary>The setup the file's items give its examples: each prelude, target, framework and package, in file order.</summary>
         public static Bound<BoundExamples> Bind(IEnumerable<Node> items)
         {
-            // A prelude, target or package the parser stopped in has its error.
+            // A prelude, target, framework or package the parser stopped in has its error.
             var setup = items.Where(item => item.ErrorAtEnd() == null).Aggregate(Setup.Empty, (read, item) => item.Kind switch
             {
                 Kind.Prelude => BindPrelude(read, new NosfyGrammar.PreludeSyntax(item)),
                 Kind.Target => BindTarget(read, new NosfyGrammar.TargetSyntax(item)),
+                Kind.Framework => BindFramework(read, new NosfyGrammar.FrameworkSyntax(item)),
                 Kind.Package => BindPackage(read, new NosfyGrammar.PackageSyntax(item)),
                 _ => read,
             });
-            return Bound<BoundExamples>.Of(new BoundExamples(setup.Target?.String!.Text ?? TargetFrameworks.Default, setup.Packages, setup.Preludes))
+
+            // The target may come after the frameworks, so they're checked against it once all are read.
+            var target = setup.Target?.String!.Text ?? TargetFrameworks.Default;
+            if (TargetFrameworks.Supported.Contains(target) && !SharedFrameworks.Targets.Contains(target))
+            {
+                setup = setup.Frameworks.Aggregate(setup, (read, framework) => read.Reporting(Error(framework.Span,
+                    $"'{framework.Name}' needs a .NET target, one of {string.Join(", ", SharedFrameworks.Targets)}; '{target}' has no shared frameworks")));
+            }
+
+            return Bound<BoundExamples>.Of(new BoundExamples(target, setup.Frameworks, setup.Packages, setup.Preludes))
                 .With(setup.Problems);
+        }
+
+        /// <summary>Binds a framework, and leaves out one that isn't supported or is already referenced.</summary>
+        private static Setup BindFramework(Setup setup, NosfyGrammar.FrameworkSyntax framework)
+        {
+            var name = framework.String!;
+            if (string.Equals(name.Text, SharedFrameworks.Base, StringComparison.OrdinalIgnoreCase))
+            {
+                return setup.Reporting(Error(name.Token.Span, $"'{SharedFrameworks.Base}' is the target's own framework, which 'target' brings in by itself; remove this line"));
+            }
+
+            var supported = SharedFrameworks.Supported.FirstOrDefault(s => string.Equals(s, name.Text, StringComparison.OrdinalIgnoreCase));
+            if (supported == null)
+            {
+                return setup.Reporting(Error(name.Token.Span, $"Unknown framework '{name.Text}'; use {string.Join(", ", SharedFrameworks.Supported)}. A library that ships on NuGet goes in a 'package' instead"));
+            }
+
+            if (supported != name.Text)
+            {
+                return setup.Reporting(Error(name.Token.Span, $"Write the framework's name as '{supported}'"));
+            }
+
+            if (setup.Frameworks.Any(f => f.Name == supported))
+            {
+                return setup.Reporting(Error(framework.Node.Span, $"The framework '{supported}' is already referenced"));
+            }
+
+            return setup with { Frameworks = setup.Frameworks.Add(new BoundFramework(supported, framework.Node.Span)) };
         }
 
         private static Setup BindPrelude(Setup setup, NosfyGrammar.PreludeSyntax prelude)
@@ -103,10 +141,10 @@ namespace Nosfy.Compiler.Binding
             return setup with { Packages = setup.Packages.Add(new BoundPackage(id.Text, version.Text, package.Node.Span)) };
         }
 
-        /// <summary>The setup read so far: the preludes and their names, the target, the packages, and their problems.</summary>
-        private sealed record Setup(ImmutableArray<BoundPrelude> Preludes, ImmutableHashSet<string> PreludeNames, NosfyGrammar.TargetSyntax? Target, ImmutableArray<BoundPackage> Packages, ImmutableArray<Problem> Problems)
+        /// <summary>The setup read so far: the preludes and their names, the target, the frameworks, the packages, and their problems.</summary>
+        private sealed record Setup(ImmutableArray<BoundPrelude> Preludes, ImmutableHashSet<string> PreludeNames, NosfyGrammar.TargetSyntax? Target, ImmutableArray<BoundFramework> Frameworks, ImmutableArray<BoundPackage> Packages, ImmutableArray<Problem> Problems)
         {
-            public static readonly Setup Empty = new Setup(ImmutableArray<BoundPrelude>.Empty, ImmutableHashSet<string>.Empty, null, ImmutableArray<BoundPackage>.Empty, ImmutableArray<Problem>.Empty);
+            public static readonly Setup Empty = new Setup(ImmutableArray<BoundPrelude>.Empty, ImmutableHashSet<string>.Empty, null, ImmutableArray<BoundFramework>.Empty, ImmutableArray<BoundPackage>.Empty, ImmutableArray<Problem>.Empty);
 
             public Setup Reporting(Problem problem) => this with { Problems = Problems.Add(problem) };
         }

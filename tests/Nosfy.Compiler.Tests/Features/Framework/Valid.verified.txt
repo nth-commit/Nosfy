@@ -1,0 +1,9 @@
+reported FRM001 (warning) (26,51): Controllers take no DbConnection
+  26 |             public OrdersController(System.Data.[|IDbConnection|] db) { }
+     |                                                   ^^^^^^^^^^^^^
+
+reported FRM002 (warning) (51,75): Minimal APIs map routes in one place
+  51 |                 public static void Configure(WebApplication app) => app.[|MapGet|]("/", () => "Hello");
+     |                                                                           ^^^^^^
+
+Examples: 4 passed, 0 failed.

@@ -158,13 +158,37 @@ namespace Nosfy.Compiler.Tests
         }
     }
 
-    /// <summary>The example runner and the rules compiler agree on the targets.</summary>
+    /// <summary>The example runner and the rules compiler agree on the targets and the shared frameworks.</summary>
     public class TargetTests
     {
         [Fact]
         public void The_runner_has_references_for_every_target_the_compiler_accepts()
         {
             Assert.Equal(TargetFrameworks.Supported.ToArray(), ExampleRunner.ReferenceAssemblies.Targets.ToArray());
+        }
+
+        [Fact]
+        public void The_runner_has_references_for_every_framework_the_compiler_accepts()
+        {
+            Assert.Equal(SharedFrameworks.Supported.ToArray(), ExampleRunner.ReferenceAssemblies.Frameworks.ToArray());
+            Assert.Equal(SharedFrameworks.Targets.ToArray(), ExampleRunner.ReferenceAssemblies.FrameworkTargets.ToArray());
+        }
+
+        [Theory]
+        [InlineData("net8.0")]
+        [InlineData("net9.0")]
+        [InlineData("net10.0")]
+        [InlineData("net11.0")]
+        public void Each_target_compiles_code_against_ASP_NET_Core(string target)
+        {
+            var setup = ExampleRunner.ExampleSetup.Create(target, Array.Empty<BoundPrelude>(), frameworks: new[] { "Microsoft.AspNetCore.App" });
+
+            var errors = setup.Compilation
+                .AddSyntaxTrees(ExampleRunner.ExampleSetup.Parse("public class C : Microsoft.AspNetCore.Mvc.ControllerBase { public object M() => new System.Collections.Generic.List<int>(); }", "C.cs"))
+                .GetDiagnostics()
+                .Where(d => d.Severity == DiagnosticSeverity.Error);
+
+            Assert.Empty(errors);
         }
 
         [Theory]

@@ -1,0 +1,17 @@
+error NOSFY003 (4,11): 'Microsoft.NETCore.App' is the target's own framework, which 'target' brings in by itself; remove this line
+   4 | framework "Microsoft.NETCore.App"
+     |           ^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (7,11): Unknown framework 'Microsoft.EntityFrameworkCore'; use Microsoft.AspNetCore.App. A library that ships on NuGet goes in a 'package' instead
+   7 | framework "Microsoft.EntityFrameworkCore"
+     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (10,11): Write the framework's name as 'Microsoft.AspNetCore.App'
+  10 | framework "microsoft.aspnetcore.app"
+     |           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (13,1): The framework 'Microsoft.AspNetCore.App' is already referenced
+  13 | framework "Microsoft.AspNetCore.App"
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+No analyzer generated.

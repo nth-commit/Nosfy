@@ -1,0 +1,13 @@
+// Each .NET target has its own version of the framework.
+target "net11.0"
+framework "Microsoft.AspNetCore.App"
+
+rule FRN001 "No HttpContext in services"
+    forbid reference Microsoft.AspNetCore.Http.HttpContext
+
+    example ```
+        public class Service
+        {
+            public void Run(Microsoft.AspNetCore.Http.[|HttpContext|] context) { }
+        }
+        ```

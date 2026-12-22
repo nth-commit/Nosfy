@@ -114,7 +114,7 @@ typeset Entity = Contoso.Orders.Order|Contoso.Orders.Line
 After a rule set builds, `build/Nosfy.targets` runs `Nosfy.ExampleRunner` over every `.nosfy` file in the project. Each file is checked in stages, and each stage runs only when the one before it passed:
 
 1. The [packages](files.md#packages) restore for the file's `target`. A package that doesn't is reported at its line under NuGet's own `NU` ID.
-2. The preludes compile against the reference assemblies of the file's `target` and the packages' assemblies. Their C# errors are reported at their place in the `.nosfy` file, under their own `CS` IDs.
+2. The preludes compile against the reference assemblies of the file's `target` and [frameworks](files.md#frameworks), and the packages' assemblies. Their C# errors are reported at their place in the `.nosfy` file, under their own `CS` IDs.
 3. Every name a selector, typeset or rule mentions resolves in that compilation. A name that doesn't is NOSFY011, unless an [`assembly`](files.md#assemblies) provides it. The runner resolves names with the engine's own resolver, so it matches what the analyzer does.
 4. The examples run. A rule's examples run only once the rule's own names resolve. An example that uses provided names nothing declares compiles a second time, with [stubs](#stubs-for-provided-names) for them. A selector's or typeset's examples, and those of every selector, typeset and rule that uses it, run only once its names resolve. A failing example is NOSFY010, at the code its check is about: a missed mark, an unexpected report or a declaration matched wrongly, or at the example's line when there is none.
 

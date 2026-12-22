@@ -1,0 +1,5 @@
+reported FRN001 (warning) (11,57): No HttpContext in services
+  11 |             public void Run(Microsoft.AspNetCore.Http.[|HttpContext|] context) { }
+     |                                                         ^^^^^^^^^^^
+
+Examples: 1 passed, 0 failed.

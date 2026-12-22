@@ -192,7 +192,7 @@ namespace Nosfy.ExampleRunner
                     return;
                 }
 
-                var setup = ExampleSetup.Create(ruleSet.Examples.Target, ruleSet.Examples.Preludes, packages.Paths);
+                var setup = ExampleSetup.Create(ruleSet.Examples.Target, ruleSet.Examples.Preludes, packages.Paths, ruleSet.Examples.Frameworks.Select(f => f.Name));
                 foreach (var (prelude, error) in setup.Errors)
                 {
                     var name = prelude.AssemblyName is { } assembly ? $"prelude \"{assembly}\"" : "prelude";
@@ -1348,8 +1348,12 @@ namespace Nosfy.ExampleRunner
             }
 
             private static string Where(BoundExamples examples) =>
-                (examples.Packages.IsEmpty ? $"the examples' references ({examples.Target})" : $"the examples' references ({examples.Target}) or packages")
+                (examples.Packages.IsEmpty ? $"the examples' references ({References(examples)})" : $"the examples' references ({References(examples)}) or packages")
                 + (examples.Preludes.IsEmpty ? "" : " or preludes");
+
+            /// <summary>The target, then each framework: "net8.0, Microsoft.AspNetCore.App".</summary>
+            private static string References(BoundExamples examples) =>
+                string.Join(", ", examples.Frameworks.Select(f => f.Name).Prepend(examples.Target));
         }
 
         /// <summary>The selectors and typesets a condition uses directly, a scan's marker in a type argument or a parameter list included.</summary>

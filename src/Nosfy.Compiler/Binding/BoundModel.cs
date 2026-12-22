@@ -128,9 +128,15 @@ namespace Nosfy.Compiler.Binding
 
     /// <summary>How the examples compile. The emitter ignores it; the example runner uses it.</summary>
     /// <param name="Target">A member of <see cref="TargetFrameworks.Supported"/>.</param>
+    /// <param name="Frameworks">In file order, each name once.</param>
     /// <param name="Packages">In file order, each ID once.</param>
     /// <param name="Preludes">In file order.</param>
-    public sealed record BoundExamples(string Target, ImmutableArray<BoundPackage> Packages, ImmutableArray<BoundPrelude> Preludes);
+    public sealed record BoundExamples(string Target, ImmutableArray<BoundFramework> Frameworks, ImmutableArray<BoundPackage> Packages, ImmutableArray<BoundPrelude> Preludes);
+
+    /// <summary>`framework "Name"`: a shared framework whose reference assemblies the examples compile against, beside the target's.</summary>
+    /// <param name="Name">A member of <see cref="SharedFrameworks.Supported"/>.</param>
+    /// <param name="Span">The `framework` line in the rules file.</param>
+    public sealed record BoundFramework(string Name, TextSpan Span);
 
     /// <summary>`package "Id" "Version"`: a NuGet package the examples compile against.</summary>
     /// <param name="Span">The `package` line in the rules file.</param>

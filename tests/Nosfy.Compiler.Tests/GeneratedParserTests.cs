@@ -105,6 +105,7 @@ namespace Nosfy.Compiler.Tests
                 NosfyGrammar.TypesetSyntax t => "typeset " + t.Identifier!.Text,
                 NosfyGrammar.PreludeSyntax => "prelude",
                 NosfyGrammar.TargetSyntax => "target",
+                NosfyGrammar.FrameworkSyntax => "framework",
                 NosfyGrammar.PackageSyntax => "package",
                 NosfyGrammar.AssemblySyntax => "assembly",
                 NosfyGrammar.RuleSyntax r => "rule " + r.Identifier!.Text + ": " + string.Join(", ", r.Settings.Select(Show)),

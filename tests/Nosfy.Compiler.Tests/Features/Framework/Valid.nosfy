@@ -1,0 +1,66 @@
+// `framework` adds a shared framework's reference assemblies to the target's, so the rules and
+// examples can use ASP.NET Core's types without stubs. ASP.NET Core ships with .NET, and no
+// NuGet package carries it, so a `package` can't bring it in.
+alias Mvc = Microsoft.AspNetCore.Mvc
+
+// The framework may come before the target.
+framework "Microsoft.AspNetCore.App"
+target "net8.0"
+
+assembly "Contoso.Web"
+    provides Contoso.Web.**
+
+selector Controller = base=Mvc.ControllerBase
+
+rule FRM001 "Controllers take no DbConnection"
+    forbid reference any(System.Data.IDbConnection)
+        inside Controller
+
+    example "a controller from the framework" ```
+        using Microsoft.AspNetCore.Mvc;
+
+        [ApiController]
+        [Route("orders")]
+        public class OrdersController : ControllerBase
+        {
+            public OrdersController(System.Data.[|IDbConnection|] db) { }
+
+            [HttpGet]
+            public IActionResult Get() => Ok();
+        }
+        ```
+
+    nonexample "a class that isn't a controller" ```
+        public class Report
+        {
+            public Report(System.Data.IDbConnection db) { }
+        }
+        ```
+
+rule FRM002 "Minimal APIs map routes in one place"
+    forbid reference Microsoft.AspNetCore.Builder.EndpointRouteBuilderExtensions.MapGet
+        not inside Contoso.Web.Routes
+
+    example "a type from another of the framework's assemblies" ```
+        using Microsoft.AspNetCore.Builder;
+
+        namespace Contoso.Web
+        {
+            public static class Startup
+            {
+                public static void Configure(WebApplication app) => app.[|MapGet|]("/", () => "Hello");
+            }
+        }
+        ```
+
+    nonexample ```
+        using Microsoft.AspNetCore.Builder;
+
+        namespace Contoso.Web
+        {
+            public static class Routes
+            {
+                public static void Configure(WebApplication app) => app.MapGet("/", () => "Hello");
+            }
+        }
+        ```

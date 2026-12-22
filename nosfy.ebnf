@@ -14,6 +14,7 @@ Item            ::= Alias
                   | Typeset
                   | Prelude
                   | Target
+                  | Framework
                   | Package
                   | Assembly
                   | Rule
@@ -39,6 +40,8 @@ Prelude         ::= 'prelude' PreludeAssembly? CodeBlock
 PreludeAssembly ::= 'assembly' '=' String
 
 Target          ::= 'target' String
+
+Framework       ::= 'framework' String
 
 Package         ::= 'package' String 'version' '=' String
 

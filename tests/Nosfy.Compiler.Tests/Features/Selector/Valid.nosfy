@@ -1,13 +1,9 @@
 alias Mvc = Microsoft.AspNetCore.Mvc
 
 target "net8.0"
+framework "Microsoft.AspNetCore.App"
 
 prelude ```
-    namespace Microsoft.AspNetCore.Mvc
-    {
-        public abstract class ControllerBase { }
-    }
-
     namespace Microsoft.EntityFrameworkCore
     {
         public class DbContext { }

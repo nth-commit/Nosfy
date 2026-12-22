@@ -6,22 +6,11 @@ alias Mvc = Microsoft.AspNetCore.Mvc
 
 target "net8.0"
 
-// Stubs so the examples compile without real package references.
+// ASP.NET Core comes with .NET, as a shared framework.
+framework "Microsoft.AspNetCore.App"
+
+// Stubs of the libraries, so the examples compile without restoring packages.
 prelude ```
-    namespace Microsoft.AspNetCore.Mvc
-    {
-        public abstract class ControllerBase { }
-
-        [System.AttributeUsage(System.AttributeTargets.Class)]
-        public sealed class ApiControllerAttribute : System.Attribute { }
-
-        [System.AttributeUsage(System.AttributeTargets.Class | System.AttributeTargets.Method)]
-        public sealed class RouteAttribute : System.Attribute
-        {
-            public RouteAttribute(string template) { }
-        }
-    }
-
     namespace Microsoft.EntityFrameworkCore
     {
         public class DbContext { }

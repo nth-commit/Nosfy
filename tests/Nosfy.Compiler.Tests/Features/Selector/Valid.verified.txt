@@ -1,37 +1,37 @@
-reported FLT001 (warning) (83,32): OrdersController uses IDbConnection directly
-  83 |             private readonly [|IDbConnection|] _db;
+reported FLT001 (warning) (79,32): OrdersController uses IDbConnection directly
+  79 |             private readonly [|IDbConnection|] _db;
      |                                ^^^^^^^^^^^^^
 
-reported FLT001 (warning) (85,39): OrdersController uses AppDbContext directly
-  85 |             public OrdersController([|AppDbContext|] context, [|IDbConnection|] db) => _db = db;
+reported FLT001 (warning) (81,39): OrdersController uses AppDbContext directly
+  81 |             public OrdersController([|AppDbContext|] context, [|IDbConnection|] db) => _db = db;
      |                                       ^^^^^^^^^^^^
 
-reported FLT001 (warning) (85,65): OrdersController uses IDbConnection directly
-  85 |             public OrdersController([|AppDbContext|] context, [|IDbConnection|] db) => _db = db;
+reported FLT001 (warning) (81,65): OrdersController uses IDbConnection directly
+  81 |             public OrdersController([|AppDbContext|] context, [|IDbConnection|] db) => _db = db;
      |                                                                 ^^^^^^^^^^^^^
 
-matched ApiController (26,24): class OrdersController
-  26 |         public class [|OrdersController|] : ControllerBase { }
+matched ApiController (22,24): class OrdersController
+  22 |         public class [|OrdersController|] : ControllerBase { }
      |                        ^^^^^^^^^^^^^^^^
 
-matched Controller (35,24): class OrdersController
-  35 |         public class [|OrdersController|] : ControllerBase { }
+matched Controller (31,24): class OrdersController
+  31 |         public class [|OrdersController|] : ControllerBase { }
      |                        ^^^^^^^^^^^^^^^^
 
-matched Controller (36,24): class AdminOrdersController
-  36 |         public class [|AdminOrdersController|] : OrdersController { }
+matched Controller (32,24): class AdminOrdersController
+  32 |         public class [|AdminOrdersController|] : OrdersController { }
      |                        ^^^^^^^^^^^^^^^^^^^^^
 
-matched Controller (40,22): class OrdersController
-  40 |         public class OrdersController : Microsoft.AspNetCore.Mvc.ControllerBase { }
+matched Controller (36,22): class OrdersController
+  36 |         public class OrdersController : Microsoft.AspNetCore.Mvc.ControllerBase { }
      |                      ^^^^^^^^^^^^^^^^
 
-matched DataAccess (58,24): class AppDbContext
-  58 |         public class [|AppDbContext|] : DbContext { }
+matched DataAccess (54,24): class AppDbContext
+  54 |         public class [|AppDbContext|] : DbContext { }
      |                        ^^^^^^^^^^^^
 
-matched DataAccess (62,30): interface IDbConnection
-  62 |             public Reports([|IDbConnection|] db) { }
+matched DataAccess (58,30): interface IDbConnection
+  58 |             public Reports([|IDbConnection|] db) { }
      |                              ^^^^^^^^^^^^^
 
 Examples: 7 passed, 0 failed.

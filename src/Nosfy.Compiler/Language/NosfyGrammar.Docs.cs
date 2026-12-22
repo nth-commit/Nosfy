@@ -692,6 +692,18 @@ namespace Nosfy.Compiler.Language
         }
 
         /// <remarks>
+        /// A shared framework the preludes and examples compile against,
+        /// beside the target's own: <c>framework "Microsoft.AspNetCore.App"</c>.
+        /// The example runner adds the framework's reference assemblies for
+        /// the file's target, which must be net8.0 or later. It doesn't
+        /// change the analyzer. Each framework once per file. One of:
+        /// Microsoft.AspNetCore.App.
+        /// </remarks>
+        public sealed partial class FrameworkSyntax
+        {
+        }
+
+        /// <remarks>
         /// A NuGet package the preludes and examples compile against, by
         /// ID and one exact version:
         /// <c>package "Microsoft.EntityFrameworkCore" version="8.0.0"</c>.

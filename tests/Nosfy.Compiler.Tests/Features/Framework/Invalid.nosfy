@@ -1,0 +1,16 @@
+target "net8.0"
+
+// The target's own framework comes with the target.
+framework "Microsoft.NETCore.App"
+
+// A library on NuGet is a package.
+framework "Microsoft.EntityFrameworkCore"
+
+// A framework's name is written as .NET writes it.
+framework "microsoft.aspnetcore.app"
+
+framework "Microsoft.AspNetCore.App"
+framework "Microsoft.AspNetCore.App"
+
+rule FRI001 "No controllers"
+    forbid reference Microsoft.AspNetCore.Mvc.ControllerBase

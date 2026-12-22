@@ -1,0 +1,5 @@
+// A shared framework belongs to .NET: the default target, netstandard2.0, has none.
+framework "Microsoft.AspNetCore.App"
+
+rule FRW001 "No controllers"
+    forbid reference Microsoft.AspNetCore.Mvc.ControllerBase

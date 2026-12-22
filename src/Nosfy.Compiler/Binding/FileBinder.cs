@@ -32,13 +32,13 @@ namespace Nosfy.Compiler.Binding
             // Only the first line can be a header.
             var problems = facts.MisplacedHeaders
                 .Select(FirstToken)
-                .Select(keyword => SyntaxError(keyword.Span, $"Expected 'alias', 'rule', 'selector', 'typeset', 'prelude', 'target', 'package' or 'assembly', found '{keyword.Text}'"))
+                .Select(keyword => SyntaxError(keyword.Span, $"Expected 'alias', 'rule', 'selector', 'typeset', 'prelude', 'target', 'framework', 'package' or 'assembly', found '{keyword.Text}'"))
                 .ToList();
 
             // Errors about the file as a whole point at its namespace, or, without one, at its first alias or item.
             var headerSpan = header.Span ?? new TextSpan(
                 facts.AliasLines.Select(u => u.Node.Span.Start)
-                    .Concat(items.Where(i => i.Kind is Kind.Selector or Kind.Typeset or Kind.Rule || (i.Kind is Kind.Prelude or Kind.Target or Kind.Package or Kind.Assembly && i.ErrorAtEnd() == null)).Select(i => i.Span.Start))
+                    .Concat(items.Where(i => i.Kind is Kind.Selector or Kind.Typeset or Kind.Rule || (i.Kind is Kind.Prelude or Kind.Target or Kind.Framework or Kind.Package or Kind.Assembly && i.ErrorAtEnd() == null)).Select(i => i.Span.Start))
                     .DefaultIfEmpty(0)
                     .Min(),
                 0);

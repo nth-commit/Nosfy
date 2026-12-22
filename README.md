@@ -215,6 +215,7 @@ Rules refer to types and members by their full names. The analyzers project does
 | Source | Declared with | Use it for |
 |---|---|---|
 | The framework | `target "net8.0"` | .NET's own types. The default is `netstandard2.0` |
+| A shared framework | `framework "Microsoft.AspNetCore.App"` | ASP.NET Core's types, which ship with .NET and are in no NuGet package. It needs a .NET target, such as `net8.0` |
 | A NuGet package | `package "Microsoft.EntityFrameworkCore" version="8.0.0"` | A library's real types. The analyzers project's build restores the package with NuGet's own libraries (`NuGet.Commands`) and your `nuget.config`, and later builds reuse the result |
 | A stub | `prelude`, with C# that declares the type | A type whose exact shape a rule depends on, as its base types or members, or a library you don't want to restore |
 | An assembly the analyzers check | `assembly "Contoso.Orders"`, with `provides` lines | Types declared in an assembly you want to check, most likely one of your own projects. Examples that use them get stubs written for them |
@@ -251,7 +252,7 @@ An `alias` is shorthand and brings nothing in. `Orders.Outbox` is checked as `Co
 |---|---|---|
 | The analyzers project builds | Each package restores | NuGet's own `NU` ID |
 | | The preludes compile | C#'s own `CS` ID |
-| | Each name is in the framework, a package or a prelude, unless an `assembly` provides it | NOSFY011 |
+| | Each name is in the target, a framework, a package or a prelude, unless an `assembly` provides it | NOSFY011 |
 | A project named by an `assembly` builds with the analyzers | Each name it provides is declared in its source, and each glob under those names matches something there | NOSFY020 |
 
 `provides` is a promise that the project declares the name. The analyzers project's build accepts the promise, and the project's own build checks it. Renaming `OrderStore` without updating the rule fails the build of `Contoso.Orders`:

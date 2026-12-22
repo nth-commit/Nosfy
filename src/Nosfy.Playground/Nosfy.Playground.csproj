@@ -34,14 +34,18 @@
   <ItemGroup>
     <!--
       The site carries the reference assemblies of netstandard2.0 and net8.0, which the examples
-      use, and of net10.0, which a run builds the file's analyzer against. It leaves out the other
-      targets' (about 10 MB each). A file with another target gets an error that names it:
-      ReferenceAssemblies reads each target's package on its own.
+      use, ASP.NET Core's for net8.0, which samples/Architecture.nosfy uses, and net10.0's, which a
+      run builds the file's analyzer against. It leaves out the other targets' and frameworks'
+      (about 10 MB each). A file with another target or framework gets an error that names it:
+      ReferenceAssemblies reads each package on its own.
     -->
     <PackageReference Include="Basic.Reference.Assemblies.NetStandard21" ExcludeAssets="runtime" />
     <PackageReference Include="Basic.Reference.Assemblies.Net472" ExcludeAssets="runtime" />
     <PackageReference Include="Basic.Reference.Assemblies.Net90" ExcludeAssets="runtime" />
     <PackageReference Include="Basic.Reference.Assemblies.Net110" ExcludeAssets="runtime" />
+    <PackageReference Include="Basic.Reference.Assemblies.AspNet90" ExcludeAssets="runtime" />
+    <PackageReference Include="Basic.Reference.Assemblies.AspNet100" ExcludeAssets="runtime" />
+    <PackageReference Include="Basic.Reference.Assemblies.AspNet110" ExcludeAssets="runtime" />
   </ItemGroup>
 
   <!--

@@ -56,8 +56,8 @@ namespace Nosfy.Compiler.Language
             Kind.Part => "a part of a declaration: 'attribute', 'modifier', 'access', a name test such as 'name_suffix \"Async\"', 'file', 'base', 'type' or 'return'",
             Kind.EffectBlock => "the clauses, one per line, indented on the lines below",
             Kind.Clause or Kind.ClauseWord => "a clause: 'on', 'inside', 'not inside', 'via', 'not via', 'of' or 'where'",
-            Kind.File => "'namespace', 'alias', 'rule', 'selector', 'typeset', 'prelude', 'target', 'package' or 'assembly'",
-            Kind.Item => "'alias', 'rule', 'selector', 'typeset', 'prelude', 'target', 'package' or 'assembly'",
+            Kind.File => "'namespace', 'alias', 'rule', 'selector', 'typeset', 'prelude', 'target', 'framework', 'package' or 'assembly'",
+            Kind.Item => "'alias', 'rule', 'selector', 'typeset', 'prelude', 'target', 'framework', 'package' or 'assembly'",
             Kind.Setting => "a setting",
             Kind.Severity => "error, warning, info or hidden",
             Kind.FixAction => "a fix action ('substitute', 'add', 'remove' or 'custom')",
@@ -79,6 +79,7 @@ namespace Nosfy.Compiler.Language
             Position.Typeset_Identifier => "a typeset name",
             Position.Typeset_Equals => "'=' and the typeset's types, as in 'typeset DataAccess = any(System.Data.IDbConnection)'",
             Position.Target_String => "a target framework",
+            Position.Framework_String => "a shared framework, as in \"Microsoft.AspNetCore.App\"",
             Position.Package_Package_String => "a package ID, as in \"Microsoft.EntityFrameworkCore\"",
             Position.Package_Version => "the package's version, as in 'version=\"8.0.0\"'",
             Position.Package_Equals_String => "the package's version, as in \"8.0.0\"",
@@ -679,7 +680,7 @@ namespace Nosfy.Compiler.Language
 
             return error.Node.Children.OfType<Node>().FirstOrDefault() switch
             {
-                { Kind: Kind.Header } => error.With(first.Span, $"Expected 'alias', 'rule', 'selector', 'typeset', 'prelude', 'target', 'package' or 'assembly', found '{first.Text}'"),
+                { Kind: Kind.Header } => error.With(first.Span, $"Expected 'alias', 'rule', 'selector', 'typeset', 'prelude', 'target', 'framework', 'package' or 'assembly', found '{first.Text}'"),
                 _ => error,
             };
         }

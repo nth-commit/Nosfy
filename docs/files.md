@@ -6,7 +6,8 @@ A `.nosfy` file is one rule set. It compiles to one analyzer class.
 namespace Contoso version 1        header (optional)
 
 alias Mvc = Microsoft.AspNetCore.Mvc
-target "net8.0"                    items: aliases, target, packages, assemblies, preludes, selectors, typesets, rules
+target "net8.0"                    items: aliases, target, frameworks, packages, assemblies, preludes, selectors, typesets, rules
+framework "Microsoft.AspNetCore.App"
 package "Microsoft.EntityFrameworkCore" version="8.0.0"
 prelude ``` ... ```
 selector Handler ...
@@ -54,6 +55,19 @@ target "net8.0"
 ```
 
 The framework whose reference assemblies the preludes and examples compile against. It doesn't change the analyzer, which always targets `netstandard2.0`. One of `netstandard2.0` (the default), `netstandard2.1`, `net472`, `net8.0`, `net9.0`, `net10.0` and `net11.0`. At most one per file.
+
+## Frameworks
+
+```text
+framework "Microsoft.AspNetCore.App"
+```
+
+A shared framework whose reference assemblies the preludes and examples compile against, beside the target's. A shared framework ships with .NET, and no NuGet package carries it, so ASP.NET Core's types need a `framework` line, not a `package`. It doesn't change the analyzer.
+
+- The one framework is `Microsoft.AspNetCore.App`.
+- It needs a .NET target: `net8.0`, `net9.0`, `net10.0` or `net11.0`. Its version is the target's.
+- Each framework appears once per file.
+- The runner carries the frameworks' reference assemblies, as it carries the targets', so a framework needs no restore and no feed.
 
 ## Packages
 

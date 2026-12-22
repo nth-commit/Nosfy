@@ -46,14 +46,16 @@ namespace Nosfy.ExampleRunner
         /// The first named prelude with errors stops the rest, which would only report it again.
         /// </summary>
         /// <param name="packages">
-        /// The packages' compile assemblies. One with the name of an assembly of the target is left
-        /// out, as the SDK's conflict resolution leaves out a package that the framework has.
+        /// The packages' compile assemblies. One with the name of an assembly of the target or a
+        /// framework is left out, as the SDK's conflict resolution leaves out a package that the
+        /// framework has.
         /// </param>
-        public static ExampleSetup Create(string target, IEnumerable<BoundPrelude> preludes, IEnumerable<string>? packages = null)
+        /// <param name="frameworks">The shared frameworks whose references join the target's.</param>
+        public static ExampleSetup Create(string target, IEnumerable<BoundPrelude> preludes, IEnumerable<string>? packages = null, IEnumerable<string>? frameworks = null)
         {
             var all = preludes.ToList();
-            var references = ReferenceAssemblies.For(target).ToList();
-            var framework = new HashSet<string>(references.Select(AssemblyName), System.StringComparer.OrdinalIgnoreCase);
+            var references = ReferenceAssemblies.For(target, frameworks ?? Enumerable.Empty<string>()).ToList();
+            var framework = new HashSet<string>(references.Select(ReferenceAssemblies.NameOf), System.StringComparer.OrdinalIgnoreCase);
             references.AddRange((packages ?? Enumerable.Empty<string>())
                 .Where(path => !framework.Contains(System.IO.Path.GetFileNameWithoutExtension(path)))
                 .Select(PackageReference));
@@ -93,9 +95,6 @@ namespace Nosfy.ExampleRunner
 
             return new ExampleSetup(target, compilation, trees, errors.ToImmutable());
         }
-
-        private static string AssemblyName(MetadataReference reference) =>
-            System.IO.Path.GetFileNameWithoutExtension((reference as PortableExecutableReference)?.FilePath ?? reference.Display ?? "");
 
         /// <summary>A package assembly's reference, shared by every file that uses it.</summary>
         private static MetadataReference PackageReference(string path) =>

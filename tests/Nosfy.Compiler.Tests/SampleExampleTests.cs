@@ -10,7 +10,7 @@ using Nosfy.ExampleRunner;
 namespace Nosfy.Compiler.Tests
 {
     /// <summary>
-    /// Every code block in the samples compiles against its file's packages and preludes, with
+    /// Every code block in the samples compiles against its file's frameworks, packages and preludes, with
     /// stubs for the names its `assembly` items provide, as the example runner writes them. The runner
     /// checks only rules the compiler supports; this catches broken examples in the rest
     /// before those rules are supported.
@@ -27,7 +27,7 @@ namespace Nosfy.Compiler.Tests
 
         [Theory]
         [MemberData(nameof(Samples))]
-        public async Task Every_example_compiles_against_the_packages_preludes_and_stubs(string path)
+        public async Task Every_example_compiles_against_the_frameworks_packages_preludes_and_stubs(string path)
         {
             var text = Repository.Read(path);
             var parse = Parser.Parse(text);
@@ -40,7 +40,8 @@ namespace Nosfy.Compiler.Tests
             var packages = items.OfType<NosfyGrammar.PackageSyntax>().Select(p => new BoundPackage(p.Strings[0].Text, p.Strings[1].Text, p.Node.Span)).ToList();
             var restored = await new PackageRestore(PackageRestore.DefaultCacheDirectory).ResolveAsync(target, packages);
             Assert.Empty(restored.Errors.Select(e => e.ToString()));
-            var setup = ExampleSetup.Create(target, preludes, restored.Paths);
+            var frameworks = items.OfType<NosfyGrammar.FrameworkSyntax>().Select(f => f.String!.Text);
+            var setup = ExampleSetup.Create(target, preludes, restored.Paths, frameworks);
             Assert.Empty(setup.Errors.Select(e => e.Error.ToString()));
             var aliases = AliasFacts.Of(items.OfType<NosfyGrammar.AliasSyntax>());
             var assemblies = AssemblyBinder.Bind(items.OfType<NosfyGrammar.AssemblySyntax>().Select(a => a.Node), aliases).Value;
