@@ -158,6 +158,9 @@ namespace Nosfy.ExampleRunner
             private int _failed;
             private BoundRuleSet? _ruleSet;
 
+            /// <summary>The provided types the rules test, which every example needs; see <see cref="ProvidedStubs.RuleTypes"/>.</summary>
+            private ImmutableArray<ProvidedStubs.RuleType> _ruleTypes = ImmutableArray<ProvidedStubs.RuleType>.Empty;
+
             /// <param name="compileOnly">Compiles each example's blocks and stops there; see <see cref="CompileFileAsync"/>.</param>
             public FileRun(ExampleRunner runner, string path, SourceText source, bool compileOnly = false, CancellationToken cancellationToken = default)
             {
@@ -182,6 +185,7 @@ namespace Nosfy.ExampleRunner
             private async Task RunAsync(NosfyGrammar.FileSyntax syntax, BoundRuleSet ruleSet, PackageResolution packages)
             {
                 _ruleSet = ruleSet;
+                _ruleTypes = ProvidedStubs.RuleTypes(ruleSet);
                 foreach (var error in packages.Errors)
                 {
                     Fail(PackageSpan(ruleSet.Examples.Packages, error), error.Id, error.Message);
@@ -232,9 +236,15 @@ namespace Nosfy.ExampleRunner
                     }
                 }
 
+                var ruleSyntax = syntax.Items
+                    .Select(i => i.Choice?.Value)
+                    .OfType<NosfyGrammar.RuleSyntax>()
+                    .Where(r => r.Identifier != null)
+                    .GroupBy(r => r.Identifier!.Text)
+                    .ToDictionary(g => g.Key, g => g.First());
                 var resolvedRules = new HashSet<string>(ruleSet.Rules
                     .Where(r => CheckNames(setup, ruleSet, new BoundAndPredicate(r.Cases.Select(c => BoundNames.Condition(c.Effect)).ToImmutableArray()), resolvedSelectors)
-                        & r.Cases.All(c => CheckProperty(setup, ruleSet, c.Effect)))
+                        & r.Cases.All(c => CheckProperty(setup, ruleSet, c.Effect, ruleSyntax.TryGetValue(r.Id, out var rule) ? rule : null)))
                     .Select(r => r.Id));
 
                 if (_compileOnly)
@@ -286,9 +296,11 @@ namespace Nosfy.ExampleRunner
             /// </returns>
             /// <summary>
             /// The property a `forbid multiple` groups by with `by P` must be a property of some type
-            /// in the examples. With `by P.Q`, Q must be a settable property of the type of such a P.
+            /// in the examples' references or preludes, a property the rule's examples declare, or
+            /// a member a `provides` line names. With `by P.Q`, Q must be a settable property of the
+            /// type of such a P; a P only examples or a `provides` line declare leaves Q to the examples.
             /// </summary>
-            private bool CheckProperty(ExampleSetup setup, BoundRuleSet ruleSet, BoundEffect effect)
+            private bool CheckProperty(ExampleSetup setup, BoundRuleSet ruleSet, BoundEffect effect, NosfyGrammar.RuleSyntax? rule)
             {
                 if (effect is not BoundForbidMultiple { Property: { } path } multiple)
                 {
@@ -317,7 +329,17 @@ namespace Nosfy.ExampleRunner
 
                 if (found.Count == 0)
                 {
-                    Fail(new TextSpan(multiple.PropertySpan.Start, names[0].Length), NameId, $"No type in {Where(ruleSet.Examples)} has a property named '{names[0]}'; 'by' takes the name of a property the counted declarations have");
+                    // The counted declarations may be the examples' own, or types an `assembly` provides.
+                    var examples = rule == null
+                        ? Enumerable.Empty<string>()
+                        : Bodies(rule).SelectMany(b => b.Body.Examples).Select(e => e.CodeBlock?.Token.Text).OfType<string>();
+                    if (examples.Any(code => ExampleSetup.Parse(Markup.Parse(code).Code, "Example.cs").GetRoot().DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.PropertyDeclarationSyntax>().Any(p => p.Identifier.Text == names[0]))
+                        || ruleSet.Assemblies.SelectMany(a => a.Provides).Any(p => !p.Below && p.Name.EndsWith("." + names[0], StringComparison.Ordinal)))
+                    {
+                        return true;
+                    }
+
+                    Fail(new TextSpan(multiple.PropertySpan.Start, names[0].Length), NameId, $"No type in {Where(ruleSet.Examples)}, and no declaration in the rule's examples, has a property named '{names[0]}'; 'by' takes the name of a property the counted declarations have");
                     return false;
                 }
 
@@ -374,7 +396,7 @@ namespace Nosfy.ExampleRunner
                         continue;
                     }
 
-                    if (candidates.Count == 0 && BoundAssembly.Providing(ruleSet.Assemblies, name.Reference) != null)
+                    if (candidates.Count == 0 && (name.Kind == BoundNameKind.Attribute ? BoundAssembly.ProvidingAttribute(ruleSet.Assemblies, name.Reference) : BoundAssembly.Providing(ruleSet.Assemblies, name.Reference)) != null)
                     {
                         continue;
                     }
@@ -839,8 +861,8 @@ namespace Nosfy.ExampleRunner
                     .ToList();
                 var errors = Errors(compilation);
 
-                // Names an `assembly` provides get stubs, found in one walk; one more compilation checks the example with them.
-                if (errors.Count > 0 && StubsFor(compilation, tree) is { IsEmpty: false } stubs)
+                // Names an `assembly` provides get stubs, found in one walk, as do the provided types the rules test; one more compilation checks the example with them.
+                if ((errors.Count > 0 || !_ruleTypes.IsEmpty) && StubsFor(compilation, tree) is { IsEmpty: false } stubs)
                 {
                     compilation = setup.Compilation.AddReferences(stubs).AddSyntaxTrees(tree);
                     errors = Errors(compilation);
@@ -867,7 +889,9 @@ namespace Nosfy.ExampleRunner
                         tree,
                         ruleSet.Assemblies,
                         ruleSet.Examples.Preludes.Select(p => p.AssemblyName).OfType<string>(),
-                        ruleSet.Provided)
+                        ruleSet.Provided,
+                        _ruleTypes,
+                        out _)
                     : ImmutableArray<MetadataReference>.Empty;
 
             /// <summary>
@@ -881,12 +905,20 @@ namespace Nosfy.ExampleRunner
                     return ImmutableArray<MetadataReference>.Empty;
                 }
 
-                var failing = blocks
+                // A block that compiles needs no stubs of its own, but the rules' types may still be missing.
+                var compiled = blocks
                     .Select(block => ExampleSetup.Parse(block.Code, block.Path))
                     .Select(tree => (Compilation: setup.Compilation.AddSyntaxTrees(tree), Tree: tree))
+                    .ToList();
+                var failing = compiled
                     .Where(block => block.Compilation.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error))
                     .ToList();
-                return ProvidedStubs.For(failing, ruleSet.Assemblies, ruleSet.Examples.Preludes.Select(p => p.AssemblyName).OfType<string>(), ruleSet.Provided, out _);
+                if (failing.Count == 0 && !_ruleTypes.IsEmpty)
+                {
+                    failing.Add(compiled[0]);
+                }
+
+                return ProvidedStubs.For(failing, ruleSet.Assemblies, ruleSet.Examples.Preludes.Select(p => p.AssemblyName).OfType<string>(), ruleSet.Provided, _ruleTypes, out _);
             }
 
             /// <summary>

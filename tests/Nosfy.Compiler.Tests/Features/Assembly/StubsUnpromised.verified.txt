@@ -1,13 +1,17 @@
-error CS0234 (11,58): STU001 example: The type or namespace name 'Billing' does not exist in the namespace 'Contoso' (are you missing an assembly reference?)
-  11 |             void Clean(Contoso.Orders.Repo repo, Contoso.Billing.Invoice invoice) => repo.[|Delete|](invoice);
+error CS0234 (14,58): STU001 example: The type or namespace name 'Billing' does not exist in the namespace 'Contoso' (are you missing an assembly reference?)
+  14 |             void Clean(Contoso.Orders.Repo repo, Contoso.Billing.Invoice invoice) => repo.[|Delete|](invoice);
      |                                                          ^^^^^^^
 
-error CS1061 (25,66): STU001 nonexample "on netstandard2.0, a chain no rule names ends in object": 'object' does not contain a definition for 'Close' and no accessible extension method 'Close' accepting a first argument of type 'object' could be found (are you missing a using directive or an assembly reference?)
-  25 |             void Clean(Contoso.Orders.Repo repo) => repo.Find(1).Close();
+error CS1061 (28,66): STU001 nonexample "on netstandard2.0, a chain no rule names ends in object": 'object' does not contain a definition for 'Close' and no accessible extension method 'Close' accepting a first argument of type 'object' could be found (are you missing a using directive or an assembly reference?)
+  28 |             void Clean(Contoso.Orders.Repo repo) => repo.Find(1).Close();
      |                                                                  ^^^^^
 
-reported STU001 (warning) (18,68): Delete orders through the service
-  18 |             void Clean(Contoso.Orders.Repo repo) => repo.Find(1).[|Delete|]();
+error CS0234 (35,40): STU001 nonexample "a name beside a provided one, which nothing provides, fails on its own name": The type or namespace name 'Crate' does not exist in the namespace 'Contoso.Shipping' (are you missing an assembly reference?)
+  35 |             void Pack(Contoso.Shipping.Crate crate) { }
+     |                                        ^^^^^
+
+reported STU001 (warning) (21,68): Delete orders through the service
+  21 |             void Clean(Contoso.Orders.Repo repo) => repo.Find(1).[|Delete|]();
      |                                                                    ^^^^^^
 
-Examples: 1 passed, 2 failed.
+Examples: 1 passed, 3 failed.

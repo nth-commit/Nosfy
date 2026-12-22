@@ -1,49 +1,73 @@
-reported STB001 (warning) (15,61): Delete orders through the service
-  15 |             void Clean(Repo repo, System.Guid id) => repo.[|Delete|](id);
+reported STB001 (warning) (19,61): Delete orders through the service
+  19 |             void Clean(Repo repo, System.Guid id) => repo.[|Delete|](id);
      |                                                             ^^^^^^
 
-reported STB001 (warning) (31,58): Delete orders through the service
-  31 |             void Clean() => Contoso.Orders.Repo.Shared.[|Delete|](System.Guid.Empty);
+reported STB001 (warning) (35,58): Delete orders through the service
+  35 |             void Clean() => Contoso.Orders.Repo.Shared.[|Delete|](System.Guid.Empty);
      |                                                          ^^^^^^
 
-reported STB002 (warning) (42,85): Read totals through the calculator
-  42 |             decimal Sum(Contoso.Orders.Repo repo) => repo.Load(System.Guid.Empty).[|Total|];
+reported STB002 (warning) (46,85): Read totals through the calculator
+  46 |             decimal Sum(Contoso.Orders.Repo repo) => repo.Load(System.Guid.Empty).[|Total|];
      |                                                                                     ^^^^^
 
-reported STB002 (warning) (56,54): Read totals through the calculator
-  56 |                     System.Console.WriteLine(order.[|Total|]);
+reported STB002 (warning) (60,54): Read totals through the calculator
+  60 |                     System.Console.WriteLine(order.[|Total|]);
      |                                                      ^^^^^
 
-reported STB003 (warning) (77,50): Console only in printers
-  77 |         class Receipt { void Print() => System.[|Console|].WriteLine(); }
+reported STB003 (warning) (81,50): Console only in printers
+  81 |         class Receipt { void Print() => System.[|Console|].WriteLine(); }
      |                                                  ^^^^^^^
 
-reported STB004 (warning) (93,45): No saves in handlers
-  93 |             public override void Run() => [|Save|]();
+reported STB004 (warning) (97,45): No saves in handlers
+  97 |             public override void Run() => [|Save|]();
      |                                             ^^^^
 
-reported STB005 (warning) (106,61): Archive orders instead of deleting them
- 106 |             void Clean(Repo repo, System.Guid id) => repo.[|Delete|](id);
+reported STB005 (warning) (110,61): Archive orders instead of deleting them
+ 110 |             void Clean(Repo repo, System.Guid id) => repo.[|Delete|](id);
      |                                                             ^^^^^^
 
-reported STB005 (warning) (126,72): Archive orders instead of deleting them
- 126 |                 void Clean(Contoso.Orders.Repo repo) => repo.Find(1).[|Delete|](Contoso.Orders.Clock.Now);
+reported STB005 (warning) (130,72): Archive orders instead of deleting them
+ 130 |                 void Clean(Contoso.Orders.Repo repo) => repo.Find(1).[|Delete|](Contoso.Orders.Clock.Now);
      |                                                                        ^^^^^^
 
-reported STB006 (warning) (146,16): No [Legacy]
- 146 |             [[|Legacy|]]
+reported STB006 (warning) (150,16): No [Legacy]
+ 150 |             [[|Legacy|]]
      |                ^^^^^^
 
-fixed STB005 (106,61): Archive it
- 106 |             void Clean(Repo repo, System.Guid id) => repo.[|Delete|](id);
+reported STB007 (warning) (168,27): Refunds are audited
+ 168 |             public void [|Refund|]() { }
+     |                           ^^^^^^
+
+reported STB008 (warning) (193,43): CommandValidator validates Command but doesn't handle it
+ 193 |         public class CommandValidator : [|IValidator<Command>|] { }
+     |                                           ^^^^^^^^^^^^^^^^^^^
+
+reported STB009 (warning) (207,31): 2 jobs have the kind "daily": Daily and Nightly
+ 207 |         public sealed class [|Daily|] : IJob { public string JobKind => "daily"; }
+     |                               ^^^^^
+
+reported STB009 (warning) (208,31): 2 jobs have the kind "daily": Nightly and Daily
+ 208 |         public sealed class [|Nightly|] : IJob { public string JobKind => "daily"; }
+     |                               ^^^^^^^
+
+reported STB010 (warning) (218,114): Serialize with the shared options
+ 218 |             string Write(object value) => System.Text.Json.JsonSerializer.Serialize(value, Contoso.Orders.Json.[|WebOptions|]);
+     |                                                                                                                  ^^^^^^^^^^
+
+reported STB011 (warning) (231,53): Write audit entries through the auditor
+ 231 |                 void Print() => Contoso.Audit.Log.[|Write|]("printed");
+     |                                                     ^^^^^
+
+fixed STB005 (110,61): Archive it
+ 110 |             void Clean(Repo repo, System.Guid id) => repo.[|Delete|](id);
      |                                                             ^^^^^^
 
-fixed STB005 (126,72): Archive it
- 126 |                 void Clean(Contoso.Orders.Repo repo) => repo.Find(1).[|Delete|](Contoso.Orders.Clock.Now);
+fixed STB005 (130,72): Archive it
+ 130 |                 void Clean(Contoso.Orders.Repo repo) => repo.Find(1).[|Delete|](Contoso.Orders.Clock.Now);
      |                                                                        ^^^^^^
 
-fixed STB006 (146,16): Remove [Legacy]
- 146 |             [[|Legacy|]]
+fixed STB006 (150,16): Remove [Legacy]
+ 150 |             [[|Legacy|]]
      |                ^^^^^^
 
-Examples: 13 passed, 0 failed.
+Examples: 19 passed, 0 failed.

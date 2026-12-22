@@ -56,6 +56,15 @@ namespace Nosfy.Compiler.Binding
                 .FirstOrDefault();
 
         /// <summary>
+        /// The assembly that provides the attribute type <paramref name="reference"/> names, which
+        /// may leave out the "Attribute" suffix as C# lets `[X]` do: the one providing the name as
+        /// written, or else the name with the suffix.
+        /// </summary>
+        public static BoundAssembly? ProvidingAttribute(ImmutableArray<BoundAssembly> assemblies, string reference) =>
+            Providing(assemblies, reference)
+            ?? (reference.EndsWith("Attribute", System.StringComparison.Ordinal) || reference.Contains("`") ? null : Providing(assemblies, reference + "Attribute"));
+
+        /// <summary>
         /// The only assembly that can declare what a pattern matches: the one that provides
         /// everything under the names before the pattern's first wildcard. Null when there is
         /// none, or when another assembly provides a name under them.

@@ -1,4 +1,4 @@
-error NOSFY011 (19,12): No type in the examples' references (net8.0) or preludes has a property named 'Kinds'; 'by' takes the name of a property the counted declarations have
+error NOSFY011 (19,12): No type in the examples' references (net8.0) or preludes, and no declaration in the rule's examples, has a property named 'Kinds'; 'by' takes the name of a property the counted declarations have
   19 |         by Kinds
      |            ^^^^^
 

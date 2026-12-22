@@ -4,6 +4,10 @@ target "net8.0"
 assembly "Contoso.Orders"
     provides Contoso.Orders.**
 
+assembly "Contoso.Audit"
+    provides Contoso.Audit.AuditedAttribute
+    provides Contoso.Audit.Log.**
+
 rule STB001 "Delete orders through the service"
     forbid reference Contoso.Orders.Repo.Delete
 
@@ -151,3 +155,80 @@ rule STB006 "No [Legacy]"
 
             class Report : Handler { }
             ```
+
+// A rule may leave out an attribute's suffix that its 'provides' line writes, as C# lets [X] do. A type a rule requires gets a stub in every example, so the first example, which doesn't name the attribute, breaks the rule.
+rule STB007 "Refunds are audited"
+    require attribute Contoso.Audit.Audited
+        on method
+            where name="Refund"
+
+    example "nothing names the attribute" ```
+        class Refunds
+        {
+            public void [|Refund|]() { }
+        }
+        ```
+
+    nonexample "the attribute without its suffix" ```
+        class Refunds
+        {
+            [Contoso.Audit.Audited]
+            public void Refund() { }
+        }
+        ```
+
+// The required base, which no example names, gets a stub with as many type parameters as '<$T, ..>' needs.
+rule STB008 "Implement a validator on its request's handler"
+    message "{member} validates {$T} but doesn't handle it"
+
+    require base Contoso.Orders.IHandler<$T, ..>
+        on class
+        where base=Contoso.Orders.IValidator<$T>
+
+    example "a validator with no handler" ```
+        using Contoso.Orders;
+
+        public class Command { }
+
+        public class CommandValidator : [|IValidator<Command>|] { }
+        ```
+
+// 'by P' takes a property the rule's examples declare, when no reference or prelude has one.
+rule STB009 "Each job has its own kind"
+    message "{count} jobs have the kind {key}: {declaration} and {others}"
+
+    forbid multiple class
+        where base=Contoso.Orders.IJob
+        by JobKind
+
+    example ```
+        using Contoso.Orders;
+
+        public sealed class [|Daily|] : IJob { public string JobKind => "daily"; }
+        public sealed class [|Nightly|] : IJob { public string JobKind => "daily"; }
+        ```
+
+// An argument to an overloaded method takes the type of one overload's parameter: here the one whose name, 'options', ends the argument's, so the stub is a JsonSerializerOptions.
+rule STB010 "Serialize with the shared options"
+    forbid reference Contoso.Orders.Json.WebOptions
+
+    example ```
+        class Writer
+        {
+            string Write(object value) => System.Text.Json.JsonSerializer.Serialize(value, Contoso.Orders.Json.[|WebOptions|]);
+        }
+        ```
+
+// A dotted name starts where C# binds its first part. Inside a namespace that 'Contoso.Orders.**' covers, 'Contoso.Audit.Log' is the root's Contoso.Audit.Log, not a stub under Contoso.Orders.Reports.
+rule STB011 "Write audit entries through the auditor"
+    forbid reference Contoso.Audit.Log.Write
+
+    example ```
+        namespace Contoso.Orders.Reports
+        {
+            class Report
+            {
+                void Print() => Contoso.Audit.Log.[|Write|]("printed");
+            }
+        }
+        ```

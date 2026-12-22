@@ -99,7 +99,12 @@ namespace Nosfy.Compiler.Binding
             var mentioned = selectors.Select(selector => selector.Condition)
                 .Concat(rules.SelectMany(rule => rule.Cases).Select(@case => BoundNames.Condition(@case.Effect)))
                 .SelectMany(BoundNames.In)
-                .Select(name => (Name: name, Assembly: name.Kind == BoundNameKind.Glob ? BoundAssembly.ProvidingAll(assemblies, name.Reference) : BoundAssembly.Providing(assemblies, name.Reference)));
+                .Select(name => (Name: name, Assembly: name.Kind switch
+                {
+                    BoundNameKind.Glob => BoundAssembly.ProvidingAll(assemblies, name.Reference),
+                    BoundNameKind.Attribute => BoundAssembly.ProvidingAttribute(assemblies, name.Reference),
+                    _ => BoundAssembly.Providing(assemblies, name.Reference),
+                }));
             var listed = assemblies.SelectMany(assembly => assembly.Provides, (assembly, provides) =>
                 (Name: new BoundName(provides.ToString(), provides.Span, provides.Below ? BoundNameKind.Glob : BoundNameKind.Symbol), Assembly: (BoundAssembly?)assembly));
             var names = mentioned.Concat(listed)

@@ -155,21 +155,27 @@ namespace Nosfy.Compiler.Binding
         /// `base=System.Threading.Tasks.Task`: not those under `any()`, in a type argument or in a
         /// parameter list.
         /// </summary>
-        public static IEnumerable<BoundName> UnderBase(BoundPredicate predicate, bool under = false) => predicate switch
+        public static IEnumerable<BoundName> UnderBase(BoundPredicate predicate) =>
+            BaseSymbols(predicate, under: false).Select(symbol => new BoundName(Definition(symbol.Reference), symbol.Span, BoundNameKind.Symbol));
+
+        /// <summary>The names <see cref="UnderBase"/> gives, with their type arguments, as `Contoso.IHandler`*[$T,..]`.</summary>
+        public static IEnumerable<BoundSymbolPredicate> BaseSymbols(BoundPredicate predicate) => BaseSymbols(predicate, under: false);
+
+        private static IEnumerable<BoundSymbolPredicate> BaseSymbols(BoundPredicate predicate, bool under) => predicate switch
         {
-            BoundOrPredicate { Operands: { Length: 2 } operands } when IsAny(operands) => UnderBase(operands[0], under: false),
-            BoundRelationPredicate { Relation: BoundRelation.Base } relation => UnderBase(relation.Operand, under: true),
-            BoundRelationPredicate relation => UnderBase(relation.Operand, under: false),
-            BoundOrPredicate or => or.Operands.SelectMany(operand => UnderBase(operand, under)),
-            BoundAndPredicate and => and.Operands.SelectMany(operand => UnderBase(operand, under)),
-            BoundNotPredicate not => UnderBase(not.Operand, under),
-            BoundDeclaredInPredicate declaredIn => UnderBase(declaredIn.Operand, under: false),
-            BoundViaPredicate via => UnderBase(via.Method, under: false),
-            BoundScanPredicate scan => scan.Lines.SelectMany(line => UnderBase(line.Declaration, under: false)),
-            BoundAttributePredicate attribute => UnderBase(attribute.Type, under: false),
-            BoundInPredicate @in => UnderBase(@in.Operand, under: false),
-            BoundSymbolPredicate symbol when under => new[] { new BoundName(Definition(symbol.Reference), symbol.Span, BoundNameKind.Symbol) },
-            _ => Enumerable.Empty<BoundName>(),
+            BoundOrPredicate { Operands: { Length: 2 } operands } when IsAny(operands) => BaseSymbols(operands[0], under: false),
+            BoundRelationPredicate { Relation: BoundRelation.Base } relation => BaseSymbols(relation.Operand, under: true),
+            BoundRelationPredicate relation => BaseSymbols(relation.Operand, under: false),
+            BoundOrPredicate or => or.Operands.SelectMany(operand => BaseSymbols(operand, under)),
+            BoundAndPredicate and => and.Operands.SelectMany(operand => BaseSymbols(operand, under)),
+            BoundNotPredicate not => BaseSymbols(not.Operand, under),
+            BoundDeclaredInPredicate declaredIn => BaseSymbols(declaredIn.Operand, under: false),
+            BoundViaPredicate via => BaseSymbols(via.Method, under: false),
+            BoundScanPredicate scan => scan.Lines.SelectMany(line => BaseSymbols(line.Declaration, under: false)),
+            BoundAttributePredicate attribute => BaseSymbols(attribute.Type, under: false),
+            BoundInPredicate @in => BaseSymbols(@in.Operand, under: false),
+            BoundSymbolPredicate symbol when under => new[] { symbol },
+            _ => Enumerable.Empty<BoundSymbolPredicate>(),
         };
 
         /// <summary>The type names in a condition's parameter lists, which are exact types.</summary>

@@ -7,6 +7,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Nosfy.Compiler.Binding;
+using Nosfy.Engine;
 
 namespace Nosfy.ExampleRunner
 {
@@ -74,7 +75,43 @@ namespace Nosfy.ExampleRunner
             IEnumerable<string> excluded,
             ImmutableArray<BoundProvidedName> hints,
             out ImmutableArray<(string Assembly, string Source)> sources) =>
-            For(new[] { (compilation, tree) }, assemblies, excluded, hints, out sources);
+            For(new[] { (compilation, tree) }, assemblies, excluded, hints, ImmutableArray<RuleType>.Empty, out sources);
+
+        /// <param name="ruleTypes">The provided types the rules test, which get stubs when the compilation lacks them, whether or not the code names them.</param>
+        public static ImmutableArray<MetadataReference> For(
+            CSharpCompilation compilation,
+            SyntaxTree tree,
+            ImmutableArray<BoundAssembly> assemblies,
+            IEnumerable<string> excluded,
+            ImmutableArray<BoundProvidedName> hints,
+            ImmutableArray<RuleType> ruleTypes,
+            out ImmutableArray<(string Assembly, string Source)> sources) =>
+            For(new[] { (compilation, tree) }, assemblies, excluded, hints, ruleTypes, out sources);
+
+        /// <summary>
+        /// The provided types a rule set's rules and selectors test by their exact names: the
+        /// attributes they name and the types a `base=` names. A case whose type the compilation
+        /// lacks reports nothing, as in a project without the library, so an example needs the
+        /// stub even when its code doesn't name the type.
+        /// </summary>
+        public static ImmutableArray<RuleType> RuleTypes(BoundRuleSet ruleSet)
+        {
+            if (ruleSet.Assemblies.IsEmpty)
+            {
+                return ImmutableArray<RuleType>.Empty;
+            }
+
+            var conditions = ruleSet.Selectors.Select(selector => selector.Condition)
+                .Concat(ruleSet.Rules.SelectMany(rule => rule.Cases).Select(@case => BoundNames.Condition(@case.Effect)))
+                .ToList();
+            var attributes = conditions.SelectMany(BoundNames.In)
+                .Where(name => name.Kind == BoundNameKind.Attribute && BoundAssembly.ProvidingAttribute(ruleSet.Assemblies, name.Reference) != null)
+                .Select(name => new RuleType(name.Reference, IsAttribute: true));
+            var bases = conditions.SelectMany(BoundNames.BaseSymbols)
+                .Where(symbol => BoundAssembly.Providing(ruleSet.Assemblies, BoundNames.Definition(symbol.Reference)) != null)
+                .Select(symbol => new RuleType(symbol.Reference, IsAttribute: false));
+            return attributes.Concat(bases).Distinct().ToImmutableArray();
+        }
 
         /// <summary>
         /// One set of stubs for several blocks, each in its own compilation, as a fix's first block
@@ -85,6 +122,7 @@ namespace Nosfy.ExampleRunner
             ImmutableArray<BoundAssembly> assemblies,
             IEnumerable<string> excluded,
             ImmutableArray<BoundProvidedName> hints,
+            ImmutableArray<RuleType> ruleTypes,
             out ImmutableArray<(string Assembly, string Source)> sources)
         {
             sources = ImmutableArray<(string, string)>.Empty;
@@ -99,7 +137,105 @@ namespace Nosfy.ExampleRunner
                 stubs.Walk(compilation, tree);
             }
 
+            stubs.AddRuleTypes(blocks[0].Compilation, ruleTypes);
             return stubs.Emit(out sources);
+        }
+
+        /// <summary>A stub for each type of <paramref name="ruleTypes"/> that <paramref name="compilation"/> and the walk don't have.</summary>
+        private void AddRuleTypes(CSharpCompilation compilation, ImmutableArray<RuleType> ruleTypes)
+        {
+            foreach (var ruleType in ruleTypes.IsDefault ? ImmutableArray<RuleType>.Empty : ruleTypes)
+            {
+                if (ruleType.IsAttribute)
+                {
+                    // As in C#, the type with the suffix comes first.
+                    var names = ruleType.Reference.EndsWith("Attribute", StringComparison.Ordinal)
+                        ? new[] { ruleType.Reference }
+                        : new[] { ruleType.Reference + "Attribute", ruleType.Reference };
+                    if (!SymbolResolver.ResolveAttribute(compilation, ruleType.Reference).IsEmpty || names.Any(_types.ContainsKey))
+                    {
+                        continue;
+                    }
+
+                    if (names.Select(name => (Name: name, Assembly: Providing(name))).FirstOrDefault(n => n.Assembly != null) is { Assembly: { } assembly } provided)
+                    {
+                        Add(assembly.Name, provided.Name, 0).IsAttribute = true;
+                    }
+
+                    continue;
+                }
+
+                var definition = BoundNames.Definition(ruleType.Reference);
+                var tick = definition.IndexOf('`');
+                var stem = tick < 0 ? definition : definition.Substring(0, tick);
+                if (stem.Contains("+") || !SymbolResolver.Resolve(compilation, definition).IsEmpty || _types.Keys.Any(key => key == stem || key.StartsWith(stem + "`", StringComparison.Ordinal)))
+                {
+                    continue;
+                }
+
+                var arity = Arity(ruleType.Reference);
+                var metadata = arity > 0 ? $"{stem}`{arity}" : stem;
+                if (Providing(metadata) is { } provider)
+                {
+                    var type = Add(provider.Name, stem, arity);
+                    if (LooksLikeInterface(type.Name))
+                    {
+                        type.UsedAsInterface = true;
+                    }
+                    else
+                    {
+                        type.UsedAsBaseClass = true;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// The fewest type parameters a reference's type can have: its arity, or for `X&lt;..&gt;`
+        /// forms the type arguments other than `..`.
+        /// </summary>
+        private static int Arity(string reference)
+        {
+            var definition = BoundNames.Definition(reference);
+            var tick = definition.IndexOf('`');
+            if (tick < 0)
+            {
+                return 0;
+            }
+
+            if (int.TryParse(definition.Substring(tick + 1), out var arity))
+            {
+                return arity;
+            }
+
+            var open = reference.IndexOf('[');
+            if (open < 0)
+            {
+                return 0;
+            }
+
+            // The arguments split at commas outside brackets.
+            var depth = 0;
+            var count = 0;
+            var current = new StringBuilder();
+            foreach (var c in reference.Substring(open + 1, reference.Length - open - 2) + ",")
+            {
+                if (c == ',' && depth == 0)
+                {
+                    if (current.ToString().Trim() != "..")
+                    {
+                        count++;
+                    }
+
+                    current.Clear();
+                    continue;
+                }
+
+                depth += c == '[' ? 1 : c == ']' ? -1 : 0;
+                current.Append(c);
+            }
+
+            return count;
         }
 
         private void Walk(CSharpCompilation compilation, SyntaxTree tree)
@@ -117,7 +253,7 @@ namespace Nosfy.ExampleRunner
 
             foreach (var directive in root.DescendantNodes().OfType<UsingDirectiveSyntax>().Where(d => d.Alias == null && d.StaticKeyword == default && d.Name != null))
             {
-                if (_model.GetSymbolInfo(directive.Name!).Symbol == null && Providing(Dotted(directive.Name!)) != null)
+                if (_model.GetSymbolInfo(directive.Name!).Symbol == null && Under(Dotted(directive.Name!)) != null)
                 {
                     _namespaces.Add(Dotted(directive.Name!));
                 }
@@ -162,6 +298,7 @@ namespace Nosfy.ExampleRunner
                 : Type(name, name);
             if (type == null)
             {
+                Namespace(name);
                 return;
             }
 
@@ -210,6 +347,53 @@ namespace Nosfy.ExampleRunner
 
                     break;
             }
+        }
+
+        /// <summary>
+        /// For a dotted name that nothing provides, as `Contoso.Orders.Missing`, the longest
+        /// namespace before its last part that provided names are under: emitted, it lets C# name
+        /// the missing part, where it would otherwise report the first part as missing.
+        /// </summary>
+        private void Namespace(NameSyntax name)
+        {
+            if (!TryParts(name, out var parts, out _) || parts.Count < 2)
+            {
+                return;
+            }
+
+            foreach (var candidate in Candidates(parts, name))
+            {
+                var names = candidate.Split('.');
+                for (var length = names.Length - 1; length > 0; length--)
+                {
+                    var prefix = string.Join(".", names, 0, length);
+                    if (Under(prefix) != null)
+                    {
+                        _namespaces.Add(prefix);
+                        return;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// The assembly whose provided names are under <paramref name="ns"/>, when a name there may
+        /// be a namespace: one that `ns.**` covers, or that provides a longer name starting with it.
+        /// Null when an exact `provides` line names <paramref name="ns"/> itself, which may be a type.
+        /// </summary>
+        private BoundAssembly? Under(string ns)
+        {
+            var lines = _assemblies
+                .Where(assembly => !_excluded.Contains(assembly.Name))
+                .SelectMany(assembly => assembly.Provides, (assembly, provides) => (Assembly: assembly, Provides: provides))
+                .ToList();
+            if (lines.Any(line => line.Provides.Name == ns && !line.Provides.Below))
+            {
+                return null;
+            }
+
+            return Providing(ns)
+                ?? lines.Where(line => line.Provides.Name.StartsWith(ns + ".", StringComparison.Ordinal)).Select(line => line.Assembly).FirstOrDefault();
         }
 
         private static bool LooksLikeInterface(string name) => name.Length > 1 && name[0] == 'I' && char.IsUpper(name[1]);
@@ -293,6 +477,13 @@ namespace Nosfy.ExampleRunner
             if (aliases.TryGetValue(parts[0], out var target))
             {
                 yield return parts.Count == 1 ? target : $"{target}.{string.Join(".", parts.Skip(1))}";
+                yield break;
+            }
+
+            // C# binds a dotted name's first part on its own: when it already names a namespace, the name is under that one, as 'Contoso' in 'Contoso.Audit.Log' inside namespace Contoso.Orders.
+            if (parts.Count > 1 && _model.LookupNamespacesAndTypes(at.SpanStart, name: parts[0]).FirstOrDefault() is INamespaceSymbol { IsGlobalNamespace: false } first)
+            {
+                yield return $"{first.ToDisplayString()}.{string.Join(".", parts.Skip(1))}";
                 yield break;
             }
 
@@ -589,7 +780,10 @@ namespace Nosfy.ExampleRunner
                 invocation != null ? Parameters(invocation.ArgumentList.Arguments) : ImmutableArray<string>.Empty,
                 returnType,
                 returnStub,
-                Arity(name));
+                Arity(name))
+            {
+                Tentative = IsOverloadPick(use),
+            };
             return receiver.Type.AddMember(member);
         }
 
@@ -751,7 +945,7 @@ namespace Nosfy.ExampleRunner
 
                     return (Display(_model.GetTypeInfo(other).Type) ?? Fallback, null);
                 case ArgumentSyntax argument:
-                    return (ArgumentType(argument) ?? "object", null);
+                    return (ArgumentTypes(argument).FirstOrDefault() ?? Fallback, null);
                 default:
                     return (Fallback, null);
             }
@@ -833,25 +1027,61 @@ namespace Nosfy.ExampleRunner
             return (Fallback, null);
         }
 
-        /// <summary>The type the call an argument goes to takes there, when every overload it could be takes the same.</summary>
-        private string? ArgumentType(ArgumentSyntax argument)
+        /// <summary>Whether a use is an argument whose call's overloads take different types there.</summary>
+        private bool IsOverloadPick(ExpressionSyntax use)
+        {
+            var node = (SyntaxNode)use;
+            while (node.Parent is ParenthesizedExpressionSyntax)
+            {
+                node = node.Parent;
+            }
+
+            return node.Parent is ArgumentSyntax argument && ArgumentTypes(argument).Count > 1;
+        }
+
+        /// <summary>
+        /// The types the overloads of the call an argument goes to take there, each once. A stub
+        /// takes the first, and the call binds to that overload, as the rules see it: the overloads
+        /// that take as many arguments as the call passes come first, then those whose parameter's
+        /// name ends the argument's, as `options` ends `ExternalHttpOptions`, then the first declared.
+        /// </summary>
+        private List<string> ArgumentTypes(ArgumentSyntax argument)
         {
             if (argument.Parent?.Parent is not InvocationExpressionSyntax and not ObjectCreationExpressionSyntax || argument.Parent is not ArgumentListSyntax list)
             {
-                return null;
+                return new List<string>();
             }
 
             var info = _model.GetSymbolInfo(argument.Parent.Parent);
             var candidates = (info.Symbol != null ? new[] { info.Symbol } : info.CandidateSymbols.ToArray()).OfType<IMethodSymbol>().ToList();
             var index = list.Arguments.IndexOf(argument);
+            var count = list.Arguments.Count;
+            var written = argument.Expression switch
+            {
+                MemberAccessExpressionSyntax access => access.Name.Identifier.Text,
+                SimpleNameSyntax name => name.Identifier.Text,
+                _ => "",
+            };
             var types = candidates
-                .Select(method => argument.NameColon is { } named
-                    ? method.Parameters.FirstOrDefault(p => p.Name == named.Name.Identifier.Text)?.Type
-                    : index < method.Parameters.Length ? method.Parameters[index].Type : null)
-                .Select(Display)
+                .Select(method => (Method: method, Parameter: argument.NameColon is { } named
+                    ? method.Parameters.FirstOrDefault(p => p.Name == named.Name.Identifier.Text)
+                    : index < method.Parameters.Length ? method.Parameters[index] : null))
+                .Select(c => (c.Method, c.Parameter, Type: Display(c.Parameter?.Type)))
+                .Where(c => c.Type != null)
+                .OrderBy(c => Fits(c.Method, count) ? 0 : 1)
+                .ThenBy(c => c.Parameter!.Name.Length > 0 && written.EndsWith(c.Parameter.Name, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                .ThenBy(c => Declared(c.Method))
+                .Select(c => c.Type!)
                 .Distinct()
                 .ToList();
-            return types.Count == 1 ? types[0] : null;
+            return types;
+
+            static bool Fits(IMethodSymbol method, int arguments) =>
+                method.Parameters.Count(p => !p.IsOptional && !p.IsParams) <= arguments
+                && (arguments <= method.Parameters.Length || method.Parameters.LastOrDefault()?.IsParams == true);
+
+            static int Declared(IMethodSymbol method) =>
+                method.ContainingType is { } type ? type.GetMembers(method.Name).IndexOf(method.OriginalDefinition, SymbolEqualityComparer.Default) : 0;
         }
 
         /// <summary>Compiles each assembly's stubs, an assembly before those that use its types.</summary>
@@ -859,9 +1089,10 @@ namespace Nosfy.ExampleRunner
         {
             sources = ImmutableArray<(string, string)>.Empty;
             var byAssembly = _types.Values.GroupBy(t => t.Assembly, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
-            foreach (var ns in _namespaces.Where(ns => !_types.Values.Any(t => t.Namespace == ns || t.Namespace.StartsWith(ns + ".", StringComparison.Ordinal))))
+            // A namespace a stub type is in, or that would hold the same name as a stub type, gets no marker.
+            foreach (var ns in _namespaces.Where(ns => !_types.Values.Any(t => t.Namespace == ns || t.Namespace.StartsWith(ns + ".", StringComparison.Ordinal) || FullName(t) == ns || ns.StartsWith(FullName(t) + ".", StringComparison.Ordinal))))
             {
-                var assembly = Providing(ns)!.Name;
+                var assembly = Under(ns)!.Name;
                 var marker = new StubType(assembly, ns, "NosfyNamespace", 0) { IsMarker = true };
                 if (!byAssembly.TryGetValue(assembly, out var list))
                 {
@@ -904,6 +1135,8 @@ namespace Nosfy.ExampleRunner
             sources = written.ToImmutable();
             return stubs.ToImmutable();
         }
+
+        private static string FullName(StubType type) => type.Namespace.Length == 0 ? type.Name : $"{type.Namespace}.{type.Name}";
 
         /// <summary>The assemblies in an order where each comes after those whose stubs its own refer to; null when they refer to each other.</summary>
         private static List<string>? Order(Dictionary<string, List<StubType>> byAssembly)
@@ -956,6 +1189,11 @@ namespace Nosfy.ExampleRunner
             return text.ToString();
         }
 
+        /// <summary>A provided type that a rule tests by its exact name.</summary>
+        /// <param name="Reference">The name in metadata form, with its type arguments, as the binder writes it.</param>
+        /// <param name="IsAttribute">Whether it is an attribute type, whose name may leave out the "Attribute" suffix.</param>
+        public sealed record RuleType(string Reference, bool IsAttribute);
+
         private sealed class StubType
         {
             private readonly Dictionary<string, StubMember> _members = new Dictionary<string, StubMember>(StringComparer.Ordinal);
@@ -1003,10 +1241,11 @@ namespace Nosfy.ExampleRunner
             {
                 if (_members.TryGetValue(member.Key, out var existing))
                 {
-                    if (StubMember.IsGuess(existing.ReturnType) && !StubMember.IsGuess(member.ReturnType))
+                    if (member.Doubt < existing.Doubt)
                     {
                         existing.ReturnType = member.ReturnType;
                         existing.ReturnStub = member.ReturnStub;
+                        existing.Tentative = member.Tentative;
                     }
 
                     return existing;
@@ -1083,6 +1322,12 @@ namespace Nosfy.ExampleRunner
 
             /// <summary>Whether a return type says nothing of what the code needs: the fallback, or void from a call whose value was dropped.</summary>
             public static bool IsGuess(string type) => type is "object" or "dynamic" or "void";
+
+            /// <summary>Whether <see cref="ReturnType"/> is one overload's pick among several, which a type another use shows replaces.</summary>
+            public bool Tentative { get; set; }
+
+            /// <summary>How sure the return type is: a type a use shows, then an overload's pick, then a guess.</summary>
+            public int Doubt => IsGuess(ReturnType) ? 2 : Tentative ? 1 : 0;
 
             public int Arity { get; }
 

@@ -2,6 +2,9 @@
 assembly "Contoso.Orders"
     provides Contoso.Orders.**
 
+assembly "Contoso.Shipping"
+    provides Contoso.Shipping.Parcel
+
 rule STU001 "Delete orders through the service"
     forbid reference Contoso.Orders.Repo.Delete
 
@@ -23,5 +26,12 @@ rule STU001 "Delete orders through the service"
         class Cleaner
         {
             void Clean(Contoso.Orders.Repo repo) => repo.Find(1).Close();
+        }
+        ```
+
+    nonexample "a name beside a provided one, which nothing provides, fails on its own name" ```
+        class Packer
+        {
+            void Pack(Contoso.Shipping.Crate crate) { }
         }
         ```
