@@ -1,0 +1,379 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using System.Threading;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Diagnostics;
+
+namespace Nosfy.Engine
+{
+    public abstract partial class RuleSetAnalyzer
+    {
+        private static readonly SymbolKind[] MultipleKinds = { SymbolKind.NamedType, SymbolKind.Method, SymbolKind.Property, SymbolKind.Field, SymbolKind.Event };
+
+        /// <summary>
+        /// Registers the `forbid multiple` rules. In build mode, the symbol actions put each
+        /// declaration in its groups and a compilation end action reports each group of two or
+        /// more. In live mode, each declaration asks a table built the first time one does, and
+        /// reports at once.
+        /// </summary>
+        private static void RegisterMultiples(CompilationStartAnalysisContext context, MultipleRule[] rules, bool live)
+        {
+            context.RegisterSymbolAction(c => AnalyzeMultiple(c, rules, live), MultipleKinds);
+            if (!live)
+            {
+                context.RegisterCompilationEndAction(c => ReportMultiples(c, rules));
+            }
+        }
+
+        /// <summary>Of a rule's cases, the first whose declaration test holds and that gives the symbol a key takes it.</summary>
+        private static void AnalyzeMultiple(SymbolAnalysisContext context, MultipleRule[] rules, bool live)
+        {
+            var symbol = context.Symbol;
+            if (!IsWrittenDeclaration(symbol) || symbol.Locations.IsEmpty || !symbol.Locations[0].IsInSource)
+            {
+                return;
+            }
+
+            foreach (var rule in rules)
+            {
+                foreach (var @case in rule.Cases)
+                {
+                    var keys = @case.KeysOf(symbol, context.Compilation, context.CancellationToken);
+                    if (keys.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    if (live)
+                    {
+                        var table = @case.LiveTable(context.Compilation, context.CancellationToken);
+                        foreach (var key in keys)
+                        {
+                            if (table.Group(key.Id) is { Count: > 1 } group)
+                            {
+                                Report(context.ReportDiagnostic, @case, symbol, key, group);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        @case.Table.Add(symbol, keys);
+                    }
+
+                    break;
+                }
+            }
+        }
+
+        /// <summary>Build mode: reports each declaration of each group of two or more.</summary>
+        private static void ReportMultiples(CompilationAnalysisContext context, MultipleRule[] rules)
+        {
+            foreach (var @case in rules.SelectMany(rule => rule.Cases))
+            {
+                foreach (var group in @case.Table.Groups.Where(g => g.Count > 1))
+                {
+                    foreach (var member in group)
+                    {
+                        Report(context.ReportDiagnostic, @case, member.Key, member.Value, group);
+                    }
+                }
+            }
+        }
+
+        private static void Report(Action<Diagnostic> report, MultipleCase @case, ISymbol symbol, MultipleKey key, IReadOnlyDictionary<ISymbol, MultipleKey> group)
+        {
+            var others = group.Where(member => !SymbolEqualityComparer.Default.Equals(member.Key, symbol))
+                .OrderBy(member => Display(member.Key), StringComparer.Ordinal)
+                .ToList();
+            report(DiagnosticArguments.Create(
+                @case.Descriptor,
+                key.Location,
+                @case.Number,
+                Display(symbol),
+                string.Join(", ", others.Select(member => Display(member.Key))),
+                DescribeSite(symbol),
+                group.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                DiagnosticArguments.NameOf(symbol),
+                key.Shown,
+                others.Select(member => member.Value.Location)));
+        }
+
+        /// <summary>A declaration's place in one group: the group's ID, what its placeholders print, and where to report it.</summary>
+        private sealed class MultipleKey
+        {
+            public MultipleKey(string id, string[] shown, Location location)
+            {
+                Id = id;
+                Shown = shown;
+                Location = location;
+            }
+
+            public string Id { get; }
+
+            public string[] Shown { get; }
+
+            public Location Location { get; }
+        }
+
+        private sealed class MultipleRule
+        {
+            public MultipleRule(RuleDefinition rule, MultipleCase[] cases)
+            {
+                Rule = rule;
+                Cases = cases;
+            }
+
+            public RuleDefinition Rule { get; }
+
+            public MultipleCase[] Cases { get; }
+        }
+
+        /// <summary>A `forbid multiple` case bound to a compilation.</summary>
+        private sealed class MultipleCase
+        {
+            private readonly string[] _variables;
+            private readonly ImmutableArray<INamedTypeSymbol> _targets;
+            private readonly TypeArguments? _arguments;
+            private readonly bool _byBase;
+            private readonly string? _property;
+            private MultipleTable? _live;
+
+            private MultipleCase(int number, DiagnosticDescriptor descriptor, SymbolTest declaration, ForbidMultiple effect, ImmutableArray<INamedTypeSymbol> targets, TypeArguments? arguments)
+            {
+                Number = number;
+                Descriptor = descriptor;
+                Declaration = declaration;
+                _variables = effect.Variables.ToArray();
+                _targets = targets;
+                _arguments = arguments;
+                _byBase = effect.KeyReference != null;
+                _property = effect.Property;
+            }
+
+            public int Number { get; }
+
+            public DiagnosticDescriptor Descriptor { get; }
+
+            /// <summary>The operand and the unindented `where` lines.</summary>
+            public SymbolTest Declaration { get; }
+
+            /// <summary>Build mode: the table the symbol actions fill.</summary>
+            public MultipleTable Table { get; } = new MultipleTable();
+
+            /// <returns>Null when C names no type the compilation has, so no declaration has a key.</returns>
+            public static MultipleCase? Create(int number, DiagnosticDescriptor descriptor, ForbidMultiple effect, SymbolPredicate.Binding binding)
+            {
+                var targets = ImmutableArray<INamedTypeSymbol>.Empty;
+                TypeArguments? arguments = null;
+                if (effect.KeyReference != null)
+                {
+                    var definition = TypeArguments.Split(effect.KeyReference, out var references);
+                    targets = binding.Resolve(definition).OfType<INamedTypeSymbol>().ToImmutableArray();
+                    if (targets.IsEmpty || !TypeArguments.TryResolve(binding, references, out arguments) || arguments == null)
+                    {
+                        return null;
+                    }
+                }
+
+                return new MultipleCase(number, descriptor, effect.Declaration.Bind(binding), effect, targets, arguments);
+            }
+
+            /// <summary>Live mode: a table of every declaration of the compilation's source, built the first time a declaration asks.</summary>
+            public MultipleTable LiveTable(Compilation compilation, CancellationToken cancellationToken)
+            {
+                if (_live is { } built)
+                {
+                    return built;
+                }
+
+                var table = new MultipleTable();
+                foreach (var type in SourceTypes(compilation.Assembly))
+                {
+                    foreach (var symbol in new ISymbol[] { type }.Concat(type.GetMembers().Where(m => m is not INamedTypeSymbol && IsWrittenDeclaration(m) && !m.Locations.IsEmpty && m.Locations[0].IsInSource)))
+                    {
+                        table.Add(symbol, KeysOf(symbol, compilation, cancellationToken));
+                    }
+                }
+
+                return Interlocked.CompareExchange(ref _live, table, null) ?? table;
+            }
+
+            /// <summary>The groups a declaration joins; none when the declaration test fails or the key has no value on it.</summary>
+            public List<MultipleKey> KeysOf(ISymbol symbol, Compilation compilation, CancellationToken cancellationToken)
+            {
+                var keys = new List<MultipleKey>();
+                if (!Declaration(symbol, symbol, null, Place.Of(symbol.Locations[0].SourceTree)))
+                {
+                    return keys;
+                }
+
+                if (_byBase)
+                {
+                    if (symbol is INamedTypeSymbol type)
+                    {
+                        BaseKeys(type, compilation, cancellationToken, keys);
+                    }
+                }
+                else if (_property != null)
+                {
+                    if (symbol is INamedTypeSymbol type && PropertyKey(type, compilation, cancellationToken) is { } key)
+                    {
+                        keys.Add(key);
+                    }
+                }
+                else
+                {
+                    keys.Add(new MultipleKey("", Array.Empty<string>(), symbol.Locations[0]));
+                }
+
+                return keys;
+            }
+
+            /// <summary>One key for each binding of C's variables among the type's base types, at the base-list entry that brings it in.</summary>
+            private void BaseKeys(INamedTypeSymbol type, Compilation compilation, CancellationToken cancellationToken, List<MultipleKey> keys)
+            {
+                foreach (var construction in SymbolPredicate.BasesOf(type))
+                {
+                    if (construction is not INamedTypeSymbol named || !_targets.Any(t => SymbolEqualityComparer.Default.Equals(named.OriginalDefinition, t)))
+                    {
+                        continue;
+                    }
+
+                    foreach (var values in _arguments!.Bindings(named.TypeArguments, new TypeValues(_variables)))
+                    {
+                        var types = _variables.Select(values.Get).ToArray();
+                        if (types.Any(t => t == null || !Bindable(t)))
+                        {
+                            continue;
+                        }
+
+                        var id = string.Join("|", types.Select(t => t!.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)));
+                        if (keys.Any(k => k.Id == id))
+                        {
+                            continue;
+                        }
+
+                        var (location, _) = EntryBringing(type, named, compilation, cancellationToken);
+                        keys.Add(new MultipleKey(id, types.Select(t => Display(t!)).ToArray(), location ?? type.Locations[0]));
+                    }
+                }
+            }
+
+            /// <summary>
+            /// The key of P's constant value on the type, from P's declaration on it or the nearest
+            /// base declaration, at the type's identifier; null when P has no constant value there.
+            /// </summary>
+            private MultipleKey? PropertyKey(INamedTypeSymbol type, Compilation compilation, CancellationToken cancellationToken)
+            {
+                for (var property = FindProperty(type, _property!); property != null; property = property.OverriddenProperty)
+                {
+                    if (ConstantOf(property, compilation, cancellationToken) is { } value)
+                    {
+                        return new MultipleKey(value.Id, new[] { value.Shown }, type.Locations[0]);
+                    }
+                }
+
+                return null;
+            }
+
+            /// <summary>
+            /// P on the type: a property it declares or inherits, else the implementation of an
+            /// interface's P, explicit or implicit, or the interface's default implementation.
+            /// </summary>
+            private static IPropertySymbol? FindProperty(INamedTypeSymbol type, string name)
+            {
+                for (var current = type; current != null; current = current.BaseType)
+                {
+                    if (current.GetMembers(name).OfType<IPropertySymbol>().FirstOrDefault(p => !p.IsIndexer) is { } found)
+                    {
+                        return found;
+                    }
+                }
+
+                foreach (var face in type.AllInterfaces)
+                {
+                    foreach (var member in face.GetMembers(name).OfType<IPropertySymbol>().Where(p => !p.IsIndexer))
+                    {
+                        if (type.FindImplementationForInterfaceMember(member) is IPropertySymbol implementation)
+                        {
+                            return implementation;
+                        }
+
+                        if (!member.IsAbstract)
+                        {
+                            return member;
+                        }
+                    }
+                }
+
+                return null;
+            }
+
+            /// <summary>
+            /// The compile-time constant a property's declaration gives: an expression body, a `get`
+            /// with an expression body or one `return`, or an initializer. Values compare by their
+            /// string form, and an enum's by its value; {key} prints an enum member by its name and
+            /// a string in quotes.
+            /// </summary>
+            private static (string Id, string Shown)? ConstantOf(IPropertySymbol property, Compilation compilation, CancellationToken cancellationToken)
+            {
+                foreach (var reference in property.DeclaringSyntaxReferences)
+                {
+                    if (reference.GetSyntax(cancellationToken) is not PropertyDeclarationSyntax declaration)
+                    {
+                        continue;
+                    }
+
+                    var getter = declaration.AccessorList?.Accessors.FirstOrDefault(a => a.IsKind(SyntaxKind.GetAccessorDeclaration));
+                    var expression = declaration.ExpressionBody?.Expression
+                        ?? getter?.ExpressionBody?.Expression
+                        ?? (getter?.Body?.Statements is { Count: 1 } statements && statements[0] is ReturnStatementSyntax { Expression: { } returned } ? returned : null)
+                        ?? declaration.Initializer?.Value;
+                    if (expression == null)
+                    {
+                        continue;
+                    }
+
+                    var model = compilation.GetSemanticModel(expression.SyntaxTree);
+                    var constant = model.GetConstantValue(expression, cancellationToken);
+                    if (!constant.HasValue || constant.Value is not { } value)
+                    {
+                        return null;
+                    }
+
+                    var id = value.GetType().Name + ":" + Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture);
+                    var shown = value is string text ? "\"" + text + "\""
+                        : model.GetSymbolInfo(expression, cancellationToken).Symbol is IFieldSymbol { ContainingType.TypeKind: TypeKind.Enum } member ? Display(member)
+                        : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? "";
+                    return (id, shown);
+                }
+
+                return null;
+            }
+        }
+
+        /// <summary>The groups of one `forbid multiple` case: by key, each declaration with its place in the group.</summary>
+        private sealed class MultipleTable
+        {
+            private readonly ConcurrentDictionary<string, ConcurrentDictionary<ISymbol, MultipleKey>> _groups =
+                new ConcurrentDictionary<string, ConcurrentDictionary<ISymbol, MultipleKey>>(StringComparer.Ordinal);
+
+            public IEnumerable<IReadOnlyDictionary<ISymbol, MultipleKey>> Groups => _groups.Values;
+
+            public void Add(ISymbol symbol, List<MultipleKey> keys)
+            {
+                foreach (var key in keys)
+                {
+                    _groups.GetOrAdd(key.Id, _ => new ConcurrentDictionary<ISymbol, MultipleKey>(SymbolEqualityComparer.Default)).TryAdd(symbol, key);
+                }
+            }
+
+            public IReadOnlyDictionary<ISymbol, MultipleKey>? Group(string id) => _groups.TryGetValue(id, out var group) ? group : null;
+        }
+    }
+}

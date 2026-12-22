@@ -1,0 +1,5 @@
+error NOSFY011 (15,12): No type in the examples' references (net8.0) or preludes has a property named 'Kinds'; 'by' takes the name of a property the counted declarations have
+  15 |         by Kinds
+     |            ^^^^^
+
+Examples: 0 passed, 0 failed.

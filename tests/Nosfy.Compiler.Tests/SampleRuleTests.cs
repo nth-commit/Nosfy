@@ -17,7 +17,7 @@ namespace Nosfy.Compiler.Tests
     {
         public static TheoryData<string, string> Supported => new TheoryData<string, string>
         {
-            { "samples/Architecture.nosfy", "Controller DataAccess Handler Infrastructure ARCH001 ARCH002 ARCH003 ARCH004 ARCH005 ARCH006" },
+            { "samples/Architecture.nosfy", "Controller DataAccess Handler Infrastructure ARCH001 ARCH002 ARCH003 ARCH004 ARCH005 ARCH006 ARCH007" },
             { "samples/Style.nosfy", "TestMethod Awaitable STYLE001 STYLE002 STYLE003 STYLE004 STYLE005 STYLE006 STYLE007 STYLE008 STYLE009 STYLE010" },
             { "samples/Json.nosfy", "JSON001" },
         };

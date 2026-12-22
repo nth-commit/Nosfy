@@ -1,0 +1,22 @@
+target "net8.0"
+
+// 'by P' names a property some type in the examples has.
+
+prelude ```
+    namespace Contoso
+    {
+        public interface IJob { int Kind { get; } }
+    }
+    ```
+
+rule MUP001 "An unknown property"
+    forbid multiple class
+        where base=Contoso.IJob
+        by Kinds
+
+    nonexample ```
+        namespace Contoso
+        {
+            public sealed class Job : IJob { public int Kind => 1; }
+        }
+        ```

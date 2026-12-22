@@ -747,6 +747,7 @@ The word after the verb names what the rule flags. A selector or a bare name nev
 | `type C` | The type a property, field, parameter, local or event holds | `forbid`, `require` |
 | `return C` | The type a method, local function or delegate returns | `forbid`, `require` |
 | `counterpart C` | A type with a base matching C, at any depth, that belongs to the declaration C's type variable binds to. `require` asks for at least one | `forbid`, `require` |
+| `multiple D` | The declarations D names, in groups, when a group has two or more | `forbid` |
 
 #### 5.3.1 `reference`
 
@@ -1091,6 +1092,7 @@ An effect whose `on` lines, with the `is=`, `base=` and `parameters=` filters an
 | `type`, `return` | The type as written | The type as written |
 | `base` | The base-list entry that brings C in, or the identifier when no entry does | The identifier, at the first declaration of a partial type. With type variables, the base-list entry that bound them, in whichever partial declaration lists it, or the identifier when a base type brought the binding in |
 | `counterpart` | The counterpart's base-list entry that brings C in, or its identifier when no entry does | The identifier of the declaration `of` names, at the first declaration of a partial type |
+| `multiple` | With `by base=C`, the base-list entry that brings C in, or the identifier when no entry does; otherwise the identifier. The group's other declarations are additional locations | |
 
 #### 5.3.15 `counterpart C`
 
@@ -1108,7 +1110,7 @@ rule UPS0701 "Give each session output kind a view, or say why it has none"
 
 A counterpart is a type, other than the one it belongs to, with a base class or interface, at any depth, that is a construction of C. C is one type, by its name, that holds one type variable as a whole type argument. Each construction of C among a type's base types binds the variable, and the type is a counterpart of the declaration of the type it binds to. `of $T` names that declaration, and the `where` lines under it filter it (section 5.4.5). An unindented `where` filters the counterpart. C is read exactly: it names the base type, as after `base`, and the occurrence counts the types deriving from it.
 
-`require counterpart` reports each type in the compilation's source that `of` matches and that has no counterpart. `forbid counterpart` reports each counterpart whose declaration `of` matches. The rule above reports `QueryResult` when no class derives from `SessionOutputView<QueryResult>`.
+`require counterpart` reports each type in the compilation's source that `of` matches and that has no counterpart. `forbid counterpart` reports each counterpart whose declaration `of` matches. The rule above reports `QueryResult` when no class derives from `SessionOutputView<QueryResult>`. To also allow at most one, add a `forbid multiple` rule grouped by the same type (section 5.3.16).
 
 - Counterparts are the types of the compilation's source. A referenced assembly can't use the compilation's types, so it holds no counterpart of a declaration `require` checks. A counterpart in a project that references this one is out of sight, and the declaration is reported.
 - A `forbid` checks each counterpart in source, and its declaration may come from a referenced assembly.
@@ -1121,6 +1123,31 @@ A counterpart is a type, other than the one it belongs to, with a base class or 
 - An effect without `of`, with two `of` lines, with `not of`, or with `on`, `inside` or `via`, is an error. `of` takes the variable C holds, and nothing else.
 - A type variable in any `where` line of a counterpart effect is NOSFY002.
 - `require counterpart` needs every source type, so it reports at the compilation's end (section 5.8).
+
+#### 5.3.16 `multiple D`
+
+```text
+rule UPS0803 "Each session output has one view"
+    message "{$T} has {count} views: {declaration} and {others}; keep one"
+
+    forbid multiple class
+        where not modifier=abstract
+        by base=Sessions.ISessionOutputView<$T>
+```
+
+`forbid multiple D` counts the declarations in the compilation's source that D and the unindented `where` lines match. D is a declaration test, as `on` takes: a kind, a selector, or alternatives joined by `|`. The declarations fall into groups, and each declaration of a group of two or more is reported once for each such group.
+
+- Without `by`, the assembly is one group: `forbid multiple class` with `where base=Contoso.IClock` allows one clock.
+- `by base=C` groups by the types C's variables bind to among a declaration's base types, at any depth (section 5.4.6). With several variables, the group is the tuple of their types. `_` leaves a position out of the group. A declaration C doesn't hold for joins no group.
+- `by P` groups by the constant value of the declaration's property P (section 5.4.6).
+- A declaration in several groups, as a class implementing `IConverter<A, B>` and `IConverter<A, C>`, is counted in each. It never clashes with itself. A partial type counts once.
+- Referenced assemblies and generated code don't count.
+- `{declaration}` prints the reported declaration, `{others}` the group's other declarations, sorted and joined by ", ", `{count}` how many the group has, and `{$T}` the type a variable binds to for the group. With `by P`, `{key}` prints the value: an enum member as `Type.Member`, a string in quotes.
+- There is no derived fix, and no fix of its own on the effect line.
+- `require multiple` is an error that suggests `require counterpart`. `on`, `inside`, `via` and `of` are errors: the operand says which declarations count.
+- A bare kind with no `where` line and no `by`, as in `forbid multiple class`, is an error: it reports any second class.
+- A type variable in a `where` line is NOSFY002.
+- `forbid multiple` needs every source type, so it reports at the compilation's end (section 5.8).
 
 ### 5.4 Clauses
 
@@ -1281,6 +1308,25 @@ Edge cases:
 - `not of` is an error that suggests `not where` under it.
 - `of` under any other effect, or under a typeset's scan, is an error.
 
+#### 5.4.6 `by`
+
+```text
+forbid multiple class
+    by base=Contoso.IConverter<$From, _>
+
+forbid multiple class|struct|record
+    where base=Api.Domain.Jobs.IJob not modifier=abstract
+    by JobType
+```
+
+`by` groups the declarations of a `forbid multiple`. It takes one test on its own line, and an effect has at most one `by`.
+
+- **`by base=C`:** C is one type, by its name, with type variables among its type arguments. The variables are the group, and `by` is the only clause that binds them. `_` leaves a position out. A test without a variable is an error that suggests leaving out `by`.
+- **`by P`:** P is a property's name. P is looked up on the declaration, its base types, and the interfaces it implements, explicitly or implicitly, including a default implementation. The value is the compile-time constant P's declaration gives: an expression body, a `get` with an expression body or one `return`, or an initializer, on the declaration or its nearest base. Values compare by their string form, and enum members by value, so two names for one value share a group. A declaration where P has no constant value joins no group.
+- The example runner checks that some type in the examples has a property named P, and reports NOSFY011 when none does.
+- `by` with a selector's name, as in `by Handler`, is an error: a selector has no variables.
+- `by` under any other effect is an error.
+
 ### 5.5 Subjects at a glance
 
 | Position | Subject |
@@ -1332,7 +1378,7 @@ rule MIN010 "Implement a validator on its request's handler"
         where base=Contoso.IValidator<$T>
 ```
 
-A type variable binds in a `base=` filter of a `where` line that tests the declaration of a `require base` effect, under `on` or unindented, where the variable is a whole type argument. The occurrence uses the binding. A typeset's scan binds its variable in `type=`, `return=` and `base=` too (section 3.9.1). A counterpart's type binds its own variable, which its `of` line names (section 5.3.15).
+A type variable binds in a `base=` filter of a `where` line that tests the declaration of a `require base` effect, under `on` or unindented, where the variable is a whole type argument. The occurrence uses the binding. A typeset's scan binds its variable in `type=`, `return=` and `base=` too (section 3.9.1). A counterpart's type binds its own variable, which its `of` line names (section 5.3.15). A `forbid multiple` binds its variables in its `by` line (section 5.4.6), and a type parameter or a type the compilation can't resolve binds no group there.
 
 - Each construction a `base=` filter matches is a binding. `class Handler : IValidator<Command>` binds `$T` to `Command`, and must then have a base `IHandler<Command>` or `IHandler<Command, _>`.
 - A declaration with several bindings is checked once for each, and each binding that fails reports.
@@ -1345,12 +1391,12 @@ A type variable binds in a `base=` filter of a `where` line that tests the decla
 Edge cases:
 
 - A variable that the occurrence uses and nothing binds is an error. Bind it, or write `_`.
-- A variable anywhere else is NOSFY002: in a `forbid` other than `forbid counterpart`, in a `require` of another part, in a `where` line of a counterpart effect, in a selector, in a typeset's list form, under `inside` or `via`, under `not` or `or`, in a filter other than `base=`, and inside another type argument, as in `IHandler<List<$T>>`.
+- A variable anywhere else is NOSFY002: in a `forbid` other than `forbid counterpart` and `forbid multiple`, in a `require` of another part, in a `where` line of a counterpart or `multiple` effect, in a selector, in a typeset's list form, under `inside` or `via`, under `not` or `or`, in a filter other than `base=`, and inside another type argument, as in `IHandler<List<$T>>`.
 - A `{$U}` placeholder for a variable the effect doesn't bind is an error.
 
 ### 5.8 Effects that need every source type
 
-`require counterpart` can't report a declaration until it has seen every type in the compilation's source. It runs in one of two modes.
+`require counterpart` and `forbid multiple` can't report a declaration until they have seen every type in the compilation's source. They run in one of two modes.
 
 | | Build mode (default) | Live mode |
 | --- | --- | --- |
@@ -1931,7 +1977,7 @@ A message is a string with placeholders. Each placeholder has one meaning:
 | --- | --- | --- |
 | `{rule}` | The rule ID | Every rule |
 | `{symbol}` | The symbol a `reference` refers to or a `nameof` names, or a `value`'s type | `reference`, `value`, `nameof` |
-| `{declaration}` | The owning declaration of a flagged part, the counterpart a `forbid counterpart` flags, or the declaration a `require counterpart` reports | Declaration parts, `counterpart` |
+| `{declaration}` | The owning declaration of a flagged part, the counterpart a `forbid counterpart` flags, the declaration a `require counterpart` reports, or a declaration of a `forbid multiple` group | Declaration parts, `counterpart`, `multiple` |
 | `{member}` | The member or type the occurrence is written in. For a declaration part, the owning declaration | Every rule |
 | `{attribute}` | The flagged or required attribute's class | `attribute=A` |
 | `{modifier}` | The flagged or required keyword | `modifier=K`, `access=A` |
@@ -1941,9 +1987,12 @@ A message is a string with placeholders. Each placeholder has one meaning:
 | `{name}` | The simple name of `{declaration}` or `{symbol}` | Every rule but `conversion`, `value` and `string_content` |
 | `{content}` | The flagged line, each hole as `{…}` | `string_content` |
 | `{base}` | The flagged base type, and the base-list entry when the type comes in through it | `forbid base`, `forbid counterpart` |
+| `{others}` | The group's other declarations, sorted and joined by ", " | `forbid multiple` |
+| `{count}` | How many declarations the group has | `forbid multiple` |
+| `{key}` | The value the group shares: an enum member as `Type.Member`, a string in quotes | `forbid multiple` with `by P` |
 | `{$T}` | The type `$T` is bound to; for a counterpart, the declaration it belongs to | Effects that bind `$T` |
 
-`{symbol}`, `{declaration}`, `{member}`, `{attribute}`, `{from}`, `{to}`, `{base}`, `{$T}` and an `{expected}` the engine finds write a symbol in the C# compiler's short form: a type or member with its containing types and no namespace, as in `Checkout.Total(Store)` and `AgentSessionOutput.Table`. A namespace is written in full, an assembly by its name, and a parameter, local or type parameter by its name.
+`{symbol}`, `{declaration}`, `{member}`, `{attribute}`, `{from}`, `{to}`, `{base}`, `{others}`, `{$T}` and an `{expected}` the engine finds write a symbol in the C# compiler's short form: a type or member with its containing types and no namespace, as in `Checkout.Total(Store)` and `AgentSessionOutput.Table`. A namespace is written in full, an assembly by its name, and a parameter, local or type parameter by its name.
 
 Edge cases:
 

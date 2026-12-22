@@ -1,0 +1,67 @@
+target "net8.0"
+
+prelude ```
+    namespace Contoso
+    {
+        public interface IHandler<TRequest, TResponse> { }
+        public interface IJob { int Kind { get; } }
+    }
+    ```
+
+rule MUI001 "'require multiple'"
+    require multiple class
+        where base=Contoso.IJob
+
+rule MUI002 "An 'on' line"
+    forbid multiple class
+        on method
+        where base=Contoso.IJob
+
+rule MUI003 "'by' under another effect"
+    forbid base Contoso.IJob
+        on class
+        by base=Contoso.IHandler<$T, _>
+
+rule MUI004 "'by' without a variable"
+    forbid multiple class
+        by base=Contoso.IJob
+
+selector Job = base=Contoso.IJob
+
+rule MUI005 "'by' with a selector's name"
+    forbid multiple class
+        by Job
+
+rule MUI006 "'by' with two tests"
+    forbid multiple class
+        by base=Contoso.IHandler<$T, _> not modifier=abstract
+
+rule MUI007 "A kind alone"
+    forbid multiple class
+
+rule MUI008 "Two 'by' lines"
+    forbid multiple class
+        by base=Contoso.IHandler<$T, _>
+        by base=Contoso.IHandler<_, $R>
+
+rule MUI009 "A variable in a 'where' line"
+    forbid multiple class
+        where base=Contoso.IHandler<$T, _>
+
+rule MUI010 "'{key}' without a property"
+    message "{declaration} has {key}"
+
+    forbid multiple class
+        by base=Contoso.IHandler<$T, _>
+
+rule MUI011 "'{count}' outside 'multiple'"
+    message "{declaration} is one of {count}"
+
+    forbid base Contoso.IJob
+        on class
+
+rule MUI013 "No fix of its own"
+    forbid multiple class
+        where base=Contoso.IJob
+
+    fix "Remove it"

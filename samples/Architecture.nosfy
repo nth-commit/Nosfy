@@ -359,7 +359,8 @@ rule ARCH005 "Serialize with System.Text.Json"
                 ```
 
 // A counterpart is a type that goes with another declaration. 'of $T' names the
-// declaration, and 'require' asks for at least one counterpart of each.
+// declaration, and 'require' asks for at least one counterpart of each. 'forbid multiple'
+// allows at most one handler per request.
 
 rule ARCH006 "Each request has a handler"
     severity warning
@@ -380,4 +381,32 @@ rule ARCH006 "Each request has a handler"
         public abstract class HandlerBase<TRequest> : MediatR.IRequestHandler<TRequest, string> { }
 
         public sealed class GetOrderHandler : HandlerBase<GetOrder> { }
+        ```
+
+rule ARCH007 "Each request has one handler"
+    severity warning
+    message "{$T} has {count} handlers: {declaration} and {others}; keep one"
+
+    forbid multiple class
+        where not modifier=abstract
+        by base=MediatR.IRequestHandler<$T, _>
+
+    example "two handlers" ```
+        public sealed record GetOrder(int Id) : MediatR.IRequest<string>;
+
+        public sealed class GetOrderHandler : [|MediatR.IRequestHandler<GetOrder, string>|] { }
+
+        public sealed class CachedGetOrderHandler : [|MediatR.IRequestHandler<GetOrder, string>|] { }
+        ```
+
+    nonexample ```
+        public sealed record GetOrder(int Id) : MediatR.IRequest<string>;
+
+        public sealed record GetCustomer(int Id) : MediatR.IRequest<string>;
+
+        public abstract class HandlerBase<TRequest> : MediatR.IRequestHandler<TRequest, string> { }
+
+        public sealed class GetOrderHandler : HandlerBase<GetOrder> { }
+
+        public sealed class GetCustomerHandler : MediatR.IRequestHandler<GetCustomer, string> { }
         ```

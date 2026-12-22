@@ -30,6 +30,7 @@ namespace Nosfy.Compiler.Binding
             BoundForbidStringContent => "lines of string content",
             BoundForbidBase => "the base types declarations have",
             BoundCounterpart { Require: true } => "declarations without a counterpart",
+            BoundForbidMultiple => "declarations that share a group",
             BoundCounterpart => "counterparts",
             BoundForbidAttribute => "attributes",
             BoundForbidModifier => "modifiers",
@@ -57,6 +58,7 @@ namespace Nosfy.Compiler.Binding
             NosfyGrammar.NameofOccurrenceOccurrenceSyntax => "a nameof",
             NosfyGrammar.StringContentOccurrenceOccurrenceSyntax => "a line of string content",
             NosfyGrammar.CounterpartOccurrenceOccurrenceSyntax => "a counterpart",
+            NosfyGrammar.MultipleOccurrenceOccurrenceSyntax => "a declaration among several",
             _ => "an occurrence",
         };
 
@@ -81,6 +83,7 @@ namespace Nosfy.Compiler.Binding
             var occurrence = effect.Occurrence;
             var places = new List<NosfyGrammar.PlaceClauseClauseSyntax>();
             var wheres = new List<NosfyGrammar.WhereSyntax>();
+            var bys = new List<NosfyGrammar.ByClauseClauseSyntax>();
             foreach (var line in effect.Lines)
             {
                 switch (line.Value)
@@ -93,6 +96,9 @@ namespace Nosfy.Compiler.Binding
                         break;
                     case NosfyGrammar.ClauseSyntax { Choice.Value: NosfyGrammar.WhereSyntax where }:
                         wheres.Add(where);
+                        break;
+                    case NosfyGrammar.ClauseSyntax { Choice.Value: NosfyGrammar.ByClauseClauseSyntax by }:
+                        bys.Add(by);
                         break;
                     default:
                         broken = true;
@@ -125,12 +131,18 @@ namespace Nosfy.Compiler.Binding
                 problems.Add(Error(Head(on.Node), $"'on' lines are alternatives, so 'not' can't go before one; write 'not where is={(on.Subjects is { } subjects ? Written(subjects.Node).Replace(" or ", "|") : "D")}'"));
             }
 
+            // `by` groups the declarations of a `forbid multiple`, and nothing else.
+            if (occurrence.Choice?.Value is not NosfyGrammar.MultipleOccurrenceOccurrenceSyntax)
+            {
+                problems.AddRange(bys.Select(by => Error(Head(by.Node), "'by' groups the declarations of a 'forbid multiple'")));
+            }
+
             if (problems.Count > 0)
             {
                 return Fail<BoundEffect>(problems);
             }
 
-            var clauses = new Clauses(places, wheres);
+            var clauses = new Clauses(places, wheres, bys);
             return occurrence.Choice?.Value switch
             {
                 NosfyGrammar.ReferenceOccurrenceOccurrenceSyntax reference => BindReference(verbToken, require, reference, clauses, problems),
@@ -140,21 +152,22 @@ namespace Nosfy.Compiler.Binding
                 NosfyGrammar.NameofOccurrenceOccurrenceSyntax nameOf => BindNameof(verbToken, require, nameOf, clauses, problems),
                 NosfyGrammar.StringContentOccurrenceOccurrenceSyntax content => BindStringContent(verbToken, require, content, clauses, problems),
                 NosfyGrammar.CounterpartOccurrenceOccurrenceSyntax counterpart => BindCounterpart(verbToken, require, counterpart, clauses, problems),
+                NosfyGrammar.MultipleOccurrenceOccurrenceSyntax multiple => BindMultiple(require, multiple, clauses, problems),
                 _ => Fail<BoundEffect>(problems),
             };
         }
 
-        /// <summary>An effect's clauses: those with a clause word, and the unindented `where` lines after them.</summary>
-        private sealed record Clauses(List<NosfyGrammar.PlaceClauseClauseSyntax> Places, List<NosfyGrammar.WhereSyntax> Wheres)
+        /// <summary>An effect's clauses: those with a clause word, the unindented `where` lines after them, and `by` lines.</summary>
+        private sealed record Clauses(List<NosfyGrammar.PlaceClauseClauseSyntax> Places, List<NosfyGrammar.WhereSyntax> Wheres, List<NosfyGrammar.ByClauseClauseSyntax> Bys)
         {
-            public IEnumerable<NosfyGrammar.Node> Nodes => Places.Select(p => p.Node).Concat(Wheres.Select(w => w.Node));
+            public IEnumerable<NosfyGrammar.Node> Nodes => Places.Select(p => p.Node).Concat(Wheres.Select(w => w.Node)).Concat(Bys.Select(b => b.Node));
         }
 
         /// <summary>The span of a line's first words, up to and including its clause word.</summary>
         internal static TextSpan Head(NosfyGrammar.Node node)
         {
             var leaves = Leaves(node).Select(l => l.Token).Where(t => t.Span.Length > 0).ToList();
-            var word = leaves.Where(t => t.Kind == TokenKind.Keyword && t.Text is "on" or "inside" or "via" or "of" or "where").DefaultIfEmpty(leaves[0]).First();
+            var word = leaves.Where(t => t.Kind == TokenKind.Keyword && t.Text is "on" or "inside" or "via" or "of" or "where" or "by").DefaultIfEmpty(leaves[0]).First();
             return TextSpan.FromBounds(leaves[0].Span.Start, word.Span.End);
         }
 
@@ -507,6 +520,129 @@ namespace Nosfy.Compiler.Binding
             return problems.HasErrors()
                 ? Fail<BoundEffect>(problems)
                 : Bound<BoundEffect>.Of(new BoundCounterpart(require, variable, symbol.Reference, Written(test.Node), type.Value, counterparts, declarations)).With(problems);
+        }
+
+        /// <summary>
+        /// `forbid multiple D`: D tests declarations, as `on` does, and the unindented `where` lines
+        /// filter them. `by base=C` groups them by the types C's variables bind to, and `by P` by
+        /// the constant value of the property P. Without `by`, the assembly is one group.
+        /// </summary>
+        private Bound<BoundEffect> BindMultiple(bool require, NosfyGrammar.MultipleOccurrenceOccurrenceSyntax multiple, Clauses clauses, List<Problem> problems)
+        {
+            var word = FirstToken(multiple.Node);
+            if (require)
+            {
+                return Fail<BoundEffect>(problems.Append(Error(word.Span, "'multiple' goes with 'forbid'; to require at least one, use 'require counterpart'")));
+            }
+
+            if (multiple.SymbolTest is not { } test)
+            {
+                return Fail<BoundEffect>(problems);
+            }
+
+            if (ConditionBinder.CheckSpacing(test.Node) is { } spaced)
+            {
+                problems.Add(spaced);
+            }
+
+            foreach (var clause in clauses.Places)
+            {
+                problems.Add(Error(Head(clause.Node), $"'multiple' counts the declarations its operand names, so it takes no '{WordOf(clause)}' line; filter them with 'where'"));
+            }
+
+            foreach (var extra in clauses.Bys.Skip(1))
+            {
+                problems.Add(Error(Head(extra.Node), "A 'forbid multiple' has one 'by' line; put every variable in its test"));
+            }
+
+            // `by` binds the type variables; nothing else may use them.
+            problems.AddRange(TypeVariables.NotHere(TypeVariables.In(test.Node), "A type variable in the operand of 'multiple'"));
+            problems.AddRange(TypeVariables.NotHere(TypeVariables.In(clauses.Wheres.Select(w => (NosfyGrammar.Node?)w.Node)), "A type variable in a 'where' line of 'forbid multiple'"));
+
+            BoundPredicate? keyType = null;
+            string? keyReference = null;
+            var variables = ImmutableArray<string>.Empty;
+            string? property = null;
+            var propertySpan = default(TextSpan);
+            if (clauses.Bys.FirstOrDefault() is { Filter: { } filter } by)
+            {
+                const string Takes = "'by' takes a test with type variables, as in 'by base=Contoso.IHandler<$T, _>', or a property's name, as in 'by JobType'";
+                var uses = TypeVariables.In(filter.Node);
+                switch (filter.Choice?.Value)
+                {
+                    case NosfyGrammar.NameTestSyntax { Parameters: null, Pattern: { PatternParts: { Count: 1 } parts } }
+                        when parts[0].Choice is NosfyGrammar.NamePartSyntax { Identifier: { } single, GenericSuffix: null } && single.Text != "_":
+                        if (Session.Facts.Selectors.ByName.ContainsKey(single.Text))
+                        {
+                            problems.Add(Error(filter.Node.Span, "'by' groups by the type variables in its test, as in 'by base=Contoso.IHandler<$T, _>'; without them, leave out 'by'"));
+                        }
+                        else
+                        {
+                            property = single.Text;
+                            propertySpan = single.Span;
+                        }
+
+                        break;
+                    case NosfyGrammar.BaseFilterFilterSyntax { SymbolTest: { } baseTest } when uses.Count == 0:
+                        problems.Add(Error(filter.Node.Span, "'by' groups by the type variables in its test, as in 'by base=Contoso.IHandler<$T, _>'; without them, leave out 'by'"));
+                        break;
+                    case NosfyGrammar.BaseFilterFilterSyntax { SymbolTest: { } baseTest }
+                        when baseTest.SymbolAlts.Count == 1 && baseTest.SymbolAlts[0].Choice?.Value is NosfyGrammar.NameTestSyntax { Parameters: null, Pattern: { HasWildcards: false } }:
+                    {
+                        var names = new List<string>();
+                        foreach (var use in uses.Where(use => !use.ReportedElsewhere))
+                        {
+                            if (TypeVariables.Nested(use) is { } nested)
+                            {
+                                problems.Add(nested);
+                            }
+                            else if (!names.Contains(use.Name))
+                            {
+                                names.Add(use.Name);
+                            }
+                        }
+
+                        var type = Conditions.BindSymbolTest(baseTest, ValuePlace.Type("'by'"));
+                        problems.AddRange(type.Problems);
+                        if (type.HasValue && type.Value is BoundSymbolPredicate symbol)
+                        {
+                            keyType = type.Value;
+                            keyReference = symbol.Reference;
+                            variables = names.ToImmutableArray();
+                        }
+                        else if (type.HasValue)
+                        {
+                            problems.Add(Error(baseTest.Node.Span, Takes));
+                        }
+
+                        break;
+                    }
+
+                    default:
+                        problems.Add(Error(filter.Node.Span, Takes));
+                        break;
+                }
+            }
+            else if (clauses.Wheres.Count == 0 && test.SymbolAlts.All(alt => alt.Choice?.Value is NosfyGrammar.SymbolKind))
+            {
+                var kind = test.SymbolAlts.Count == 1 ? Written(test.Node) : "declaration";
+                var kinds = kind.EndsWith("s", StringComparison.Ordinal) ? kind + "es" : kind + "s";
+                problems.Add(Error(test.Node.Span, $"This counts every {kind} in the assembly, so it reports any second {kind}; say which {kinds} count with 'where', or group them with 'by'"));
+            }
+
+            var operand = Conditions.BindSymbolTest(test, ValuePlace.Symbol("multiple"));
+            var filters = Conditions.BindWheres(clauses.Wheres, CustomPlace.On);
+            problems.AddRange(operand.Problems.Concat(filters.Problems));
+            if (!operand.HasValue || !filters.HasValue || problems.HasErrors())
+            {
+                return Fail<BoundEffect>(problems);
+            }
+
+            var declaration = All(new[] { operand.Value }.Concat(filters.Value).Select(p => (BoundPredicate?)p).ToArray());
+            problems.AddRange(Conditions.TypeKeyProblems(declaration));
+            return problems.HasErrors()
+                ? Fail<BoundEffect>(problems)
+                : Bound<BoundEffect>.Of(new BoundForbidMultiple(declaration!, keyType, keyReference, variables, property, propertySpan)).With(problems);
         }
 
         /// <summary>

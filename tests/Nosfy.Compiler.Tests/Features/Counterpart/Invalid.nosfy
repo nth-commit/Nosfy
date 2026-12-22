@@ -67,8 +67,8 @@ rule CPI013 "No derived fix"
 
     fix "Add a view"
 
-rule CPI014 "{counterparts} is gone"
-    message "{declaration} has {counterparts}"
+rule CPI014 "{others} is for a 'forbid multiple'"
+    message "{declaration} has {others}"
 
     forbid counterpart Contoso.View<$T>
         of $T

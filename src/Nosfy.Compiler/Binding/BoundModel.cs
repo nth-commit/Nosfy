@@ -211,7 +211,7 @@ namespace Nosfy.Compiler.Binding
     /// <summary>`custom Name`: a static method on the analyzer's partial class.</summary>
     public sealed record BoundCustomFix(string Method);
 
-    public union BoundEffect(BoundForbidUse, BoundForbidAttribute, BoundForbidModifier, BoundRequireModifier, BoundRequireAttribute, BoundForbidName, BoundRequireName, BoundForbidFile, BoundRequireFile, BoundForbidConversion, BoundRequireRelation, BoundDeclaredType, BoundForbidValue, BoundForbidNameof, BoundForbidStringContent, BoundForbidBase, BoundCounterpart);
+    public union BoundEffect(BoundForbidUse, BoundForbidAttribute, BoundForbidModifier, BoundRequireModifier, BoundRequireAttribute, BoundForbidName, BoundRequireName, BoundForbidFile, BoundRequireFile, BoundForbidConversion, BoundRequireRelation, BoundDeclaredType, BoundForbidValue, BoundForbidNameof, BoundForbidStringContent, BoundForbidBase, BoundCounterpart, BoundForbidMultiple);
 
     /// <summary>`forbid reference X`: <paramref name="Target"/> tests the referenced symbol, with the clauses' tests of where the reference is, and the filters of its unindented `where` lines.</summary>
     public sealed record BoundForbidUse(BoundPredicate Target);
@@ -283,6 +283,19 @@ namespace Nosfy.Compiler.Binding
     /// <param name="Counterpart">The unindented `where` lines, which test the counterpart.</param>
     /// <param name="Owner">The `where` lines under `of`, which test the declaration it belongs to.</param>
     public sealed record BoundCounterpart(bool Require, string Variable, string Reference, string Expected, BoundPredicate Type, BoundPredicate Counterpart, BoundPredicate Owner);
+
+    /// <summary>
+    /// `forbid multiple D`: two or more source declarations that match <paramref name="Declaration"/>,
+    /// in one group. Without `by`, the assembly is one group. `by base=C` groups by the types C's
+    /// <paramref name="Variables"/> bind to; `by P` by the constant value of the property P.
+    /// </summary>
+    /// <param name="Declaration">The operand and the unindented `where` lines.</param>
+    /// <param name="KeyType">C as a test, for the names it needs; null without a `by base=`.</param>
+    /// <param name="KeyReference">C's reference, with the variables as written; null without a `by base=`.</param>
+    /// <param name="Variables">C's type variables, in the order they are written; empty without a `by base=`.</param>
+    /// <param name="Property">P's name; null without a `by P`.</param>
+    /// <param name="PropertySpan">Where P is written, for the example runner.</param>
+    public sealed record BoundForbidMultiple(BoundPredicate Declaration, BoundPredicate? KeyType, string? KeyReference, ImmutableArray<string> Variables, string? Property, Microsoft.CodeAnalysis.Text.TextSpan PropertySpan);
 
     public sealed record BoundRequireRelation(BoundPredicate Type, string Target, BoundPredicate Declaration, ImmutableArray<string> Variables, ImmutableArray<BoundTypeBinding> Bindings);
 

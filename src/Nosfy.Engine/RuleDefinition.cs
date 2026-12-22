@@ -344,6 +344,39 @@ namespace Nosfy.Engine
     }
 
     /// <summary>
+    /// `forbid multiple D`: the source declarations <see cref="Declaration"/> matches, in groups,
+    /// and each declaration of a group of two or more is reported. Without a key the assembly is
+    /// one group. With <see cref="KeyReference"/>, from `by base=C`, a declaration joins a group
+    /// for each binding of C's variables among its base types; with <see cref="Property"/>, from
+    /// `by P`, the group of P's constant value on it.
+    /// </summary>
+    public sealed class ForbidMultiple : RuleEffect
+    {
+        /// <param name="keyReference">C's reference, with the variables among its type arguments; null without one.</param>
+        /// <param name="variables">C's variables, in the order of their placeholders.</param>
+        /// <param name="keyType">C as a test, for the names it needs; null without one.</param>
+        /// <param name="property">P's name; null without one.</param>
+        public ForbidMultiple(SymbolPredicate declaration, string? keyReference, string[] variables, SymbolPredicate? keyType, string? property)
+        {
+            Declaration = declaration;
+            KeyReference = keyReference;
+            Variables = variables.ToImmutableArray();
+            KeyType = keyType;
+            Property = property;
+        }
+
+        public SymbolPredicate Declaration { get; }
+
+        public string? KeyReference { get; }
+
+        public ImmutableArray<string> Variables { get; }
+
+        public SymbolPredicate? KeyType { get; }
+
+        public string? Property { get; }
+    }
+
+    /// <summary>
     /// `require counterpart C` and `forbid counterpart C`, with `of $T`: a counterpart is a type
     /// with a base class or interface, at any depth, that is a construction of C, and it belongs to
     /// the declaration of the type C's variable binds to there. A `require` reports each source

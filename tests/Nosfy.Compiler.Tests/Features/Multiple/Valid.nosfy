@@ -1,0 +1,226 @@
+target "net8.0"
+
+// 'forbid multiple D' counts the source declarations D and the unindented 'where' lines match.
+// Without 'by', the assembly is one group. 'by base=C' groups them by the types C's variables
+// bind to among their base types, and '_' leaves a position out of the key. 'by P' groups them
+// by the constant value of their property P. Each declaration of a group of two or more is
+// reported, at the base-list entry that brings C in for 'by base=', else at its identifier.
+
+prelude ```
+    namespace Contoso
+    {
+        public interface IRequest<TResponse> { }
+        public interface IRequestHandler<TRequest, TResponse> where TRequest : IRequest<TResponse> { }
+        public interface IConverter<TFrom, TTo> { }
+        public interface IClock { }
+        public sealed class EntryPointAttribute : System.Attribute { }
+
+        public enum JobType { Sync = 1, Import = 2, Copy = 1 }
+
+        public interface IJob
+        {
+            JobType JobType { get; }
+        }
+
+        public interface INamed
+        {
+            string Name => "default";
+        }
+
+        public abstract class JobBase : IJob
+        {
+            public abstract JobType JobType { get; }
+        }
+    }
+    ```
+
+rule MUL001 "One handler per request"
+    message "{$T} has {count} handlers: {declaration} and {others}"
+
+    forbid multiple class
+        where not modifier=abstract
+        by base=Contoso.IRequestHandler<$T, _>
+
+    example "two handlers; a third request in the same class" ```
+        namespace Contoso
+        {
+            public sealed class GetOrder : IRequest<int> { }
+            public sealed class GetLine : IRequest<int> { }
+
+            public sealed class GetOrderHandler : [|IRequestHandler<GetOrder, int>|] { }
+            public sealed class Handlers : [|IRequestHandler<GetOrder, int>|], IRequestHandler<GetLine, int> { }
+        }
+        ```
+
+    example "through a base class" ```
+        namespace Contoso
+        {
+            public sealed class GetOrder : IRequest<int> { }
+
+            public abstract class HandlerBase<TRequest> : IRequestHandler<TRequest, int> where TRequest : IRequest<int> { }
+
+            public sealed class GetOrderHandler : [|HandlerBase<GetOrder>|] { }
+            public sealed partial class CachedGetOrderHandler : [|IRequestHandler<GetOrder, int>|] { }
+            public sealed partial class CachedGetOrderHandler { }
+        }
+        ```
+
+    nonexample "one handler each; an abstract base; a partial class counts once" ```
+        namespace Contoso
+        {
+            public sealed class GetOrder : IRequest<int> { }
+            public sealed class GetLine : IRequest<int> { }
+
+            public abstract class HandlerBase<TRequest> : IRequestHandler<TRequest, int> where TRequest : IRequest<int> { }
+
+            public sealed partial class GetOrderHandler : HandlerBase<GetOrder> { }
+            public sealed partial class GetOrderHandler { }
+            public sealed class GetLineHandler : IRequestHandler<GetLine, int> { }
+        }
+        ```
+
+rule MUL002 "At most one clock"
+    message "{declaration} is one of {count} clocks, with {others}"
+
+    forbid multiple class
+        where base=Contoso.IClock not modifier=abstract
+
+    example ```
+        namespace Contoso
+        {
+            public sealed class [|SystemClock|] : IClock { }
+            public sealed class [|FakeClock|] : IClock { }
+        }
+        ```
+
+    nonexample ```
+        namespace Contoso
+        {
+            public sealed class SystemClock : IClock { }
+            public abstract class ClockBase : IClock { }
+        }
+        ```
+
+rule MUL003 "One converter per pair"
+    message "{declaration} converts {$From} to {$To}, as {others} does"
+
+    forbid multiple class
+        by base=Contoso.IConverter<$From, $To>
+
+    example ```
+        namespace Contoso
+        {
+            public sealed class IntToString : [|IConverter<int, string>|], IConverter<int, long> { }
+            public sealed class OtherIntToString : [|IConverter<int, string>|] { }
+            public sealed class IntToBool : IConverter<int, bool> { }
+        }
+        ```
+
+rule MUL004 "One converter per source type"
+    message "{declaration} converts from {$From}, as {others} does"
+
+    forbid multiple class
+        by base=Contoso.IConverter<$From, _>
+
+    example ```
+        namespace Contoso
+        {
+            public sealed class IntToString : [|IConverter<int, string>|] { }
+            public sealed class IntToBool : [|IConverter<int, bool>|] { }
+            public sealed class LongToBool : IConverter<long, bool> { }
+        }
+        ```
+
+    nonexample "one class with two targets doesn't clash with itself" ```
+        namespace Contoso
+        {
+            public sealed class IntConverter : IConverter<int, string>, IConverter<int, bool> { }
+        }
+        ```
+
+rule MUL005 "One entry point"
+    message "{declaration} is one of {count} entry points"
+
+    forbid multiple class|method
+        where attribute=Contoso.EntryPoint
+
+    example ```
+        namespace Contoso
+        {
+            [EntryPoint]
+            public sealed class [|Program|]
+            {
+                [EntryPoint]
+                public static void [|Main|]() { }
+            }
+        }
+        ```
+
+rule MUL006 "Each job has its own type"
+    message "{declaration} uses the job type {key}, as {others} does"
+
+    forbid multiple class
+        where base=Contoso.IJob not modifier=abstract
+        by JobType
+
+    example "an expression body, a getter, an override, and a second name for one value" ```
+        namespace Contoso
+        {
+            public sealed class [|SyncJob|] : IJob
+            {
+                public JobType JobType => JobType.Sync;
+            }
+
+            public sealed class [|CopyJob|] : IJob
+            {
+                public JobType JobType { get { return JobType.Copy; } }
+            }
+
+            public sealed class [|OtherSyncJob|] : JobBase
+            {
+                public override JobType JobType => JobType.Sync;
+            }
+
+            public sealed class ImportJob : IJob
+            {
+                JobType IJob.JobType => JobType.Import;
+            }
+        }
+        ```
+
+    nonexample "a value that isn't constant joins no group" ```
+        namespace Contoso
+        {
+            public sealed class SyncJob : IJob
+            {
+                public JobType JobType => JobType.Sync;
+            }
+
+            public sealed class DynamicJob : IJob
+            {
+                private readonly JobType _type = JobType.Sync;
+
+                public JobType JobType => _type;
+            }
+        }
+        ```
+
+rule MUL007 "Each name once"
+    message "{declaration} is named {key}, as {others} is"
+
+    forbid multiple class
+        where base=Contoso.INamed
+        by Name
+
+    example "the interface's default, and an initializer" ```
+        namespace Contoso
+        {
+            public sealed class [|First|] : INamed { }
+            public sealed class [|Second|] : INamed { }
+
+            public sealed class Third : INamed
+            {
+                public string Name { get; } = "third";
+            }
+        }
+        ```

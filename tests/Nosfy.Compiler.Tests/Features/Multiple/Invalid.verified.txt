@@ -1,0 +1,49 @@
+error NOSFY003 (12,13): 'multiple' goes with 'forbid'; to require at least one, use 'require counterpart'
+  12 |     require multiple class
+     |             ^^^^^^^^
+
+error NOSFY003 (17,9): 'multiple' counts the declarations its operand names, so it takes no 'on' line; filter them with 'where'
+  17 |         on method
+     |         ^^
+
+error NOSFY003 (23,9): 'by' groups the declarations of a 'forbid multiple'
+  23 |         by base=Contoso.IHandler<$T, _>
+     |         ^^
+
+error NOSFY003 (27,12): 'by' groups by the type variables in its test, as in 'by base=Contoso.IHandler<$T, _>'; without them, leave out 'by'
+  27 |         by base=Contoso.IJob
+     |            ^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (33,12): 'by' groups by the type variables in its test, as in 'by base=Contoso.IHandler<$T, _>'; without them, leave out 'by'
+  33 |         by Job
+     |            ^^^
+
+error NOSFY001 (37,41): Expected the end of the line, found 'not'
+  37 |         by base=Contoso.IHandler<$T, _> not modifier=abstract
+     |                                         ^^^
+
+error NOSFY003 (40,21): This counts every class in the assembly, so it reports any second class; say which classes count with 'where', or group them with 'by'
+  40 |     forbid multiple class
+     |                     ^^^^^
+
+error NOSFY003 (45,9): A 'forbid multiple' has one 'by' line; put every variable in its test
+  45 |         by base=Contoso.IHandler<_, $R>
+     |         ^^
+
+error NOSFY002 (49,37): A type variable in a 'where' line of 'forbid multiple' is not supported by this version of the rules compiler
+  49 |         where base=Contoso.IHandler<$T, _>
+     |                                     ^^
+
+error NOSFY003 (52,13): '{key}' prints the property value a 'forbid multiple' groups by, with 'by' and a property's name, and this message is for a rule that flags declarations that share a group
+  52 |     message "{declaration} has {key}"
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (58,13): '{count}' prints how many declarations a 'forbid multiple' group has, and this message is for a rule that flags the base types declarations have
+  58 |     message "{declaration} is one of {count}"
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (67,9): A 'forbid multiple' rule has no fix of its own; write the fix's actions on lines under 'fix'
+  67 |     fix "Remove it"
+     |         ^^^^^^^^^^^
+
+No analyzer generated.

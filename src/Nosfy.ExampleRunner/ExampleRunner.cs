@@ -231,7 +231,8 @@ namespace Nosfy.ExampleRunner
                 }
 
                 var resolvedRules = new HashSet<string>(ruleSet.Rules
-                    .Where(r => CheckNames(setup, ruleSet, new BoundAndPredicate(r.Cases.Select(c => BoundNames.Condition(c.Effect)).ToImmutableArray()), resolvedSelectors))
+                    .Where(r => CheckNames(setup, ruleSet, new BoundAndPredicate(r.Cases.Select(c => BoundNames.Condition(c.Effect)).ToImmutableArray()), resolvedSelectors)
+                        & r.Cases.All(c => CheckProperty(setup, ruleSet, c.Effect)))
                     .Select(r => r.Id));
 
                 if (_compileOnly)
@@ -281,6 +282,36 @@ namespace Nosfy.ExampleRunner
             /// <paramref name="resolvedSelectors"/>. A selector's own names are reported where the
             /// selector is written.
             /// </returns>
+            /// <summary>The property a `forbid multiple` groups by with `by P` must be a property of some type in the examples.</summary>
+            private bool CheckProperty(ExampleSetup setup, BoundRuleSet ruleSet, BoundEffect effect)
+            {
+                if (effect is not BoundForbidMultiple { Property: { } property } multiple)
+                {
+                    return true;
+                }
+
+                var pending = new Stack<INamespaceOrTypeSymbol>();
+                pending.Push(setup.Compilation.GlobalNamespace);
+                while (pending.Count > 0)
+                {
+                    foreach (var member in pending.Pop().GetMembers())
+                    {
+                        if (member is INamespaceOrTypeSymbol container)
+                        {
+                            pending.Push(container);
+                        }
+
+                        if (member is IPropertySymbol { IsIndexer: false } found && (found.Name == property || found.Name.EndsWith("." + property, StringComparison.Ordinal)))
+                        {
+                            return true;
+                        }
+                    }
+                }
+
+                Fail(multiple.PropertySpan, NameId, $"No type in {Where(ruleSet.Examples)} has a property named '{property}'; 'by' takes the name of a property the counted declarations have");
+                return false;
+            }
+
             private bool CheckNames(ExampleSetup setup, BoundRuleSet ruleSet, BoundPredicate condition, HashSet<string> resolvedSelectors)
             {
                 var ok = SelectorReferences(condition).All(resolvedSelectors.Contains);

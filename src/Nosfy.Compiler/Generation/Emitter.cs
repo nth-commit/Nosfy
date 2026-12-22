@@ -153,6 +153,7 @@ namespace Nosfy.Compiler.Generation
             BoundForbidStringContent forbid => $"new {Engine}.ForbidStringContent(new[] {{ {string.Join(", ", forbid.Globs.Select(g => Literal(g)))} }}, {Predicate(forbid.Occurrence)})",
             BoundForbidBase forbid => $"new {Engine}.ForbidBase({Predicate(forbid.Declaration)}, {Predicate(forbid.Type)})",
             BoundCounterpart counterpart => $"new {Engine}.Counterpart({(counterpart.Require ? "true" : "false")}, {Literal(counterpart.Variable)}, {Literal(counterpart.Reference)}, {Literal(counterpart.Expected)}, {Predicate(counterpart.Type)}, {Predicate(counterpart.Counterpart)}, {Predicate(counterpart.Owner)})",
+            BoundForbidMultiple multiple => $"new {Engine}.ForbidMultiple({Predicate(multiple.Declaration)}, {Literal(multiple.KeyReference)}, {Strings(multiple.Variables)}, {(multiple.KeyType is { } key ? Predicate(key) : "null")}, {Literal(multiple.Property)})",
             BoundForbidValue forbid => $"new {Engine}.ForbidValue({Predicate(forbid.Type)}, {Predicate(forbid.Occurrence)})",
             BoundForbidConversion forbid => $"new {Engine}.ForbidConversion({Predicate(forbid.Source)}, {Predicate(forbid.Target)}, {Predicate(forbid.Occurrence)})",
             BoundForbidAttribute forbid => $"new {Engine}.ForbidAttribute({Predicate(forbid.Declaration)}, {Literal(forbid.Attribute.Encoded)})",
@@ -236,8 +237,8 @@ namespace Nosfy.Compiler.Generation
 
         private static string LiveFieldName(BoundRule rule, int index) => (rule.HasCases ? $"{rule.Id}_{index + 1}" : rule.Id) + "_Live";
 
-        /// <summary>Whether an effect needs every source type before it can report: `require counterpart`.</summary>
-        private static bool IsCrossType(BoundEffect effect) => effect is BoundCounterpart { Require: true };
+        /// <summary>Whether an effect needs every source type before it can report: `require counterpart` and `forbid multiple`.</summary>
+        private static bool IsCrossType(BoundEffect effect) => effect is BoundCounterpart { Require: true } or BoundForbidMultiple;
 
         private static void Descriptor(StringBuilder source, BoundRule rule, int i, string field, bool compilationEnd)
         {

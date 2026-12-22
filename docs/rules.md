@@ -50,7 +50,10 @@ Every rule is enabled by default. `.editorconfig` changes its severity like any 
 | `{name}` | The simple name of `{declaration}` or `{symbol}`. Not for conversions, values or lines of string content |
 | `{content}` | `string_content`: the flagged line, each hole as `{…}` |
 | `{base}` | `forbid base` and `forbid counterpart`: the flagged base type, and the base-list entry when the type comes in through it |
-| `{$T}` | For `require base` with a [type variable](#type-variables) `$T`: the type `$T` is bound to. For a [counterpart](#counterparts): the declaration it belongs to |
+| `{others}` | [`forbid multiple`](#multiples): the group's other declarations, sorted and joined by ", " |
+| `{count}` | `forbid multiple`: how many declarations the group has |
+| `{key}` | `forbid multiple` with `by P`: the value the group shares, an enum member as `Type.Member` or a string in quotes |
+| `{$T}` | For `require base` with a [type variable](#type-variables) `$T`: the type `$T` is bound to. For a [counterpart](#counterparts): the declaration it belongs to. For `forbid multiple`: the type it binds to for the group |
 
 Placeholders write a symbol without its namespace, with its containing types, as in `Checkout.Total(Store)` and `AgentSessionOutput.Table`. A namespace is written in full, and a parameter, local or type parameter by its name alone.
 
@@ -334,7 +337,7 @@ rule UPS0701 "Give each session output kind a view, or say why it has none"
         where is=class not modifier=abstract
 ```
 
-A counterpart is a type that goes with another declaration: a view for each kind, a handler for each request. `counterpart X<$T>` names a type with a base class or interface, at any depth, that is a construction of `X<$T>`, and it belongs to the declaration of the type `$T` binds to there. `of $T` names that declaration, and the `where` lines under it filter it. An unindented `where` filters the counterpart. The rule above reports each session output kind, except `V1` and those that opt out, with no view.
+A counterpart is a type that goes with another declaration: a view for each kind, a handler for each request. `counterpart X<$T>` names a type with a base class or interface, at any depth, that is a construction of `X<$T>`, and it belongs to the declaration of the type `$T` binds to there. `of $T` names that declaration, and the `where` lines under it filter it. An unindented `where` filters the counterpart. The rule above reports each session output kind, except `V1` and those that opt out, with no view. To allow at most one view too, add a [`forbid multiple`](#multiples) rule.
 
 | Verb | Reports |
 |---|---|
@@ -358,6 +361,34 @@ rule UPS0702 "Don't view a session output kind that says it has no view"
 - Neither verb has a derived fix. A fix's actions act on the reported declaration, so a `require` can offer its opt-out attribute with `add`.
 - `require counterpart` needs every source type, so by default it reports at the end of a compilation: in a build, and in an IDE with full solution analysis, but not while typing. [Live analysis](integration.md#live-analysis) reports it while typing.
 - See [spec section 5.3.15](spec.md#5315-counterpart-c).
+
+## Multiples
+
+```text
+rule UPS0803 "Each session output has one view"
+    message "{$T} has {count} views: {declaration} and {others}; keep one"
+
+    forbid multiple class
+        where not modifier=abstract
+        by base=Sessions.ISessionOutputView<$T>
+```
+
+`forbid multiple D` counts the declarations D and the unindented `where` lines match, in groups, and reports each declaration of a group of two or more. D is a declaration test: a kind, a selector, or alternatives such as `class|method`.
+
+| Grouping | Groups |
+|---|---|
+| No `by` | The assembly is one group: `forbid multiple class` with `where base=Contoso.IClock` allows one clock |
+| `by base=C` | The types C's variables bind to among a declaration's base types. `by base=IConverter<$From, $To>` allows one converter per pair, and `by base=IConverter<$From, _>` one per source type |
+| `by P` | The constant value of the declaration's property P, as in `by JobType` |
+
+- `{declaration}` prints the reported declaration, `{others}` the rest of its group, `{count}` the group's size, `{$T}` the type a variable binds to, and `{key}` the value of `by P`.
+- With `by base=C`, the diagnostic is at the base-list entry that brings C in. Otherwise it is at the identifier. The group's other declarations are additional locations.
+- A declaration in two groups is counted in each, and never clashes with itself. A partial type counts once. Referenced assemblies and generated code don't count.
+- `by P` finds P on the declaration, its base types or an interface it implements, a default implementation included. The value is the constant from an expression body, a `get` with an expression body or one `return`, or an initializer. Enum members compare by value. A declaration where P has no constant value joins no group.
+- `by` binds the type variables. No `where` line may use one (NOSFY002). `by` takes one test, and an effect has one `by`.
+- `forbid multiple class` alone is an error, since it reports any second class. `require multiple` is an error: use `require counterpart` for at least one.
+- There's no derived fix. Like `require counterpart`, it reports at the end of a compilation unless [live analysis](integration.md#live-analysis) is on.
+- See [spec section 5.3.16](spec.md#5316-multiple-d).
 
 ## Where diagnostics are reported
 

@@ -224,6 +224,12 @@ namespace Nosfy.Compiler.Language
             /// <summary>Clause ::= 'not'? ClauseWord Subjects WhereBlock? ^ | ...</summary>
             Clause_WhereBlock,
 
+            /// <summary>Clause ::= ... | 'by' ^ Filter | ...</summary>
+            Clause_By,
+
+            /// <summary>Clause ::= ... | 'by' Filter ^ | ...</summary>
+            Clause_Filter,
+
             /// <summary>Clause ::= ... | Where ^</summary>
             Clause_Where,
 
@@ -861,7 +867,13 @@ namespace Nosfy.Compiler.Language
             Occurrence_Counterpart,
 
             /// <summary>Occurrence ::= ... | 'counterpart' SymbolTest ^ | ...</summary>
-            Occurrence_SymbolTest,
+            Occurrence_Counterpart_SymbolTest,
+
+            /// <summary>Occurrence ::= ... | 'multiple' ^ SymbolTest | ...</summary>
+            Occurrence_Multiple,
+
+            /// <summary>Occurrence ::= ... | 'multiple' SymbolTest ^ | ...</summary>
+            Occurrence_Multiple_SymbolTest,
 
             /// <summary>Occurrence ::= ... | Part ^</summary>
             Occurrence_Part,
@@ -2162,7 +2174,7 @@ namespace Nosfy.Compiler.Language
             public global::System.Collections.Generic.IReadOnlyList<global::Nosfy.Compiler.Language.NosfyGrammar.Capitalization> Capitalizations => global::System.Linq.Enumerable.ToList(global::System.Linq.Enumerable.Select(Node.Nodes(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Capitalization), n => global::Nosfy.Compiler.Language.NosfyGrammar.CapitalizationSyntax.Read(n)));
         }
 
-        /// <summary>A Clause node: <c>'not'? ClauseWord Subjects WhereBlock? | Where</c></summary>
+        /// <summary>A Clause node: <c>'not'? ClauseWord Subjects WhereBlock? | 'by' Filter | Where</c></summary>
         public sealed partial class ClauseSyntax
         {
             /// <summary>A view of <paramref name="node"/>, a Clause node.</summary>
@@ -2179,6 +2191,11 @@ namespace Nosfy.Compiler.Language
             {
                 get
                 {
+                    if (Node.HasLeaf(0, "'by'"))
+                    {
+                        return new global::Nosfy.Compiler.Language.NosfyGrammar.ClauseChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.ByClauseClauseSyntax(Node));
+                    }
+
                     if (Node.HasNode(0, global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Where))
                     {
                         return new global::Nosfy.Compiler.Language.NosfyGrammar.ClauseChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.WhereSyntax((global::Nosfy.Compiler.Language.NosfyGrammar.Node)Node.Children[0]));
@@ -2194,8 +2211,8 @@ namespace Nosfy.Compiler.Language
             }
         }
 
-        /// <summary>The option a Clause node holds: <c>'not'? ClauseWord Subjects WhereBlock? | Where</c></summary>
-        public union ClauseChoice(PlaceClauseClauseSyntax, WhereSyntax);
+        /// <summary>The option a Clause node holds: <c>'not'? ClauseWord Subjects WhereBlock? | 'by' Filter | Where</c></summary>
+        public union ClauseChoice(PlaceClauseClauseSyntax, ByClauseClauseSyntax, WhereSyntax);
 
         /// <summary>A Clause node of the option <c>'not'? ClauseWord Subjects WhereBlock?</c>.</summary>
         public sealed partial class PlaceClauseClauseSyntax
@@ -2217,6 +2234,19 @@ namespace Nosfy.Compiler.Language
 
             /// <summary>Whether the node holds 'not'.</summary>
             public bool Not => Node.HasRun("'not'");
+        }
+
+        /// <summary>A Clause node of the option <c>'by' Filter</c>.</summary>
+        public sealed partial class ByClauseClauseSyntax
+        {
+            /// <summary>A view of <paramref name="node"/>, a Clause node.</summary>
+            public ByClauseClauseSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
+
+            /// <summary>The node the view reads.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
+
+            /// <summary>The Filter at the ^ in <c>Clause ::= ... | 'by' Filter ^ | ...</c>. Null when the parser stopped before it.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.FilterSyntax? Filter => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Filter) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.FilterSyntax(n) : null;
         }
 
         /// <summary>A ClauseWord node: <c>'on' | 'inside' | 'via' | 'of'</c></summary>
@@ -3493,7 +3523,7 @@ namespace Nosfy.Compiler.Language
             public global::Nosfy.Compiler.Language.NosfyGrammar.ParametersSyntax? Parameters => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Parameters) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.ParametersSyntax(n) : null;
         }
 
-        /// <summary>A Occurrence node: <c>'reference' Subjects? | 'conversion' Subjects 'to' Subjects | 'value' Subjects? | 'nameof' Subjects? | 'string_content' Literals? | 'counterpart' SymbolTest | Part</c></summary>
+        /// <summary>A Occurrence node: <c>'reference' Subjects? | 'conversion' Subjects 'to' Subjects | 'value' Subjects? | 'nameof' Subjects? | 'string_content' Literals? | 'counterpart' SymbolTest | 'multiple' SymbolTest | Part</c></summary>
         public sealed partial class OccurrenceSyntax
         {
             /// <summary>A view of <paramref name="node"/>, a Occurrence node.</summary>
@@ -3540,6 +3570,11 @@ namespace Nosfy.Compiler.Language
                         return new global::Nosfy.Compiler.Language.NosfyGrammar.OccurrenceChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.CounterpartOccurrenceOccurrenceSyntax(Node));
                     }
 
+                    if (Node.HasLeaf(0, "'multiple'"))
+                    {
+                        return new global::Nosfy.Compiler.Language.NosfyGrammar.OccurrenceChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.MultipleOccurrenceOccurrenceSyntax(Node));
+                    }
+
                     if (Node.HasNode(0, global::Nosfy.Compiler.Language.NosfyGrammar.Kind.Part))
                     {
                         return new global::Nosfy.Compiler.Language.NosfyGrammar.OccurrenceChoice(new global::Nosfy.Compiler.Language.NosfyGrammar.PartSyntax((global::Nosfy.Compiler.Language.NosfyGrammar.Node)Node.Children[0]));
@@ -3550,8 +3585,8 @@ namespace Nosfy.Compiler.Language
             }
         }
 
-        /// <summary>The option a Occurrence node holds: <c>'reference' Subjects? | 'conversion' Subjects 'to' Subjects | 'value' Subjects? | 'nameof' Subjects? | 'string_content' Literals? | 'counterpart' SymbolTest | Part</c></summary>
-        public union OccurrenceChoice(ReferenceOccurrenceOccurrenceSyntax, ConversionOccurrenceOccurrenceSyntax, ValueOccurrenceOccurrenceSyntax, NameofOccurrenceOccurrenceSyntax, StringContentOccurrenceOccurrenceSyntax, CounterpartOccurrenceOccurrenceSyntax, PartSyntax);
+        /// <summary>The option a Occurrence node holds: <c>'reference' Subjects? | 'conversion' Subjects 'to' Subjects | 'value' Subjects? | 'nameof' Subjects? | 'string_content' Literals? | 'counterpart' SymbolTest | 'multiple' SymbolTest | Part</c></summary>
+        public union OccurrenceChoice(ReferenceOccurrenceOccurrenceSyntax, ConversionOccurrenceOccurrenceSyntax, ValueOccurrenceOccurrenceSyntax, NameofOccurrenceOccurrenceSyntax, StringContentOccurrenceOccurrenceSyntax, CounterpartOccurrenceOccurrenceSyntax, MultipleOccurrenceOccurrenceSyntax, PartSyntax);
 
         /// <summary>A Occurrence node of the option <c>'reference' Subjects?</c>.</summary>
         public sealed partial class ReferenceOccurrenceOccurrenceSyntax
@@ -3628,6 +3663,19 @@ namespace Nosfy.Compiler.Language
             public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
 
             /// <summary>The SymbolTest at the ^ in <c>Occurrence ::= ... | 'counterpart' SymbolTest ^ | ...</c>. Null when the parser stopped before it.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.SymbolTestSyntax? SymbolTest => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.SymbolTest) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.SymbolTestSyntax(n) : null;
+        }
+
+        /// <summary>A Occurrence node of the option <c>'multiple' SymbolTest</c>.</summary>
+        public sealed partial class MultipleOccurrenceOccurrenceSyntax
+        {
+            /// <summary>A view of <paramref name="node"/>, a Occurrence node.</summary>
+            public MultipleOccurrenceOccurrenceSyntax(global::Nosfy.Compiler.Language.NosfyGrammar.Node node) => Node = node;
+
+            /// <summary>The node the view reads.</summary>
+            public global::Nosfy.Compiler.Language.NosfyGrammar.Node Node { get; }
+
+            /// <summary>The SymbolTest at the ^ in <c>Occurrence ::= ... | 'multiple' SymbolTest ^ | ...</c>. Null when the parser stopped before it.</summary>
             public global::Nosfy.Compiler.Language.NosfyGrammar.SymbolTestSyntax? SymbolTest => Node.First(global::Nosfy.Compiler.Language.NosfyGrammar.Kind.SymbolTest) is { } n ? new global::Nosfy.Compiler.Language.NosfyGrammar.SymbolTestSyntax(n) : null;
         }
 
@@ -6108,7 +6156,7 @@ namespace Nosfy.Compiler.Language
                 into.Add(Make(Kind.Capitalizations, children, from));
             }
 
-            // Clause ::= 'not'? ClauseWord Subjects WhereBlock? | Where
+            // Clause ::= 'not'? ClauseWord Subjects WhereBlock? | 'by' Filter | Where
             private void Parse_Clause(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
@@ -6144,6 +6192,11 @@ namespace Nosfy.Compiler.Language
                             Parse_WhereBlock(children, Position.Clause_WhereBlock);
                         }
                     }
+                    else if (At(0, "'by'"))
+                    {
+                        Expect(children, "'by'", Position.Clause_By);
+                        Parse_Filter(children, Position.Clause_Filter);
+                    }
                     else if ((At(0, "'not'") && (At(1, "'where'"))) || At(0, "'where'"))
                     {
                         {
@@ -6159,7 +6212,7 @@ namespace Nosfy.Compiler.Language
                                 catch (Failure failure)
                                 {
                                     var misplaced9 = Recover(failure, children, from9, mark9, depth9, Kind.Clause);
-                                    if (!misplaced9 || !At(0, "NEWLINE") || _depth != depth9 || (At(0, "NEWLINE") && (At(1, "'example'") || At(1, "'inside'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'of'") || At(1, "'on'") || At(1, "'via'") || At(1, "'where'"))))
+                                    if (!misplaced9 || !At(0, "NEWLINE") || _depth != depth9 || (At(0, "NEWLINE") && (At(1, "'by'") || At(1, "'example'") || At(1, "'inside'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'of'") || At(1, "'on'") || At(1, "'via'") || At(1, "'where'"))))
                                     {
                                         break;
                                     }
@@ -6210,6 +6263,7 @@ namespace Nosfy.Compiler.Language
                             {
                                 labels.Add(Label(Position.Clause_Not, "'not'"));
                                 Expected_ClauseWord(labels, Position.Clause_ClauseWord);
+                                labels.Add(Label(Position.Clause_By, "'by'"));
                                 Expected_Where(labels, Position.Clause_Where);
                             }));
                         }
@@ -6345,7 +6399,7 @@ namespace Nosfy.Compiler.Language
                                     catch (Failure failure)
                                     {
                                         var misplaced13 = Recover(failure, children, from13, mark13, depth13, Kind.EffectBlock);
-                                        if (!misplaced13 || !At(0, "NEWLINE") || _depth != depth13 || (At(0, "NEWLINE") && (At(1, "'inside'") || At(1, "'not'") || At(1, "'of'") || At(1, "'on'") || At(1, "'via'") || At(1, "'where'"))))
+                                        if (!misplaced13 || !At(0, "NEWLINE") || _depth != depth13 || (At(0, "NEWLINE") && (At(1, "'by'") || At(1, "'inside'") || At(1, "'not'") || At(1, "'of'") || At(1, "'on'") || At(1, "'via'") || At(1, "'where'"))))
                                         {
                                             break;
                                         }
@@ -6380,7 +6434,7 @@ namespace Nosfy.Compiler.Language
                                             catch (Failure failure)
                                             {
                                                 var misplaced15 = Recover(failure, children, from15, mark15, depth15, Kind.EffectBlock);
-                                                if (!misplaced15 || !At(0, "NEWLINE") || _depth != depth15 || (At(0, "NEWLINE") && (At(1, "'inside'") || At(1, "'not'") || At(1, "'of'") || At(1, "'on'") || At(1, "'via'") || At(1, "'where'"))))
+                                                if (!misplaced15 || !At(0, "NEWLINE") || _depth != depth15 || (At(0, "NEWLINE") && (At(1, "'by'") || At(1, "'inside'") || At(1, "'not'") || At(1, "'of'") || At(1, "'on'") || At(1, "'via'") || At(1, "'where'"))))
                                                 {
                                                     break;
                                                 }
@@ -8109,7 +8163,7 @@ namespace Nosfy.Compiler.Language
                 into.Add(Make(Kind.NameTest, children, from));
             }
 
-            // Occurrence ::= 'reference' Subjects? | 'conversion' Subjects 'to' Subjects | 'value' Subjects? | 'nameof' Subjects? | 'string_content' Literals? | 'counterpart' SymbolTest | Part
+            // Occurrence ::= 'reference' Subjects? | 'conversion' Subjects 'to' Subjects | 'value' Subjects? | 'nameof' Subjects? | 'string_content' Literals? | 'counterpart' SymbolTest | 'multiple' SymbolTest | Part
             private void Parse_Occurrence(global::System.Collections.Generic.List<Element> into, Position? at)
             {
                 var from = _pos;
@@ -8158,7 +8212,12 @@ namespace Nosfy.Compiler.Language
                     else if (At(0, "'counterpart'"))
                     {
                         Expect(children, "'counterpart'", Position.Occurrence_Counterpart);
-                        Parse_SymbolTest(children, Position.Occurrence_SymbolTest);
+                        Parse_SymbolTest(children, Position.Occurrence_Counterpart_SymbolTest);
+                    }
+                    else if (At(0, "'multiple'"))
+                    {
+                        Expect(children, "'multiple'", Position.Occurrence_Multiple);
+                        Parse_SymbolTest(children, Position.Occurrence_Multiple_SymbolTest);
                     }
                     else if (At(0, "'access'") || At(0, "'attribute'") || At(0, "'base'") || At(0, "'file'") || At(0, "'modifier'") || At(0, "'name'") || At(0, "'name_case'") || At(0, "'name_prefix'") || At(0, "'name_suffix'") || At(0, "'name_word'") || At(0, "'return'") || At(0, "'type'"))
                     {
@@ -8174,6 +8233,7 @@ namespace Nosfy.Compiler.Language
                             labels.Add(Label(Position.Occurrence_Nameof, "'nameof'"));
                             labels.Add(Label(Position.Occurrence_StringContent, "'string_content'"));
                             labels.Add(Label(Position.Occurrence_Counterpart, "'counterpart'"));
+                            labels.Add(Label(Position.Occurrence_Multiple, "'multiple'"));
                             Expected_Part(labels, Position.Occurrence_Part);
                         }));
                     }
@@ -9902,7 +9962,7 @@ namespace Nosfy.Compiler.Language
                                     catch (Failure failure)
                                     {
                                         var misplaced85 = Recover(failure, children, from85, mark85, depth85, Kind.TypesetBlock);
-                                        if (!misplaced85 || !At(0, "NEWLINE") || _depth != depth85 || (At(0, "NEWLINE") && (At(1, "'example'") || At(1, "'inside'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'of'") || At(1, "'on'") || At(1, "'via'") || At(1, "'where'"))))
+                                        if (!misplaced85 || !At(0, "NEWLINE") || _depth != depth85 || (At(0, "NEWLINE") && (At(1, "'by'") || At(1, "'example'") || At(1, "'inside'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'of'") || At(1, "'on'") || At(1, "'via'") || At(1, "'where'"))))
                                         {
                                             break;
                                         }
@@ -9937,7 +9997,7 @@ namespace Nosfy.Compiler.Language
                                             catch (Failure failure)
                                             {
                                                 var misplaced87 = Recover(failure, children, from87, mark87, depth87, Kind.TypesetBlock);
-                                                if (!misplaced87 || !At(0, "NEWLINE") || _depth != depth87 || (At(0, "NEWLINE") && (At(1, "'example'") || At(1, "'inside'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'of'") || At(1, "'on'") || At(1, "'via'") || At(1, "'where'"))))
+                                                if (!misplaced87 || !At(0, "NEWLINE") || _depth != depth87 || (At(0, "NEWLINE") && (At(1, "'by'") || At(1, "'example'") || At(1, "'inside'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'of'") || At(1, "'on'") || At(1, "'via'") || At(1, "'where'"))))
                                                 {
                                                     break;
                                                 }
@@ -10005,7 +10065,7 @@ namespace Nosfy.Compiler.Language
                                 catch (Failure failure)
                                 {
                                     var misplaced88 = Recover(failure, children, from88, mark88, depth88, Kind.TypesetItem);
-                                    if (!misplaced88 || !At(0, "NEWLINE") || _depth != depth88 || (At(0, "NEWLINE") && (At(1, "'example'") || At(1, "'inside'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'of'") || At(1, "'on'") || At(1, "'via'") || At(1, "'where'"))))
+                                    if (!misplaced88 || !At(0, "NEWLINE") || _depth != depth88 || (At(0, "NEWLINE") && (At(1, "'by'") || At(1, "'example'") || At(1, "'inside'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'of'") || At(1, "'on'") || At(1, "'via'") || At(1, "'where'"))))
                                     {
                                         break;
                                     }
@@ -10019,7 +10079,7 @@ namespace Nosfy.Compiler.Language
                             }
                         }
                     }
-                    else if (At(0, "'inside'") || At(0, "'not'") || At(0, "'of'") || At(0, "'on'") || At(0, "'via'") || At(0, "'where'"))
+                    else if (At(0, "'by'") || At(0, "'inside'") || At(0, "'not'") || At(0, "'of'") || At(0, "'on'") || At(0, "'via'") || At(0, "'where'"))
                     {
                         {
                             var from89 = _pos;
@@ -10034,7 +10094,7 @@ namespace Nosfy.Compiler.Language
                                 catch (Failure failure)
                                 {
                                     var misplaced89 = Recover(failure, children, from89, mark89, depth89, Kind.TypesetItem);
-                                    if (!misplaced89 || !At(0, "NEWLINE") || _depth != depth89 || (At(0, "NEWLINE") && (At(1, "'example'") || At(1, "'inside'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'of'") || At(1, "'on'") || At(1, "'via'") || At(1, "'where'"))))
+                                    if (!misplaced89 || !At(0, "NEWLINE") || _depth != depth89 || (At(0, "NEWLINE") && (At(1, "'by'") || At(1, "'example'") || At(1, "'inside'") || At(1, "'nonexample'") || At(1, "'not'") || At(1, "'of'") || At(1, "'on'") || At(1, "'via'") || At(1, "'where'"))))
                                     {
                                         break;
                                     }
@@ -10333,7 +10393,7 @@ namespace Nosfy.Compiler.Language
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'inside'") || At(0, "'not'") || At(0, "'of'") || At(0, "'on'") || At(0, "'via'") || At(0, "'where'")) && TryLine(from, depth, children => Parse_Clause(children, null)) is { } line19)
+                    if ((At(0, "'by'") || At(0, "'inside'") || At(0, "'not'") || At(0, "'of'") || At(0, "'on'") || At(0, "'via'") || At(0, "'where'")) && TryLine(from, depth, children => Parse_Clause(children, null)) is { } line19)
                     {
                         return line19;
                     }
@@ -10351,7 +10411,7 @@ namespace Nosfy.Compiler.Language
                     }
                     _pos = from;
                     _depth = depth;
-                    if ((At(0, "'example'") || At(0, "'inside'") || At(0, "'nonexample'") || At(0, "'not'") || At(0, "'of'") || At(0, "'on'") || At(0, "'via'") || At(0, "'where'")) && TryLine(from, depth, children => Parse_TypesetItem(children, null)) is { } line22)
+                    if ((At(0, "'by'") || At(0, "'example'") || At(0, "'inside'") || At(0, "'nonexample'") || At(0, "'not'") || At(0, "'of'") || At(0, "'on'") || At(0, "'via'") || At(0, "'where'")) && TryLine(from, depth, children => Parse_TypesetItem(children, null)) is { } line22)
                     {
                         return line22;
                     }
@@ -10483,6 +10543,7 @@ namespace Nosfy.Compiler.Language
                     {
                         labels.Add(Label(Position.Clause_Not, "'not'"));
                         Expected_ClauseWord(labels, Position.Clause_ClauseWord);
+                        labels.Add(Label(Position.Clause_By, "'by'"));
                         Expected_Where(labels, Position.Clause_Where);
                     }
                 }

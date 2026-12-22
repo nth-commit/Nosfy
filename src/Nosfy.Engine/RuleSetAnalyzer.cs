@@ -128,6 +128,7 @@ namespace Nosfy.Engine
             var stringContentRules = new List<StringContentRule>();
             var baseRules = new List<BaseRule>();
             var counterpartRules = new List<CounterpartRule>();
+            var multipleRules = new List<MultipleRule>();
 
             // Effects that need every source type report at the compilation's end, unless the
             // project opts in to live mode, which reports them while typing.
@@ -149,6 +150,7 @@ namespace Nosfy.Engine
                 var stringContentCases = new List<StringContentCase>();
                 var baseCases = new List<BaseCase>();
                 var counterpartCases = new List<CounterpartCase>();
+                var multipleCases = new List<MultipleCase>();
                 for (var i = 0; i < rule.Cases.Length; i++)
                 {
                     var @case = rule.Cases[i];
@@ -244,6 +246,15 @@ namespace Nosfy.Engine
 
                             break;
 
+                        // A type the compilation can't have is no declaration's key.
+                        case ForbidMultiple multiple when multiple.KeyType == null || !multiple.KeyType.CandidatesIn(binding).IsNone:
+                            if (MultipleCase.Create(i + 1, live && @case.LiveDescriptor is { } liveMultiple ? liveMultiple : @case.Descriptor, multiple, binding) is { } multipleCase)
+                            {
+                                multipleCases.Add(multipleCase);
+                            }
+
+                            break;
+
                         // A type the compilation can't have is no declaration's base.
                         case ForbidBase forbidBase when !forbidBase.Type.CandidatesIn(binding).IsNone:
                             baseCases.Add(new BaseCase(i + 1, @case.Descriptor, forbidBase.Declaration.Bind(binding), forbidBase.Type.Bind(binding)));
@@ -279,6 +290,11 @@ namespace Nosfy.Engine
                 if (counterpartCases.Count > 0)
                 {
                     counterpartRules.Add(new CounterpartRule(rule, counterpartCases.ToArray()));
+                }
+
+                if (multipleCases.Count > 0)
+                {
+                    multipleRules.Add(new MultipleRule(rule, multipleCases.ToArray()));
                 }
 
                 if (baseCases.Count > 0)
@@ -403,6 +419,10 @@ namespace Nosfy.Engine
                 RegisterCounterparts(context, counterpartRules.ToArray(), live);
             }
 
+            if (multipleRules.Count > 0)
+            {
+                RegisterMultiples(context, multipleRules.ToArray(), live);
+            }
 
             if (nameofRules.Count > 0)
             {
@@ -450,6 +470,7 @@ namespace Nosfy.Engine
             RequireFile requireFile => requireFile.Declaration,
             DeclaredType declaredType => declaredType.Declaration,
             ForbidBase forbidBase => forbidBase.Declaration,
+            ForbidMultiple multiple => multiple.Declaration,
             Counterpart { Require: false } counterpart => counterpart.Declaration,
             Counterpart counterpart => counterpart.Owner,
             _ => null,

@@ -1,0 +1,69 @@
+reported MUL001 (warning) (50,53): GetOrder has 2 handlers: GetOrderHandler and Handlers
+  50 |             public sealed class GetOrderHandler : [|IRequestHandler<GetOrder, int>|] { }
+     |                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+reported MUL001 (warning) (51,46): GetOrder has 2 handlers: Handlers and GetOrderHandler
+  51 |             public sealed class Handlers : [|IRequestHandler<GetOrder, int>|], IRequestHandler<GetLine, int> { }
+     |                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+reported MUL001 (warning) (62,53): GetOrder has 2 handlers: GetOrderHandler and CachedGetOrderHandler
+  62 |             public sealed class GetOrderHandler : [|HandlerBase<GetOrder>|] { }
+     |                                                     ^^^^^^^^^^^^^^^^^^^^^
+
+reported MUL001 (warning) (63,67): GetOrder has 2 handlers: CachedGetOrderHandler and GetOrderHandler
+  63 |             public sealed partial class CachedGetOrderHandler : [|IRequestHandler<GetOrder, int>|] { }
+     |                                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+reported MUL002 (warning) (91,35): SystemClock is one of 2 clocks, with FakeClock
+  91 |             public sealed class [|SystemClock|] : IClock { }
+     |                                   ^^^^^^^^^^^
+
+reported MUL002 (warning) (92,35): FakeClock is one of 2 clocks, with SystemClock
+  92 |             public sealed class [|FakeClock|] : IClock { }
+     |                                   ^^^^^^^^^
+
+reported MUL003 (warning) (113,49): IntToString converts int to string, as OtherIntToString does
+ 113 |             public sealed class IntToString : [|IConverter<int, string>|], IConverter<int, long> { }
+     |                                                 ^^^^^^^^^^^^^^^^^^^^^^^
+
+reported MUL003 (warning) (114,54): OtherIntToString converts int to string, as IntToString does
+ 114 |             public sealed class OtherIntToString : [|IConverter<int, string>|] { }
+     |                                                      ^^^^^^^^^^^^^^^^^^^^^^^
+
+reported MUL004 (warning) (128,49): IntToString converts from int, as IntToBool does
+ 128 |             public sealed class IntToString : [|IConverter<int, string>|] { }
+     |                                                 ^^^^^^^^^^^^^^^^^^^^^^^
+
+reported MUL004 (warning) (129,47): IntToBool converts from int, as IntToString does
+ 129 |             public sealed class IntToBool : [|IConverter<int, bool>|] { }
+     |                                               ^^^^^^^^^^^^^^^^^^^^^
+
+reported MUL005 (warning) (151,35): Program is one of 2 entry points
+ 151 |             public sealed class [|Program|]
+     |                                   ^^^^^^^
+
+reported MUL005 (warning) (154,38): Program.Main() is one of 2 entry points
+ 154 |                 public static void [|Main|]() { }
+     |                                      ^^^^
+
+reported MUL006 (warning) (169,35): SyncJob uses the job type JobType.Sync, as CopyJob, OtherSyncJob does
+ 169 |             public sealed class [|SyncJob|] : IJob
+     |                                   ^^^^^^^
+
+reported MUL006 (warning) (174,35): CopyJob uses the job type JobType.Copy, as OtherSyncJob, SyncJob does
+ 174 |             public sealed class [|CopyJob|] : IJob
+     |                                   ^^^^^^^
+
+reported MUL006 (warning) (179,35): OtherSyncJob uses the job type JobType.Sync, as CopyJob, SyncJob does
+ 179 |             public sealed class [|OtherSyncJob|] : JobBase
+     |                                   ^^^^^^^^^^^^
+
+reported MUL007 (warning) (218,35): First is named "default", as Second is
+ 218 |             public sealed class [|First|] : INamed { }
+     |                                   ^^^^^
+
+reported MUL007 (warning) (219,35): Second is named "default", as First is
+ 219 |             public sealed class [|Second|] : INamed { }
+     |                                   ^^^^^^
+
+Examples: 12 passed, 0 failed.

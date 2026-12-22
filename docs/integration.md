@@ -92,7 +92,7 @@ To apply it to every project in a repository, put the reference in `Directory.Bu
 
 ### Live analysis
 
-`require counterpart` needs every type in the project, so by default it reports at the end of a compilation: in `dotnet build`, in CI, and in an IDE with full solution analysis, but not while typing. To report them while typing, set `NosfyLiveAnalysis` in the projects the analyzer checks and make it visible to analyzers. Each edit then costs one walk over the project's types.
+`require counterpart` and `forbid multiple` need every type in the project, so by default they report at the end of a compilation: in `dotnet build`, in CI, and in an IDE with full solution analysis, but not while typing. To report them while typing, set `NosfyLiveAnalysis` in the projects the analyzer checks and make it visible to analyzers. Each edit then costs one walk over the project's types.
 
 ```xml
 <!-- Directory.Build.props -->

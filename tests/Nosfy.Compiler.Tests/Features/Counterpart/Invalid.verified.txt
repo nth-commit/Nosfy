@@ -54,9 +54,9 @@ error NOSFY003 (68,9): A 'require counterpart' rule has no fix of its own; write
   68 |     fix "Add a view"
      |         ^^^^^^^^^^^^
 
-error NOSFY003 (71,13): Unknown placeholder '{counterparts}' in message; use {rule}, {symbol}, {declaration}, {member}, {attribute}, {modifier}, {file}, {type}, {base}, {from}, {to}, {expected} or {name}
-  71 |     message "{declaration} has {counterparts}"
-     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+error NOSFY003 (71,13): '{others}' prints the other declarations in a 'forbid multiple' group, and this message is for a rule that flags counterparts
+  71 |     message "{declaration} has {others}"
+     |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error NOSFY001 (77,42): 'of' starts a clause, so it goes on a line of its own, indented under the verb
   77 |     require counterpart Contoso.View<$T> of $T
