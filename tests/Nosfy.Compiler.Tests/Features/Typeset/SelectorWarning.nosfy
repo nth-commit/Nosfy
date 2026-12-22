@@ -1,12 +1,7 @@
 target "net8.0"
 
-prelude ```
-    namespace Contoso.Orders
-    {
-        public class Order { }
-        public interface IHandler<T> { }
-    }
-    ```
+assembly "Contoso.Orders"
+    provides Contoso.Orders.**
 
 typeset Entity = Contoso.Orders.Order
 

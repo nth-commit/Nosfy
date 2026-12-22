@@ -22,12 +22,12 @@ Terms used throughout:
 namespace Contoso
 
 target "net8.0"
+package "Microsoft.EntityFrameworkCore" version="8.0.0"
 
 alias Mvc = Microsoft.AspNetCore.Mvc
 
 prelude ```
     namespace Microsoft.AspNetCore.Mvc { public abstract class ControllerBase { } }
-    namespace Microsoft.EntityFrameworkCore { public class DbContext { } }
     ```
 
 selector Controller = base=Mvc.ControllerBase
@@ -47,7 +47,7 @@ rule ARCH001 "Controllers must not use data access directly"
         ```
 ````
 
-The file declares the analyzer's namespace, the framework its examples compile against, an alias, a prelude of stub types for the examples, and a selector. The rule forbids references to `DbContext` or any type derived from it, written inside a type whose base types include `ControllerBase`. The example must raise the rule at the marked span and nowhere else.
+The file declares the analyzer's namespace, the framework its examples compile against, a NuGet package they reference, an alias, a prelude, and a selector. ASP.NET Core ships as a shared framework, which no package carries, so the prelude declares a stub of `ControllerBase`. The rule forbids references to `DbContext` or any type derived from it, written inside a type whose base types include `ControllerBase`. The example must raise the rule at the marked span and nowhere else.
 
 ## 2. Lexical structure
 

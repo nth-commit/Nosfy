@@ -4,12 +4,8 @@ target "net8.0"
 // isn't sealed. As the part an effect flags, `modifier=K` is the keyword. `on`
 // tests the declaration that writes it.
 
-prelude ```
-    namespace Contoso.Generated
-    {
-        public partial class Mapper { }
-    }
-    ```
+assembly "Contoso.Generated"
+    provides Contoso.Generated.**
 
 selector SpelledSealed = modifier=sealed
 

@@ -1,35 +1,7 @@
 target "net8.0"
 
-prelude ```
-    using System.Runtime.CompilerServices;
-    using System.Text;
-
-    namespace Contoso
-    {
-        public readonly struct Markdown
-        {
-            public static Markdown Of(Handler text) => default;
-            public static Markdown Table(string[] columns, string[][] rows) => default;
-            public static Markdown Plain(string text) => default;
-
-            [InterpolatedStringHandler]
-            public ref struct Handler
-            {
-                private readonly StringBuilder _text;
-                public Handler(int literalLength, int formattedCount) => _text = new StringBuilder();
-                public void AppendLiteral(string text) => _text.Append(text);
-                public void AppendFormatted<T>(T value) => _text.Append(value);
-            }
-        }
-
-        public static class Log
-        {
-            public static void Write(string text) { }
-        }
-
-        public partial class Settings { }
-    }
-    ```
+assembly "Contoso"
+    provides Contoso.**
 
 rule STV001 "Every line that holds a word"
     message "{member} writes '{content}'"

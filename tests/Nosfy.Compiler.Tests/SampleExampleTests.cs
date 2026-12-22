@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Nosfy.Compiler.Binding;
 using Nosfy.Compiler.Language;
@@ -9,9 +10,10 @@ using Nosfy.ExampleRunner;
 namespace Nosfy.Compiler.Tests
 {
     /// <summary>
-    /// Every code block in the samples compiles against its file's preludes. The example
-    /// runner checks only rules the compiler supports; this catches broken examples in
-    /// the rest before those rules are supported.
+    /// Every code block in the samples compiles against its file's packages and preludes, with
+    /// stubs for the names its `assembly` items provide, as the example runner writes them. The runner
+    /// checks only rules the compiler supports; this catches broken examples in the rest
+    /// before those rules are supported.
     /// </summary>
     public class SampleExampleTests
     {
@@ -25,7 +27,7 @@ namespace Nosfy.Compiler.Tests
 
         [Theory]
         [MemberData(nameof(Samples))]
-        public void Every_example_compiles_against_the_prelude(string path)
+        public async Task Every_example_compiles_against_the_packages_preludes_and_stubs(string path)
         {
             var text = Repository.Read(path);
             var parse = Parser.Parse(text);
@@ -35,15 +37,29 @@ namespace Nosfy.Compiler.Tests
             var items = parse.File.Items.Select(i => i.Choice?.Value).ToList();
             var target = items.OfType<NosfyGrammar.TargetSyntax>().FirstOrDefault()?.String!.Text ?? TargetFrameworks.Default;
             var preludes = items.OfType<NosfyGrammar.PreludeSyntax>().Select(p => new BoundPrelude(p.PreludeAssembly?.String?.Text, p.CodeBlock!.Text, p.CodeBlock.Span));
-            var setup = ExampleSetup.Create(target, preludes);
+            var packages = items.OfType<NosfyGrammar.PackageSyntax>().Select(p => new BoundPackage(p.Strings[0].Text, p.Strings[1].Text, p.Node.Span)).ToList();
+            var restored = await new PackageRestore(PackageRestore.DefaultCacheDirectory).ResolveAsync(target, packages);
+            Assert.Empty(restored.Errors.Select(e => e.ToString()));
+            var setup = ExampleSetup.Create(target, preludes, restored.Paths);
             Assert.Empty(setup.Errors.Select(e => e.Error.ToString()));
+            var aliases = AliasFacts.Of(items.OfType<NosfyGrammar.AliasSyntax>());
+            var assemblies = AssemblyBinder.Bind(items.OfType<NosfyGrammar.AssemblySyntax>().Select(a => a.Node), aliases).Value;
+            var named = preludes.Select(p => p.AssemblyName).OfType<string>().ToList();
 
             var problems = new List<string>();
             var count = 0;
             foreach (var (where, code) in CodeBlocks(parse.File, text))
             {
                 count++;
-                var errors = setup.Compilation.AddSyntaxTrees(ExampleSetup.Parse(code, "Example.cs")).GetDiagnostics()
+                var tree = ExampleSetup.Parse(code, "Example.cs");
+                var compilation = setup.Compilation.AddSyntaxTrees(tree);
+                if (compilation.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error)
+                    && ProvidedStubs.For(compilation, tree, assemblies, named, ImmutableArray<BoundProvidedName>.Empty) is { IsEmpty: false } stubs)
+                {
+                    compilation = setup.Compilation.AddReferences(stubs).AddSyntaxTrees(tree);
+                }
+
+                var errors = compilation.GetDiagnostics()
                     .Where(d => d.Severity == DiagnosticSeverity.Error)
                     .Select(d => $"{d.Id} {d.GetMessage()} in '{d.Location.SourceTree?.GetText().GetSubText(d.Location.SourceSpan)}'")
                     .ToList();

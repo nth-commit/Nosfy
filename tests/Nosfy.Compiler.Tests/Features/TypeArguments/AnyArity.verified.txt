@@ -1,89 +1,89 @@
-reported ARI001 (warning) (25,22): Every arity, none included
-  25 |             System.[|Action|] a;
+reported ARI001 (warning) (16,22): Every arity, none included
+  16 |             System.[|Action|] a;
      |                      ^^^^^^
 
-reported ARI001 (warning) (26,22): Every arity, none included
-  26 |             System.[|Action<int>|] b;
+reported ARI001 (warning) (17,22): Every arity, none included
+  17 |             System.[|Action<int>|] b;
      |                      ^^^^^^^^^^^
 
-reported ARI001 (warning) (27,22): Every arity, none included
-  27 |             System.[|Action<int, string>|] c;
+reported ARI001 (warning) (18,22): Every arity, none included
+  18 |             System.[|Action<int, string>|] c;
      |                      ^^^^^^^^^^^^^^^^^^^
 
-reported ARI002 (warning) (107,32): Every overload of a method
- 107 |                 Contoso.Conv.[|To|](1);
+reported ARI002 (warning) (98,32): Every overload of a method
+  98 |                 Contoso.Conv.[|To|](1);
      |                                ^^
 
-reported ARI002 (warning) (108,32): Every overload of a method
- 108 |                 Contoso.Conv.[|To<int>|](1);
+reported ARI002 (warning) (99,32): Every overload of a method
+  99 |                 Contoso.Conv.[|To<int>|](1);
      |                                ^^^^^^^
 
-reported ARI002 (warning) (109,32): Every overload of a method
- 109 |                 Contoso.Conv.[|To<int, int>|](1);
+reported ARI002 (warning) (100,32): Every overload of a method
+ 100 |                 Contoso.Conv.[|To<int, int>|](1);
      |                                ^^^^^^^^^^^^
 
-reported ARI003 (warning) (123,32): One arity of a generic method
- 123 |                 Contoso.Conv.[|To<int>|](1);
+reported ARI003 (warning) (114,32): One arity of a generic method
+ 114 |                 Contoso.Conv.[|To<int>|](1);
      |                                ^^^^^^^
 
-reported ARI004 (warning) (138,32): Every arity of a method
- 138 |                 Contoso.Conv.[|To|](1);
+reported ARI004 (warning) (129,32): Every arity of a method
+ 129 |                 Contoso.Conv.[|To|](1);
      |                                ^^
 
-reported ARI004 (warning) (139,32): Every arity of a method
- 139 |                 Contoso.Conv.[|To<int>|](1);
+reported ARI004 (warning) (130,32): Every arity of a method
+ 130 |                 Contoso.Conv.[|To<int>|](1);
      |                                ^^^^^^^
 
-reported ARI004 (warning) (140,32): Every arity of a method
- 140 |                 Contoso.Conv.[|To<int, int>|](1);
+reported ARI004 (warning) (131,32): Every arity of a method
+ 131 |                 Contoso.Conv.[|To<int, int>|](1);
      |                                ^^^^^^^^^^^^
 
-reported ARI005 (warning) (154,32): A generic method with a type argument
- 154 |                 Contoso.Conv.[|To<int>|](1);
+reported ARI005 (warning) (145,32): A generic method with a type argument
+ 145 |                 Contoso.Conv.[|To<int>|](1);
      |                                ^^^^^^^
 
-reported ARI005 (warning) (156,32): A generic method with a type argument
- 156 |                 Contoso.Conv.[|To<string, int>|](1);
+reported ARI005 (warning) (147,32): A generic method with a type argument
+ 147 |                 Contoso.Conv.[|To<string, int>|](1);
      |                                ^^^^^^^^^^^^^^^
 
-matched Predicates (39,40): method C.Always()
-  39 |             public System.Func<bool> [|Always|]() => null;
+matched Predicates (30,40): method C.Always()
+  30 |             public System.Func<bool> [|Always|]() => null;
      |                                        ^^^^^^
 
-matched Predicates (40,45): method C.IsEven()
-  40 |             public System.Func<int, bool> [|IsEven|]() => null;
+matched Predicates (31,45): method C.IsEven()
+  31 |             public System.Func<int, bool> [|IsEven|]() => null;
      |                                             ^^^^^^
 
-matched Predicates (41,53): method C.Matches()
-  41 |             public System.Func<int, string, bool> [|Matches|]() => null;
+matched Predicates (32,53): method C.Matches()
+  32 |             public System.Func<int, string, bool> [|Matches|]() => null;
      |                                                     ^^^^^^^
 
-matched GenericActions (55,41): method C.One()
-  55 |             public System.Action<int> [|One|]() => null;
+matched GenericActions (46,41): method C.One()
+  46 |             public System.Action<int> [|One|]() => null;
      |                                         ^^^
 
-matched GenericActions (56,46): method C.Two()
-  56 |             public System.Action<int, int> [|Two|]() => null;
+matched GenericActions (47,46): method C.Two()
+  47 |             public System.Action<int, int> [|Two|]() => null;
      |                                              ^^^
 
-matched TakesAnAction (65,27): method C.Plain(Action)
-  65 |             public void [|Plain|](System.Action a) { }
+matched TakesAnAction (56,27): method C.Plain(Action)
+  56 |             public void [|Plain|](System.Action a) { }
      |                           ^^^^^
 
-matched TakesAnAction (66,27): method C.Typed(Action<int>)
-  66 |             public void [|Typed|](System.Action<int> a) { }
+matched TakesAnAction (57,27): method C.Typed(Action<int>)
+  57 |             public void [|Typed|](System.Action<int> a) { }
      |                           ^^^^^
 
-matched TaskOfPredicate (78,74): method C.Load()
-  78 |             public System.Threading.Tasks.Task<System.Func<int, bool>> [|Load|]() => null;
+matched TaskOfPredicate (69,74): method C.Load()
+  69 |             public System.Threading.Tasks.Task<System.Func<int, bool>> [|Load|]() => null;
      |                                                                          ^^^^
 
-matched EveryTask (91,50): method C.Run()
-  91 |             public System.Threading.Tasks.Task [|Run|]() => null;
+matched EveryTask (82,50): method C.Run()
+  82 |             public System.Threading.Tasks.Task [|Run|]() => null;
      |                                                  ^^^
 
-matched EveryTask (92,55): method C.Load()
-  92 |             public System.Threading.Tasks.Task<int> [|Load|]() => null;
+matched EveryTask (83,55): method C.Load()
+  83 |             public System.Threading.Tasks.Task<int> [|Load|]() => null;
      |                                                       ^^^^
 
 Examples: 10 passed, 0 failed.

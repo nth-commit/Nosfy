@@ -1,8 +1,7 @@
-prelude ```
-    namespace Contoso.Api { public class Controller { } }
-    namespace Contoso.Cli { public class Entry { } }
-    namespace Contoso.Tools { public class Entry { } }
-    ```
+assembly "Contoso"
+    provides Contoso.Api.**
+    provides Contoso.Cli.**
+    provides Contoso.Tools.**
 
 // Filters on a line each hold: 'is=', 'attribute=', 'modifier=', 'access=',
 // 'file=', a name's facets and the rest. A 'not' takes the one filter after it.

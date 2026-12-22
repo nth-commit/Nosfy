@@ -6,6 +6,7 @@ namespace Contoso.Orders
     {
         public Customer() { }
         public Customer(int p1, string p2) { }
+        public virtual bool IsVip { get => throw null; set { } }
     }
     public class Handler
     {

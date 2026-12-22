@@ -1,89 +1,89 @@
-matched InOrders (18,28): class Shipment
-  18 |             public class [|Shipment|]
+matched InOrders (14,28): class Shipment
+  14 |             public class [|Shipment|]
      |                            ^^^^^^^^
 
-matched InOrders (20,31): method Shipment.Ship(int)
-  20 |                 public void [|Ship|](int [|count|])
+matched InOrders (16,31): method Shipment.Ship(int)
+  16 |                 public void [|Ship|](int [|count|])
      |                               ^^^^
 
-matched InOrders (20,44): parameter count in Shipment.Ship(int)
-  20 |                 public void [|Ship|](int [|count|])
+matched InOrders (16,44): parameter count in Shipment.Ship(int)
+  16 |                 public void [|Ship|](int [|count|])
      |                                            ^^^^^
 
-matched InOrders (22,27): local left in Shipment.Ship(int)
-  22 |                     var [|left|] = count;
+matched InOrders (18,27): local left in Shipment.Ship(int)
+  18 |                     var [|left|] = count;
      |                           ^^^^
 
-matched InOrders (27,36): namespace Contoso.Orders.Api
-  27 |         namespace Contoso.Orders.[|Api|]
+matched InOrders (23,36): namespace Contoso.Orders.Api
+  23 |         namespace Contoso.Orders.[|Api|]
      |                                    ^^^
 
-matched InOrders (29,32): interface IOrderApi
-  29 |             public interface [|IOrderApi|] { }
+matched InOrders (25,32): interface IOrderApi
+  25 |             public interface [|IOrderApi|] { }
      |                                ^^^^^^^^^
 
-matched InMethods (47,30): type parameter TValue in Calculator<T>.Add<TValue>(int)
-  47 |             public int Add<[|TValue|]>(int [|value|])
+matched InMethods (43,30): type parameter TValue in Calculator<T>.Add<TValue>(int)
+  43 |             public int Add<[|TValue|]>(int [|value|])
      |                              ^^^^^^
 
-matched InMethods (47,46): parameter value in Calculator<T>.Add<TValue>(int)
-  47 |             public int Add<[|TValue|]>(int [|value|])
+matched InMethods (43,46): parameter value in Calculator<T>.Add<TValue>(int)
+  43 |             public int Add<[|TValue|]>(int [|value|])
      |                                              ^^^^^
 
-matched InMethods (49,23): local sum in Calculator<T>.Add<TValue>(int)
-  49 |                 var [|sum|] = _total + value;
+matched InMethods (45,23): local sum in Calculator<T>.Add<TValue>(int)
+  45 |                 var [|sum|] = _total + value;
      |                       ^^^
 
-matched InMethods (50,23): local function Twice in Calculator<T>.Add<TValue>(int)
-  50 |                 int [|Twice|](int [|n|]) => n * 2;
+matched InMethods (46,23): local function Twice in Calculator<T>.Add<TValue>(int)
+  46 |                 int [|Twice|](int [|n|]) => n * 2;
      |                       ^^^^^
 
-matched InMethods (50,37): parameter n in Twice(int)
-  50 |                 int [|Twice|](int [|n|]) => n * 2;
+matched InMethods (46,37): parameter n in Twice(int)
+  46 |                 int [|Twice|](int [|n|]) => n * 2;
      |                                     ^
 
-matched InMethods (51,41): local square in Calculator<T>.Add<TValue>(int)
-  51 |                 System.Func<int, int> [|square|] = [|x|] => x * x;
+matched InMethods (47,41): local square in Calculator<T>.Add<TValue>(int)
+  47 |                 System.Func<int, int> [|square|] = [|x|] => x * x;
      |                                         ^^^^^^
 
-matched InMethods (51,54): parameter x in a lambda
-  51 |                 System.Func<int, int> [|square|] = [|x|] => x * x;
+matched InMethods (47,54): parameter x in a lambda
+  47 |                 System.Func<int, int> [|square|] = [|x|] => x * x;
      |                                                      ^
 
-matched InProperties (69,29): local size in Grid.Size
-  69 |                 get { var [|size|] = 4; return size; }
+matched InProperties (65,29): local size in Grid.Size
+  65 |                 get { var [|size|] = 4; return size; }
      |                             ^^^^
 
-matched InProperties (72,35): parameter row in Grid.this[int, int]
-  72 |             public int this[int [|row|], int [|column|]] => row * column;
+matched InProperties (68,35): parameter row in Grid.this[int, int]
+  68 |             public int this[int [|row|], int [|column|]] => row * column;
      |                                   ^^^
 
-matched InProperties (72,48): parameter column in Grid.this[int, int]
-  72 |             public int this[int [|row|], int [|column|]] => row * column;
+matched InProperties (68,48): parameter column in Grid.this[int, int]
+  68 |             public int this[int [|row|], int [|column|]] => row * column;
      |                                                ^^^^^^
 
-matched NestedTypes (85,28): class Outer.Inner
-  85 |             public class [|Inner|]
+matched NestedTypes (81,28): class Outer.Inner
+  81 |             public class [|Inner|]
      |                            ^^^^^
 
-matched NestedTypes (87,31): enum Outer.Inner.Mode
-  87 |                 public enum [|Mode|] { On }
+matched NestedTypes (83,31): enum Outer.Inner.Mode
+  83 |                 public enum [|Mode|] { On }
      |                               ^^^^
 
-matched NestedTypes (90,36): delegate Outer.Changed
-  90 |             public delegate void [|Changed|]();
+matched NestedTypes (86,36): delegate Outer.Changed
+  86 |             public delegate void [|Changed|]();
      |                                    ^^^^^^^
 
-matched OrderParameters (105,39): parameter count in Shipment.Shipment(int, string)
- 105 |                 public Shipment(int [|count|], string [|address|]) { }
+matched OrderParameters (101,39): parameter count in Shipment.Shipment(int, string)
+ 101 |                 public Shipment(int [|count|], string [|address|]) { }
      |                                       ^^^^^
 
-matched OrderParameters (105,57): parameter address in Shipment.Shipment(int, string)
- 105 |                 public Shipment(int [|count|], string [|address|]) { }
+matched OrderParameters (101,57): parameter address in Shipment.Shipment(int, string)
+ 101 |                 public Shipment(int [|count|], string [|address|]) { }
      |                                                         ^^^^^^^
 
-matched TopLevelTypes (122,24): class Outer
- 122 |         public class [|Outer|]
+matched TopLevelTypes (118,24): class Outer
+ 118 |         public class [|Outer|]
      |                        ^^^^^
 
 Examples: 6 passed, 0 failed.

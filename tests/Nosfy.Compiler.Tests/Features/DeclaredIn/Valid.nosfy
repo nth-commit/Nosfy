@@ -3,12 +3,8 @@ target "net8.0"
 // `declared_in=X` tests the declarations around a symbol: the symbols that contain it, up to the
 // namespaces. The symbol itself doesn't count.
 
-prelude ```
-    namespace Contoso.Orders
-    {
-        public class Order { }
-    }
-    ```
+assembly "Contoso.Orders"
+    provides Contoso.Orders.**
 
 selector InOrders = declared_in=Contoso.Orders
 

@@ -4,10 +4,9 @@
 target "net8.0"
 
 // The namespaces CAS002 names, so the names resolve.
-prelude ```
-    namespace Contoso.Domain { internal class DomainMarker { } }
-    namespace Contoso.Infrastructure { internal class InfrastructureMarker { } }
-    ```
+assembly "Contoso"
+    provides Contoso.Domain.**
+    provides Contoso.Infrastructure.**
 
 rule CAS001 "Write through ILogger"
     message "{symbol} writes to the console; use ILogger"

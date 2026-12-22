@@ -1,13 +1,13 @@
-reported RFN001 (warning) (24,40): No exceptions or their subtypes
-  24 |             object M() => new System.[|InvalidOperationException|]();
+reported RFN001 (warning) (16,40): No exceptions or their subtypes
+  16 |             object M() => new System.[|InvalidOperationException|]();
      |                                        ^^^^^^^^^^^^^^^^^^^^^^^^^
 
-reported RFN002 (warning) (44,38): No Console inside subtypes of Contoso.Base
-  44 |                 void M() => System.[|Console|].WriteLine();
+reported RFN002 (warning) (36,38): No Console inside subtypes of Contoso.Base
+  36 |                 void M() => System.[|Console|].WriteLine();
      |                                      ^^^^^^^
 
-reported RFN003 (warning) (63,61): No types declared in Contoso.Legacy
-  63 |         public class C { object M() => new Contoso.Legacy.[|Old|](); }
+reported RFN003 (warning) (55,61): No types declared in Contoso.Legacy
+  55 |         public class C { object M() => new Contoso.Legacy.[|Old|](); }
      |                                                             ^^^
 
 Examples: 6 passed, 0 failed.

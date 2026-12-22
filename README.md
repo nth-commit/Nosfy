@@ -216,8 +216,8 @@ Rules refer to types and members by their full names. The analyzers project does
 |---|---|---|
 | The framework | `target "net8.0"` | .NET's own types. The default is `netstandard2.0` |
 | A NuGet package | `package "Microsoft.EntityFrameworkCore" version="8.0.0"` | A library's real types. The analyzers project's build restores the package with NuGet's own libraries (`NuGet.Commands`) and your `nuget.config`, and later builds reuse the result |
-| A stub | `prelude`, with C# that declares the type | Types that examples use and no package has, or a library you don't want to restore |
-| An assembly the analyzers check | `assembly "Contoso.Orders"`, with `provides` lines | Types declared in an assembly you want to check, most likely one of your own projects, without a stub |
+| A stub | `prelude`, with C# that declares the type | A type whose exact shape a rule depends on, as its base types or members, or a library you don't want to restore |
+| An assembly the analyzers check | `assembly "Contoso.Orders"`, with `provides` lines | Types declared in an assembly you want to check, most likely one of your own projects. Examples that use them get stubs written for them |
 
 ````text
 alias Orders = Contoso.Orders

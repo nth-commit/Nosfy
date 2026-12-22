@@ -3,16 +3,8 @@ target "net8.0"
 // 'reference' and 'value' may stand alone on the verb's line when an unindented 'where' says
 // which ones to flag. The clauses say where, and 'any' is written to flag every one.
 
-prelude ```
-    namespace Contoso.Infrastructure
-    {
-        public class Store
-        {
-            public static readonly Store Shared = new Store();
-            public void Save() { }
-        }
-    }
-    ```
+assembly "Contoso.Infrastructure"
+    provides Contoso.Infrastructure.**
 
 selector Infrastructure = is=Contoso.Infrastructure.*
 

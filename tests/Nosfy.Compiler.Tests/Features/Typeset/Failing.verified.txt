@@ -1,9 +1,9 @@
-error NOSFY010 (15,70): Entity example "a member marked": A typeset holds types; mark only type declarations, and property Order.Id at 'Id' (1,60) isn't one
-  15 |         public class Uses { Contoso.Orders.Order o; int Get() => o.[|Id|]; }
+error NOSFY010 (10,70): Entity example "a member marked": A typeset holds types; mark only type declarations, and property Order.Id at 'Id' (1,60) isn't one
+  10 |         public class Uses { Contoso.Orders.Order o; int Get() => o.[|Id|]; }
      |                                                                      ^^
 
-error NOSFY010 (20,51): Entity example "a type marked that isn't a member": expected Entity to match class Shipment at 'Shipment' (1,41), but it doesn't
-  20 |         namespace Contoso.Orders { public class [|Shipment|] { } }
+error NOSFY010 (15,51): Entity example "a type marked that isn't a member": expected Entity to match class Shipment at 'Shipment' (1,41), but it doesn't
+  15 |         namespace Contoso.Orders { public class [|Shipment|] { } }
      |                                                   ^^^^^^^^
 
 Examples: 2 passed, 2 failed.

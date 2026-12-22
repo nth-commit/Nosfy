@@ -1,85 +1,85 @@
-error NOSFY001 (10,9): An effect has one occurrence, on the verb's line; for several checks under one ID, use 'case' blocks
-  10 |         reference System.IO.File
+error NOSFY001 (6,9): An effect has one occurrence, on the verb's line; for several checks under one ID, use 'case' blocks
+   6 |         reference System.IO.File
      |         ^^^^^^^^^
 
-error NOSFY001 (13,11): A 'forbid' needs what it forbids on its line, as in 'forbid reference System.Console'; to forbid every reference in a place, write 'forbid reference any' with 'inside Contoso.Domain' under it
-  13 |     forbid
+error NOSFY001 (9,11): A 'forbid' needs what it forbids on its line, as in 'forbid reference System.Console'; to forbid every reference in a place, write 'forbid reference any' with 'inside Contoso.Domain' under it
+   9 |     forbid
      |           ^
 
-error NOSFY001 (19,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via', 'of' or 'where', found 'method'; a kind goes after a clause word, as in 'on method'
-  19 |         method
+error NOSFY001 (15,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via', 'of' or 'where', found 'method'; a kind goes after a clause word, as in 'on method'
+  15 |         method
      |         ^^^^^^
 
-error NOSFY001 (22,11): A 'forbid' needs what it forbids on its line, as in 'forbid reference System.Console'; to forbid every reference in a place, write 'forbid reference any' with 'inside Contoso.Domain' under it
-  22 |     forbid
+error NOSFY001 (18,11): A 'forbid' needs what it forbids on its line, as in 'forbid reference System.Console'; to forbid every reference in a place, write 'forbid reference any' with 'inside Contoso.Domain' under it
+  18 |     forbid
      |           ^
 
-error NOSFY001 (26,5): 'inside' is a clause of an effect, so it goes under 'forbid' or 'require', indented
-  26 |     inside Contoso.Api
+error NOSFY001 (22,5): 'inside' is a clause of an effect, so it goes under 'forbid' or 'require', indented
+  22 |     inside Contoso.Api
      |     ^^^^^^
 
-error NOSFY001 (29,37): Expected the end of the line, found 'inside'
-  29 |     forbid reference System.Console inside Contoso.Api
+error NOSFY001 (25,37): Expected the end of the line, found 'inside'
+  25 |     forbid reference System.Console inside Contoso.Api
      |                                     ^^^^^^
 
-error NOSFY001 (34,13): 'inside' is a clause, so it goes on a line of its own, indented under the verb
-  34 |             inside Contoso.Api
+error NOSFY001 (30,13): 'inside' is a clause, so it goes on a line of its own, indented under the verb
+  30 |             inside Contoso.Api
      |             ^^^^^^
 
-error NOSFY003 (38,9): 'on' tests the declaration that owns a part, such as a modifier; a reference's symbol is tested on its line and by the unindented 'where' lines, and where it is written by 'inside' or 'not inside'
-  38 |         on method
+error NOSFY003 (34,9): 'on' tests the declaration that owns a part, such as a modifier; a reference's symbol is tested on its line and by the unindented 'where' lines, and where it is written by 'inside' or 'not inside'
+  34 |         on method
      |         ^^
 
-error NOSFY003 (44,9): This 'where' could filter the 'on' or the 'inside'; indent it under the clause it filters
-  44 |         where is=method
+error NOSFY003 (40,9): This 'where' could filter the 'on' or the 'inside'; indent it under the clause it filters
+  40 |         where is=method
      |         ^^^^^
 
-error NOSFY003 (48,9): 'via' tests what a value is passed to, so it goes with 'reference' or 'conversion', and this effect flags a modifier
-  48 |         via System.Console
+error NOSFY003 (44,9): 'via' tests what a value is passed to, so it goes with 'reference' or 'conversion', and this effect flags a modifier
+  44 |         via System.Console
      |         ^^^
 
-error NOSFY003 (51,13): A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report references, write 'forbid reference …'
-  51 |     require reference System.Console
+error NOSFY003 (47,13): A 'require' needs the part each declaration must have, such as 'modifier sealed' or 'base System.IDisposable'; to report references, write 'forbid reference …'
+  47 |     require reference System.Console
      |             ^^^^^^^^^
 
-error NOSFY003 (55,9): 'on' lines are alternatives, so 'not' can't go before one; write 'not where is=method'
-  55 |         not on method
+error NOSFY003 (51,9): 'on' lines are alternatives, so 'not' can't go before one; write 'not where is=method'
+  51 |         not on method
      |         ^^^^^^
 
-error NOSFY001 (59,9): 'inside not' holds almost everywhere; for "not inside a D", write 'not inside D'
-  59 |         inside not Contoso.Api
+error NOSFY001 (55,9): 'inside not' holds almost everywhere; for "not inside a D", write 'not inside D'
+  55 |         inside not Contoso.Api
      |         ^^^^^^^^^^
 
-error NOSFY003 (63,9): An unindented 'where' comes after the clauses; to filter one clause, indent it under that clause
-  63 |         where is=System.Console
+error NOSFY003 (59,9): An unindented 'where' comes after the clauses; to filter one clause, indent it under that clause
+  59 |         where is=System.Console
      |         ^^^^^
 
-error NOSFY001 (68,19): Expected the end of the line, found 'access'; 'on' takes a kind or a name; filters go after 'where', on a line of their own indented under it
-  68 |         on method access=public
+error NOSFY001 (64,19): Expected the end of the line, found 'access'; 'on' takes a kind or a name; filters go after 'where', on a line of their own indented under it
+  64 |         on method access=public
      |                   ^^^^^^
 
-error NOSFY003 (73,19): No selector is named 'Controller', and a name alone as a filter is a selector's; declare one, as in 'selector Controller = is=class', or write 'is=' and a symbol's full name, as in 'is=Contoso.Orders.Controller'
-  73 |             where Controller
+error NOSFY003 (69,19): No selector is named 'Controller', and a name alone as a filter is a selector's; declare one, as in 'selector Controller = is=class', or write 'is=' and a symbol's full name, as in 'is=Contoso.Orders.Controller'
+  69 |             where Controller
      |                   ^^^^^^^^^^
 
-error NOSFY003 (76,22): On this line, alternatives are joined with '|', and 'or' joins filters after 'where'; write 'System.Console|System.Diagnostics.Debug'
-  76 |     forbid reference System.Console or System.Diagnostics.Debug
+error NOSFY003 (72,22): On this line, alternatives are joined with '|', and 'or' joins filters after 'where'; write 'System.Console|System.Diagnostics.Debug'
+  72 |     forbid reference System.Console or System.Diagnostics.Debug
      |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (80,12): On this line, alternatives are joined with '|', and 'or' joins filters after 'where'; write 'field|method'
-  80 |         on field or method
+error NOSFY003 (76,12): On this line, alternatives are joined with '|', and 'or' joins filters after 'where'; write 'field|method'
+  76 |         on field or method
      |            ^^^^^^^^^^^^^^^
 
-error NOSFY003 (83,23): On this line, alternatives are joined with '|', and 'or' joins filters after 'where'; write 'string|char'
-  83 |     forbid conversion string or char to object
+error NOSFY003 (79,23): On this line, alternatives are joined with '|', and 'or' joins filters after 'where'; write 'string|char'
+  79 |     forbid conversion string or char to object
      |                       ^^^^^^^^^^^^^^
 
-error NOSFY001 (87,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via', 'of' or 'where', found identifier 'outside'
-  87 |         outside Contoso.Api
+error NOSFY001 (83,9): Expected a clause: 'on', 'inside', 'not inside', 'via', 'not via', 'of' or 'where', found identifier 'outside'
+  83 |         outside Contoso.Api
      |         ^^^^^^^
 
-error NOSFY003 (92,9): This 'where' could filter the declaration or the 'not inside'; to filter the declaration, write an 'on' line with its kind, as in 'on class', and indent the 'where' under it or keep it last
-  92 |         where is=class
+error NOSFY003 (88,9): This 'where' could filter the declaration or the 'not inside'; to filter the declaration, write an 'on' line with its kind, as in 'on class', and indent the 'where' under it or keep it last
+  88 |         where is=class
      |         ^^^^^
 
 No analyzer generated.

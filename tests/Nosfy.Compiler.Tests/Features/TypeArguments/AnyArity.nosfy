@@ -1,16 +1,7 @@
 target "net8.0"
 
-prelude ```
-    namespace Contoso
-    {
-        public static class Conv
-        {
-            public static object To(object value) => value;
-            public static T To<T>(object value) => (T)value;
-            public static T To<T, U>(U value) => default;
-        }
-    }
-    ```
+assembly "Contoso"
+    provides Contoso.**
 
 // '..' among type arguments stands for any run of them, none included, as it does
 // in a parameter list. 'System.Action<..>' is every Action, the non-generic one

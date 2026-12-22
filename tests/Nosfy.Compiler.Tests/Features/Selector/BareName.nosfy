@@ -2,14 +2,8 @@
 // It takes 'not' and 'or' as other filters do, and stands on a selector's line too.
 // 'is=' keeps the form that mixes a selector with other alternatives by '|'.
 
-prelude ```
-    namespace Contoso.Api
-    {
-        public class OrdersController { }
-        public class HealthController { }
-        public class OrdersHandler { }
-    }
-    ```
+assembly "Contoso.Api"
+    provides Contoso.Api.**
 
 selector Controller = name_suffix="Controller"
 selector Handler = name_suffix="Handler"

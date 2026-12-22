@@ -1,13 +1,7 @@
 target "net8.0"
 
-prelude ```
-    namespace Contoso
-    {
-        public abstract class View<TKind> { }
-        public interface IHandler<TRequest, TResponse> { }
-        public sealed class KindAttribute : System.Attribute { }
-    }
-    ```
+assembly "Contoso"
+    provides Contoso.**
 
 rule CPI001 "No variable"
     require counterpart Contoso.View<_>

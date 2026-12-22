@@ -1,33 +1,33 @@
-reported EFF001 (warning) (26,41): No clause: one line
-  26 |             public void M() => System.[|Console|].WriteLine();
+reported EFF001 (warning) (18,41): No clause: one line
+  18 |             public void M() => System.[|Console|].WriteLine();
      |                                         ^^^^^^^
 
-reported EFF002 (warning) (40,20): Clauses go under the verb, in any order
-  40 |                 [[|System.Obsolete|]]
+reported EFF002 (warning) (32,20): Clauses go under the verb, in any order
+  32 |                 [[|System.Obsolete|]]
      |                    ^^^^^^^^^^^^^^^
 
-reported EFF003 (warning) (65,34): Filters side by side all hold, and '|' joins alternatives
-  65 |                 System.Console.[|WriteLine|]("a");
+reported EFF003 (warning) (57,34): Filters side by side all hold, and '|' joins alternatives
+  57 |                 System.Console.[|WriteLine|]("a");
      |                                  ^^^^^^^^^
 
-reported EFF003 (warning) (66,34): Filters side by side all hold, and '|' joins alternatives
-  66 |                 System.Console.[|Write|]("b");
+reported EFF003 (warning) (58,34): Filters side by side all hold, and '|' joins alternatives
+  58 |                 System.Console.[|Write|]("b");
      |                                  ^^^^^
 
-reported EFF004 (warning) (87,49): An unindented 'where' narrows the occurrence, after the clauses
-  87 |             public void Delete() => System.IO.[|File|].Delete("x");
+reported EFF004 (warning) (79,49): An unindented 'where' narrows the occurrence, after the clauses
+  79 |             public void Delete() => System.IO.[|File|].Delete("x");
      |                                                 ^^^^
 
-reported EFF005 (warning) (105,27): A kind on the clause's line, and filters under it
- 105 |             public Task [|Save|]() => Task.CompletedTask;
+reported EFF005 (warning) (97,27): A kind on the clause's line, and filters under it
+  97 |             public Task [|Save|]() => Task.CompletedTask;
      |                           ^^^^
 
-reported EFF006 (warning) (126,38): Program in the API
- 126 |                 public Contoso.Cli.[|Program|] Program() => null;
+reported EFF006 (warning) (118,38): Program in the API
+ 118 |                 public Contoso.Cli.[|Program|] Program() => null;
      |                                      ^^^^^^^
 
-reported EFF007 (warning) (156,48): 'not inside': where the occurrence may be
- 156 |                 public void Show() => System.[|Console|].WriteLine("ready");
+reported EFF007 (warning) (148,48): 'not inside': where the occurrence may be
+ 148 |                 public void Show() => System.[|Console|].WriteLine("ready");
      |                                                ^^^^^^^
 
 Examples: 7 passed, 0 failed.

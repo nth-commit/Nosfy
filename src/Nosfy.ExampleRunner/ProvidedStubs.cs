@@ -196,6 +196,18 @@ namespace Nosfy.ExampleRunner
                 case ObjectCreationExpressionSyntax creation:
                     type.Constructed = true;
                     type.Constructors.Add(Parameters(creation.ArgumentList?.Arguments ?? default));
+
+                    // An object initializer sets properties: `new X { P = 1 }`.
+                    foreach (var assignment in creation.Initializer is { RawKind: (int)SyntaxKind.ObjectInitializerExpression } initializer
+                        ? initializer.Expressions.OfType<AssignmentExpressionSyntax>()
+                        : Enumerable.Empty<AssignmentExpressionSyntax>())
+                    {
+                        if (assignment.Left is IdentifierNameSyntax property && _model.GetSymbolInfo(property).Symbol == null)
+                        {
+                            type.AddMember(new StubMember(property.Identifier.Text, isStatic: false, isMethod: false, ImmutableArray<string>.Empty, TypeOfArgument(assignment.Right, out var stub), stub, 0));
+                        }
+                    }
+
                     break;
             }
         }
@@ -517,6 +529,7 @@ namespace Nosfy.ExampleRunner
         private bool IsBareInheritedName(SimpleNameSyntax name) =>
             name.Parent is not (MemberAccessExpressionSyntax or QualifiedNameSyntax or AliasQualifiedNameSyntax or NameColonSyntax or NameEqualsSyntax or UsingDirectiveSyntax)
             && !SyntaxFacts.IsInNamespaceOrTypeContext(name)
+            && !(name.Parent is AssignmentExpressionSyntax { Parent: InitializerExpressionSyntax } assignment && assignment.Left == name)
             && _model.GetSymbolInfo(name).Symbol == null
             && name.Ancestors().OfType<TypeDeclarationSyntax>().FirstOrDefault() is { } declaration
             && BaseStub(declaration) != null;

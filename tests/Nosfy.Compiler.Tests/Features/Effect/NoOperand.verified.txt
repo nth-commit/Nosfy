@@ -1,29 +1,29 @@
-reported NOP001 (warning) (33,38): Order uses Store
-  33 |                 public void Submit([|Store|] store) => store.Save();
+reported NOP001 (warning) (25,38): Order uses Store
+  25 |                 public void Submit([|Store|] store) => store.Save();
      |                                      ^^^^^
 
-reported NOP002 (warning) (60,19): A filter without a name
-  60 |                 [|Old|]();
+reported NOP002 (warning) (52,19): A filter without a name
+  52 |                 [|Old|]();
      |                   ^^^
 
-reported NOP003 (warning) (77,50): 'not where' says which too
-  77 |                 private Contoso.Infrastructure.[|Store|] _store;
+reported NOP003 (warning) (69,50): 'not where' says which too
+  69 |                 private Contoso.Infrastructure.[|Store|] _store;
      |                                                  ^^^^^
 
-reported NOP004 (warning) (96,44): DateTime is written to the console
-  96 |                 System.Console.WriteLine([|at|]);
+reported NOP004 (warning) (88,44): DateTime is written to the console
+  88 |                 System.Console.WriteLine([|at|]);
      |                                            ^^
 
-reported NOP005 (warning) (110,26): 'any' flags every one
- 110 |                 public [|string|] Name;
+reported NOP005 (warning) (102,26): 'any' flags every one
+ 102 |                 public [|string|] Name;
      |                          ^^^^^^
 
-reported NOP006 (warning) (123,53): In a case
- 123 |                 public void M() => System.Console.[|Write|]("");
+reported NOP006 (warning) (115,53): In a case
+ 115 |                 public void M() => System.Console.[|Write|]("");
      |                                                     ^^^^^
 
-reported NOP006 (warning) (134,58): In a case
- 134 |                 public string M(System.DateTime at) => [|at|].ToString();
+reported NOP006 (warning) (126,58): In a case
+ 126 |                 public string M(System.DateTime at) => [|at|].ToString();
      |                                                          ^^
 
 Examples: 7 passed, 0 failed.

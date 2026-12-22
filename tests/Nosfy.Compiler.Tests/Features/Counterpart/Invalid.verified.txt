@@ -1,73 +1,73 @@
-error NOSFY003 (13,25): A counterpart belongs to a declaration through a type variable; write it as the type argument that names the declaration, as in 'Contoso.View<$T>', and add 'of $T' under the verb
-  13 |     require counterpart Contoso.View<_>
+error NOSFY003 (7,25): A counterpart belongs to a declaration through a type variable; write it as the type argument that names the declaration, as in 'Contoso.View<$T>', and add 'of $T' under the verb
+   7 |     require counterpart Contoso.View<_>
      |                         ^^^^^^^^^^^^^^^
 
-error NOSFY003 (17,5): A counterpart is of a declaration; add 'of $T' under the verb to say which, with 'where' lines under it that filter the declaration
-  17 |     require counterpart Contoso.View<$T>
+error NOSFY003 (11,5): A counterpart is of a declaration; add 'of $T' under the verb to say which, with 'where' lines under it that filter the declaration
+  11 |     require counterpart Contoso.View<$T>
      |     ^^^^^^^
 
-error NOSFY003 (21,12): 'of' takes the type variable the counterpart's type holds, as in 'of $T'; filter the declaration with 'where' lines under it, as in 'where is=record'
-  21 |         of record
+error NOSFY003 (15,12): 'of' takes the type variable the counterpart's type holds, as in 'of $T'; filter the declaration with 'where' lines under it, as in 'where is=record'
+  15 |         of record
      |            ^^^^^^
 
-error NOSFY002 (27,33): A type variable in a counterpart's 'where' is not supported by this version of the rules compiler
-  27 |         where base=Contoso.View<$T>
+error NOSFY002 (21,33): A type variable in a counterpart's 'where' is not supported by this version of the rules compiler
+  21 |         where base=Contoso.View<$T>
      |                                 ^^
 
-error NOSFY003 (31,9): 'on' names the declaration that owns a part, such as a modifier; a counterpart's declaration is named with 'of $T', and the counterpart is filtered by an unindented 'where'
-  31 |         on class
+error NOSFY003 (25,9): 'on' names the declaration that owns a part, such as a modifier; a counterpart's declaration is named with 'of $T', and the counterpart is filtered by an unindented 'where'
+  25 |         on class
      |         ^^
 
-error NOSFY003 (32,9): 'inside' tests where an occurrence is written, and a counterpart is a declaration; filter it with an unindented 'where', and the declaration it belongs to with the 'where' lines under 'of $T'
-  32 |         inside Contoso.**
+error NOSFY003 (26,9): 'inside' tests where an occurrence is written, and a counterpart is a declaration; filter it with an unindented 'where', and the declaration it belongs to with the 'where' lines under 'of $T'
+  26 |         inside Contoso.**
      |         ^^^^^^
 
-error NOSFY003 (36,25): 'counterpart' takes the type a counterpart derives from or implements, as in 'counterpart Contoso.View<$T>'; for its kind, write 'where is=class' unindented under the verb
-  36 |     require counterpart class
+error NOSFY003 (30,25): 'counterpart' takes the type a counterpart derives from or implements, as in 'counterpart Contoso.View<$T>'; for its kind, write 'where is=class' unindented under the verb
+  30 |     require counterpart class
      |                         ^^^^^
 
-error NOSFY003 (40,25): 'counterpart' takes one type a counterpart derives from or implements; for several, use a 'case' for each
-  40 |     require counterpart Contoso.View<$T>|Contoso.IHandler<$T, _>
+error NOSFY003 (34,25): 'counterpart' takes one type a counterpart derives from or implements; for several, use a 'case' for each
+  34 |     require counterpart Contoso.View<$T>|Contoso.IHandler<$T, _>
      |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY002 (44,46): A second type variable in a counterpart's type is not supported by this version of the rules compiler
-  44 |     require counterpart Contoso.IHandler<$T, $U>
+error NOSFY002 (38,46): A second type variable in a counterpart's type is not supported by this version of the rules compiler
+  38 |     require counterpart Contoso.IHandler<$T, $U>
      |                                              ^^
 
-error NOSFY002 (48,70): A type variable inside another type argument, as in 'IHandler<List<$T>>', is not supported by this version of the rules compiler
-  48 |     require counterpart Contoso.View<System.Collections.Generic.List<$T>>
+error NOSFY002 (42,70): A type variable inside another type argument, as in 'IHandler<List<$T>>', is not supported by this version of the rules compiler
+  42 |     require counterpart Contoso.View<System.Collections.Generic.List<$T>>
      |                                                                      ^^
 
-error NOSFY003 (54,9): 'of' names the declaration a counterpart belongs to, so 'not' can't go before it; to leave declarations out, write 'not where' under it
-  54 |         not of $T
+error NOSFY003 (48,9): 'of' names the declaration a counterpart belongs to, so 'not' can't go before it; to leave declarations out, write 'not where' under it
+  48 |         not of $T
      |         ^^^^^^
 
-error NOSFY003 (58,9): 'of' names the declaration a counterpart belongs to, so it goes under 'require counterpart' or 'forbid counterpart'
-  58 |         of $T
+error NOSFY003 (52,9): 'of' names the declaration a counterpart belongs to, so it goes under 'require counterpart' or 'forbid counterpart'
+  52 |         of $T
      |         ^^
 
-error NOSFY003 (61,25): 'counterpart' takes the type a counterpart derives from or implements, by its name, as in 'counterpart Contoso.View<$T>'; it already counts the types derived from it
-  61 |     require counterpart any(Contoso.View<$T>)
+error NOSFY003 (55,25): 'counterpart' takes the type a counterpart derives from or implements, by its name, as in 'counterpart Contoso.View<$T>'; it already counts the types derived from it
+  55 |     require counterpart any(Contoso.View<$T>)
      |                         ^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (68,9): A 'require counterpart' rule has no fix of its own; write the fix's actions on lines under 'fix'
-  68 |     fix "Add a view"
+error NOSFY003 (62,9): A 'require counterpart' rule has no fix of its own; write the fix's actions on lines under 'fix'
+  62 |     fix "Add a view"
      |         ^^^^^^^^^^^^
 
-error NOSFY003 (71,13): '{others}' prints the other declarations in a 'forbid multiple' group, and this message is for a rule that flags counterparts
-  71 |     message "{declaration} has {others}"
+error NOSFY003 (65,13): '{others}' prints the other declarations in a 'forbid multiple' group, and this message is for a rule that flags counterparts
+  65 |     message "{declaration} has {others}"
      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY001 (77,42): 'of' starts a clause, so it goes on a line of its own, indented under the verb
-  77 |     require counterpart Contoso.View<$T> of $T
+error NOSFY001 (71,42): 'of' starts a clause, so it goes on a line of its own, indented under the verb
+  71 |     require counterpart Contoso.View<$T> of $T
      |                                          ^^
 
-error NOSFY003 (80,13): '{base}' prints the base type a 'forbid base' or 'forbid counterpart' flags, and this message is for a rule that flags declarations without a counterpart
-  80 |     message "{$T} has {base}"
+error NOSFY003 (74,13): '{base}' prints the base type a 'forbid base' or 'forbid counterpart' flags, and this message is for a rule that flags declarations without a counterpart
+  74 |     message "{$T} has {base}"
      |             ^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (86,5): A scan names the declarations it reads with 'on' lines; 'of' names the declaration a counterpart belongs to, under 'require counterpart' or 'forbid counterpart'
-  86 |     of $T
+error NOSFY003 (80,5): A scan names the declarations it reads with 'on' lines; 'of' names the declaration a counterpart belongs to, under 'require counterpart' or 'forbid counterpart'
+  80 |     of $T
      |     ^^
 
 No analyzer generated.

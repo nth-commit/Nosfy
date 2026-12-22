@@ -1,14 +1,7 @@
 target "net8.0"
 
-prelude ```
-    namespace Contoso
-    {
-        public static class Log
-        {
-            public static void Write(string text) { }
-        }
-    }
-    ```
+assembly "Contoso"
+    provides Contoso.**
 
 rule STC001 "A delimiter row without outer pipes, with no glob"
     message "'{content}'"

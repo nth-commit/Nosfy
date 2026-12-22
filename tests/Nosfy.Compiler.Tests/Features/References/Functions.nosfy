@@ -1,16 +1,8 @@
 target "net8.0"
 
-prelude ```
-    namespace Contoso
-    {
-        public class Base { }
-    }
-
-    namespace Contoso.Legacy
-    {
-        public class Old { }
-    }
-    ```
+assembly "Contoso"
+    provides Contoso.**
+    provides Contoso.Legacy.**
 
 // 'any()', 'base()' and 'declared_in()' are symbol tests, so they go on a
 // reference's line and on a clause line as they go after 'is='.

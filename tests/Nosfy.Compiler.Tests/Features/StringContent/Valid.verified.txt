@@ -1,33 +1,33 @@
-reported STV001 (warning) (41,35): Uses.Note writes 'TODO: name'
-  41 |             const string Note = [|"TODO: name"|];
+reported STV001 (warning) (13,35): Uses.Note writes 'TODO: name'
+  13 |             const string Note = [|"TODO: name"|];
      |                                   ^^^^^^^^^^^^
 
-reported STV001 (warning) (42,42): Uses.Run(int) writes 'TODO {…} done'
-  42 |             string Run(int count) => $"[|TODO |]{count}" + " done";
+reported STV001 (warning) (14,42): Uses.Run(int) writes 'TODO {…} done'
+  14 |             string Run(int count) => $"[|TODO |]{count}" + " done";
      |                                          ^^^^^
 
-reported STV002 (warning) (65,75): Uses.Plan(string, string) writes a table row '| Name | Qty |'; build it with Markdown.Table
-  65 |             Markdown Plan(string a, string b) => Markdown.Of($"Saves {a}[|.\n| Name | Qty |\n|---|---|\n| |]{a} | {b} |");
+reported STV002 (warning) (37,75): Uses.Plan(string, string) writes a table row '| Name | Qty |'; build it with Markdown.Table
+  37 |             Markdown Plan(string a, string b) => Markdown.Of($"Saves {a}[|.\n| Name | Qty |\n|---|---|\n| |]{a} | {b} |");
      |                                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-reported STV002 (warning) (66,65): Uses.Row(string, string) writes a table row '| {…} | {…} |'; build it with Markdown.Table
-  66 |             Markdown Row(string a, string b) => Markdown.Of($"[|| |]{a} | {b} |");
+reported STV002 (warning) (38,65): Uses.Row(string, string) writes a table row '| {…} | {…} |'; build it with Markdown.Table
+  38 |             Markdown Row(string a, string b) => Markdown.Of($"[|| |]{a} | {b} |");
      |                                                                 ^^
 
-reported STV003 (warning) (92,44): 'http://{…}/'
-  92 |             string Url(string host) => $"[|http://|]{host}/";
+reported STV003 (warning) (64,44): 'http://{…}/'
+  64 |             string Url(string host) => $"[|http://|]{host}/";
      |                                            ^^^^^^^
 
-reported STV003 (warning) (93,49): '{…}={…}'
-  93 |             string Pair(int a, int b) => $"{a}[|=|]{b}";
+reported STV003 (warning) (65,49): '{…}={…}'
+  65 |             string Pair(int a, int b) => $"{a}[|=|]{b}";
      |                                                 ^
 
-reported STV004 (warning) (112,53): Inside a declaration
- 112 |             partial class Settings { string Key = [|"the secret"|]; }
+reported STV004 (warning) (84,53): Inside a declaration
+  84 |             partial class Settings { string Key = [|"the secret"|]; }
      |                                                     ^^^^^^^^^^^^
 
-reported STV005 (warning) (124,30): Not via a member
- 124 |             string Query = [|"SELECT * FROM Orders"|];
+reported STV005 (warning) (96,30): Not via a member
+  96 |             string Query = [|"SELECT * FROM Orders"|];
      |                              ^^^^^^^^^^^^^^^^^^^^^^
 
 Examples: 8 passed, 0 failed.

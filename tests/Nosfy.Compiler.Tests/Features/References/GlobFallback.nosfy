@@ -4,15 +4,8 @@ target "net8.0"
 // is one rule set, which binds names for all of its rules. This glob binds every
 // name, so it has a file of its own, apart from the globs in Globs.nosfy.
 
-prelude ```
-    namespace Contoso.Infra
-    {
-        public class Store
-        {
-            public void Save() { }
-        }
-    }
-    ```
+assembly "Contoso.Infra"
+    provides Contoso.Infra.**
 
 rule GLB006 "Store's members, anywhere"
     forbid reference **.Store.*

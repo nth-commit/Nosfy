@@ -1,53 +1,53 @@
-reported TYA001 (warning) (23,67): A closed generic: one construction
-  23 |             public object M() => new System.Collections.Generic.[|List<int>|]();
+reported TYA001 (warning) (14,67): A closed generic: one construction
+  14 |             public object M() => new System.Collections.Generic.[|List<int>|]();
      |                                                                   ^^^^^^^^^
 
-reported TYA002 (warning) (109,38): Return types
- 109 |             public int M(C c) => c.[|Count|]().Result + c.Name().Result.Length;
+reported TYA002 (warning) (100,38): Return types
+ 100 |             public int M(C c) => c.[|Count|]().Result + c.Name().Result.Length;
      |                                      ^^^^^
 
-reported TYA003 (warning) (120,26): Parameter types
- 120 |                 string.[|Join|](", ", names) + string.Join(", ", numbers);
+reported TYA003 (warning) (111,26): Parameter types
+ 111 |                 string.[|Join|](", ", names) + string.Join(", ", numbers);
      |                          ^^^^
 
-reported TYA004 (warning) (134,25): Generic methods
- 134 |                 items.[|Cast<int>|]().Concat(items.Cast<long>().Select(x => (int)x));
+reported TYA004 (warning) (125,25): Generic methods
+ 125 |                 items.[|Cast<int>|]().Concat(items.Cast<long>().Select(x => (int)x));
      |                         ^^^^^^^^^
 
-matched CommandHandlers (42,24): class Returns
-  42 |         public class [|Returns|] : IHandler<Command, int> { }
+matched CommandHandlers (33,24): class Returns
+  33 |         public class [|Returns|] : IHandler<Command, int> { }
      |                        ^^^^^^^
 
-matched CommandHandlers (43,24): class Inherits
-  43 |         public class [|Inherits|] : Returns { }
+matched CommandHandlers (34,24): class Inherits
+  34 |         public class [|Inherits|] : Returns { }
      |                        ^^^^^^^^
 
-matched ObjectHandlers (56,24): class Objects
-  56 |         public class [|Objects|] : IHandler<object> { }
+matched ObjectHandlers (47,24): class Objects
+  47 |         public class [|Objects|] : IHandler<object> { }
      |                        ^^^^^^^
 
-matched StringHandlers (68,24): class Strings
-  68 |         public class [|Strings|] : IHandler<string> { }
+matched StringHandlers (59,24): class Strings
+  59 |         public class [|Strings|] : IHandler<string> { }
      |                        ^^^^^^^
 
-matched StringHandlers (69,24): class MaybeStrings
-  69 |         public class [|MaybeStrings|] : IHandler<string?> { }
+matched StringHandlers (60,24): class MaybeStrings
+  60 |         public class [|MaybeStrings|] : IHandler<string?> { }
      |                        ^^^^^^^^^^^^
 
-matched ListHandlers (80,24): class Lists
-  80 |         public class [|Lists|] : IHandler<List<Command>> { }
+matched ListHandlers (71,24): class Lists
+  71 |         public class [|Lists|] : IHandler<List<Command>> { }
      |                        ^^^^^
 
-matched ListHandlers (81,24): class Numbers
-  81 |         public class [|Numbers|] : IHandler<List<int>> { }
+matched ListHandlers (72,24): class Numbers
+  72 |         public class [|Numbers|] : IHandler<List<int>> { }
      |                        ^^^^^^^
 
-matched IntBoxes (91,24): class IntBox
-  91 |         public class [|IntBox|] : Box<int> { }
+matched IntBoxes (82,24): class IntBox
+  82 |         public class [|IntBox|] : Box<int> { }
      |                        ^^^^^^
 
-matched IntBoxes (92,24): class Deeper
-  92 |         public class [|Deeper|] : IntBox { }
+matched IntBoxes (83,24): class Deeper
+  83 |         public class [|Deeper|] : IntBox { }
      |                        ^^^^^^
 
 Examples: 10 passed, 0 failed.

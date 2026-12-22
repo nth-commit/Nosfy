@@ -1,14 +1,7 @@
 target "net8.0"
 
-prelude ```
-    namespace Newtonsoft.Json
-    {
-        public static class JsonConvert
-        {
-            public static string SerializeObject(object value) => "";
-        }
-    }
-    ```
+assembly "Newtonsoft.Json"
+    provides Newtonsoft.Json.**
 
 // A TODO marker excuses only the errors of the code a person still has to
 // write: here the call's missing argument. Serialise is misspelled in the

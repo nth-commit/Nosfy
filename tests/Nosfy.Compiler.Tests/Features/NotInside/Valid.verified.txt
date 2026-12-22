@@ -1,45 +1,45 @@
-reported OUT001 (warning) (39,36): OrderEndpoint uses SqlOrderStore
-  39 |                 private readonly [|SqlOrderStore|] _store = new [|SqlOrderStore|]();
+reported OUT001 (warning) (32,36): OrderEndpoint uses SqlOrderStore
+  32 |                 private readonly [|SqlOrderStore|] _store = new [|SqlOrderStore|]();
      |                                    ^^^^^^^^^^^^^
 
-reported OUT001 (warning) (39,67): OrderEndpoint._store uses SqlOrderStore
-  39 |                 private readonly [|SqlOrderStore|] _store = new [|SqlOrderStore|]();
+reported OUT001 (warning) (32,67): OrderEndpoint._store uses SqlOrderStore
+  32 |                 private readonly [|SqlOrderStore|] _store = new [|SqlOrderStore|]();
      |                                                                   ^^^^^^^^^^^^^
 
-reported OUT001 (warning) (94,23): OrderEndpoint.Save() uses SqlOrderStore
-  94 |                     [|var|] store = Contoso.Orders.Composition.Stores.Create();
+reported OUT001 (warning) (87,23): OrderEndpoint.Save() uses SqlOrderStore
+  87 |                     [|var|] store = Contoso.Orders.Composition.Stores.Create();
      |                       ^^^
 
-reported OUT001 (warning) (95,29): OrderEndpoint.Save() uses SqlOrderStore.Save()
-  95 |                     store.[|Save|]();
+reported OUT001 (warning) (88,29): OrderEndpoint.Save() uses SqlOrderStore.Save()
+  88 |                     store.[|Save|]();
      |                             ^^^^
 
-reported OUT002 (warning) (115,51): Only the system clock reads the time
- 115 |             public DateTime Stamp() => DateTime.[|UtcNow|];
+reported OUT002 (warning) (108,51): Only the system clock reads the time
+ 108 |             public DateTime Stamp() => DateTime.[|UtcNow|];
      |                                                   ^^^^^^
 
-reported OUT003 (warning) (146,48): Console belongs to entry points and the CLI
- 146 |                 public void Ship() => System.[|Console|].WriteLine("shipped");
+reported OUT003 (warning) (139,48): Console belongs to entry points and the CLI
+ 139 |                 public void Ship() => System.[|Console|].WriteLine("shipped");
      |                                                ^^^^^^^
 
-reported OUT004 (warning) (186,50): Internal types stay with internal code and the composition root
- 186 |                 public Contoso.Orders.Internal.[|PriceRules|] Rules = new Contoso.Orders.Internal.[|PriceRules|]();
+reported OUT004 (warning) (179,50): Internal types stay with internal code and the composition root
+ 179 |                 public Contoso.Orders.Internal.[|PriceRules|] Rules = new Contoso.Orders.Internal.[|PriceRules|]();
      |                                                  ^^^^^^^^^^
 
-reported OUT004 (warning) (186,101): Internal types stay with internal code and the composition root
- 186 |                 public Contoso.Orders.Internal.[|PriceRules|] Rules = new Contoso.Orders.Internal.[|PriceRules|]();
+reported OUT004 (warning) (179,101): Internal types stay with internal code and the composition root
+ 179 |                 public Contoso.Orders.Internal.[|PriceRules|] Rules = new Contoso.Orders.Internal.[|PriceRules|]();
      |                                                                                                     ^^^^^^^^^^
 
-reported OUT005 (warning) (221,52): Connections are used by repositories
- 221 |                 public OrderService(Contoso.Data.[|IConnection|] connection) => connection.Open();
+reported OUT005 (warning) (214,52): Connections are used by repositories
+ 214 |                 public OrderService(Contoso.Data.[|IConnection|] connection) => connection.Open();
      |                                                    ^^^^^^^^^^^
 
-reported OUT006 (warning) (261,36): Infrastructure is used by composition code only
- 261 |                 private readonly [|SqlConnectionFactory|] _connections = new [|SqlConnectionFactory|]();
+reported OUT006 (warning) (254,36): Infrastructure is used by composition code only
+ 254 |                 private readonly [|SqlConnectionFactory|] _connections = new [|SqlConnectionFactory|]();
      |                                    ^^^^^^^^^^^^^^^^^^^^
 
-reported OUT006 (warning) (261,80): Infrastructure is used by composition code only
- 261 |                 private readonly [|SqlConnectionFactory|] _connections = new [|SqlConnectionFactory|]();
+reported OUT006 (warning) (254,80): Infrastructure is used by composition code only
+ 254 |                 private readonly [|SqlConnectionFactory|] _connections = new [|SqlConnectionFactory|]();
      |                                                                                ^^^^^^^^^^^^^^^^^^^^
 
 Examples: 13 passed, 0 failed.

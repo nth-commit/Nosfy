@@ -1,77 +1,77 @@
-reported CAS001 (warning) (22,53): Console.WriteLine(string?) writes a string; use ILogger.LogInformation
-  22 |                 public void M() => System.Console.[|WriteLine|]("x");
+reported CAS001 (warning) (21,53): Console.WriteLine(string?) writes a string; use ILogger.LogInformation
+  21 |                 public void M() => System.Console.[|WriteLine|]("x");
      |                                                     ^^^^^^^^^
 
-reported CAS001 (warning) (29,51): Console.WriteLine(int) writes to the console; use ILogger
-  29 |                 public void M() => System.Console.WriteLine(42);
+reported CAS001 (warning) (28,51): Console.WriteLine(int) writes to the console; use ILogger
+  28 |                 public void M() => System.Console.WriteLine(42);
      |                                                   ^^^^^^^^^
 
-reported CAS001 (warning) (41,38): Console.WriteLine(int) writes to the console; use ILogger
-  41 |                     System.Console.[|WriteLine|](42);
+reported CAS001 (warning) (40,38): Console.WriteLine(int) writes to the console; use ILogger
+  40 |                     System.Console.[|WriteLine|](42);
      |                                      ^^^^^^^^^
 
-reported CAS001 (warning) (42,38): Console.Write(string?) writes to the console; use ILogger
-  42 |                     System.Console.[|Write|]("x");
+reported CAS001 (warning) (41,38): Console.Write(string?) writes to the console; use ILogger
+  41 |                     System.Console.[|Write|]("x");
      |                                      ^^^^^
 
-reported CAS001 (warning) (50,51): Console.WriteLine(string?) writes a string; use ILogger.LogInformation
-  50 |                 public void M() => System.Console.WriteLine("x");
+reported CAS001 (warning) (49,51): Console.WriteLine(string?) writes a string; use ILogger.LogInformation
+  49 |                 public void M() => System.Console.WriteLine("x");
      |                                                   ^^^^^^^^^
 
-reported CAS002 (warning) (66,55): Order.Forget() uses File in the domain
-  66 |                     public void Forget() => System.IO.File.[|Delete|]("order.json");
+reported CAS002 (warning) (65,55): Order.Forget() uses File in the domain
+  65 |                     public void Forget() => System.IO.File.[|Delete|]("order.json");
      |                                                       ^^^^
 
-reported CAS002 (warning) (66,62): Order.Forget() deletes a file; only Contoso.Infrastructure may
-  66 |                     public void Forget() => System.IO.File.[|Delete|]("order.json");
+reported CAS002 (warning) (65,62): Order.Forget() deletes a file; only Contoso.Infrastructure may
+  65 |                     public void Forget() => System.IO.File.[|Delete|]("order.json");
      |                                                              ^^^^^^
 
-reported CAS002 (warning) (91,56): Order.Saved() uses File in the domain
-  91 |                     public bool Saved() => System.IO.[|File|].Exists("order.json");
+reported CAS002 (warning) (90,56): Order.Saved() uses File in the domain
+  90 |                     public bool Saved() => System.IO.[|File|].Exists("order.json");
      |                                                        ^^^^
 
-reported CAS003 (warning) (104,16): OldOrder is an obsolete type; delete it instead
- 104 |             [[|System.Obsolete|]]
+reported CAS003 (warning) (103,16): OldOrder is an obsolete type; delete it instead
+ 103 |             [[|System.Obsolete|]]
      |                ^^^^^^^^^^^^^^^
 
-reported CAS003 (warning) (115,20): Order.Save() is obsolete; say what replaces it
- 115 |                 [[|System.Obsolete|]]
+reported CAS003 (warning) (114,20): Order.Save() is obsolete; say what replaces it
+ 114 |                 [[|System.Obsolete|]]
      |                    ^^^^^^^^^^^^^^^
 
-reported CAS003 (warning) (121,14): OldOrder is an obsolete type; delete it instead
- 121 |             [System.Obsolete]
+reported CAS003 (warning) (120,14): OldOrder is an obsolete type; delete it instead
+ 120 |             [System.Obsolete]
      |              ^^^^^^^^^^^^^^^
 
-reported CAS004 (warning) (138,62): A query of IQueryable<int> is enumerated synchronously as IEnumerable<int>
- 138 |                 public List<int> M(IQueryable<int> q) => q.[|ToList|]();
+reported CAS004 (warning) (137,62): A query of IQueryable<int> is enumerated synchronously as IEnumerable<int>
+ 137 |                 public List<int> M(IQueryable<int> q) => q.[|ToList|]();
      |                                                              ^^^^^^
 
-reported CAS004 (warning) (147,54): IQueryable<int>.Count<int>() runs the query synchronously
- 147 |                 public int M(IQueryable<int> q) => q.Count();
+reported CAS004 (warning) (146,54): IQueryable<int>.Count<int>() runs the query synchronously
+ 146 |                 public int M(IQueryable<int> q) => q.Count();
      |                                                      ^^^^^
 
-reported CAS004 (warning) (160,56): IQueryable<int>.Count<int>() runs the query synchronously
- 160 |                 public int M(IQueryable<int> q) => q.[|Count|]();
+reported CAS004 (warning) (159,56): IQueryable<int>.Count<int>() runs the query synchronously
+ 159 |                 public int M(IQueryable<int> q) => q.[|Count|]();
      |                                                        ^^^^^
 
-reported CAS004 (warning) (170,60): A query of IQueryable<int> is enumerated synchronously as IEnumerable<int>
- 170 |                 public List<int> M(IQueryable<int> q) => q.ToList();
+reported CAS004 (warning) (169,60): A query of IQueryable<int> is enumerated synchronously as IEnumerable<int>
+ 169 |                 public List<int> M(IQueryable<int> q) => q.ToList();
      |                                                            ^^^^^^
 
-reported CAS005 (warning) (182,16): OldOrder is marked obsolete
- 182 |             [[|System.Obsolete|]]
+reported CAS005 (warning) (181,16): OldOrder is marked obsolete
+ 181 |             [[|System.Obsolete|]]
      |                ^^^^^^^^^^^^^^^
 
-reported CAS005 (warning) (182,23): ObsoleteAttribute is referenced
- 182 |             [[|System.Obsolete|]]
+reported CAS005 (warning) (181,23): ObsoleteAttribute is referenced
+ 181 |             [[|System.Obsolete|]]
      |                       ^^^^^^^^
 
-reported CAS005 (warning) (191,14): OldOrder is marked obsolete
- 191 |             [System.[|Obsolete|]]
+reported CAS005 (warning) (190,14): OldOrder is marked obsolete
+ 190 |             [System.[|Obsolete|]]
      |              ^^^^^^^^^^^^^^^^^
 
-reported CAS005 (warning) (191,23): ObsoleteAttribute is referenced
- 191 |             [System.[|Obsolete|]]
+reported CAS005 (warning) (190,23): ObsoleteAttribute is referenced
+ 190 |             [System.[|Obsolete|]]
      |                       ^^^^^^^^
 
 Examples: 16 passed, 0 failed.

@@ -1,9 +1,5 @@
-prelude ```
-    namespace Contoso.Api
-    {
-        public class Controller { }
-    }
-    ```
+assembly "Contoso.Api"
+    provides Contoso.Api.**
 
 rule EFF001 "A second occurrence under one on the verb's line"
     forbid reference System.Console

@@ -8,13 +8,7 @@ namespace Contoso version 1
 
 target "net8.0"
 
-prelude ```
-    namespace Xunit
-    {
-        [System.AttributeUsage(System.AttributeTargets.Method)]
-        public sealed class FactAttribute : System.Attribute { }
-    }
-    ```
+package "xunit" version="2.9.3"
 
 selector TestMethod = is=method attribute=Xunit.Fact
 

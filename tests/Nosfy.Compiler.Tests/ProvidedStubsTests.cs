@@ -37,7 +37,7 @@ namespace Nosfy.Compiler.Tests
                     if (order.IsOpen && !Repo.Shared.Exists(id))
                     {
                         await repo.FlushAsync();
-                        repo.Delete(new Customer(1, "Ada"));
+                        repo.Delete(new Customer(1, "Ada") { IsVip = true });
                     }
 
                     Bill.Invoice invoice = Bill.Invoices.For(order);

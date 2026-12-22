@@ -1,16 +1,7 @@
 target "net8.0"
 
-prelude ```
-    namespace Contoso.Zoo
-    {
-        public interface IHandler<TRequest> { }
-        public interface IHandler<TRequest, TResult> { }
-        public class Box<T> { }
-
-        public record Command;
-        public record OtherCommand;
-    }
-    ```
+assembly "Contoso.Zoo"
+    provides Contoso.Zoo.**
 
 // A type argument other than `_` matches that type, by identity: a closed
 // generic matches only its own construction.

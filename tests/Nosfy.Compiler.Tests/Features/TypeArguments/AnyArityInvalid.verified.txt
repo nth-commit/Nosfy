@@ -1,13 +1,13 @@
-error NOSFY002 (12,35): '..' in the type arguments before a name's last part is not supported by this version of the rules compiler
-  12 |     forbid reference Contoso.Outer<..>.Inner
+error NOSFY002 (7,35): '..' in the type arguments before a name's last part is not supported by this version of the rules compiler
+   7 |     forbid reference Contoso.Outer<..>.Inner
      |                                   ^^^^
 
-error NOSFY002 (15,38): A type argument in a pattern with wildcards is not supported by this version of the rules compiler
-  15 |     forbid reference Contoso.**.Outer<..>
+error NOSFY002 (10,38): A type argument in a pattern with wildcards is not supported by this version of the rules compiler
+  10 |     forbid reference Contoso.**.Outer<..>
      |                                      ^^^^
 
-error NOSFY002 (18,22): A type argument on an attribute type is not supported by this version of the rules compiler
-  18 |     forbid attribute Contoso.Tag<..>
+error NOSFY002 (13,22): A type argument on an attribute type is not supported by this version of the rules compiler
+  13 |     forbid attribute Contoso.Tag<..>
      |                      ^^^^^^^^^^^^^^^
 
 No analyzer generated.

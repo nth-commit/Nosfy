@@ -4,15 +4,8 @@ target "net8.0"
 // that matches P. Nothing else is allowed. For infrastructure to use infrastructure, a second
 // `not inside` line names it.
 
-prelude ```
-    namespace Contoso.Data
-    {
-        public interface IConnection
-        {
-            void Open();
-        }
-    }
-    ```
+assembly "Contoso.Data"
+    provides Contoso.Data.**
 
 selector Infrastructure = declared_in=Contoso.**.Infrastructure
 

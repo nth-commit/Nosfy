@@ -1,12 +1,7 @@
 target "net8.0"
 
-prelude ```
-    namespace Contoso
-    {
-        public class Outer<T> { public class Inner { } }
-        public class TagAttribute<T> : System.Attribute { }
-    }
-    ```
+assembly "Contoso"
+    provides Contoso.**
 
 rule ARX002 "'..' before the last part"
     forbid reference Contoso.Outer<..>.Inner
