@@ -1,12 +1,12 @@
-reported IN001 (warning) (33,19): Report.Print() uses System.Console
+reported IN001 (warning) (33,19): Report.Print() uses Console
   33 |                 [|Console|].WriteLine("print");
      |                   ^^^^^^^
 
-reported IN001 (warning) (35,35): Report.Print() uses System.Console
+reported IN001 (warning) (35,35): Report.Print() uses Console
   35 |                 void Local() => [|Console|].WriteLine("local");
      |                                   ^^^^^^^
 
-reported IN001 (warning) (36,41): Report.Print() uses System.Console
+reported IN001 (warning) (36,41): Report.Print() uses Console
   36 |                 Action lambda = () => [|Console|].WriteLine("lambda");
      |                                         ^^^^^^^
 

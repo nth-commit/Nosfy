@@ -1,20 +1,20 @@
-reported RUN001 (warning) (34,53): Handler validates Contoso.OtherCommand but doesn't handle it
+reported RUN001 (warning) (34,53): Handler validates OtherCommand but doesn't handle it
   34 |         public class Handler : IHandler<Command>, [|IValidator<OtherCommand>|] { }
      |                                                     ^^^^^^^^^^^^^^^^^^^^^^^^
 
-reported RUN001 (warning) (36,61): Other validates Contoso.Command but doesn't handle it
+reported RUN001 (warning) (36,61): Other validates Command but doesn't handle it
   36 |         public class Other : IHandler<OtherCommand, int>, [|IValidator<Command>|] { }
      |                                                             ^^^^^^^^^^^^^^^^^^^
 
-reported RUN002 (warning) (58,36): Converter converts to Contoso.OtherCommand without validating it
+reported RUN002 (warning) (58,36): Converter converts to OtherCommand without validating it
   58 |         public class Converter : [|IConverter<Command, OtherCommand>|], IValidator<Command> { }
      |                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-reported RUN003 (warning) (78,36): Converter converts Contoso.OtherCommand without validating it
+reported RUN003 (warning) (78,36): Converter converts OtherCommand without validating it
   78 |         public class Converter : [|IConverter<Command, OtherCommand>|], IValidator<Command> { }
      |                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-reported RUN004 (warning) (98,31): Same pairs Contoso.Command with itself
+reported RUN004 (warning) (98,31): Same pairs Command with itself
   98 |         public class Same : [|IPair<Command, Command>|] { }
      |                               ^^^^^^^^^^^^^^^^^^^^^^^
 

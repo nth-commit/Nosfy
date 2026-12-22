@@ -2,15 +2,15 @@ reported NMV001 (warning) (40,57): <global namespace> writes nameof(Contoso) for
   40 |         [assembly: System.Reflection.AssemblyMetadata([|nameof(Contoso)|], "x")]
      |                                                         ^^^^^^^^^^^^^^^
 
-reported NMV001 (warning) (42,28): Uses writes nameof(Card) for Contoso.Card
+reported NMV001 (warning) (42,28): Uses writes nameof(Card) for Card
   42 |         [System.Obsolete([|nameof(Card)|])]
      |                            ^^^^^^^^^^^^
 
-reported NMV001 (warning) (45,35): Uses.Kind writes nameof(Number) for Contoso.Card.Number
+reported NMV001 (warning) (45,35): Uses.Kind writes nameof(Number) for Card.Number
   45 |             const string Kind = [|nameof(Card.Number)|];
      |                                   ^^^^^^^^^^^^^^^^^^^
 
-reported NMV001 (warning) (46,52): Uses.Run(int, string) writes nameof(Cash) for Contoso.Cash
+reported NMV001 (warning) (46,52): Uses.Run(int, string) writes nameof(Cash) for Cash
   46 |             string Run(int amount, string text = [|nameof(Cash)|]) => [|nameof(amount)|] + [|nameof(Box<int>)|];
      |                                                    ^^^^^^^^^^^^
 
@@ -18,7 +18,7 @@ reported NMV001 (warning) (46,73): Uses.Run(int, string) writes nameof(amount) f
   46 |             string Run(int amount, string text = [|nameof(Cash)|]) => [|nameof(amount)|] + [|nameof(Box<int>)|];
      |                                                                         ^^^^^^^^^^^^^^
 
-reported NMV001 (warning) (46,94): Uses.Run(int, string) writes nameof(Box) for Contoso.Box<int>
+reported NMV001 (warning) (46,94): Uses.Run(int, string) writes nameof(Box) for Box<int>
   46 |             string Run(int amount, string text = [|nameof(Cash)|]) => [|nameof(amount)|] + [|nameof(Box<int>)|];
      |                                                                                              ^^^^^^^^^^^^^^^^
 
@@ -26,7 +26,7 @@ reported NMV002 (warning) (62,50): A kind
   62 |         class Uses { string Run(int amount) => [|nameof(amount)|] + nameof(Contoso.Card); }
      |                                                  ^^^^^^^^^^^^^^
 
-reported NMV003 (warning) (71,40): Don't name Contoso.Card
+reported NMV003 (warning) (71,40): Don't name Card
   71 |         class Uses { string Run() => [|nameof(Contoso.Card)|] + nameof(Contoso.Cash) + nameof(System.Console); }
      |                                        ^^^^^^^^^^^^^^^^^^^^
 

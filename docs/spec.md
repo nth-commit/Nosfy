@@ -1920,14 +1920,14 @@ A message is a string with placeholders. Each placeholder has one meaning:
 | `{modifier}` | The flagged or required keyword | `modifier=K`, `access=A` |
 | `{file}` | The document's file name | `file=` |
 | `{from}`, `{to}` | A conversion's source and target types | `conversion` |
-| `{expected}` | What a `require` asks for: the name or file name that would pass, the keyword, the attribute, or the base type (in C# form when it is one name, as in `Contoso.IHandler<Contoso.Command, _>`, and otherwise its alternatives as written, joined by "or") | `require`, and the title of a fix derived from `forbid name_prefix` or `forbid name_suffix` |
+| `{expected}` | What a `require` asks for: the name or file name that would pass, the keyword, the attribute, or the base type (in C# form when it is one name, as in `IHandler<Command, _>`, and otherwise its alternatives as written, joined by "or"; either way each name without its namespace) | `require`, and the title of a fix derived from `forbid name_prefix` or `forbid name_suffix` |
 | `{name}` | The simple name of `{declaration}` or `{symbol}` | Every rule but `conversion`, `value` and `string_content` |
 | `{content}` | The flagged line, each hole as `{…}` | `string_content` |
 | `{base}` | The flagged base type, and the base-list entry when the type comes in through it | `forbid base`, `forbid counterpart` |
 | `{counterparts}` | The counterparts found, joined by ", ", or "none" | `require counterpart` |
 | `{$T}` | The type `$T` is bound to; for a counterpart, the declaration it belongs to | Effects that bind `$T` |
 
-`{symbol}`, `{declaration}`, `{member}`, `{from}`, `{to}` and `{$T}` write a symbol in full, as the C# compiler's messages do: `Contoso.App.Checkout.Total(Contoso.Infra.Store)`. A parameter, local or type parameter is written by its name.
+`{symbol}`, `{declaration}`, `{member}`, `{attribute}`, `{from}`, `{to}`, `{base}`, `{counterparts}`, `{$T}` and an `{expected}` the engine finds write a symbol in the C# compiler's short form: a type or member with its containing types and no namespace, as in `Checkout.Total(Store)` and `AgentSessionOutput.Table`. A namespace is written in full, an assembly by its name, and a parameter, local or type parameter by its name.
 
 Edge cases:
 

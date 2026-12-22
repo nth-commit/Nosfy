@@ -22,7 +22,7 @@ reported EFF005 (warning) (105,27): A kind on the clause's line, and filters und
  105 |             public Task [|Save|]() => Task.CompletedTask;
      |                           ^^^^
 
-reported EFF006 (warning) (126,38): Contoso.Cli.Program in the API
+reported EFF006 (warning) (126,38): Program in the API
  126 |                 public Contoso.Cli.[|Program|] Program() => null;
      |                                      ^^^^^^^
 

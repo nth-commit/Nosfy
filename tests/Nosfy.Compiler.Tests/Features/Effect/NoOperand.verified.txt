@@ -1,4 +1,4 @@
-reported NOP001 (warning) (33,38): Contoso.Domain.Order uses Contoso.Infrastructure.Store
+reported NOP001 (warning) (33,38): Order uses Store
   33 |                 public void Submit([|Store|] store) => store.Save();
      |                                      ^^^^^
 
@@ -10,7 +10,7 @@ reported NOP003 (warning) (77,50): 'not where' says which too
   77 |                 private Contoso.Infrastructure.[|Store|] _store;
      |                                                  ^^^^^
 
-reported NOP004 (warning) (96,44): System.DateTime is written to the console
+reported NOP004 (warning) (96,44): DateTime is written to the console
   96 |                 System.Console.WriteLine([|at|]);
      |                                            ^^
 

@@ -1,160 +1,160 @@
-reported REF001 (warning) (79,36): Contoso.App.Checkout uses Contoso.Infra.Store
+reported REF001 (warning) (79,36): Checkout uses Store
   79 |                 public int Total([|Store|] store)
      |                                    ^^^^^
 
-reported REF001 (warning) (81,40): Contoso.App.Checkout.Total(Contoso.Infra.Store) uses Contoso.Infra.Store.this[int]
+reported REF001 (warning) (81,40): Checkout.Total(Store) uses Store.this[int]
   81 |                     int first = store[|[0]|];
      |                                        ^^^
 
-reported REF001 (warning) (82,39): Contoso.App.Checkout.Total(Contoso.Infra.Store) uses Contoso.Infra.Store.this[int]
+reported REF001 (warning) (82,39): Checkout.Total(Store) uses Store.this[int]
   82 |                     int last = store[|[^1]|];
      |                                       ^^^^
 
-reported REF001 (warning) (83,23): Contoso.App.Checkout.Total(Contoso.Infra.Store) uses Contoso.Infra.Store
+reported REF001 (warning) (83,23): Checkout.Total(Store) uses Store
   83 |                     [|Store|] sum = store [|+|] store;
      |                       ^^^^^
 
-reported REF001 (warning) (83,45): Contoso.App.Checkout.Total(Contoso.Infra.Store) uses Contoso.Infra.Store.operator +(Contoso.Infra.Store, Contoso.Infra.Store)
+reported REF001 (warning) (83,45): Checkout.Total(Store) uses Store.operator +(Store, Store)
   83 |                     [|Store|] sum = store [|+|] store;
      |                                             ^
 
-reported REF001 (warning) (84,27): Contoso.App.Checkout.Total(Contoso.Infra.Store) uses Contoso.Infra.Store.operator +(Contoso.Infra.Store, Contoso.Infra.Store)
+reported REF001 (warning) (84,27): Checkout.Total(Store) uses Store.operator +(Store, Store)
   84 |                     sum [|+=|] store;
      |                           ^^
 
-reported REF001 (warning) (85,23): Contoso.App.Checkout.Total(Contoso.Infra.Store) uses Contoso.Infra.Store
+reported REF001 (warning) (85,23): Checkout.Total(Store) uses Store
   85 |                     [|Store|] negated = [|-|]store;
      |                       ^^^^^
 
-reported REF001 (warning) (85,43): Contoso.App.Checkout.Total(Contoso.Infra.Store) uses Contoso.Infra.Store.operator -(Contoso.Infra.Store)
+reported REF001 (warning) (85,43): Checkout.Total(Store) uses Store.operator -(Store)
   85 |                     [|Store|] negated = [|-|]store;
      |                                           ^
 
-reported REF001 (warning) (86,35): Contoso.App.Checkout.Total(Contoso.Infra.Store) uses Contoso.Infra.Store.implicit operator int(Contoso.Infra.Store)
+reported REF001 (warning) (86,35): Checkout.Total(Store) uses Store.implicit operator int(Store)
   86 |                     int count = [|store|];
      |                                   ^^^^^
 
-reported REF001 (warning) (87,45): Contoso.App.Checkout.Total(Contoso.Infra.Store) uses Contoso.Infra.Store.explicit operator string(Contoso.Infra.Store)
+reported REF001 (warning) (87,45): Checkout.Total(Store) uses Store.explicit operator string(Store)
   87 |                     string text = (string)[|store|];
      |                                             ^^^^^
 
-reported REF001 (warning) (102,46): Contoso.App.Checkout uses Contoso.Infra.Store
+reported REF001 (warning) (102,46): Checkout uses Store
  102 |                 public async Task<int> Run([|Store|] store)
      |                                              ^^^^^
 
-reported REF001 (warning) (105,23): Contoso.App.Checkout.Run(Contoso.Infra.Store) uses Contoso.Infra.Store.GetEnumerator()
+reported REF001 (warning) (105,23): Checkout.Run(Store) uses Store.GetEnumerator()
  105 |                     [|foreach|] (int item in store)
      |                       ^^^^^^^
 
-reported REF001 (warning) (110,43): Contoso.App.Checkout.Run(Contoso.Infra.Store) uses Contoso.Infra.Store.Deconstruct(out int, out int)
+reported REF001 (warning) (110,43): Checkout.Run(Store) uses Store.Deconstruct(out int, out int)
  110 |                     var (first, second) [|=|] store;
      |                                           ^
 
-reported REF001 (warning) (111,36): Contoso.App.Checkout.Run(Contoso.Infra.Store) uses Contoso.Infra.Store.GetAwaiter()
+reported REF001 (warning) (111,36): Checkout.Run(Store) uses Store.GetAwaiter()
  111 |                     int result = [|await|] store;
      |                                    ^^^^^
 
-reported REF001 (warning) (127,23): Contoso.App.Checkout.Fill() uses Contoso.Infra.Store
+reported REF001 (warning) (127,23): Checkout.Fill() uses Store
  127 |                     [|Store|] filled = new [|Store|] { [|1|], [|2|] };
      |                       ^^^^^
 
-reported REF001 (warning) (127,46): Contoso.App.Checkout.Fill() uses Contoso.Infra.Store
+reported REF001 (warning) (127,46): Checkout.Fill() uses Store
  127 |                     [|Store|] filled = new [|Store|] { [|1|], [|2|] };
      |                                              ^^^^^
 
-reported REF001 (warning) (127,58): Contoso.App.Checkout.Fill() uses Contoso.Infra.Store.Add(int)
+reported REF001 (warning) (127,58): Checkout.Fill() uses Store.Add(int)
  127 |                     [|Store|] filled = new [|Store|] { [|1|], [|2|] };
      |                                                          ^
 
-reported REF001 (warning) (127,65): Contoso.App.Checkout.Fill() uses Contoso.Infra.Store.Add(int)
+reported REF001 (warning) (127,65): Checkout.Fill() uses Store.Add(int)
  127 |                     [|Store|] filled = new [|Store|] { [|1|], [|2|] };
      |                                                                 ^
 
-reported REF001 (warning) (128,23): Contoso.App.Checkout.Fill() uses Contoso.Infra.Store
+reported REF001 (warning) (128,23): Checkout.Fill() uses Store
  128 |                     [|Store|] query = from item in filled [|where|] item > 0 [|select|] item + 1;
      |                       ^^^^^
 
-reported REF001 (warning) (128,61): Contoso.App.Checkout.Fill() uses Contoso.Infra.StoreQueries.Where(Contoso.Infra.Store, System.Func<int, bool>)
+reported REF001 (warning) (128,61): Checkout.Fill() uses StoreQueries.Where(Store, Func<int, bool>)
  128 |                     [|Store|] query = from item in filled [|where|] item > 0 [|select|] item + 1;
      |                                                             ^^^^^
 
-reported REF001 (warning) (128,80): Contoso.App.Checkout.Fill() uses Contoso.Infra.StoreQueries.Select(Contoso.Infra.Store, System.Func<int, int>)
+reported REF001 (warning) (128,80): Checkout.Fill() uses StoreQueries.Select(Store, Func<int, int>)
  128 |                     [|Store|] query = from item in filled [|where|] item > 0 [|select|] item + 1;
      |                                                                                ^^^^^^
 
-reported REF001 (warning) (129,23): Contoso.App.Checkout.Fill() uses Contoso.Infra.Store
+reported REF001 (warning) (129,23): Checkout.Fill() uses Store
  129 |                     [|Store|] collected = [|[1, 2]|];
      |                       ^^^^^
 
-reported REF001 (warning) (129,45): Contoso.App.Checkout.Fill() uses Contoso.Infra.Store.Store()
+reported REF001 (warning) (129,45): Checkout.Fill() uses Store.Store()
  129 |                     [|Store|] collected = [|[1, 2]|];
      |                                             ^^^^^^
 
-reported REF001 (warning) (130,43): Contoso.App.Checkout.Fill() uses Contoso.Infra.Store.Deconstruct(out int, out int)
+reported REF001 (warning) (130,43): Checkout.Fill() uses Store.Deconstruct(out int, out int)
  130 |                     return collected is [|(0, 0)|];
      |                                           ^^^^^^
 
-reported REF002 (warning) (170,23): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
+reported REF002 (warning) (170,23): Checkout.Run() uses Store
  170 |                     [|var|] store = Stores.Create();
      |                       ^^^
 
-reported REF002 (warning) (171,23): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
+reported REF002 (warning) (171,23): Checkout.Run() uses Store
  171 |                     [|var|] passed = Stores.[|Pass|](store);
      |                       ^^^
 
-reported REF002 (warning) (171,47): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
+reported REF002 (warning) (171,47): Checkout.Run() uses Store
  171 |                     [|var|] passed = Stores.[|Pass|](store);
      |                                               ^^^^
 
-reported REF002 (warning) (172,23): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
+reported REF002 (warning) (172,23): Checkout.Run() uses Store
  172 |                     [|var|] stores = [|new|][] { store, passed };
      |                       ^^^
 
-reported REF002 (warning) (172,40): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
+reported REF002 (warning) (172,40): Checkout.Run() uses Store
  172 |                     [|var|] stores = [|new|][] { store, passed };
      |                                        ^^^
 
-reported REF002 (warning) (173,23): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
+reported REF002 (warning) (173,23): Checkout.Run() uses Store
  173 |                     [|Store|] made = [|new|]();
      |                       ^^^^^
 
-reported REF002 (warning) (173,40): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
+reported REF002 (warning) (173,40): Checkout.Run() uses Store
  173 |                     [|Store|] made = [|new|]();
      |                                        ^^^
 
-reported REF002 (warning) (174,32): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
+reported REF002 (warning) (174,32): Checkout.Run() uses Store
  174 |                     foreach ([|var|] each in stores) { }
      |                                ^^^
 
-reported REF002 (warning) (190,39): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
+reported REF002 (warning) (190,39): Checkout.Run() uses Store
  190 |                     var store = new [|Store|]();
      |                                       ^^^^^
 
-reported REF002 (warning) (191,48): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
+reported REF002 (warning) (191,48): Checkout.Run() uses Store
  191 |                     var passed = Stores.Pass<[|Store|]>(store);
      |                                                ^^^^^
 
-reported REF002 (warning) (192,48): Contoso.App.Checkout.Run() uses Contoso.Infra.Store
+reported REF002 (warning) (192,48): Checkout.Run() uses Store
  192 |                     var stores = new[] { new [|Store|]() };
      |                                                ^^^^^
 
-reported REF002 (warning) (203,16): Contoso.App.Checkout uses Contoso.Infra.AuditAttribute
+reported REF002 (warning) (203,16): Checkout uses AuditAttribute
  203 |             [[|Audit|]]
      |                ^^^^^
 
-reported REF003 (warning) (238,43): Contoso.App.AuditedStore.AuditedStore() uses Contoso.Infra.Store.Store()
+reported REF003 (warning) (238,43): AuditedStore.AuditedStore() uses Store.Store()
  238 |                 public AuditedStore() : [|base|]() { }
      |                                           ^^^^
 
-reported REF003 (warning) (245,41): Contoso.App.Checkout.Run() uses Contoso.Infra.Store.Store()
+reported REF003 (warning) (245,41): Checkout.Run() uses Store.Store()
  245 |                     Store store = new [|Store|]();
      |                                         ^^^^^
 
-reported REF003 (warning) (246,36): Contoso.App.Checkout.Run() uses Contoso.Infra.Store.Store()
+reported REF003 (warning) (246,36): Checkout.Run() uses Store.Store()
  246 |                     Store made = [|new|]();
      |                                    ^^^
 
-reported REF003 (warning) (247,41): Contoso.App.Checkout.Run() uses Contoso.Infra.Store.Store()
+reported REF003 (warning) (247,41): Checkout.Run() uses Store.Store()
  247 |                     Store collected = [|[1, 2]|];
      |                                         ^^^^^^
 

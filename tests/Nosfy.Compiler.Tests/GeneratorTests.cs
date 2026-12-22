@@ -62,8 +62,8 @@ namespace Nosfy.Compiler.Tests
             Assert.Equal(
                 new[]
                 {
-                    "MIN002 (4,17) C.M() uses System.Console; write through ILogger instead",
-                    "MIN001 (4,44) System.DateTime.UtcNow reads the system clock; inject a TimeProvider instead",
+                    "MIN002 (4,17) C.M() uses Console; write through ILogger instead",
+                    "MIN001 (4,44) DateTime.UtcNow reads the system clock; inject a TimeProvider instead",
                 },
                 diagnostics.Select(d =>
                 {
@@ -120,7 +120,7 @@ namespace Nosfy.Compiler.Tests
             var diagnostics = await Analyze(analyzer, code);
 
             Assert.Equal(
-                new[] { "TIME1 (4,30) System.DateTime.Now is local time", "TIME1 (6,30) System.DateTime.Today is local time" },
+                new[] { "TIME1 (4,30) DateTime.Now is local time", "TIME1 (6,30) DateTime.Today is local time" },
                 diagnostics.Select(d =>
                 {
                     var start = d.Location.GetLineSpan().StartLinePosition;

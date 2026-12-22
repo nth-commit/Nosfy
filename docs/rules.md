@@ -46,14 +46,14 @@ Every rule is enabled by default. `.editorconfig` changes its severity like any 
 | `{modifier}` | `modifier=K` and `access=A` effects: the keyword |
 | `{file}` | `file=` effects: the document's file name |
 | `{from}`, `{to}` | Conversions: the value's type, and the type it converts to |
-| `{expected}` | What a `require` asks for: the name or file name that would pass (see [Names](names-and-files.md#expected)), the keyword, the attribute, or the base type, in C# form when it is one name, as in `Contoso.IHandler<Contoso.Command, _>`, and otherwise its alternatives as written, joined by "or", as in `Contoso.IHandler<_> or Contoso.IHandler<_, _>` |
+| `{expected}` | What a `require` asks for: the name or file name that would pass (see [Names](names-and-files.md#expected)), the keyword, the attribute, or the base type, in C# form when it is one name, as in `IHandler<Command, _>`, and otherwise its alternatives as written, joined by "or", as in `IHandler<_> or IHandler<_, _>`. Names are written without their namespace |
 | `{name}` | The simple name of `{declaration}` or `{symbol}`. Not for conversions, values or lines of string content |
 | `{content}` | `string_content`: the flagged line, each hole as `{…}` |
 | `{base}` | `forbid base` and `forbid counterpart`: the flagged base type, and the base-list entry when the type comes in through it |
 | `{counterparts}` | `require counterpart`: the counterparts found, joined by ", ", or "none" |
-| `{$T}` | For `require base` with a [type variable](#type-variables) `$T`: the type `$T` is bound to, in full. For a [counterpart](#counterparts): the declaration it belongs to |
+| `{$T}` | For `require base` with a [type variable](#type-variables) `$T`: the type `$T` is bound to. For a [counterpart](#counterparts): the declaration it belongs to |
 
-`{symbol}`, `{declaration}`, `{member}`, `{from}` and `{to}` write a symbol in full, as the C# compiler's own error messages do: `Contoso.App.Checkout.Total(Contoso.Infra.Store)`. A parameter, local or type parameter is written by its name alone.
+Placeholders write a symbol without its namespace, with its containing types, as in `Checkout.Total(Store)` and `AgentSessionOutput.Table`. A namespace is written in full, and a parameter, local or type parameter by its name alone.
 
 A placeholder the rule's effect has nothing for is an error, as `{symbol}` in a rule that flags modifiers. `{$T}` names a variable that the effect binds. Fix titles take the same placeholders.
 

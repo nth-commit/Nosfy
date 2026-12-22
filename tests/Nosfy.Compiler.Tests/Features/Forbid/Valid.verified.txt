@@ -30,11 +30,11 @@ reported FBD004 (warning) (76,67): An open generic: every construction
   76 |             public object M() => new System.Collections.Generic.[|List<int>|]();
      |                                                                   ^^^^^^^^^
 
-reported FBD005 (warning) (89,61): System.DateTime.Now is local time
+reported FBD005 (warning) (89,61): DateTime.Now is local time
   89 |             public System.DateTime A() => System.DateTime.[|Now|];
      |                                                             ^^^
 
-reported FBD005 (warning) (91,61): System.DateTime.Today is local time
+reported FBD005 (warning) (91,61): DateTime.Today is local time
   91 |             public System.DateTime D() => System.DateTime.[|Today|];
      |                                                             ^^^^^
 

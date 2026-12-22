@@ -1,4 +1,4 @@
-reported MSG001 (warning) (13,64): MSG001: Clock.Read() reads System.DateTime.Now (Now); {0} and { braces } stay as written
+reported MSG001 (warning) (13,64): MSG001: Clock.Read() reads DateTime.Now (Now); {0} and { braces } stay as written
   13 |             public System.DateTime Read() => System.DateTime.[|Now|];
      |                                                                ^^^
 

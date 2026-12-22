@@ -1,4 +1,4 @@
-reported LAY001 (warning) (17,61): System.DateTime.Now reads the clock
+reported LAY001 (warning) (17,61): DateTime.Now reads the clock
   17 |             public System.DateTime M() => System.DateTime.[|Now|];
      |                                                             ^^^
 

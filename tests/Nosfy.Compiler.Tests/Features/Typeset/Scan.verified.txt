@@ -1,4 +1,4 @@
-reported SCAN002 (warning) (136,21): System.Collections.Generic.List<Shop.Data.Customer> holds entities; use a projection
+reported SCAN002 (warning) (136,21): List<Customer> holds entities; use a projection
  136 |         class C { [|List<Shop.Data.Customer>|] customers; List<Shop.Text.Label> labels; }
      |                     ^^^^^^^^^^^^^^^^^^^^^^^^
 

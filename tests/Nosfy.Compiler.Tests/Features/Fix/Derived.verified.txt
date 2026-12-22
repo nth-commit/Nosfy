@@ -78,23 +78,23 @@ fixed DER002 (43,21): Seal Line
   43 |             class [|Line|] { }
      |                     ^^^^
 
-fixed DER003 (67,37): Make Contoso.Services.OrderService public
+fixed DER003 (67,37): Make OrderService public
   67 |             internal sealed class [|OrderService|] { }
      |                                     ^^^^^^^^^^^^
 
-fixed DER003 (69,28): Make Contoso.Services.LineService public
+fixed DER003 (69,28): Make LineService public
   69 |             static class [|LineService|] { }
      |                            ^^^^^^^^^^^
 
-fixed DER004 (88,32): Mark Contoso.Dtos.OrderDto [Serializable]
+fixed DER004 (88,32): Mark OrderDto [Serializable]
   88 |                 public class [|OrderDto|] { }
      |                                ^^^^^^^^
 
-fixed DER004 (91,32): Mark Contoso.Dtos.LineDto [Serializable]
+fixed DER004 (91,32): Mark LineDto [Serializable]
   91 |                 public class [|LineDto|] { }
      |                                ^^^^^^^
 
-fixed DER004 (111,28): Mark Contoso.Dtos.OrderDto [Serializable]
+fixed DER004 (111,28): Mark OrderDto [Serializable]
  111 |             public class [|OrderDto|] { }
      |                            ^^^^^^^^
 

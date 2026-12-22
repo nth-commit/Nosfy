@@ -573,7 +573,7 @@ namespace Nosfy.Engine
             var shown = new string[_types.Length];
             for (var i = 0; i < _types.Length; i++)
             {
-                shown[i] = _types[i]?.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat) ?? "";
+                shown[i] = _types[i] is { } type ? Shown.Name(type) : "";
             }
 
             return shown;

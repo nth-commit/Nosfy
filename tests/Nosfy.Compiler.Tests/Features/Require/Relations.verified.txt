@@ -6,43 +6,43 @@ reported REL001 (warning) (54,24): WrongInterface must implement Requests.IHandl
   54 |         public class [|WrongInterface|] : IValidator<Command>, System.IDisposable
      |                        ^^^^^^^^^^^^^^
 
-reported REL002 (warning) (86,24): QueryHandler must implement Contoso.Requests.IHandler<Contoso.Requests.Command>
+reported REL002 (warning) (86,24): QueryHandler must implement IHandler<Command>
   86 |         public class [|QueryHandler|] : IHandler<Query> { }
      |                        ^^^^^^^^^^^^
 
-reported REL003 (warning) (101,24): SqlConnection must implement System.IDisposable
+reported REL003 (warning) (101,24): SqlConnection must implement IDisposable
  101 |         public class [|SqlConnection|] { }
      |                        ^^^^^^^^^^^^^
 
-reported REL003 (warning) (103,25): RecordConnection must implement System.IDisposable
+reported REL003 (warning) (103,25): RecordConnection must implement IDisposable
  103 |         public record [|RecordConnection|];
      |                         ^^^^^^^^^^^^^^^^
 
-reported REL003 (warning) (105,25): ValueConnection must implement System.IDisposable
+reported REL003 (warning) (105,25): ValueConnection must implement IDisposable
  105 |         public struct [|ValueConnection|] { }
      |                         ^^^^^^^^^^^^^^^
 
-reported REL003 (warning) (107,28): IConnection must implement System.IDisposable
+reported REL003 (warning) (107,28): IConnection must implement IDisposable
  107 |         public interface [|IConnection|] { }
      |                            ^^^^^^^^^^^
 
-reported REL004 (warning) (144,24): OrderAggregate must derive from Contoso.Domain.AggregateRoot
+reported REL004 (warning) (144,24): OrderAggregate must derive from AggregateRoot
  144 |         public class [|OrderAggregate|] { }
      |                        ^^^^^^^^^^^^^^
 
-reported REL004 (warning) (146,24): CustomerAggregate must derive from Contoso.Domain.AggregateRoot
+reported REL004 (warning) (146,24): CustomerAggregate must derive from AggregateRoot
  146 |         public class [|CustomerAggregate|] : Entity { }
      |                        ^^^^^^^^^^^^^^^^^
 
-reported REL004 (warning) (148,32): InvoiceAggregate must derive from Contoso.Domain.AggregateRoot
+reported REL004 (warning) (148,32): InvoiceAggregate must derive from AggregateRoot
  148 |         public partial class [|InvoiceAggregate|] { }
      |                                ^^^^^^^^^^^^^^^^
 
-reported REL005 (warning) (173,25): Order must derive from Contoso.Domain.Event
+reported REL005 (warning) (173,25): Order must derive from Event
  173 |         public record [|Order|];
      |                         ^^^^^
 
-reported REL006 (warning) (190,28): Contoso.Data.Reader must implement System.IDisposable
+reported REL006 (warning) (190,28): Reader must implement IDisposable
  190 |             public class [|Reader|] { }
      |                            ^^^^^^
 
@@ -50,15 +50,15 @@ reported REL007 (warning) (209,24): OnlyValidates must implement Handler
  209 |         public class [|OnlyValidates|] : IValidator<Command> { }
      |                        ^^^^^^^^^^^^^
 
-reported REL008 (warning) (225,32): Contoso.Data.Reader must implement System.IDisposable
+reported REL008 (warning) (225,32): Reader must implement IDisposable
  225 |                 public class [|Reader|] { }
      |                                ^^^^^^
 
-reported REL008 (warning) (239,32): Contoso.Data.Reader must be 'sealed'
+reported REL008 (warning) (239,32): Reader must be 'sealed'
  239 |                 public class [|Reader|] : System.IDisposable
      |                                ^^^^^^
 
-reported REL008 (warning) (249,37): Contoso.Data.Reader must implement System.IDisposable
+reported REL008 (warning) (249,37): Reader must implement IDisposable
  249 |                 public sealed class Reader { }
      |                                     ^^^^^^
 

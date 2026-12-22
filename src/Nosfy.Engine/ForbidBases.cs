@@ -34,13 +34,13 @@ namespace Nosfy.Engine
                     }
 
                     var (location, entry) = EntryBringing(symbol, forbidden, context.Compilation, context.CancellationToken);
-                    var shown = forbidden.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+                    var shown = Shown.Name(forbidden);
                     if (entry != null && !SymbolEqualityComparer.Default.Equals(entry, forbidden))
                     {
-                        shown += ", through " + entry.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+                        shown += ", through " + Shown.Name(entry);
                     }
 
-                    context.ReportDiagnostic(DiagnosticArguments.Create(@case.Descriptor, location ?? symbol.Locations[0], @case.Number, symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat), shown, DescribeSite(symbol), name: DiagnosticArguments.NameOf(symbol)));
+                    context.ReportDiagnostic(DiagnosticArguments.Create(@case.Descriptor, location ?? symbol.Locations[0], @case.Number, Shown.Name(symbol), shown, DescribeSite(symbol), name: DiagnosticArguments.NameOf(symbol)));
                     break;
                 }
             }

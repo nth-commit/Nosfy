@@ -6,7 +6,7 @@ reported REQ001 (warning) (47,28): Outer.InnerHandler must be 'sealed'
   47 |             public class [|InnerHandler|] : IHandler { }
      |                            ^^^^^^^^^^^^
 
-reported REQ002 (warning) (84,31): Contoso.Orders.Order.Ship() needs [Contoso.Annotations.AuditAttribute]
+reported REQ002 (warning) (84,31): Order.Ship() needs [AuditAttribute]
   84 |                 public void [|Ship|]() { }
      |                               ^^^^
 

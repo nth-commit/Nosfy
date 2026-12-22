@@ -107,7 +107,7 @@ namespace Nosfy.Engine
             return reported;
         }
 
-        private static string Display(ISymbol symbol) => symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+        private static string Display(ISymbol symbol) => Shown.Name(symbol);
 
         private sealed class CounterpartRule
         {
@@ -141,7 +141,7 @@ namespace Nosfy.Engine
                 Number = number;
                 Descriptor = descriptor;
                 Require = effect.Require;
-                Expected = effect.Expected;
+                Expected = Shown.Written(effect.Expected, compilation);
                 Counterpart = counterpart;
                 Owner = owner;
                 _variable = effect.Variable;

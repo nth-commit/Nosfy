@@ -6,7 +6,7 @@ warning NOSFY005 (68,22): 'custom=IsTaskType' runs on every reference in the pro
   68 |         where custom=IsTaskType
      |                      ^^^^^^^^^^
 
-reported CUS001 (warning) (60,44): Contoso.Orders.Orders.Reorder() calls Contoso.Orders.Orders.Place(int, int, int, int), which has more than three parameters
+reported CUS001 (warning) (60,44): Orders.Reorder() calls Orders.Place(int, int, int, int), which has more than three parameters
   60 |                 public void Reorder() => [|Place|](1, 2, 3, 4);
      |                                            ^^^^^
 
@@ -26,7 +26,7 @@ reported CUS002 (warning) (78,51): Task types stay out of the domain
   78 |                 public [|Task<int>|] Count() => [|Task|].FromResult(0);
      |                                                   ^^^^
 
-reported CUS003 (warning) (108,28): string.Trim() returns a new string, and Contoso.Orders.Names.Clean(string) discards it
+reported CUS003 (warning) (108,28): string.Trim() returns a new string, and Names.Clean(string) discards it
  108 |                     name.[|Trim|]();
      |                            ^^^^
 

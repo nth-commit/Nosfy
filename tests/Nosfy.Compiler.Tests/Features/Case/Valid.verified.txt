@@ -1,32 +1,32 @@
-reported CAS001 (warning) (22,53): System.Console.WriteLine(string?) writes a string; use ILogger.LogInformation
+reported CAS001 (warning) (22,53): Console.WriteLine(string?) writes a string; use ILogger.LogInformation
   22 |                 public void M() => System.Console.[|WriteLine|]("x");
      |                                                     ^^^^^^^^^
 
-reported CAS001 (warning) (29,51): System.Console.WriteLine(int) writes to the console; use ILogger
+reported CAS001 (warning) (29,51): Console.WriteLine(int) writes to the console; use ILogger
   29 |                 public void M() => System.Console.WriteLine(42);
      |                                                   ^^^^^^^^^
 
-reported CAS001 (warning) (41,38): System.Console.WriteLine(int) writes to the console; use ILogger
+reported CAS001 (warning) (41,38): Console.WriteLine(int) writes to the console; use ILogger
   41 |                     System.Console.[|WriteLine|](42);
      |                                      ^^^^^^^^^
 
-reported CAS001 (warning) (42,38): System.Console.Write(string?) writes to the console; use ILogger
+reported CAS001 (warning) (42,38): Console.Write(string?) writes to the console; use ILogger
   42 |                     System.Console.[|Write|]("x");
      |                                      ^^^^^
 
-reported CAS001 (warning) (50,51): System.Console.WriteLine(string?) writes a string; use ILogger.LogInformation
+reported CAS001 (warning) (50,51): Console.WriteLine(string?) writes a string; use ILogger.LogInformation
   50 |                 public void M() => System.Console.WriteLine("x");
      |                                                   ^^^^^^^^^
 
-reported CAS002 (warning) (66,55): Contoso.Domain.Order.Forget() uses System.IO.File in the domain
+reported CAS002 (warning) (66,55): Order.Forget() uses File in the domain
   66 |                     public void Forget() => System.IO.File.[|Delete|]("order.json");
      |                                                       ^^^^
 
-reported CAS002 (warning) (66,62): Contoso.Domain.Order.Forget() deletes a file; only Contoso.Infrastructure may
+reported CAS002 (warning) (66,62): Order.Forget() deletes a file; only Contoso.Infrastructure may
   66 |                     public void Forget() => System.IO.File.[|Delete|]("order.json");
      |                                                              ^^^^^^
 
-reported CAS002 (warning) (91,56): Contoso.Domain.Order.Saved() uses System.IO.File in the domain
+reported CAS002 (warning) (91,56): Order.Saved() uses File in the domain
   91 |                     public bool Saved() => System.IO.[|File|].Exists("order.json");
      |                                                        ^^^^
 
@@ -42,19 +42,19 @@ reported CAS003 (warning) (121,14): OldOrder is an obsolete type; delete it inst
  121 |             [System.Obsolete]
      |              ^^^^^^^^^^^^^^^
 
-reported CAS004 (warning) (138,62): A query of System.Linq.IQueryable<int> is enumerated synchronously as System.Collections.Generic.IEnumerable<int>
+reported CAS004 (warning) (138,62): A query of IQueryable<int> is enumerated synchronously as IEnumerable<int>
  138 |                 public List<int> M(IQueryable<int> q) => q.[|ToList|]();
      |                                                              ^^^^^^
 
-reported CAS004 (warning) (147,54): System.Linq.IQueryable<int>.Count<int>() runs the query synchronously
+reported CAS004 (warning) (147,54): IQueryable<int>.Count<int>() runs the query synchronously
  147 |                 public int M(IQueryable<int> q) => q.Count();
      |                                                      ^^^^^
 
-reported CAS004 (warning) (160,56): System.Linq.IQueryable<int>.Count<int>() runs the query synchronously
+reported CAS004 (warning) (160,56): IQueryable<int>.Count<int>() runs the query synchronously
  160 |                 public int M(IQueryable<int> q) => q.[|Count|]();
      |                                                        ^^^^^
 
-reported CAS004 (warning) (170,60): A query of System.Linq.IQueryable<int> is enumerated synchronously as System.Collections.Generic.IEnumerable<int>
+reported CAS004 (warning) (170,60): A query of IQueryable<int> is enumerated synchronously as IEnumerable<int>
  170 |                 public List<int> M(IQueryable<int> q) => q.ToList();
      |                                                            ^^^^^^
 
@@ -62,7 +62,7 @@ reported CAS005 (warning) (182,16): OldOrder is marked obsolete
  182 |             [[|System.Obsolete|]]
      |                ^^^^^^^^^^^^^^^
 
-reported CAS005 (warning) (182,23): System.ObsoleteAttribute is referenced
+reported CAS005 (warning) (182,23): ObsoleteAttribute is referenced
  182 |             [[|System.Obsolete|]]
      |                       ^^^^^^^^
 
@@ -70,7 +70,7 @@ reported CAS005 (warning) (191,14): OldOrder is marked obsolete
  191 |             [System.[|Obsolete|]]
      |              ^^^^^^^^^^^^^^^^^
 
-reported CAS005 (warning) (191,23): System.ObsoleteAttribute is referenced
+reported CAS005 (warning) (191,23): ObsoleteAttribute is referenced
  191 |             [System.[|Obsolete|]]
      |                       ^^^^^^^^
 

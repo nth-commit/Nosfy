@@ -68,7 +68,7 @@ namespace Nosfy.Engine
                     }
 
                     var type = (@case.Returns ? SymbolPredicate.Returned(symbol) : SymbolPredicate.Held(symbol)).FirstOrDefault();
-                    var shown = type?.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat) ?? written.ToString();
+                    var shown = type != null ? Shown.Name(type) : written.ToString();
                     context.ReportDiagnostic(DiagnosticArguments.Create(@case.Descriptor, written.GetLocation(), @case.Number, DescribeDeclaration(symbol), shown, DescribeSite(symbol), @case.Require ? @case.Target : "", symbol.Name));
                     break;
                 }

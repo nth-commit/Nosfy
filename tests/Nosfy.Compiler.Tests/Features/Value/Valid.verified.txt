@@ -1,28 +1,28 @@
-reported VAL001 (warning) (38,44): Contoso.Order is an entity; write its ID instead
+reported VAL001 (warning) (38,44): Order is an entity; write its ID instead
   38 |                 System.Console.WriteLine([|order|]);
      |                                            ^^^^^
 
-reported VAL001 (warning) (39,44): Contoso.Order is an entity; write its ID instead
+reported VAL001 (warning) (39,44): Order is an entity; write its ID instead
   39 |                 System.Console.WriteLine([|Order.Load()|]);
      |                                            ^^^^^^^^^^^^
 
-reported VAL001 (warning) (40,44): Contoso.Draft is an entity; write its ID instead
+reported VAL001 (warning) (40,44): Draft is an entity; write its ID instead
   40 |                 System.Console.WriteLine([|new Draft()|]);
      |                                            ^^^^^^^^^^^
 
-reported VAL001 (warning) (41,44): Contoso.Order is an entity; write its ID instead
+reported VAL001 (warning) (41,44): Order is an entity; write its ID instead
   41 |                 System.Console.WriteLine([|(Order)item|]);
      |                                            ^^^^^^^^^^^
 
-reported VAL002 (warning) (75,38): Contoso.Order in the web layer
+reported VAL002 (warning) (75,38): Order in the web layer
   75 |                     var customer = [|order|].Customer;
      |                                      ^^^^^
 
-reported VAL002 (warning) (76,30): Contoso.Order in the web layer
+reported VAL002 (warning) (76,30): Order in the web layer
   76 |                     return [|_order|].Id + [|this._order|].Id;
      |                              ^^^^^^
 
-reported VAL002 (warning) (76,46): Contoso.Order in the web layer
+reported VAL002 (warning) (76,46): Order in the web layer
   76 |                     return [|_order|].Id + [|this._order|].Id;
      |                                              ^^^^^^^^^^^
 

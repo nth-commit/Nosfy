@@ -1,4 +1,4 @@
-reported FIL001 (warning) (16,24): Contoso.Orders.OrderService is in Service.cs; declare it in OrderService.cs
+reported FIL001 (warning) (16,24): OrderService is in Service.cs; declare it in OrderService.cs
   16 |         public class [|OrderService|] { }
      |                        ^^^^^^^^^^^^
 

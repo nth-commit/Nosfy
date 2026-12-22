@@ -81,7 +81,7 @@ namespace Nosfy.Engine
                     }
 
                     var site = DescribeSite(model.GetEnclosingSymbol(at.SpanStart, cancellationToken));
-                    context.ReportDiagnostic(DiagnosticArguments.Create(@case.Descriptor, at.GetLocation(), @case.Number, type.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat), "", site));
+                    context.ReportDiagnostic(DiagnosticArguments.Create(@case.Descriptor, at.GetLocation(), @case.Number, Shown.Name(type), "", site));
                     break;
                 }
             }

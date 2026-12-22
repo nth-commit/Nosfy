@@ -209,11 +209,11 @@ namespace Nosfy.Engine
                         case RequireBase requireBase when !requireBase.Type.CandidatesIn(binding).IsNone:
                             if (requireBase.Variables.IsEmpty)
                             {
-                                requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireBase.Declaration.Bind(binding), SymbolPredicate.Base(requireBase.Type).Bind(binding), requireBase.Target));
+                                requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireBase.Declaration.Bind(binding), SymbolPredicate.Base(requireBase.Type).Bind(binding), Shown.Written(requireBase.Target, binding.Compilation)));
                             }
                             else if (RequireCase.Bindings(binding, requireBase.Bindings) is { } bindings)
                             {
-                                requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireBase.Declaration.Bind(binding), SymbolPredicate.Base(requireBase.Type).BindVariables(binding), requireBase.Target, requireBase.Variables, bindings));
+                                requireCases.Add(new RequireCase(i + 1, @case.Descriptor, requireBase.Declaration.Bind(binding), SymbolPredicate.Base(requireBase.Type).BindVariables(binding), Shown.Written(requireBase.Target, binding.Compilation), requireBase.Variables, bindings));
                             }
 
                             break;
@@ -266,7 +266,7 @@ namespace Nosfy.Engine
                         // A forbidden type the compilation can't have is never written; a required one still reports.
                         case DeclaredType declaredType when declaredType.Require || !declaredType.Type.CandidatesIn(binding).IsNone:
                             var held = declaredType.Returns ? SymbolPredicate.Returns(declaredType.Type) : SymbolPredicate.ValueType(declaredType.Type);
-                            typeCases.Add(new DeclaredTypeCase(i + 1, @case.Descriptor, declaredType.Declaration.Bind(binding), held.Bind(binding), declaredType.Returns, declaredType.Require, declaredType.Target, declaredType.Declaration.CandidatesIn(binding).Kinds));
+                            typeCases.Add(new DeclaredTypeCase(i + 1, @case.Descriptor, declaredType.Declaration.Bind(binding), held.Bind(binding), declaredType.Returns, declaredType.Require, Shown.Written(declaredType.Target, binding.Compilation), declaredType.Declaration.CandidatesIn(binding).Kinds));
                             break;
                     }
                 }
@@ -499,7 +499,7 @@ namespace Nosfy.Engine
                         var match = rule.Cases.FirstOrDefault(c => token.IsKind(c.Kind) && c.Declaration(symbol, symbol, null, Place.Of(token.SyntaxTree)));
                         if (match != null)
                         {
-                            display ??= symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+                            display ??= Shown.Name(symbol);
                             site ??= DescribeSite(symbol);
                             context.ReportDiagnostic(DiagnosticArguments.Create(match.Descriptor, token.GetLocation(), match.Number, display, match.Keyword, site, name: DiagnosticArguments.NameOf(symbol)));
                         }
@@ -530,8 +530,8 @@ namespace Nosfy.Engine
                     continue;
                 }
 
-                var target = match.Keyword ?? match.Target ?? match.Types[0].ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
-                display ??= symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+                var target = match.Keyword ?? match.Target ?? Shown.Name(match.Types[0]);
+                display ??= Shown.Name(symbol);
                 site ??= DescribeSite(symbol);
                 if (match.HasVariables)
                 {
@@ -709,7 +709,7 @@ namespace Nosfy.Engine
         private static string DescribeDeclaration(ISymbol symbol) => symbol switch
         {
             IParameterSymbol or ILocalSymbol or ITypeParameterSymbol or IRangeVariableSymbol => symbol.Name,
-            _ => symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat),
+            _ => Shown.Name(symbol),
         };
 
         /// <summary>
@@ -798,8 +798,8 @@ namespace Nosfy.Engine
                 // An assembly's display string carries its version and key; its name is enough.
                 var display = declaration is IAssemblySymbol assembly
                     ? assembly.Name
-                    : declaration.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
-                var target = type.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+                    : Shown.Name(declaration);
+                var target = Shown.Name(type);
                 var site = declaration is IAssemblySymbol ? display : DescribeSite(declaration);
                 context.ReportDiagnostic(DiagnosticArguments.Create(match.Descriptor, attribute.GetLocation(), match.Number, display, target, site, name: declaration is IAssemblySymbol ? display : DiagnosticArguments.NameOf(declaration)));
             }
@@ -1249,8 +1249,8 @@ namespace Nosfy.Engine
                     }
 
                     site ??= DescribeSite(model.GetEnclosingSymbol(at.SpanStart, cancellationToken));
-                    var from = source.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
-                    var to = target.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+                    var from = Shown.Name(source);
+                    var to = Shown.Name(target);
                     context.ReportDiagnostic(DiagnosticArguments.Create(@case.Descriptor, location, @case.Number, from, to, site));
                     break;
                 }
@@ -1507,7 +1507,7 @@ namespace Nosfy.Engine
                     }
 
                     site ??= DescribeSite(model.GetEnclosingSymbol(at.SpanStart, cancellationToken));
-                    var display = match.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+                    var display = Shown.Name(match);
                     report(DiagnosticArguments.Create(@case.Descriptor, location, @case.Number, display, display, site, name: DiagnosticArguments.NameOf(match)));
                     matched = true;
                     break;
@@ -1559,7 +1559,7 @@ namespace Nosfy.Engine
                 symbol = associated;
             }
 
-            return symbol?.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat) ?? "<unknown>";
+            return symbol != null ? Shown.Name(symbol) : "<unknown>";
         }
 
         /// <summary>A rule's `forbid attribute` cases, bound to a compilation.</summary>
