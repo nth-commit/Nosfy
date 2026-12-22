@@ -42,8 +42,12 @@ error NOSFY003 (58,13): '{count}' prints how many declarations a 'forbid multipl
   58 |     message "{declaration} is one of {count}"
      |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-error NOSFY003 (67,9): A 'forbid multiple' rule has no fix of its own; write the fix's actions on lines under 'fix'
-  67 |     fix "Remove it"
+error NOSFY003 (66,12): 'by' takes a property, as in 'by JobType', or a property and one property of the object it builds, as in 'by Config.Key'
+  66 |         by Config.Routing.Key
+     |            ^^^^^^^^^^^^^^^^^^
+
+error NOSFY003 (72,9): A 'forbid multiple' rule has no fix of its own; write the fix's actions on lines under 'fix'
+  72 |     fix "Remove it"
      |         ^^^^^^^^^^^
 
 No analyzer generated.

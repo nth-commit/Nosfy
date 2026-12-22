@@ -6,6 +6,10 @@ prelude ```
     namespace Contoso
     {
         public interface IJob { int Kind { get; } }
+
+        public record JobConfig { public string Key { get; init; } = ""; public string Name => Key; }
+
+        public interface IConfigured { JobConfig Config { get; } }
     }
     ```
 
@@ -18,5 +22,29 @@ rule MUP001 "An unknown property"
         namespace Contoso
         {
             public sealed class Job : IJob { public int Kind => 1; }
+        }
+        ```
+
+rule MUP002 "A member the object doesn't have"
+    forbid multiple class
+        where base=Contoso.IConfigured
+        by Config.Keys
+
+    nonexample ```
+        namespace Contoso
+        {
+            public sealed class Job : IConfigured { public JobConfig Config => new() { Key = "a" }; }
+        }
+        ```
+
+rule MUP003 "A member that can't be set"
+    forbid multiple class
+        where base=Contoso.IConfigured
+        by Config.Name
+
+    nonexample ```
+        namespace Contoso
+        {
+            public sealed class Job : IConfigured { public JobConfig Config => new() { Key = "a" }; }
         }
         ```

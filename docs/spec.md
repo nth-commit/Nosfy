@@ -1139,8 +1139,9 @@ rule UPS0803 "Each session output has one view"
 
 - Without `by`, the assembly is one group: `forbid multiple class` with `where base=Contoso.IClock` allows one clock.
 - `by base=C` groups by the types C's variables bind to among a declaration's base types, at any depth (section 5.4.6). With several variables, the group is the tuple of their types. `_` leaves a position out of the group. A declaration C doesn't hold for joins no group.
-- `by P` groups by the constant value of the declaration's property P (section 5.4.6).
+- `by P` groups by the constant value of the declaration's property P, and `by P.Q` by the constant that P's object initializer assigns to Q (section 5.4.6).
 - A declaration in several groups, as a class implementing `IConverter<A, B>` and `IConverter<A, C>`, is counted in each. It never clashes with itself. A partial type counts once.
+- In a rule with cases, each case groups on its own, unlike other effects, where the first case that reports does. A template that shares its key with one template and its type with another is reported by both cases.
 - Referenced assemblies and generated code don't count.
 - `{declaration}` prints the reported declaration, `{others}` the group's other declarations, sorted and joined by ", ", `{count}` how many the group has, and `{$T}` the type a variable binds to for the group. With `by P`, `{key}` prints the value: an enum member as `Type.Member`, a string in quotes.
 - There is no derived fix, and no fix of its own on the effect line.
@@ -1317,13 +1318,18 @@ forbid multiple class
 forbid multiple class|struct|record
     where base=Api.Domain.Jobs.IJob not modifier=abstract
     by JobType
+
+forbid multiple class|record
+    where base=Contoso.ITemplate not modifier=abstract
+    by Config.WorkflowKey
 ```
 
 `by` groups the declarations of a `forbid multiple`. It takes one test on its own line, and an effect has at most one `by`.
 
 - **`by base=C`:** C is one type, by its name, with type variables among its type arguments. The variables are the group, and `by` is the only clause that binds them. `_` leaves a position out. A test without a variable is an error that suggests leaving out `by`.
 - **`by P`:** P is a property's name. P is looked up on the declaration, its base types, and the interfaces it implements, explicitly or implicitly, including a default implementation. The value is the compile-time constant P's declaration gives: an expression body, a `get` with an expression body or one `return`, or an initializer, on the declaration or its nearest base. Values compare by their string form, and enum members by value, so two names for one value share a group. A declaration where P has no constant value joins no group.
-- The example runner checks that some type in the examples has a property named P, and reports NOSFY011 when none does.
+- **`by P.Q`:** P is found, and its expression read, as for `by P`. When that expression is an object creation, as in `new() { Key = "a" }` or `new Config { Key = "a" }`, and its initializer assigns Q a constant, the group is that constant, compared as for `by P`. Otherwise the declaration joins no group: a creation without an initializer or without `Q =`, a value that isn't constant, or Q set through a constructor argument. A path of three names or more is an error.
+- The example runner checks that some type in the examples has a property named P, and reports NOSFY011 when none does. For `by P.Q`, Q must be a settable property of the type of such a P, or it is NOSFY011 at Q.
 - `by` with a selector's name, as in `by Handler`, is an error: a selector has no variables.
 - `by` under any other effect is an error.
 

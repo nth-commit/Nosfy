@@ -380,11 +380,13 @@ rule UPS0803 "Each session output has one view"
 | No `by` | The assembly is one group: `forbid multiple class` with `where base=Contoso.IClock` allows one clock |
 | `by base=C` | The types C's variables bind to among a declaration's base types. `by base=IConverter<$From, $To>` allows one converter per pair, and `by base=IConverter<$From, _>` one per source type |
 | `by P` | The constant value of the declaration's property P, as in `by JobType` |
+| `by P.Q` | The constant that P's object initializer assigns to Q, as in `by Config.WorkflowKey` for `Config => new() { WorkflowKey = "orders" }` |
 
 - `{declaration}` prints the reported declaration, `{others}` the rest of its group, `{count}` the group's size, `{$T}` the type a variable binds to, and `{key}` the value of `by P`.
 - With `by base=C`, the diagnostic is at the base-list entry that brings C in. Otherwise it is at the identifier. The group's other declarations are additional locations.
-- A declaration in two groups is counted in each, and never clashes with itself. A partial type counts once. Referenced assemblies and generated code don't count.
-- `by P` finds P on the declaration, its base types or an interface it implements, a default implementation included. The value is the constant from an expression body, a `get` with an expression body or one `return`, or an initializer. Enum members compare by value. A declaration where P has no constant value joins no group.
+- A declaration in two groups is counted in each, and never clashes with itself. A partial type counts once.
+- Each [case](#cases) groups on its own, so one rule can have a case `by Config.Key` and a case `by Config.Type`, and a declaration can be reported by both. Referenced assemblies and generated code don't count.
+- `by P` finds P on the declaration, its base types or an interface it implements, a default implementation included. The value is the constant from an expression body, a `get` with an expression body or one `return`, or an initializer. Enum members compare by value. A declaration where P has no constant value joins no group. `by P.Q` reads `Q = …` in the initializer of the object P's expression creates, and a declaration without a constant there joins no group.
 - `by` binds the type variables. No `where` line may use one (NOSFY002). `by` takes one test, and an effect has one `by`.
 - `forbid multiple class` alone is an error, since it reports any second class. `require multiple` is an error: use `require counterpart` for at least one.
 - There's no derived fix. Like `require counterpart`, it reports at the end of a compilation unless [live analysis](integration.md#live-analysis) is on.

@@ -1,69 +1,93 @@
-reported MUL001 (warning) (50,53): GetOrder has 2 handlers: GetOrderHandler and Handlers
-  50 |             public sealed class GetOrderHandler : [|IRequestHandler<GetOrder, int>|] { }
+reported MUL001 (warning) (66,53): GetOrder has 2 handlers: GetOrderHandler and Handlers
+  66 |             public sealed class GetOrderHandler : [|IRequestHandler<GetOrder, int>|] { }
      |                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-reported MUL001 (warning) (51,46): GetOrder has 2 handlers: Handlers and GetOrderHandler
-  51 |             public sealed class Handlers : [|IRequestHandler<GetOrder, int>|], IRequestHandler<GetLine, int> { }
+reported MUL001 (warning) (67,46): GetOrder has 2 handlers: Handlers and GetOrderHandler
+  67 |             public sealed class Handlers : [|IRequestHandler<GetOrder, int>|], IRequestHandler<GetLine, int> { }
      |                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-reported MUL001 (warning) (62,53): GetOrder has 2 handlers: GetOrderHandler and CachedGetOrderHandler
-  62 |             public sealed class GetOrderHandler : [|HandlerBase<GetOrder>|] { }
+reported MUL001 (warning) (78,53): GetOrder has 2 handlers: GetOrderHandler and CachedGetOrderHandler
+  78 |             public sealed class GetOrderHandler : [|HandlerBase<GetOrder>|] { }
      |                                                     ^^^^^^^^^^^^^^^^^^^^^
 
-reported MUL001 (warning) (63,67): GetOrder has 2 handlers: CachedGetOrderHandler and GetOrderHandler
-  63 |             public sealed partial class CachedGetOrderHandler : [|IRequestHandler<GetOrder, int>|] { }
+reported MUL001 (warning) (79,67): GetOrder has 2 handlers: CachedGetOrderHandler and GetOrderHandler
+  79 |             public sealed partial class CachedGetOrderHandler : [|IRequestHandler<GetOrder, int>|] { }
      |                                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-reported MUL002 (warning) (91,35): SystemClock is one of 2 clocks, with FakeClock
-  91 |             public sealed class [|SystemClock|] : IClock { }
+reported MUL002 (warning) (107,35): SystemClock is one of 2 clocks, with FakeClock
+ 107 |             public sealed class [|SystemClock|] : IClock { }
      |                                   ^^^^^^^^^^^
 
-reported MUL002 (warning) (92,35): FakeClock is one of 2 clocks, with SystemClock
-  92 |             public sealed class [|FakeClock|] : IClock { }
+reported MUL002 (warning) (108,35): FakeClock is one of 2 clocks, with SystemClock
+ 108 |             public sealed class [|FakeClock|] : IClock { }
      |                                   ^^^^^^^^^
 
-reported MUL003 (warning) (113,49): IntToString converts int to string, as OtherIntToString does
- 113 |             public sealed class IntToString : [|IConverter<int, string>|], IConverter<int, long> { }
+reported MUL003 (warning) (129,49): IntToString converts int to string, as OtherIntToString does
+ 129 |             public sealed class IntToString : [|IConverter<int, string>|], IConverter<int, long> { }
      |                                                 ^^^^^^^^^^^^^^^^^^^^^^^
 
-reported MUL003 (warning) (114,54): OtherIntToString converts int to string, as IntToString does
- 114 |             public sealed class OtherIntToString : [|IConverter<int, string>|] { }
+reported MUL003 (warning) (130,54): OtherIntToString converts int to string, as IntToString does
+ 130 |             public sealed class OtherIntToString : [|IConverter<int, string>|] { }
      |                                                      ^^^^^^^^^^^^^^^^^^^^^^^
 
-reported MUL004 (warning) (128,49): IntToString converts from int, as IntToBool does
- 128 |             public sealed class IntToString : [|IConverter<int, string>|] { }
+reported MUL004 (warning) (144,49): IntToString converts from int, as IntToBool does
+ 144 |             public sealed class IntToString : [|IConverter<int, string>|] { }
      |                                                 ^^^^^^^^^^^^^^^^^^^^^^^
 
-reported MUL004 (warning) (129,47): IntToBool converts from int, as IntToString does
- 129 |             public sealed class IntToBool : [|IConverter<int, bool>|] { }
+reported MUL004 (warning) (145,47): IntToBool converts from int, as IntToString does
+ 145 |             public sealed class IntToBool : [|IConverter<int, bool>|] { }
      |                                               ^^^^^^^^^^^^^^^^^^^^^
 
-reported MUL005 (warning) (151,35): Program is one of 2 entry points
- 151 |             public sealed class [|Program|]
+reported MUL005 (warning) (167,35): Program is one of 2 entry points
+ 167 |             public sealed class [|Program|]
      |                                   ^^^^^^^
 
-reported MUL005 (warning) (154,38): Program.Main() is one of 2 entry points
- 154 |                 public static void [|Main|]() { }
+reported MUL005 (warning) (170,38): Program.Main() is one of 2 entry points
+ 170 |                 public static void [|Main|]() { }
      |                                      ^^^^
 
-reported MUL006 (warning) (169,35): SyncJob uses the job type JobType.Sync, as CopyJob, OtherSyncJob does
- 169 |             public sealed class [|SyncJob|] : IJob
+reported MUL006 (warning) (185,35): SyncJob uses the job type JobType.Sync, as CopyJob, OtherSyncJob does
+ 185 |             public sealed class [|SyncJob|] : IJob
      |                                   ^^^^^^^
 
-reported MUL006 (warning) (174,35): CopyJob uses the job type JobType.Copy, as OtherSyncJob, SyncJob does
- 174 |             public sealed class [|CopyJob|] : IJob
+reported MUL006 (warning) (190,35): CopyJob uses the job type JobType.Copy, as OtherSyncJob, SyncJob does
+ 190 |             public sealed class [|CopyJob|] : IJob
      |                                   ^^^^^^^
 
-reported MUL006 (warning) (179,35): OtherSyncJob uses the job type JobType.Sync, as CopyJob, SyncJob does
- 179 |             public sealed class [|OtherSyncJob|] : JobBase
+reported MUL006 (warning) (195,35): OtherSyncJob uses the job type JobType.Sync, as CopyJob, SyncJob does
+ 195 |             public sealed class [|OtherSyncJob|] : JobBase
      |                                   ^^^^^^^^^^^^
 
-reported MUL007 (warning) (218,35): First is named "default", as Second is
- 218 |             public sealed class [|First|] : INamed { }
+reported MUL007 (warning) (234,35): First is named "default", as Second is
+ 234 |             public sealed class [|First|] : INamed { }
      |                                   ^^^^^
 
-reported MUL007 (warning) (219,35): Second is named "default", as First is
- 219 |             public sealed class [|Second|] : INamed { }
+reported MUL007 (warning) (235,35): Second is named "default", as First is
+ 235 |             public sealed class [|Second|] : INamed { }
      |                                   ^^^^^^
 
-Examples: 12 passed, 0 failed.
+reported MUL008 (warning) (254,28): 2 templates have the key "same": A and B
+ 254 |             public class [|A|] : ITemplate
+     |                            ^
+
+reported MUL008 (warning) (259,29): 2 templates have the key "same": B and A
+ 259 |             public record [|B|] : ITemplate
+     |                             ^
+
+reported MUL009 (warning) (306,28): A uses the channel Channel.Email, as B does
+ 306 |             public class [|A|] : ITemplate
+     |                            ^
+
+reported MUL009 (warning) (311,28): B uses the channel Channel.Push, as A does
+ 311 |             public class [|B|] : ITemplate
+     |                            ^
+
+reported MUL010 (warning) (341,32): A has the type "same", as B does
+ 341 |                 public class [|A|] : ITemplate
+     |                                ^
+
+reported MUL010 (warning) (346,32): B has the type "same", as A does
+ 346 |                 public class [|B|] : ITemplate
+     |                                ^
+
+Examples: 16 passed, 0 failed.

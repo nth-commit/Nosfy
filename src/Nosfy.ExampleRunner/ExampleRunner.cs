@@ -282,14 +282,19 @@ namespace Nosfy.ExampleRunner
             /// <paramref name="resolvedSelectors"/>. A selector's own names are reported where the
             /// selector is written.
             /// </returns>
-            /// <summary>The property a `forbid multiple` groups by with `by P` must be a property of some type in the examples.</summary>
+            /// <summary>
+            /// The property a `forbid multiple` groups by with `by P` must be a property of some type
+            /// in the examples. With `by P.Q`, Q must be a settable property of the type of such a P.
+            /// </summary>
             private bool CheckProperty(ExampleSetup setup, BoundRuleSet ruleSet, BoundEffect effect)
             {
-                if (effect is not BoundForbidMultiple { Property: { } property } multiple)
+                if (effect is not BoundForbidMultiple { Property: { } path } multiple)
                 {
                     return true;
                 }
 
+                var names = path.Split('.');
+                var found = new List<IPropertySymbol>();
                 var pending = new Stack<INamespaceOrTypeSymbol>();
                 pending.Push(setup.Compilation.GlobalNamespace);
                 while (pending.Count > 0)
@@ -301,14 +306,39 @@ namespace Nosfy.ExampleRunner
                             pending.Push(container);
                         }
 
-                        if (member is IPropertySymbol { IsIndexer: false } found && (found.Name == property || found.Name.EndsWith("." + property, StringComparison.Ordinal)))
+                        if (member is IPropertySymbol { IsIndexer: false } property && (property.Name == names[0] || property.Name.EndsWith("." + names[0], StringComparison.Ordinal)))
                         {
-                            return true;
+                            found.Add(property);
                         }
                     }
                 }
 
-                Fail(multiple.PropertySpan, NameId, $"No type in {Where(ruleSet.Examples)} has a property named '{property}'; 'by' takes the name of a property the counted declarations have");
+                if (found.Count == 0)
+                {
+                    Fail(new TextSpan(multiple.PropertySpan.Start, names[0].Length), NameId, $"No type in {Where(ruleSet.Examples)} has a property named '{names[0]}'; 'by' takes the name of a property the counted declarations have");
+                    return false;
+                }
+
+                if (names.Length < 2)
+                {
+                    return true;
+                }
+
+                static IEnumerable<ITypeSymbol> WithBases(ITypeSymbol type)
+                {
+                    for (var current = type; current != null; current = current.BaseType)
+                    {
+                        yield return current;
+                    }
+                }
+
+                if (found.Any(p => WithBases(p.Type).Any(t => t.GetMembers(names[1]).OfType<IPropertySymbol>().Any(q => !q.IsIndexer && q.SetMethod != null))))
+                {
+                    return true;
+                }
+
+                var types = string.Join(", ", found.Select(p => p.Type.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat)).Distinct().OrderBy(t => t, StringComparer.Ordinal));
+                Fail(new TextSpan(multiple.PropertySpan.End - names[1].Length, names[1].Length), NameId, $"'{names[0]}' is a {types}, which has no settable property named '{names[1]}'; 'by {names[0]}.Q' takes a property its initializer sets");
                 return false;
             }
 

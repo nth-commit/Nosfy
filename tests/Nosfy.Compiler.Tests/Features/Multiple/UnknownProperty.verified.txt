@@ -1,5 +1,13 @@
-error NOSFY011 (15,12): No type in the examples' references (net8.0) or preludes has a property named 'Kinds'; 'by' takes the name of a property the counted declarations have
-  15 |         by Kinds
+error NOSFY011 (19,12): No type in the examples' references (net8.0) or preludes has a property named 'Kinds'; 'by' takes the name of a property the counted declarations have
+  19 |         by Kinds
      |            ^^^^^
+
+error NOSFY011 (31,19): 'Config' is a JobConfig, which has no settable property named 'Keys'; 'by Config.Q' takes a property its initializer sets
+  31 |         by Config.Keys
+     |                   ^^^^
+
+error NOSFY011 (43,19): 'Config' is a JobConfig, which has no settable property named 'Name'; 'by Config.Q' takes a property its initializer sets
+  43 |         by Config.Name
+     |                   ^^^^
 
 Examples: 0 passed, 0 failed.

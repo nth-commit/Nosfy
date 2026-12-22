@@ -60,6 +60,11 @@ rule MUI011 "'{count}' outside 'multiple'"
     forbid base Contoso.IJob
         on class
 
+rule MUI012 "A path of three names"
+    forbid multiple class
+        where base=Contoso.IJob
+        by Config.Routing.Key
+
 rule MUI013 "No fix of its own"
     forbid multiple class
         where base=Contoso.IJob

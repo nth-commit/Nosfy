@@ -566,7 +566,7 @@ namespace Nosfy.Compiler.Binding
             var propertySpan = default(TextSpan);
             if (clauses.Bys.FirstOrDefault() is { Filter: { } filter } by)
             {
-                const string Takes = "'by' takes a test with type variables, as in 'by base=Contoso.IHandler<$T, _>', or a property's name, as in 'by JobType'";
+                const string Takes = "'by' takes a test with type variables, as in 'by base=Contoso.IHandler<$T, _>', or a property's name, as in 'by JobType' or 'by Config.Key'";
                 var uses = TypeVariables.In(filter.Node);
                 switch (filter.Choice?.Value)
                 {
@@ -580,6 +580,20 @@ namespace Nosfy.Compiler.Binding
                         {
                             property = single.Text;
                             propertySpan = single.Span;
+                        }
+
+                        break;
+                    // `by P.Q`: Q's value in the object P's declaration builds.
+                    case NosfyGrammar.NameTestSyntax { Parameters: null, Pattern: { PatternParts: { Count: > 1 } path } pattern }
+                        when path.All(part => part.Choice is NosfyGrammar.NamePartSyntax { Identifier: { } name, GenericSuffix: null } && name.Text != "_"):
+                        if (path.Count > 2)
+                        {
+                            problems.Add(Error(filter.Node.Span, "'by' takes a property, as in 'by JobType', or a property and one property of the object it builds, as in 'by Config.Key'"));
+                        }
+                        else
+                        {
+                            property = string.Join(".", path.Select(part => part.Choice is NosfyGrammar.NamePartSyntax { Identifier: { } name } ? name.Text : ""));
+                            propertySpan = pattern.Node.Span;
                         }
 
                         break;

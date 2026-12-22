@@ -3,7 +3,8 @@ target "net8.0"
 // 'forbid multiple D' counts the source declarations D and the unindented 'where' lines match.
 // Without 'by', the assembly is one group. 'by base=C' groups them by the types C's variables
 // bind to among their base types, and '_' leaves a position out of the key. 'by P' groups them
-// by the constant value of their property P. Each declaration of a group of two or more is
+// by the constant value of their property P, and 'by P.Q' by the constant P's object initializer
+// assigns to Q. Each declaration of a group of two or more is
 // reported, at the base-list entry that brings C in for 'by base=', else at its identifier.
 
 prelude ```
@@ -25,6 +26,21 @@ prelude ```
         public interface INamed
         {
             string Name => "default";
+        }
+
+        public enum Channel { Email, Sms, Push = 0 }
+
+        public record TemplateConfig
+        {
+            public string Key { get; init; } = "";
+            public string Type { get; init; } = "";
+            public Channel Channel { get; init; }
+            public bool Enabled { get; init; }
+        }
+
+        public interface ITemplate
+        {
+            static abstract TemplateConfig Config { get; }
         }
 
         public abstract class JobBase : IJob
@@ -224,3 +240,112 @@ rule MUL007 "Each name once"
             }
         }
         ```
+
+rule MUL008 "Each template has its own key"
+    message "{count} templates have the key {key}: {declaration} and {others}"
+
+    forbid multiple class|record
+        where base=Contoso.ITemplate not modifier=abstract
+        by Config.Key
+
+    example "target-typed and named creations, in a body and a getter" ```
+        namespace Contoso
+        {
+            public class [|A|] : ITemplate
+            {
+                public static TemplateConfig Config => new() { Key = "same", Enabled = true };
+            }
+
+            public record [|B|] : ITemplate
+            {
+                public static TemplateConfig Config { get { return new TemplateConfig { Key = "same" }; } }
+            }
+
+            public class C : ITemplate
+            {
+                public static TemplateConfig Config => new() { Key = "other" };
+            }
+        }
+        ```
+
+    nonexample "a key that isn't a constant, and a creation without the key" ```
+        namespace Contoso
+        {
+            public class A : ITemplate
+            {
+                public static TemplateConfig Config => new() { Key = System.Guid.NewGuid().ToString() };
+            }
+
+            public class B : ITemplate
+            {
+                public static TemplateConfig Config => new() { Key = System.Guid.NewGuid().ToString() };
+            }
+
+            public class C : ITemplate
+            {
+                public static TemplateConfig Config => new() { Enabled = true };
+            }
+
+            public class D : ITemplate
+            {
+                public static TemplateConfig Config => new() { Enabled = true };
+            }
+        }
+        ```
+
+rule MUL009 "Each template has its own channel"
+    message "{declaration} uses the channel {key}, as {others} does"
+
+    forbid multiple class
+        where base=Contoso.ITemplate
+        by Config.Channel
+
+    example "enum members compare by value" ```
+        namespace Contoso
+        {
+            public class [|A|] : ITemplate
+            {
+                public static TemplateConfig Config => new() { Channel = Channel.Email };
+            }
+
+            public class [|B|] : ITemplate
+            {
+                public static TemplateConfig Config => new() { Channel = Channel.Push };
+            }
+
+            public class C : ITemplate
+            {
+                public static TemplateConfig Config => new() { Channel = Channel.Sms };
+            }
+        }
+        ```
+
+rule MUL010 "Each template has its own key and type"
+    case
+        message "{declaration} has the key {key}, as {others} does"
+
+        forbid multiple class
+            where base=Contoso.ITemplate
+            by Config.Key
+
+    case
+        message "{declaration} has the type {key}, as {others} does"
+
+        forbid multiple class
+            where base=Contoso.ITemplate
+            by Config.Type
+
+        example "each case groups on its own, and 'Type' is a name like any other" ```
+            namespace Contoso
+            {
+                public class [|A|] : ITemplate
+                {
+                    public static TemplateConfig Config => new() { Type = "same", Key = "a" };
+                }
+
+                public class [|B|] : ITemplate
+                {
+                    public static TemplateConfig Config => new() { Type = "same", Key = "b" };
+                }
+            }
+            ```

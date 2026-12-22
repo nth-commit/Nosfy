@@ -30,7 +30,11 @@ namespace Nosfy.Engine
             }
         }
 
-        /// <summary>Of a rule's cases, the first whose declaration test holds and that gives the symbol a key takes it.</summary>
+        /// <summary>
+        /// Each case groups on its own: a declaration joins the groups of every case whose
+        /// declaration test holds and that gives it a key, so one rule can flag a shared key in one
+        /// case and a shared type in another.
+        /// </summary>
         private static void AnalyzeMultiple(SymbolAnalysisContext context, MultipleRule[] rules, bool live)
         {
             var symbol = context.Symbol;
@@ -64,8 +68,6 @@ namespace Nosfy.Engine
                     {
                         @case.Table.Add(symbol, keys);
                     }
-
-                    break;
                 }
             }
         }
@@ -141,6 +143,7 @@ namespace Nosfy.Engine
             private readonly TypeArguments? _arguments;
             private readonly bool _byBase;
             private readonly string? _property;
+            private readonly string? _member;
             private MultipleTable? _live;
 
             private MultipleCase(int number, DiagnosticDescriptor descriptor, SymbolTest declaration, ForbidMultiple effect, ImmutableArray<INamedTypeSymbol> targets, TypeArguments? arguments)
@@ -152,7 +155,10 @@ namespace Nosfy.Engine
                 _targets = targets;
                 _arguments = arguments;
                 _byBase = effect.KeyReference != null;
-                _property = effect.Property;
+                // `by P.Q`: P, and Q in the object P's declaration builds.
+                var dot = effect.Property?.IndexOf('.') ?? -1;
+                _property = dot < 0 ? effect.Property : effect.Property!.Substring(0, dot);
+                _member = dot < 0 ? null : effect.Property!.Substring(dot + 1);
             }
 
             public int Number { get; }
@@ -272,7 +278,7 @@ namespace Nosfy.Engine
             {
                 for (var property = FindProperty(type, _property!); property != null; property = property.OverriddenProperty)
                 {
-                    if (ConstantOf(property, compilation, cancellationToken) is { } value)
+                    if (ConstantOf(property, _member, compilation, cancellationToken) is { } value)
                     {
                         return new MultipleKey(value.Id, new[] { value.Shown }, type.Locations[0]);
                     }
@@ -316,11 +322,12 @@ namespace Nosfy.Engine
 
             /// <summary>
             /// The compile-time constant a property's declaration gives: an expression body, a `get`
-            /// with an expression body or one `return`, or an initializer. Values compare by their
-            /// string form, and an enum's by its value; {key} prints an enum member by its name and
-            /// a string in quotes.
+            /// with an expression body or one `return`, or an initializer. With <paramref name="member"/>,
+            /// that expression is an object creation, and the constant is the one its initializer
+            /// assigns to the member. Values compare by their string form, and an enum's by its
+            /// value; {key} prints an enum member by its name and a string in quotes.
             /// </summary>
-            private static (string Id, string Shown)? ConstantOf(IPropertySymbol property, Compilation compilation, CancellationToken cancellationToken)
+            private static (string Id, string Shown)? ConstantOf(IPropertySymbol property, string? member, Compilation compilation, CancellationToken cancellationToken)
             {
                 foreach (var reference in property.DeclaringSyntaxReferences)
                 {
@@ -339,6 +346,15 @@ namespace Nosfy.Engine
                         continue;
                     }
 
+                    if (member != null)
+                    {
+                        expression = Assigned(expression, member);
+                        if (expression == null)
+                        {
+                            return null;
+                        }
+                    }
+
                     var model = compilation.GetSemanticModel(expression.SyntaxTree);
                     var constant = model.GetConstantValue(expression, cancellationToken);
                     if (!constant.HasValue || constant.Value is not { } value)
@@ -348,13 +364,41 @@ namespace Nosfy.Engine
 
                     var id = value.GetType().Name + ":" + Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture);
                     var shown = value is string text ? "\"" + text + "\""
-                        : model.GetSymbolInfo(expression, cancellationToken).Symbol is IFieldSymbol { ContainingType.TypeKind: TypeKind.Enum } member ? Display(member)
+                        : model.GetSymbolInfo(expression, cancellationToken).Symbol is IFieldSymbol { ContainingType.TypeKind: TypeKind.Enum } enumMember ? Display(enumMember)
                         : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? "";
                     return (id, shown);
                 }
 
                 return null;
             }
+        }
+
+        /// <summary>
+        /// The value an object creation's initializer assigns to <paramref name="member"/>, as in
+        /// `new() { Key = "a" }`; null for any other expression, or when the initializer doesn't
+        /// assign it.
+        /// </summary>
+        private static ExpressionSyntax? Assigned(ExpressionSyntax expression, string member)
+        {
+            while (expression is ParenthesizedExpressionSyntax parenthesized)
+            {
+                expression = parenthesized.Expression;
+            }
+
+            if (expression is not BaseObjectCreationExpressionSyntax { Initializer: { } initializer } || !initializer.IsKind(SyntaxKind.ObjectInitializerExpression))
+            {
+                return null;
+            }
+
+            foreach (var item in initializer.Expressions)
+            {
+                if (item is AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: var name } } assignment && name == member)
+                {
+                    return assignment.Right;
+                }
+            }
+
+            return null;
         }
 
         /// <summary>The groups of one `forbid multiple` case: by key, each declaration with its place in the group.</summary>
