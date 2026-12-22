@@ -266,7 +266,7 @@ Some mistakes aren't caught:
 - A glob is checked only when one `assembly` provides everything it can match, as with `Orders.Legacy.**`. `Contoso.**.Infrastructure` may match in any project, so it isn't checked.
 - A promise is never checked if no project has the assembly's name, or if the project doesn't reference the analyzers.
 
-An example is ordinary C#, so it can't use a type that only an `assembly` provides. Add a stub for the types that examples use. The analyzer still checks the rule's name in the real project.
+An example may use names that only an `assembly` provides: the runner writes stubs for them from the example's code and the rules' names. A stub's shape is a guess, so write a prelude where the shape matters to the rule. The analyzer still checks the rule's name in the real project. See [Stubs for provided names](docs/examples.md#stubs-for-provided-names).
 
 See [Files and layout](docs/files.md#packages) and [Conditions](docs/conditions.md#name-resolution).
 

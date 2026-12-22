@@ -1,0 +1,27 @@
+// Names no assembly provides still fail, on the default target too, beside ones it does.
+assembly "Contoso.Orders"
+    provides Contoso.Orders.**
+
+rule STU001 "Delete orders through the service"
+    forbid reference Contoso.Orders.Repo.Delete
+
+    example ```
+        class Cleaner
+        {
+            void Clean(Contoso.Orders.Repo repo, Contoso.Billing.Invoice invoice) => repo.[|Delete|](invoice);
+        }
+        ```
+
+    example "a chain takes its type from the rule's name" ```
+        class Cleaner
+        {
+            void Clean(Contoso.Orders.Repo repo) => repo.Find(1).[|Delete|]();
+        }
+        ```
+
+    nonexample "on netstandard2.0, a chain no rule names ends in object" ```
+        class Cleaner
+        {
+            void Clean(Contoso.Orders.Repo repo) => repo.Find(1).Close();
+        }
+        ```

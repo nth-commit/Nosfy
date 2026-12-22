@@ -1,0 +1,13 @@
+error CS0234 (11,58): STU001 example: The type or namespace name 'Billing' does not exist in the namespace 'Contoso' (are you missing an assembly reference?)
+  11 |             void Clean(Contoso.Orders.Repo repo, Contoso.Billing.Invoice invoice) => repo.[|Delete|](invoice);
+     |                                                          ^^^^^^^
+
+error CS1061 (25,66): STU001 nonexample "on netstandard2.0, a chain no rule names ends in object": 'object' does not contain a definition for 'Close' and no accessible extension method 'Close' accepting a first argument of type 'object' could be found (are you missing a using directive or an assembly reference?)
+  25 |             void Clean(Contoso.Orders.Repo repo) => repo.Find(1).Close();
+     |                                                                  ^^^^^
+
+reported STU001 (warning) (18,68): Delete orders through the service
+  18 |             void Clean(Contoso.Orders.Repo repo) => repo.Find(1).[|Delete|]();
+     |                                                                    ^^^^^^
+
+Examples: 1 passed, 2 failed.

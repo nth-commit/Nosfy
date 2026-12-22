@@ -116,10 +116,26 @@ After a rule set builds, `build/Nosfy.targets` runs `Nosfy.ExampleRunner` over e
 1. The [packages](files.md#packages) restore for the file's `target`. A package that doesn't is reported at its line under NuGet's own `NU` ID.
 2. The preludes compile against the reference assemblies of the file's `target` and the packages' assemblies. Their C# errors are reported at their place in the `.nosfy` file, under their own `CS` IDs.
 3. Every name a selector, typeset or rule mentions resolves in that compilation. A name that doesn't is NOSFY011, unless an [`assembly`](files.md#assemblies) provides it. The runner resolves names with the engine's own resolver, so it matches what the analyzer does.
-4. The examples run. A rule's examples run only once the rule's own names resolve. A selector's or typeset's examples, and those of every selector, typeset and rule that uses it, run only once its names resolve. A failing example is NOSFY010, at the code its check is about: a missed mark, an unexpected report or a declaration matched wrongly, or at the example's line when there is none.
+4. The examples run. A rule's examples run only once the rule's own names resolve. An example that uses provided names nothing declares compiles a second time, with [stubs](#stubs-for-provided-names) for them. A selector's or typeset's examples, and those of every selector, typeset and rule that uses it, run only once its names resolve. A failing example is NOSFY010, at the code its check is about: a missed mark, an unexpected report or a declaration matched wrongly, or at the example's line when there is none.
 
 The runner prints problems in MSBuild's error format, at their exact place in the `.nosfy` file. That includes C# errors in preludes, examples and fix templates, which keep their own `CS` IDs. The runner runs only on files the compiler accepted.
 
 The language server runs one file's examples the same way on request, from an editor's Run command, without a build: it builds the file's analyzer in memory. See [Language server](architecture.md#language-server).
 
 Set `RunRuleExamples=false` to skip the runner. The runner reruns only when a `.nosfy` file or the rule set's assembly changes. It restores a file's packages only when their target or list changed since the last restore.
+
+## Stubs for provided names
+
+An example may use a name that an [`assembly`](files.md#assemblies) provides and that neither the preludes nor the example declare. The runner writes a stub for it, compiles the stubs as an assembly of that name, and compiles the example again with it. A name that no `assembly` provides stays a C# error.
+
+The runner finds every stub in one walk over the example's first compilation, so an example compiles at most twice. C# reports nothing about a member of a type it couldn't find, so the walk tracks which expressions have a stub's type:
+
+- A name in a type's place is a class. It is an interface after the first entry of a base list, in a struct's or interface's base list, or first in a class's when it reads as `IName`. A name in `[ ]` is an attribute class, with a constructor for its arguments and a property for each named one. `new X(…)` adds a constructor.
+- `x.M(…)` on a stub adds a method, with a parameter for each argument's type, and `x.P` a property. A member reached through the type's name is static. A call with no receiver, in a class whose base class is a stub, adds a method to the base. An `override` adds a virtual method to override.
+- A member's type comes from where its value goes: a declared local, an assignment, a `return` (T of an async method's `Task<T>`), a condition, or the parameter a call takes there. When the code uses a member after it, as `.Total`, the type is the one stub that has that member, or the one provided type the rules name it under, as `Contoso.Orders.Order.Total`. A call whose value is dropped returns `void`.
+- A member whose type nothing shows is `dynamic`, which ends a chain of member accesses: members after it compile with no symbol. A target without `Microsoft.CSharp`, as `netstandard2.0`, gets `object`, and a member after it is a C# error.
+- A dotted name in code, as `Contoso.Orders.Repo.Shared.Delete()`, is a type up to the longest part that is already a stub, or that the rules name, or name a member of that the code uses after it. Otherwise it is a type up to its last part before the member. A dotted name used as a value, as `Contoso.Orders.Clock.Now` passed to a call, ends in a member, since a type is no value.
+
+A fix runs where the provided names of both its blocks have stubs, so a template may name what only the `becomes` block uses.
+
+A stub is a guess. A rule that depends on a type's exact shape, as `is=struct`, `base` or a property's type, needs a prelude, whose declarations come first. An assembly that a named prelude declares gets no stubs. A name in an example that no rule mentions is not checked in the real project.

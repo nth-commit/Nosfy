@@ -156,6 +156,7 @@ namespace Nosfy.ExampleRunner
             private readonly CancellationToken _cancellationToken;
             private int _passed;
             private int _failed;
+            private BoundRuleSet? _ruleSet;
 
             /// <param name="compileOnly">Compiles each example's blocks and stops there; see <see cref="CompileFileAsync"/>.</param>
             public FileRun(ExampleRunner runner, string path, SourceText source, bool compileOnly = false, CancellationToken cancellationToken = default)
@@ -180,6 +181,7 @@ namespace Nosfy.ExampleRunner
 
             private async Task RunAsync(NosfyGrammar.FileSyntax syntax, BoundRuleSet ruleSet, PackageResolution packages)
             {
+                _ruleSet = ruleSet;
                 foreach (var error in packages.Errors)
                 {
                     Fail(PackageSpan(ruleSet.Examples.Packages, error), error.Id, error.Message);
@@ -831,10 +833,18 @@ namespace Nosfy.ExampleRunner
                 var tree = ExampleSetup.Parse(marked.Code, path ?? "Example.cs");
                 var compilation = setup.Compilation.AddSyntaxTrees(tree);
                 var allowed = todoRule == null ? null : TodoErrors(tree, todoRule);
-                var errors = compilation.GetDiagnostics()
+                List<Diagnostic> Errors(CSharpCompilation c) => c.GetDiagnostics()
                     .Where(d => d.Severity == DiagnosticSeverity.Error)
                     .Where(d => allowed == null || d.Location.SourceTree != tree || !allowed(d))
                     .ToList();
+                var errors = Errors(compilation);
+
+                // Names an `assembly` provides get stubs, found in one walk; one more compilation checks the example with them.
+                if (errors.Count > 0 && StubsFor(compilation, tree) is { IsEmpty: false } stubs)
+                {
+                    compilation = setup.Compilation.AddReferences(stubs).AddSyntaxTrees(tree);
+                    errors = Errors(compilation);
+                }
                 foreach (var error in errors)
                 {
                     var span = setup.PreludeOf(error.Location.SourceTree) is { } prelude
@@ -844,6 +854,39 @@ namespace Nosfy.ExampleRunner
                 }
 
                 return errors.Count == 0 ? (compilation, tree, marked) : null;
+            }
+
+            /// <summary>
+            /// Stub assemblies for the provided names an example uses and its compilation doesn't
+            /// declare. An assembly that a named prelude declares gets none: the prelude is its source.
+            /// </summary>
+            private ImmutableArray<MetadataReference> StubsFor(CSharpCompilation compilation, SyntaxTree tree) =>
+                _ruleSet is { Assemblies.IsEmpty: false } ruleSet
+                    ? ProvidedStubs.For(
+                        compilation,
+                        tree,
+                        ruleSet.Assemblies,
+                        ruleSet.Examples.Preludes.Select(p => p.AssemblyName).OfType<string>(),
+                        ruleSet.Provided)
+                    : ImmutableArray<MetadataReference>.Empty;
+
+            /// <summary>
+            /// The stubs a fix's workspace references: one set for its first block and its `becomes`
+            /// block, since the fix may write names, as a template's, that only the second uses.
+            /// </summary>
+            private ImmutableArray<MetadataReference> StubsFor(ExampleSetup setup, params (string Code, string Path)[] blocks)
+            {
+                if (_ruleSet is not { Assemblies.IsEmpty: false } ruleSet)
+                {
+                    return ImmutableArray<MetadataReference>.Empty;
+                }
+
+                var failing = blocks
+                    .Select(block => ExampleSetup.Parse(block.Code, block.Path))
+                    .Select(tree => (Compilation: setup.Compilation.AddSyntaxTrees(tree), Tree: tree))
+                    .Where(block => block.Compilation.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error))
+                    .ToList();
+                return ProvidedStubs.For(failing, ruleSet.Assemblies, ruleSet.Examples.Preludes.Select(p => p.AssemblyName).OfType<string>(), ruleSet.Provided, out _);
             }
 
             /// <summary>
@@ -1034,7 +1077,8 @@ namespace Nosfy.ExampleRunner
                 }
 
                 var marked = Markup.Parse(before.Text);
-                var (result, resultPath, offered, error) = await ApplyFixAsync(_runner._workspaceHost, setup, id, caseNumber, fixNumber, analyzers, provider, marked.Code, path ?? "Example.cs");
+                var stubs = StubsFor(setup, (marked.Code, path ?? "Example.cs"), (example.After!.Value.Text, example.AfterPath?.Text ?? path ?? "Example.cs"));
+                var (result, resultPath, offered, error) = await ApplyFixAsync(_runner._workspaceHost, setup, stubs, id, caseNumber, fixNumber, analyzers, provider, marked.Code, path ?? "Example.cs");
                 var tree = ExampleSetup.Parse(marked.Code, path ?? "Example.cs");
                 foreach (var (span, title) in offered)
                 {
@@ -1086,6 +1130,7 @@ namespace Nosfy.ExampleRunner
             private static async Task<(string? Code, string? Path, List<(TextSpan Span, string Title)> Offered, string? Error)> ApplyFixAsync(
                 HostServices host,
                 ExampleSetup setup,
+                ImmutableArray<MetadataReference> stubs,
                 string id,
                 int? caseNumber,
                 int fixNumber,
@@ -1105,7 +1150,7 @@ namespace Nosfy.ExampleRunner
                     compilationOptions: compilation.Options.WithSpecificDiagnosticOptions(
                         new Dictionary<string, ReportDiagnostic> { [id] = ReportDiagnostic.Warn }),
                     parseOptions: ExampleSetup.ParseOptions,
-                    metadataReferences: compilation.References));
+                    metadataReferences: compilation.References.Concat(stubs)));
                 foreach (var tree in compilation.SyntaxTrees)
                 {
                     project = project.AddDocument(tree.FilePath, await tree.GetTextAsync()).Project;

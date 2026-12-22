@@ -1,0 +1,58 @@
+// Contoso.Orders
+#nullable disable
+namespace Contoso.Orders
+{
+    public class Customer
+    {
+        public Customer() { }
+        public Customer(int p1, string p2) { }
+    }
+    public class Handler
+    {
+        public Handler() { }
+        public virtual int Run(string name) { throw null; }
+        public virtual int Save(string p1) { throw null; }
+    }
+    public interface IAudited
+    {
+    }
+    public class Order
+    {
+        public Order() { }
+        public virtual bool IsOpen { get => throw null; set { } }
+        public virtual decimal Total { get => throw null; set { } }
+    }
+    public class PrintsAttribute : global::System.Attribute
+    {
+        public PrintsAttribute() { }
+        public PrintsAttribute(string p1) { }
+        public virtual int Copies { get => throw null; set { } }
+    }
+    public class Repo
+    {
+        public Repo() { }
+        public virtual void Delete(global::Contoso.Orders.Customer p1) { }
+        public virtual global::Contoso.Orders.Order Find(global::System.Func<object, bool> p1) { throw null; }
+        public virtual global::System.Threading.Tasks.Task FlushAsync() { throw null; }
+        public virtual global::Contoso.Orders.Order Load(global::System.Guid p1) { throw null; }
+        public static dynamic Shared { get => throw null; set { } }
+    }
+}
+
+// Contoso.Billing
+#nullable disable
+namespace Contoso.Billing
+{
+    public class Invoice
+    {
+        public Invoice() { }
+    }
+    public class Invoices
+    {
+        public Invoices() { }
+        public static global::Contoso.Billing.Invoice For(global::Contoso.Orders.Order p1) { throw null; }
+    }
+}
+
+// Errors left in the example:
+(none)

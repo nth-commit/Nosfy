@@ -1,0 +1,49 @@
+reported STB001 (warning) (15,61): Delete orders through the service
+  15 |             void Clean(Repo repo, System.Guid id) => repo.[|Delete|](id);
+     |                                                             ^^^^^^
+
+reported STB001 (warning) (31,58): Delete orders through the service
+  31 |             void Clean() => Contoso.Orders.Repo.Shared.[|Delete|](System.Guid.Empty);
+     |                                                          ^^^^^^
+
+reported STB002 (warning) (42,85): Read totals through the calculator
+  42 |             decimal Sum(Contoso.Orders.Repo repo) => repo.Load(System.Guid.Empty).[|Total|];
+     |                                                                                     ^^^^^
+
+reported STB002 (warning) (56,54): Read totals through the calculator
+  56 |                     System.Console.WriteLine(order.[|Total|]);
+     |                                                      ^^^^^
+
+reported STB003 (warning) (77,50): Console only in printers
+  77 |         class Receipt { void Print() => System.[|Console|].WriteLine(); }
+     |                                                  ^^^^^^^
+
+reported STB004 (warning) (93,45): No saves in handlers
+  93 |             public override void Run() => [|Save|]();
+     |                                             ^^^^
+
+reported STB005 (warning) (106,61): Archive orders instead of deleting them
+ 106 |             void Clean(Repo repo, System.Guid id) => repo.[|Delete|](id);
+     |                                                             ^^^^^^
+
+reported STB005 (warning) (126,72): Archive orders instead of deleting them
+ 126 |                 void Clean(Contoso.Orders.Repo repo) => repo.Find(1).[|Delete|](Contoso.Orders.Clock.Now);
+     |                                                                        ^^^^^^
+
+reported STB006 (warning) (146,16): No [Legacy]
+ 146 |             [[|Legacy|]]
+     |                ^^^^^^
+
+fixed STB005 (106,61): Archive it
+ 106 |             void Clean(Repo repo, System.Guid id) => repo.[|Delete|](id);
+     |                                                             ^^^^^^
+
+fixed STB005 (126,72): Archive it
+ 126 |                 void Clean(Contoso.Orders.Repo repo) => repo.Find(1).[|Delete|](Contoso.Orders.Clock.Now);
+     |                                                                        ^^^^^^
+
+fixed STB006 (146,16): Remove [Legacy]
+ 146 |             [[|Legacy|]]
+     |                ^^^^^^
+
+Examples: 13 passed, 0 failed.

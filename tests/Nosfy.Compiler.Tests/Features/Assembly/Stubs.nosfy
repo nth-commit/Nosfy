@@ -1,0 +1,153 @@
+// Examples that use names an assembly provides, with no prelude: the runner writes stubs for them.
+target "net8.0"
+
+assembly "Contoso.Orders"
+    provides Contoso.Orders.**
+
+rule STB001 "Delete orders through the service"
+    forbid reference Contoso.Orders.Repo.Delete
+
+    example ```
+        using Contoso.Orders;
+
+        class Cleaner
+        {
+            void Clean(Repo repo, System.Guid id) => repo.[|Delete|](id);
+        }
+        ```
+
+    nonexample "loading is fine" ```
+        using Contoso.Orders;
+
+        class Reader
+        {
+            object Read(Repo repo, System.Guid id) => repo.Load(id);
+        }
+        ```
+
+    example "a static call, written in full" ```
+        class Cleaner
+        {
+            void Clean() => Contoso.Orders.Repo.Shared.[|Delete|](System.Guid.Empty);
+        }
+        ```
+
+// The rule names Order.Total, so a value with .Total after it is an Order.
+rule STB002 "Read totals through the calculator"
+    forbid reference Contoso.Orders.Order.Total
+
+    example "in a chain" ```
+        class Report
+        {
+            decimal Sum(Contoso.Orders.Repo repo) => repo.Load(System.Guid.Empty).[|Total|];
+        }
+        ```
+
+    example "through a local" ```
+        using Contoso.Orders;
+
+        class Report
+        {
+            void Print(Repo repo)
+            {
+                var order = repo.Load(System.Guid.Empty);
+                if (order.IsOpen)
+                {
+                    System.Console.WriteLine(order.[|Total|]);
+                }
+            }
+        }
+        ```
+
+    nonexample "another type's Total" ```
+        class Report
+        {
+            object Sum(Contoso.Orders.Basket basket) => basket.Total;
+        }
+        ```
+
+rule STB003 "Console only in printers"
+    forbid reference System.Console
+        not inside any
+            where attribute=Contoso.Orders.Prints
+
+    example "a using alone needs its namespace" ```
+        using Contoso.Orders;
+
+        class Receipt { void Print() => System.[|Console|].WriteLine(); }
+        ```
+
+    nonexample "a printer may" ```
+        using Contoso.Orders;
+
+        [Prints("receipts", Copies = 2)]
+        class Receipt { void Print() => System.Console.WriteLine(); }
+        ```
+
+rule STB004 "No saves in handlers"
+    forbid reference Contoso.Orders.Handler.Save
+
+    example ```
+        class OrderHandler : Contoso.Orders.Handler, Contoso.Orders.IAudited
+        {
+            public override void Run() => [|Save|]();
+        }
+        ```
+
+// A fix's examples get stubs too. The fix runs where the names of both its blocks are declared, so a template may name what only the 'becomes' block uses, as Archiver here.
+rule STB005 "Archive orders instead of deleting them"
+    forbid reference Contoso.Orders.Repo.Delete
+
+    example ```
+        using Contoso.Orders;
+
+        class Cleaner
+        {
+            void Clean(Repo repo, System.Guid id) => repo.[|Delete|](id);
+        }
+        ```
+
+    fix "Archive it"
+        substitute `global::Contoso.Orders.Archiver.Archive($todo("Pass the order"))`
+
+        example 1
+        becomes ```
+            using Contoso.Orders;
+
+            class Cleaner
+            {
+                void Clean(Repo repo, System.Guid id) => Archiver.Archive(/* TODO(STB005): Pass the order */);
+            }
+            ```
+
+        example "a value written in full, and a chain the rule types" ```
+            class Cleaner
+            {
+                void Clean(Contoso.Orders.Repo repo) => repo.Find(1).[|Delete|](Contoso.Orders.Clock.Now);
+            }
+            ```
+        becomes ```
+            using Contoso.Orders;
+
+            class Cleaner
+            {
+                void Clean(Contoso.Orders.Repo repo) => Archiver.Archive(/* TODO(STB005): Pass the order */);
+            }
+            ```
+
+// The derived fix for 'forbid attribute' removes a stub attribute.
+rule STB006 "No [Legacy]"
+    forbid attribute Contoso.Orders.Legacy
+
+    fix "Remove [Legacy]"
+        example ```
+            using Contoso.Orders;
+
+            [[|Legacy|]]
+            class Report : Handler { }
+            ```
+        becomes ```
+            using Contoso.Orders;
+
+            class Report : Handler { }
+            ```

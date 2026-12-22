@@ -17,6 +17,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Nosfy.Compiler.Tests" />
     <ProjectReference Include="../Nosfy.Compiler/Nosfy.Compiler.csproj" />
     <!-- Name checks resolve names exactly as the generated analyzers do. -->
     <ProjectReference Include="../Nosfy.Engine/Nosfy.Engine.csproj" />
